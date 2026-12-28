@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.control
 
+import com.dewijones92.totum.domain.sending.Reason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +18,7 @@ class OriginalFirstTest {
                 field = value && canStartPaused
             }
         override var onEnded: (failed: Boolean) -> Unit = {}
+        override var whyFailed: WhyItFailed? = null
         override var onLost: (reason: String) -> Unit = {}
         override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) =
             error("a whole load is wanted")
@@ -55,6 +57,7 @@ class OriginalFirstTest {
     private val ended = mutableListOf<Boolean>()
     private val hevc = FileKind("video/mp4", "hvc1")
     private var otherWays = 0
+    private val played = mutableListOf<String>()
 
     init {
         control.onEnded = { ended += it }
@@ -63,12 +66,23 @@ class OriginalFirstTest {
     private fun original(
         startAtMs: Long = 0,
         kind: FileKind = hevc,
-        theDeviceWouldNot: Boolean = true,
-        otherWay: (Long) -> CastLoad? = { CastLoad("list", "application/x-mpegURL", "Film", it, picture = true) },
-    ) = CastLoad("whole", kind.type, "Film", startAtMs, picture = true, file = FileFacts(kind, bytes = 9)) { atMs ->
-        otherWays++
-        otherWay(atMs)?.let { InsteadOfIt(it, theDeviceWouldNot) }
-    }
+        otherWay: (Long) -> NextWay = { NextWay.Go(list(it)) },
+    ) = CastLoad(
+        "whole",
+        kind.type,
+        "Film",
+        startAtMs,
+        picture = true,
+        file = FileFacts(kind, bytes = 9),
+        ifRefused = { atMs ->
+            otherWays++
+            otherWay(atMs)
+        },
+        ifItPlays = { played += "whole" },
+    )
+
+    private fun list(atMs: Long, thenRefused: ((Long) -> NextWay)? = null) =
+        CastLoad("list", "application/x-mpegURL", "Film", atMs, picture = true, ifRefused = thenRefused)
 
     private fun goOn() {
         while (waiting.isNotEmpty()) waiting.removeFirst()()
@@ -105,35 +119,53 @@ class OriginalFirstTest {
     fun `where there is no other way the failure is told`() {
         device.refuses = { true }
 
-        control.load(original(otherWay = { null }))
+        control.load(original(otherWay = { NextWay.Over(WhyItFailed("no way is left")) }))
         goOn()
 
         assertEquals(listOf(true), ended)
+        assertEquals("no way is left", control.whyFailed?.why)
     }
 
     @Test
-    fun `a kind the device refused is remembered until it is let go, and another kind is still taken`() {
-        device.refuses = { it.url == "whole" }
-        control.load(original())
+    fun `every way it has is tried once, and the last word of the device is told with ours`() {
+        device.refuses = { true }
+        device.whyFailed = WhyItFailed("701 it said", reason = Reason.REFUSED)
+        val none = NextWay.Over(WhyItFailed("no way is left", reason = Reason.EVERY_WAY_WAS_REFUSED))
+
+        control.load(original(otherWay = { at -> NextWay.Go(list(at) { later -> NextWay.Go(list(later) { none }) }) }))
         goOn()
 
-        assertEquals(TakesFile.No(NoOriginal.REFUSED_BEFORE), control.takes(hevc))
-        assertEquals(TakesFile.As("video/mp4"), control.takes(FileKind("video/mp4", "avc1")))
-
-        control.release()
-
-        assertEquals(TakesFile.As("video/mp4"), control.takes(hevc))
+        assertEquals(listOf("load whole from 0", "load list from 0", "load list from 0"), device.told)
+        assertEquals(listOf(true), ended)
+        assertEquals(Reason.EVERY_WAY_WAS_REFUSED, control.whyFailed?.reason)
+        assertEquals("no way is left. 701 it said", control.whyFailed?.why)
     }
 
     @Test
-    fun `a source that broke is no word against the device`() {
-        device.refuses = { it.url == "whole" }
+    fun `a device that is gone, or a network that is, moves nothing on`() {
+        listOf(Reason.NO_ANSWER, Reason.LOST, Reason.NO_ADDRESS, Reason.VPN_IN_THE_WAY).forEach { reason ->
+            device.whyFailed = WhyItFailed("it does not answer", reason = reason)
+            device.refuses = { true }
 
-        control.load(original(theDeviceWouldNot = false))
-        goOn()
+            control.load(original())
+            goOn()
 
-        assertEquals("load list from 0", device.told.last())
-        assertEquals(TakesFile.As("video/mp4"), control.takes(hevc))
+            assertEquals("$reason", 0, otherWays)
+            assertEquals("$reason", reason, control.whyFailed?.reason)
+        }
+        assertEquals(4, ended.size)
+    }
+
+    @Test
+    fun `that it plays is told once, when it has moved on, and never for one that was refused`() {
+        control.load(original(startAtMs = 30_000))
+        deviceIsAt(30_000)
+        assertEquals(emptyList<String>(), played)
+
+        deviceIsAt(33_000)
+        deviceIsAt(36_000)
+
+        assertEquals(listOf("whole"), played)
     }
 
     @Test
@@ -269,6 +301,5 @@ class OriginalFirstTest {
         goOn()
 
         assertEquals("load next from 0", device.told.last())
-        assertEquals(TakesFile.As("video/mp4"), control.takes(hevc))
     }
 }

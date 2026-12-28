@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
@@ -283,19 +284,21 @@ class WhatTheServerTellsTheCardTest {
         assertEquals("the silences of a film are never cut", withoutTheOriginal(Extra.BOOST), told.without)
     }
 
+    private fun loaded(item: CastItem): CastLoad {
+        val wanted = WantedThere(item, "TV", CastFormat.HLS, TakesFiles { TakesFile.As(it.type) })
+        return checkNotNull(server.walk(wanted).load(item.mediaId, startAtMs = 0))
+    }
+
     @Test
     fun `after a refused original the boost reaches the TV again, and what was tried is told`() {
         boosted = true
         val item = soundFile()
-        val given = originalOf(item)
-        val load = server.loadOf(given, "Song", startAtMs = 0) { atMs ->
-            server.urlFor(item, CastFormat.HLS)?.let { CastLoad(it, "application/x-mpegURL", "Song", atMs, false) }
-        }
+        val load = loaded(item)
 
         assertEquals("with the original", withoutTheOriginal(Extra.BOOST), told.without)
         assertTrue("nothing was tried before", told.tried.isEmpty())
 
-        val instead = checkNotNull(load.ifRefused?.invoke(0)).what
+        val instead = (load.ifRefused?.invoke(0) as NextWay.Go).what
         get(instead.url)
 
         assertEquals(emptyList<Without>(), told.without)
@@ -311,11 +314,10 @@ class WhatTheServerTellsTheCardTest {
 
     @Test
     fun `what a refused original still had under way is not counted for the way after it`() {
-        val item = film("avc-bframes-moov-end.mp4")
-        val given = originalOf(item)
-        get(given.url)
+        val load = loaded(film("avc-bframes-moov-end.mp4"))
+        get(load.url)
 
-        checkNotNull(server.loadOf(given, "Film", startAtMs = 0) { null }).ifRefused?.invoke(0)
+        load.ifRefused?.invoke(0)
         synchronized(laterOn) { laterOn.toList() }.forEach { it() }
 
         assertNull(told.fetched)

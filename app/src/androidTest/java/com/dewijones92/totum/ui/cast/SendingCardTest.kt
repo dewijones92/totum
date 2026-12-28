@@ -36,6 +36,7 @@ import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Shape
+import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.Step
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
@@ -43,6 +44,7 @@ import com.dewijones92.totum.domain.sending.Tried
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.cast.control.SoundChoice
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.WholeDrawing
@@ -262,6 +264,38 @@ class SendingCardTest {
         assertEquals("⏸️ Paused on $TV", words.sentence(saving, paused = true))
         assertFalse(words.saysDataIsSaved(saving, paused = true))
     }
+
+    @Test
+    fun aFilmWhoseSurroundSoundWasConvertedSaysSoAndOffersTheOriginal() {
+        card.set(true)
+        show(converted(SoundOffer.SEND_THE_ORIGINAL), forAPicture = true)
+
+        compose.onNodeWithText("The surround sound is lost.", substring = true).assertExists()
+        compose.onNodeWithTag(SENDING_SOUND_TAG).performClick()
+        assertEquals(listOf(SoundChoice.ORIGINAL), control.nearbySounds)
+        drawing.keep("the-card-converted-surround")
+
+        sending = converted(SoundOffer.CONVERT_IT)
+        compose.waitForIdle()
+        compose.onNodeWithTag(SENDING_SOUND_TAG).performClick()
+        assertEquals(listOf(SoundChoice.ORIGINAL, SoundChoice.CONVERTED), control.nearbySounds)
+    }
+
+    @Test
+    fun aDeviceThatThisPhoneDoesNotSendToOffersNoSoundChoice() {
+        control.nearbyDeviceFlow.value = null
+        card.set(true)
+        show(converted(SoundOffer.SEND_THE_ORIGINAL))
+
+        compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
+        compose.onNodeWithTag(SENDING_SOUND_TAG).assertDoesNotExist()
+    }
+
+    private fun converted(offer: SoundOffer) = playing().copy(
+        sound = Part.Sent(Shape("AAC", "MP4"), Made.Converted(Shape("DTS"), Why(Reason.OFTEN_STAYS_SILENT))),
+        soundOffer = offer,
+    )
+
     private fun sentence() = compose.onNodeWithTag(SENDING_SENTENCE_TAG).getUnclippedBoundsInRoot()
 
     private fun buttonTop() = compose.onNodeWithTag(NEARBY_DISCONNECT_TAG).getUnclippedBoundsInRoot().top

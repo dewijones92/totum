@@ -11,6 +11,7 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.SeekSteps
+import com.dewijones92.totum.playback.cast.control.PageFailure
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -38,6 +39,9 @@ internal class ScreenPlayer(
     private var reportCountsFrom = 0L
     private var loads = 0L
     private val stale = StaleReports(now)
+    private var refusedLoad = 0L
+
+    var onRefused: (why: String) -> Unit = {}
 
     fun follow() {
         link.onReport = { id, latest ->
@@ -49,6 +53,7 @@ internal class ScreenPlayer(
                             Diag.log(TAG, "the page reports load $loads again after $ignored stale report(s)")
                         }
                         if (latest.atMs >= reportCountsFrom) report = latest
+                        tellARefusal(latest)
                     } else {
                         val verdict = stale.stale(latest.load, loads)
                         verdict.lines.forEach { Diag.log(TAG, it) }
@@ -58,6 +63,13 @@ internal class ScreenPlayer(
                 }
             }
         }
+    }
+
+    private fun tellARefusal(latest: ScreenReport) {
+        val failure = latest.error?.let(PageFailure::read)?.takeIf { it.kind == PageFailure.Kind.FORMAT } ?: return
+        if (latest.load == null || refusedLoad == loads) return
+        refusedLoad = loads
+        onRefused(failure.words().why)
     }
 
     override fun getState(): State {

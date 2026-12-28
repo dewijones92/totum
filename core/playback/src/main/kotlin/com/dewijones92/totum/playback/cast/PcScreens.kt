@@ -51,6 +51,8 @@ internal class PcScreens(
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(screen, streams::timelineFor)
     private val controls = ScreenControls(session, ::whoPlays)
 
+    var onRefused: (why: String) -> Unit by screen::onRefused
+
     init {
         streams.screens = link
         screen.follow()

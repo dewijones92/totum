@@ -41,6 +41,7 @@ internal object SessionCommandAccess {
         NearbyCastSession.ACTION_NEARBY_DISCONNECT,
         NearbyCastSession.ACTION_NEARBY_ABANDON,
         NearbyCastSession.ACTION_NEARBY_VOLUME,
+        NearbyCastSession.ACTION_NEARBY_SOUND,
     ) + (ItemAction.entries.map { it.command } - buttons)
 
     val screensOwn: List<Int> = listOf(

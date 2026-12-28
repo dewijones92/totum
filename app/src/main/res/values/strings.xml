@@ -1845,6 +1845,10 @@
     <string name="sending_failed_play">❌ It does not play on %1$s</string>
     <string name="sending_show">Show what is happening</string>
     <string name="sending_hide">Hide what is happening</string>
+    <string name="sending_sound_send_original">🔊 Send the original sound</string>
+    <string name="sending_sound_send_original_what">Films come with their own surround sound from now on. If this device then stays silent, choose the converted sound here again.</string>
+    <string name="sending_sound_convert">🔇 No sound? Convert it</string>
+    <string name="sending_sound_convert_what">The surround sound of films is made into stereo for this device from now on.</string>
     <string name="sending_copy">📋 Copy these details</string>
     <string name="sending_copied_what">details</string>
 
@@ -1965,6 +1969,9 @@
     <string name="sending_why_not_started">It was sent, but it was not started by %1$s.</string>
     <string name="sending_why_error">It stopped with an error on %1$s.</string>
     <string name="sending_why_nearly_every">Totum sends this kind of sound, because nearly every device plays it.</string>
+    <string name="sending_why_often_silent">Many devices play nothing when they get this sound, so Totum converted it to stereo. The surround sound is lost.</string>
+    <string name="sending_why_chosen">You chose to convert it for %1$s, so the surround sound is lost.</string>
+    <string name="sending_why_every_way">Every way Totum has to send it was refused by %1$s.</string>
     <string name="sending_why_unknown">Totum does not know why.</string>
     <string name="sending_try_another_copy">👉 Another copy of it may work.</string>
     <string name="sending_try_lower_picture">👉 A lower picture quality may work.</string>

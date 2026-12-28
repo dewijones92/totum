@@ -61,6 +61,11 @@ public class ReceiverLog(
             "of an ERROR",
         )
 
+        /** The Cast codes that speak of the kind of file and not of the way to it. */
+        private val ABOUT_THE_FORMAT = setOf(102, 104, 110, 316, 411, 412, 420, 421, 422, 423, 905)
+
+        public fun isAboutTheFormat(detailedCode: Int?): Boolean = detailedCode in ABOUT_THE_FORMAT
+
         public fun stateName(state: Int): String = STATES.getOrNull(state) ?: "state $state"
 
         public fun idleName(reason: Int): String = IDLE_REASONS.getOrNull(reason) ?: "reason $reason"

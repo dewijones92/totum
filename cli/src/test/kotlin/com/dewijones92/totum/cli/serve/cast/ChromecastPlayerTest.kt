@@ -19,6 +19,7 @@ import com.dewijones92.totum.playback.cast.SendingRecorder
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.CastTrack
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -99,7 +100,8 @@ class ChromecastPlayerTest {
         val player = readingPlayer()
         control.format = CastFormat.HLS
 
-        assertFalse("plain HLS carries no VP9", player.tellsOfAPicture(vp9))
+        assertTrue("plain HLS carries no VP9, so the file itself goes", player.tellsOfAPicture(vp9))
+        assertTrue(control.loads.last().url, control.loads.last().url.endsWith("/original.webm"))
         assertFalse(player.tellsOfAPicture(episode))
         assertFalse("its id says film, but only sound is sent", player.tellsOfAPicture(episode, "jellyfin:42"))
         assertTrue(player.tellsOfAPicture("$nobody/film.mkv"))
@@ -171,12 +173,11 @@ class ChromecastPlayerTest {
         control.takesFiles = takesAll
         player.play(request(url = film, picture = true))
 
-        val instead = checkNotNull(control.whole.single().ifRefused?.invoke(3_000))
+        val instead = (control.whole.single().ifRefused?.invoke(3_000) as NextWay.Go).what
 
-        assertTrue(instead.theDeviceWouldNot)
-        assertTrue(instead.what.url, instead.what.url.endsWith("/hls.m3u8"))
-        assertEquals("application/vnd.apple.mpegurl" to 3_000L, instead.what.contentType to instead.what.startAtMs)
-        assertTrue(instead.what.picture)
+        assertTrue(instead.url, instead.url.endsWith("/hls.m3u8"))
+        assertEquals("application/vnd.apple.mpegurl" to 3_000L, instead.contentType to instead.startAtMs)
+        assertTrue(instead.picture)
         player.stop()
     }
 
@@ -192,7 +193,7 @@ class ChromecastPlayerTest {
         player.play(request(url = song, sound = SoundSettings(boost = VolumeBoost.AUTO, skipSilence = true)))
         assertEquals(listOf(Extra.BOOST, Extra.SILENCE_SKIPPING), told.last().without.map { it.extra })
 
-        checkNotNull(control.whole.single().ifRefused?.invoke(0))
+        assertTrue(control.whole.single().ifRefused?.invoke(0) is NextWay.Go)
         assertEquals(emptyList<Without>(), told.last().without)
         assertEquals(Reason.REFUSED, told.last().tried.single().why.reason)
 
@@ -211,7 +212,7 @@ class ChromecastPlayerTest {
         player.play(request(url = film, picture = true))
         player.stop()
 
-        assertNull(control.whole.single().ifRefused?.invoke(0))
+        assertTrue(control.whole.single().ifRefused?.invoke(0) is NextWay.Over)
     }
 
     @Test

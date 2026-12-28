@@ -55,6 +55,7 @@ import com.dewijones92.totum.playback.cast.NearbyCommandWire
 import com.dewijones92.totum.playback.cast.RisingCount
 import com.dewijones92.totum.playback.cast.SendingsHeard
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.control.SoundChoice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.nearbyConnection
 import com.dewijones92.totum.playback.cast.nearbyMiss
@@ -196,6 +197,17 @@ public class Media3PlaybackController(
                 bundleOf(NearbyCastSession.EXTRA_NEARBY_VOLUME_PERCENT to clamped),
             )
             _state.value = it.currentPlaybackState()
+        }
+    }
+
+    @OptIn(markerClass = [UnstableApi::class])
+    override fun chooseNearbySound(choice: SoundChoice) {
+        Diag.log("nearby-cast", "dewidebug the sound goes as $choice, chosen on the card")
+        withController {
+            it.sendCustomCommand(
+                SessionCommand(NearbyCastSession.ACTION_NEARBY_SOUND, Bundle.EMPTY),
+                bundleOf(NearbyCastSession.EXTRA_NEARBY_SOUND_CHOICE to choice.name),
+            )
         }
     }
 

@@ -17,9 +17,14 @@ internal class CastStepDownWatch(
     private val sentItem: () -> MediaItem? = { null },
     private val judge: CastStallJudge = CastStallJudge(),
     private val ticker: Ticker = HandlerTicker(),
+    private val anotherWay: (id: String, then: (sent: String?) -> Unit) -> Unit = { _, then -> then(null) },
 ) : Player.Listener {
 
+    private data class Asked(val id: String, val positionMs: Long, val playing: Boolean)
+
     private var standInLogged: String? = null
+    private var asked: Asked? = null
+    private var playedId: String? = null
 
     private fun currentId(): String? {
         val receiver = player.currentMediaItem
@@ -58,10 +63,13 @@ internal class CastStepDownWatch(
         }
         when (playbackState) {
             Player.STATE_READY -> {
+                asked = null
+                playedId = id
                 ticker.cancel(tick)
                 judge.ready()
             }
             Player.STATE_BUFFERING -> {
+                if (id != playedId && id != asked?.id) asked = Asked(id, player.currentPosition, player.playWhenReady)
                 act(id, judge.buffering(id, player.currentPosition, player.playWhenReady))
                 ticker.cancel(tick)
                 ticker.later(tick, TICK_MS)
@@ -74,15 +82,24 @@ internal class CastStepDownWatch(
         oldPosition: Player.PositionInfo,
         newPosition: Player.PositionInfo,
         reason: Int,
-    ) = moved("position discontinuity (reason $reason)")
+    ) {
+        if (reason == Player.DISCONTINUITY_REASON_SEEK) asked = asked?.copy(positionMs = newPosition.positionMs)
+        moved("position discontinuity (reason $reason)")
+    }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         ticker.cancel(tick)
-        judge.itemChanged(namedItemId(mediaItem, sentItem()))
+        val id = namedItemId(mediaItem, sentItem())
+        judge.itemChanged(id)
+        if (id != playedId) playedId = null
+        if (id != null && id != asked?.id) asked = null
         moved("item transition (reason $reason)", record = false)
     }
 
-    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = moved("play/pause (reason $reason)")
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) asked = asked?.copy(playing = playWhenReady)
+        moved("play/pause (reason $reason)")
+    }
 
     private fun moved(why: String, record: Boolean = true) {
         if (record) judge.moved()
@@ -110,15 +127,43 @@ internal class CastStepDownWatch(
     }
 
     fun tvDidNotStart(id: String, step: CastStep) {
-        val current = namedItemId(player.currentMediaItem, sentItem())
+        if (isStillOn(id, player.currentMediaItem, "the TV did not start it")) resend(id, step)
+    }
+
+    private fun isStillOn(id: String, held: MediaItem?, what: String): Boolean {
+        val current = namedItemId(held, sentItem())
         if (current != id) {
-            Diag.log(
-                "cast",
-                "dewidebug $id: the TV did not start it, but the TV is on ${current ?: "nothing"} now; not re-sending",
-            )
-            return
+            Diag.log("cast", "dewidebug $id: $what, but the TV is on ${current ?: "nothing"} now; not re-sending")
         }
-        resend(id, step)
+        return current == id
+    }
+
+    /** Only an item that has not played yet can be refused: later on it is a fault on the way. */
+    fun refused(why: String) {
+        val refused = asked
+        Diag.warn("cast", "dewidebug ${refused?.id ?: "nothing that waits to start"} was refused by the TV: $why")
+        if (refused == null) return
+        asked = null
+        anotherWay(refused.id) { sent ->
+            val held = player.currentMediaItem ?: sentItem()
+            if (sent != null && isStillOn(refused.id, held, "the TV refused it")) sendAgain(refused, sent)
+        }
+    }
+
+    private fun sendAgain(refused: Asked, sent: String) {
+        val held = List(player.mediaItemCount) { player.getMediaItemAt(it) }
+        val named = sentItem()
+        val items = held.map { if (it.mediaId.isBlank()) named ?: it else it }.ifEmpty { listOfNotNull(named) }
+        val index = player.currentMediaItemIndex.takeIf { it in items.indices } ?: 0
+        Diag.warn(
+            "cast",
+            "dewidebug ${refused.id}: sending $sent now, from ${refused.positionMs}ms (playing=${refused.playing})",
+        )
+        judge.afterStepDown()
+        asked = refused
+        player.setMediaItems(items, index, refused.positionMs)
+        player.playWhenReady = refused.playing
+        player.prepare()
     }
 
     private fun resend(id: String, step: CastStep) {

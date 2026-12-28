@@ -46,10 +46,12 @@ import com.dewijones92.totum.playback.cast.CodecRefusals
 import com.dewijones92.totum.playback.cast.NearbyCastSession
 import com.dewijones92.totum.playback.cast.PcScreens
 import com.dewijones92.totum.playback.cast.PlayServices
+import com.dewijones92.totum.playback.cast.PrefsMemoryStore
 import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.PrefsRefusalStore
 import com.dewijones92.totum.playback.cast.ScreenPage
 import com.dewijones92.totum.playback.cast.ScreenSession
+import com.dewijones92.totum.playback.cast.SendingMemory
 import com.dewijones92.totum.playback.cast.SendingWatch
 import com.dewijones92.totum.playback.cast.TimeMappedCastPlayer
 import com.dewijones92.totum.playback.cast.TotumCastConverter
@@ -66,6 +68,7 @@ import com.google.android.gms.cast.framework.CastContext
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
+import kotlin.concurrent.thread
 
 /**
  * Foreground media service so playback continues when the app is backgrounded.
@@ -139,7 +142,8 @@ public class PlaybackService : MediaSessionService() {
     @UnstableApi
     private val castStatus = CastStatus { controllers.tellTheApp(mediaSession, it) }
     private val castMain = Handler(Looper.getMainLooper())
-    private val receiverWatch = CastReceiverWatch()
+    private var onCastRefusal: (why: String) -> Unit = {}
+    private val receiverWatch = CastReceiverWatch(onRefused = { why -> onCastRefusal(why) })
     private var currentPlayer: Player? = null
 
     @UnstableApi
@@ -487,6 +491,7 @@ public class PlaybackService : MediaSessionService() {
             host = host,
             tvs = castStatus,
             refusals = CodecRefusals(PrefsRefusalStore(this)),
+            memory = SendingMemory(PrefsMemoryStore(this)),
             publicRoute = publicCastRoute(),
         )
         castStreams = streams
@@ -504,7 +509,9 @@ public class PlaybackService : MediaSessionService() {
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen ->
-            screen.addListener(CastStepDownWatch(screen, streams::stepDown))
+            val watch = CastStepDownWatch(screen, streams::stepDown, anotherWay = anotherWayFrom(streams))
+            screen.addListener(watch)
+            screens?.onRefused = watch::refused
             screen.addListener(SendingWatch(castStatus::sendings))
         }
         val nearbySession = NearbyCastSession(
@@ -519,6 +526,15 @@ public class PlaybackService : MediaSessionService() {
         screens?.observe(nearbySession.player)
         nearby = nearbySession
         setUpChromecast(streams, localPlayer)
+    }
+
+    /** The question may wait for the source, so it is never asked on the main thread. */
+    @UnstableApi
+    private fun anotherWayFrom(streams: CastStreams): (String, (String?) -> Unit) -> Unit = { id, then ->
+        thread(name = "cast-refused", isDaemon = true) {
+            val sent = streams.refusedThere(id)
+            castMain.post { then(sent) }
+        }
     }
 
     @UnstableApi
@@ -544,7 +560,13 @@ public class PlaybackService : MediaSessionService() {
             .build()
         val cast = TimeMappedCastPlayer(remote, streams::timelineFor)
         cast.addListener(watchTheTv(cast))
-        val castWatch = CastStepDownWatch(cast, streams::stepDown, sentItem = { handoff.item })
+        val castWatch = CastStepDownWatch(
+            cast,
+            streams::stepDown,
+            sentItem = { handoff.item },
+            anotherWay = anotherWayFrom(streams),
+        )
+        onCastRefusal = castWatch::refused
         cast.addListener(castWatch)
         cast.addListener(SendingWatch(castStatus::sendings, sentItem = { handoff.item }))
         streams.onTvNotStarting = { id, step -> castMain.post { castWatch.tvDidNotStart(id, step) } }

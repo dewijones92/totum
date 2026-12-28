@@ -33,8 +33,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.needsALook
+import com.dewijones92.totum.playback.cast.control.SoundChoice
 import com.dewijones92.totum.ui.common.rememberCopier
 import kotlinx.coroutines.delay
 
@@ -64,7 +66,13 @@ internal fun SendingInFull(sending: Sending, paused: Boolean, modifier: Modifier
 
 /** Everything that is known about it, in words. */
 @Composable
-internal fun SendingDetails(sending: Sending, words: SendingWords, paused: Boolean, modifier: Modifier = Modifier) {
+internal fun SendingDetails(
+    sending: Sending,
+    words: SendingWords,
+    paused: Boolean,
+    modifier: Modifier = Modifier,
+    onSound: ((SoundChoice) -> Unit)? = null,
+) {
     val parts = remember(sending, words) { words.parts(sending) }
     val copy = rememberCopier()
     val what = stringResource(R.string.sending_copied_what)
@@ -79,12 +87,37 @@ internal fun SendingDetails(sending: Sending, words: SendingWords, paused: Boole
                 part.lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
+        val offer = sending.soundOffer
+        if (offer != null && onSound != null) TheOtherSound(offer, onSound)
         TextButton(
             onClick = { copy(words.allOf(sending, System.currentTimeMillis(), paused), what) },
             modifier = Modifier.testTag(SENDING_COPY_TAG),
         ) {
             Text(stringResource(R.string.sending_copy))
         }
+    }
+}
+
+/** The one choice about the sound of a film. It is remembered for the device. */
+@Composable
+private fun TheOtherSound(offer: SoundOffer, onSound: (SoundChoice) -> Unit) {
+    val (label, what, choice) = when (offer) {
+        SoundOffer.SEND_THE_ORIGINAL -> Triple(
+            R.string.sending_sound_send_original,
+            R.string.sending_sound_send_original_what,
+            SoundChoice.ORIGINAL,
+        )
+        SoundOffer.CONVERT_IT -> Triple(
+            R.string.sending_sound_convert,
+            R.string.sending_sound_convert_what,
+            SoundChoice.CONVERTED,
+        )
+    }
+    Column {
+        TextButton(onClick = { onSound(choice) }, modifier = Modifier.testTag(SENDING_SOUND_TAG)) {
+            Text(stringResource(label))
+        }
+        Text(stringResource(what), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -157,6 +190,7 @@ private fun PartTitle(title: String) {
 const val SENDING_SENTENCE_TAG: String = "sending-sentence"
 const val SENDING_DETAILS_TAG: String = "sending-details"
 const val SENDING_STEPS_TAG: String = "sending-steps"
+const val SENDING_SOUND_TAG: String = "sending-sound"
 const val SENDING_COPY_TAG: String = "sending-copy"
 private val TOUCH = 48.dp
 private const val SECOND_MS = 1_000L

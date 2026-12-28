@@ -36,6 +36,9 @@ internal fun Reason.wording(): Int = when (this) {
     Reason.DID_NOT_START -> R.string.sending_why_not_started
     Reason.STOPPED_WITH_AN_ERROR -> R.string.sending_why_error
     Reason.NEARLY_EVERY_DEVICE_PLAYS_IT -> R.string.sending_why_nearly_every
+    Reason.OFTEN_STAYS_SILENT -> R.string.sending_why_often_silent
+    Reason.CHOSEN_BY_YOU -> R.string.sending_why_chosen
+    Reason.EVERY_WAY_WAS_REFUSED -> R.string.sending_why_every_way
     Reason.UNKNOWN -> R.string.sending_why_unknown
 }
 
@@ -45,7 +48,7 @@ internal fun Reason.wording(): Int = when (this) {
 internal fun Reason.advice(): Int? = when (this) {
     Reason.CANNOT_PLAY_THIS_FORMAT, Reason.CANNOT_BE_READ -> R.string.sending_try_another_copy
     Reason.CANNOT_PLAY_THIS_SIZE -> R.string.sending_try_lower_picture
-    Reason.THIS_WAY_CANNOT_CARRY_IT -> R.string.sending_try_another_way
+    Reason.THIS_WAY_CANNOT_CARRY_IT, Reason.EVERY_WAY_WAS_REFUSED -> R.string.sending_try_another_way
     Reason.ONLY_SOUND_WAS_ASKED_FOR -> R.string.sending_try_watch
     Reason.ON_MOBILE_DATA -> R.string.sending_try_wifi
     Reason.PICTURE_COULD_NOT_BE_LOADED -> R.string.sending_try_watch_again
@@ -63,6 +66,8 @@ internal fun Reason.advice(): Int? = when (this) {
     Reason.SILENCE_SKIPPING_IS_ON,
     Reason.THE_ORIGINAL_IS_SENT,
     Reason.NEARLY_EVERY_DEVICE_PLAYS_IT,
+    Reason.OFTEN_STAYS_SILENT,
+    Reason.CHOSEN_BY_YOU,
     Reason.PLAYS_SOUND_ONLY,
     Reason.UNKNOWN,
     -> null

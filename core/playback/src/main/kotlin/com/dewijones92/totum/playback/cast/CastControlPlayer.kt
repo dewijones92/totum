@@ -204,6 +204,17 @@ internal class CastControlBridge<T>(
         if (shouldLoad) loadCurrent() else onStateChanged()
     }
 
+    fun sendAgain() {
+        synchronized(lock) {
+            if (!prepared || activeControl == null) return
+            keepThePlaceLocked()
+            ended = false
+            failed = false
+        }
+        Diag.log(TAG, "dewidebug nearby: the item is sent again from its place")
+        loadCurrent()
+    }
+
     fun setPlayWhenReady(playWhenReady: Boolean) {
         val controlToTell: CastControl?
         val shouldLoad: Boolean

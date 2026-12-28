@@ -5,6 +5,8 @@ import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.cast.CastFormat
+import com.dewijones92.totum.playback.cast.SourceReach
+import java.io.IOException
 
 public data class CastTrack(
     public val id: Int,
@@ -45,6 +47,11 @@ public data class WhyItFailed(
 
     public val onTheCard: Why get() = Why(reason, inFull.removeSuffix("."))
 }
+
+public fun notReached(device: String, cause: IOException): WhyItFailed? =
+    SourceReach.unreachable(device, cause)?.let {
+        WhyItFailed("it could not be reached: ${it.how}", reason = Reason.NO_ANSWER)
+    }
 
 @Suppress("TooManyFunctions")
 public interface CastControl : TakesFiles {

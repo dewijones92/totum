@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.control.SoundChoice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,6 +89,9 @@ public interface PlaybackController {
     public fun abandonNearbyConnect(why: String) {}
 
     public fun setNearbyVolume(percent: Int) {}
+
+    /** How the surround sound of a film goes to the nearby device now, and from now on. */
+    public fun chooseNearbySound(choice: SoundChoice) {}
 
     /**
      * Emits when the current stream died in a way a freshly-resolved URL would fix.

@@ -14,6 +14,7 @@ import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
 import com.dewijones92.totum.playback.cast.control.ScreenControl
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
@@ -130,18 +131,19 @@ class WhatPlaysThereIsToldTest {
         val url = "http://192.0.2.5/c/film/original.mp4"
         val file = FileFacts(FileKind("video/mp4", "hvc1"), bytes = 9)
         val original = NearbyStream(url, direct = false, picture = true) { title, startAtMs ->
-            CastLoad(url, "video/mp4", title, startAtMs, picture = true, file = file) {
+            val noWayIsLeft = { _: Long ->
                 assertNull("it has not failed yet", told.single().failure)
                 recorder.tryAnotherWay("film", Why(Reason.REFUSED))
-                null
+                NextWay.Over(WhyItFailed("no way is left", reason = Reason.EVERY_WAY_WAS_REFUSED))
             }
+            CastLoad(url, "video/mp4", title, startAtMs, picture = true, file = file, noWayIsLeft)
         }
 
         loads(OriginalFirst("TV", device) { goOn -> goOn() }, original)
 
         assertEquals(1, device.whole.size)
         assertEquals(Reason.REFUSED, told.single().tried.single().why.reason)
-        assertEquals(Reason.STOPPED_WITH_AN_ERROR, told.single().failure?.reason)
+        assertEquals(Reason.EVERY_WAY_WAS_REFUSED, told.single().failure?.reason)
         assertFalse(told.single().steps.any { it.state is StepState.Going })
     }
 

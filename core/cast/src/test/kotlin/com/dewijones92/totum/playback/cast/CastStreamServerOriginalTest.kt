@@ -1,11 +1,13 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.testing.TestPorts
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.DlnaFile
 import com.dewijones92.totum.playback.cast.control.FileKind
-import com.dewijones92.totum.playback.cast.control.InsteadOfIt
+import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.Sounds
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
@@ -68,12 +70,12 @@ class CastStreamServerOriginalTest {
 
     private fun given(item: CastItem, owner: String = "TV"): Original.Given = original(item, owner) as Original.Given
 
-    private fun refused(given: Original.Given): InsteadOfIt {
-        val load = server.loadOf(given, "Film", startAtMs = 5_000) { atMs ->
-            CastLoad("http://pi/list", "application/x-mpegURL", "Film", atMs, picture = true)
-        }
-        return checkNotNull(load.ifRefused?.invoke(7_000))
+    private fun loaded(item: CastItem): CastLoad {
+        val wanted = WantedThere(item, "TV", CastFormat.HLS, TakesFiles { TakesFile.As(it.type) })
+        return checkNotNull(server.walk(wanted).load("Film", startAtMs = 5_000))
     }
+
+    private fun CastLoad.refused(): NextWay = checkNotNull(ifRefused).invoke(7_000)
 
     private fun whyNot(item: CastItem): NoOriginal = (original(item) as Original.None).why
 
@@ -97,21 +99,21 @@ class CastStreamServerOriginalTest {
     @Test
     fun `every kind of file is given whole and in parts, as what it is`() {
         listOf(
-            Triple("avc-bframes-moov-end.mp4", "video/mp4", "avc1"),
-            Triple("hvc1-whole-320x180.mp4", "video/mp4", "hvc1"),
-            Triple("hevc-audio-first.mkv", "video/x-matroska", "hev1"),
-            Triple("vp9-320x180.webm", "video/webm", "vp09"),
-            Triple("picture.avi", "video/x-msvideo", null),
-            Triple("picture.wmv", "video/x-ms-wmv", null),
-            Triple("song.mp3", "audio/mpeg", null),
-            Triple("song.wma", "audio/x-ms-wma", null),
-        ).forEach { (name, type, codec) ->
+            "avc-bframes-moov-end.mp4" to FileKind("video/mp4", "avc1", Sounds.AAC),
+            "hvc1-whole-320x180.mp4" to FileKind("video/mp4", "hvc1"),
+            "hevc-audio-first.mkv" to FileKind("video/x-matroska", "hev1", Sounds.AAC),
+            "vp9-320x180.webm" to FileKind("video/webm", "vp09"),
+            "picture.avi" to FileKind("video/x-msvideo"),
+            "picture.wmv" to FileKind("video/x-ms-wmv"),
+            "song.mp3" to FileKind("audio/mpeg"),
+            "song.wma" to FileKind("audio/x-ms-wma"),
+        ).forEach { (name, kind) ->
             val file = resource(name)
 
             val given = given(CastItem(name, file.path, durationMs = 9_000))
 
-            assertEquals(name, FileKind(type, codec), given.file.kind)
-            assertEquals(name, type, given.type)
+            assertEquals(name, kind, given.file.kind)
+            assertEquals(name, kind.type, given.type)
             assertEquals(name, file.length() to 9_000L, given.file.bytes to given.file.durationMs)
             assertTrue(given.url, given.url.endsWith("/original.${file.extension}"))
             assertTrue(name, get(given.url).second.contentEquals(file.readBytes()))
@@ -189,7 +191,7 @@ class CastStreamServerOriginalTest {
             val short = HttpReply.Stream(whole.status, whole.type, whole.length, whole.extra) { EndsAfter(50) }
             if (gone) short else whole
         }
-        val given = given(CastItem("song", url))
+        val given = loaded(CastItem("song", url))
 
         gone = true
         val connection = asked(given.url, "GET", "Range" to "bytes=0-")
@@ -200,7 +202,7 @@ class CastStreamServerOriginalTest {
         gone = false
         val rest = song.readBytes().copyOfRange(50, song.length().toInt())
         assertTrue(get(given.url, "bytes=50-").second.contentEquals(rest))
-        assertTrue("it is the device that would not", refused(given).theDeviceWouldNot)
+        assertTrue("it is the device that would not", given.refused() is NextWay.Go)
     }
 
     @Test
@@ -209,28 +211,32 @@ class CastStreamServerOriginalTest {
         var gone = false
         val away = HttpReply.Bytes(503, "text/plain", ByteArray(0))
         val url = source { if (gone) away else whole(song, "audio/mpeg")(it) }
-        val given = given(CastItem("song", url))
+        val given = loaded(CastItem("song", url))
         gone = true
 
         val answer = get(given.url, "bytes=0-")
 
         assertEquals(502, answer.first)
-        assertFalse("nothing is held against the device", refused(given).theDeviceWouldNot)
+        val over = given.refused() as NextWay.Over
+        assertEquals("nothing is held against the device", Reason.SOURCE_NOT_REACHED, over.why.reason)
         assertEquals("and its address is gone", 404, get(given.url).first)
     }
 
     @Test
     fun `an original is loaded with what it is, and when it is refused its address goes and the other way starts`() {
-        val given = given(CastItem("film", resource("hvc1-whole-320x180.mp4").path, durationMs = 9_000))
+        val film = resource("hvc1-whole-320x180.mp4")
 
-        val load = server.loadOf(given, "Film", startAtMs = 5_000) { null }
-        val instead = refused(given).what
+        val load = loaded(CastItem("film", film.path, durationMs = 9_000))
+        val given = get(load.url).first
+        val instead = (load.refused() as NextWay.Go).what
 
-        assertEquals(listOf(given.url, "video/mp4", "Film"), listOf(load.url, load.contentType, load.title))
+        assertTrue(load.url, load.url.endsWith("/original.mp4"))
+        assertEquals(listOf("video/mp4", "Film"), listOf(load.contentType, load.title))
         assertEquals(5_000L to true, load.startAtMs to load.picture)
-        assertEquals(given.file, load.file)
-        assertEquals("http://pi/list" to 7_000L, instead.url to instead.startAtMs)
-        assertEquals(404, get(given.url).first)
+        assertEquals(FileKind("video/mp4", "hvc1") to film.length(), load.file?.let { it.kind to it.bytes })
+        assertTrue(instead.url, instead.url.endsWith("/hls.m3u8"))
+        assertEquals(7_000L, instead.startAtMs)
+        assertEquals(200 to 404, given to get(load.url).first)
     }
 
     @Test
@@ -295,7 +301,7 @@ class CastStreamServerOriginalTest {
         val film = withItsSoundFirst(resource("avc-fragmented-sidx.mp4").readBytes(), soundInPieces())
         val file = File(dir, "sound-first.mp4").apply { writeBytes(film) }
 
-        assertEquals(FileKind("video/mp4"), given(CastItem("film", file.path)).file.kind)
+        assertEquals(FileKind("video/mp4", sound = Sounds.AAC), given(CastItem("film", file.path)).file.kind)
     }
 
     @Test

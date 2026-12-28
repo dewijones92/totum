@@ -19,7 +19,9 @@ import com.dewijones92.totum.playback.cast.MediaTools
 import com.dewijones92.totum.playback.cast.OpenedCast
 import com.dewijones92.totum.playback.cast.PatientUpstream
 import com.dewijones92.totum.playback.cast.ScreenLink
+import com.dewijones92.totum.playback.cast.SendingWalk
 import com.dewijones92.totum.playback.cast.UpstreamReply
+import com.dewijones92.totum.playback.cast.WantedThere
 import com.dewijones92.totum.polite.Politeness
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -67,8 +69,6 @@ internal class PiStreams(
         boosts = { id -> (playing[id]?.sound ?: SoundSettings()).boost != VolumeBoost.OFF },
     )
 
-    val originals = PiOriginals(server, tvs) { item, sound -> playing[item.mediaId] = Playing(item, sound) }
-
     val available: Boolean get() = base != null
 
     val relayed: Int get() = relay.offered()
@@ -83,14 +83,14 @@ internal class PiStreams(
         return true
     }
 
-    fun urlFor(tv: PiCastTv, item: CastItem, sound: SoundSettings, format: CastFormat = CastFormat.DASH): String? {
+    fun walk(tv: PiCastTv, wanted: WantedThere, sound: SoundSettings): SendingWalk {
+        val item = wanted.item
         tvs.expect(item.mediaId, tv)
         playing[item.mediaId] = Playing(item, sound)
-        return server.urlFor(item, format).also {
+        return server.walk(wanted).also {
             Diag.log(
                 "cast-target",
-                "${tv.label}: ${item.mediaId} -> ${it ?: "given as it is"} as " +
-                    "${if (it == null) format.name else CastFormat.mimeOf(it, format)} " +
+                "${tv.label}: ${item.mediaId} -> ${it.url ?: "given as it is"} for ${wanted.format.name} " +
                     "(uri=${shownHost(item.uri)} " +
                     "separateAudio=${item.separateAudioUrl != null} ladder=${item.ladder.size} " +
                     "listening=${item.listening})",

@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast.control
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.CastFormat
+import com.dewijones92.totum.playback.cast.SourceReach
 
 @Suppress("TooManyFunctions", "LongParameterList")
 public class DlnaControl(
@@ -36,6 +37,9 @@ public class DlnaControl(
     @Volatile private var picturesListed = true
 
     @Volatile private var deviceVolume: Int? = null
+
+    @Volatile override var whyFailed: WhyItFailed? = null
+        private set
 
     private val watch = RendererWatch(
         label,
@@ -142,11 +146,16 @@ public class DlnaControl(
     override fun takes(file: FileKind): TakesFile =
         SinkList(listed).spellingOf(file.type)?.let(TakesFile::As) ?: TakesFile.No(NoOriginal.NOT_ON_ITS_LIST)
 
+    override fun hears(sound: String): Takes = SinkList(listed).hears(sound)
+
+    override val saysItTakes: String? get() = listed.ifBlank { null }
+
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean): Unit =
         load(CastLoad(url, contentType, title, startAtMs, picture))
 
     override fun load(what: CastLoad) {
         watch.beforeLoad()
+        whyFailed = null
         val shown = what.picture && picturesListed
         val mime = what.contentType.takeIf { what.file != null } ?: hlsMimeFrom(listed, shown) ?: what.contentType
         val upnpClass = if (shown) Didl.VIDEO else Didl.MUSIC
@@ -162,6 +171,7 @@ public class DlnaControl(
             transport("Play", "Speed" to "1", by = patientSoap)
         } catch (e: java.io.IOException) {
             Diag.warn("cast-target", "$label: load of \"${what.title}\" was refused: ${e.message}")
+            whyFailed = notReached(descriptionUrl, e)
             watch.refused()
             return
         }
