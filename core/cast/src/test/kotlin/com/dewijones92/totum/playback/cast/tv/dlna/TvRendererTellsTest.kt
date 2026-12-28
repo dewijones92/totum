@@ -131,6 +131,18 @@ class TvRendererTellsTest {
         eventually("the new one") { "&quot;55&quot;" in lastTold() }
     }
 
+    @Test
+    fun `the volume is told too when it is changed at the TV itself`() {
+        subscribe(service = "RenderingControl")
+        eventually("the volume as it is") { told.isNotEmpty() && "&quot;30&quot;" in lastTold() }
+        tv.later(0)
+
+        tv.player.volume(70)
+        tv.later(0)
+
+        eventually("the new one") { "&quot;70&quot;" in lastTold() }
+    }
+
     private companion object {
         const val FRIEND = "127.0.0.2"
     }

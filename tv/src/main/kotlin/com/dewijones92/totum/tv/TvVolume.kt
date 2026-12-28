@@ -10,7 +10,7 @@ internal class TvVolume(context: Context) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val steps = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
 
-    private var own = 1f
+    @Volatile private var own = 1f
 
     fun applyTo(player: Player) {
         if (audio.isVolumeFixed) player.volume = own

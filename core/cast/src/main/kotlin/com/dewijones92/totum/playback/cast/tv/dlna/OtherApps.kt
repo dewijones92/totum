@@ -163,7 +163,7 @@ public class OtherApps internal constructor(
     }
 
     internal fun tick() {
-        loudness.look()
+        if (loudness.hasChanged()) onHeard()
         val now = held ?: return
         val at = clock()
         val over = now.isOver(player.now())
@@ -276,13 +276,19 @@ public class OtherApps internal constructor(
 internal class Loudness(private val player: TvPlayer) {
     @Volatile private var before: Int? = null
     private var isSilent = false
+    private var looked: Pair<Int, Boolean>? = null
 
     val percent: Int get() = player.now().volumePercent ?: 0
 
-    val muted: Boolean get() = look() != null
+    val muted: Boolean get() = volumeOfBefore() != null
+
+    fun hasChanged(): Boolean {
+        val now = percent to muted
+        return (now != looked).also { looked = now }
+    }
 
     @Synchronized
-    fun look(): Int? {
+    private fun volumeOfBefore(): Int? {
         if (percent == 0) {
             isSilent = true
         } else if (isSilent) {
@@ -298,7 +304,7 @@ internal class Loudness(private val player: TvPlayer) {
     }
 
     fun mute(on: Boolean) {
-        val was = look()
+        val was = volumeOfBefore()
         when {
             on && was == null -> {
                 before = percent
