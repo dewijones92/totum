@@ -239,18 +239,26 @@ class TheStoryTest {
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithTag("${KIDS_STOP_TAG}bakery").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(3_000)
-        compose.onNodeWithTag(KIDS_ICING_TAG).performTouchInput {
-            down(center)
-            repeat(6) { moveBy(Offset(width * 0.02f, 0f)) }
-            up()
-        }
+        aStrokeOfIcing()
         compose.mainClock.advanceTimeBy(9_000)
         assertEquals("a child who paints is told how", 0, many(KIDS_HAND_TAG))
         compose.onNodeWithTag(KIDS_SHOW_AGAIN_TAG).performTouchInput { click() }
         compose.mainClock.advanceTimeBy(600)
         assertEquals("nothing is shown to somebody who asks", 1, many(KIDS_HAND_TAG))
+        aStrokeOfIcing()
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals("the hand comes back over a child who does what it showed", 0, many(KIDS_HAND_TAG))
+        compose.onNodeWithTag(KIDS_SHOW_AGAIN_TAG).performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals("a second question is not answered", 1, many(KIDS_HAND_TAG))
         compose.mainClock.advanceTimeBy(4_000)
         assertEquals("the hand stays for good", 0, many(KIDS_HAND_TAG))
+    }
+
+    private fun aStrokeOfIcing() = compose.onNodeWithTag(KIDS_ICING_TAG).performTouchInput {
+        down(center)
+        repeat(6) { moveBy(Offset(width * 0.02f, 0f)) }
+        up()
     }
 
     @Test

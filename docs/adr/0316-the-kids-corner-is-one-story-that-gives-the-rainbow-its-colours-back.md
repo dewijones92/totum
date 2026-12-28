@@ -100,7 +100,8 @@ As in ADRs 295 and 306: no losing, no clock, no wait, nothing taken away, nobody
 ## What follows from it
 
 - `Mango` no longer looks in from the edge on an upright phone (ADR 300). It stands bottom left in every game and stop, where "show me again" is: the same place always.
-- `Voyage` has two new fields, `lesson` and `told`; an older one is read with their defaults.
+- `Voyage` has three new fields, `lesson`, `told` and `patches`; an older one is read with their defaults. Without `patches`, how many
+  patches were played is worked out from the ride, the train and the stickers.
 - Every place now has the same frame, so its board is a little lower on an upright phone.
 
 ## Alternatives not taken
