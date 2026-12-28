@@ -151,7 +151,11 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=bench")),
     )
 
-    private fun place(seen: Seen): Long? = seen.positionMs ?: control.reading()?.takeIf { it.playing }?.positionMs
+    private fun place(seen: Seen): Long? = if (seen.shows == Shows.NOTHING) {
+        null
+    } else {
+        seen.positionMs ?: control.reading()?.takeIf { it.playing }?.positionMs
+    }
 
     private fun arrives(kind: Kind, place: LongRange, step: Step): String? {
         val from = System.currentTimeMillis()
@@ -168,9 +172,9 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         val shot = File(out, "${kind.name}-${step.name}.png".lowercase())
         receiver.screenshot(shot)
         Thread.sleep(MOVES_MS)
-        val moved = (place(receiver.seen()) ?: 0) - at
+        val stands = wrongWithTheMove(at, place(receiver.seen()), MOVES_MS)
         return when {
-            moved !in MOVES_MS / 2..MOVES_MS * 2 -> "it stands: moved ${moved}ms in ${MOVES_MS}ms from ${at}ms"
+            stands != null -> stands
             kind == Kind.UPRIGHT_VIDEO -> noPicture(shot, TOP_OF_AN_UPRIGHT_ONE, BOTTOM_OF_AN_UPRIGHT_ONE)
             kind.shows == Shows.FILM -> noPicture(shot, LEFT_HALF, RIGHT_HALF)
             ended.isNotEmpty() -> "it was called ended while it played"

@@ -50,5 +50,21 @@ class WhereTheReceiverReachedThePhoneTest(unittest.TestCase):
             refused + stream + fetching + f"{HEAD}10.0.2.16 GET hls.m3u8 in 12ms\n"))
 
 
+class WhatARedJourneySaysOfTheDecoderTest(unittest.TestCase):
+    MARK = "round 1 of a film plays begins"
+    BEGAN = f"12-28 10:00:00.000  6000  6000 I totum-bench: {MARK}\n"
+    CRASH = '12-28 10:00:07.000  5005  5100 E CCodec  : Codec2 component "c2.goldfish.h264.decoder" died.\n'
+
+    def test_a_crash_during_the_journey_is_named(self):
+        self.assertIn("decoder crashed during", driver.crash_in(self.BEGAN + self.CRASH, self.MARK))
+
+    def test_a_crash_before_the_journey_is_not(self):
+        self.assertEqual("", driver.crash_in(self.CRASH + self.BEGAN, self.MARK))
+
+    def test_a_log_without_the_beginning_says_unknown(self):
+        self.assertIn("unknown", driver.crash_in(self.CRASH, self.MARK))
+        self.assertIn("unknown", driver.crash_in("", self.MARK))
+
+
 if __name__ == "__main__":
     unittest.main()

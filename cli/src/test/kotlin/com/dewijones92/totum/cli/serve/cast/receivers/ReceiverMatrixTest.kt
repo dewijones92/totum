@@ -54,15 +54,31 @@ class ReceiverMatrixTest(private val name: String) {
             Step.END, Step.QUEUE -> nextNever
             else -> null
         }
-        val wrong = already ?: bench.tried(kind, step)
+        val wrong = already ?: onceMoreAfterACrash(receiver.decoder, { tellOfASecondTry(step, it) }) { again ->
+            (if (again) broughtBack(step) else null) ?: bench.tried(kind, step)
+        }
         if (step == Step.START) never = wrong?.let { "it never started: $it" }
         if (step == Step.NEXT) nextNever = wrong?.let { "the next one never started: $it" }
         return wrong
     }
 
+    /** These steps go on with what already plays, and a crash has taken that away. */
+    private fun broughtBack(step: Step): String? = when (step) {
+        Step.SEEK, Step.PAUSE -> bench.tried(kind, Step.START)
+        Step.END -> bench.tried(kind, Step.NEXT)
+        else -> null
+    }
+
+    private fun tellOfASecondTry(step: Step, wrong: String) {
+        val told = "the emulator's own video decoder crashed, so this was done once more. The first time: $wrong"
+        say("=> ${kind.name} ${step.name}: $told")
+        doneAgain += "${kind.label}, ${step.label}: $told"
+    }
+
     companion object {
         private const val RECEIVER = "TOTUM_RECEIVER"
         private val ON_THE_SAME_ITEM = setOf(Step.KEPT_PLACE, Step.SEEK, Step.PAUSE)
+        private val doneAgain = mutableListOf<String>()
         private val began = System.currentTimeMillis()
         private val out by lazy { File(wanted("TOTUM_RECEIVER_OUT")).also { it.mkdirs() } }
         private val receiver by lazy { receiverNamed(wanted(RECEIVER)) }
@@ -88,8 +104,8 @@ class ReceiverMatrixTest(private val name: String) {
         @AfterClass
         fun saysWhy() {
             if (System.getenv(RECEIVER) == null) return
-            val why = receiver.gaps.joinToString("\n") { "- 🟡 ${it.why}" }
-            File(out, "table.md").appendText("\n$why\n")
+            val notes = receiver.gaps.map { "- 🟡 ${it.why}" } + doneAgain.map { "- 🔁 $it" }
+            File(out, "table.md").appendText("\n${notes.joinToString("\n")}\n")
         }
     }
 }
