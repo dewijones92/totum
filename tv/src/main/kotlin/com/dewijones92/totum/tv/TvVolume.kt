@@ -54,13 +54,18 @@ internal class TvVolume(context: Context) {
 
     private fun ask(step: Int) {
         main.removeCallbacks(soundsAgain)
-        runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0) }
-            .onFailure { Diag.warn(TAG, "dewidebug the TV did not let its volume be set to $step of $steps", it) }
+        turn(step)
+        if (step == 0 && step() == steps) turn(steps - 1)
         silentAtStep = step().takeIf { step == 0 && it > 0 }
         silentAtStep?.let {
             Diag.log(TAG, "dewidebug the TV stays at $it of $steps, so the player itself is silent")
             main.postDelayed(soundsAgain, LOOK_AGAIN_MS)
         }
+    }
+
+    private fun turn(step: Int) {
+        runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0) }
+            .onFailure { Diag.warn(TAG, "dewidebug the TV did not let its volume be set to $step of $steps", it) }
     }
 
     private fun step(): Int = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
