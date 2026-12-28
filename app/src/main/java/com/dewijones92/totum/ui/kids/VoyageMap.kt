@@ -83,7 +83,7 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
     fun go(stop: Stop?) {
         if (stop != null && !travels.voyage.open(stop)) return wobbles.touch()
         if (going) return enter(stop)
-        if (stop == travels.voyage.train) practice.done(Act.MAP)
+        practice.followed(stop, travels.voyage.train)
         going = true
         travels.sounds(Noise.TOOT)
         scope.launch {
@@ -136,6 +136,10 @@ private fun FlagsOnTheMap(visit: Visit, look: Look, upright: Boolean) =
         val above = if (upright && flags) FLAGS_HIGH else if (look.room.low) 4.dp else EDGE
         MangoStandsBy(look, Modifier.align(Alignment.BottomStart).padding(start = EDGE, bottom = above), upright)
     }
+
+private fun Practice.followed(stop: Stop?, next: Stop) {
+    if (stop == next) done(Act.MAP)
+}
 
 private fun MapPlan.MapOn.places(): List<Stop?> = listOf(null) + Stop.entries
 
