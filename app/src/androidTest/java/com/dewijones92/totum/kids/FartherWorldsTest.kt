@@ -15,7 +15,7 @@ import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_KEPT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_NIGHT_SKY_TAG
-import com.dewijones92.totum.ui.kids.KIDS_PAINT_TAG
+import com.dewijones92.totum.ui.kids.KIDS_POT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SOUND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STAR_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
@@ -195,7 +195,7 @@ class FartherWorldsTest {
         stops.open(Stop.PAINTS)
         val wanted = stops.market.wanted()
         val other = Paint.entries.first { it !in wanted.from }
-        games.touch("$KIDS_PAINT_TAG${other.ordinal}")
+        games.touch("$KIDS_POT_TAG${other.ordinal}")
         assertEquals(wanted.word.value, lastWord())
         stops.market.mix()
         assertTrue("the mixed colour is not said", games.voice.said.last().any { it.word == wanted.word })

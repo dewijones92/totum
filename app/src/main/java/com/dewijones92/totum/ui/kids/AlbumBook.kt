@@ -128,8 +128,8 @@ private fun Kept(thing: Keepsake, side: Dp, travels: Travels, look: Look, nth: I
     tag = "$KIDS_KEPT_TAG$nth",
     clock = look.clock,
     onTouch = {
-        val sound = if (thing.drawn == Album.THE_MELODY) Instrument.PIANO.song(travels.voyage.ownTune) else Noise.POP.sound
-        travels.tell(listOf(thing.word.value), after = sound)
+        val own = Instrument.PIANO.song(travels.voyage.ownTune).takeIf { thing.drawn == Album.THE_MELODY }
+        travels.tell(listOf(thing.word.value), after = own ?: Noise.POP.sound)
     },
     seed = nth,
 ) {

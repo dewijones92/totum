@@ -74,7 +74,7 @@ internal fun PaintsStop(travels: Travels, look: Look) {
             },
         )
         val asks = Asks(mixing.nth to mixing.poured.size, mixing.next?.ordinal, board.middleOf(table.foot, table.share))
-        val offers = OfferLook(Act.MIX, KIDS_PAINT_TAG, ::word)
+        val offers = OfferLook(Act.MIX, KIDS_POT_TAG, ::word)
         Offering(board, bench, Paint.entries.size, asks, offers, travels, ::pour) { nth, _ ->
             Spacer(Modifier.fillMaxSize().drawBehind { pot(Paint.entries[nth].colour) })
         }
@@ -135,4 +135,4 @@ private fun DrawScope.pot(colour: Color) {
     drawCircle(colour, size.width * 0.07f, Offset(size.width * 0.3f, size.height * 0.46f))
 }
 
-internal const val KIDS_PAINT_TAG = "kids-paint-"
+internal const val KIDS_POT_TAG = "kids-pot-"

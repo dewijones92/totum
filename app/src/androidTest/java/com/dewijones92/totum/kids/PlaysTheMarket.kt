@@ -2,7 +2,7 @@ package com.dewijones92.totum.kids
 
 import com.dewijones92.totum.ui.kids.KIDS_FRUIT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LANTERN_TAG
-import com.dewijones92.totum.ui.kids.KIDS_PAINT_TAG
+import com.dewijones92.totum.ui.kids.KIDS_POT_TAG
 
 internal class PlaysTheMarket(private val games: KidsGamesShown) {
 
@@ -28,7 +28,7 @@ internal class PlaysTheMarket(private val games: KidsGamesShown) {
         games.pass(ENDS_MS)
     }
 
-    fun mix() = wanted().from.forEach { games.touch("$KIDS_PAINT_TAG${it.ordinal}") }
+    fun mix() = wanted().from.forEach { games.touch("$KIDS_POT_TAG${it.ordinal}") }
 
     fun wanted(): Mixed = Mixed.entries.first { it.word == asked() }
 
