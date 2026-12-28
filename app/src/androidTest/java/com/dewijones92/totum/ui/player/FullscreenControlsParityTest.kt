@@ -27,15 +27,31 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.AudioTrackTag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.moments.Moments
+import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.Chapter
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.ScreenTarget
+import com.dewijones92.totum.playback.ScreenTargets
 import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.SubtitleChoice
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.queue.PlayTrail
+import com.dewijones92.totum.queue.TrailNavigation
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.cast.LocalScreenControl
+import com.dewijones92.totum.ui.cast.SCREEN_BUTTON_TAG
+import com.dewijones92.totum.ui.common.LocalMoments
+import com.dewijones92.totum.ui.common.MomentsHost
+import com.dewijones92.totum.ui.mainThreadScope
 import com.dewijones92.totum.video.VideoQuality
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -80,12 +96,27 @@ class FullscreenControlsParityTest {
         ChosenBrightness.forget()
     }
 
+    private val container = FakeAppContainer()
+    private val trail = PlayTrail().apply { listOf("one", "two").forEach { noted(playable(it)) } }
+    private val trailNavigation = TrailNavigation(trail, container.playbackQueue, mainThreadScope())
+    private val moments = MomentsHost(Moments(), save = {}, play = { _, _ -> })
+    private val screens = FakePlaybackController().apply {
+        screensFlow.value = ScreenTargets(listOf(ScreenTarget("desk", "The desk")))
+    }
+
+    private fun playable(id: String) = PlayableItem(
+        MediaItem(MediaItemId(id), SourceId("feed"), "Title of $id", publishedAt = null, duration = null),
+        PlayHandle.Podcast(),
+    )
+
     private fun text(id: Int) = composeTestRule.activity.getString(id)
 
     private fun sheetControl(labelRes: Int) = composeTestRule.onNode(
         hasAnyAncestor(hasTestTag(FULLSCREEN_CONTROLS_SHEET_TAG))
             .and(hasContentDescription(text(labelRes))),
     )
+
+    private fun inSheet(tag: String) = hasAnyAncestor(hasTestTag(FULLSCREEN_CONTROLS_SHEET_TAG)).and(hasTestTag(tag))
 
     private fun sheetText(label: String) = composeTestRule.onNode(
         hasAnyAncestor(hasTestTag(FULLSCREEN_CONTROLS_SHEET_TAG))
@@ -106,6 +137,9 @@ class FullscreenControlsParityTest {
             CompositionLocalProvider(
                 LocalDensity provides density,
                 LocalConfiguration provides configuration,
+                LocalTrail provides trailNavigation,
+                LocalMoments provides moments,
+                LocalScreenControl provides screens,
             ) {
                 TotumTheme {
                     FullPlayerOverlay(
@@ -189,10 +223,16 @@ class FullscreenControlsParityTest {
             R.string.auto_play_next,
             R.string.sabr_playback,
             R.string.kid_lock,
+            R.string.moment_save,
+            R.string.like,
+            R.string.dislike,
+            R.string.watch_later_save,
             R.string.queue_menu,
         ).forEach { labelRes ->
             sheetControl(labelRes).performScrollTo().assertIsDisplayed()
         }
+        composeTestRule.onNode(inSheet(TRAIL_BACK_TAG)).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNode(inSheet(SCREEN_BUTTON_TAG)).assertIsDisplayed()
 
         sheetControl(R.string.skip_silence).performScrollTo().performClick()
         composeTestRule.waitForIdle()
@@ -255,8 +295,9 @@ class FullscreenControlsParityTest {
 
         composeTestRule.onNodeWithTag(FULLSCREEN_CONTROLS_BUTTON_TAG).performClick()
         composeTestRule.waitForIdle()
-        sheetControl(R.string.queue_menu).performScrollTo().assertIsDisplayed()
         TestShots.take("fullscreen-controls-sheet-large-font")
+        sheetControl(R.string.queue_menu).performScrollTo().assertIsDisplayed()
+        TestShots.take("fullscreen-controls-sheet-large-font-end")
 
         sheetControl(R.string.queue_menu).performClick()
         composeTestRule.waitForIdle()

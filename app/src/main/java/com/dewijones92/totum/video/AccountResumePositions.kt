@@ -101,11 +101,17 @@ class AccountResumePositions(
 
     suspend fun settleResets(account: Map<String, AccountProgress>) = resets.settleAll(account)
 
-    suspend fun overriddenByReset(itemId: MediaItemId, before: PlayState = PlayState.Unplayed) {
+    suspend fun overriddenByReset(
+        itemId: MediaItemId,
+        before: PlayState = PlayState.Unplayed,
+        clearHere: suspend () -> Unit = {},
+    ) {
         resets.note(itemId, before)
+        val alreadyUsedMs = reconciled.reconciledMs(itemId)
+        known(itemId)?.positionMs?.takeIf { it != alreadyUsedMs }?.let { reconciled.reconcile(itemId, it) }
+        clearHere()
         val (remote, note) = remoteFor(itemId)
         val remoteMs = remote?.positionMs
-        val alreadyUsedMs = reconciled.reconciledMs(itemId)
         val outcome = when {
             remoteMs == null -> "the account holds no position, so there is nothing to keep it from winning back"
             remoteMs == alreadyUsedMs -> "the account's ${remoteMs}ms was already acted on, so it stays old news"

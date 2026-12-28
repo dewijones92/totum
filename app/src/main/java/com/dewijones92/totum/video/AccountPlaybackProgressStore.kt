@@ -19,8 +19,11 @@ internal class AccountPlaybackProgressStore(
     override suspend fun setPlayed(itemId: MediaItemId, played: Boolean) {
         val before = local.playState(itemId)
         val knownDurationMs = if (!played) local.durationMs(itemId) else null
-        if (!played) account.overriddenByReset(itemId, before)
-        local.setPlayed(itemId, played)
+        if (played) {
+            local.setPlayed(itemId, true)
+        } else {
+            account.overriddenByReset(itemId, before) { local.setPlayed(itemId, false) }
+        }
         when {
             !played -> byHand.unplayed(itemId, startedHere = before != PlayState.Unplayed, knownDurationMs)
             before is PlayState.Played -> Diag.log(

@@ -9,7 +9,7 @@ updated: 2026-12-27
 
 - Status: Accepted (Dewi asked on 27 Dec 2026 for Skip silences and the other player controls to be reachable in fullscreen, with type safety to keep the two surfaces in sync)
 - Date: 2026-12-27
-- Related: [ADR 62](0062-the-quick-controls-sit-under-the-title.md) (quick strip controls), [ADR 229](0229-one-player-for-every-destination.md) (one player for every destination), [ADR 249](0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md) (fading video controls), [ADR 251](0251-a-long-press-on-the-fullscreen-picture-locks-the-brightness-and-volume-swipes-until-switched-off.md) and [ADR 261](0261-a-5-second-hold-switches-the-brightness-and-volume-swipes-off-and-on.md) (padlock and swipes switch)
+- Related: [ADR 62](0062-the-quick-controls-sit-under-the-title.md) (quick strip controls), [ADR 229](0229-one-player-for-every-destination-the-device-is-a-colour-and-a-line.md) (one player for every destination), [ADR 249](0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md) (fading video controls), [ADR 251](0251-a-long-press-on-the-fullscreen-picture-locks-the-brightness-and-volume-swipes-until-switched-off.md) and [ADR 261](0261-a-5-second-hold-switches-the-brightness-and-volume-swipes-off-and-on.md) (padlock and swipes switch)
 
 ## Context
 

@@ -33,7 +33,7 @@ before the testing stretch, 87.5% after
 | Saved progress clears; a playing, paused or ended item goes to 0 and another is left alone; a lined-up next item is dropped; random starts, waiting device places, a Pi target's current item and an item waiting in its queue are reset | `:app` `MarkUnplayedResetsProgressTest` (11) |
 | Which of the two marks a state, or several items, offer | `:app` `PlayedSheetActionsTest` (4) |
 | YouTube is told 0 for an item started here even when its copy is old, never for one never started, and one waiting report is replaced | `:app` `PlayedByHandReporterTest` (4 new) |
-| Our own old place turning up late on the account, or while the reset waits offline, does not come back; a further one does | `:app` `AResetStaysResetTest` (3 new) |
+| Our own old place turning up late on the account, or while the reset waits offline, does not come back, nor while the account is slow to answer the reset; a further one does | `:app` `AResetStaysResetTest` (4 new) |
 | Jellyfin is told 0 with the length, and an older place there does not come back while the reset waits | `:app` `JellyfinResumeStoreTest` (2 new) |
 | The Pi's deck resets the current item, and only the start place of one that waits | `:cli` `TargetDeckRestartPlaceTest` (3 new) |
 | The menu offers it for started and played items, in sight without scrolling and saying 0:00; several chosen items and a book's started chapters go back together (pictures `half-watched-item-menu`, `half-watched-items-chosen`) | instrumented `:app` `MarkUnplayedMenuTest` (7) |

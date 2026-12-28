@@ -8,13 +8,19 @@ import com.dewijones92.totum.domain.fake.InMemoryReconciledAccountProgress
 import com.dewijones92.totum.innertube.feeds.AccountProgress
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.fake.InMemoryPlaybackProgressStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AResetStaysResetTest {
     private val id = MediaItemId("resetme")
     private val hour = 3_600_000L
@@ -115,6 +121,25 @@ class AResetStaysResetTest {
         account.refresh()
 
         assertEquals(hour * 3 / 4, store.resumePositionMs(id))
+    }
+
+    @Test
+    fun `a replay while the account is slow to answer the reset starts at the beginning`() = runTest {
+        history.watched = mapOf(id.value to AccountProgress(hour / 2, hour))
+        val account = positions(backgroundScope)
+        account.refresh()
+        val store = AccountPlaybackProgressStore(local, account)
+        local.save(id, 10_000, hour)
+        clock += STALE_MS + 1
+        history.watchedGate = CompletableDeferred()
+
+        val reset = launch { store.setPlayed(id, false) }
+        runCurrent()
+
+        assertTrue("the account has not answered yet", reset.isActive)
+        assertEquals(PlayState.Unplayed, local.playState(id))
+        assertNull(store.resumePositionMs(id))
+        reset.join()
     }
 
     @Test
