@@ -1029,10 +1029,6 @@ public class CastStreamServer(
 
     private fun pieces(item: CastItem, format: CastFormat): String? {
         val manifest = LocalManifests.manifestAt(item.uri)
-        if (manifest != null && format != CastFormat.DASH) {
-            Diag.log("cast", "${item.mediaId}: a live manifest cannot be given as ${format.name}; given as it is")
-            return null
-        }
         if (manifest == null && HlsRelay.needs(item.uri)) return relayHls(item)
         val sources = if (manifest == null) sourcesFor(item) ?: return null else null
         val base = boundBase() ?: run {
@@ -1043,10 +1039,18 @@ public class CastStreamServer(
         if (manifest != null || sources == null) {
             server.start(port)
             host.hold(true)
-            return manifest?.let { live.open(item.mediaId, it, base, random.token()) }
+            return manifest?.let { liveFor(item, it, base, format) }
         }
         return "$base/c/${open(item, sources, base, format)}/${format.file}"
     }
+
+    private fun liveFor(item: CastItem, manifest: String, base: String, format: CastFormat): String? =
+        if (format == CastFormat.DASH) {
+            live.open(item.mediaId, manifest, base, random.token())
+        } else {
+            live.openAsHls(item, manifest, base, random.token())
+                ?.also { facts.givenAsItIs(item.mediaId, relayed = true, again = item.mediaId in movingOn) }
+        }
 
     internal fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
         val given = originals.open(item, owner, random.token(), boundBase(), takes)

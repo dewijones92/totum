@@ -89,7 +89,8 @@ public class SendingWalk internal constructor(
         picturePieces = look.cutUp,
         hasOtherVersions = item.ladder.size > 1,
         soundLiesApart = item.separateAudioUrl != null && wanted.format != CastFormat.DASH,
-        soundGoesAlone = !CastStreamServer.isAList(item.uri),
+        soundGoesAlone = !CastStreamServer.isAList(item.uri) ||
+            (wanted.format != CastFormat.DASH && LocalManifests.servesManifest(item.uri)),
         refusedBefore = refusedBefore,
     )
 
