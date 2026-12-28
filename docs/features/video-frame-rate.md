@@ -3,7 +3,7 @@ title: Smooth video at any speed
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Smooth video at any speed

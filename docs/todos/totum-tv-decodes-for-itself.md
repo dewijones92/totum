@@ -2,71 +2,27 @@
 title: Totum TV decodes for itself, and says what it can
 kind: todo
 area: cast
-priority: high
-status: open — being built (ADR 324); the words between phone and TV are there, the decoder is not
+priority: medium
+status: open — written (ADR 324); to try on a real TV, and the phone could use the same decoder
 updated: 2026-12-28
 ---
 
 # Totum TV decodes for itself, and says what it can
 
-Dewi, 26 Dec 2026: who does the hard work, the phone or the TV? Totum TV gets the original and decodes it itself. Converting on the TV
-makes no sense: it has to decode first, and then it can simply show it.
+Written on 28 Dec 2026: how and why is in [ADR 324](../adr/0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md).
 
-## The order for one item
+## To try on a real TV
 
-1. **Passed on untouched**, for sound an amplifier or soundbar takes itself (Dolby, DTS over HDMI). A decoder of ours must not come
-   before it, or a soundbar gets less than it could.
-2. **The TV's hardware decoder.**
-3. **A decoder in software**, Android's or our own.
-4. **The phone converts.** The Pi never encodes a picture, it is too slow (Dewi, 26 Dec 2026): it sends the original, repackages, or
-   converts sound.
+- [ ] Dolby and DTS with a soundbar: does it get the original? The log says "the sound is passed on as it is".
+- [ ] 1080p and 4K for five minutes, at 24 and 50 frames a second, 8 and 10 bits. The log says how many frames were missed. Software for
+      pictures is worth thinking about again only if a cheap TV box keeps up.
+- [ ] HDR.
+- [ ] TrueHD and DTS with eight channels on a 32-bit TV: does our decoder keep up?
 
-## Sound: our own decoder
+## Left to do
 
-Decided 26 Dec 2026: **Media3's own module, built on GitHub**, its versions pinned and moved together with Media3 by Renovate. It comes
-in one pull request with the original file, after photos. Replacing NextLib on the phone is a later step, with its soak.
-
-The gaps are AC-3, E-AC-3, DTS, TrueHD and ALAC. The phone already closes them with NextLib
-([ADR 200](../adr/0200-software-ffmpeg-audio-decoder-for-dolby-and-dts.md)). Compressed sizes, read from the published files on
-26 Dec 2026. Many TVs are 32-bit, so the TV's APK needs both kinds; it is 2.0 MB today.
-
-| Decoder | 32-bit ARM | 64-bit ARM | Both | Licence | |
-|---|---|---|---|---|---|
-| NextLib `1.11.1-0.19.0`, the phone's | 5.7 MB | 5.9 MB | 11.6 MB | GPL-3.0 | exactly our Media3; brings pictures (H.264, HEVC, VP8, VP9, AV1) and subtitles along, which cannot be left out |
-| Jellyfin `media3-ffmpeg-decoder` `1.9.0+1` | 0.7 MB | 0.7 MB | 1.4 MB | GPL-3.0 | sound only; made for Media3 1.9.0, ours is 1.11.1; an older FFmpeg |
-| Media3's own FFmpeg module, built here | about 0.7 MB | about 0.7 MB | about 1.4 MB | Apache-2.0, with FFmpeg as LGPL | an estimate from Jellyfin's, which is that module; ours to build and keep up to date, as `tools/ffmpeg` is |
-
-The sizes hold only while the libraries are packed (`useLegacyPackaging`, as `:app` does). Otherwise the APK carries them unpacked, about
-double.
-
-**Media3's own module** is sound only, and the phone can use the same one. There it would take the place of NextLib, of
-which the phone uses only the sound, and make the phone's APK about 5 MB smaller. The phone's change is a step of its own, with a soak.
-
-**Shared between phone and TV:** which kinds go to our decoder (`AudioDecoderRouting.kt`, which needs nothing but Media3 and the
-decoder), the R8 rules and the log line that names the decoder. They move to one small Android module. The phone's silence cutting
-(`AudioChain`) stays where it is.
-
-**It is heard only with the original file.** The phone packs only AAC, Opus and Vorbis for a cast. So the decoder comes together with
-sending the original file.
-
-## Pictures: not yet
-
-Software for HEVC, VP9 and AV1 is worth it only if a cheap TV box keeps up, and an emulator on a computer cannot show that. Measure on a
-real one first: dropped frames over five minutes of 1080p at 24 and 50 frames a second, 8 and 10 bit. Android brings software decoders
-of its own on many TVs, so measure those before adding any. Until then a picture the TV cannot decode goes to the next step.
-
-## What the TV says about itself
-
-Today's hello carries `codecs=AVC:1080+HEVC:2160` and the panel's height. `codecs` names **hardware decoders only**, as the player
-itself lists them, so no TV promises 1080p and stutters. A TV with no hardware for pictures says `AVC:480`: an empty list would make the
-phone assume H.264 as tall as the panel. Sound is not in the hello yet; Android's software decoders play it, which every TV can do.
-
-- One more field, `plays`, a small JSON: each kind of picture and sound, whether it is hardware, software or passed on, with height,
-  frame rate, bits and HDR.
-- **An older phone** passes `plays` over and goes on with `codecs`, whose form therefore never changes: only what the TV plays well.
-- **An older TV** has no `plays`. The phone then knows only `codecs`, and treats the rest as unknown, not as impossible.
-- The version stays 1. `APhoneAndATvOfDifferentVersionsTest` holds today's phone to the first of these.
-
-## The choice on the phone
-
-For each TV: "Who does the hard work? Automatic · The TV · This phone". It appears only once something can convert.
+- [ ] **"Who does the hard work? Automatic · The TV · This phone"**, for each TV, on the phone. Only once something can convert (ADR 323).
+- [ ] **The phone's own sound decoder.** NextLib could make way for the same module there: about 5 MB less, a step of its own with a soak.
+- [ ] **DTS in a transport stream of the Blu-ray kind** has no sound, on the phone and on the TV, and nobody is told. Media3 has a flag for it
+      (`FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS`), one line in `totumExtractors()`. It changes the phone too, so it is Dewi's to decide.
+- [ ] **A picture that never appears** though a decoder took it: the TV waits. It could be treated as one that stopped.

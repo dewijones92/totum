@@ -1,7 +1,7 @@
 ---
 title: Before a Media3 bump, what to run and what of ours to read against it
 kind: reference
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Before a Media3 bump
@@ -33,6 +33,11 @@ Two kinds of name say that a test pins what Media3 does **today, not what we wan
 - `aKnownDifference...` goes red on any change. Read which way it went: better is good news, so change the test and this page.
 - `aKnownCost...` is the most it may cost, and stays green when Media3 gets better. The numbers are in the log under
   `dewidebug`, and today's are in [the todo](../todos/a-book-with-many-chapters-can-start-late.md).
+
+## Take
+
+`:lib:media3-ffmpeg` holds Media3's own files (ADR 324). The TV app's workflow is red until `tools/ffmpeg/same-as-media3.sh --take` has
+fetched them for the new version. Look at what changed in them, above all in `ffmpeg_jni.cc`.
 
 ## Read
 

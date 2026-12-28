@@ -2,7 +2,7 @@
 title: MP3 in an AVI is cut into whole frames before the decoder
 kind: adr
 status: accepted
-updated: 2026-10-24
+updated: 2026-12-28
 ---
 
 # 87. MP3 in an AVI is cut into whole frames before the decoder
