@@ -14,6 +14,7 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.tv.TvMemory
+import com.dewijones92.totum.playback.cast.tv.dlna.SenderMemory
 
 internal enum class TvAsk { OPEN_THE_PAGE, THERE_IS_NO_PAGE }
 
@@ -21,6 +22,7 @@ internal class TvReady(
     private val context: Context,
     private val prefs: SharedPreferences,
     private val memory: TvMemory,
+    private val others: SenderMemory,
 ) {
     var wanted by mutableStateOf(prefs.getBoolean(WANTED, true))
         private set
@@ -31,7 +33,10 @@ internal class TvReady(
     var opensThePage = false
         private set
 
-    val needed: Boolean get() = wanted && memory.phones().isNotEmpty()
+    val needed: Boolean get() = wanted && (memory.phones().isNotEmpty() || others.wanted)
+
+    private val somebodyMaySend: Boolean
+        get() = memory.phones().isNotEmpty() || others.wanted && others.allowed().isNotEmpty()
 
     private val opensFreely: Boolean
         get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
@@ -42,13 +47,17 @@ internal class TvReady(
         runCatching {
             if (needed) ContextCompat.startForegroundService(context, service) else context.stopService(service)
         }.onFailure { Diag.warn(TAG, "dewidebug Android did not let this TV stay ready ($why)", it) }
-        Diag.log(TAG, "dewidebug ready all the time: $needed [$why, switch=$wanted, opens freely=$opensFreely]")
+        Diag.log(
+            TAG,
+            "dewidebug ready all the time: $needed " +
+                "[$why, switch=$wanted, other apps=${others.wanted}, opens freely=$opensFreely]",
+        )
     }
 
     fun look() {
         opensThePage = false
         ask = when {
-            !needed || opensFreely || prefs.getBoolean(ASKED, false) -> null
+            !needed || !somebodyMaySend || opensFreely || prefs.getBoolean(ASKED, false) -> null
             else -> ask ?: TvAsk.OPEN_THE_PAGE
         }
     }

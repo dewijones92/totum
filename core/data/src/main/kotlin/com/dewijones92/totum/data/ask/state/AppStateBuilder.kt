@@ -13,6 +13,8 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
+import com.dewijones92.totum.domain.KaraokeIds
+import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.canonicalItemId
 import com.dewijones92.totum.domain.episodeCodeOf
@@ -61,6 +63,8 @@ public data class AppStateInputs(
     public val sizeOf: (String) -> Long? = { null },
     public val secrets: List<String> = emptyList(),
     public val hosts: List<String> = emptyList(),
+    /** Private names, such as those of karaoke songs, that free text can hold. Rows leave them out by their id. */
+    public val names: List<String> = emptyList(),
     public val titleFor: (id: String, title: String, author: String?) -> String = { _, title, _ -> title },
     /** How many there were before any were left out of [listens] and [stats]. */
     public val listensInAll: Int = listens.size,
@@ -92,15 +96,18 @@ public object AppStateBuilder {
 
     public fun build(inputs: AppStateInputs): BuiltState {
         val gathered = gather(inputs)
-        val identifiers = ReportRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true)
-        val tree = StateJson.encodeToJsonElement(AppState.serializer(), gathered.state)
-        val scrubbed = StateScrub.clean(tree, identifiers)
+        val ofRows = ReportRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true)
+        val ofFreeText = ReportRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true, names = inputs.names)
+        val tree = StateJson.encodeToJsonElement(AppState.serializer(), gathered.state) as JsonObject
+        val scrubbed = tree.mapValues { (part, rows) ->
+            StateScrub.clean(rows, if (part == SETTINGS) ofFreeText else ofRows)
+        }
         return BuiltState(
-            json = scrubbed.element as JsonObject,
+            json = JsonObject(scrubbed.mapValues { it.value.element }),
             counts = gathered.counts,
             notes = gathered.notes,
-            droppedKeys = scrubbed.droppedKeys,
-            redactedValues = scrubbed.redactedValues,
+            droppedKeys = scrubbed.values.sumOf { it.droppedKeys },
+            redactedValues = scrubbed.values.sumOf { it.redactedValues },
             items = gathered.items(),
         )
     }
@@ -108,7 +115,7 @@ public object AppStateBuilder {
     /** The state before its identifiers are cleaned. [everyRow] is called for each row and may throw to stop. */
     internal fun gather(inputs: AppStateInputs, everyRow: () -> Unit = {}): GatheredState {
         val facts = Facts(inputs, everyRow)
-        val prose = ReportRedactor(inputs.secrets, inputs.hosts)
+        val prose = ReportRedactor(inputs.secrets, inputs.hosts, names = inputs.names)
         fun cleaned(text: String): String {
             everyRow()
             return prose.redact(facts.withoutHiddenTitles(text))
@@ -425,10 +432,17 @@ public object AppStateBuilder {
             )
         }
 
-        fun listen(fact: ListenFact) = ListenRow(
+        /** The row holds no id, so a karaoke song loses its names here and not when the rows are cleaned. */
+        fun listen(fact: ListenFact): ListenRow = if (KaraokeIds.isOne(fact.itemId)) {
+            listenRow(fact.copy(title = KaraokeIds.UNNAMED, author = null, source = null, album = null))
+        } else {
+            listenRow(fact.copy(title = shown(fact.itemId, fact.title, fact.author)))
+        }
+
+        private fun listenRow(fact: ListenFact) = ListenRow(
             at = at(fact.atMs),
             atMs = fact.atMs,
-            title = shown(fact.itemId, fact.title, fact.author),
+            title = fact.title,
             author = fact.author,
             source = fact.source,
             album = fact.album,
@@ -456,9 +470,13 @@ public object AppStateBuilder {
             inputs.trail.forEach(::add)
             val backed = inputs.backup.history + inputs.backup.playlists.flatMap { it.items }
             backed.mapNotNull { it.toPlayable() }.forEach(::add)
+            // Android can give a number to another file later. A short id that two items share finds neither.
+            val byShortId = keys.filter { it.startsWith(PhoneMediaIds.PREFIX) }.groupBy(PhoneMediaIds::withoutPath)
+            byShortId.forEach { (short, whole) -> whole.singleOrNull()?.let { putIfAbsent(short, getValue(it)) } }
         }
     }
 
+    private const val SETTINGS = "settings"
     private const val PERCENT = 100
     private const val MIN_HIDDEN_TITLE = 6
     private const val UNGROUPED = "(added by you, no group)"

@@ -5,15 +5,24 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.random.Random
 
-public enum class Stop {
-    PATCH,
-    BAKERY,
-    FLIGHT,
-    PARTY,
+public enum class Chapter {
+    BIRTHDAY,
+    ;
+
+    public val stops: List<Stop> get() = Stop.entries.filter { it.chapter == this }
+}
+
+public enum class Stop(public val chapter: Chapter) {
+    PATCH(Chapter.BIRTHDAY),
+    BAKERY(Chapter.BIRTHDAY),
+    FLIGHT(Chapter.BIRTHDAY),
+    PARTY(Chapter.BIRTHDAY),
     ;
 
     public val next: Stop? get() = entries.getOrNull(ordinal + 1)
     public val previous: Stop? get() = entries.getOrNull(ordinal - 1)
+    public val beginsItsChapter: Boolean get() = previous?.chapter != chapter
+    public val endsItsChapter: Boolean get() = next?.chapter != chapter
 }
 
 @Serializable
@@ -38,7 +47,32 @@ public data class Voyage(
     val birthday: Passenger = MANGO,
     val candles: Int = FIRST_CANDLES,
     val wardrobe: Wardrobe = Wardrobe(),
+    val lesson: Lesson? = Lesson.FLOWERS,
+    val told: Set<Chapter> = emptySet(),
+    val patches: Int? = null,
 ) {
+    public val patchesPlayed: Int
+        get() = patches ?: if (train > Stop.PATCH && Stop.PATCH in stickers) ride + 1 else ride
+
+    public val rainbow: List<Float>
+        get() = List(COLOURS) { nth -> Chapter.entries.getOrNull(nth)?.let(::coloured) ?: 0f }
+
+    public fun coloured(chapter: Chapter): Float {
+        val made = chapter.stops.let { stops -> stops.count { it in stickers } / stops.size.toFloat() }
+        val begun = if (lesson == null && chapter == Chapter.entries.first()) FIRST_DROPS else 0f
+        return maxOf(made, begun)
+    }
+
+    public fun learnt(done: Lesson): Voyage = if (done == lesson) copy(lesson = done.next) else this
+
+    public fun beginsAt(stop: Stop): Boolean =
+        stop == train && stop.beginsItsChapter && stop.chapter !in told
+
+    public fun toldOf(chapter: Chapter): Voyage = copy(told = told + chapter)
+
+    public fun openedAt(stop: Stop): Voyage =
+        copy(train = stop, told = told - stop.chapter, lesson = null, patches = patchesPlayed)
+
     public fun open(stop: Stop): Boolean = stop <= train || stop in stickers
 
     public fun keeping(stop: Stop, luggage: Luggage): Voyage = when {
@@ -48,7 +82,8 @@ public data class Voyage(
     }
 
     public fun finished(stop: Stop, luggage: Luggage, random: Random = Random): Voyage {
-        val kept = keeping(stop, luggage)
+        val played = if (stop == Stop.PATCH) copy(patches = patchesPlayed + 1) else this
+        val kept = played.keeping(stop, luggage)
         val next = stop.next
         return when {
             stop != train -> kept
@@ -64,6 +99,8 @@ public data class Voyage(
         birthday = birthday,
         wardrobe = wardrobe.after(Stop.PARTY, ride),
         candles = CANDLES.filter { it != candles }.random(random),
+        lesson = lesson,
+        patches = patchesPlayed,
     )
 
     public fun without(gone: Passenger.Own): Voyage = copy(
@@ -74,7 +111,9 @@ public data class Voyage(
     public companion object {
         public val MANGO: Passenger = Passenger.Ours("mango", WordId("mango"))
         public val CANDLES: IntRange = 1..5
+        public const val COLOURS: Int = 6
         private const val FIRST_CANDLES = 3
+        internal const val FIRST_DROPS = 0.2f
         private val json = Json {
             ignoreUnknownKeys = true
             coerceInputValues = true

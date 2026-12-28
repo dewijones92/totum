@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Baking
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
@@ -59,6 +60,7 @@ private class CakeAt(val board: Board) {
     val corner = Offset((board.wide - side) / 2, 0f)
 
     fun dot(at: Offset): Dot = Dot((at.x - corner.x) / side, (at.y - corner.y) / side)
+    fun onBoard(at: Dot): Dot = board.dot(Offset(corner.x + at.x * side, corner.y + at.y * side))
     fun onTheCake(at: Dot): Boolean = at.x in 0.1f..0.9f && at.y in 0.22f..0.87f
 }
 
@@ -84,6 +86,8 @@ internal fun Icing(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
             }
         },
     ) { at.Standing(drawn) }
+    val (from, to) = at.onBoard(Dot(0.3f, 0.6f)) to at.onBoard(Dot(0.7f, 0.62f))
+    Helping("icing", board, from, to, Act.ICING, onlyAsked = drawn.lines.isNotEmpty(), help = null)
     Shelf(board, ICINGS.size) { nth, side, place ->
         val paint = ICINGS[nth]
         val spoken = Words.written(travels.clip(paint))
@@ -132,6 +136,9 @@ internal fun Fruit(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
             onTap = { put(drawn, PLACES[cake.toppings.size % PLACES.size]) },
         ) { Drawn(drawn, side * 0.92f) }
     }
+    val first = shelfAt(0, TOPPINGS.size).let { Dot(it.x, it.y - 0.05f) }
+    val top = at.onBoard(Dot(0.5f, 0.36f))
+    Helping("fruit", board, first, top, Act.FRUIT, onlyAsked = cake.toppings.isNotEmpty(), help = null)
 }
 
 @Composable
@@ -152,7 +159,8 @@ internal fun Candles(board: Board, baking: Baking, travels: Travels, onCandle: (
         ) { Spacer(Modifier.fillMaxSize().drawBehind { waitingCandle(KidsPaints[nth % 4]) }) }
     }
     val next = (0 until baking.candles).firstOrNull { it !in baking.onTheCake } ?: return
-    Helping(baking.onTheCake, board, shelfAt(next, baking.candles), Dot(0.5f, 0.2f)) { onCandle(next) }
+    val waits = shelfAt(next, baking.candles).let { Dot(it.x, it.y - 0.05f) }
+    Helping(baking.onTheCake, board, waits, Dot(0.5f, 0.2f), Act.CANDLES) { onCandle(next) }
 }
 
 @Composable

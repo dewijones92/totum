@@ -4,9 +4,14 @@ public class EveryRuleRedactor(
     secrets: Collection<String> = emptyList(),
     hosts: Collection<String> = emptyList(),
     private val keepIdentifiers: Boolean = false,
+    names: Collection<String> = emptyList(),
 ) {
 
-    private val secretsByLength = secrets.map { it.trim() }.filter { it.length >= MIN_SECRET }
+    private val shortNames = names.map { it.trim() }.filter { it.length in 1 until MIN_SECRET }.distinct()
+        .map(Regex::escape)
+        .map { Regex("(?<=\")$it(?=\\\\?\")|(?<=[tT]itle=)$it(?=[,;)\\]\r\n]|\\z)") }
+
+    private val secretsByLength = (secrets + names).map { it.trim() }.filter { it.length >= MIN_SECRET }
         .distinct().sortedByDescending { it.length }
 
     private val hostsByLength = hosts.map { it.trim().removePrefix("https://").removePrefix("http://").trimEnd('/') }
@@ -17,6 +22,7 @@ public class EveryRuleRedactor(
     public fun redact(text: String): String {
         var out = text
         secretsByLength.forEach { out = out.replace(it, SECRET) }
+        shortNames.forEach { name -> out = name.replace(out, SECRET) }
         hostsByLength.forEach { out = out.replace(it, HOME_SERVER, ignoreCase = true) }
         rules.forEach { rule -> out = rule.regex.replace(out, rule.transform) }
         return out
@@ -126,7 +132,12 @@ public class EveryRuleRedactor(
             """(?:(?<![A-Za-z0-9])|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2}))""" +
                 """sk-[A-Za-z0-9_-]{20}[A-Za-z0-9_-]*"""
 
+        private const val PHONE_FILE =
+            """(phone(?:-media\.totum\.invalid)?(?::|/|%3[Aa])(?:video|audio|photo)(?::|/|%3[Aa])[A-Za-z0-9_-]+)""" +
+                """\.[A-Za-z0-9_-]+"""
+
         private val SHARED_RULES: List<Rule> = listOf(
+            Rule(Regex(PHONE_FILE), "$1"),
             Rule(Regex("""(?i)(https?|ftp)://[^\s/@:"'<>]+:[^\s/@"'<>]+@"""), "$1://"),
             Rule(
                 Regex(

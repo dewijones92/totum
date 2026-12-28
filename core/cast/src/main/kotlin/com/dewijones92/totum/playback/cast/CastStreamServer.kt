@@ -40,6 +40,8 @@ public data class CastItem(
     public val durationMs: Long? = null,
     public val subtitles: List<CastSubtitleSource> = emptyList(),
     public val defaultSubtitleLanguage: String? = null,
+    /** Whether the item has one at all, also when only its sound is wanted. */
+    public val picture: Picture = Picture.UNKNOWN,
 )
 
 public fun CastItem.soundOnly(): CastItem = copy(listening = true, ladder = emptyList())
@@ -180,9 +182,19 @@ public class CastStreamServer(
     private val steppingDown = ConcurrentHashMap.newKeySet<String>()
 
     public fun stepDown(mediaId: String): CastStep? {
-        val rungs = latest[mediaId]?.rungs
+        val session = latest[mediaId]
+        val rungs = session?.rungs
+        if (rungs?.switches == true) {
+            Diag.log(
+                "cast",
+                "$mediaId: stalled, but this screen has every picture in hand and changes it without a new start; " +
+                    "its own judge decides (see [screen])",
+            )
+            return null
+        }
+        val measured = session?.relay?.measuredKbps()
         val from = rungs?.rungs?.firstOrNull()?.first
-        val lower = rungs?.nextCeiling()
+        val lower = rungs?.nextCeiling(measured)
         if (from == null || lower == null) {
             Diag.log(
                 "cast",
@@ -198,7 +210,8 @@ public class CastStreamServer(
         Diag.warn(
             "cast",
             "$mediaId: stepping down from ${from.label}${from.fps?.let { " @${it}fps" }.orEmpty()} " +
-                "to ${lower.text} because the TV keeps stalling [ceiling now ${lower.text}]",
+                "to ${lower.text} because the TV keeps stalling [ceiling now ${lower.text}, " +
+                "measured ${measured?.let { "${it}kbps" } ?: "nothing yet"}]",
         )
         return CastStep(from.quality, lower.height, toFps = lower.fps)
     }
@@ -458,8 +471,9 @@ public class CastStreamServer(
                 "; sound only"
             }
             Diag.warn("cast", "${item.mediaId}: $what$why", e)
-            val reason = if (cannotConnect != null) Reason.SOURCE_NOT_REACHED else Reason.CANNOT_BE_READ
-            ifLatest { facts.picture(item.mediaId, Part.LeftOut(Why(reason, e.message.orEmpty()))) }
+            val left = cannotConnect?.let { Why(Reason.SOURCE_NOT_REACHED, it.reason) }
+                ?: CastFailures.whyOf(SourceGone.orSame(url, e))
+            ifLatest { facts.picture(item.mediaId, Part.LeftOut(left)) }
         }
 
         private fun chooseRung(url: String): Boolean {
@@ -817,10 +831,8 @@ public class CastStreamServer(
         val pictureWhy: String,
     )
 
-    private fun Sources.pictureSoFar(): Part = when {
-        video != null -> Part.Unknown
-        else -> SendingFacts.noPicture(listening)
-    }
+    private fun Sources.pictureSoFar(item: CastItem): Part =
+        if (video != null) Part.Unknown else SendingFacts.noPicture(item)
 
     private fun sourcesFor(item: CastItem): Sources? {
         val uri = item.uri
@@ -1000,7 +1012,7 @@ public class CastStreamServer(
         val status = replyStatus(reply)
         when {
             status >= Http.CLIENT_ERROR -> {
-                failures.failed(mediaId, what, IOException("the source answered $status for $what"))
+                failures.failed(mediaId, what, SourceSaidNo(status))
                 return reply
             }
             what == HlsRelay.ENTRY -> {
@@ -1035,7 +1047,7 @@ public class CastStreamServer(
         val token = random.token()
         val again = item.mediaId in steppingDown || originals.isRefused(item.mediaId)
         val session = sessionFor(token, item, sources, format)
-        facts.opened(item.mediaId, sources.pictureSoFar(), again)
+        facts.opened(item.mediaId, sources.pictureSoFar(item), again)
         sessions[token] = session
         latest[item.mediaId] = session
         kept.opened(token).mapNotNull { sessions.remove(it) }.forEach { left ->
@@ -1174,7 +1186,8 @@ public class CastStreamServer(
         val unreachable = SourceReach.inChain(cause)
         when {
             unreachable != null -> failures.unreachable(session.item.mediaId, what, unreachable)
-            SoundDecoders.missing(cause) == null -> failures.failed(session.item.mediaId, what, cause)
+            SoundDecoders.missing(cause) == null ->
+                failures.failed(session.item.mediaId, what, SourceGone.orSame(session.audioSource, cause))
         }
     }
 

@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast.discovery
 
+import com.dewijones92.totum.playback.cast.tv.dlna.rendererIdOf
+
 public enum class DiscoveredProtocol {
     TOTUM_TV,
     CHROMECAST,
@@ -24,4 +26,7 @@ public data class DiscoveredDevice(
 ) {
     public val allOptions: List<DiscoveredDevice>
         get() = listOf(this.copy(alternatives = emptyList())) + alternatives
+
+    public fun isTheRendererOf(tvId: String): Boolean =
+        protocol == DiscoveredProtocol.DLNA && "uuid:${rendererIdOf(tvId)}" in id
 }

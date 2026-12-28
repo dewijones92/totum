@@ -37,6 +37,7 @@ data class AskStatePorts(
     val starredName: String,
     val secrets: () -> List<String> = { emptyList() },
     val hosts: () -> List<String> = { emptyList() },
+    val names: () -> List<String> = { emptyList() },
     val titleFor: (id: String, title: String, author: String?) -> String = { _, title, _ -> title },
 )
 
@@ -128,6 +129,7 @@ class AskStateSource(
             sizeOf = sizeOf,
             secrets = ports.secrets(),
             hosts = ports.hosts(),
+            names = ports.names(),
             titleFor = ports.titleFor,
         )
     }

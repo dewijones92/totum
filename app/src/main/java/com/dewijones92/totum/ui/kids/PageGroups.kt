@@ -27,6 +27,7 @@ import com.dewijones92.totum.R
 
 internal enum class PageGroup(val title: Int, val detail: Int?) {
     GOING(R.string.kids_group_going, R.string.kids_group_going_detail),
+    STORY(R.string.kids_group_story, R.string.kids_group_story_detail),
     GAMES(R.string.kids_group_games, detail = null),
     WORDS(R.string.kids_group_words, R.string.kids_group_words_detail),
     VISITS(R.string.kids_group_visits, R.string.kids_group_visits_detail),

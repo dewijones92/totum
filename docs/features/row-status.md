@@ -3,7 +3,7 @@ title: Row status — pillar, played, offline
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Every row says what it is
@@ -50,7 +50,10 @@ PlayState = Unplayed | InProgress(positionMs, durationMs?) | Played
   survives; restarting from the beginning becomes a property of *playback*
   (`resumePositionMs` reports nothing for a completed item) rather than of storage.
 - Marked automatically at end-of-item, and by hand from the row's action sheet
-  ("Mark as played" / "Mark as unplayed") — AntennaPod's most-used action.
+  ("Mark as played" / "Mark as unplayed") — AntennaPod's most-used action. Since 2026-12-27
+  ([ADR 310](../adr/0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md)),
+  a half-watched item offers both "Mark as played" and "Mark as unplayed, back to 0:00" (`PlayedSheetActions`), near the
+  top of every item menu.
 - **Replaying clears it** once real progress accrues, but a trivial position does not:
   otherwise every replay would silently mark an item unplayed on its first tick.
 

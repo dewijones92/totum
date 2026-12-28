@@ -5,6 +5,7 @@ public class CastStallJudge(
     private val now: () -> Long = System::currentTimeMillis,
     private val graceMs: Long = GRACE_MS,
     private val neverEndsMs: Long = NEVER_ENDS_MS,
+    private val who: String = "the TV",
 ) {
     public enum class Kind { NOTHING, NOT_A_STALL, SAME_STALL, FIRST_STALL, STEP_DOWN }
 
@@ -52,7 +53,7 @@ public class CastStallJudge(
             episodeJudged = false
         }
         val reason = when {
-            readyAtMs == NEVER -> "it has not played yet on the TV (still starting)"
+            readyAtMs == NEVER -> "it has not played yet on $who (still starting)"
             !playWhenReady -> "it is paused"
             at - movedAtMs < graceMs -> "someone just moved it (seek, pause or item change)"
             else -> null
@@ -60,25 +61,25 @@ public class CastStallJudge(
         if (reason != null) {
             return Verdict(
                 Kind.NOT_A_STALL,
-                "$mediaId: the TV is buffering at ${positionMs}ms; not counted as a stall yet - $reason " +
+                "$mediaId: $who is buffering at ${positionMs}ms; not counted as a stall yet - $reason " +
                     "(still buffering ${neverEndsMs / MS_PER_S}s after that counts)",
             )
         }
         return when (stalls.count(mediaId, positionMs)) {
             StallsBeforeStepDown.Count.SAME_STALL -> Verdict(
                 Kind.SAME_STALL,
-                "$mediaId: the TV buffered again at ${positionMs}ms, too soon after the last stall to be a new " +
+                "$mediaId: $who buffered again at ${positionMs}ms, too soon after the last stall to be a new " +
                     "one; counted once",
             )
             StallsBeforeStepDown.Count.COUNTED -> Verdict(
                 Kind.FIRST_STALL,
-                "$mediaId: the TV stalled at ${positionMs}ms after playing; first stall, counting",
+                "$mediaId: $who stalled at ${positionMs}ms after playing; first stall, counting",
             )
             StallsBeforeStepDown.Count.STEP_DOWN -> {
                 episodeJudged = true
                 Verdict(
                     Kind.STEP_DOWN,
-                    "$mediaId: the TV stalled at ${positionMs}ms after playing; second stall within " +
+                    "$mediaId: $who stalled at ${positionMs}ms after playing; second stall within " +
                         "${StallsBeforeStepDown.WINDOW_MS / MS_PER_S}s, stepping down",
                 )
             }
@@ -98,7 +99,7 @@ public class CastStallJudge(
         stalls.forget(mediaId)
         return Verdict(
             Kind.STEP_DOWN,
-            "$mediaId: the TV has been buffering for ${waited / MS_PER_S}s at ${positionMs}ms without recovering " +
+            "$mediaId: $who has been buffering for ${waited / MS_PER_S}s at ${positionMs}ms without recovering " +
                 "(it played before, it is not paused); counting that as a stall that steps down",
         )
     }

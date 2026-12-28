@@ -54,6 +54,7 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.music.discoverSeed
@@ -291,6 +292,7 @@ fun mediaBulkActions(
     val actions = LocalItemActions.current
     val downloadStates = LocalDownloadStates.current
     val homeJobs = LocalHomeJobs.current
+    val playStates = LocalPlayStates.current
     val mix = LocalStartRadioMix.current
     val discover = LocalStartDiscoverFrom.current
     val resources = LocalResources.current
@@ -298,6 +300,7 @@ fun mediaBulkActions(
         val downloads = downloadStates.value
         actions?.let { a ->
             val onDisk = chosen.filter { downloads[it.id] is DownloadState.Downloaded }
+            val played = PlayedSheetActions.forStates(chosen.map { playStates.value[it.id] ?: PlayState.Unplayed })
             val songsOnly = chosen.all { it.contentKind == MediaContentKind.MUSIC }
             val alsoAtHome = onDisk.any { homeJobs.value[it.id] != null }
             val missing = chosen.filter { item ->
@@ -312,6 +315,8 @@ fun mediaBulkActions(
             listOfNotNull(
                 BulkAction(R.string.queue_play_next) { a.queue(chosen, next = true) }.takeIf { queueing },
                 BulkAction(R.string.queue_add) { a.queue(chosen, next = false) }.takeIf { queueing },
+                BulkAction(R.string.mark_unplayed) { chosen.forEach { a.setPlayed(it.id, false) } }
+                    .takeIf { played.markUnplayed },
                 BulkAction(R.string.playlist_add_to) { a.addToPlaylist(chosen) },
                 mix?.let { start -> BulkAction(R.string.radio_from_these) { start(chosen) } }
                     ?.takeIf { chosen.count { it.radioVideoId() != null } >= 2 },
@@ -340,8 +345,8 @@ fun mediaBulkActions(
                     keep = R.string.keep_them,
                 ) { onDisk.forEach { a.deleteDownload(it.id) } }
                     .takeIf { onDisk.isNotEmpty() },
-                BulkAction(R.string.mark_played) { chosen.forEach { a.setPlayed(it.id, true) } },
-                BulkAction(R.string.mark_unplayed) { chosen.forEach { a.setPlayed(it.id, false) } },
+                BulkAction(R.string.mark_played) { chosen.forEach { a.setPlayed(it.id, true) } }
+                    .takeIf { played.markPlayed },
             )
         }.orEmpty()
     }

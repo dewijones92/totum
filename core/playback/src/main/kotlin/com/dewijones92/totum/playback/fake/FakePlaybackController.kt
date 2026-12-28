@@ -225,11 +225,11 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         _events.tryEmit(PlaybackEvent.CouldNotPlay(current.itemId, current.positionMs, problem, hasSound))
     }
 
-    public fun refuseThere(device: String?, reason: String, mayMoveOn: Boolean) {
+    public fun refuseThere(device: String?, reason: String, mayMoveOn: Boolean, fileIsGone: Boolean = false) {
         val current = checkNotNull(_state.value) { "refuseThere() while nothing is playing" }
         _state.update { it?.copy(isPlaying = false, isBuffering = false, wantsToPlay = false) }
         _events.tryEmit(
-            PlaybackEvent.RefusedThere(current.itemId, current.positionMs, device, reason, mayMoveOn),
+            PlaybackEvent.RefusedThere(current.itemId, current.positionMs, device, reason, mayMoveOn, fileIsGone),
         )
     }
 
@@ -367,8 +367,27 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         _state.update { it?.copy(wantsToPlay = wanted, isPlaying = wanted && !it.isBuffering) }
     }
 
+    public val resetItems: MutableList<MediaItemId> = CopyOnWriteArrayList()
+
     override fun seekTo(positionMs: Long) {
         _state.update { it?.copy(positionMs = positionMs.coerceAtLeast(0)) }
+    }
+
+    override fun resetToStart(itemId: MediaItemId) {
+        resetItems += itemId
+        if (armedNext == itemId) disarmNext("${itemId.value} was marked unplayed")
+        _state.update { state ->
+            if (state?.itemId != itemId) {
+                state
+            } else {
+                state.copy(
+                    positionMs = 0,
+                    hasEnded = false,
+                    isPlaying = if (state.hasEnded) false else state.isPlaying,
+                    wantsToPlay = if (state.hasEnded) false else state.wantsToPlay,
+                )
+            }
+        }
     }
 
     override fun seekBackward() {

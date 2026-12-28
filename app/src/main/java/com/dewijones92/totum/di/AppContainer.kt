@@ -362,6 +362,7 @@ import com.dewijones92.totum.playback.ActiveMode
 import com.dewijones92.totum.playback.AutoAdvancer
 import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.ExploreMode
+import com.dewijones92.totum.playback.HandPlayedProgressStore
 import com.dewijones92.totum.playback.MeteredAudioSwitch
 import com.dewijones92.totum.playback.NextUpPrefetcher
 import com.dewijones92.totum.playback.PhoneFolders
@@ -369,6 +370,7 @@ import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackTee
+import com.dewijones92.totum.playback.PlaybackVitals
 import com.dewijones92.totum.playback.SharedPrefsPlaybackSpeedStore
 import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.playback.SleepTimer
@@ -508,6 +510,8 @@ import com.dewijones92.totum.video.FileLiveStatesStore
 import com.dewijones92.totum.video.FileLookupStore
 import com.dewijones92.totum.video.InnerTubePlayerStreams
 import com.dewijones92.totum.video.JellyfinResumeStore
+import com.dewijones92.totum.video.LinkNow
+import com.dewijones92.totum.video.LinkStallStepper
 import com.dewijones92.totum.video.LiveStates
 import com.dewijones92.totum.video.LiveStreamManifest
 import com.dewijones92.totum.video.PictureLimit
@@ -1065,6 +1069,10 @@ class DefaultAppContainer(
             // Known before asking, so an offline play never even starts the read that used to hang it.
             offline = ::isOffline,
             seen = SeenProgress.positions,
+            resetsToSend = {
+                accountProgressOutbox.pending().filter { it.positionMs == 0L && !it.finished }
+                    .mapTo(mutableSetOf()) { it.itemId }
+            },
         )
     }
 
@@ -1117,13 +1125,20 @@ class DefaultAppContainer(
             reconciled = reconciledAccountProgress,
             scope = applicationScope,
             held = ::reportsHeld,
+            settleResets = accountResumePositions::settleResets,
         )
     }
 
     private fun reportsHeld(): Boolean =
         context.getSharedPreferences(TEST_HOLDS_PREFS, Context.MODE_PRIVATE).getBoolean(HOLD_YOUTUBE_REPORTS, false)
 
-    override val progressByHand: PlaybackProgressStore get() = accountProgressStore
+    override val progressByHand: PlaybackProgressStore by lazy {
+        HandPlayedProgressStore(
+            inner = randomStarts,
+            resetPlayer = { playbackController.resetToStart(it) },
+            resetTargets = { targets.resetToStart(it) },
+        )
+    }
 
     // Resumes and deliberate seeks are account-aware. `playState` deliberately delegates to the
     // raw store — it answers "what does THIS DEVICE know", which is the question the account
@@ -1926,7 +1941,7 @@ class DefaultAppContainer(
                     settings.homeServerBase,
                     settings.homeServerToken,
                     settings.prowlarrApiKey,
-                    karaoke = karaoke.settings.value.secrets,
+                    karaoke = karaoke.settings.value,
                 ).redact(text)
             },
         )
@@ -2139,7 +2154,7 @@ class DefaultAppContainer(
                     settings.homeServerToken,
                     settings.prowlarrApiKey,
                     keepIdentifiers = true,
-                    karaoke = karaoke.settings.value.secrets,
+                    karaoke = karaoke.settings.value,
                 )
             },
         )
@@ -2613,6 +2628,19 @@ class DefaultAppContainer(
     override val offlineChanges: Flow<Boolean>
         get() = networkHealth.changes().map { !it.online }.distinctUntilChanged()
 
+    val linkStalls: LinkStallStepper by lazy {
+        LinkStallStepper(
+            playing = { videoPlaybackLauncher.playingOnTheLink(it) },
+            measuredKbps = PlaybackVitals::measuredKbps,
+            stepDown = { id, kbps, why -> videoPlaybackLauncher.stepDownForLink(id, kbps, why) },
+            announce = { playbackQueue.announce(QueueNotice.PictureSteppedDown(it.text, forTheLink = true)) },
+        )
+    }
+
+    private fun linkNow(): LinkNow? = PlaybackVitals.measuredKbps()
+        ?.takeIf { CastTarget.screen == null }
+        ?.let { LinkNow(it, linkStalls.stalledLately()) }
+
     override val videoPlaybackLauncher: VideoPlaybackLauncher by lazy {
         VideoPlaybackLauncher(
             videoResolver,
@@ -2635,6 +2663,7 @@ class DefaultAppContainer(
             decodeLimits = decodeLimitsStore.load(),
             onDecodeLimitsLearned = decodeLimitsStore::save,
             onPictureChosen = playedPictures::note,
+            link = ::linkNow,
         )
     }
 
@@ -2915,8 +2944,9 @@ class DefaultAppContainer(
                 starredName = STARRED_PLAYLIST_NAME,
                 secrets = {
                     val settings = appPreferences.settings.value
-                    reportSecrets(settings.homeServerToken, settings.prowlarrApiKey, karaoke.settings.value.secrets)
+                    reportSecrets(settings.homeServerToken, settings.prowlarrApiKey, karaoke.settings.value)
                 },
+                names = { karaoke.settings.value.names.toList() },
                 hosts = { knownHomeHosts(appPreferences.settings.value.homeServerBase) },
                 titleFor = { id, title, author -> aiFeatures.spoilerShield.titleOf(MediaItemId(id), title, author) },
             ),
@@ -3147,6 +3177,7 @@ private fun followSkipRequests(c: DefaultAppContainer, context: Context) = c.app
         announce = { rung -> c.playbackQueue.announce(QueueNotice.PictureSteppedDown(rung.text)) },
         handled = c.playbackController::pictureStallHandled,
     ).follow(c.playbackController.pictureStalls)
+    c.linkStalls.follow(c.applicationScope, c.playbackController.state)
 }
 
 private fun startHomeAhead(c: DefaultAppContainer) {

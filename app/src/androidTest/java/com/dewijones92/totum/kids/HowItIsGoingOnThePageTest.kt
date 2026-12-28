@@ -10,6 +10,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -21,8 +24,12 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_ABOUT_THE_WORD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_AGAIN_YES_TAG
+import com.dewijones92.totum.ui.kids.KIDS_CHAPTER_TAG
 import com.dewijones92.totum.ui.kids.KIDS_EMPTY_THE_LIST_TAG
+import com.dewijones92.totum.ui.kids.KIDS_LESSONS_AGAIN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LEVEL_TAG
+import com.dewijones92.totum.ui.kids.KIDS_MUSIC_TAG
+import com.dewijones92.totum.ui.kids.KIDS_OPEN_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_WORD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PRACTISE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_VISIT_TAG
@@ -84,6 +91,28 @@ class HowItIsGoingOnThePageTest {
         repeat(2) { compose.touchInACard(level, "$level-down") }
         assertEquals(Step.FIRST, step())
         compose.onNodeWithTag("$level-down").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aGrownUpOpensAnyPlaceShowsTheFirstStepsAgainAndSwitchesTheMusicOff() {
+        show()
+        corner.keep(Voyage(lesson = null))
+        compose.openThePageAt(PageGroup.STORY)
+        val chapter = "$KIDS_CHAPTER_TAG${Chapter.BIRTHDAY.name}"
+        compose.scrollThePageTo(chapter)
+        TestShots.take("kids-page-story")
+        compose.touchInACard(chapter, "$KIDS_OPEN_STOP_TAG${Stop.PARTY.name}")
+        assertEquals(Stop.PARTY, corner.voyage().train)
+        compose.touchInACard(KIDS_LESSONS_AGAIN_TAG, KIDS_LESSONS_AGAIN_TAG)
+        assertEquals(Lesson.FLOWERS, corner.voyage().lesson)
+        assertEquals("the train stays", Stop.PARTY, corner.voyage().train)
+        compose.scrollThePageTo(KIDS_MUSIC_TAG)
+        assertTrue(corner.settings.value.music)
+        compose.onNodeWithTag(KIDS_MUSIC_TAG).performScrollTo()
+        compose.onNode(isToggleable() and hasAnyAncestor(hasTestTag(KIDS_MUSIC_TAG)), useUnmergedTree = true)
+            .performClick()
+        compose.waitForIdle()
+        assertFalse(corner.settings.value.music)
     }
 
     @Test

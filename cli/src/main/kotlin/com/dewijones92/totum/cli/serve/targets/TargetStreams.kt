@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
+import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.innertube.feeds.SeenProgress
 import com.dewijones92.totum.playback.cast.CastItem
 import java.io.File
@@ -61,6 +62,7 @@ internal class TargetStreams(
             listening = !picture,
             durationMs = item.item.duration?.inWholeMilliseconds,
             subtitles = captions.tracks,
+            picture = item.picture,
         )
         return TargetStream(url, cast, captions.whyNone)
     }

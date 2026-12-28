@@ -16,7 +16,7 @@ internal class SinkList(sink: String) {
         }
     }
 
-    private companion object {
+    companion object {
         val OTHER_NAMES = listOf(
             setOf("video/x-matroska", "video/matroska", "video/x-mkv", "video/mkv"),
             setOf("video/x-msvideo", "video/msvideo", "video/avi", "video/x-avi"),

@@ -39,6 +39,7 @@ import com.dewijones92.totum.diagnostics.GitHubReportSources
 import com.dewijones92.totum.diagnostics.OpenedReport
 import com.dewijones92.totum.diagnostics.OpenedReports
 import com.dewijones92.totum.diagnostics.reportRedactorFor
+import com.dewijones92.totum.karaoke.KaraokeSettings
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.rememberLinkOpener
 import com.dewijones92.totum.ui.common.rememberSuspendCopier
@@ -64,12 +65,12 @@ internal fun ReportDialog(
     if (settings.reportsToHome()) {
         DiagnosticsNoteDialog(onDismiss = onDismiss, onSend = onSendToPi)
     } else {
-        GitHubReportDialog(settings, karaoke.secrets, onDismiss)
+        GitHubReportDialog(settings, karaoke, onDismiss)
     }
 }
 
 @Composable
-private fun GitHubReportDialog(settings: AppPreferences.Settings, karaoke: List<String>, onDismiss: () -> Unit) {
+private fun GitHubReportDialog(settings: AppPreferences.Settings, karaoke: KaraokeSettings, onDismiss: () -> Unit) {
     var note by rememberSaveable { mutableStateOf<String?>(null) }
     var draftNote by rememberSaveable { mutableStateOf("") }
     val typed = note
@@ -122,7 +123,7 @@ private fun ColumnScope.EarlierReports(earlier: List<OpenedReport>) {
 @Composable
 internal fun GitHubPreviewDialog(
     settings: AppPreferences.Settings,
-    karaoke: List<String>,
+    karaoke: KaraokeSettings,
     note: String,
     onBack: () -> Unit,
     onDone: () -> Unit,

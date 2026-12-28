@@ -80,6 +80,12 @@ internal class FakeCastTv(var screen: CastScreen? = null) : CastTvPort {
         failures += mediaId to reason
     }
 
+    val filesGone = CopyOnWriteArrayList<String>()
+
+    override fun fileGone(mediaId: String) {
+        filesGone += mediaId
+    }
+
     val unreachable = mutableListOf<Pair<String, String>>()
 
     override fun sourceUnreachable(mediaId: String, reason: String) {
@@ -88,8 +94,9 @@ internal class FakeCastTv(var screen: CastScreen? = null) : CastTvPort {
     }
 }
 
-internal fun fetchFrom(url: String, range: String? = null): Pair<Int, ByteArray> {
+internal fun fetchFrom(url: String, range: String? = null, method: String = "GET"): Pair<Int, ByteArray> {
     val connection = URL(url).openConnection() as HttpURLConnection
+    connection.requestMethod = method
     range?.let { connection.setRequestProperty("Range", it) }
     val status = connection.responseCode
     val stream = if (status >= HTTP_ERROR) connection.errorStream else connection.inputStream

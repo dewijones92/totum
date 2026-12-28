@@ -80,7 +80,8 @@ alone until they need more.
 | 🔕 Work apps quiet hours: groups of apps (Work: Slack, Outlook, Teams; others) each snoozed outside their own hours, one status line on the alarm board, a notification at each change | side-quest | built 2026-11-06 (groups and change notifications too), ships off, tests written 2026-11-07 | [work-apps-quiet-hours.md](work-apps-quiet-hours.md) |
 | 🌙 Bedtime sleep timer: the sleep timer arms itself at night (stop after the current item), and every sleep timer fades out | player | built 2026-11-06, ships off, tests written 2026-11-07 (ADR 133) | [bedtime-sleep-timer.md](bedtime-sleep-timer.md) |
 | Downloads (video merge, sponsors skipped live from the latest list (ADR 16) / podcast enclosure) | downloads | shipped | — |
-| Comments, related, like/dislike, Watch Later, subscribe | video | shipped | — |
+| 💬 Comments: Top/Newest sorting, top-level and reply pagination with deduplication and retry, pinned/creator/hearted/edited badges, clickable timestamps, copy via Teller, collapsible long comments and per-video cache | video/player | built 2026-12-27 (ADR 309; tests written) | [comments.md](comments.md) |
+| Related, like/dislike, Watch Later, subscribe | video | shipped | — |
 | Playlists (account) | video | shipped | — |
 | Channel page (subscribe + uploads) | channel | shipped | — |
 | Chapters (yt-dlp + Podcasting 2.0 `psc`/remote) + seek-bar markers | playback | shipped | — |
@@ -110,7 +111,7 @@ alone until they need more.
 | Play history (recently played, both pillars) | library | shipped | [play-history.md](play-history.md) |
 | Source pages (channel page + podcast feed page, shared `SourceHeader`) | channel/podcasts | shipped | — |
 | Go to channel / podcast from any row (`SourceLocator`) | ui | shipped | [../todos/go-to-channel-action.md](../todos/go-to-channel-action.md) |
-| 📺 Totum TV: a small app for an Android TV that plays what the phone sends, paired once with a PIN | cast | in progress 2026-12-26 (ADR 297): both halves are written; no real TV tried | [totum-tv.md](totum-tv.md) |
+| 📺 Totum TV: a small app for an Android TV that plays what the phone sends, paired once with a PIN, and what other apps send over DLNA, each allowed once | cast | in progress 2026-12-28 (ADRs 297, 315): written; no real TV and no other people's app tried | [totum-tv.md](totum-tv.md) |
 | Cast to TV (Chromecast): podcasts, local files and video, to the LG and the Chromecast Ultra | cast | built, in use since 2026-10-21 (this row said "best-effort, video casting fragile" and contradicted the casting row above; see ADR 164) | [casting.md](casting.md) |
 | Explore channel content (InnerTube tabs: Videos/Shorts/Playlists) | channel | shipped | [channel-browse.md](channel-browse.md) |
 | One visual language across the app | ui | shipped | [visual-language.md](visual-language.md) |

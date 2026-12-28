@@ -310,16 +310,34 @@
     <string name="related_error">❌ Couldn\'t load related videos.</string>
 
     <string name="comments_title">Comments</string>
+    <string name="comments_title_with_count">%1$s · %2$s</string>
+    <string name="comments_sort_top">🔥 Top</string>
+    <string name="comments_sort_newest">🕒 Newest</string>
     <string name="comments_loading">⏳ Loading comments…</string>
     <string name="comments_empty">📭 No comments.</string>
     <string name="comments_disabled">🚫 Comments are turned off for this video.</string>
     <string name="comments_error">❌ Couldn\'t load comments.</string>
-    <!-- Compact reply count next to a comment; English-only app. -->
-    <string name="comments_replies" tools:ignore="PluralsCandidate">%1$d replies</string>
+    <string name="comments_show_more">Show more comments</string>
+    <string name="comments_loading_more">⏳ Loading more comments…</string>
+    <string name="comments_load_more_error">❌ Couldn\'t load more comments.</string>
+    <string name="comments_pinned">📌 Pinned</string>
+    <string name="comments_creator">Creator</string>
+    <string name="comments_verified">Verified author</string>
+    <string name="comments_hearted">❤️ Creator</string>
+    <string name="comments_edited">Edited</string>
+    <string name="comments_copy_what">comment</string>
+    <string name="comments_replies_view">💬 View replies</string>
+    <string name="comments_replies_many">💬 %1$s replies</string>
+    <plurals name="comments_replies_count">
+        <item quantity="one">💬 %1$d reply</item>
+        <item quantity="other">💬 %1$d replies</item>
+    </plurals>
     <string name="replies_hide">Hide replies</string>
     <string name="replies_loading">⏳ Loading replies…</string>
     <string name="replies_error">❌ Couldn\'t load replies.</string>
     <string name="replies_show_more">Show more replies</string>
+    <string name="replies_loading_more">⏳ Loading more replies…</string>
+    <string name="replies_load_more_error">❌ Couldn\'t load more replies.</string>
     <string name="like">Like</string>
     <string name="liked">👍 Liked</string>
     <string name="dislike">Dislike</string>
@@ -547,6 +565,11 @@
     <string name="seek_forward">Skip forward 30 seconds</string>
     <string name="fullscreen_enter">Fullscreen</string>
     <string name="fullscreen_exit">Exit fullscreen</string>
+    <string name="fullscreen_controls">Controls</string>
+    <string name="fullscreen_group_sound_and_speed">Sound &amp; speed</string>
+    <string name="fullscreen_group_picture_and_captions">Picture &amp; subtitles</string>
+    <string name="fullscreen_group_playback_and_tools">Playback &amp; tools</string>
+    <string name="fullscreen_group_actions">Actions</string>
     <string name="download">Download</string>
     <string name="download_the_sound">🎧 Download the sound only</string>
     <string name="download_choice_title">⬇️ Download “%1$s”</string>
@@ -662,7 +685,7 @@
     <string name="status_played">Played</string>
     <string name="status_unplayed">Not played yet</string>
     <string name="mark_played">Mark as played</string>
-    <string name="mark_unplayed">Mark as unplayed</string>
+    <string name="mark_unplayed">Mark as unplayed, back to 0:00</string>
     <string name="download_channel_name">Downloads</string>
     <string name="download_channel_description">Progress and results for offline downloads.</string>
     <plurals name="download_progress_title">
@@ -999,6 +1022,8 @@
     <string name="notice_stays_without_its_picture">🎧 %1$s goes on as sound on %2$s: its picture could not be loaded</string>
     <string name="notice_stays_without_its_picture_here">🎧 %1$s goes on as sound: its picture could not be loaded</string>
     <string name="notice_picture_stepped_down">📉 The picture kept freezing, so it now plays at %1$s</string>
+    <string name="notice_link_stepped_down">🐢 The link is slow, so the picture now plays at %1$s</string>
+    <string name="notice_file_is_gone">⏭️ %1$s was passed over: its file is no longer on this phone</string>
     <string name="notice_would_not_play_there">⏭️ %1$s would not play on %2$s: %3$s</string>
     <string name="notice_repeat_one_off">🔁 Repeat one is off for “%1$s”, so it can play on</string>
     <string name="notice_queue_load_timed_out">⚠️ The queue loaded too slowly: changes are not saved</string>
@@ -1050,7 +1075,7 @@
     <string name="hold_to_confirm">⏳ Hold to confirm</string>
     <string name="keep_them">Keep them</string>
     <string name="queue_group_select">☑️ Select these</string>
-    <string name="queue_group_start_again">↩️ Start again (mark unplayed)</string>
+    <string name="queue_group_start_again">↩️ Start again (mark unplayed, back to 0:00)</string>
     <plurals name="queue_group_started_again">
         <item quantity="one">↩️ %d item starts from the beginning</item>
         <item quantity="other">↩️ %d items start from the beginning</item>
@@ -1966,6 +1991,7 @@
     <string name="sending_why_no_picture">Sound is all that is played by %1$s.</string>
     <string name="sending_why_carry">This file cannot be sent this way to %1$s.</string>
     <string name="sending_why_unreadable">Totum could not read the file.</string>
+    <string name="sending_why_gone">The file is no longer there. It was deleted or moved.</string>
     <string name="sending_why_boost">Totum makes the sound louder, because volume boost is on.</string>
     <string name="sending_why_silence">Totum cuts out the silences, because skipping silence is on.</string>
     <string name="sending_why_sound_asked">You chose to listen, not to watch.</string>
@@ -1989,6 +2015,7 @@
     <string name="sending_why_nearly_every">Totum sends this kind of sound, because nearly every device plays it.</string>
     <string name="sending_why_unknown">Totum does not know why.</string>
     <string name="sending_try_another_copy">👉 Another copy of it may work.</string>
+    <string name="sending_try_download_again">👉 If it was a download, download it again.</string>
     <string name="sending_try_lower_picture">👉 A lower picture quality may work.</string>
     <string name="sending_try_another_way">👉 Tap the cast button and choose another way or another device.</string>
     <string name="sending_try_watch">👉 Choose Watch to send the picture too.</string>

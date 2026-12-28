@@ -22,7 +22,7 @@ public sealed interface Original {
     public class None(public val why: NoOriginal) : Original
 }
 
-internal enum class OriginalRefusal { THE_DEVICE_WOULD_NOT, ITS_SOURCE_BROKE }
+internal enum class OriginalRefusal { THE_DEVICE_WOULD_NOT, ITS_SOURCE_BROKE, ITS_FILE_IS_GONE }
 
 internal class RefusedOriginal(val mediaId: String?, val why: OriginalRefusal)
 
@@ -108,7 +108,11 @@ internal class OriginalCasts(
 
     fun refused(url: String): RefusedOriginal {
         val entry = entries.remove(tokenIn("/c/" + url.substringAfter("/c/", "")))
-        val why = if (entry?.broke == true) OriginalRefusal.ITS_SOURCE_BROKE else OriginalRefusal.THE_DEVICE_WOULD_NOT
+        val why = when {
+            entry?.broke != true -> OriginalRefusal.THE_DEVICE_WOULD_NOT
+            SourceGone.isGone(entry.address) -> OriginalRefusal.ITS_FILE_IS_GONE
+            else -> OriginalRefusal.ITS_SOURCE_BROKE
+        }
         Diag.warn("cast", "dewidebug ${entry?.mediaId ?: "an item let go"}: the original was not played ($why)")
         return RefusedOriginal(entry?.mediaId, why)
     }
@@ -161,6 +165,7 @@ internal class OriginalCasts(
         val meter: FetchedMeter,
     ) {
         val mediaId: String get() = item.mediaId
+        val address: String get() = item.wholeAddress().orEmpty()
 
         private val asked = AtomicInteger()
 

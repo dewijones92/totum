@@ -39,12 +39,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Face
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.Tune
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
@@ -66,14 +68,22 @@ internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
     val cake = remember { partyCake(voyage) }
     var out by remember { mutableStateOf(emptySet<Int>()) }
     val dances = out.size >= cake.candles
+    val practice = LocalPractice.current
     fun blow(nth: Int) {
         if (nth in out) return
         out = out + nth
         travels.count(out.size, after = Noise.PUFF)
     }
-    DisposableEffect(travels) { onDispose { travels.tells(Happening.MusicEnds) } }
+    DisposableEffect(travels) {
+        onDispose {
+            travels.dances = false
+            travels.tells(Happening.MusicEnds)
+        }
+    }
     LaunchedEffect(dances) {
-        if (dances) travels.tells(Happening.Music(BEAT_MS))
+        travels.dances = dances
+        if (dances) practice.done(Act.BLOW)
+        if (dances) travels.tells(Happening.Music(Tune.PARTY.beatMs.toLong()))
         if (dances) delay(STANDS_MS)
         travels.say("happy-birthday")
     }
@@ -94,8 +104,6 @@ private fun partyCake(voyage: Voyage): Cake {
     val made = voyage.luggage.cake.takeIf(Cake::baked) ?: voyage.lastCake?.copy(candles = 0) ?: Cake(layers = 2)
     return made.copy(candles = made.candles.takeIf { it > 0 } ?: voyage.candles)
 }
-
-private const val BEAT_MS = 520L
 
 private class Seat(val at: Dot, val share: Float)
 
@@ -309,7 +317,15 @@ private fun Candlelight(
     )
     next()?.let { nth ->
         val at = board.dot(flames[nth])
-        Helping(out.size, board, Dot(at.x - 0.12f, at.y + 0.04f), Dot(at.x + 0.06f, at.y + 0.04f)) { blow(nth) }
+        val beside = 0.12f * board.side / board.wide
+        Helping(
+            step = out.size,
+            board = board,
+            from = Dot(at.x - beside, at.y),
+            to = Dot(at.x + beside, at.y),
+            act = Act.BLOW,
+            glow = at,
+        ) { blow(nth) }
     }
 }
 

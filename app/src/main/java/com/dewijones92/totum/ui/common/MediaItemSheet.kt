@@ -101,7 +101,7 @@ internal fun ActionSheet(
     onMoveToTop: (() -> Unit)?,
     onMoveToBottom: (() -> Unit)?,
     onSetPlayed: ((Boolean) -> Unit)?,
-    played: Boolean,
+    playedActions: PlayedSheetActions,
     onDismiss: () -> Unit,
     extras: SheetExtras = SheetExtras(),
     onPutInOrderFromHere: (() -> Unit)? = null,
@@ -134,6 +134,7 @@ internal fun ActionSheet(
             SheetAction(onAddToPlaylist, Icons.AutoMirrored.Filled.PlaylistAdd, R.string.playlist_add_to, onDismiss)
             SheetAction(onRemoveFromPlaylist, Icons.Filled.Delete, R.string.playlist_remove_from, onDismiss)
             SheetAction(onRemoveFromQueue, Icons.Filled.Delete, R.string.queue_remove, onDismiss)
+            PlayedSheetRows(onSetPlayed, playedActions, onDismiss)
             SheetAction(onPeek, Icons.Outlined.Visibility, R.string.queue_peek, onDismiss)
             SheetAction(extras.onStartRadio, Icons.Outlined.Radio, R.string.music_start_radio, onDismiss)
             SheetAction(extras.onStartDiscover, Icons.Outlined.TravelExplore, R.string.music_start_discover, onDismiss)
@@ -183,12 +184,6 @@ internal fun ActionSheet(
                 onDismiss,
             )
             SheetAction(extras.onGoToAlbum, Icons.Outlined.Album, R.string.go_to_album, onDismiss)
-            SheetAction(
-                onSetPlayed?.let { { it(!played) } },
-                if (played) Icons.Outlined.RadioButtonUnchecked else Icons.Outlined.CheckCircle,
-                if (played) R.string.mark_unplayed else R.string.mark_played,
-                onDismiss,
-            )
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -200,6 +195,21 @@ private fun GroupSheetAction(group: RowGroup?, onDismiss: () -> Unit) {
     SheetRow(Icons.Outlined.Folder, stringResource(R.string.queue_row_group_menu, group.title), SHEET_GROUP_TAG) {
         onDismiss()
         group.onMenu()
+    }
+}
+
+@Composable
+private fun PlayedSheetRows(
+    onSetPlayed: ((Boolean) -> Unit)?,
+    playedActions: PlayedSheetActions,
+    onDismiss: () -> Unit,
+) {
+    if (onSetPlayed == null) return
+    if (playedActions.markPlayed) {
+        SheetAction({ onSetPlayed(true) }, Icons.Outlined.CheckCircle, R.string.mark_played, onDismiss)
+    }
+    if (playedActions.markUnplayed) {
+        SheetAction({ onSetPlayed(false) }, Icons.Outlined.RadioButtonUnchecked, R.string.mark_unplayed, onDismiss)
     }
 }
 

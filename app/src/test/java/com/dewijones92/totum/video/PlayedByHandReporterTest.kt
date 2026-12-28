@@ -2,6 +2,7 @@ package com.dewijones92.totum.video
 
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PendingAccountProgress
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.fake.InMemoryAccountProgressOutbox
 import com.dewijones92.totum.domain.fake.InMemoryReconciledAccountProgress
@@ -40,6 +41,8 @@ class PlayedByHandReporterTest {
     private class RawStore(private val rows: MutableStateFlow<Map<MediaItemId, PlayState>>) : PlaybackProgressStore {
         override suspend fun resumePositionMs(itemId: MediaItemId): Long? = null
         override suspend fun playState(itemId: MediaItemId): PlayState = rows.value[itemId] ?: PlayState.Unplayed
+        override suspend fun durationMs(itemId: MediaItemId): Long? =
+            (rows.value[itemId] as? PlayState.InProgress)?.durationMs
         override suspend fun save(itemId: MediaItemId, positionMs: Long, durationMs: Long?, chosen: Chosen) = Unit
         override fun observeStates(): Flow<Map<MediaItemId, PlayState>> = rows.map { it }
         override suspend fun restore(itemId: MediaItemId, state: PlayState, savedAtEpochMs: Long) = true
@@ -138,7 +141,19 @@ class PlayedByHandReporterTest {
     }
 
     @Test
-    fun `a reset of an item the account has never seen does not create a history entry`() = runTest {
+    fun `a reset of an item never started anywhere does not create a history entry`() = runTest {
+        lengths[video] = 600_000
+        val store = store()
+
+        store.setPlayed(video, false)
+        runCurrent()
+
+        assertTrue(history.reports.isEmpty())
+        assertTrue(outbox.pending().isEmpty())
+    }
+
+    @Test
+    fun `a reset of an item started here tells the account even when its copy is too old to show it`() = runTest {
         lengths[video] = 600_000
         rows.value = mapOf(video to PlayState.InProgress(300_000, 600_000))
         val store = store()
@@ -146,7 +161,7 @@ class PlayedByHandReporterTest {
         store.setPlayed(video, false)
         runCurrent()
 
-        assertTrue(history.reports.isEmpty())
+        assertEquals(listOf(0f), history.reports.map { it.positionSec })
         assertEquals(null, rows.value[video])
     }
 
@@ -179,5 +194,35 @@ class PlayedByHandReporterTest {
 
         assertEquals(emptyList<MediaItemId>(), outbox.pending().map { it.itemId })
         assertEquals(attempts, history.sessionAttempts.size)
+    }
+
+    @Test
+    fun `a reset replaces a place still waiting to be sent, so only zero reaches the account`() = runTest {
+        outbox.record(PendingAccountProgress(video, 300_000, 600_000, finished = false, recordedAtEpochMs = 1L))
+        rows.value = mapOf(video to PlayState.Played)
+        val store = store()
+
+        store.setPlayed(video, false)
+        runCurrent()
+
+        assertTrue(outbox.pending().isEmpty())
+        assertEquals(listOf(0f), history.reports.map { it.positionSec })
+        assertEquals("the length came from the row that was waiting", 600f, history.reports.single().lengthSec)
+    }
+
+    @Test
+    fun `a reset keeps the local duration before deleting the row so the zero ping still goes out`() = runTest {
+        accountHolds += video
+        rows.value = mapOf(video to PlayState.InProgress(300_000, 600_000))
+        val store = store()
+
+        store.setPlayed(video, false)
+        runCurrent()
+
+        val report = history.reports.single()
+        assertEquals(0f, report.positionSec)
+        assertEquals(600f, report.lengthSec)
+        assertEquals(false, report.finished)
+        assertEquals(null, rows.value[video])
     }
 }

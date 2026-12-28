@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.sending.ComesFrom
 import com.dewijones92.totum.domain.sending.Made
@@ -123,8 +124,13 @@ internal class SendingFacts(private val tvs: CastTvPort) {
         private const val SOUND_START = "audio/init.mp4"
         val AS_IT_IS = Part.Sent(Shape(), Made.AsItIs)
 
-        fun noPicture(listening: Boolean): Part =
-            if (listening) Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR)) else Part.NotThere
+        /** A picture is only left out where there is one. What nobody knows to have one just plays its sound. */
+        fun noPicture(item: CastItem): Part =
+            if (item.listening && item.picture == Picture.YES) {
+                Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR))
+            } else {
+                Part.NotThere
+            }
 
         fun containerOf(type: String): String =
             (SharedFiles.endingOf(type) ?: type.substringAfter('/')).uppercase()
