@@ -18,8 +18,8 @@ internal class FilmSubtitles(private val tools: MediaTools?) {
                     "so only sidecar subtitle files reach the TV",
             )
         }
-        val path = videoUrl?.takeIf { !it.startsWith("http") }?.let { CastStreamServer.pathOf(it) } ?: return emptyList()
-        val file = File(path).takeIf(EmbeddedSubtitles::supports) ?: return emptyList()
+        val onDisk = videoUrl?.takeIf { !it.startsWith("http") } ?: return emptyList()
+        val file = File(CastStreamServer.pathOf(onDisk)).takeIf(EmbeddedSubtitles::supports) ?: return emptyList()
         if (!EmbeddedSubtitles.isDone(tools, file)) {
             if (preparing.add(file.path)) {
                 Diag.log(
