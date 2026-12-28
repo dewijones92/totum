@@ -112,7 +112,7 @@ private class RopeIn(private val board: Board, private val room: Rect, private v
     }
 
     private fun hangs(along: Float): Float =
-        room.top + room.height * (0.14f + 0.6f * along * (1f - along))
+        room.top + room.height * (0.12f + 0.42f * along * (1f - along))
 
     fun foot(nth: Int): Dot {
         val along = (nth + 0.5f) / many
@@ -172,10 +172,11 @@ private fun helpOf(kind: Int): String =
 
 private class SeatsIn(private val board: Board, private val room: Rect) {
     private val side = minOf(room.width / 3.1f, room.height * 0.52f)
+    private val lifted = ((room.height - side * 1.7f) * 0.5f).coerceIn(room.height * 0.06f, room.height * 0.16f)
     val share: Float = side / board.side
 
     private fun at(nth: Int) =
-        Offset(room.center.x + (nth - 1) * room.width / 3.05f, room.bottom - room.height * 0.06f)
+        Offset(room.center.x + (nth - 1) * room.width / 3.05f, room.bottom - lifted)
 
     fun foot(nth: Int): Dot = board.dot(at(nth))
 

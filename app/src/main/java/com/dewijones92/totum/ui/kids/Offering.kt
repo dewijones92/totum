@@ -136,14 +136,14 @@ internal fun Serves(
 private class ServedIn(private val board: Board, private val room: Rect) {
     private val tall = minOf(room.width * 0.62f, room.height * 0.58f)
     val share: Float = tall / board.side
-    val guest: Dot = board.dot(Offset(room.center.x + room.width * 0.08f, room.bottom - board.high * 0.02f))
+    val guest: Dot = board.dot(Offset(room.center.x + room.width * 0.12f, room.bottom - board.high * 0.02f))
     val bubble: Rect = run {
         val high = minOf(room.height * 0.3f, room.width * 0.24f)
         Rect(room.left + room.width * 0.04f, room.top, room.right - room.width * 0.04f, room.top + high)
     }
 
     fun served(nth: Int): Dot = board.dot(
-        Offset(room.left + tall * (0.27f + 0.34f * nth), room.bottom - tall * (0.02f + 0.28f * (nth % 2))),
+        Offset(room.left + tall * 0.27f, room.bottom - tall * (0.02f + 0.54f * nth)),
     )
 
     fun mouth(board: Board): Dot = board.middleOf(guest, share)
@@ -176,7 +176,7 @@ internal fun Modifier.within(place: Rect): Modifier = offset {
 
 private fun DrawScope.says(bubble: Rect) {
     val round = CornerRadius(bubble.height * 0.45f)
-    val tail = Offset(bubble.center.x + bubble.width * 0.06f, bubble.bottom)
+    val tail = Offset(bubble.center.x + bubble.width * 0.1f, bubble.bottom)
     drawRoundRect(KidsShade, bubble.topLeft + Offset(0f, bubble.height * 0.05f), bubble.size, round, alpha = 0.2f)
     drawCircle(KidsLight, bubble.height * 0.13f, tail + Offset(0f, bubble.height * 0.06f))
     drawCircle(KidsLight, bubble.height * 0.07f, tail + Offset(bubble.height * 0.08f, bubble.height * 0.28f))

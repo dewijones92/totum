@@ -5,7 +5,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.dewijones92.totum.support.StandInScreenReader
 import com.dewijones92.totum.ui.kids.KIDS_SCENE_TAG
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -20,11 +19,11 @@ class AScreenReaderPlaysEveryPlaceTest {
 
     private fun doubleTap(tag: String) {
         val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
+        assertTrue("$tag has no name", node.isNamed())
         compose.runOnUiThread {
             val told = checkNotNull(games.view).accessibilityNodeProvider
             val seen = checkNotNull(told.createAccessibilityNodeInfo(node.id)) { "$tag is hidden from a screen reader" }
             assertTrue("$tag is not said to be on the screen", seen.isVisibleToUser)
-            assertFalse("$tag has no name", seen.contentDescription.isNullOrBlank() && seen.text.isNullOrBlank())
             assertTrue(
                 "$tag cannot be pressed",
                 told.performAction(node.id, AccessibilityNodeInfo.ACTION_CLICK, null),

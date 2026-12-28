@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.KidsVoice
 
@@ -35,7 +36,7 @@ internal fun Framed(
     if (look.room.wide) {
         val sides = if (look.room.large) LARGE_SIDES else if (look.room.flags) FLAG_SIDES else SIDES
         Row(Modifier.weight(1f).padding(horizontal = EDGE).padding(top = EDGE)) {
-            Column(Modifier.width(sides.first).fillMaxHeight(), Arrangement.SpaceBetween) {
+            Column(Modifier.zIndex(1f).width(sides.first).fillMaxHeight(), Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     LanguageSign(sign, look.room)
                     if (look.room.flags) OtherFlags(sign)

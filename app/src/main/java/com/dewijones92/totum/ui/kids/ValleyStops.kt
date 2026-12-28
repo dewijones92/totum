@@ -182,11 +182,12 @@ private fun DrawScope.thinks() {
 
 private class EatersIn(private val board: Board, private val room: Rect) {
     private val whole = minOf(room.width, room.height * 1.3f)
+    private val lifted = ((room.height - whole) * 0.45f).coerceIn(board.high * 0.02f, room.height * 0.2f)
 
     fun share(nth: Int): Float = SIZES[nth] * whole / board.side
 
     private fun footAt(nth: Int) =
-        Offset(room.center.x + (ACROSS[nth] - 0.5f) * whole, room.bottom - board.high * 0.02f)
+        Offset(room.center.x + (ACROSS[nth] - 0.5f) * whole, room.bottom - lifted)
 
     fun foot(nth: Int): Dot = board.dot(footAt(nth))
 

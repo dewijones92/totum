@@ -48,14 +48,20 @@ internal fun AroundTheMap(
     val back = world.before()
     val on = world.afterIn(travels.voyage)
     val upright = board.high > board.wide
-    if (upright || low) {
+    if (upright) {
         Column(Modifier.align(Alignment.TopEnd).padding(away), Arrangement.spacedBy(8.dp)) {
             ToTheAlbum(travels, Modifier.size(side))
             ToTheBox(travels, Modifier.size(side))
         }
-        val (backAt, onAt) = if (upright) -0.3f to 0.56f else -1f to 1f
-        ToWorld(back, forward = false, Modifier.align(BiasAlignment(-1f, backAt)).padding(4.dp))
-        ToWorld(on, forward = true, Modifier.align(BiasAlignment(1f, onAt)).padding(4.dp))
+        ToWorld(back, forward = false, Modifier.align(BiasAlignment(-1f, -0.3f)).padding(4.dp))
+        ToWorld(on, forward = true, Modifier.align(BiasAlignment(1f, 0.56f)).padding(4.dp))
+    } else if (low) {
+        Row(Modifier.align(Alignment.TopStart).padding(4.dp), Arrangement.spacedBy(8.dp)) {
+            ToTheBox(travels, Modifier.size(side))
+            ToWorld(back, forward = false)
+        }
+        ToTheAlbum(travels, Modifier.align(Alignment.TopEnd).padding(away).size(side))
+        ToWorld(on, forward = true, Modifier.align(Alignment.BottomEnd).padding(4.dp))
     } else {
         Row(Modifier.align(Alignment.TopStart).padding(away), Arrangement.spacedBy(8.dp)) {
             ToTheAlbum(travels, Modifier.size(side))

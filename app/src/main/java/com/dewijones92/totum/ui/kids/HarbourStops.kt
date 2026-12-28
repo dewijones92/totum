@@ -169,17 +169,18 @@ private fun Sorting.goesWith(one: Int, other: Int) = pieces[one].goesTo == piece
 
 private class QuayIn(private val board: Board, private val room: Rect, private val many: Int) {
     val side = minOf(room.width / many, room.height * 0.5f)
+    private val top = room.top + (room.height - side * 3.2f).coerceAtLeast(0f) * 0.35f
 
     private fun across(nth: Int) = room.center.x + (nth - (many - 1) / 2f) * room.width / many
 
-    fun buoy(nth: Int): Dot = board.dot(Offset(across(nth), room.top + side * 0.35f))
+    fun buoy(nth: Int): Dot = board.dot(Offset(across(nth), top + side * 0.35f))
 
     fun boat(nth: Int, second: Boolean): Dot {
         val (aside, below) = if (second) 0.16f to 1.75f else 0f to 1.35f
-        return board.dot(Offset(across(nth) + side * aside, room.top + side * below))
+        return board.dot(Offset(across(nth) + side * aside, top + side * below))
     }
 
-    fun middle(nth: Int): Dot = board.dot(Offset(across(nth), room.top + side * 0.85f))
+    fun middle(nth: Int): Dot = board.dot(Offset(across(nth), top + side * 0.85f))
 }
 
 private fun DrawScope.buoy(at: Offset, side: Float, nth: Int, seconds: Float) {

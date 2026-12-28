@@ -24,12 +24,6 @@ class WhatCanBeTouchedHasANameTest {
     private val games = KidsGamesShown(compose)
     private val stops = PlaysTheStops(compose, games)
 
-    private fun SemanticsNode.isNamed(): Boolean {
-        val named = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
-        val written = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
-        return (named + written).any(String::isNotBlank)
-    }
-
     private fun namelessAt(where: String): List<String> {
         val touched = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
         assertTrue("nothing can be touched at $where", touched.isNotEmpty())
@@ -57,4 +51,10 @@ class WhatCanBeTouchedHasANameTest {
         nameless += namelessAt("the album")
         assertEquals(emptyList<String>(), nameless)
     }
+}
+
+internal fun SemanticsNode.isNamed(): Boolean {
+    val named = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+    val written = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+    return (named + written).any(String::isNotBlank)
 }

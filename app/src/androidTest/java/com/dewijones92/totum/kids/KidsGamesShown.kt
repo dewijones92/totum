@@ -35,6 +35,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.kids.KIDS_BOX_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
@@ -236,7 +237,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     fun signsOnPlaces(): List<String> {
         val places = shown(KIDS_STOP_TAG)
-        return (shown(KIDS_WORLD_TAG) + shown(KIDS_TO_THE_ALBUM_TAG)).flatMap { sign ->
+        return (shown(KIDS_WORLD_TAG) + shown(KIDS_TO_THE_ALBUM_TAG) + shown(KIDS_BOX_TAG)).flatMap { sign ->
             val at = sign.boundsInRoot
             places.filter {
                 val place = it.boundsInRoot

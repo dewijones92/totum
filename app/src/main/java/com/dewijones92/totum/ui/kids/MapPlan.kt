@@ -46,7 +46,7 @@ internal class MapPlan(
         val flight = if (flies) path(ways.flight) else null
         val peaks = stands.peaks.map(::spot)
         val trees = stands.trees.map(::spot)
-        val afloat = stands.afloat.map(::spot)
+        val afloat = if (size.width < size.height * VERY_WIDE) stands.afloat.map(::spot) else emptyList()
         val landmark = spot(stands.landmark)
         val horizon = sky.horizon * size.height
         val rainbow = stretch.map(sky.rainbow)
@@ -89,6 +89,7 @@ internal class MapPlan(
         private const val ROUND = 98f
         private const val PARKS = 1.25f
         private const val STEPS = 120
+        private const val VERY_WIDE = 1.9f
 
         val SIDEWAYS = MapPlan(
             sheet = Size(1280f, 800f),
@@ -118,7 +119,7 @@ internal class MapPlan(
                     Dot(0.05f, 0.7f),
                     Dot(0.62f, 0.97f),
                 ),
-                afloat = listOf(Dot(0.79f, 0.76f), Dot(0.73f, 0.97f)),
+                afloat = listOf(Dot(0.745f, 0.745f), Dot(0.73f, 0.97f)),
             ),
             sky = Sky(horizon = 0.215f, rainbow = Rect(320f, 14f, 900f, 366f)),
         )
