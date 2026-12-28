@@ -11,5 +11,5 @@ internal sealed interface Aside {
     }
 
     data class Opens(override val chapter: Chapter) : Story
-    data class Closes(override val chapter: Chapter) : Story
+    data class Closes(override val chapter: Chapter, val again: Boolean = false) : Story
 }

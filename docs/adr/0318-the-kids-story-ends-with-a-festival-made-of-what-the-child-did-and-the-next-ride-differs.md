@@ -54,7 +54,7 @@ the dinosaur, the guitar, the whale. The last closing scene says *well done*. Th
 
 ### And then a new round that differs
 
-The rainbow stays whole. Now gold stars come onto its bands as the train goes on, so there is again something to see growing. The worlds are in snow on the second ride, in the evening on the third, in the rain with a rainbow on the fourth, and then in the sun again.
+The rainbow stays whole. Now gold stars come onto its bands as the train goes on, so there is again something to see growing. When a world closes once more, a light runs along its colour, which stays full. The worlds are in snow on the second ride, in the evening on the third, in the rain with a rainbow on the fourth, and then in the sun again.
 Tunes to play, ways of the boat, pictures in the stars, what hatches and who visits change with the ride; counts, patterns and colours are drawn anew each time.
 In the worlds it does not snow or rain, the land only looks like it: falling flakes over a moving stop would cost pictures on a weak tablet.
 

@@ -16,6 +16,7 @@ import com.dewijones92.totum.ui.kids.KIDS_KEPT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_NIGHT_SKY_TAG
 import com.dewijones92.totum.ui.kids.KIDS_POT_TAG
+import com.dewijones92.totum.ui.kids.KIDS_SCENE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SOUND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STAR_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
@@ -249,5 +250,17 @@ class FartherWorldsTest {
         games.turn(widthDp = 360, heightDp = 800)
         compose.waitForIdle()
         TestShots.take("kids-map-harbour-second-ride")
+    }
+
+    @Test
+    fun aColourThatIsBackIsNeverLostWhenItsWorldClosesOnceMore() {
+        val second = Voyage(ride = 1, train = Stop.TOWER, stickers = Stop.entries.toSet())
+        games.showTheVoyage(second, widthDp = 1280, heightDp = 800)
+        stops.open(Stop.TOWER)
+        stops.play(Stop.TOWER)
+        compose.onNodeWithTag(KIDS_SCENE_TAG).assertIsDisplayed()
+        TestShots.take("kids-story-closes-harbour-second-ride-tablet")
+        assertEquals(1f, games.voyage.coloured(Chapter.HARBOUR))
+        assertEquals(1f, games.voyage.starred[Chapter.HARBOUR.ordinal])
     }
 }

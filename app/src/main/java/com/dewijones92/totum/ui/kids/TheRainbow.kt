@@ -49,6 +49,15 @@ internal fun DrawScope.starsOn(within: Rect, shares: List<Float>, star: Path) {
     }
 }
 
+internal fun DrawScope.glint(within: Rect, nth: Int, along: Float) {
+    if (along <= 0f || along >= 1f) return
+    val band = within.height * BAND
+    val arc = within.deflate(band * (nth + 0.5f))
+    val from = 180f * (1f + along) - GLINT / 2
+    val line = Stroke(band * 0.98f)
+    drawArc(KidsLight, from, GLINT, useCenter = false, arc.topLeft, arc.size, alpha = 0.8f, style = line)
+}
+
 internal fun tipOf(arc: Rect, share: Float): Offset {
     val angle = PI.toFloat() * (1f + share)
     return arc.center + Offset(cos(angle) * arc.width / 2, sin(angle) * arc.height / 2)
@@ -64,3 +73,4 @@ internal val NO_COLOURS = List(KidsRainbow.size) { 0f }
 private const val BAND = 0.036f
 private const val STARS = 12
 private const val PALE = 0.24f
+private const val GLINT = 16f

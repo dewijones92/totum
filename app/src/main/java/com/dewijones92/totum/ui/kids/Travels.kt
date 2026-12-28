@@ -147,10 +147,11 @@ internal class Travels(
     fun finish(luggage: Luggage) {
         val at = stop ?: return
         val closes = at == voyage.train && at.endsItsChapter
+        val again = voyage.coloured(at.chapter) == 1f
         voyage = voyage.finished(at, luggage).also(keep)
         Diag.log(KidsCorner.TAG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
         stop = null
-        if (closes) lay(Aside.Closes(at.chapter))
+        if (closes) lay(Aside.Closes(at.chapter, again))
         tells(Happening.StopDone)
     }
 }

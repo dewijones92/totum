@@ -37,6 +37,7 @@ import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.theme.KidsLight
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -69,7 +70,7 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { over() },
     ) {
         story.chapter.look.land.let { GroundAt(it.place, look, it.night) }
-        ColourComes(story.chapter, travels.voyage.rainbow, comes = !opens, look)
+        ColourComes(story, travels.voyage, look)
         OnABoard(Modifier.safeDrawingPadding()) { board ->
             if (opens) Thinks(board, tells[at], look, lively) else Friends(board, story.chapter, travels, look)
             TellingMango(board, look)
@@ -79,17 +80,27 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
 }
 
 @Composable
-private fun ColourComes(chapter: Chapter, colours: List<Float>, comes: Boolean, look: Look) {
-    val grown = remember { Animatable(if (comes) 1f - 1f / chapter.stops.size else 0f) }
-    LaunchedEffect(Unit) { if (comes) grown.animateTo(1f, tween(COMES_MS, delayMillis = 500)) }
+private fun ColourComes(story: Aside.Story, voyage: Voyage, look: Look) {
+    val closes = story is Aside.Closes
+    val again = story is Aside.Closes && story.again
+    val nth = story.chapter.ordinal
+    val before = 1f - 1f / story.chapter.stops.size
+    val star = remember { starPath() }
+    val grown = remember { Animatable(if (again) 0f else before) }
+    LaunchedEffect(Unit) { if (closes) grown.animateTo(1f, tween(COMES_MS, delayMillis = 500)) }
     Spacer(
         Modifier.fillMaxSize().safeDrawingPadding().drawBehind {
-            val now = grown.value
-            val shares = colours.mapIndexed { nth, share -> if (comes && nth == chapter.ordinal) now else share }
-            rainbow(overTheSky(size), shares, look.clock.floatValue)
+            val sky = overTheSky(size)
+            val colours = voyage.rainbow
+            rainbow(sky, if (closes && !again) colours.having(nth, grown.value) else colours, look.clock.floatValue)
+            val stars = if (again && story.chapter == Chapter.FESTIVAL) ALL_THE_STARS else voyage.starred
+            starsOn(sky, if (closes && voyage.ride > 0) stars.having(nth, maxOf(before, grown.value)) else stars, star)
+            if (again && nth < Voyage.COLOURS) glint(sky, nth, grown.value)
         },
     )
 }
+
+private fun List<Float>.having(nth: Int, now: Float) = mapIndexed { at, share -> if (at == nth) now else share }
 
 @Composable
 private fun TellingMango(board: Board, look: Look) {
@@ -152,6 +163,7 @@ private fun Friends(board: Board, chapter: Chapter, travels: Travels, look: Look
 }
 
 internal const val KIDS_SCENE_TAG = "kids-scene"
+private val ALL_THE_STARS = List(Voyage.COLOURS) { 1f }
 private val CAKES = setOf(Chapter.BIRTHDAY, Chapter.FESTIVAL)
 private const val EACH_MS = 1_300L
 private const val COMES_MS = 2_200

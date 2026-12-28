@@ -109,6 +109,17 @@ class TravelsTest {
     }
 
     @Test
+    fun `a world that closes once more knows its colour was there already`() {
+        val all = Stop.entries.toSet()
+        listOf(all - Stop.PARTY to false, all to true).forEach { (stickers, again) ->
+            val travels = from(Voyage(lesson = null, train = Stop.PARTY, stickers = stickers))
+            travels.arrive(Stop.PARTY, chosen = null)
+            travels.finish(Luggage())
+            assertEquals(Aside.Closes(Chapter.BIRTHDAY, again), travels.aside)
+        }
+    }
+
+    @Test
     fun `a place that was done before ends without a scene`() {
         val travels = from(Voyage(lesson = null, train = Stop.BAKERY, stickers = Stop.entries.toSet()))
         travels.arrive(Stop.PARTY, chosen = null)
