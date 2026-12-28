@@ -88,7 +88,9 @@ class TorrentControlsTest {
         composeTestRule.onNodeWithTag(TORRENT_TRUSTED_TAG).assertIsDisplayed().performClick()
         TestShots.take("torrent-filters-open-largest-letters")
 
-        composeTestRule.onNodeWithText("🎚️ Filters: 1080p (1) · 💚 Trusted only (1)").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText(
+            "🎚️ Filters: 1080p (1) · 💚 Trusted only (1)"
+        ).assertIsDisplayed().performClick()
 
         composeTestRule.onNodeWithTag(TORRENT_TRUSTED_TAG).assertDoesNotExist()
         assertEquals("the filter stays on while folded", "1080p", shelf.resolution)
