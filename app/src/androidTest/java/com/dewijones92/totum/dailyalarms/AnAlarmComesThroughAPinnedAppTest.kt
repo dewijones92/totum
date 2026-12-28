@@ -48,10 +48,6 @@ import com.dewijones92.totum.ui.kids.KIDS_EVENING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_JOURNEY_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
-import java.io.File
-import java.time.Duration
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -66,6 +62,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(AndroidJUnit4::class)
 class AnAlarmComesThroughAPinnedAppTest {

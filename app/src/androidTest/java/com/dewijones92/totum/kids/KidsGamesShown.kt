@@ -46,9 +46,9 @@ import com.dewijones92.totum.ui.kids.Practice
 import com.dewijones92.totum.ui.kids.Travels
 import com.dewijones92.totum.ui.kids.Weather
 import com.dewijones92.totum.ui.kids.WithAWayOut
-import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlin.random.Random
 
 internal fun Voyage.pastTheLessons(): Voyage = copy(lesson = null, told = Chapter.entries.toSet())
 

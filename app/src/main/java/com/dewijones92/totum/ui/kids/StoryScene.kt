@@ -38,9 +38,9 @@ import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.theme.KidsLight
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.sin
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {

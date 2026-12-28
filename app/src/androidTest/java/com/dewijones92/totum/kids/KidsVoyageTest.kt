@@ -40,14 +40,14 @@ import com.dewijones92.totum.ui.kids.KIDS_TOPPING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TO_THE_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TRAY_TAG
 import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 class KidsVoyageTest {
 

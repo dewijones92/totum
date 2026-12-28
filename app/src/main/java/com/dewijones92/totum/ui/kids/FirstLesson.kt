@@ -54,10 +54,10 @@ import com.dewijones92.totum.theme.KidsMeadowPetals
 import com.dewijones92.totum.theme.KidsRainbow
 import com.dewijones92.totum.theme.KidsStalk
 import com.dewijones92.totum.theme.KidsSun
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun FirstLesson(lesson: Lesson, travels: Travels, look: Look) = key(lesson) { Taught(lesson, travels, look) }
