@@ -272,7 +272,7 @@ public class DlnaControl(
 
     public companion object {
         private const val POLL_MS = 1_000L
-        private const val LOAD_TIMEOUT_MS = 20_000
+        public const val LOAD_TIMEOUT_MS: Int = 20_000
         private const val SINK_LOGGED = 240
         private const val MAX_PERCENT = 100
         private val HTTP_OK = 200..299
