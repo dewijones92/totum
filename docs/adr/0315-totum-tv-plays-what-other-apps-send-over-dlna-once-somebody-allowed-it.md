@@ -73,7 +73,8 @@ memory and what its decoders can do.
 DLNA has no password and names nobody. So:
 
 - **The TV asks once for each new device**: "… wants to play on this TV", with its address. Allow is remembered. "Not now", Back or two minutes
-  without an answer refuse, and after a no the same device is not asked about again for two minutes. Until the answer nothing is fetched. The
+  without an answer refuse, and after that the same device is not asked about again for two minutes. A device that stops and sends again
+  gets the rest of its two minutes, not new ones. Until the answer nothing is fetched. The
   sender sees "loading" meanwhile, because most apps give up on a call after a few seconds.
 - **The question opens with "Not now" chosen**, and Allow is one press down. It can appear at any moment, so OK alone never lets a stranger in.
 - **A stranger never puts anything over another app.** The question waits until Totum TV is opened, for those two minutes. While something plays or a

@@ -7,7 +7,6 @@ import com.dewijones92.totum.playback.cast.tv.TvKey
 import com.dewijones92.totum.playback.cast.tv.TvLoad
 import com.dewijones92.totum.playback.cast.tv.TvPlayer
 import com.dewijones92.totum.playback.cast.tv.dlna.Held.Step
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 @Suppress("TooManyFunctions")
@@ -19,7 +18,7 @@ public class OtherApps internal constructor(
     private val onChange: () -> Unit,
 ) {
     private val loads = AtomicLong()
-    private val quietUntilMs = ConcurrentHashMap<String, Long>()
+    private val questions = Questions(clock)
     private val lock = Any()
 
     @Volatile internal var onHeard: () -> Unit = {}
@@ -50,8 +49,9 @@ public class OtherApps internal constructor(
         val free = unlessAPhoneIsHere {
             synchronized(lock) {
                 val before = held
-                val since = before?.takeIf { step == Step.ASKING && it.step == Step.ASKING }?.sinceMs ?: clock()
+                val since = if (step == Step.ASKING) askedAtMs(sender) else clock()
                 if (before?.step == Step.GIVEN) player.stop()
+                if (before != null && before.sender.address != sender.address) withdraw(before)
                 held = Held(loads.incrementAndGet(), sender, item, step, since)
             }
         }
@@ -88,7 +88,7 @@ public class OtherApps internal constructor(
             !mayUse(sender, now) -> Refusal.NOT_AUTHORIZED
             now.step == Step.REFUSED -> Refusal.NO_TRANSITION
             now.step != Step.GIVEN || now.isOver(player.now()) ->
-                null.also { change(now) { copy(step = resting(now.step), startAtMs = positionMs) } }
+                null.also { change(now) { rest().copy(startAtMs = positionMs) } }
             else -> onPlayer(now) { player.seekTo(positionMs) }
         }
     }
@@ -97,6 +97,7 @@ public class OtherApps internal constructor(
         val now = held ?: return null
         if (!mayUse(sender, now)) return Refusal.NOT_AUTHORIZED.takeIf { now.step == Step.GIVEN }
         Diag.log(TAG, "dewidebug ${sender.said()} stops it")
+        withdraw(now)
         if (now.step == Step.ASKING) change(now) { null } else halt(shown = true)
         return null
     }
@@ -114,8 +115,7 @@ public class OtherApps internal constructor(
             memory.allow(asked.sender)
             if (asked.play) give(asked) else change(asked) { copy(step = Step.STOPPED, sinceMs = clock()) }
         } else {
-            quietUntilMs.values.removeAll { it <= clock() }
-            quietUntilMs[sender.address] = clock() + QUIET_MS
+            questions.refuse(sender.address)
             change(asked) { copy(step = Step.REFUSED, shown = false) }
         }
     }
@@ -123,7 +123,7 @@ public class OtherApps internal constructor(
     public fun forget(sender: Sender) {
         Diag.log(TAG, "dewidebug ${sender.said()} is forgotten")
         memory.forget(sender.address)
-        quietUntilMs.remove(sender.address)
+        questions.forget(sender.address)
         if (held?.sender?.address == sender.address) letGo()
     }
 
@@ -163,12 +163,14 @@ public class OtherApps internal constructor(
     }
 
     internal fun tick() {
+        loudness.look()
         val now = held ?: return
         val at = clock()
         val over = now.isOver(player.now())
         when {
-            now.step == Step.ASKING -> if (at - now.sinceMs >= ASKS_MS) {
+            now.step == Step.ASKING -> if (at - now.sinceMs >= Questions.ASKS_MS) {
                 Diag.log(TAG, "dewidebug nobody answered about ${now.sender.said()}, so it is not allowed")
+                questions.refuse(now.sender.address)
                 change(now) { copy(step = Step.REFUSED, shown = false) }
             }
             over && now.overAtMs == null -> synchronized(lock) { if (held === now) held = now.copy(overAtMs = at) }
@@ -184,10 +186,19 @@ public class OtherApps internal constructor(
     private fun whyNotAsk(sender: Sender): Refusal? {
         val other = held?.takeIf { it.sender.address != sender.address }
         return when {
-            clock() < (quietUntilMs[sender.address] ?: Long.MIN_VALUE) -> Refusal.NOT_AUTHORIZED
+            !questions.mayAsk(sender.address) -> Refusal.NOT_AUTHORIZED
             other?.step == Step.ASKING || other != null && isPlaying -> Refusal.LOCKED
             else -> null
         }
+    }
+
+    private fun askedAtMs(sender: Sender): Long =
+        held?.takeIf { it.step == Step.ASKING && it.sender.address == sender.address }?.sinceMs
+            ?: questions.askedAtMs(sender.address)
+            ?: clock()
+
+    private fun withdraw(from: Held) {
+        if (from.step == Step.ASKING) questions.withdraw(from.sender.address, from.sinceMs)
     }
 
     private fun goOn(now: Held): Refusal? =
@@ -233,20 +244,16 @@ public class OtherApps internal constructor(
     private fun halt(shown: Boolean) {
         synchronized(lock) {
             val now = held ?: return
-            if (now.step == Step.GIVEN) player.stop()
-            held = now.copy(
-                step = resting(now.step),
-                play = false,
-                startAtMs = 0L,
-                sinceMs = clock(),
-                overAtMs = null,
-                shown = shown,
-            )
+            held = now.rest().copy(play = false, startAtMs = 0L, sinceMs = clock(), shown = shown)
         }
         tell()
     }
 
-    private fun resting(step: Step) = if (step == Step.GIVEN) Step.STOPPED else step
+    private fun Held.rest(): Held {
+        if (step != Step.GIVEN) return this
+        player.stop()
+        return copy(step = Step.STOPPED, sinceMs = clock(), overAtMs = null)
+    }
 
     private fun change(from: Held, to: Held.() -> Held?) {
         synchronized(lock) { if (held === from) held = from.to() }
@@ -262,18 +269,28 @@ public class OtherApps internal constructor(
 
     internal companion object {
         private const val TAG = "tv-dlna"
-        const val ASKS_MS = 120_000L
-        const val QUIET_MS = 120_000L
         const val RESTS_MS = 60_000L
     }
 }
 
 internal class Loudness(private val player: TvPlayer) {
     @Volatile private var before: Int? = null
+    private var isSilent = false
 
     val percent: Int get() = player.now().volumePercent ?: 0
 
-    val muted: Boolean get() = before != null
+    val muted: Boolean get() = look() != null
+
+    @Synchronized
+    fun look(): Int? {
+        if (percent == 0) {
+            isSilent = true
+        } else if (isSilent) {
+            isSilent = false
+            before = null
+        }
+        return before
+    }
 
     fun set(percent: Int) {
         before = null
@@ -281,7 +298,7 @@ internal class Loudness(private val player: TvPlayer) {
     }
 
     fun mute(on: Boolean) {
-        val was = before
+        val was = look()
         when {
             on && was == null -> {
                 before = percent

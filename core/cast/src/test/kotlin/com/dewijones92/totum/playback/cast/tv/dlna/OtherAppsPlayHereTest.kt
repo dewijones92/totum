@@ -87,7 +87,7 @@ class OtherAppsPlayHereTest {
         assertEquals(Refusal.NOT_AUTHORIZED.code, refusal { stranger.sends() })
         assertNull(tv.player.lastLoad)
 
-        tv.later(OtherApps.QUIET_MS)
+        tv.later(Questions.QUIET_MS)
         stranger.sends()
         assertEquals(TvFace.Asking(asked), tv.face)
         assertFalse(asked in tv.senders.allowed())
@@ -97,22 +97,69 @@ class OtherAppsPlayHereTest {
     fun `nobody answers for two minutes, so it is not allowed`() {
         stranger.plays()
 
-        tv.later(OtherApps.ASKS_MS)
+        tv.later(Questions.ASKS_MS)
 
         assertTrue(tv.face is TvFace.Waiting)
         assertEquals("STOPPED", stranger.state)
         assertNull(tv.player.lastLoad)
+        assertEquals("no second question", Refusal.NOT_AUTHORIZED.code, refusal { stranger.sends() })
+
+        tv.later(Questions.QUIET_MS)
+        stranger.sends()
+        assertEquals(TvFace.Asking(asked), tv.face)
     }
 
     @Test
     fun `sending again while it is asked does not make the question last longer`() {
         stranger.plays()
-        tv.later(OtherApps.ASKS_MS - 1_000)
+        tv.later(Questions.ASKS_MS - 1_000)
         stranger.plays()
 
         tv.later(1_000)
 
         assertTrue(tv.face is TvFace.Waiting)
+    }
+
+    @Test
+    fun `stopping and sending again while it is asked does not make the question last longer either`() {
+        stranger.plays()
+        tv.later(Questions.ASKS_MS - 1_000)
+        stranger.transport("Stop")
+        stranger.plays()
+        assertEquals(TvFace.Asking(asked), tv.face)
+
+        tv.later(1_000)
+
+        assertTrue(tv.face is TvFace.Waiting)
+        assertEquals(Refusal.NOT_AUTHORIZED.code, refusal { stranger.sends() })
+    }
+
+    @Test
+    fun `a question taken back is over after its two minutes, and a new one has its whole time after a rest`() {
+        stranger.plays()
+        tv.later(Questions.ASKS_MS - 1_000)
+        stranger.transport("Stop")
+        tv.later(1_000)
+        assertEquals(Refusal.NOT_AUTHORIZED.code, refusal { stranger.sends() })
+
+        tv.later(Questions.QUIET_MS)
+        stranger.sends()
+        tv.later(Questions.ASKS_MS - 1_000)
+
+        assertEquals(TvFace.Asking(asked), tv.face)
+    }
+
+    @Test
+    fun `moving a film that has ended puts the player away, and the film starts from there`() {
+        friend.plays()
+        tv.player.becomes(tv.player.state.copy(playing = false, ended = true))
+
+        friend.transport("Seek", "Unit" to "REL_TIME", "Target" to "0:01:00")
+
+        assertEquals("stop", tv.player.told.last())
+        assertEquals("STOPPED", friend.state)
+        friend.transport("Play", "Speed" to "1")
+        assertEquals(60_000L, tv.player.lastLoad?.positionMs)
     }
 
     @Test
