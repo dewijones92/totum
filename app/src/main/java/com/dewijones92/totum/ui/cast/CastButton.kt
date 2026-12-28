@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.mediarouter.app.MediaRouteButton
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
@@ -43,21 +44,39 @@ fun CastButton(modifier: Modifier = Modifier, onDark: Boolean = false) {
     }
     if (!available) return
     val button = remember { arrayOfNulls<MediaRouteButton>(1) }
+    val nearby = LocalNearbyDevices.current
+    val vpnActive = nearby?.vpnActive?.collectAsStateWithLifecycle()?.value == true
+    val allowClickOnce = remember { booleanArrayOf(false) }
+    val searchGuard = rememberVpnSearchGuard("cast-button", vpnActive) {
+        allowClickOnce[0] = true
+        button[0]?.let { it.post { it.performClick() } }
+    }
     val ask = rememberAskOrOpenSettings(LOCAL_NETWORK) { granted ->
         Diag.log("cast", "local network access ${if (granted) "granted" else "refused"} when Cast was tapped")
         if (granted) button[0]?.let { it.post { it.performClick() } }
     }
     val askNow = rememberUpdatedState(ask)
+    val vpnActiveNow = rememberUpdatedState(vpnActive)
+    val warnVpnNow = rememberUpdatedState(searchGuard::requestOpen)
+    val closeWarnNow = rememberUpdatedState(searchGuard::onClosed)
     AndroidView(
         factory = { ctx ->
-            // The AppCompat attributes MediaRouter needs come from the activity theme
-            // (see themes.xml) — a per-button ContextThemeWrapper used to live here, and it
-            // was not enough, because the picker dialog is themed from the activity. An
-            // empty view if Cast still can't initialise, so a GMS-less device shows nothing
-            // rather than crashing.
             runCatching {
                 val themed = if (onDark) ContextThemeWrapper(ctx, R.style.ThemeOverlay_Totum_CastOnDark) else ctx
-                LocalNetworkCastButton(themed) { askNow.value() }
+                LocalNetworkCastButton(
+                    context = themed,
+                    ask = { askNow.value() },
+                    shouldWarnVpn = {
+                        if (allowClickOnce[0]) {
+                            allowClickOnce[0] = false
+                            closeWarnNow.value()
+                            false
+                        } else {
+                            vpnActiveNow.value
+                        }
+                    },
+                    warnVpn = { warnVpnNow.value() },
+                )
                     .also { CastButtonFactory.setUpMediaRouteButton(themed, it) }
                     .also { button[0] = it }
             }.getOrElse { View(ctx) }
@@ -67,11 +86,20 @@ fun CastButton(modifier: Modifier = Modifier, onDark: Boolean = false) {
 }
 
 @SuppressLint("ViewConstructor")
-private class LocalNetworkCastButton(context: Context, private val ask: () -> Unit) : MediaRouteButton(context) {
+private class LocalNetworkCastButton(
+    context: Context,
+    private val ask: () -> Unit,
+    private val shouldWarnVpn: () -> Boolean,
+    private val warnVpn: () -> Unit,
+) : MediaRouteButton(context) {
     override fun performClick(): Boolean {
         if (needsLocalNetwork(context)) {
             Diag.log("cast", "Cast tapped without local network access; asking for it before looking for TVs")
             ask()
+            return true
+        }
+        if (shouldWarnVpn()) {
+            warnVpn()
             return true
         }
         return super.performClick()
