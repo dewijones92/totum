@@ -133,7 +133,15 @@ class AFileThatIsGoneTest {
             val url = "http://192.0.2.5/c/${item.id}/original.mp3"
             val file = FileFacts(FileKind("audio/mpeg", codec = null), bytes = 9)
             NearbyStream(url, direct = false, picture = false) { title, startAtMs ->
-                CastLoad(url, "audio/mpeg", title, startAtMs, picture = false, file = file) { otherWay(item.id) }
+                CastLoad(
+                    url,
+                    "audio/mpeg",
+                    title,
+                    startAtMs,
+                    picture = false,
+                    file = file,
+                    ifRefused = { otherWay(item.id) },
+                )
             }
         }
         return bridge(urlFor = urlFor, io = io, onRefused = { refusals += it })

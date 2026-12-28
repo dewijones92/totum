@@ -151,8 +151,7 @@ internal class CastStreams(
             if (to == null) {
                 server.urlFor(castItem, format)
             } else {
-                walk = server.walk(WantedThere(castItem, to, format, takes, shows))
-                walk?.url
+                server.walk(WantedThere(castItem, to, format, takes, shows)).also { walk = it }.url
             }
         } ?: return null
         val there = walk ?: return NearbyStream(routed.url, routed.direct, shows(routed.url))
