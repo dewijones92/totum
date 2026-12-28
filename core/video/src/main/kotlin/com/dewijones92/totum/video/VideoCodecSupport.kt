@@ -112,6 +112,10 @@ fun VideoCodecSupport.bestHeight(): Int? {
     return top?.takeUnless { it == HEIGHT_LADDER.first() }
 }
 
+/** Whether some decoder takes a YouTube picture this tall, in software too: [bestHeight] is what is decoded well. */
+fun VideoCodecSupport.decodesAtAll(height: Int): Boolean =
+    familiesPublishedAt(height).any { canDecode(it.prefixes.first(), height * WIDE / TALL, height) }
+
 private const val TALLEST_AVC = 1080
 private const val WIDE = 16
 private const val TALL = 9

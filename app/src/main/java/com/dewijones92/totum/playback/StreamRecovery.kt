@@ -113,6 +113,16 @@ internal class StreamRecovery(
     private val playOverSabr: suspend (Long) -> Boolean = { false },
     /** Goes on from the film itself when its sound-only stream is what failed; false when that is not what plays. */
     private val playTheWholeFile: suspend (Long) -> Boolean = { false },
+    /**
+     * Plays the current item from a copy at home that was passed over: it is taller than this device decodes well.
+     *
+     * Asked twice, and it answers one of the two: before the stream's own sound when this device should be able to show
+     * it, and after that sound when it probably cannot. It is tried with its picture either way. False when there is no
+     * such copy or it was tried, so it cannot loop.
+     */
+    private val playTallerCopy: suspend (positionMs: Long, beforeTheSound: Boolean) -> Boolean = { _, _ -> false },
+    /** Whether that copy is what plays now. Its server gets one more chance: the stream's sound may be left. */
+    private val playsTheTallerCopy: () -> Boolean = { false },
     private val linkQuality: () -> LinkQuality = { LinkQuality.GOOD },
     private val playOneHeightLower: suspend (Long) -> Boolean = { false },
     private val noteTrouble: (LinkTrouble) -> Unit = {},
@@ -191,6 +201,9 @@ internal class StreamRecovery(
 
     private var steppedDownAtThisStuckPoint = false
 
+    /** The sound alone was tried at this stuck point, so it is not one of the ways left once [rescues] are used up. */
+    private var soundKeptAtThisStuckPoint = false
+
     /**
      * Bumped by every fresh start. A retry captures it before its backoff and abandons if it has
      * moved on waking, which is how a tap during the wait cancels the retry it would otherwise
@@ -224,6 +237,7 @@ internal class StreamRecovery(
                 lastPositionMs = 0
                 rescues = 0
                 steppedDownAtThisStuckPoint = false
+                soundKeptAtThisStuckPoint = false
                 runCatching { forgetHeldStreams(itemId) }
                     .onFailure { Diag.warn("playback", "could not drop held streams for ${itemId.value}", it) }
                 Diag.log("playback", "fresh start of ${itemId.value} — recovery starts over")
@@ -307,6 +321,7 @@ internal class StreamRecovery(
             attempts = 0
             rescues = 0
             steppedDownAtThisStuckPoint = false
+            soundKeptAtThisStuckPoint = false
         }
         if (failure.reason == StreamFailure.Reason.Unreachable) noteTrouble(LinkTrouble.STREAM_UNREACHABLE)
         val firstFailureForThisItem = attempts == 0
@@ -392,12 +407,18 @@ internal class StreamRecovery(
         // the disk rung was added for. The disk rung stays exempt from counting because it is the one
         // rung that cannot come back round: a local file is not re-fetched.
         if (rescues >= MAX_RESCUES) {
-            Diag.warn(
-                "playback",
-                "already rescued ${failure.itemId.value} $rescues time(s) at this stuck point and it " +
-                    "keeps failing; moving on rather than rescuing it again",
-            )
-            abandon()
+            // What was not tried at this stuck point is still tried. Each answers once, so this cannot go round.
+            if (rescuedBelowSabr(failure)) {
+                attempts = 0
+                rescues++
+            } else {
+                Diag.warn(
+                    "playback",
+                    "already rescued ${failure.itemId.value} $rescues time(s) at this stuck point and it " +
+                        "keeps failing; moving on rather than rescuing it again",
+                )
+                abandon()
+            }
             return
         }
         // The protocol YouTube is actually serving, before the picture is given up for good. Below
@@ -452,26 +473,37 @@ internal class StreamRecovery(
             rescues++
             return
         }
-        if (failure.reason == StreamFailure.Reason.Rejected && playTheWholeFile(failure.positionMs)) {
-            attempts = 0
-            rescues++
-            return
-        }
-        // The sound, if the picture is all that was refused. Tried AFTER the disk (a copy costs no
-        // data and cannot stall) and BEFORE moving on, because a video playing as audio is still
-        // the thing the person asked for.
-        if (playWithoutThePicture(failure.positionMs)) {
-            Diag.warn(
-                "playback",
-                "keeping the sound for ${failure.itemId.value} without its picture — the video " +
-                    "stream was refused and no copy is on disk",
-            )
+        if (rescuedBelowSabr(failure)) {
             attempts = 0
             rescues++
             return
         }
         Diag.warn("playback", "nothing on disk for ${failure.itemId.value} either; skipping it")
         abandon()
+    }
+
+    private suspend fun rescuedBelowSabr(failure: StreamFailure): Boolean {
+        val at = failure.positionMs
+        val soundIsLeft = rescues < MAX_RESCUES || !soundKeptAtThisStuckPoint
+        return (failure.reason == StreamFailure.Reason.Rejected && playTheWholeFile(at)) ||
+            playTallerCopy(at, true) ||
+            (soundIsLeft && keptTheSound(failure)) ||
+            playTallerCopy(at, false)
+    }
+
+    /**
+     * The sound, if the picture is all that was refused. Tried AFTER the disk (a copy costs no data and cannot stall)
+     * and BEFORE moving on, because a video playing as audio is still the thing the person asked for.
+     */
+    private suspend fun keptTheSound(failure: StreamFailure): Boolean {
+        if (!playWithoutThePicture(failure.positionMs)) return false
+        soundKeptAtThisStuckPoint = true
+        Diag.warn(
+            "playback",
+            "keeping the sound for ${failure.itemId.value} without its picture — the video " +
+                "stream was refused and no copy is on disk",
+        )
+        return true
     }
 
     /** Steps to the next item, saying so when there is nothing to step to — or when asked not to. */
@@ -536,9 +568,12 @@ internal class StreamRecovery(
      *
      * An [StreamFailure.Reason.Expired] keeps the full budget — 0.1.170, paused overnight and
      * resumed in the morning, is genuinely fixed by a fresh URL.
+     *
+     * The taller copy at home gets one too: its address never changes, so a server that does not answer is only waited
+     * for, a connection timeout at a time, while the stream's own sound may still play.
      */
     private fun StreamFailure.budget(): Int =
-        if (reason == StreamFailure.Reason.Rejected) REFUSED_MAX_ATTEMPTS else maxAttempts
+        if (reason == StreamFailure.Reason.Rejected || playsTheTallerCopy()) REFUSED_MAX_ATTEMPTS else maxAttempts
 
     private companion object {
         const val UNREADABLE_COPY = "⚠️ the saved file could not be read; try again to fetch it fresh"

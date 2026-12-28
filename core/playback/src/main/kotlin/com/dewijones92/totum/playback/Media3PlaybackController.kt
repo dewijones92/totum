@@ -369,6 +369,9 @@ public class Media3PlaybackController(
                 connected.addListener(
                     SoundDecoderWatch(player = { controller }, report = { _events.tryEmit(it) }),
                 )
+                connected.addListener(
+                    PictureDecoderWatch(player = { controller }, report = { _events.tryEmit(it) }),
+                )
                 remoteEnd.onEnded = { ended -> announceEnd("the receiver dropped it", ended) }
                 connected.addListener(remoteEnd)
                 connected.currentMediaItem?.mediaId?.ifBlank { null }?.takeIf { !connected.playWhenReady }?.let {
