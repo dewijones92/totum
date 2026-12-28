@@ -263,6 +263,13 @@ still show a title.
 - **Test:** `DownloadGroupCardTest` now lays the list out 320 dp wide, and "a downloading row keeps real width for its title beside a
   long status" asserts the title is one line and wider than it is tall (the title is wrap-content, so its width is the width of its words, not a share of the list; old code gave 6 px wide, about 200 px tall). Run on the emulator by the orchestrator.
 
+## What acts on the list stays in reach (2026-12-28, ADR 326)
+
+- **The section chips, sort, filter, Try all again and Clear** are in the page's header. They slide away on scrolling down and come back with a
+  small scroll up. With TalkBack on or animations off they are the first row of the list, as before. Choosing a section starts at its top.
+- **The card of an open group of files stays at the top** while its files go by, in a short form: its name, how many files, and the fold. Closing
+  it there keeps your place and brings back the whole card, with its progress and its Cancel or Try again.
+
 ## A download file's name cannot be shared (2026-12-08, ADR 226)
 
 A file used to be named from the item id's `hashCode()`, so two ids that hash alike (`"Aa"` and `"BB"`) were fetched into one

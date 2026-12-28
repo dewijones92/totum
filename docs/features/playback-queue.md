@@ -436,7 +436,8 @@ Added in the 2026-11-06 consistency sweep: the full player's **Up next ✕** off
 long-press, `HistorySlot`, in search and in every filter, channel, transcript and Ask box), and unticking a channel in a
 group's edit sheet (the sheet hosts its own snackbar, because a modal sheet covers the shell's; Undo re-adds the channel at the end of the group).
 
-Up next rows in the player also have the ordinary item menu on a long press (`ItemActionSheet`), like every other row.
+Up next rows in the player also have the ordinary item menu on a long press (`ItemActionSheet`), like every other row. A row in a group has
+"Group: <name>" there too, which opens the menu of that group, as on the queue page (ADR 326; without Select).
 
 ### Removing the playing entry (the coordinator's call; Dewi delegated it, 2026-11-06)
 

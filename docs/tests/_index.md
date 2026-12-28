@@ -2692,3 +2692,8 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | The nearby device in use has a chip that says whose queue it plays, and the ones to pick from are counted | instrumented | `TargetChipsTest` (2 new) |
 | Which queue heading is held at the top, what is shown when a group goes, and which overlaps are a fault | JVM unit | `:app` `PinnedHeadingTest` (9) |
 | Deep in a group of 300 the heading stays, is pushed away by the next, and folds, moves and removes the group without losing the place; a row's menu opens the same menu; a row under it still drags; the jump ends below it; no tap goes through it; the largest letters; a device's queue (pictures) | instrumented | `QueueHeadingStaysTest` (10) |
+| Actions of a whole list slide back, stay away when too tall or where headers are fixed; the place kept when a group closes | JVM unit | `:app` `ActionsInReachTest` (4), `ListPlaceTest` (3), `HeaderScrollTest` (2 new) |
+| Every page with such actions: gone deep in the list, whole after a small scroll up, gone again; also at the largest letters on a small screen (pictures) | instrumented | `ActionsStayInReachTest` (one contract, 12 pages, 23 runs), `PagesWithListActions` |
+| What stands above the actions stays away, no tap goes through them, fixed headers, very tall actions, and the filter opens in reach | instrumented | `ListActionsTest` (5) |
+| In Downloads the card of an open group stays, short; closing it keeps the place; the sections come back above it (picture) | instrumented | `OpenGroupKeepsItsCardTest` (4) |
+| A row of Up next in the player opens the menu of its group, and a row in no group offers none (picture) | instrumented | `GroupMenuInUpNextTest` (2) |

@@ -2,7 +2,7 @@
 title: A header slides away on scrolling down and comes back on scrolling up, from one place
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-28
 ---
 
 # 198. A header slides away on scrolling down and comes back on scrolling up, from one place
@@ -165,3 +165,10 @@ by the swipe) and traced to two things:
   Queue tab through `AppShell`: the list gains the header's height on scrolling down, the device chip is no longer displayed, and
   both are back in full on scrolling up). The test emulator runs with animations off, so the tests provide `LocalHeadersFixed =
   false`; the real policy is covered by `headersFixed` in the JVM test.
+
+## Amended 2026-12-28: actions inside a list, and three more hosts
+
+[ADR 326](0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md): the actions of a whole list that stand inside it slide with
+this header through `listActions`. The channel, podcast and playlist pages that open over a tab, and the episode picker, have a host now. A page
+with such actions and no header of its own (the picker) slides them by their own height. A header taller than the room it has is measured
+whole, and scrolling reaches the rest of it.

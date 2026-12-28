@@ -1,13 +1,16 @@
 ---
 title: Actions at the top of a long list scroll away
 kind: todo
-status: open
+status: done
 priority: medium
 area: ui
 updated: 2026-12-28
 ---
 
 # Actions at the top of a long list scroll away
+
+**Done 2026-12-28, [ADR 326](../adr/0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md)**: every list in the table, and Up next. What
+follows is what was found.
 
 In the queue, the heading of a group stays while you scroll through it (ADR 325). These lists were read in the code on 28 December for the
 same fault: something you need is only at the top, and it is a row of the list, so it scrolls away with it.
@@ -29,7 +32,4 @@ channel, the long ones, films on the home server, notifications, all subscriptio
 and filter of its torrents are a row at the top. A group of channels has dividers with nothing to tap. The kids' pages have headings that open
 and close short sections. The queue of a TV or the Pi is the queue page itself, so it has the cure.
 
-**Also:** Up next in the full player shows groups, and a row's menu there has no "Group: <name>" yet.
-
-**How:** `scrollsAway()` for actions of the whole list, which is there and small per page. A held heading only for a group inside a list,
-through one shared piece once Downloads needs it too (`OverTheRows` and `QueuePlace` are the start of it).
+**Also:** Up next in the full player shows groups, and a row's menu there had no "Group: <name>".

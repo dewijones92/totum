@@ -54,6 +54,7 @@ and a button that jumps back to the heading (it still loses your place).
   is built while scrolling, and nothing is done per playback tick (ADR 61).
 - `WatchForOverlappingRows` leaves out the held heading, which lies over a row on purpose, and still reports rows over rows.
 - The log says `the list goes to row N for …` after such a change, and `the menu of group … asked for from row #N`.
-- Other lists have a milder form of this fault: [todo](../todos/actions-at-the-top-of-a-long-list-scroll-away.md).
+- Other lists had a milder form of this fault. [ADR 326](0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md) cures it, with
+  this heading as a shared piece (`HeldAtTheTop`, `ListPlace`), and gives Up next in the player the same "Group: <name>".
 
 Tests: `PinnedHeadingTest`, `QueueHeadingStaysTest`.
