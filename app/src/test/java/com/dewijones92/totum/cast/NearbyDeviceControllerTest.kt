@@ -557,6 +557,31 @@ class NearbyDeviceControllerTest {
     }
 
     @Test
+    fun `vpnActive reflects scanner VPN state independently of LAN route blocking`() = runTest {
+        val scanner = EmptyNearbyScanner(
+            initial = listOf(dlna),
+            initialVpnBlocking = false,
+            initialVpnActive = true,
+        )
+        val controller = NearbyDeviceController(
+            scanner = scanner,
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = FakePlaybackController(),
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            ports = sendPorts(),
+            tvs = tvs,
+            scope = this,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        assertFalse(controller.vpnBlockingLan.value)
+        assertTrue(controller.vpnActive.value)
+        scanner.mutableVpnActive.value = false
+        assertFalse(controller.vpnActive.value)
+    }
+
+    @Test
     fun `home Target host IP deduplicates renamed Chromecast and AirPlay entries on same TV`() {
         val homeTarget = com.dewijones92.totum.data.targets.Target(
             id = "lg-tv",

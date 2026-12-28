@@ -34,6 +34,7 @@ import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbySheetItems
+import com.dewijones92.totum.ui.cast.rememberVpnSearchGuard
 import com.dewijones92.totum.ui.queue.AddBrowserDialog
 import com.dewijones92.totum.ui.queue.AddBrowserEntry
 import com.dewijones92.totum.ui.queue.PLAY_ON_DOT_PREFIX
@@ -66,6 +67,7 @@ internal fun PlayOnSheetAction(item: MediaItem?, onDismiss: () -> Unit) {
     }
     val homeOptions = options.takeIf { hasHomeOptions && actions != null }.orEmpty()
     val shownNearby = nearbyDevices.takeIf { hasNearbyOptions }.orEmpty()
+    val vpnActive = nearby?.vpnActive?.collectAsStateWithLifecycle()?.value == true
     PlayOnSheetExpandable(
         item = item,
         homeOptions = homeOptions,
@@ -73,6 +75,7 @@ internal fun PlayOnSheetAction(item: MediaItem?, onDismiss: () -> Unit) {
         address = address.takeIf { hasHomeOptions },
         nearby = nearby.takeIf { hasNearbyOptions },
         nearbyDevices = shownNearby,
+        vpnActive = vpnActive,
         onPickHome = { option ->
             onDismiss()
             actions?.playOn(item, option)
@@ -90,12 +93,21 @@ private fun PlayOnSheetExpandable(
     address: String?,
     nearby: NearbyDeviceController?,
     nearbyDevices: List<DiscoveredDevice>,
+    vpnActive: Boolean,
     onPickHome: (PlayOnOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var open by remember(item.id) { mutableStateOf(false) }
     var adding by remember(item.id) { mutableStateOf(false) }
-    SheetRow(Icons.Outlined.Cast, stringResource(R.string.play_on_item), PLAY_ON_SHEET_TAG) { open = !open }
+    val searchGuard = rememberVpnSearchGuard("play-on-sheet", vpnActive) { open = true }
+    SheetRow(Icons.Outlined.Cast, stringResource(R.string.play_on_item), PLAY_ON_SHEET_TAG) {
+        if (open) {
+            open = false
+            searchGuard.onClosed()
+        } else {
+            searchGuard.requestOpen()
+        }
+    }
     if (open) {
         Column {
             homeOptions.forEach { option ->
