@@ -42,6 +42,8 @@ screen. `tools/ci/real-apps/driver.py` plays these journeys, in the order a pers
 - **The emulator reaches nothing outside.** That is checked before the first journey. No account, no YouTube; all media are made for the test.
 - **One fault is one red.** A journey that goes on from another one is "not tried" when that one was red.
 - **A new phone each round.** Totum is installed again before a second round, so that no round begins where the one before it stopped.
+- **Kodi is told to let go of its sound output.** By itself it keeps it open for a minute after a stop, with a noise nobody hears. Android then says that a
+  sound runs when none does, and a silent song would pass (`audiooutput.streamsilence`, seen on 28 December 2026).
 - **CastBay on pull requests, Kodi at night.** One round to CastBay runs on every pull request that changes what ships. Kodi takes much longer to start, so it
   plays every night, and a red night opens one issue. It is **not a required check** yet; that is Dewi's to switch.
 - **A journey that is red without a cause of ours twice in 20 runs is repaired or taken out.**
