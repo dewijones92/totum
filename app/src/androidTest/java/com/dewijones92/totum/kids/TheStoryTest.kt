@@ -219,7 +219,7 @@ class TheStoryTest {
     }
 
     @Test
-    fun aNewThingShowsItselfAtOnceAndAKnownOneOnlyWhenAsked() = games.withAnimations(on = true) {
+    fun aKnownThingIsShownOnlyWhenAsked() = games.withAnimations(on = true) {
         compose.mainClock.autoAdvance = false
         games.show(games.listening, widthDp = 1280, heightDp = 800)
         compose.mainClock.advanceTimeBy(3_000)
