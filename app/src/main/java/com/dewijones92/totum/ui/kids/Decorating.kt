@@ -86,9 +86,8 @@ internal fun Icing(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
             }
         },
     ) { at.Standing(drawn) }
-    if (drawn.lines.isEmpty()) {
-        Helping("icing", board, at.onBoard(Dot(0.3f, 0.6f)), at.onBoard(Dot(0.7f, 0.62f)), Act.ICING, help = null)
-    }
+    val (from, to) = at.onBoard(Dot(0.3f, 0.6f)) to at.onBoard(Dot(0.7f, 0.62f))
+    Helping("icing", board, from, to, Act.ICING, onlyAsked = drawn.lines.isNotEmpty(), help = null)
     Shelf(board, ICINGS.size) { nth, side, place ->
         val paint = ICINGS[nth]
         val spoken = Words.written(travels.clip(paint))
@@ -137,10 +136,9 @@ internal fun Fruit(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
             onTap = { put(drawn, PLACES[cake.toppings.size % PLACES.size]) },
         ) { Drawn(drawn, side * 0.92f) }
     }
-    if (cake.toppings.isEmpty()) {
-        val first = shelfAt(0, TOPPINGS.size).let { Dot(it.x, it.y - 0.05f) }
-        Helping("fruit", board, first, at.onBoard(Dot(0.5f, 0.36f)), Act.FRUIT, help = null)
-    }
+    val first = shelfAt(0, TOPPINGS.size).let { Dot(it.x, it.y - 0.05f) }
+    val top = at.onBoard(Dot(0.5f, 0.36f))
+    Helping("fruit", board, first, top, Act.FRUIT, onlyAsked = cake.toppings.isNotEmpty(), help = null)
 }
 
 @Composable

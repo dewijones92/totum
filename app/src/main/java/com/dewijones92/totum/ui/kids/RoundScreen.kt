@@ -233,7 +233,7 @@ private fun hintFor(round: Round): Hint {
     val practice = LocalPractice.current
     val act = round.game.act
     val times = remember { practice.times(act) }
-    val asked = remember(round.page) { practice.asked }
+    val asked = remember(round.page, round.friends.size) { practice.asked }
     val cue = rememberCue(stepOf(round), act) { delay(SHOWS_MS + STAYS_MS) }
     val spot = round.shownSpot(times, practice.asked - asked)
     val now = cue != Cue.NONE || round is FindRound && round.hintReady

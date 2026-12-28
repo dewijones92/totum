@@ -63,6 +63,18 @@ class StoryTest {
     }
 
     @Test
+    fun `putting the train somewhere takes nobody out of the album and adds nobody who was never met`() {
+        val met = Album.met(learnt().goesOn(1), birthday)
+        assertEquals(met, Album.met(learnt().goesOn(1).openedAt(Stop.PATCH), birthday))
+        val secondRide = learnt().goesOn(Stop.entries.size)
+        val opened = Voyage.decode(Voyage.encode(secondRide.openedAt(Stop.BAKERY)))
+        assertEquals(Album.met(secondRide, birthday), Album.met(opened, birthday))
+        val later = opened.goesOn(Stop.entries.size - 1).goesOn(1)
+        assertEquals("who comes next is who gets on", 2, later.patchesPlayed)
+        assertTrue(Album.met(later, birthday).size > Album.met(opened, birthday).size)
+    }
+
+    @Test
     fun `the album fills with who came along and what was made`() {
         val sizes = (0..4).map { Album.met(learnt().goesOn(it), birthday).size }
         assertEquals(sizes.sorted(), sizes)

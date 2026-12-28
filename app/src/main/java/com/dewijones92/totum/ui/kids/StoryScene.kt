@@ -81,21 +81,24 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
 
 @Composable
 private fun ColourComes(story: Aside.Story, voyage: Voyage, look: Look) {
-    val closes = story is Aside.Closes
-    val again = story is Aside.Closes && story.again
+    val was = (story as? Aside.Closes)?.was
+    val again = was == 1f
     val nth = story.chapter.ordinal
     val before = 1f - 1f / story.chapter.stops.size
+    val now = voyage.coloured(story.chapter)
     val star = remember { starPath() }
-    val grown = remember { Animatable(if (again) 0f else before) }
-    LaunchedEffect(Unit) { if (closes) grown.animateTo(1f, tween(COMES_MS, delayMillis = 500)) }
+    val comes = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { if (was != null) comes.animateTo(1f, tween(COMES_MS, delayMillis = 500)) }
     Spacer(
         Modifier.fillMaxSize().safeDrawingPadding().drawBehind {
             val sky = overTheSky(size)
             val colours = voyage.rainbow
-            rainbow(sky, if (closes && !again) colours.having(nth, grown.value) else colours, look.clock.floatValue)
+            val share = if (was == null) now else was + (now - was) * comes.value
+            rainbow(sky, colours.having(nth, share), look.clock.floatValue)
             val stars = if (again && story.chapter == Chapter.FESTIVAL) ALL_THE_STARS else voyage.starred
-            starsOn(sky, if (closes && voyage.ride > 0) stars.having(nth, maxOf(before, grown.value)) else stars, star)
-            if (again && nth < Voyage.COLOURS) glint(sky, nth, grown.value)
+            val lit = before + (1f - before) * comes.value
+            starsOn(sky, if (was != null && voyage.ride > 0) stars.having(nth, lit) else stars, star)
+            if (again && nth < Voyage.COLOURS) glint(sky, nth, comes.value)
         },
     )
 }

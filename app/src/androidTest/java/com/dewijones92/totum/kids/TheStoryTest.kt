@@ -16,6 +16,7 @@ import com.dewijones92.totum.ui.kids.KIDS_ALBUM_TAG
 import com.dewijones92.totum.ui.kids.KIDS_DONE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HAND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
+import com.dewijones92.totum.ui.kids.KIDS_ICING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_KEPT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LESSON_TAG
 import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
@@ -133,7 +134,7 @@ class TheStoryTest {
         assertEquals("the colour stays", 1f, games.voyage.coloured(Chapter.BIRTHDAY))
         assertEquals("the next world waits", Stop.DIG, games.voyage.train)
         TestShots.take("kids-story-map-valley")
-        val played = setOf(Act.DRIVE, Act.LOAD, Act.EGGS, Act.STIR, Act.OVEN, Act.CANDLES, Act.BLOW)
+        val played = setOf(Act.MAP, Act.DRIVE, Act.LOAD, Act.EGGS, Act.STIR, Act.OVEN, Act.CANDLES, Act.BLOW)
         assertTrue("not all of it counts as known: ${games.did}", games.did.containsAll(played))
 
         Chapter.entries.drop(1).forEach { chapter ->
@@ -212,6 +213,47 @@ class TheStoryTest {
     }
 
     @Test
+    fun askingTwiceShowsOnePartnerAndNotTheNext() = games.withAnimations(on = true) {
+        compose.mainClock.autoAdvance = false
+        val pairs = listOf("dog", "train", "dog", "train").map(games::picture)
+        games.show(PairsRound(Language.WELSH, pairs), widthDp = 1280, heightDp = 800)
+        repeat(2) {
+            compose.mainClock.advanceTimeBy(500)
+            compose.onNodeWithTag(KIDS_SHOW_AGAIN_TAG).performTouchInput { click() }
+        }
+        games.tap(0)
+        compose.mainClock.advanceTimeBy(9_000)
+        assertEquals("the partner is kept from somebody who asked twice", 1, many(KIDS_HAND_TAG))
+        games.tap(2)
+        compose.mainClock.advanceTimeBy(500)
+        games.tap(1)
+        compose.mainClock.advanceTimeBy(9_000)
+        assertEquals("the next partner is given away too", 0, many(KIDS_HAND_TAG))
+    }
+
+    @Test
+    fun whoeverIcesAlreadyIsLeftAloneAndIsShownWhenAsked() = games.withAnimations(on = true) {
+        compose.mainClock.autoAdvance = false
+        val baked = Luggage(cake = Cake(layers = 2))
+        games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = baked), widthDp = 1280, heightDp = 800)
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("${KIDS_STOP_TAG}bakery").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.onNodeWithTag(KIDS_ICING_TAG).performTouchInput {
+            down(center)
+            repeat(6) { moveBy(Offset(width * 0.02f, 0f)) }
+            up()
+        }
+        compose.mainClock.advanceTimeBy(9_000)
+        assertEquals("a child who paints is told how", 0, many(KIDS_HAND_TAG))
+        compose.onNodeWithTag(KIDS_SHOW_AGAIN_TAG).performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals("nothing is shown to somebody who asks", 1, many(KIDS_HAND_TAG))
+        compose.mainClock.advanceTimeBy(4_000)
+        assertEquals("the hand stays for good", 0, many(KIDS_HAND_TAG))
+    }
+
+    @Test
     fun theFirstTimeAGameIsMetTheHandComesSoon() = games.withAnimations(on = true) {
         compose.mainClock.autoAdvance = false
         games.known = 0
@@ -229,6 +271,7 @@ class TheStoryTest {
         compose.onNodeWithTag(KIDS_ALBUM_TAG).assertIsDisplayed()
         assertEquals(3, many(KIDS_KEPT_TAG))
         assertEquals(9, many(KIDS_NOT_YET_TAG))
+        assertEquals("a sign that shows nothing", 0, many(KIDS_SHOW_AGAIN_TAG))
         TestShots.take("kids-album")
         games.touch("${KIDS_KEPT_TAG}0")
         assertEquals("hen", games.voice.said.last().single().word.value)

@@ -239,7 +239,7 @@ private fun Whales(travels: Travels, flown: () -> Float) = OnABoard { board ->
     val side = maxOf(board.share(0.26f), 72.dp)
     val practice = LocalPractice.current
     var met by remember { mutableStateOf(emptySet<Int>()) }
-    val cue = rememberCue(met.isEmpty(), Act.WHALES) { delay(SHOWS_MS + STAYS_MS) }
+    val cue = rememberCue(met.isEmpty(), Act.WHALES, Help(onlyAsked = met.isNotEmpty())) { delay(SHOWS_MS + STAYS_MS) }
     val clock = LocalClock.current
     fun touched(nth: Int) {
         if (met.isEmpty()) practice.done(Act.WHALES)
@@ -249,7 +249,7 @@ private fun Whales(travels: Travels, flown: () -> Float) = OnABoard { board ->
     WHALES.forEachIndexed { nth, meets ->
         key(nth) {
             val place = Modifier.standing(board, side) { Dot(0.5f + (meets - flown()) * AWAY, 0.97f) }
-            if (met.isEmpty() && cue != Cue.NONE) {
+            if (cue != Cue.NONE) {
                 Spacer(place.drawBehind { glowing(center, size.width * 0.6f, clock.floatValue) })
             }
             Greeting(
@@ -262,7 +262,7 @@ private fun Whales(travels: Travels, flown: () -> Float) = OnABoard { board ->
                 modifier = place,
                 seed = nth,
             )
-            if (met.isEmpty() && cue == Cue.HAND) {
+            if (cue == Cue.HAND) {
                 Box(place, Alignment.BottomEnd) { Drawn("✋", side * 0.5f, Modifier.testTag(KIDS_HAND_TAG)) }
             }
         }
