@@ -46,8 +46,8 @@ internal fun CommentsSection(
     comments: CommentsState,
     watchActions: WatchActions,
     replies: CommentReplies,
-    onSeekTo: (SeekAsk) -> Unit = {},
     modifier: Modifier = Modifier,
+    onSeekTo: (SeekAsk) -> Unit = {},
 ) {
     val totalCount = (comments as? CommentsState.Loaded)?.totalCountText
     Column(modifier = modifier.fillMaxWidth()) {
