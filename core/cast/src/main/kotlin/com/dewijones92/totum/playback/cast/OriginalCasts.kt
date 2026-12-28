@@ -56,8 +56,7 @@ internal class OriginalCasts(
                 when (val taken = takes.takes(kind)) {
                     is TakesFile.No -> noneOf(item, taken.why, kind)
                     is TakesFile.As -> {
-                        entries[token] =
-                            Entry(item, address, owner, file, taken.type, kind.picture, meterOf(item, token))
+                        entries[token] = Entry(item, owner, file, taken.type, kind.picture, meterOf(item, token))
                         val url = "$base/c/$token/$NAME${endingOf(kind.type)}"
                         Diag.log(
                             "cast",
@@ -159,7 +158,6 @@ internal class OriginalCasts(
 
     internal class Entry(
         val item: CastItem,
-        val address: String,
         val owner: String,
         private val file: WholeFile,
         private val type: String,
@@ -167,6 +165,7 @@ internal class OriginalCasts(
         val meter: FetchedMeter,
     ) {
         val mediaId: String get() = item.mediaId
+        val address: String get() = item.wholeAddress().orEmpty()
 
         private val asked = AtomicInteger()
 
