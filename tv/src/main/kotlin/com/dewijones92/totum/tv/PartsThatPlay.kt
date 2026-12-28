@@ -96,7 +96,7 @@ internal class PartsThatPlay(private val avoided: AvoidedDecoders) {
         val groups = tracks.groups.filter { it.type == part.trackType }
         val format = (groups.firstOrNull { it.isSelected } ?: groups.firstOrNull())?.getTrackFormat(0) ?: return null
         val plays = part !in givenUp && tracks.isTypeSupported(part.trackType, true)
-        val mayFail = plays && !tracks.isTypeSupported(part.trackType) && (format.bits ?: 0) > ORDINARY_BITS
+        val mayFail = plays && !tracks.isTypeSupported(part.trackType) && (format.bits() ?: 0) > ORDINARY_BITS
         val why = when {
             mayFail || part in tooMuch -> Why.TOO_MUCH
             part in givenUp || avoided.avoidsAnyFor(format.sampleMimeType) -> Why.STOPPED
@@ -133,7 +133,7 @@ internal fun Format.cannot(part: Part, why: Why): CannotPlay = CannotPlay(
     codecs = codecs,
     height = height.takeIf { it > 0 },
     fps = frameRate.takeIf { it > 0 }?.roundToInt(),
-    bits = bits,
+    bits = bits(),
     hdr = when {
         sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> Hdr.DOLBY_VISION
         colorInfo?.colorTransfer == C.COLOR_TRANSFER_ST2084 -> Hdr.HDR10

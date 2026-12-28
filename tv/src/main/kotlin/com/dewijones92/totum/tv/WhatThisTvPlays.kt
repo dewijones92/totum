@@ -129,12 +129,11 @@ internal fun onlyWhatAdds(sizes: List<PictureSize>): List<PictureSize> = sizes.d
 }
 
 @OptIn(UnstableApi::class)
-internal val Format.bits: Int?
-    get() {
-        val kind = sampleMimeType?.takeIf { MimeTypes.isVideo(it) } ?: return null
-        return colorInfo?.lumaBitdepth?.takeIf { it > 0 }
-            ?: CodecSpecificDataUtil.getCodecProfileAndLevel(this)?.let { bitsOf(kind, listOf(it.first)) }
-    }
+internal fun Format.bits(): Int? {
+    val kind = sampleMimeType?.takeIf(MimeTypes::isVideo) ?: return null
+    return colorInfo?.lumaBitdepth?.takeIf { it > 0 }
+        ?: CodecSpecificDataUtil.getCodecProfileAndLevel(this)?.let { bitsOf(kind, listOf(it.first)) }
+}
 
 internal fun bitsOf(kind: String, profiles: List<Int>): Int = when (kind) {
     MimeTypes.VIDEO_H265 -> TEN_BIT_HEVC

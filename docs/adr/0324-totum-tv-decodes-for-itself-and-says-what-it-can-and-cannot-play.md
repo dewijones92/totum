@@ -127,7 +127,7 @@ So the TV reads the files itself, and what the phone learnt about reading them h
 `tools/formats/make-tv-clips.sh` makes 25 films in CI, red and then blue over a tone of 440 Hz: H.264 and HEVC with 8 and 10 bits, VP8,
 VP9, AV1, MPEG-2 and Xvid, with twelve kinds of sound, in seven containers. On an Android 8.1 TV emulator each is seen in both colours and
 heard at the right pitch, or the TV names exactly what is missing. That Android has no AV1 and no MPEG-2, which is how the missing half is tried.
-**Seen red** without our decoder: every film with AC-3, E-AC-3, DTS, TrueHD or ALAC was silent (28 Dec 2026).
+All of it was green on 28 Dec 2026. **Seen red** without our decoder: every film with AC-3, E-AC-3, DTS, TrueHD or ALAC was silent.
 
 **Only a real TV can show:** passing on to a soundbar, a smooth 1080p and 4K, HDR, the speed of our decoder on 32-bit ARM, and TVs that
 list a decoder they do not have. No test on the emulator makes a decoder give
