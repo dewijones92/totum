@@ -1,13 +1,8 @@
 package com.dewijones92.totum.ui.queue
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.test.DeviceConfigurationOverride
-import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.down
@@ -24,9 +19,6 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
@@ -46,8 +38,11 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.HOLD_TO_CONFIRM_TAG
+import com.dewijones92.totum.ui.common.OnASmallScreenWithLargeLetters
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.SHEET_GROUP_TAG
+import com.dewijones92.totum.ui.common.bottom
+import com.dewijones92.totum.ui.common.top
 import com.dewijones92.totum.ui.pickInMore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -104,9 +99,6 @@ class QueueHeadingStaysTest {
         compose.onNodeWithTag(QUEUE_LIST_TAG).performScrollToIndex(index)
         compose.waitForIdle()
     }
-
-    private val SemanticsNode.top get() = positionInRoot.y
-    private val SemanticsNode.bottom get() = positionInRoot.y + size.height
 
     private fun list() = compose.onNodeWithTag(QUEUE_LIST_TAG).fetchSemanticsNode()
 
@@ -312,14 +304,6 @@ class QueueHeadingStaysTest {
         pickInTheMenuOf("b", R.string.queue_move_to_top)
         waitForIds("the group is first") { it.first() == "b1" }
         assertAtTheTop("c")
-    }
-
-    @Composable
-    private fun OnASmallScreenWithLargeLetters(content: @Composable () -> Unit) {
-        DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(360.dp, 640.dp))) {
-            val large = Density(LocalDensity.current.density, fontScale = 2f)
-            CompositionLocalProvider(LocalDensity provides large, content)
-        }
     }
 
     @Test
