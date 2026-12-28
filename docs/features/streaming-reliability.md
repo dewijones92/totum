@@ -125,14 +125,18 @@ Since 28 December 2026 a copy at home that was passed over as too tall for this 
 2. one height lower, on a weak link
 3. SABR, near the start
 4. the whole file
-5. the taller copy at home with its picture, if this device decodes that height at all, software included
+5. the taller copy at home
 6. the stream's sound without its picture
-7. the sound of the taller copy at home, if this device cannot show it
-8. the next item
+7. the next item
+
+When this device decodes that height nowhere, software included, 5 and 6 change places. The copy at home is tried with its
+picture either way, and replayed once after a fault. When it fails, the stream is looked up again for its sound, once. After two
+rescues only the ways that were not tried yet are left, each once.
 
 A video that is gone from its site never reaches recovery, because it does not resolve and the player never starts, so
-`PlaybackQueue.route` takes that copy itself. When the decoder is what fails on that copy, there is no `StreamFailure` but a
-`CouldNotPlay`: the queue then goes on with the sound of the same copy, at the same place.
+`PlaybackQueue.route` takes that copy itself. When this device cannot show that copy there is no `StreamFailure`, but a
+`CouldNotPlay` (the decoder fails) or a `PictureLeftOut` (no decoder takes it): the queue then goes on with the sound of the same
+copy, at the same place, and says so.
 
 ### Only the newest play wins (2026-08-14)
 
