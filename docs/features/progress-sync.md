@@ -3,7 +3,7 @@ title: Two-way progress sync with YouTube
 kind: feature
 status: both halves shipped; the app's plays reached YouTube as fully watched until 2026-10-23, fixed
 area: video
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Two-way progress sync with YouTube
@@ -349,6 +349,21 @@ figure can win the item back once it is read. Logged on `yt-sync` as `marked unp
 account figure and what had already been acted on (the first five of a burst in full, then one line per hundred, so a group reset
 is counted, not listed). A bulk reset of a 1,290-item group is one history read
 (cached five minutes) and one small row per item with an account position.
+
+### A reset clears every active and synced copy to zero (2026-12-27, [ADR 310](../adr/0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md))
+
+"Mark as unplayed, back to 0:00" goes through `AppContainer.progressByHand` (`HandPlayedProgressStore`):
+- **Player** (phone, cast, screen): `PlaybackController.resetToStart` seeks to 0, drops the item from the gapless line-up, and
+  `ResetSeekGuard` keeps the old place and the first five seconds from being saved.
+- **Pi targets**: the current item gets `SEEK` to 0 with its `itemId`; an item waiting with a start place gets `SEEK` with
+  `itemIds`. `PlaceBook.reset` clears the waiting place on the phone, `RandomStarts` a shuffle's start.
+- **Jellyfin**: the length is read before the row goes, and an older place there is not taken while the reset waits to be sent.
+- **YouTube**: told 0 when the account holds a place or the item was started here. `AccountResets` settles the account's late
+  copy of our own old place for ten minutes, and for as long as the reset waits in the outbox. A further place still wins.
+
+Tests: `ResetSeekGuardTest`, `MarkUnplayedResetsProgressTest`, `PlayedSheetActionsTest`, `PlayedByHandReporterTest`,
+`AResetStaysResetTest`, `JellyfinResumeStoreTest`, `TargetDeckRestartPlaceTest`, instrumented `MarkUnplayedMenuTest` and
+`MarkedUnplayedGoesBackToTheStartTest`.
 
 ### Known limitation
 
