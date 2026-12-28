@@ -19,6 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [Actions at the top of a long list scroll away](actions-at-the-top-of-a-long-list-scroll-away.md) | ui | medium | done 2026-12-28 (ADR 326; the queue was ADR 325) |
 | [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
 | [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | done 2026-12-28 (ADRs 201 and 303 amended; not seen on a real TV) |
 | [A DLNA TV that says goodbye stays in the list for a while](a-tv-that-says-goodbye-stays-in-the-list-for-a-while.md) | casting | low | open 2026-12-28 (needs a socket that listens) |
@@ -26,6 +27,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | ✅ done 2026-12-28 (ADR 305) |
 | [Karaoke on the Pi's devices](karaoke-on-the-pis-devices.md) | karaoke/pi | medium | open 2026-12-26 (the next change after the first part) |
 | [📱 means "on this phone" and also "a Short"](the-phone-sign-also-means-a-short.md) | ui | low | open 2026-12-26 (a sign to choose; waits for Dewi) |
+| [Two small things at large letters](two-small-things-at-large-letters.md) | ui | low | open 2026-12-28 (a filter breaks mid-word; a limit written twice) |
 | [A list row is squeezed at the largest letters](a-list-row-is-squeezed-at-the-largest-letters.md) | ui | low | open 2026-12-26 (seen in the pictures the tests take; a layout to choose) |
 | [An unknown kind of playback is read as a podcast](an-unknown-kind-of-playback-is-read-as-a-podcast.md) | data | low | open 2026-12-26 (seen while sharing playlists; the queue and backups still do it) |
 | [A second tap on what is already chosen is not offered to a screen reader](a-second-tap-is-not-offered-to-a-screen-reader.md) | ui | low | open 2026-12-26 (read in the code; each has another way) |

@@ -32,6 +32,8 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.PhoneMediaEntry
 import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PhoneMediaKind
+import com.dewijones92.totum.ui.common.listActions
+import com.dewijones92.totum.ui.common.rememberActionsInReach
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -47,6 +49,7 @@ internal fun PhotoGridTab(
     val subject = stringResource(R.string.phone_tab_photos)
     val browse = rememberPhoneBrowse(container, PhoneMediaKind.PHOTO, source, subject, answers)
     val gridState = rememberLazyGridState()
+    val reach = rememberActionsInReach(gridState)
     val scope = rememberCoroutineScope()
     val entries = browse.state.entries
     val canMore = browse.state.hasMore && !browse.state.loading
@@ -69,7 +72,7 @@ internal fun PhotoGridTab(
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.fillMaxSize().testTag(PHOTO_GRID_TAG),
     ) {
-        item(key = "controls", span = { GridItemSpan(maxLineSpan) }) { PhoneControls(PhoneMediaKind.PHOTO, browse) }
+        listActions(reach) { PhoneControls(PhoneMediaKind.PHOTO, browse) }
         item(key = "notes", span = { GridItemSpan(maxLineSpan) }) { PhoneListNotes(browse) }
         items(entries, key = { it.id.value }) { entry ->
             PhotoCell(entry) {

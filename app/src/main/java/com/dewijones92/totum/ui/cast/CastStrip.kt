@@ -29,6 +29,9 @@ import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.isLoading
+import com.dewijones92.totum.ui.common.Fold
+import com.dewijones92.totum.ui.common.FoldAway
+import com.dewijones92.totum.ui.common.LocalFolds
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalSoundToSaveData
 import com.dewijones92.totum.ui.common.PlayerStrip
@@ -45,11 +48,11 @@ fun CastStrip(
     if (!state.onCastDevice && state.castDeviceName == null) return
     val device = state.castDeviceName ?: stringResource(R.string.cast_strip_unnamed_device)
     val words = rememberSendingWords()
-    val card = LocalSendingCardOpen.current
-    val chosenOpen by card.open.collectAsStateWithLifecycle()
+    val folds = LocalFolds.current
+    val opened by folds.open.collectAsStateWithLifecycle()
     val sending = state.sending
     val canOpen = whole && sending != null
-    val open = canOpen && chosenOpen
+    val open = canOpen && Fold.SENDING in opened
     val paused = !state.isPlaying && !state.isLoading()
     PlayerStrip(CAST_STRIP_TAG, modifier) {
         Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
@@ -59,14 +62,14 @@ fun CastStrip(
                         words = sending?.let { words.sentence(it, paused) }
                             ?: stringResource(R.string.cast_strip_casting, device),
                         open = open,
-                        onToggle = { card.set(!open) }.takeIf { canOpen },
+                        onToggle = { folds.set(Fold.SENDING, !open) }.takeIf { canOpen },
                     )
                 },
                 buttons = { StripButtons(actions) },
             )
             SoundToSaveData(state, words, paused)
             WhatIsInTheWay(sending, words, device, sayWhy = whole)
-            state.castVolume?.let { volume -> CastVolumeRow(volume, device) }
+            state.castVolume?.let { volume -> CastVolumeRow(volume, device, folds = !whole) }
             if (open && sending != null) {
                 SendingDetails(sending, words, paused, Modifier.padding(end = 8.dp, top = 4.dp, bottom = 6.dp))
             }
@@ -146,11 +149,11 @@ private fun StripLine(words: String) {
 }
 
 @Composable
-private fun CastVolumeRow(volume: CastVolume, device: String) {
+private fun CastVolumeRow(volume: CastVolume, device: String, folds: Boolean) {
     val control = LocalScreenControl.current ?: return
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: volume.fraction
-    Column(Modifier.padding(end = 8.dp, bottom = 2.dp).semantics { testTag = CAST_VOLUME_TAG }) {
+    val words: @Composable (Modifier) -> Unit = { place ->
         Text(
             if (volume.muted && dragging == null) {
                 stringResource(R.string.cast_strip_muted, device)
@@ -158,7 +161,10 @@ private fun CastVolumeRow(volume: CastVolume, device: String) {
                 stringResource(R.string.cast_strip_volume, Math.round(shown * PERCENT), device)
             },
             style = MaterialTheme.typography.bodySmall,
+            modifier = place,
         )
+    }
+    val slider = @Composable {
         Slider(
             value = shown,
             onValueChange = {
@@ -168,6 +174,15 @@ private fun CastVolumeRow(volume: CastVolume, device: String) {
             onValueChangeFinished = { dragging = null },
             steps = (volume.max - 1).coerceAtLeast(0),
         )
+    }
+    val row = Modifier.padding(end = 8.dp, bottom = 2.dp).semantics { testTag = CAST_VOLUME_TAG }
+    if (folds) {
+        FoldAway(Fold.CAST_VOLUME, row, line = words) { slider() }
+    } else {
+        Column(row) {
+            words(Modifier)
+            slider()
+        }
     }
 }
 

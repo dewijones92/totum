@@ -73,6 +73,21 @@ class AnUnplayableVideoSaysWhyWordsTest {
     }
 
     @Test
+    fun aCopyAtHomeWhoseSoundPlaysInsteadSaysThat() {
+        val tap = RefusedTap(
+            "Hoof",
+            null,
+            problem = PlaybackProblem.CannotDecode(TrackKind.VIDEO, "2160p", "ERROR_CODE_DECODING_FAILED"),
+            soundOfHeight = 2160,
+        )
+
+        assertEquals(
+            "🎧 Only the sound plays: this device can't show the copy at home (2160p). “Hoof”",
+            context.refusalMessage(tap, signedIn = true),
+        )
+    }
+
+    @Test
     fun aPictureBeyondTheDeviceSaysWhatItReaches() {
         val tap = RefusedTap(
             "Hoof",

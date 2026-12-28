@@ -37,6 +37,10 @@ plays a stream the phone serves, so Totum's queue, autoplay, boost and position 
 - **Formats for the TV:** 4K VP9 and HEVC on the LG (H.264 only to 1080p, never AV1), 1080p on the Chromecast Ultra
   (measured); starting or stopping a cast switches the current video to the right stream. The TV is sent only the best
   picture it can show (ADR 122).
+- **Everything names the device that plays (28 Dec 2026):** while this device's queue plays on a nearby one, by Google Cast, AirPlay, DLNA or
+  Totum TV, a row says "▶️ Playing on <device>" and not "on this phone" (`PhoneNow.castTo`), the Queue tab has a chip "📺 <device>, plays this
+  phone's queue", and "➕ Play on…" counts the nearby devices. The history says "Played on <device>" for what began while casting; an item that
+  was sent there halfway still says this phone.
 - **You can see you are casting:** "📺 Casting to <device>" across the mini player and the full player, with the Cast
   button in it.
 - **Sound only, said out loud:** a video the TV cannot show gets Totum's processed sound, and the strip

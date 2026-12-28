@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,20 +67,23 @@ import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountScreen
 import com.dewijones92.totum.ui.common.BackHeader
+import com.dewijones92.totum.ui.common.ListPlace
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.LocalPlayStates
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.TrackPlace
 import com.dewijones92.totum.ui.common.filter
-import com.dewijones92.totum.ui.common.filterField
+import com.dewijones92.totum.ui.common.filterOutcome
 import com.dewijones92.totum.ui.common.filteredByItems
+import com.dewijones92.totum.ui.common.headersSlide
 import com.dewijones92.totum.ui.common.homeJobOf
 import com.dewijones92.totum.ui.common.isDownloadLocked
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rowCard
 import com.dewijones92.totum.ui.common.rowFacts
+import com.dewijones92.totum.ui.common.scrollsAway
 import com.dewijones92.totum.ui.common.transferText
 import com.dewijones92.totum.ui.group.GroupScreen
 import com.dewijones92.totum.ui.history.PlayHistoryScreen
@@ -418,7 +423,11 @@ internal fun DownloadsContent(
             home.jobs.filter { it.state == HomeJobState.DONE }.map { it.id }
         finishedOutside(finished, active.map { it.id.value } + retryRows.map { it.id.value })
     }
-    val groups = GroupContext(rememberOpenGroups(), finishedByHash)
+    val listState = rememberLazyListState()
+    val place = remember(listState) { ListPlace(listState) }
+    val groups = GroupContext(rememberOpenGroups(), finishedByHash, place)
+    val openNow = groups.open.keys()
+    SideEffect { place.drawn(openNow) }
     var chosen by rememberSaveable(sections.current) { mutableStateOf(sections.current?.name) }
     val current = chosen?.let { name -> DownloadsSection.entries.firstOrNull { it.name == name } }
         ?: defaultSection(runningCount, stopped, downloaded.size)
@@ -427,19 +436,30 @@ internal fun DownloadsContent(
     val itemFilters = rememberItemFilters("downloads")
     val shown = listFilter.filter(downloaded.filteredByItems(itemFilters.value) { it.item }, { it.item.searchableText })
     val lists = activeLists(active, retryRows, stoppedAll, home, groups)
-    val phoneAddedKnown = downloaded.addedKnown { it.media.downloadedAt }
+    val slides = headersSlide()
+    val actions: @Composable () -> Unit = {
+        DownloadsActions(
+            current,
+            SectionCounts(runningCount, stopped, downloaded.size, atHomeIdle, home.available),
+            lists,
+            sections,
+            onThePhone = {
+                val addedKnown = downloaded.addedKnown { it.media.downloadedAt }
+                OnThePhoneTools(listFilter, itemFilters, shown.size, downloaded.size, sort, addedKnown, onSetSort)
+            },
+        ) {
+            chosen = it.name
+            listState.requestScrollToItem(0)
+            sections.onSection(it)
+        }
+    }
     Column(modifier = modifier.fillMaxSize()) {
         SelectableMediaList("downloads", downloaded, shown, { it.item }, Modifier.weight(1f)) {
             Column(Modifier.fillMaxSize()) {
                 BackHeader(stringResource(R.string.library_downloads), onBack)
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    item {
-                        val counts = SectionCounts(runningCount, stopped, downloaded.size, atHomeIdle, home.available)
-                        ChipsFor(current, counts) {
-                            chosen = it.name
-                            sections.onSection(it)
-                        }
-                    }
+                if (slides) Column(Modifier.scrollsAway().fillMaxWidth()) { actions() }
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = listState) {
+                    if (!slides) item(key = "actions") { Column(Modifier.fillMaxWidth()) { actions() } }
                     activeBody(
                         current,
                         lists,
@@ -451,30 +471,10 @@ internal fun DownloadsContent(
                     } else if (downloaded.isEmpty()) {
                         item { DownloadsEmpty() }
                     } else {
-                        item {
-                            DownloadsListHeader(
-                                title = stringResource(R.string.downloads_on_the_phone),
-                                filter = listFilter,
-                                total = downloaded.size,
-                                sorts = DownloadSort.offered(phoneAddedKnown),
-                                current = DownloadSort.effective(sort, phoneAddedKnown),
-                                onSelect = onSetSort,
-                                filters = itemFilters.value,
-                                onFilters = { itemFilters.value = it },
-                            )
-                        }
                         item { StorageSummary(storage) }
                         cleanupSection(cleanup) { reviewing = it }
-                        filterField(listFilter, shown.size, downloaded.size, hosted = true)
-                        foldedRows(
-                            list = shown,
-                            section = "finished",
-                            context = groups,
-                            keyOf = { it.item.id.value },
-                            titleOf = { it.item.author },
-                            kindOf = { it.item.contentKind },
-                            row = { entry -> FinishedRow(entry, onPlay, onDelete, onAddToPlaylist) },
-                        )
+                        filterOutcome(listFilter, shown.size, downloaded.size)
+                        finishedRows(shown, groups) { FinishedRow(it, onPlay, onDelete, onAddToPlaylist) }
                     }
                 }
             }
@@ -482,6 +482,20 @@ internal fun DownloadsContent(
     }
     CleanupReviewOf(cleanup, reviewing, downloaded) { reviewing = null }
 }
+
+private fun LazyListScope.finishedRows(
+    shown: List<LibraryViewModel.Entry>,
+    groups: GroupContext,
+    row: @Composable (LibraryViewModel.Entry) -> Unit,
+) = foldedRows(
+    list = shown,
+    section = "finished",
+    context = groups,
+    keyOf = { it.item.id.value },
+    titleOf = { it.item.author },
+    kindOf = { it.item.contentKind },
+    row = row,
+)
 
 @Composable
 private fun FinishedRow(
@@ -699,7 +713,7 @@ internal fun LazyListScope.runningSection(
             section = "downloading",
             context = groups,
             keyOf = { it.id.value },
-            group = { group, key -> ActiveGroupCard(group, key, groups, onCancelMany) },
+            group = { group, spot -> ActiveGroupCard(group, spot, groups, onCancelMany) },
             row = { active ->
                 DownloadingRow(active, onCancel = { onCancel(active.id) }, onRetryNow = { onRetryNow(active.id) })
             },
@@ -742,27 +756,5 @@ internal fun LazyListScope.failedSection(
                 )
             },
         )
-    }
-}
-
-internal class SectionCounts(
-    val running: Int,
-    val failed: Int,
-    val onThePhone: Int,
-    val atHome: Int,
-    val homeAvailable: Boolean,
-)
-
-@Composable
-private fun ChipsFor(current: DownloadsSection, counts: SectionCounts, onSection: (DownloadsSection) -> Unit) {
-    SectionChips(
-        current,
-        counts.running,
-        counts.failed,
-        counts.onThePhone,
-        counts.atHome.takeIf { counts.homeAvailable },
-    ) {
-        Diag.log("downloads", "section ${it.name.lowercase()} chosen")
-        onSection(it)
     }
 }

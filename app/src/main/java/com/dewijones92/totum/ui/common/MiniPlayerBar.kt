@@ -285,7 +285,8 @@ private fun NowPlayingText(state: PlaybackState, starting: Starting?, modifier: 
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
-        if (starting == null) DeviceMarkBadge(state.itemId, Modifier.padding(top = 2.dp))
+        val stripNamesIt = state.onCastDevice || state.castDeviceName != null
+        if (starting == null && !stripNamesIt) DeviceMarkBadge(state.itemId, Modifier.padding(top = 2.dp))
         if (starting != null) {
             Text(
                 text = stringResource(R.string.starting_play),

@@ -2,6 +2,9 @@ package com.dewijones92.totum.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -12,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
@@ -27,8 +31,12 @@ import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.BannerActions
+import com.dewijones92.totum.ui.common.Fold
+import com.dewijones92.totum.ui.common.Folds
+import com.dewijones92.totum.ui.common.LocalFolds
 import com.dewijones92.totum.ui.common.OUT_OF_DATE_BANNER_TAG
 import com.dewijones92.totum.ui.common.OutOfDateBanner
+import com.dewijones92.totum.ui.common.foldTag
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.UpdateInstall
 import com.dewijones92.totum.update.UpdateNotices
@@ -68,11 +76,15 @@ class OutOfDateBannerTest {
         composeTestRule.setContent { TotumTheme { AppShell(FakeAppContainer(appUpdate = check)) } }
     }
 
+    private fun openTheBanner() = composeTestRule.onNodeWithTag(foldTag(Fold.UPDATE)).performClick()
+
     @Test
     fun anOlderBuildIsToldSoOnEveryTab() {
         shellWith(installed = "0.1.602")
 
         composeTestRule.onNodeWithText(text(R.string.out_of_date_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("🆕 You're on v0.1.602. v0.1.603 is out.").assertDoesNotExist()
+        openTheBanner()
         composeTestRule.onNodeWithText("🆕 You're on v0.1.602. v0.1.603 is out.").assertIsDisplayed()
         for (tab in listOf(R.string.destination_podcasts, R.string.destination_queue, R.string.destination_library)) {
             composeTestRule.onNodeWithText(text(tab)).performClick()
@@ -117,6 +129,7 @@ class OutOfDateBannerTest {
             composeTestRule.waitUntil(BANNER_MS) {
                 composeTestRule.onAllNodesWithTag(OUT_OF_DATE_BANNER_TAG).fetchSemanticsNodes().isNotEmpty()
             }
+            openTheBanner()
             val detail = "🆕 You're on v0.1.1255. v0.1.1265 is out."
             val words = composeTestRule.onNodeWithText(detail).assertIsDisplayed()
             val button = composeTestRule.onNodeWithText(text(R.string.out_of_date_download)).assertIsDisplayed()
@@ -182,6 +195,28 @@ class OutOfDateBannerTest {
         TestShots.take("update-no-answer-and-failed")
     }
 
+    @Test
+    fun foldedEachBannerSaysTheOneThingThatMattersBesideTheButtonForIt() {
+        val older = downloadable("0.1.1324")
+        val tapped = narrowBanners(
+            UpdateInstall.Idle,
+            UpdateInstall.Ready(older),
+            UpdateInstall.Failed(downloadable("0.1.1352"), "network error", inHand = older),
+            folds = Folds(),
+        )
+
+        val words = listOf(
+            text(R.string.out_of_date_title),
+            "🆕 v0.1.1352 is out now too.",
+            "❌ v0.1.1352 did not download",
+        )
+        words.forEach { assertFits(it) }
+        assertFits(text(R.string.out_of_date_download_brief)).performClick()
+        assertFits(text(R.string.out_of_date_retry)).performClick()
+        assertEquals(listOf("download", "download"), tapped)
+        TestShots.take("update-folded")
+    }
+
     private fun downloadable(version: String) = Release(
         AppVersion.parse(version)!!,
         "v$version",
@@ -190,7 +225,10 @@ class OutOfDateBannerTest {
         ReleaseApk(HttpUrl.of("https://example.org/v$version/totum.apk"), null),
     )
 
-    private fun narrowBanners(vararg states: UpdateInstall): List<String> {
+    private fun narrowBanners(
+        vararg states: UpdateInstall,
+        folds: Folds = Folds().apply { set(Fold.UPDATE, true) },
+    ): List<String> {
         val tapped = CopyOnWriteArrayList<String>()
         val status = UpdateStatus.OutOfDate(AppVersion.parse("0.1.1300")!!, downloadable("0.1.1352"))
         val actions = BannerActions(
@@ -202,14 +240,18 @@ class OutOfDateBannerTest {
         )
         composeTestRule.setContent {
             TotumTheme {
-                Column(Modifier.width(NARROW)) { states.forEach { OutOfDateBanner(status, it, actions) } }
+                CompositionLocalProvider(LocalFolds provides folds) {
+                    Column(Modifier.width(NARROW).verticalScroll(rememberScrollState())) {
+                        states.forEach { OutOfDateBanner(status, it, actions) }
+                    }
+                }
             }
         }
         return tapped
     }
 
     private fun assertFits(words: String): SemanticsNodeInteraction {
-        val node = composeTestRule.onNodeWithText(words).assertIsDisplayed()
+        val node = composeTestRule.onNodeWithText(words).performScrollTo().assertIsDisplayed()
         val end = node.getUnclippedBoundsInRoot().right
         assertTrue("\"$words\" ends at $end", end <= NARROW)
         return node

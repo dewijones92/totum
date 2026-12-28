@@ -25,6 +25,8 @@ data class RefusedTap(
     val problem: PlaybackProblem? = null,
     val listen: PlayableItem? = null,
     val item: PlayableItem? = null,
+    /** Set when its sound plays instead, from a copy at home this tall, whose picture this device cannot show. */
+    val soundOfHeight: Int? = null,
 )
 
 data class Starting(val id: MediaItemId, val title: String, val sinceMs: Long)
@@ -84,6 +86,7 @@ internal class PlayAttempts(
         problem: PlaybackProblem,
         listen: PlayableItem?,
         item: PlayableItem? = null,
+        soundOfHeight: Int? = null,
     ) {
         val sinceLast = lastProblem?.takeIf { (lastId, _) -> lastId == id }?.let { (_, at) -> now() - at }
         lastProblem = id to now()
@@ -98,9 +101,13 @@ internal class PlayAttempts(
         Diag.warn(
             "queue",
             "told the user \"${told(id, title)}\" could not play ($problem), " +
-                if (listen != null) "offering 🎧 Listen" else "no Listen offered",
+                when {
+                    soundOfHeight != null -> "its sound plays from the ${soundOfHeight}p copy at home"
+                    listen != null -> "offering 🎧 Listen"
+                    else -> "no Listen offered"
+                },
         )
-        emitted.tryEmit(RefusedTap(title, null, videoIdOf(id), problem, listen, item))
+        emitted.tryEmit(RefusedTap(title, null, videoIdOf(id), problem, listen, item, soundOfHeight))
     }
 
     /** A title that is cut would not be known to the redactor as the name of a karaoke song. */

@@ -2,7 +2,7 @@
 title: "Best" means the best this device decodes, and a playback failure says why and offers a way out
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-28
 ---
 
 # 194. "Best" means the best this device decodes, and a playback failure says why and offers a way out
@@ -104,3 +104,8 @@ alone, so the TV offered may not show the film either ([format-gaps](../todos/fo
 Tests: `VideoProfileTest`, `WhatThisDeviceCannotShowTest`, `PlaybackProblemTest`, `WayOutTest`, `DecoderFailureTest`,
 `JellyfinVideoFactsTest`, `JellyfinClientTest`, `DownloadChooserTest`, `AFilmBeyondThisDeviceIsWarnedAboutTest`; on the
 emulator `TheDecoderIsAskedAboutTheProfileTest` and `ADownloadBeyondThisDeviceTest`.
+
+## Amended 2026-12-28: [ADR 313](0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md)
+
+The cap holds for every download kept on this device, an explicit height included, and no longer for a copy meant for the Pi.
+A failure can show two buttons, and "⬇️ Get a 1080p copy" comes before 🎧 Listen.
