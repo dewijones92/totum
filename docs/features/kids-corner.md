@@ -2,7 +2,7 @@
 title: 🧸 Kids' corner
 kind: feature
 area: kids
-status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300), levels and the evening 2026-12-26 (ADR 306), six levels, clear feedback, streak rewards and the child's face across the journey 2026-12-27 (ADR 307), the story, the first steps, one language of signs, the album and the tunes 2026-12-28 (ADR 316), the dinosaur valley and the harbour 2026-12-28 (ADR 317); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
+status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300), levels and the evening 2026-12-26 (ADR 306), six levels, clear feedback, streak rewards and the child's face across the journey 2026-12-27 (ADR 307), the story, the first steps, one language of signs, the album and the tunes 2026-12-28 (ADR 316), the dinosaur valley and the harbour 2026-12-28 (ADR 317), the music meadow, the sea and the sky, the night market and the festival 2026-12-28 (ADR 318); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
 updated: 2026-12-28
 ---
 
@@ -17,15 +17,21 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 [ADR 300](../adr/0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) for Mango,
 [ADR 306](../adr/0306-the-kids-games-remember-on-this-device-how-it-goes.md) for the levels, the grown-up's page and the evening, and
 [ADR 307](../adr/0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md) for six educational levels, clear right/wrong indicators, streak rewards and the child's face across the journey, and
-[ADR 316](../adr/0316-the-kids-corner-is-one-story-that-gives-the-rainbow-its-colours-back.md) for the story, the first steps, the signs, the album and the tunes, and
-[ADR 317](../adr/0317-each-chapter-of-the-kids-story-is-a-world-with-its-own-map.md) for the worlds and what is done there.
+[ADR 316](../adr/0316-the-kids-corner-is-one-story-that-gives-the-rainbow-its-colours-back.md) for the story, the first steps, the signs, the album and the tunes,
+[ADR 317](../adr/0317-each-chapter-of-the-kids-story-is-a-world-with-its-own-map.md) for the worlds and what is done there, and
+[ADR 318](../adr/0318-the-kids-story-ends-with-a-festival-made-of-what-the-child-did-and-the-next-ride-differs.md) for the last worlds, the finale and the rides after it.
 
 ## What a person sees
 
-- **🌈 The story**: the rainbow over the map has lost its colours. Each chapter gives one back, and the colour grows with every place that is done. The birthday (red), the dinosaur valley (orange) and the castle by the harbour (yellow) are there; others follow.
+- **🌈 The story**: the rainbow over the map has lost its colours. Each chapter gives one back, and the colour grows with every place that is done. The birthday (red), the dinosaur valley (orange), the castle by the harbour (yellow), the music meadow (green), the sea and the sky (blue) and the night market (purple).
+  A chapter opens with a short scene in which Mango thinks of what is to come, and closes with one in which the colour comes back. A touch goes past a scene.
 - **🦕 The valley**: dig bones out of the sand, put a dinosaur together, give each dinosaur the food that is said, stroke the eggs until they hatch.
 - **🏰 The harbour**: shapes into a bridge and the train goes across, each boat to the buoy of its colour, wash the train, a castle from big to small.
-  It opens with a short scene in which Mango thinks of what is to come, and closes with one in which the colour comes back. A touch goes past a scene.
+- **🎸 The music meadow**: a piano with rainbow keys (first a tune to follow, then five notes of one's own, which are kept), a guitar to strum, drums that play a beat to repeat, a hidden sound to find.
+- **🐳 The sea and the sky**: fish for hungry whales, a boat along a dotted line, a plane through rings that wait, stars to join by number until a picture appears.
+- **🏮 The night market**: so many apples, bananas or grapes for each customer, a row of lanterns to go on with, two paints that make a third, and what helps a friend who is sad, sleepy or hungry.
+- **🌈 The festival, the end of the story**: the train drives over the whole rainbow and a guest from each world gets on, then six fireworks play the child's own tune over everything that was made.
+- **🔁 The next ride** differs: gold stars come onto the rainbow, the worlds are in snow, then in the evening, then in the rain, and tunes, ways, pictures and visitors change.
 - **🌱 The first steps**: the very first visit begins with four small lessons without text: touch the buds, wipe the clouds away, bring two drops of red to the rainbow, touch the one that is said. Mango does the first of each, then it is the child's turn. 🏠 leaves them for the next visit.
 - **One language of signs, everywhere**: a warm ring glows round what can be touched, a hand makes the movement with footsteps on its way, an arrow on the map shows the next place, ✓ stands on what is done, and ✋ beside Mango, always bottom left, shows it again.
   They come at once the first time, and later and later as the child knows how; two misses bring them back.
@@ -59,7 +65,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **🎃 The pumpkin patch**: drive the tractor to the pumpkin and two animals, then load three pumpkins onto wagons of their size.
 - **🎂 The bakery**: eggs, stirring, the oven, icing painted with a finger, fruit, candles. A cake made before the train is there waits for it.
 - **✈️ The plane** flies by itself to the island; touch a whale to hear its word.
-- **🎈 The party**: wipe the candles out while they are counted, and everybody dances. The cake is the one the child made. Then a new ride begins, with other animals and another number of candles.
+- **🎈 The party**: wipe the candles out while they are counted, and everybody dances. The cake is the one the child made. On a later ride there are other animals and another number of candles.
 - **Leave at any time**: the train and the cake are kept on this device, and the next visit goes on there. When nobody touches anything a hand shows what to do, and then the step does itself.
 - **👂 Tap and hear**: six pictures; each says its word and hops into the train.
 - **🔍 Where is…?**: a word is said, the child finds the picture. Mango says it again when touched.
@@ -85,7 +91,8 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   The first screen, the grown-up's page and the tests read that list.
 - `lib/kids/`: `Round`, `Rounds` (what comes next), `Words`, `Clips`, `Instead` (a family's own word for grandma or grandad), `KidsSettings`, `Zhuyin` (ㄅㄆㄇ out of pinyin), `Voyage` with its `Luggage` and `Cake`, `PumpkinField`, `Baking` and `Stirring` (the rules of the stops); tables in `resources/kids/`.
 - `lib/kids/`, how it goes: `Ladder` (the one six-level table), `Effort` (what happened in a round), `Streak` (`RoundStreak`, `Reward`, `Rewards`), `Progress` (what follows from it, and what starting again takes away), `MovingOn` (when a level goes up or down). `KidsCorner` keeps it, `HowItIsGoing`, `WordsCard`, `StartAgainChoices` and `PageGroups` show it, `Feedback` draws right/wrong marks, hint halos and streak stars, `Garland` hangs the pennants, `Evening` ends a visit.
-- `lib/kids/`, the story: `Voyage` (`Chapter`, `Stop`, the rainbow, which scene was told), `FirstSteps` (`Lesson`), `Guide` (`Act`, `Movement`, `Cue`: when a sign comes), `Album`, `Tune` (the notes and the sound made of them), `Sorting` and `Rubbing` (the two rules of most stops), `Valley` and `Harbour` (what is in them).
+- `lib/kids/`, the story: `Voyage` (`Chapter`, `Stop`, the rainbow, which scene was told), `FirstSteps` (`Lesson`), `Guide` (`Act`, `Movement`, `Cue`: when a sign comes), `Album`, `Tune` (the notes and the sound made of them), `Sorting` and `Rubbing` (the two rules of most stops), `Valley` and `Harbour` (what is in them),
+  `Instrument` (the sounds of the instruments, made on the device), `MusicMeadow`, `SeaAndSky`, `NightMarket`, `Festival` and `Serving` (the rules of the last worlds).
   A chapter is one line in `Chapter`, its `Stop`s, a page in `Album` and a `ChapterLook`; a stop is a `StopLook` (its picture, ground, tile and what is played there).
 - `lib/kids/…/mango/`: `Mango` (the one place that decides), `Heart` (moods), `Rig` and `Aims` (springs and poses), `Bones`, `Pen` and the `Mango…` drawings, `Wardrobe`, `Squeak`. `Noise` beside them has the sounds of things.
 - `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice`, `KidsMusic` (the tunes), `VoiceOfTheGames` (who may sound), `KidsStore`.
@@ -98,6 +105,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   `Travels` (where the journey is), `MapPlan` and `VoyageMap` (the map), `StopScreen` and `Framed` (what every stop has around it), `PatchStop`, `BakeryStop`, `Decorating`, `CakeLook`, `FlightStop`, `PartyStop`, `Guests`,
   `MangoHere`, `MangoPen` and `MangoPicture` (Mango on a screen), `DressingRoom`,
   `Practice` and `Pointing` (the one seam of the signs: glow, hand, show me again), `FirstLesson`, `StoryScene`, `ChapterLook`, `StopLook`, `TheRainbow`, `MapGround`, `AlbumBook`, `Aside` (what lies over the map), `StoryChoices` (the grown-up's group),
+  `Followed` and `Struck` (a finger that is followed, and a thing that sounds at once), `Offering` (goods that never run out), `MusicStops`, `EchoStops`, `SeaStops`, `SkyStops`, `MarketStops`, `PaintStop`, `FestivalStops`,
   `Board` (what can be carried), `Island` (mountains and lanterns),
   `KidsCornerScreen`, `VoiceCheck` and `Recorder` (the grown-up's page), `Company` (two minutes without a touch).
 - `app/src/main/assets/kids/`: the pictures and the voices. `tools/kids-pictures` and `tools/kids-voices` made them; the build does not run either.
