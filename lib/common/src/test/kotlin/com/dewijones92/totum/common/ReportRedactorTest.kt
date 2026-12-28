@@ -258,6 +258,31 @@ class ReportRedactorTest {
     }
 
     @Test
+    fun `a short name goes where it is told as a name, and the same word stays anywhere else`() {
+        val named = ReportRedactor(names = listOf("Wren", "錫船", "Tin boat"))
+
+        mapOf(
+            "playing \"Wren\" by \"錫船\"" to "playing \"<secret>\" by \"<secret>\"",
+            """{"said":"now \"Wren\"","title":"錫船"}""" to """{"said":"now \"<secret>\"","title":"<secret>"}""",
+            "Media(title=Wren, id=3) then title=錫船" to "Media(title=<secret>, id=3) then title=<secret>",
+            "context: (nextTitle=Wren, live=NO)" to "context: (nextTitle=<secret>, live=NO)",
+            "a long one goes anywhere: Tin boat" to "a long one goes anywhere: <secret>",
+        ).forEach { (given, expected) -> assertEquals(expected, named.redact(given)) }
+        listOf(
+            "A Wren sat in the garden, and Wren is a surname",
+            "\"Wrens\" and \"A Wren\" and 'Wren' and title=Wrens, subtitle: Wren",
+        ).forEach { assertEquals(it, named.redact(it)) }
+    }
+
+    @Test
+    fun `without names a short word in quotes stays, and a short secret still changes nothing`() {
+        val text = "playing \"Wren\", title=Wren, and Wren"
+
+        assertEquals(text, redactor.redact(text))
+        assertEquals(text, ReportRedactor(secrets = listOf("Wren")).redact(text))
+    }
+
+    @Test
     fun `an empty pair of quotes holds no secret`() {
         val text = "token=\"\", then {\"secret\":\"\",\"title\":\"ok\"}"
 
