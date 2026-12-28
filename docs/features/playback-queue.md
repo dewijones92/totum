@@ -16,6 +16,16 @@ One up-next list for both pillars (`app/…/queue/PlaybackQueue.kt`), persisted 
 launch. This doc started on 2026-09-26 with the row actions; the rest of the queue's behaviour is
 still described in the code and in `offline-queue.md`.
 
+## In a very big group (ADR 325, 28 Dec 2026)
+
+- The heading of the group you are in **stays at the top of the list** with its fold, shuffle and menu, until the next one pushes it
+  away. So does "Added by you". To drag a group, scroll to where its heading belongs: the handle is only there.
+- **Fold** from there, and you are at that heading. **Move** or **remove** the group from there, and what came after it takes its
+  place. The list does not run to the start of the queue.
+- A row's own menu has **Group: <name>**, which opens the group's menu. It works in a filtered list too.
+- With very large letters the heading held at the top is shorter: its name, the fold and the menu.
+- Removing a group asks first and has to be held. It has no undo.
+
 ## One queue page, for the phone and every device (ADR 260, 24 Dec 2026)
 
 Dewi: *"I want the queue to have exactly the same functionality, moving items, groups etc, working exactly the same but just a
