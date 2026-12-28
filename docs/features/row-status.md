@@ -51,7 +51,7 @@ PlayState = Unplayed | InProgress(positionMs, durationMs?) | Played
   (`resumePositionMs` reports nothing for a completed item) rather than of storage.
 - Marked automatically at end-of-item, and by hand from the row's action sheet
   ("Mark as played" / "Mark as unplayed") — AntennaPod's most-used action. Since 2026-12-27
-  ([ADR 306](../adr/0306-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md)),
+  ([ADR 310](../adr/0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md)),
   `PlayState.InProgress` items offer both "Mark as played" and "Mark as unplayed" (`PlayedSheetActions`),
   so any partially watched item can be reset to 0 in one tap from rows, Carry on, the full player, or packs.
 - **Replaying clears it** once real progress accrues, but a trivial position does not:

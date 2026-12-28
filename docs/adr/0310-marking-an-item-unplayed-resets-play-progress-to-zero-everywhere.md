@@ -5,7 +5,7 @@ status: accepted
 updated: 2026-12-27
 ---
 
-# 306. Marking an item unplayed resets play progress to zero everywhere
+# 310. Marking an item unplayed resets play progress to zero everywhere
 
 - Status: Accepted (Dewi asked on 27 Dec 2026: *"I also want 'mark as unplayed' to put play progress back to zero please"*)
 - Date: 2026-12-27

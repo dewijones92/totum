@@ -350,7 +350,7 @@ account figure and what had already been acted on (the first five of a burst in 
 is counted, not listed). A bulk reset of a 1,290-item group is one history read
 (cached five minutes) and one small row per item with an account position.
 
-### A reset clears every active and synced copy to zero (2026-12-27, [ADR 306](../adr/0306-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md))
+### A reset clears every active and synced copy to zero (2026-12-27, [ADR 310](../adr/0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md))
 
 `AppContainer.progressByHand` (`HandPlayedProgressStore`) now resets every path on `setPlayed(id, false)`:
 - Active phone/Cast/Nearby/Screen playback seeks to `0` via `PlaybackController.resetToStart` (cancelling pending saves, pausing an ended item, and using `ResetSeekGuard` so the landing seek does not write `InProgress(0, duration)` over `PlayState.Unplayed`).

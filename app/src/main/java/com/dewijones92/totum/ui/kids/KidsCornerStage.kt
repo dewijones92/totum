@@ -41,6 +41,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.diagnostics.quick.KeepOutOfReports
 import com.dewijones92.totum.kidlock.KidLock
+import com.dewijones92.totum.kids.Effort
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Noise
@@ -85,7 +86,14 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
             val travels = remember {
                 Travels(corner.voyage(), corner.settings.value, corner.inTheGames, corner.recorded, corner::keep)
             }
-            KidsGames(remember { corner.rounds() }, corner.inTheGames, pace = rememberPace(), travels = travels)
+            KidsGames(
+                rounds = remember { corner.rounds() },
+                voice = corner.inTheGames,
+                pace = rememberPace(),
+                travels = travels,
+                played = corner::played,
+                endsInMs = corner::visitEndsInMs,
+            )
         }
     }
 }
@@ -122,8 +130,10 @@ internal fun KidsGames(
     firstToPass: Int = remember { Random.nextInt(ANYBODY) },
     pace: Pace = remember { Pace() },
     travels: Travels? = null,
+    played: (Round, Effort) -> Boolean = { _, _ -> false },
+    endsInMs: () -> Long? = { null },
 ) {
-    val visit = remember { Visit(rounds, voice, first) }
+    val visit = remember { Visit(rounds, voice, first, played) }
     val halt = remember { Halt() }
     val company = rememberCompany()
     val clock = rememberSceneClock(watched = company.here)
@@ -133,6 +143,7 @@ internal fun KidsGames(
     val moves = speed > 0f
     val now = visit.round
     val away = travels?.onTheMap(visit, halt)
+    val evening = isEvening(now == null && halt.travelling == null && travels?.busy != true, endsInMs)
     val saying = voice.saying.collectAsStateWithLifecycle()
     val written = remember { Written(rounds.settings, saying) }
     val air = Air(
@@ -145,40 +156,61 @@ internal fun KidsGames(
         visit.tells = mascot::feels
         travels?.tells = mascot::feels
     }
-    SideEffect { pace.now(if (away != null) Showing.VOYAGE else showing(now, halt), falling = weather.falls) }
+    SideEffect { pace.now(showing(evening, away, now, halt), falling = weather.falls) }
+    LaunchedEffect(evening) { if (evening) mascot.feels(Happening.Bedtime) }
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
     val land = landOf(now?.let(::placeOf) ?: halt.place, air)
-    CompositionLocalProvider(LocalWritten provides written, LocalMango provides mascot) {
+    CompositionLocalProvider(
+        LocalWritten provides written,
+        LocalMango provides mascot,
+        LocalRewards provides visit.rewards,
+    ) {
         val touched = Modifier.noticing(company, mascot::looksAt) { mascot.feels(Happening.Touched) }
         BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).then(touched)) {
             val room = roomIn(constraints)
             val look = Look(land, clock, room)
-            if (away != null) {
-                VoyageScreen(away, visit, look, air.night, company)
-                return@BoxWithConstraints
-            }
-            Landscape(now?.let(::placeOf) ?: halt.place, air, clock, halt)
-            halt.travelling?.let { BehindTheTrain(it, room.stage, air) }
-            Blooms(land.petals)
-            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                if (now == null) {
-                    TheFourGames(visit, air.night, halt, look, voice, travels)
-                } else {
-                    RoundScreen(now, visit, look, voice) {
-                        voice.squeak(Noise.TOOT.sound)
-                        halt.depart(now, room.friends, moves)
-                        visit.over()
-                    }
-                }
-            }
-            if (now?.finished == true || halt.travelling != null) Petals()
-            halt.travelling?.let {
-                BeforeTheTrain(it, room.stage, air)
-                AnyTouchSkips(it)
+            SideEffect { visit.fits(room.low) }
+            when {
+                evening -> Evening(visit.goodNight(away?.language), halt.abed, air, look, voice)
+                away != null -> VoyageScreen(away, visit, look, air.night, company)
+                else -> AtTheTrain(visit, halt, look, air, voice, travels, moves)
             }
         }
     }
     halt.trip?.let { Rolls(it, speed) }
+}
+
+@Composable
+private fun AtTheTrain(
+    visit: Visit,
+    halt: Halt,
+    look: Look,
+    air: Air,
+    voice: KidsVoice,
+    travels: Travels?,
+    moves: Boolean,
+) {
+    val now = visit.round
+    val room = look.room
+    Landscape(now?.let(::placeOf) ?: halt.place, air, look.clock, halt)
+    halt.travelling?.let { BehindTheTrain(it, room.stage, air) }
+    Blooms(look.land.petals)
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        if (now == null) {
+            TheFourGames(visit, air.night, halt, look, voice, travels)
+        } else {
+            RoundScreen(now, visit, look, voice) {
+                voice.squeak(Noise.TOOT.sound)
+                halt.depart(now, room.friends, moves)
+                visit.over()
+            }
+        }
+    }
+    if (now?.finished == true || halt.travelling != null) Petals()
+    halt.travelling?.let {
+        BeforeTheTrain(it, room.stage, air)
+        AnyTouchSkips(it)
+    }
 }
 
 @Composable
@@ -233,7 +265,9 @@ private fun Rolls(trip: Trip, speed: Float) = LaunchedEffect(trip, trip.over) {
     withContext(MovesAt(speed)) { if (trip.over) trip.settle() else trip.go() }
 }
 
-private fun showing(round: Round?, halt: Halt): Showing = when {
+private fun showing(evening: Boolean, away: Travels?, round: Round?, halt: Halt): Showing = when {
+    evening -> Showing.EVENING
+    away != null -> Showing.VOYAGE
     round != null -> Showing.GAME
     halt.travelling != null -> Showing.JOURNEY
     else -> Showing.FIRST_SCREEN

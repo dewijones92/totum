@@ -44,25 +44,35 @@ internal object CountLook : GameLook<CountRound>(CountRound::class) {
     }
 
     @Composable
-    override fun Playing(round: CountRound, clock: FloatState, onTap: (Int) -> Unit) =
+    override fun Playing(round: CountRound, clock: FloatState, onTap: (Int) -> Unit) {
+        val feedback = LocalFeedback.current
         PictureGrid(round.wagons) { spot, size ->
             val number = (round.counted.indexOf(spot) + 1).takeIf { it > 0 }
+            val drawn = round.thingAt(spot)
+            val tint = when {
+                number != null -> COUNTED
+                round.groupOf(spot) == 1 -> SECOND_GROUP
+                else -> COUNTED_NOT_YET
+            }
             PictureCard(
                 spot = spot,
                 size = size,
-                drawn = round.thing,
-                spoken = number?.toString() ?: round.thing,
+                drawn = drawn,
+                spoken = number?.toString() ?: drawn,
                 clock = clock,
                 onTap = { onTap(spot) },
                 language = round.language,
                 word = number?.let { round.numbers[it - 1].clip(round.language) },
-                window = KidsWindows[if (number == null) COUNTED_NOT_YET else COUNTED],
+                window = KidsWindows[tint],
                 number = number,
+                mark = markOf(round, spot, feedback),
             )
         }
+    }
 
     override fun landscape(round: CountRound): Place = if (round.thing == "🦕") Place.VALLEY else Place.SEASIDE
 }
 
 private const val COUNTED_NOT_YET = 1
 private const val COUNTED = 0
+private const val SECOND_GROUP = 3

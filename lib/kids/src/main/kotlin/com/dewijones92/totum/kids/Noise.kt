@@ -20,6 +20,18 @@ public enum class Noise(private val tones: List<Tone>) {
             Tone(0, 900, 1_050.0 * higher, loud = loud, breath = 0.0, struck = true, pure = true)
         },
     ),
+    CHIME(
+        listOf(
+            Tone(0, 140, 523.25, loud = 0.85, breath = 0.0, struck = true, pure = true),
+            Tone(110, 210, 783.99, loud = 1.0, breath = 0.0, struck = true, pure = true),
+        ),
+    ),
+    NUDGE(
+        listOf(
+            Tone(0, 120, 310.0, 270.0, loud = 0.75, breath = 0.06, struck = true, pure = true),
+            Tone(120, 140, 260.0, 230.0, loud = 0.65, breath = 0.06, struck = true, pure = true),
+        ),
+    ),
     ;
 
     public val sound: ShortArray by lazy { Synth.played(tones) }
