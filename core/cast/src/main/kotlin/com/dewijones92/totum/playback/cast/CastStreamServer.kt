@@ -536,19 +536,22 @@ public class CastStreamServer(
             }
         }
 
-        private fun sentSound(): Part = if (sound.isSilent) Part.NotThere else Part.Sent(
-            Shape(codec = "AAC", container = Container.MP4.name, channels = audio.format.channels),
-            Made.Converted(
-                from = Shape(codec = SendingFacts.nameOfSound(soundKind)),
-                why = Why(
-                    whyConverted[item.mediaId] ?: when {
-                        boosts(item.mediaId) -> Reason.BOOST_IS_ON
-                        cuts -> Reason.SILENCE_SKIPPING_IS_ON
-                        else -> Reason.NEARLY_EVERY_DEVICE_PLAYS_IT
-                    },
+        private fun sentSound(): Part {
+            if (sound.isSilent) return Part.NotThere
+            return Part.Sent(
+                Shape(codec = "AAC", container = Container.MP4.name, channels = audio.format.channels),
+                Made.Converted(
+                    from = Shape(codec = SendingFacts.nameOfSound(soundKind)),
+                    why = Why(
+                        whyConverted[item.mediaId] ?: when {
+                            boosts(item.mediaId) -> Reason.BOOST_IS_ON
+                            cuts -> Reason.SILENCE_SKIPPING_IS_ON
+                            else -> Reason.NEARLY_EVERY_DEVICE_PLAYS_IT
+                        },
+                    ),
                 ),
-            ),
-        )
+            )
+        }
 
         private var convertedBecause = Reason.UNKNOWN
 
@@ -1156,6 +1159,8 @@ public class CastStreamServer(
         server.start(port)
         val token = random.token()
         val again = item.mediaId in resent.steppingDown || item.mediaId in movingOn
+        // Two converters at once would make each other too slow, and a phone has few codecs.
+        if (again) latest[item.mediaId]?.converted?.close()
         val session = sessionFor(token, item, sources, format)
         facts.opened(item.mediaId, sources.pictureSoFar(item), again)
         sessions[token] = session

@@ -34,6 +34,7 @@ internal class MediaCodecPictureEngine(
 ) : PictureEngine {
     /** Phones have few decoders and encoders, so a new run waits until the old one gave its own back. */
     private val oneAtATime = Any()
+    private val decoders = PictureDecoders()
 
     override val summary: String get() = "this phone"
 
@@ -49,22 +50,36 @@ internal class MediaCodecPictureEngine(
     }
 
     override fun convert(plan: ConvertPlan, sink: ConvertSink) {
-        synchronized(oneAtATime) { if (!sink.stale()) convertNow(plan, sink) }
+        synchronized(oneAtATime) { while (!sink.stale() && !convertNow(plan, sink)) Unit }
     }
 
-    private fun convertNow(plan: ConvertPlan, sink: ConvertSink) {
+    /** False when a decoder broke down before the first picture, and it is worth another try. */
+    private fun convertNow(plan: ConvertPlan, sink: ConvertSink): Boolean {
         val extractor = castExtractor(context, source.toUri())
         val run = try {
-            PictureTranscode(plan, extractor, pictureTrack(extractor), sink, mayBreakOff = source.startsWith("http"))
+            PictureTranscode(
+                plan,
+                extractor,
+                pictureTrack(extractor),
+                sink,
+                mayBreakOff = source.startsWith("http"),
+                decoders,
+            )
         } catch (e: IllegalStateException) {
             extractor.release()
             throw e
         }
         try {
             run.run()
+        } catch (e: DecoderBroke) {
+            val again = decoders.brokeDown(e.name) && run.gaveNothing
+            Diag.warn("cast", "dewidebug picture $label: ${if (again) "tried again" else "given up"}: ${e.message}", e)
+            if (!again) throw e
+            return false
         } finally {
             run.close()
         }
+        return true
     }
 
     override fun close() = Unit

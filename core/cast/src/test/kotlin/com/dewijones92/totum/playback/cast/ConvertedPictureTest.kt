@@ -118,9 +118,11 @@ class ConvertedPictureTest {
     @Test
     fun `too slow for 1080p, so it becomes 720p, and that is remembered`() {
         val slowAt1080 = { plan: ConvertPlan, _: Long -> if (plan.shape.rung == 1080) 0.5 else 2.0 }
-        assertEquals(720, picture(FakePictureEngine(clock = clock, speed = slowAt1080)).ready().height)
+        val first = picture(FakePictureEngine(clock = clock, speed = slowAt1080)).ready()
+        assertEquals(720, first.height)
+        first.close()
 
-        val again = FakePictureEngine(clock = clock, speed = slowAt1080)
+        val again = FakePictureEngine(clock = WorkClock(), speed = slowAt1080)
         assertEquals(720, picture(again).ready().height)
         assertEquals(listOf(720), again.plans.map { it.shape.rung })
     }

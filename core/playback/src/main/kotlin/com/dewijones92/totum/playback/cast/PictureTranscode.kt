@@ -14,6 +14,7 @@ internal class PictureTranscode(
     private val track: Int,
     private val sink: ConvertSink,
     private val mayBreakOff: Boolean,
+    decoders: PictureDecoders,
 ) {
     private val source = extractor.getTrackFormat(track)
     private val info = MediaCodec.BufferInfo()
@@ -25,10 +26,13 @@ internal class PictureTranscode(
     private val decoder = orUndo({
         canvas.close()
         encoder.close()
-    }) { PictureDecoders.of(source, canvas.input, plan.label) }
+    }) { decoders.started(source, canvas.input, plan.label) }
     private var lastFedUs = plan.startUs
     private var sourceDone = false
     private var decodedDone = false
+
+    /** Whether a new run could take the place of this one without the device seeing a picture twice. */
+    val gaveNothing: Boolean get() = !encoder.gaveAny
 
     fun run() {
         extractor.selectTrack(track)
@@ -47,18 +51,19 @@ internal class PictureTranscode(
 
     private fun feed(): Int {
         if (sourceDone) return 0
-        val at = decoder.dequeueInputBuffer(0)
+        val at = asked { dequeueInputBuffer(0) }
         if (at < 0) return 0
-        val bytes = extractor.readSampleData(checkNotNull(decoder.getInputBuffer(at)), 0)
+        val room = asked { checkNotNull(getInputBuffer(at)) }
+        val bytes = extractor.readSampleData(room, 0)
         if (bytes < 0) {
             if (mayBreakOff && EarlyEnds.isTooSoon(lastFedUs, plan.endUs, plan.trustedEndUs)) {
                 throw EarlyEnd(lastFedUs, "the picture ended at ${lastFedUs / MILLI}ms of ${plan.endUs / MILLI}ms")
             }
             sourceDone = true
-            decoder.queueInputBuffer(at, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            asked { queueInputBuffer(at, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM) }
         } else {
             lastFedUs = extractor.sampleTime
-            decoder.queueInputBuffer(at, 0, bytes, lastFedUs, 0)
+            asked { queueInputBuffer(at, 0, bytes, lastFedUs, 0) }
             extractor.advance()
         }
         return 1
@@ -66,17 +71,23 @@ internal class PictureTranscode(
 
     private fun decoded(): Int {
         if (decodedDone) return 0
-        val at = decoder.dequeueOutputBuffer(info, 0)
+        val at = asked { dequeueOutputBuffer(info, 0) }
         when {
-            at == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> lightIs(PictureLight.of(decoder.outputFormat, source))
+            at == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> lightIs(asked { PictureLight.of(outputFormat, source) })
             at < 0 -> return 0
             info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM == 0 -> show(at, info.presentationTimeUs)
             else -> {
-                if (info.size > 0) show(at, info.presentationTimeUs) else decoder.releaseOutputBuffer(at, false)
+                if (info.size > 0) show(at, info.presentationTimeUs) else asked { releaseOutputBuffer(at, false) }
                 finish()
             }
         }
         return 1
+    }
+
+    private inline fun <T> asked(what: MediaCodec.() -> T): T = try {
+        decoder.what()
+    } catch (e: IllegalStateException) {
+        throw DecoderBroke(decoder.name, e)
     }
 
     private fun lightIs(light: PictureLight) {
@@ -87,14 +98,16 @@ internal class PictureTranscode(
     }
 
     private fun show(buffer: Int, atUs: Long) {
-        if (atUs < plan.startUs) return decoder.releaseOutputBuffer(buffer, false)
+        if (atUs < plan.startUs) return asked { releaseOutputBuffer(buffer, false) }
         val isFirst = schedule.nothingYet
         val holes = schedule.holesBefore(atUs)
         if (!isFirst) holes.forEach(::sendOut)
         val goesOut = schedule.takes(atUs)
         val isNeeded = goesOut || isFirst && holes.isNotEmpty()
-        decoder.releaseOutputBuffer(buffer, isNeeded)
-        if (isNeeded) canvas.takeIn()
+        asked {
+            releaseOutputBuffer(buffer, isNeeded)
+            if (isNeeded) canvas.takeIn()
+        }
         if (isFirst) holes.forEach(::sendOut)
         if (goesOut) sendOut(atUs)
     }

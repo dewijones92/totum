@@ -7,15 +7,24 @@ import android.view.Surface
 import com.dewijones92.totum.common.Diag
 import java.io.IOException
 
-/** The phone's own decoder for a picture, started, painting on a surface. */
-internal object PictureDecoders {
+/** It said it takes the film and then did not. */
+internal class DecoderBroke(val name: String, cause: Throwable) :
+    IllegalStateException("$name broke down: ${cause.message}", cause)
 
-    fun of(source: MediaFormat, paintsOn: Surface, label: String): MediaCodec {
+/** The phone's own decoders for one film. Those that broke down on it come last from then on. */
+internal class PictureDecoders {
+    private val broken = mutableSetOf<String>()
+
+    /** True when another one may do better: one that breaks down twice is not tried a third time. */
+    fun brokeDown(name: String): Boolean = broken.add(name)
+
+    /** Started, and painting on [paintsOn]. */
+    fun started(source: MediaFormat, paintsOn: Surface, label: String): MediaCodec {
         val mime = checkNotNull(source.getString(MediaFormat.KEY_MIME)) { "a picture without a kind in $label" }
         val format = asked(source)
         val inside = if (mime == MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION) theHevcIn(format) else null
-        val tries = namesFor(mime).map { it to format } +
-            inside?.let { hevc -> namesFor(MediaFormat.MIMETYPE_VIDEO_HEVC).map { it to hevc } }.orEmpty()
+        val tries = namesFor(mime, format).map { it to format } +
+            inside?.let { hevc -> namesFor(MediaFormat.MIMETYPE_VIDEO_HEVC, hevc).map { it to hevc } }.orEmpty()
         var refused: Exception? = null
         for ((name, asIts) in tries) {
             try {
@@ -39,11 +48,16 @@ internal object PictureDecoders {
         removeKey(MediaFormat.KEY_LEVEL)
     }
 
-    /** In the order Android prefers: those in hardware come first. */
-    private fun namesFor(mime: String): List<String> = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+    /**
+     * In the order Android prefers, which is hardware first, but one that does not say it takes this very film (its
+     * size, 10 bits) comes after those that do.
+     */
+    private fun namesFor(mime: String, film: MediaFormat) = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
         .filter { !it.isEncoder && !it.isAlias }
         .filter { it.supportedTypes.any { type -> type.equals(mime, ignoreCase = true) } }
+        .sortedBy { if (it.getCapabilitiesForType(mime).isFormatSupported(film)) 0 else 1 }
         .map { it.name }
+        .sortedBy { it in broken }
 
     private fun asked(source: MediaFormat) = MediaFormat(source).apply {
         setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
@@ -67,6 +81,8 @@ internal object PictureDecoders {
         return codec
     }
 
-    /** For one packet of a large film. */
-    private const val ROOM = 4 * 1024 * 1024
+    private companion object {
+        /** For one packet of a large film. */
+        const val ROOM = 4 * 1024 * 1024
+    }
 }

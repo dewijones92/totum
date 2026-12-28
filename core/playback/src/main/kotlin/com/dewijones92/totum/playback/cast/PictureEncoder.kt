@@ -34,6 +34,10 @@ internal class PictureEncoder(
 
     val input = codec.createInputSurface().also { codec.start() }
     val name: String get() = codec.name
+
+    /** Whether the sink has a picture already. */
+    var gaveAny = false
+        private set
     var isDone = false
         private set
 
@@ -93,6 +97,7 @@ internal class PictureEncoder(
             val buffer = checkNotNull(codec.getOutputBuffer(at))
             buffer.position(info.offset)
             val bytes = ByteArray(info.size).also(buffer::get)
+            gaveAny = true
             sink.picture(info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0, bytes)
         }
         codec.releaseOutputBuffer(at, false)

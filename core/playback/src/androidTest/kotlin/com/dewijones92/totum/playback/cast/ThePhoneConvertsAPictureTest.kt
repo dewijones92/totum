@@ -6,21 +6,25 @@ import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URL
+import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 /** With Android's own codecs in software. The films are from tools/ci/make-odd-films.sh. */
@@ -33,6 +37,7 @@ class ThePhoneConvertsAPictureTest {
     private val port = ServerSocket(0).use { it.localPort }
     private val here = "http://127.0.0.1:$port"
     private val files = mutableListOf<File>()
+    private val sent = File(context.cacheDir, "sent.mp4")
     private val server = CastStreamServer(
         engines = { MediaCodecAudioEngine(context, it.source, it.label, { VolumeBoost.OFF }, cutter = null) },
         skipSilence = { false },
@@ -48,6 +53,11 @@ class ThePhoneConvertsAPictureTest {
         port = port,
         pictures = PhonePictureEngines(context),
     )
+
+    @Before
+    fun listen() {
+        Diag.sink = Diag.Sink { _, tag, message, error -> Log.i("totum-$tag", message, error) }
+    }
 
     @After
     fun tidy() {
@@ -75,8 +85,8 @@ class ThePhoneConvertsAPictureTest {
     fun aJumpBeginsWithThePictureOfThatPlace() {
         val seen = converted("odd-hevc.mp4", pieces = listOf(1))
 
-        assertTrue("from ${seen.first().atMs}ms", seen.first().atMs in 3_990..4_200)
-        assertTrue("${seen.first()}", seen.first().isA("cyan"))
+        assertTrue("$seen", seen.take(20).all { it.isA("cyan") } && seen.takeLast(20).all { it.isA("magenta") })
+        assertTrue("begins at ${placeOf(sent)}ms", placeOf(sent) in 3_990..4_040)
     }
 
     @Test(timeout = 120_000)
@@ -134,10 +144,19 @@ class ThePhoneConvertsAPictureTest {
         val base = url.substringBeforeLast('/')
         val manifest = String(get(url))
         assertTrue(manifest, "avc1." in manifest)
-        val sent = File(context.cacheDir, "sent.mp4").also { files += it }
+        files += sent
         sent.writeBytes(get("$base/video/init.mp4"))
         pieces.forEach { sent.appendBytes(get("$base/video/$it.m4s")) }
         return framesOf(sent)
+    }
+
+    /** What the first piece says of its place. Android's reader counts from the first piece of a file instead. */
+    private fun placeOf(film: File): Long {
+        val bytes = film.readBytes()
+        val name = "tfdt".toByteArray()
+        val at = (0..bytes.size - name.size).first { from -> name.indices.all { bytes[from + it] == name[it] } }
+        val said = ByteBuffer.wrap(bytes, at + name.size, 1 + 3 + Long.SIZE_BYTES)
+        return if (said.int ushr 24 == 1) said.long else said.int.toLong()
     }
 
     private fun get(url: String): ByteArray = (URL(url).openConnection() as HttpURLConnection).run {
