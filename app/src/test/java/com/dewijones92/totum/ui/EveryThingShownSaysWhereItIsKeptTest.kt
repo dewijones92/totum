@@ -20,6 +20,7 @@ class EveryThingShownSaysWhereItIsKeptTest {
         "MediaThumbnail.kt" to "the picture itself",
         "SourceAvatar.kt" to "a channel or a show, not a thing to play",
         "AllSubscriptionsScreen.kt" to "a channel or a show, not a thing to play",
+        "CommentCard.kt" to "the picture of whoever wrote it, not a thing to play",
         "SourceHeader.kt" to "a page's header: every row under it says its own",
         "FullPlayer.kt" to "About this, on the same page, says it",
         "MiniPlayerBar.kt" to "says what is playing from where instead",
