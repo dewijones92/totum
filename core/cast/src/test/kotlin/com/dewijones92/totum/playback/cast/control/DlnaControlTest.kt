@@ -477,25 +477,6 @@ class DlnaControlTest {
     }
 
     @Test
-    fun `a load with an optional subtitle URL includes it in DIDL-Lite while leaving other loads unchanged`() {
-        val c = ready()
-        c.load(
-            CastLoad(
-                url = "http://phone/c/a/original.mp4",
-                contentType = "video/mp4",
-                title = "Film",
-                startAtMs = 0,
-                picture = true,
-                subtitleUrl = "http://phone/c/a/subtitles/0.vtt",
-            ),
-        )
-
-        val didl = renderer.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
-        assertTrue(didl, didl.contains("protocolInfo=\"http-get:*:text/vtt:*\""))
-        assertTrue(didl, didl.contains("http://phone/c/a/subtitles/0.vtt"))
-    }
-
-    @Test
     fun `what a sink lists decides whether it takes pictures, and an unreadable sink is no verdict`() {
         assertTrue(DlnaControl.takesPictures("http-get:*:application/x-mpegURL:*"))
         assertTrue(DlnaControl.takesPictures("http-get:*:audio/mpeg:*, http-get:*:video/x-matroska:*"))

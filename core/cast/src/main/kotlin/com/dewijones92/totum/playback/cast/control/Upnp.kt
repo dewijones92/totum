@@ -191,20 +191,15 @@ public object Didl {
         protocolInfo: String,
         upnpClass: String,
         file: FileFacts? = null,
-        subtitleUrl: String? = null,
-    ): String {
-        val caption = subtitleUrl?.takeIf { it.isNotBlank() }?.let {
-            "<res protocolInfo=\"http-get:*:text/vtt:*\">${UpnpXml.escape(it)}</res>"
-        }.orEmpty()
-        return "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
+    ): String =
+        "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
             "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
             "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
             "<item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
             "<dc:title>${UpnpXml.escape(title)}</dc:title>" +
             "<upnp:class>$upnpClass</upnp:class>" +
             "<res protocolInfo=\"${UpnpXml.escape(protocolInfo)}\"${facts(file)}>${UpnpXml.escape(url)}</res>" +
-            "$caption</item></DIDL-Lite>"
-    }
+            "</item></DIDL-Lite>"
 
     public fun protocolInfo(mime: String, file: FileFacts? = null): String =
         "http-get:*:$mime:${if (file == null) "*" else DlnaFile.FEATURES}"
