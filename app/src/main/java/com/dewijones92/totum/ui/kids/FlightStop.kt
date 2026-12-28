@@ -21,12 +21,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -34,13 +37,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Face
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
-import com.dewijones92.totum.kids.Voyage
+import com.dewijones92.totum.kids.Reward
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsCloud
 import com.dewijones92.totum.theme.KidsEveningCloud
 import com.dewijones92.totum.theme.KidsEveningSky
+import com.dewijones92.totum.theme.KidsGold
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMapIsland
 import com.dewijones92.totum.theme.KidsMapSand
@@ -49,6 +55,7 @@ import com.dewijones92.totum.theme.KidsMeadowNear
 import com.dewijones92.totum.theme.KidsMeadowSky
 import com.dewijones92.totum.theme.KidsMountain
 import com.dewijones92.totum.theme.KidsMountainFar
+import com.dewijones92.totum.theme.KidsRainbow
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
@@ -56,6 +63,8 @@ import kotlin.math.sin
 internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
     val flown = remember { Animatable(0f) }
     val luggage = travels.voyage.luggage
+    val rewards = LocalRewards.current
+    val star = remember { starPath() }
     LaunchedEffect(Unit) {
         travels.say("aeroplane")
         flown.animateTo(1f, tween(FLIES_MS, easing = LinearEasing))
@@ -67,6 +76,7 @@ internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
     StopScreen(travels, look, voice, "aeroplane", onDone = { travels.finish(luggage) }) {
         OnABoard { board ->
             val side = board.share(0.86f)
+            PlaneRewardsTrail(rewards, look.clock, star)
             Box(
                 Modifier
                     .standing(board, side) { Dot(0.5f, 0.84f) }
@@ -79,7 +89,9 @@ internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
                     .testTag(KIDS_PLANE_TAG),
             ) {
                 Drawn("plane", side)
-                Windows(listOf(Voyage.MANGO) + luggage.friends, side)
+                if (Reward.GOLDEN_WHEEL in rewards) PlaneStarEmblem(side, star)
+                Windows(luggage.friends, side, rewards)
+                Pilot(side, look.clock)
             }
         }
     }
@@ -92,15 +104,80 @@ private fun leaning(at: Float): Float = when {
 }
 
 @Composable
-private fun BoxScope.Windows(friends: List<Passenger>, side: Dp) = friends.zip(WINDOWS).forEach { (friend, across) ->
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .align(BiasAlignment(across, -0.12f))
-            .size(side * 0.14f)
-            .background(KidsMeadowSky[1], CircleShape)
-            .border(side * 0.012f, KidsLight, CircleShape),
-    ) { Drawn(friend.drawn, side * 0.11f) }
+private fun PlaneRewardsTrail(rewards: Set<Reward>, clock: FloatState, star: Path) {
+    if (Reward.STAR_TRAIL !in rewards && Reward.RAINBOW_STEAM !in rewards) return
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            val unit = unitOf(size)
+            val tail = Offset(size.width * 0.18f, size.height * 0.44f)
+            if (Reward.RAINBOW_STEAM in rewards) {
+                KidsRainbow.forEachIndexed { nth, colour ->
+                    val y = tail.y + (nth - 2.5f) * unit * 0.032f
+                    drawLine(
+                        color = colour,
+                        start = Offset(0f, y),
+                        end = Offset(tail.x, y),
+                        strokeWidth = unit * 0.026f,
+                        cap = StrokeCap.Round,
+                        alpha = 0.65f,
+                    )
+                }
+            }
+            if (Reward.STAR_TRAIL in rewards) {
+                drawStarTrail(tail, -size.width * 0.22f, unit * 0.25f, clock.floatValue, star)
+            }
+        },
+    )
+}
+
+@Composable
+private fun BoxScope.PlaneStarEmblem(side: Dp, star: Path) = Spacer(
+    Modifier
+        .align(BiasAlignment(-0.56f, -0.34f))
+        .size(side * 0.12f)
+        .drawBehind { placed(star, center, size.minDimension * 0.44f, KidsGold) },
+)
+
+@Composable
+private fun BoxScope.Windows(friends: List<Passenger>, side: Dp, rewards: Set<Reward>) {
+    val hasDriver = LocalDriver.current.driver.face != Face.NOBODY
+    if (hasDriver) {
+        DriverInWindow(
+            side = side * 0.17f,
+            tag = KIDS_PLANE_DRIVER_TAG,
+            modifier = Modifier.align(BiasAlignment(DRIVER_WINDOW, -0.12f)),
+            golden = rewards.isNotEmpty(),
+        )
+    }
+    val slots = if (hasDriver) PASSENGER_WINDOWS else WINDOWS
+    friends.zip(slots).forEach { (friend, across) ->
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .align(BiasAlignment(across, -0.12f))
+                .size(side * 0.14f)
+                .background(KidsMeadowSky[1], CircleShape)
+                .border(side * 0.012f, KidsLight, CircleShape),
+        ) { Drawn(friend.drawn, side * 0.11f) }
+    }
+}
+
+@Composable
+private fun BoxScope.Pilot(side: Dp, clock: FloatState) = Box(
+    Modifier
+        .align(BiasAlignment(PILOT, -0.12f))
+        .size(side * 0.14f)
+        .clip(CircleShape)
+        .background(KidsMeadowSky[1])
+        .border(side * 0.012f, KidsLight, CircleShape),
+) {
+    val mascot = LocalMango.current ?: return@Box
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            clock.floatValue
+            standing(Offset(size.width * 0.5f, size.height * 2f), size.width * 2.6f) { mascot.draw(this, tiny = true) }
+        },
+    )
 }
 
 @Composable
@@ -163,7 +240,7 @@ private fun Whales(travels: Travels, clock: FloatState, flown: () -> Float) = On
                 spoken = spoken,
                 tag = "$KIDS_WHALE_TAG$nth",
                 clock = clock,
-                onTouch = { travels.say("whale") },
+                onTouch = { travels.say("whale", after = Noise.SPLASH) },
                 modifier = Modifier
                     .standing(board, side) { Dot(0.5f + (met - flown()) * AWAY, 0.97f) },
                 seed = nth,
@@ -181,7 +258,10 @@ private val CLOUDS = listOf(
     Triple(2.7f, 0.22f, 0.13f),
     Triple(3.2f, 0.1f, 0.14f),
 )
-private val WINDOWS = listOf(0.82f, 0.49f, -0.13f, 0.18f)
+private val WINDOWS = listOf(0.49f, -0.13f, 0.18f)
+private val PASSENGER_WINDOWS = listOf(0.18f, -0.13f, -0.42f)
+private const val DRIVER_WINDOW = 0.49f
+private const val PILOT = 0.82f
 private val WHALES = listOf(0.34f, 0.66f)
 internal const val KIDS_PLANE_TAG = "kids-plane"
 internal const val KIDS_WHALE_TAG = "kids-whale-"

@@ -10,10 +10,13 @@ public object PreferenceFiles {
         "totum_drive_backup",
         "google_photos_auth",
         "totum_airplay_credentials",
+        "totum_paired_tvs",
         "totum_test_holds",
         "totum_diagnostics",
         "totum_home_sign_in",
+        "totum_kids_progress",
         "totum_kids_voyage",
+        "totum_karaoke",
     )
 
     /** The files a dump carries. One in neither list is left out; `EveryPreferenceFileIsClassifiedTest` names it. */

@@ -4,7 +4,7 @@
 ffmpeg writes one MP3 frame per chunk, which every player handles; files muxed by older tools
 store MP3 as a byte stream (nBlockAlign 1, dwSampleSize 1) in chunks that straddle frames, often
 behind a zeroed first frame. Media3's AVI extractor hands each chunk to the decoder whole, and
-Android's MP3 decoder rejects it (report 0.1.709, Da Ali G Show AVIs). This makes a copyright-free
+Android's MP3 decoder rejects it (report 0.1.709, Da Oli B Show AVIs). This makes a copyright-free
 file of that shape: ffmpeg's test pattern and a sine tone, re-chunked.
 
     tools/avi/unaligned-mp3-avi.py OUT.avi [SECONDS]

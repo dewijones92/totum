@@ -57,7 +57,7 @@ caller has to choose one.
 
 ## Diagnostics
 
-`playing.why` in the report (`chosen-tap`, `next-in-queue[Peep Show]`, `unrecorded`, or `-` when nothing plays), the
+`playing.why` in the report (`chosen-tap`, `next-in-queue[Pond Show]`, `unrecorded`, or `-` when nothing plays), the
 log line `dewidebug why <id> is playing: <reason>` at every start, and `dewidebug why-is-this-playing asked in the
 <full player|mini player> for <id>: <reason>` when the dialog opens.
 

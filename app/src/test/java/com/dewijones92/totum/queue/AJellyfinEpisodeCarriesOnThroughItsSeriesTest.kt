@@ -30,7 +30,7 @@ class AJellyfinEpisodeCarriesOnThroughItsSeriesTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val controller = FakePlaybackController()
-    private val series = QueueGroup("jellyfin:series:series00", "📺 Bluey")
+    private val series = QueueGroup("jellyfin:series:series00", "📺 Blonk")
     private val asked = mutableListOf<String>()
     private var unreadable = false
     private var offline = false
@@ -38,11 +38,11 @@ class AJellyfinEpisodeCarriesOnThroughItsSeriesTest {
     private fun episode(season: Int, number: Int) = PlayableItem(
         MediaItem(
             id = MediaItemId("jellyfin:ep0$season$number"),
-            sourceId = SourceId("jellyfin:Bluey"),
+            sourceId = SourceId("jellyfin:Blonk"),
             title = "S0${season}E0$number · Episode $number",
             publishedAt = null,
             duration = null,
-            author = "Bluey",
+            author = "Blonk",
             mediaUrl = HttpUrl.of("https://pi.test/jellyfin/stream/ep0$season$number.mkv"),
         ),
         PlayHandle.Podcast(),
@@ -54,7 +54,7 @@ class AJellyfinEpisodeCarriesOnThroughItsSeriesTest {
         MediaItem(
             id = MediaItemId("jellyfin:film0000"),
             sourceId = SourceId("jellyfin:films"),
-            title = "Heat",
+            title = "Hoof",
             publishedAt = null,
             duration = null,
             mediaUrl = HttpUrl.of("https://pi.test/jellyfin/stream/film0000.mkv"),

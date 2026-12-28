@@ -33,8 +33,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -472,6 +474,28 @@ class PhoneScreenQueueTest {
     }
 
     @Test
+    fun `a screen is told that something is coming for as long as the queue looks the next one up`() =
+        runTest(dispatcher) {
+            val lookup = HeldLookup()
+            val queue = queue(engine = lookup)
+            val screens =
+                PhoneScreenQueue(queue, sources(), CoroutineScope(dispatcher), now = { at }, work = dispatcher)
+            queue.playAll(listOf(episode(0), video()))
+            advanceUntilIdle()
+            val before = screens.nextIsComing()
+
+            val next = launch { queue.playNextInQueue() }
+            advanceTimeBy(LONGER_THAN_A_TV_WAITS_MS)
+            val meanwhile = screens.nextIsComing()
+            lookup.mayAnswer.complete(Unit)
+            next.join()
+            advanceUntilIdle()
+
+            assertEquals(listOf(false, true, false), listOf(before, meanwhile, screens.nextIsComing()))
+            assertEquals(VIDEO_ID, controller.played.last())
+        }
+
+    @Test
     fun `the version moves when the queue changes, so a page knows to read it again`() = runTest(dispatcher) {
         val (queue, screens) = loaded(5)
         val before = screens.version()
@@ -514,5 +538,6 @@ class PhoneScreenQueueTest {
     private companion object {
         const val DEWIS_QUEUE = 6_869
         const val VIDEO_ID = "vvvvvvvvvvv"
+        const val LONGER_THAN_A_TV_WAITS_MS = 45_000L
     }
 }

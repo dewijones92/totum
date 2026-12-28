@@ -1583,7 +1583,7 @@
     </plurals>
     <string name="ask_title">✨ Ask</string>
     <string name="ask_action">Ask for anything to play or download</string>
-    <string name="ask_hint">What would you like? A happy funk radio, my latest vlogs, a Gruffalo film… or ask about your own app</string>
+    <string name="ask_hint">What would you like? A happy funk radio, my latest vlogs, a funny old film… or ask about your own app</string>
     <string name="ask_refine_hint">Reply: more 70s, something newer, shorter…</string>
     <string name="ask_speak">Speak</string>
     <string name="ask_send">Ask</string>
@@ -1726,6 +1726,9 @@
     <string name="play_on_add_browser_done">✅ Done</string>
     <string name="play_on_nearby_header">📡 Nearby on this Wi-Fi</string>
     <string name="nearby_device_label">📺 %1$s</string>
+    <string name="nearby_protocol_totum_tv">Totum TV</string>
+    <string name="nearby_protocol_totum_tv_not_found">😴 Not found yet. Switch the TV on and open Totum TV, or tap to try</string>
+    <string name="nearby_protocol_totum_tv_pair">Totum TV · asks for a PIN once</string>
     <string name="nearby_protocol_chromecast">Chromecast</string>
     <string name="nearby_protocol_dlna">DLNA</string>
     <string name="nearby_protocol_airplay">AirPlay</string>
@@ -1735,14 +1738,14 @@
     <string name="nearby_chooser_body">This device supports multiple cast protocols. Choose how to connect:</string>
     <string name="nearby_chooser_recommended">Recommended</string>
     <string name="nearby_chooser_cancel">Cancel</string>
-    <string name="airplay_pin_title">🔢 Enter the PIN shown on %1$s</string>
-    <string name="airplay_pin_label">PIN</string>
-    <string name="airplay_pin_starting">⏳ Asking %1$s for a PIN…</string>
-    <string name="airplay_pin_verifying">⏳ Checking PIN with %1$s…</string>
-    <string name="airplay_pin_failed">❌ %1$s</string>
-    <string name="airplay_pin_pair">🔗 Pair</string>
-    <string name="airplay_pin_retry">🔄 Try again</string>
-    <string name="airplay_pin_cancel">Cancel</string>
+    <string name="nearby_pin_title">🔢 Enter the PIN shown on %1$s</string>
+    <string name="nearby_pin_label">PIN</string>
+    <string name="nearby_pin_starting">⏳ Asking %1$s for a PIN…</string>
+    <string name="nearby_pin_verifying">⏳ Checking PIN with %1$s…</string>
+    <string name="nearby_pin_failed">❌ %1$s</string>
+    <string name="nearby_pin_pair">🔗 Pair</string>
+    <string name="nearby_pin_retry">🔄 Try again</string>
+    <string name="nearby_pin_cancel">Cancel</string>
     <string name="no_captions_picture_only">💬 No subtitles: this film only has picture ones, which %1$s can\'t show</string>
     <string name="no_captions_none">💬 No subtitles: this film has none</string>
     <string name="no_captions_not_answered">💬 No subtitles: Jellyfin didn\'t answer when asked for them</string>
@@ -1959,7 +1962,7 @@
     <string name="sending_why_sound_format">This phone cannot read the kind of sound in it.</string>
     <string name="sending_why_not_started">It was sent, but it was not started by %1$s.</string>
     <string name="sending_why_error">It stopped with an error on %1$s.</string>
-    <string name="sending_why_nearly_every">Totum sends every device this kind of sound, because nearly all of them play it.</string>
+    <string name="sending_why_nearly_every">Totum sends this kind of sound, because nearly every device plays it.</string>
     <string name="sending_why_unknown">Totum does not know why.</string>
     <string name="sending_try_another_copy">👉 Another copy of it may work.</string>
     <string name="sending_try_download_again">👉 If it was a download, download it again.</string>

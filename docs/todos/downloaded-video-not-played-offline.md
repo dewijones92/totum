@@ -9,7 +9,7 @@ updated: 2026-08-06
 
 # A downloaded video did not play offline
 
-Dewi, 2026-08-06: *"i set my phone on airplane mode, tried to play novara (it downloaded it
+Dewi, 2026-08-06: *"i set my phone on airplane mode, tried to play [norvale] (it downloaded it
 offline didnt it??????) but it didnt play"*.
 
 It had. The file was on the disk and the app refused to look for it.
@@ -58,10 +58,10 @@ Three items in the same queue can never be downloaded at all, logged permanently
 | Item | What YouTube said |
 |---|---|
 | `AD FREE \| Education, Education, (Technical) Education` | "This video is available to this channel's members" |
-| `Britain's Ticking Time Bomb \| Episode 2` | same |
-| `AD FREE \| Why Trump Could Be About To Invade Iran` | "Join this channel to get access to…" |
+| `Britain's Ticking Egg Timer \| Episode 2` | same |
+| `AD FREE \| Why Otters Could Be About To Invade Devon` | "Join this channel to get access to…" |
 
-Those are Novara's members-only uploads. **Playback** is authenticated (the age-restricted work);
+Those are Norvale's members-only uploads. **Playback** is authenticated (the age-restricted work);
 **downloading** goes through yt-dlp, which is not, so YouTube refuses. If the episode Dewi tapped
 was one of these, this fix does not help it — see [age-restricted-videos](age-restricted-videos.md)
 for the authenticated-fetch machinery that would.

@@ -1,16 +1,16 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.testing.TestPorts
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.net.ServerSocket
 import java.nio.file.Files
 
 class CastStreamServerMkvTracksTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val host = FakeCastHost("http://pi:$port")
     private val tv = FakeCastTv()
     private val dir = Files.createTempDirectory("cast-mkv-tracks").toFile()

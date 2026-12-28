@@ -17,6 +17,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
+import com.dewijones92.totum.playback.cast.control.OriginalFirst
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
@@ -32,7 +33,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private val host = wanted("TOTUM_RECEIVER_SEES_US_AT")
     private val streams =
         PiStreams(ProcessedSound(), "http://$host:$STREAMS", STREAMS, tools = piMediaTools(File(out, "work")))
-    private val control = receiver.control()
+    private val control = OriginalFirst(receiver.name, receiver.control())
     private val player = ChromecastPlayer(receiver.name, control, streams)
     private val ended = CopyOnWriteArrayList<Boolean>()
     private var loads = 0
@@ -99,8 +100,16 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private fun requestFor(kind: Kind, at: Long): PlayRequest = when (kind) {
         Kind.SONG -> request("song", "song.m4a", at)
         Kind.SAVED_FILM -> request("saved", "video.mp4", at)
+        Kind.KARAOKE -> request("karaoke", "", at).copy(url = web("video.mp4"))
         Kind.PHONE_VIDEO -> request("camera", "camera.mp4", at)
+        Kind.UPRIGHT_VIDEO -> request("upright", "upright.mp4", at)
+        Kind.FILM_IN_PIECES -> request("pieces", "pieces.mp4", at)
+        Kind.PIECES_WITH_NO_INDEX -> request("no index", "noindex.mp4", at)
         Kind.YOUTUBE -> request("youtube", "", at).copy(url = web("$PLAYS_YOUTUBE/picture.mp4"), cast = asYouTube())
+        Kind.YOUTUBE_SOUND -> requestFor(Kind.YOUTUBE, at).copy(
+            picture = false,
+            cast = asYouTube().copy(listening = true),
+        )
         Kind.SONG_WITH_A_VIDEO -> requestFor(Kind.YOUTUBE, at).copy(
             picture = aSongWithAVideo.picture != Picture.NO,
             cast = asYouTube().copy(listening = aSongWithAVideo.picture == Picture.NO),
@@ -126,7 +135,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         web("$PLAYS_YOUTUBE/picture.mp4"),
         separateAudioUrl = web("$PLAYS_YOUTUBE/sound.m4a"),
         ladder = listOf(CastRung(web("$PLAYS_YOUTUBE/picture.mp4"), 720, "avc1.64001f")),
-        durationMs = 60_000,
+        durationMs = 120_000,
     )
 
     private val aSongWithAVideo = PlayableItem(
@@ -162,25 +171,26 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         val moved = (place(receiver.seen()) ?: 0) - at
         return when {
             moved !in MOVES_MS / 2..MOVES_MS * 2 -> "it stands: moved ${moved}ms in ${MOVES_MS}ms from ${at}ms"
-            kind.shows == Shows.FILM -> noPicture(shot)
+            kind == Kind.UPRIGHT_VIDEO -> noPicture(shot, TOP_OF_AN_UPRIGHT_ONE, BOTTOM_OF_AN_UPRIGHT_ONE)
+            kind.shows == Shows.FILM -> noPicture(shot, LEFT_HALF, RIGHT_HALF)
             ended.isNotEmpty() -> "it was called ended while it played"
             else -> null
         }
     }
 
-    private fun noPicture(first: File): String? {
+    private fun noPicture(first: File, green: Part, moves: Part): String? {
         val from = System.currentTimeMillis()
-        while (Shot(first).greenOnTheLeft() < GREEN_SHARE && System.currentTimeMillis() - from < COMES_UP_MS) {
+        while (Shot(first).greenIn(green) < GREEN_SHARE && System.currentTimeMillis() - from < COMES_UP_MS) {
             Thread.sleep(LOOK_MS)
             receiver.screenshot(first)
         }
         Thread.sleep(MOVES_MS / 2)
         val second = File(first.path.replace(".png", "-later.png")).also(receiver::screenshot)
         val before = Shot(first)
-        val green = before.greenOnTheLeft()
-        val changed = before.changedOnTheRight(Shot(second))
+        val isGreen = before.greenIn(green)
+        val changed = before.changedIn(moves, Shot(second))
         return when {
-            green < GREEN_SHARE -> "the film is not on the screen: only ${(green * PERCENT).toInt()}% of its left half"
+            isGreen < GREEN_SHARE -> "the film is not as it should be: ${(isGreen * PERCENT).toInt()}% green in $green"
             changed < CHANGED_SHARE -> "the picture stands still"
             else -> null
         }
@@ -212,8 +222,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private companion object {
         const val STREAMS = 8099
         const val PLAYS_YOUTUBE = "googlevideo.com"
-        const val KEPT_MS = 12_000L
-        const val SOUGHT_MS = 30_000L
+        const val KEPT_MS = 25_000L
+        const val SOUGHT_MS = 65_000L
         const val SOUND_PLAYS_MS = 2_000L
         const val ARRIVES_MS = 9_000L
         const val SETTLES_MS = 1_500L
@@ -232,22 +242,31 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
 private fun short(kind: Kind) = if (kind.shows == Shows.SONG) "short.m4a" else "short.mp4"
 
+private data class Part(val left: Double, val right: Double, val top: Double, val bottom: Double)
+
+private val LEFT_HALF = Part(left = 0.0, right = 0.5, top = 0.0, bottom = 1.0)
+private val RIGHT_HALF = Part(left = 0.5, right = 1.0, top = 0.0, bottom = 1.0)
+private val TOP_OF_AN_UPRIGHT_ONE = Part(left = 0.42, right = 0.58, top = 0.0, bottom = 0.5)
+private val BOTTOM_OF_AN_UPRIGHT_ONE = Part(left = 0.42, right = 0.58, top = 0.5, bottom = 1.0)
+
 private class Shot(file: File) {
     private val image = checkNotNull(ImageIO.read(file)) { "$file is not a picture" }
 
-    private fun share(from: Int, to: Int, test: (x: Int, y: Int) -> Boolean): Double {
-        val spots = (from until to step EVERY).flatMap { x -> (0 until image.height step EVERY).map { y -> x to y } }
+    private fun share(part: Part, test: (x: Int, y: Int) -> Boolean): Double {
+        val across = (image.width * part.left).toInt() until (image.width * part.right).toInt() step EVERY
+        val down = (image.height * part.top).toInt() until (image.height * part.bottom).toInt() step EVERY
+        val spots = across.flatMap { x -> down.map { y -> x to y } }
         return spots.count { (x, y) -> test(x, y) }.toDouble() / spots.size
     }
 
     private fun colours(x: Int, y: Int) = java.awt.Color(image.getRGB(x, y)).let { listOf(it.red, it.green, it.blue) }
 
-    fun greenOnTheLeft(): Double = share(0, image.width / 2) { x, y ->
+    fun greenIn(part: Part): Double = share(part) { x, y ->
         val (red, green, blue) = colours(x, y)
         green > BRIGHT && red < DARK && blue < DARK
     }
 
-    fun changedOnTheRight(later: Shot): Double = share(image.width / 2, image.width) { x, y ->
+    fun changedIn(part: Part, later: Shot): Double = share(part) { x, y ->
         colours(x, y).zip(later.colours(x, y)).any { (before, after) -> abs(before - after) > DIFFERENT }
     }
 
@@ -269,6 +288,7 @@ private class FileWeb(private val folder: File) {
     }
 
     private fun answer(exchange: HttpExchange) {
+        Thread.sleep(FAR_AWAY_MS)
         val file = File(folder, exchange.requestURI.path.trimStart('/').removePrefix("googlevideo.com/"))
         if (!file.isFile) return exchange.sendResponseHeaders(NOT_FOUND, -1)
         val range = exchange.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.split('-')
@@ -299,6 +319,7 @@ private class FileWeb(private val folder: File) {
 
     companion object {
         const val PORT = 8097
+        private const val FAR_AWAY_MS = 100L
         private const val BUFFER = 65_536
         private const val OK = 200
         private const val PARTIAL = 206

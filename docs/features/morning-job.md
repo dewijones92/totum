@@ -25,7 +25,7 @@ what is new in his groups. One notification tells him both. Decisions, dry runs 
    list is never empty in between.
 3. **Digest**: while it is on, a new video in a group no longer sends its own notification. It goes into an inbox. At 07:30
    Haiku turns the group names and titles into two short lines (a title the spoiler shield hides is sent hidden); if
-   the home server cannot be reached the lines are plain ("🆕 Tennis: Fritz v Fils Highlights and 3 more"). A group's 🔔
+   the home server cannot be reached the lines are plain ("🆕 Tennis: Frotz v Fols Highlights and 3 more"). A group's 🔔
    switched off still keeps it out of the digest.
 4. **One notification**, "🌅 Your morning": the digest lines and "🤖 7 picks for you are in Library", or "⚠️ 🤖 For you could
    not be filled this morning: …" when For you failed. Nothing new, no picks and no failure means no notification.

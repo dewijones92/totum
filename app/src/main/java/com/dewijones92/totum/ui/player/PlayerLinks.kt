@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.Chapter
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.ui.common.LocalItemActions
@@ -71,7 +72,7 @@ internal fun playerLinksFor(
                 onArtist = actions.sourceLink(item),
                 album = item.album?.title,
                 onAlbum = actions.albumLink(item),
-                lyrics = item.takeIf { it.contentKind == MediaContentKind.MUSIC }
+                lyrics = item.takeIf { it.contentKind == MediaContentKind.MUSIC && !it.isKaraoke }
                     ?.let { it.mediaUrl?.youTubeVideoId() ?: it.id.value }
                     ?.let { LyricsLoader(it, catalogue) },
                 endOfGroup = endOfGroup,

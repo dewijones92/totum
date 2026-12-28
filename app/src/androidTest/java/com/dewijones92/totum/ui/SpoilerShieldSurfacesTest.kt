@@ -38,26 +38,26 @@ class SpoilerShieldSurfacesTest {
 
     @Test
     fun aSharedListNamesAShieldedItemBySafeTitleAndTheRestAsTheyAre() {
-        val items = listOf(item("a", "Alcaraz beats Sinner"), item("b", "Practice session"))
+        val items = listOf(item("a", "Alcobar beats Sollner"), item("b", "Practice session"))
 
         val message = context.resources.shareListMessage("Tennis", items) { shield.face(it).title }
 
         assertEquals("Tennis\n1. 🙈 Title hidden\n2. Practice session", message)
-        assertFalse(message.contains("Alcaraz"))
+        assertFalse(message.contains("Alcobar"))
     }
 
     @Test
     fun aSharedListWithNoShieldUsesRealTitles() {
-        val message = context.resources.shareListMessage("Tennis", listOf(item("a", "Alcaraz beats Sinner")))
+        val message = context.resources.shareListMessage("Tennis", listOf(item("a", "Alcobar beats Sollner")))
 
-        assertTrue(message, message.contains("1. Alcaraz beats Sinner"))
+        assertTrue(message, message.contains("1. Alcobar beats Sollner"))
     }
 
     @Test
     fun aNewVideoNoticeNamesAShieldedItemBySafeTitle() {
         val labels = LiveNoticeLabels(context, LiveStates(), shield)
 
-        assertEquals("🙈 Title hidden", labels.titled(item("v1", "Alcaraz beats Sinner")))
+        assertEquals("🙈 Title hidden", labels.titled(item("v1", "Alcobar beats Sollner")))
         assertEquals("Practice session", labels.titled(item("v2", "Practice session")))
     }
 
@@ -65,9 +65,9 @@ class SpoilerShieldSurfacesTest {
     fun aLiveItemNeverLetsItsRealTitleThroughBesideItsTag() {
         val labels = LiveNoticeLabels(context, LiveStates(), shield)
 
-        val titled = labels.titled(item("aaaaaaaaaa1", "Alcaraz beats Sinner", MediaContentKind.LIVE))
+        val titled = labels.titled(item("aaaaaaaaaa1", "Alcobar beats Sollner", MediaContentKind.LIVE))
 
         assertTrue(titled, titled.endsWith("🙈 Title hidden"))
-        assertFalse(titled.contains("Alcaraz"))
+        assertFalse(titled.contains("Alcobar"))
     }
 }

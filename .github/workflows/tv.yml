@@ -1,0 +1,126 @@
+name: TV app
+
+# The TV app on a TV. On a pull request, two jobs of about 12 minutes: the oldest Android TV emulator that starts reliably, 32-bit
+# like the TV it was made for, plays what a phone sends; the newest one shows that the app is ready at boot and opens by itself,
+# driven over adb. Once a week, or by hand, the versions between them do the same as the newest.
+# In a workflow of its own because every job of ci.yml holds up the phone app's release (ADR 297). It runs where the TV app itself,
+# or how it plays, changes. A change in :core:domain or :lib:common is compiled, linted and tested with it in ci.yml.
+on:
+  pull_request:
+    paths:
+      - "tv/**"
+      - "core/android/**"
+      - "core/cast/build.gradle.kts"
+      - "core/cast/src/main/**"
+      - "core/cast/src/testFixtures/**"
+      - "gradle/libs.versions.toml"
+      - ".github/workflows/tv.yml"
+  schedule:
+    - cron: "47 3 * * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  on-a-tv:
+    name: The TV app on Android TV ${{ matrix.android }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && '[
+          {"api":27,"android":"8.1","tests":":tv:connectedDebugAndroidTest"},
+          {"api":36,"android":"16","tests":":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"}
+          ]' || '[
+          {"api":27,"android":"8.1","tests":":tv:connectedDebugAndroidTest"},
+          {"api":28,"android":"9","tests":":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"},
+          {"api":31,"android":"12","tests":":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"},
+          {"api":34,"android":"14","tests":":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"},
+          {"api":36,"android":"16","tests":":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"}
+          ]') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up the Python 3.12 that Chaquopy builds with
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      - name: Build the app, small as a release is, and its tests
+        run: ./gradlew :tv:assembleRelease :tv:assembleDebug :tv:assembleDebugAndroidTest --no-daemon
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Download the emulator (retried, a download can arrive corrupt)
+        timeout-minutes: 17
+        run: tools/ci/install-emulator-sdk.sh ${{ matrix.api }} android-tv x86
+
+      - name: Run the TV app's tests on it
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            sh -c './gradlew ${{ matrix.tests }} --no-daemon; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
+
+      - name: Summarise
+        if: always()
+        run: python3 tools/ci/test-summary.py "The TV app on Android TV ${{ matrix.android }}" tv/build/outputs/androidTest-results || true
+
+      - name: Upload the pictures and reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tv-reports-${{ matrix.api }}
+          path: |
+            tv/build/outputs/connected_android_test_additional_output/**
+            tv/build/outputs/androidTest-results/**
+            tv/build/reports/androidTests/**
+            tv/build/test-results/**
+            tv/build/tv-shots/**
+            build/ci-logs/**
+
+      - name: Collect the pictures of the TV
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          CLAIMS: ${{ github.event.pull_request.body }}
+        run: |
+          mkdir -p evidence
+          find tv/build/outputs tv/build/tv-shots -name '*.png' -exec cp -t evidence {} + || true
+          printf '%s\n' "${CLAIMS}" > "${RUNNER_TEMP}/description.md"
+          python3 tools/ci/pick-evidence.py --folder evidence --most 50 --description "${RUNNER_TEMP}/description.md"
+
+      - name: Keep them as evidence for the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: dewijones92/semel-scriptum-ubique-valet/evidence@main
+        with:
+          reports: |
+            tv/build/outputs/androidTest-results
+            tv/build/test-results

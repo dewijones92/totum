@@ -138,9 +138,9 @@ class TransferTextTest {
 
     @Test
     fun aTitleFollowsTheRouteAfterAMiddleDotNeverAColon() {
-        val text = transferTitled(resources, Transfer.running(TransferPlace.WEB, TransferPlace.PI, null), "Peep Show")
+        val text = transferTitled(resources, Transfer.running(TransferPlace.WEB, TransferPlace.PI, null), "Pond Show")
 
-        assertEquals("⬇️ Web → 🏠 Pi · Peep Show", text)
+        assertEquals("⬇️ Web → 🏠 Pi · Pond Show", text)
         assertFalse(text.contains(":"))
     }
 

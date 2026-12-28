@@ -16,7 +16,7 @@ class JellyfinNextTest {
         id = id,
         name = "Episode $number",
         kind = JellyfinKind.EPISODE,
-        seriesName = "Bluey",
+        seriesName = "Blonk",
         seasonNumber = season,
         episodeNumber = number,
         container = "mkv",
@@ -24,12 +24,12 @@ class JellyfinNextTest {
 
     private val library = mapOf<String?, List<JellyfinItem>>(
         null to listOf(
-            JellyfinItem("film0000", "Heat", JellyfinKind.MOVIE),
-            JellyfinItem("series00", "Bluey", JellyfinKind.SERIES),
+            JellyfinItem("film0000", "Hoof", JellyfinKind.MOVIE),
+            JellyfinItem("series00", "Blonk", JellyfinKind.SERIES),
         ),
         "series00" to listOf(
-            JellyfinItem("season01", "Season 1", JellyfinKind.SEASON, seriesName = "Bluey"),
-            JellyfinItem("season02", "Season 2", JellyfinKind.SEASON, seriesName = "Bluey"),
+            JellyfinItem("season01", "Season 1", JellyfinKind.SEASON, seriesName = "Blonk"),
+            JellyfinItem("season02", "Season 2", JellyfinKind.SEASON, seriesName = "Blonk"),
         ),
         "season01" to listOf(episode("ep0101", 1, 1), episode("ep0102", 1, 2), episode("ep0103", 1, 3)),
         "season02" to listOf(episode("ep0201", 2, 1), episode("ep0202", 2, 2)),
@@ -49,7 +49,7 @@ class JellyfinNextTest {
     }
 
     private suspend fun after(season: Int, number: Int) =
-        api.episodesAfter("Bluey", EpisodeCode(season, number))?.map { it.item.id.value }
+        api.episodesAfter("Blonk", EpisodeCode(season, number))?.map { it.item.id.value }
 
     @Test
     fun `the rest of the season follows an episode in order`() = runTest {
@@ -80,6 +80,6 @@ class JellyfinNextTest {
 
     @Test
     fun `a series that is not in the library is unknown, not empty`() = runTest {
-        assertNull(api.episodesAfter("Peppa", EpisodeCode(1, 1)))
+        assertNull(api.episodesAfter("Pimmy", EpisodeCode(1, 1)))
     }
 }

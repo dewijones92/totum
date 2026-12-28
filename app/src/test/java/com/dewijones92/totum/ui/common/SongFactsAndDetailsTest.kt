@@ -28,20 +28,20 @@ class SongFactsAndDetailsTest {
     private val song = MediaItem(
         id = MediaItemId("abcdefghijk"),
         sourceId = SourceId("music:radio:x"),
-        title = "Entre dos aguas",
+        title = "Entre dos abejas",
         publishedAt = null,
         duration = 345.seconds,
-        author = "Paco de Lucía",
+        author = "Pipo de Losía",
         mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=abcdefghijk"),
         viewsText = "40M plays",
         contentKind = MediaContentKind.MUSIC,
-        album = AlbumRef("MPREb_x", "Fuente y caudal"),
+        album = AlbumRef("MPREb_x", "Fuente y caldera"),
     )
 
     @Test
     fun `a song row says its artist, its album with the year, and its plays`() {
         assertEquals(
-            listOf("🎤 Paco de Lucía", "💿 Fuente y caudal · 1973", "👁️ 40M plays"),
+            listOf("🎤 Pipo de Losía", "💿 Fuente y caldera · 1973", "👁️ 40M plays"),
             mediaItemFacts(song, MediaKind.VIDEO, albumYear = "1973"),
         )
     }
@@ -49,7 +49,7 @@ class SongFactsAndDetailsTest {
     @Test
     fun `a video row is unchanged`() {
         val video = song.copy(contentKind = MediaContentKind.STANDARD, album = null)
-        assertEquals(listOf("📺 Paco de Lucía", "👁️ 40M plays"), mediaItemFacts(video, MediaKind.VIDEO))
+        assertEquals(listOf("📺 Pipo de Losía", "👁️ 40M plays"), mediaItemFacts(video, MediaKind.VIDEO))
     }
 
     @Test
@@ -60,8 +60,8 @@ class SongFactsAndDetailsTest {
             now = Instant.parse("2026-10-14T20:30:00Z"),
         )
 
-        assertTrue(details.contains("🎤 Paco de Lucía"))
-        assertTrue(details.contains("💿 Fuente y caudal"))
+        assertTrue(details.contains("🎤 Pipo de Losía"))
+        assertTrue(details.contains("💿 Fuente y caldera"))
         assertTrue(details.contains("📅 14 October 2026 · 2 hours ago"))
         assertTrue(details.contains("⏱️ 5:45"))
         assertTrue(details.contains("🎞️ Song"))
@@ -72,7 +72,7 @@ class SongFactsAndDetailsTest {
     @Test
     fun `an album's year is looked up once and remembered`() = runTest {
         val album = MusicAlbum(
-            "MPREb_x", "Fuente y caudal", "Paco de Lucía", null, "1973", MusicReleaseKind.ALBUM,
+            "MPREb_x", "Fuente y caldera", "Pipo de Losía", null, "1973", MusicReleaseKind.ALBUM,
             null, null, null, null, emptyList(),
         )
         val catalogue = FakeYouTubeMusicCatalogue(albumsById = mapOf(album.browseId to album))

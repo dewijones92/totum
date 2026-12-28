@@ -550,7 +550,8 @@ private fun FullPlayerFor(
             onDismiss = onDismiss,
             onPlayRelated = watchViewModel::playRelated,
             actions = actions,
-            toggles = playbackToggles(state, actions, container, settings),
+            toggles = playbackToggles(state, actions, container, settings)
+                .copy(singer = singerSwitch(container, playing)),
             lock = lock,
             queue = upNextControls(container.playbackQueue, upNext),
             onMore = { showItemSheet = true }.takeIf { playing != null },
@@ -587,7 +588,9 @@ private fun pictureOfTheAudioCopy(
     state: PlaybackState,
 ): (() -> Unit)? {
     val actions = LocalItemActions.current ?: return null
-    val item = playing?.takeIf { it.pillar == MediaKind.VIDEO && !quality.canListen && !state.hasVideo }?.item
+    val item = playing?.takeIf {
+        it.pillar == MediaKind.VIDEO && !quality.canListen && !state.hasVideo && !state.onCastDevice
+    }?.item
     return item?.let { { actions.watch(it) } }
 }
 

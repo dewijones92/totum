@@ -32,8 +32,8 @@ class JellyfinClientTest {
 
     private val listing = """
         {"parent":null,"title":"Jellyfin","items":[
-          {"id":"0123456789abcdef0123456789abcdef","name":"Heat","kind":"MOVIE","year":1995,"container":"mkv"},
-          {"id":"fedcba9876543210fedcba9876543210","name":"Bluey","kind":"SERIES"}
+          {"id":"0123456789abcdef0123456789abcdef","name":"Hoof","kind":"MOVIE","year":1995,"container":"mkv"},
+          {"id":"fedcba9876543210fedcba9876543210","name":"Blonk","kind":"SERIES"}
         ],"total":40,"next":2}
     """.trimIndent()
 
@@ -48,7 +48,7 @@ class JellyfinClientTest {
         assertNull(sent.url.encodedQuery)
         assertEquals("device", sent.headers[HomeServerAuth.HEADER])
         val read = (answer as HomeAnswer.Ok).value
-        assertEquals(listOf("Heat", "Bluey"), read.items.map { it.name })
+        assertEquals(listOf("Hoof", "Blonk"), read.items.map { it.name })
         assertEquals(JellyfinKind.SERIES, read.items[1].kind)
         assertEquals(2, read.next)
         assertEquals(40, read.total)
@@ -101,7 +101,7 @@ class JellyfinClientTest {
     fun `a Pi that does not know search answers the plain top level, with no echo`() = runTest {
         server.enqueue(MockResponse.Builder().code(200).body(listing).build())
 
-        val answer = client().search("heat")
+        val answer = client().search("hoof")
 
         assertNull((answer as HomeAnswer.Ok).value.search)
     }
@@ -151,7 +151,7 @@ class JellyfinClientTest {
 
     @Test
     fun `a stream address is the Pi's, keyed by the item id and its container`() {
-        val item = JellyfinItem("0123456789abcdef0123456789abcdef", "Heat", JellyfinKind.MOVIE, container = "mp4,m4v")
+        val item = JellyfinItem("0123456789abcdef0123456789abcdef", "Hoof", JellyfinKind.MOVIE, container = "mp4,m4v")
 
         val url = client().streamUrl(item).value
 
@@ -161,7 +161,7 @@ class JellyfinClientTest {
 
     @Test
     fun `a poster address is the Pi's, keyed by the item id, with no key in it`() {
-        val item = JellyfinItem("0123456789abcdef0123456789abcdef", "Heat", JellyfinKind.MOVIE)
+        val item = JellyfinItem("0123456789abcdef0123456789abcdef", "Hoof", JellyfinKind.MOVIE)
 
         val url = client().imageUrl(item)?.value
 

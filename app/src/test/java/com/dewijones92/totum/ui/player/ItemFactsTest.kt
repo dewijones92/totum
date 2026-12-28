@@ -31,7 +31,7 @@ class ItemFactsTest {
 
     private val state = PlaybackState(
         itemId = MediaItemId("v1"),
-        title = "Peep Show S2E5",
+        title = "Pond Show S2E5",
         artist = "Channel 4",
         artworkUrl = null,
         isPlaying = true,
@@ -44,10 +44,10 @@ class ItemFactsTest {
     private val listed = MediaItem(
         id = MediaItemId("v1"),
         sourceId = SourceId("yt"),
-        title = "Peep Show S2E5",
+        title = "Pond Show S2E5",
         publishedAt = published,
         duration = 23.minutes,
-        author = "Channel 4 Comedy",
+        author = "Channel 9 Comedy",
         publisher = "Channel 4",
         viewsText = "1.2M views",
         sourceUrl = HttpUrl.of("https://www.youtube.com/watch?v=v1"),
@@ -62,7 +62,7 @@ class ItemFactsTest {
                 ItemFact.Published(published, null),
                 ItemFact.Length(23.minutes.inWholeMilliseconds),
                 ItemFact.Views("1.2M views"),
-                ItemFact.By("Channel 4 Comedy"),
+                ItemFact.By("Channel 9 Comedy"),
                 ItemFact.Publisher("Channel 4"),
                 ItemFact.Kind(MediaContentKind.STANDARD, isVideo = true),
                 ItemFact.Copy(CopyLine(CopySays.HERE, "Sound · 48\u00A0MB", playsOffline = true)),
@@ -155,14 +155,14 @@ class ItemFactsTest {
     fun `a song says its album, and the counts come from what is playing`() {
         val song = listed.copy(
             contentKind = MediaContentKind.MUSIC,
-            album = AlbumRef("a1", "Romero Plays Rodrigo"),
+            album = AlbumRef("a1", "Romano Plays Rodrigo"),
             viewsText = null
         )
         val playing = state.copy(skipSegments = listOf(SkipSegment(0.seconds, 1.seconds)))
 
         val facts = itemFacts(song, playing, DownloadState.NotDownloaded, null)
 
-        assertEquals(ItemFact.Album("Romero Plays Rodrigo"), facts.single { it is ItemFact.Album })
+        assertEquals(ItemFact.Album("Romano Plays Rodrigo"), facts.single { it is ItemFact.Album })
         assertEquals(ItemFact.Kind(MediaContentKind.MUSIC, isVideo = true), facts.single { it is ItemFact.Kind })
         assertEquals(ItemFact.Skips(1), facts.single { it is ItemFact.Skips })
         assertEquals(emptyList<ItemFact>(), facts.filterIsInstance<ItemFact.Copy>())

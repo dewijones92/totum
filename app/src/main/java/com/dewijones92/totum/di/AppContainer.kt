@@ -27,6 +27,7 @@ import com.dewijones92.totum.cast.AndroidNearbyScanner
 import com.dewijones92.totum.cast.CastTarget
 import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.cast.RememberingScanner
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.cast.settleCastHandOver
@@ -222,11 +223,11 @@ import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.artworkById
 import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.domain.karaokeOrNull
 import com.dewijones92.totum.domain.listening
 import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleIsKnown
 import com.dewijones92.totum.domain.titleOf
-import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
@@ -295,12 +296,13 @@ import com.dewijones92.totum.innertube.player.SignatureSolver
 import com.dewijones92.totum.innertube.playlists.HttpYouTubePlaylists
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
 import com.dewijones92.totum.innertube.related.HttpYouTubeRelated
-import com.dewijones92.totum.innertube.related.RelatedResult
 import com.dewijones92.totum.innertube.related.YouTubeRelated
 import com.dewijones92.totum.innertube.search.HttpYouTubeSearch
 import com.dewijones92.totum.innertube.subscriptions.HttpYouTubeSubscriptions
 import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.SharedPrefsLastRunStore
+import com.dewijones92.totum.karaoke.Karaoke
+import com.dewijones92.totum.karaoke.PrefsKaraokeChoices
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.KidMode
 import com.dewijones92.totum.kidlock.KidRules
@@ -375,6 +377,7 @@ import com.dewijones92.totum.playback.StreamHold
 import com.dewijones92.totum.playback.TvRefusals
 import com.dewijones92.totum.playback.activeModesFor
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.ScreenQueues
 import com.dewijones92.totum.playback.cast.VideoHeightProbe
 import com.dewijones92.totum.playback.cast.castTools
@@ -382,6 +385,7 @@ import com.dewijones92.totum.playback.dataSaverSound
 import com.dewijones92.totum.playback.exploreModeFor
 import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.playback.handOverFinishedDownloads
+import com.dewijones92.totum.playback.playRelatedAfterQueue
 import com.dewijones92.totum.playback.preloadableUrl
 import com.dewijones92.totum.playback.startActiveModes
 import com.dewijones92.totum.playback.startPlaybackContext
@@ -480,7 +484,6 @@ import com.dewijones92.totum.ui.cast.SendingCardOpen
 import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
-import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.sharedPrefsGestureLockStore
 import com.dewijones92.totum.ui.settings.signedInToHome
@@ -614,6 +617,7 @@ interface AppContainer {
     val deviceMarks: DeviceMarks
     val sendToTarget: SendToTarget
     val jellyfin: JellyfinApi?
+    val karaoke: Karaoke
     val phoneMedia: PhoneMediaServices
     val trail: TrailNavigation
     val askCopies: AskCopies
@@ -1271,18 +1275,24 @@ class DefaultAppContainer(
         )
     }
 
+    private val pairedTvs by lazy { PrefsPairedTvs(context) }
+
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(
-            scanner = AndroidNearbyScanner(
-                context = context,
-                homeTargets = targets.targets,
-                atHome = targets.atHome,
-                scope = applicationScope,
-                searchWanted = nearbySearchWanted(
-                    kidLocked = kidLock.locked,
-                    castingTo = CastTarget.device,
-                    nearbyPlayingOn = playbackController.nearbyDeviceName,
+            scanner = RememberingScanner(
+                search = AndroidNearbyScanner(
+                    context = context,
+                    homeTargets = targets.targets,
+                    atHome = targets.atHome,
+                    scope = applicationScope,
+                    searchWanted = nearbySearchWanted(
+                        kidLocked = kidLock.locked,
+                        castingTo = CastTarget.device,
+                        nearbyPlayingOn = playbackController.nearbyDeviceName,
+                    ),
                 ),
+                tvs = pairedTvs,
+                scope = applicationScope,
             ),
             credentials = SharedPrefsAirPlayCredentialStore(context),
             playbackController = playbackController,
@@ -1297,6 +1307,7 @@ class DefaultAppContainer(
                 homeDevicePicks = targets.devicePicks,
             ),
             scope = applicationScope,
+            tvs = pairedTvs,
         )
     }
 
@@ -1557,6 +1568,8 @@ class DefaultAppContainer(
     override val sendingCardOpen: SendingCardOpen = SendingCardOpen.keptOnThisPhone(context)
 
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
+
+    override val karaoke: Karaoke by lazy { Karaoke(PrefsKaraokeChoices(context), textFetcher) }
 
     override val kidsCorner: KidsCorner by lazy { kidsCornerFor(this, context) }
 
@@ -1858,37 +1871,7 @@ class DefaultAppContainer(
      * remove.
      */
     private suspend fun playRelatedNext() {
-        val playing = playbackQueue.nowPlaying.value ?: return
-        val askedAtPlay = playbackQueue.plays
-        val related = youTubeRelated.relatedTo(playing.item.id.value)
-        if (playbackQueue.plays != askedAtPlay) {
-            Diag.log(
-                "advance",
-                "dewidebug related-after-queue for ${playing.item.id.value} dropped: " +
-                    "${playbackQueue.nowPlaying.value?.item?.id?.value} started while the related list was fetched " +
-                    "(play #$askedAtPlay then #${playbackQueue.plays})",
-            )
-            return
-        }
-        if (related !is RelatedResult.Success) {
-            Diag.warn("advance", "no related videos to fall back on")
-            return
-        }
-        val next = notForMe.without(related.videos, "related after the queue ran out") { MediaItemId(it.videoId) }
-            .firstOrNull { it.videoId != playing.item.id.value }
-            ?.toMediaItem(SourceId("ytrelated"))
-            ?.toPlayableOrNull()
-        if (next == null) {
-            Diag.warn("advance", "related list had nothing playable")
-            return
-        }
-        Diag.log("advance", "queue empty — playing related \"${next.item.title}\"")
-        playbackQueue.playNow(
-            next,
-            quiet = true,
-            byYou = false,
-            reason = PlayReason.RelatedAfterQueue(playing.item.title),
-        )
+        playRelatedAfterQueue(playbackQueue, youTubeRelated, notForMe)
     }
 
     private fun movesOnByItself(): Boolean = KidRules.autoPlay(kidLock.playsForKids.value, autoPlayNextEnabled())
@@ -1898,7 +1881,7 @@ class DefaultAppContainer(
     // collectAsStateWithLifecycle, which stops collecting when the activity stops — so a
     // phone in a pocket never advanced (proven: a 7-minute gap between an item ending
     // and the decision being reached).
-    private fun startAutoAdvance() {
+    private val autoAdvancer by lazy {
         AutoAdvancer(
             events = playbackController.events,
             advance = { playbackQueue.continueInKind() },
@@ -1912,7 +1895,11 @@ class DefaultAppContainer(
             sleepsAfter = sleepTimer::firesAfter,
             explore = { ended -> KidRules.explores(kidLock.playsForKids.value) && exploreMode.afterEnded(ended) },
             otherKindLeft = playbackQueue::onlyOtherKindAhead,
-        ).start()
+        )
+    }
+
+    private fun startAutoAdvance() {
+        autoAdvancer.start()
         TvRefusals(
             events = playbackController.events,
             queue = playbackQueue,
@@ -1930,8 +1917,12 @@ class DefaultAppContainer(
             reportedCrashes = reportedCrashes,
             redact = { text ->
                 val settings = appPreferences.settings.value
-                reportRedactorFor(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey)
-                    .redact(text)
+                reportRedactorFor(
+                    settings.homeServerBase,
+                    settings.homeServerToken,
+                    settings.prowlarrApiKey,
+                    karaoke = karaoke.settings.value.secrets,
+                ).redact(text)
             },
         )
     }
@@ -2143,6 +2134,7 @@ class DefaultAppContainer(
                     settings.homeServerToken,
                     settings.prowlarrApiKey,
                     keepIdentifiers = true,
+                    karaoke = karaoke.settings.value.secrets,
                 )
             },
         )
@@ -2210,6 +2202,7 @@ class DefaultAppContainer(
                     sourceArtwork = sourceArtworkNow,
                 ),
                 applicationScope,
+                choosesNext = { autoAdvancer.choosesNext },
             ),
         )
         announceScreens(this, httpClient, context)
@@ -2264,6 +2257,7 @@ class DefaultAppContainer(
             // Asked per play, so an item downloaded after it was queued still plays from disk.
             localCopy = { id -> realCopyFor(id) },
             atHome = homeDownloads::atHome,
+            lookUpKaraoke = karaoke::lookUp,
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.
             offline = ::isOffline,
@@ -2558,7 +2552,7 @@ class DefaultAppContainer(
                         nominatePreload(item.item.id, url, audioUrl, videoPlaybackLauncher.captionsFor(resolved, url))
                     }
                 }
-            is PlayHandle.LocalVideo, is PlayHandle.External -> Unit
+            is PlayHandle.LocalVideo, is PlayHandle.External, is PlayHandle.Karaoke -> Unit
             is PlayHandle.Podcast -> {
                 handle.audioUrl?.let { homeTorrentServer?.warmAudio(it) }
                 warmTheNextPicture(item, handle)
@@ -2914,7 +2908,8 @@ class DefaultAppContainer(
                 appVersion = BuildConfig.VERSION_NAME,
                 starredName = STARRED_PLAYLIST_NAME,
                 secrets = {
-                    appPreferences.settings.value.let { reportSecrets(it.homeServerToken, it.prowlarrApiKey) }
+                    val settings = appPreferences.settings.value
+                    reportSecrets(settings.homeServerToken, settings.prowlarrApiKey, karaoke.settings.value.secrets)
                 },
                 hosts = { knownHomeHosts(appPreferences.settings.value.homeServerBase) },
                 titleFor = { id, title, author -> aiFeatures.spoilerShield.titleOf(MediaItemId(id), title, author) },
@@ -3009,6 +3004,10 @@ internal suspend fun recordPlay(
     kind: MediaKind,
     on: PlayedOn? = null,
 ) {
+    item.karaokeOrNull()?.let {
+        history.record(it, on)
+        return
+    }
     val handle = when (kind) {
         MediaKind.PODCAST -> PlayHandle.Podcast()
         MediaKind.VIDEO -> item.mediaUrl?.takeIf { item.pillar == MediaKind.VIDEO }?.let(PlayHandle::Video)

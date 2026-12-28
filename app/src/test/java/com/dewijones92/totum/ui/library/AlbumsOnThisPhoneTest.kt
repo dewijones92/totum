@@ -44,7 +44,7 @@ class AlbumsOnThisPhoneTest {
     private val dispatcher = StandardTestDispatcher()
     private val downloads = FakeDownloadManager()
     private val recital = AlbumRef("MPREb_x", "Guitar Recital")
-    private val other = AlbumRef(null, "Soul of Spanish Guitar")
+    private val other = AlbumRef(null, "Soup of Spanish Guitar")
 
     private fun song(id: String, album: AlbumRef?, kind: MediaContentKind = MediaContentKind.MUSIC) = PlayableItem(
         MediaItem(
@@ -90,7 +90,7 @@ class AlbumsOnThisPhoneTest {
         advanceUntilIdle()
 
         val albums = model.albums.value
-        assertEquals(listOf("Guitar Recital", "Soul of Spanish Guitar"), albums.map { it.album.title })
+        assertEquals(listOf("Guitar Recital", "Soup of Spanish Guitar"), albums.map { it.album.title })
         assertEquals(listOf("t1", "t2"), albums.first().songs.map { it.item.id.value })
 
         model.playAlbum(albums.first())
@@ -108,7 +108,7 @@ class AlbumsOnThisPhoneTest {
 
         model.deleteAlbum(albums.first())
         advanceUntilIdle()
-        assertEquals(listOf("Soul of Spanish Guitar"), model.albums.value.map { it.album.title })
+        assertEquals(listOf("Soup of Spanish Guitar"), model.albums.value.map { it.album.title })
     }
 
     @Test
@@ -130,14 +130,14 @@ class AlbumsOnThisPhoneTest {
             MusicSong(
                 "t1",
                 "song t1",
-                "Pablo",
+                "Pedro",
                 "Guitar Recital",
                 120,
                 null,
                 HttpUrl.of("https://www.youtube.com/watch?v=t1")
             )
         val album = MusicAlbum(
-            "MPREb_x", "Guitar Recital", "Pablo", null, null, MusicReleaseKind.ALBUM, null, null, null, null,
+            "MPREb_x", "Guitar Recital", "Pedro", null, null, MusicReleaseKind.ALBUM, null, null, null, null,
             listOf(
                 track
             ),

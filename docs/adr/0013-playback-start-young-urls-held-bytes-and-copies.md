@@ -13,7 +13,7 @@ updated: 2026-11-20
 ## Context
 
 Two reports from Dewi's Pixel 7 on 0.1.573 (the build with [ADR 12](0012-solve-youtube-challenges-in-v8.md)):
-"video loading as still slow?" and "did novara just buffer??? I thought it was offline??".
+"video loading as still slow?" and "did [norvale] just buffer??? I thought it was offline??".
 
 - Extraction had dropped to 1.9–2.4 s, but three of four taps took 3.6–5.9 s to the first frame.
   YouTube's `web_embedded` stream URLs answer **403 for ~4.1–4.6 s after they are issued** (measured
@@ -22,7 +22,7 @@ Two reports from Dewi's Pixel 7 on 0.1.573 (the build with [ADR 12](0012-solve-y
   first request. Media3's default backoff (0 s, 1 s, 2 s, then fatal after the fourth failure) turned
   the window into seconds; on the emulator it went fatal, was filed as `Rejected`, re-resolved into
   another fresh URL, and gave up the picture.
-- The Novara video was streaming on a lease issued six hours earlier while its audio sat downloaded.
+- The Norvale video was streaming on a lease issued six hours earlier while its audio sat downloaded.
   A seek hit the expired lease, and recovery re-extracted (2.3 s) before routing to the copy anyway.
 - The next-item preloader held ~30 s of bytes the player never used: a `DefaultPreloadManager`'s
   source is only reused if handed to the player, and nothing did.

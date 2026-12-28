@@ -107,8 +107,8 @@ class PlayerMetadataTest {
         val state = states.firstOrNull { it.publisher != null }
         assertTrue("the session never published the publisher at all: $states", state != null)
 
-        assertEquals("the show's name did not cross the session", "The Rest Is Politics", state!!.artist)
-        assertEquals("the publisher did not cross the session", "Goalhanger", state.publisher)
+        assertEquals("the show's name did not cross the session", "The Rest Is Potatoes", state!!.artist)
+        assertEquals("the publisher did not cross the session", "Gatehanger", state.publisher)
     }
 
     /**
@@ -212,8 +212,8 @@ class PlayerMetadataTest {
         publishedAt = publishedAt.takeIf { withMetadata },
         publishedText = "5 days ago".takeIf { withMetadata },
         duration = null,
-        author = "The Rest Is Politics",
-        publisher = "Goalhanger".takeIf { withMetadata },
+        author = "The Rest Is Potatoes",
+        publisher = "Gatehanger".takeIf { withMetadata },
         mediaUrl = HttpUrl.of("https://example.test/episode.mp3"),
         viewsText = "1.2M views".takeIf { withMetadata },
     )

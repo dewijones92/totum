@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -40,14 +39,14 @@ internal fun Framed(
                     LanguageSign(sign, look.room)
                     if (look.room.flags) OtherFlags(sign)
                 }
-                if (asked != null) Teller(asked, voice, look)
+                if (asked != null) Teller(asked, voice, look) else MangoStandsBy(look)
             }
             Box(Modifier.weight(1f), content = board)
             Box(Modifier.width(sides.second), contentAlignment = Alignment.TopEnd) { HomeButton(onHome) }
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = EDGE)) {
-            Spacer(Modifier.size(CORNER))
+            Box(Modifier.size(CORNER), Alignment.Center) { if (asked == null && below == 0.dp) MangoPeeksIn(look) }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(EDGE, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
@@ -60,7 +59,8 @@ internal fun Framed(
         }
         Box(Modifier.weight(1f).padding(horizontal = EDGE), content = board)
         Box(Modifier.heightIn(min = below)) {
-            if (asked != null) Teller(asked, voice, look, Modifier.padding(start = EDGE, top = EDGE))
+            val place = Modifier.padding(start = EDGE, top = EDGE)
+            if (asked != null) Teller(asked, voice, look, place) else if (below > 0.dp) MangoStandsBy(look, place)
         }
     }
 }

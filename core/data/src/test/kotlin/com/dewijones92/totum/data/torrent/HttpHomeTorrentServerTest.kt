@@ -152,9 +152,9 @@ class HttpHomeTorrentServerTest {
     fun `while only slow indexers have anything it says at once which ones it is still waiting for`() = runTest {
         answering(threeIndexers) { id ->
             when (id) {
-                "1" -> ok("[${result("White Lotus S01E01", 50, "The Pirate Bay")}]")
+                "1" -> ok("[${result("White Lupin S01E01", 50, "The Pirate Bay")}]")
                     .newBuilder().headersDelay(1, TimeUnit.SECONDS).build()
-                "3" -> ok("[${result("White Lotus S01E02", 9, "1337x")}]")
+                "3" -> ok("[${result("White Lupin S01E02", 9, "1337x")}]")
                     .newBuilder().headersDelay(2, TimeUnit.SECONDS).build()
                 else -> ok("[]")
             }
@@ -162,7 +162,7 @@ class HttpHomeTorrentServerTest {
         val torrents = serverWith(token = { "t" }, key = { "k" }, lateDeadlineMs = 10_000)
 
         val started = System.nanoTime()
-        val first = withContext(Dispatchers.Default) { torrents.searchUpdates("white lotus").first() }
+        val first = withContext(Dispatchers.Default) { torrents.searchUpdates("white lupin").first() }
         val tookMs = (System.nanoTime() - started) / NANOS_PER_MS
 
         assertTrue("the first word took ${tookMs}ms", tookMs < SLOW_INDEXER_MS)
@@ -198,7 +198,7 @@ class HttpHomeTorrentServerTest {
         val torrents = serverWith(token = { "t" }, key = { "k" }, lateDeadlineMs = 10_000, torrentio = true)
 
         val answers = withContext(Dispatchers.Default) {
-            torrents.searchUpdates("dune", TorrentCategory.AUDIOBOOKS).toList()
+            torrents.searchUpdates("dorn", TorrentCategory.AUDIOBOOKS).toList()
         }
 
         assertTrue(
@@ -373,9 +373,9 @@ class HttpHomeTorrentServerTest {
 
     @Test
     fun `a file named with brackets still makes a valid stream address`() {
-        val name = "The.White.Lotus.S01E01.1080p.WEBRip.x265-RARBG[eztv.re].mp4"
+        val name = "The.White.Lupin.S01E01.1080p.WEBRip.x265-RARBG[eztv.re].mp4"
         val show =
-            PreparedTorrent("bbea9e", "The White Lotus", listOf(TorrentFile(index = 13, path = name, sizeBytes = 1)))
+            PreparedTorrent("bbea9e", "The White Lupin", listOf(TorrentFile(index = 13, path = name, sizeBytes = 1)))
 
         val url = serverWith(token = { "t" }, key = { "k" }).stream(show, show.files.single())
 
@@ -422,7 +422,7 @@ class HttpHomeTorrentServerTest {
         // Sign-in happens AFTER the client exists — the ordering on a fresh install.
         key = "the-real-key"
         enqueueEmptyResults()
-        torrents.search("peep show")
+        torrents.search("pond show")
 
         assertEquals("the-real-key", searchRequest().headers["X-Api-Key"])
     }
@@ -434,7 +434,7 @@ class HttpHomeTorrentServerTest {
 
         token = "the-real-token"
         enqueueEmptyResults()
-        torrents.search("peep show")
+        torrents.search("pond show")
 
         assertEquals("the-real-token", searchRequest().headers["X-Totum-Token"])
     }
@@ -442,7 +442,7 @@ class HttpHomeTorrentServerTest {
     /** Not signed in is answered without a request at all — there is nothing to ask. */
     @Test
     fun `a blank token does not even reach the network`() = runTest {
-        val result = serverWith(token = { "" }, key = { "k" }).search("peep show")
+        val result = serverWith(token = { "" }, key = { "k" }).search("pond show")
 
         assertEquals(0, server.requestCount)
         assertTrue(result is TorrentSearchResult.Failure)
@@ -453,7 +453,7 @@ class HttpHomeTorrentServerTest {
     fun `a rejection is reported as something a person can act on`() = runTest {
         answering(indexers = MockResponse.Builder().code(401).build()) { MockResponse.Builder().code(401).build() }
 
-        val result = serverWith(token = { "t" }, key = { "k" }).search("peep show")
+        val result = serverWith(token = { "t" }, key = { "k" }).search("pond show")
 
         val detail = (result as TorrentSearchResult.Failure).detail
         assertTrue("should tell them to sign in again, was: $detail", detail.contains("sign in again"))
@@ -464,7 +464,7 @@ class HttpHomeTorrentServerTest {
     fun `a gateway timeout suggests narrowing the search`() = runTest {
         answering(threeIndexers) { MockResponse.Builder().code(504).build() }
 
-        val result = serverWith(token = { "t" }, key = { "k" }).search("peep show")
+        val result = serverWith(token = { "t" }, key = { "k" }).search("pond show")
 
         val detail = (result as TorrentSearchResult.Failure).detail
         assertTrue("should mention it took too long, was: $detail", detail.contains("too long"))

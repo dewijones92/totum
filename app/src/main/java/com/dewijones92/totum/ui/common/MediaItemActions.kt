@@ -8,6 +8,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.source.SourceLocator
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.pillar
@@ -52,6 +53,8 @@ interface ListenMode {
     /** Whether we are listening RIGHT NOW, network resolved. */
     val listening: Boolean
 
+    fun listeningFor(itemId: MediaItemId): Boolean = listening
+
     /** Make listening (or watching) the mode from here on. */
     fun choose(audio: Boolean)
 }
@@ -74,6 +77,8 @@ class MediaItemActions internal constructor(
      * offered the picture back. One answer now, the one playback uses.
      */
     val audioMode: Boolean get() = mode.listening
+
+    fun audioModeFor(itemId: MediaItemId): Boolean = mode.listeningFor(itemId)
 
     /**
      * Plays [item] the other way round and **makes that the mode**, announcing it —
@@ -201,6 +206,8 @@ fun rememberMediaItemActions(container: AppContainer): MediaItemActions {
             scope = container.applicationScope,
             mode = object : ListenMode {
                 override val listening: Boolean get() = container.listeningNow
+                override fun listeningFor(itemId: MediaItemId): Boolean =
+                    container.playbackQueue.pictureRule.listening(itemId)
                 override fun choose(audio: Boolean) =
                     container.playbackQueue.pictureRule.choose(listen = audio, container.appPreferences)
             },

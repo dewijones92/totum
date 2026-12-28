@@ -15,10 +15,10 @@ updated: 2026-11-20
 
 ## Context
 
-Dewi, 2026-11-20 17:29: *"I am trying to search for my film that I downloaded. we downloaded spinal tap didn't we? but
+Dewi, 2026-11-20 17:29: *"I am trying to search for my film that I downloaded. we downloaded [spinel tub] didn't we? but
 there's no easy way to … filter by like oh, these are things I've downloaded. I want to only see the ones I've
 downloaded."* The film was downloaded at home and filed into Jellyfin's films. It was not on the phone and not in the
-queue, and a search for "spinal tap" showed only YouTube, torrents, podcasts and songs. Every source search knew about
+queue, and a search for "spinel tub" showed only YouTube, torrents, podcasts and songs. Every source search knew about
 was somewhere he does not own; the places he does own (phone downloads, the Pi's finished downloads, the Jellyfin
 library) were not asked.
 
@@ -87,7 +87,7 @@ Two follow-ups left by the first build.
   series whose name matches comes back beside the films and episodes. `SearchHit` gained a sealed `YoursHit` with two
   members: `Yours` (a playable, as before) and `YoursSeries` (id, name, year, poster; always 🎞️ In Jellyfin). The merge
   orders by place, then title, so a series sits among the Jellyfin rows, and a series is never merged into a phone or
-  home item (it has no file). Its row reads "📺 Bluey" with "year · 🎞️ In Jellyfin · 📂 Series: opens its seasons", and
+  home item (it has no file). Its row reads "📺 Blonk" with "year · 🎞️ In Jellyfin · 📂 Series: opens its seasons", and
   tapping it opens the Jellyfin page at that series over the search results (the same overlay shape as a channel opened
   from search; back returns to the results with their place). The Pi is still told the term as typed. **Old Pi
   degradation is unchanged**: a Pi without the route answers its top level with no echo of the term and the tab says

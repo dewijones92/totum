@@ -17,7 +17,7 @@ class JellyfinItemsAreShownLikeVideosTest {
 
     private val film: MediaItem = JellyfinItem(
         id = "00112233445566778899aabbccddeeff",
-        name = "Heat",
+        name = "Hoof",
         kind = JellyfinKind.MOVIE,
         year = 1995,
         overview = "A crew of thieves.",
@@ -29,7 +29,7 @@ class JellyfinItemsAreShownLikeVideosTest {
         name = "Mr Wolf",
         kind = JellyfinKind.EPISODE,
         year = 2020,
-        seriesName = "Bluey",
+        seriesName = "Blonk",
         seasonNumber = 1,
         episodeNumber = 4,
         container = "mkv",

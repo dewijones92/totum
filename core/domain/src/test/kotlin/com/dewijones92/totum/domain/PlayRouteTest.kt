@@ -8,7 +8,7 @@ import org.junit.Test
  * The one routing decision, for both pillars, in every combination that can occur.
  *
  * The case that matters most is the one that shipped broken: a **video** with a downloaded copy,
- * offline. The queue's video branch never asked the download store, so a Novara episode whose
+ * offline. The queue's video branch never asked the download store, so a Norvale episode whose
  * audio had been fetched was refused on a plane with the file on the disk (Dewi, 2026-08-06).
  * Everything here is a table, because the bug was not a hard rule wrongly written — it was a
  * rule that existed for one pillar and not the other, and only a table makes that visible.
@@ -327,7 +327,7 @@ class PlayRouteTest {
      * stream is the better answer — but once the stream has failed every retry the comparison is
      * no longer "audio or video", it is "audio or nothing".
      *
-     * Report 0.1.383: the WarFronts video was downloaded audio-only (`copy=audio-only`, all 29
+     * Report 0.1.383: the WharfFronts video was downloaded audio-only (`copy=audio-only`, all 29
      * queue items ready), its stream 403'd from the first byte, and the app skipped past it to the
      * next video three times without ever reaching for the file.
      */

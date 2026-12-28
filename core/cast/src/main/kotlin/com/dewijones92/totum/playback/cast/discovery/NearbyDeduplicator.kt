@@ -9,9 +9,10 @@ public object NearbyDeduplicator {
     private val said = LogOnChange(TAG)
 
     private val PRIORITY: Map<DiscoveredProtocol, Int> = mapOf(
-        DiscoveredProtocol.CHROMECAST to 0,
-        DiscoveredProtocol.AIRPLAY to 1,
-        DiscoveredProtocol.DLNA to 2,
+        DiscoveredProtocol.TOTUM_TV to 0,
+        DiscoveredProtocol.CHROMECAST to 1,
+        DiscoveredProtocol.AIRPLAY to 2,
+        DiscoveredProtocol.DLNA to 3,
     )
 
     public fun deduplicate(
@@ -30,6 +31,7 @@ public object NearbyDeduplicator {
             val labelKey = normalizeLabel(device.name)
             val described = "\"${device.name}\" (${device.protocol} ${device.host})"
             when {
+                device.protocol == DiscoveredProtocol.TOTUM_TV -> kept += device
                 hostKey.isNotEmpty() && hostKey in homeHosts ->
                     excluded += "$described: host already configured as home Pi target"
                 labelKey.isNotEmpty() && labelKey in homeLabels ->
@@ -53,7 +55,7 @@ public object NearbyDeduplicator {
                     "primary=${primary.protocol.name}, alternatives=[${others.joinToString { it.protocol.name }}]"
             }
             primary.copy(alternatives = others)
-        }
+        }.sortedByDescending { it.protocol == DiscoveredProtocol.TOTUM_TV }
         changes.log("merge", merged(discovered.size, result.size, excluded, grouped))
         return result
     }

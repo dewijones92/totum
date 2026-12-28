@@ -42,10 +42,12 @@ import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Find
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Loading
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.PumpkinField
 import com.dewijones92.totum.kids.PumpkinSize
 import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWheel
@@ -73,7 +75,8 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
                     val next = loading.put(size, wagon)
                     val fits = next != loading
                     loading = next
-                    travels.say(listOfNotNull(size.spoken, next.asked?.spoken))
+                    travels.say(listOfNotNull(size.spoken, next.asked?.spoken), after = Noise.POP)
+                    travels.tells(if (fits) Happening.InPlace else Happening.SomethingElse)
                     fits
                 }
             } else {
@@ -84,6 +87,7 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
                     if (met.isNotEmpty()) {
                         val then = next.asked?.what?.word ?: Loading().asked?.spoken
                         travels.say(met.map(Passenger::word) + listOfNotNull(then))
+                        travels.tells(Happening.InPlace)
                     }
                 }
             }
@@ -122,8 +126,15 @@ private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, onMove
         val way = if (right) 1f else -1f
         val hitch = Offset(way * board.side * 0.27f, 0f)
         Hitched(field.aboard, side, Modifier.standing(board, side) { board.dot(at.value - hitch) }, way)
-        val turned = Modifier.standing(board, side) { board.dot(at.value) }.graphicsLayer { scaleX = -way }
-        Drawn("🚜", side, turned)
+        val turned = Modifier.standing(board, side) { board.dot(at.value) }
+        Box(turned) {
+            Drawn("🚜", side, Modifier.graphicsLayer { scaleX = -way })
+            DriverInWindow(
+                side = side * 0.36f,
+                tag = KIDS_TRACTOR_DRIVER_TAG,
+                modifier = Modifier.align(BiasAlignment(-way * 0.28f, -0.42f)),
+            )
+        }
         field.asked?.let { asked ->
             Helping(field.aboard.size, board, field.tractor, asked.at) { drive(board.spot(asked.at)) }
         }

@@ -168,6 +168,7 @@ androidComponents {
 }
 
 dependencies {
+  implementation(project(":core:android"))
   implementation(project(":core:data"))
   implementation(project(":core:database"))
   implementation(project(":core:playback"))
@@ -177,6 +178,7 @@ dependencies {
   implementation(project(":lib:innertube"))
   implementation(project(":lib:exsurge"))
   implementation(project(":lib:dailyalarms"))
+  implementation(project(":core:karaoke"))
   implementation(project(":lib:kids"))
   implementation(project(":lib:stats"))
 
@@ -234,6 +236,7 @@ dependencies {
   androidTestImplementation(libs.media3.exoplayer)
   androidTestImplementation(libs.media3.session)
   androidTestImplementation(testFixtures(project(":lib:ytdlp")))
+  androidTestImplementation(testFixtures(project(":core:cast")))
   androidTestImplementation(testFixtures(project(":core:data")))
   androidTestImplementation(testFixtures(project(":lib:common")))
   androidTestImplementation(libs.androidx.test.core)

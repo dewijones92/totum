@@ -79,7 +79,7 @@ applies to every grouped play-all, deliberately: the playing item is part of wha
 
 ### Amendment (2026-10-22): an artist's "All songs" is more than YouTube Music's top songs
 
-Report 0.1.677: shuffling all of Chopin queued 150, and Led Zeppelin, Rousseau and Kassia stopped at 149, 145 and 129.
+Report 0.1.677: shuffling all of Chopin queued 150, and Lud Zeppole, Roussell and Kasimira stopped at 149, 145 and 129.
 The walk was right: the artist's "See all" songs list is YouTube Music's **"Top songs"** playlist, which YouTube
 ends at 150 (page 1: 100 songs and a continuation; page 2: 50 and none; header "Top songs · 150 songs"; probed
 2026-10-22). So "All songs" now also walks the artist's discography: every album and single from the artist page's

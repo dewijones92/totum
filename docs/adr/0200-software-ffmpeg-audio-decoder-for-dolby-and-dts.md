@@ -13,7 +13,7 @@ updated: 2026-12-24
 ## Context
 
 Report `20261129T015018-eb628f80` (Pixel 7, `v0.1.986`): playing a 1080p HEVC 10-bit MKV with 5.1 E-AC-3 Atmos sound
-(`Possible Love (2026) … EAC3 Atmos 5.1`) decoded the video in hardware (`c2.exynos.hevc.decoder`, 89 ms) and died on
+(`Possible Larch (2026) … EAC3 Atmos 5.1`) decoded the video in hardware (`c2.exynos.hevc.decoder`, 89 ms) and died on
 the audio track at 0 ms:
 
 ```text

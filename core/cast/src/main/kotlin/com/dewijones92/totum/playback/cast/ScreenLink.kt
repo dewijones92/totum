@@ -58,6 +58,7 @@ public class ScreenLink(
     private val pollWaitMs: Long = POLL_WAIT_MS,
     private val host: ScreenHost = ScreenHost.PHONE,
     private val queue: () -> ScreenQueue? = { null },
+    private val guest: (String) -> String? = { null },
 ) {
     private val lock = ReentrantLock()
     private val arrived = lock.newCondition()
@@ -156,11 +157,19 @@ public class ScreenLink(
         if (pagePath) return HttpReply.Bytes(Http.OK, "text/html; charset=utf-8", pageForHost(), NO_CACHE)
         val query = queryOf(local)
         if (key != null && query["key"] != key) {
+            query["key"]?.let(guest)?.let { return guestCall(it, path, query, request.from) }
             Diag.warn(TAG, "${request.from} asked for $path with the wrong key; refused")
-            return json(Http.CLIENT_ERROR, """{"error":"wrong key"}""")
+            return json(Http.CLIENT_ERROR, """{"error":"$SCREEN_WRONG_KEY"}""")
         }
         if (key == null && !ScreenCaller.isThePage(request)) return notThePage(request, path)
         return call(path, query, request.from)
+    }
+
+    private fun guestCall(screenId: String, path: String, query: Map<String, String>, from: String): HttpReply {
+        val mayCall = path in GUEST_CALLS && query["action"] != "row"
+        if (query["id"] == screenId && mayCall) return call(path, query, from)
+        Diag.warn(TAG, "dewidebug $from asked for $path as ${query["id"]} with the key of $screenId; refused")
+        return json(Http.FORBIDDEN, """{"error":"not for this screen"}""")
     }
 
     private fun notThePage(request: HttpRequest, path: String): HttpReply {
@@ -198,10 +207,10 @@ public class ScreenLink(
         }
         val codecs = query["codecs"].orEmpty()
         val height = query["height"]?.toDoubleOrNull()?.toInt()
+        val after = lock.withLock { sent[id]?.lastOrNull()?.first ?: 0L }
         screens[id] = Screen(id, name, clock(), codecs, height, tab)
         noteHello(before, screens.getValue(id), from)
         if (before == null || before.name != name) onScreensChanged(present())
-        val after = lock.withLock { sent[id]?.lastOrNull()?.first ?: 0L }
         val can = """{"queue":${queue() != null},"control":${onCommand != null}}"""
         return json(
             Http.OK,
@@ -272,8 +281,10 @@ public class ScreenLink(
         )
         report.error?.let { Diag.warn(TAG, "screen $id reports an error: $it") }
         onReport(id, report)
-        val version = queue()?.version()
-        return json(Http.OK, """{"now":${nowJson(nowPlaying, id)},"queue":${version ?: "null"}}""")
+        val queue = queue()
+        val coming = queue?.nextIsComing() == true
+        val version = queue?.version() ?: "null"
+        return json(Http.OK, """{"now":${nowJson(nowPlaying, id)},"coming":$coming,"queue":$version}""")
     }
 
     private fun watch(query: Map<String, String>, from: String): HttpReply {
@@ -476,9 +487,12 @@ public class ScreenLink(
         const val ASKED = """{"asked":true}"""
         const val NO_QUEUE = "no queue to show on this host yet"
         const val SAY_HELLO = "say hello first"
+        val GUEST_CALLS = setOf("/screen/hello", "/screen/poll", "/screen/state", "/screen/do", "/screen/bye")
         val NO_CACHE = mapOf("Cache-Control" to "no-store")
     }
 }
+
+internal const val SCREEN_WRONG_KEY = "wrong key"
 
 private val URL_QUERY = Regex("""(https?://[^"?\s]*)\?[^"\s]*""")
 
@@ -515,7 +529,7 @@ public fun quoted(text: String): String = buildString {
     append('"')
 }
 
-private fun queryOf(path: String): Map<String, String> =
+internal fun queryOf(path: String): Map<String, String> =
     path.substringAfter('?', "").split('&').filter { '=' in it }.associate {
         URLDecoder.decode(it.substringBefore('='), "UTF-8") to URLDecoder.decode(it.substringAfter('='), "UTF-8")
     }

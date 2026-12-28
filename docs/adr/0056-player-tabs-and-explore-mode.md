@@ -66,7 +66,7 @@ a run that re-adds the entry the place is anchored on lost the place: `QueueSnap
 the entry, `place` fell to -1, and `playAll` inserted the whole run at the head of the queue instead of after the place.
 Report 20261106T084701 shows it: an app that had just started (nothing current, so only a restored or peek anchor),
 an album already queued in full (46 of 46, size unchanged at 11,460) and `play-at-0`; what followed the album was the
-head of the queue ("Radio · Jackson 5"), not what followed the user's place. `removing` now behaves like
+head of the queue ("Radio · Jaxon 5"), not what followed the user's place. `removing` now behaves like
 `removingAll`: when the place's entry (the anchor, or the current entry) is removed, the place becomes the nearest
 entry before it, so every caller (`playAll`, Play now, Play next, add to end) lands where it was meant to. `playAll`
 logs where the run landed and which place it used (`dewidebug play-all(N): run lands at #i …`), and the advance

@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.domain.sending.Without
 
 /**
  * What the stream server finds out and does, in the words of the one model (`Sending`). It decides nothing. Where no
@@ -43,12 +44,24 @@ internal class SendingFacts(private val tvs: CastTvPort) {
     }
 
     /** Unless it is [relayed], the device gets the address of the source, so nothing of it passes through here. */
-    fun givenAsItIs(mediaId: String, relayed: Boolean = false) = tell(mediaId) {
+    fun givenAsItIs(
+        mediaId: String,
+        relayed: Boolean = false,
+        itsPicture: Part = AS_IT_IS,
+        itsSound: Part = AS_IT_IS,
+        lacks: List<Without> = emptyList(),
+    ) = tell(mediaId) {
         begin(mediaId)
         about(mediaId) {
-            copy(picture = AS_IT_IS, sound = AS_IT_IS, from = if (relayed) from else ComesFrom.INTERNET)
+            copy(
+                picture = itsPicture,
+                sound = itsSound,
+                without = lacks,
+                from = if (relayed) from else ComesFrom.INTERNET,
+            )
         }
         notNeeded(StepKind.MADE_READY, mediaId)
+        if (itsPicture !is Part.Sent) notNeeded(StepKind.FETCHES_PICTURE, mediaId)
         if (!relayed) {
             cannotSee(StepKind.FETCHES_PICTURE, Unseen.FETCHED_ELSEWHERE, mediaId)
             cannotSee(StepKind.FETCHES_SOUND, Unseen.FETCHED_ELSEWHERE, mediaId)
@@ -108,7 +121,13 @@ internal class SendingFacts(private val tvs: CastTvPort) {
 
     companion object {
         private const val SOUND_START = "audio/init.mp4"
-        private val AS_IT_IS = Part.Sent(Shape(), Made.AsItIs)
+        val AS_IT_IS = Part.Sent(Shape(), Made.AsItIs)
+
+        fun noPicture(listening: Boolean): Part =
+            if (listening) Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR)) else Part.NotThere
+
+        fun containerOf(type: String): String =
+            (SharedFiles.endingOf(type) ?: type.substringAfter('/')).uppercase()
 
         fun shapeOf(codecs: String?, height: Int?, container: Container? = null): Shape =
             Shape(VideoCodecFamily.of(codecs)?.name ?: codecs, container?.name, height)

@@ -21,6 +21,9 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 |---|---|---|---|
 | [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
 | [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | open 2026-12-26 (seen in the real-app test; waits for the originals pull request) |
+| [A karaoke song cannot be saved on the phone](a-karaoke-song-cannot-be-saved-on-the-phone.md) | karaoke/downloads | medium | open 2026-12-26 |
+| [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | open 2026-12-26 (right after the first part) |
+| [Karaoke on the Pi's devices](karaoke-on-the-pis-devices.md) | karaoke/pi | medium | open 2026-12-26 (the next change after the first part) |
 | [📱 means "on this phone" and also "a Short"](the-phone-sign-also-means-a-short.md) | ui | low | open 2026-12-26 (a sign to choose; waits for Dewi) |
 | [A list row is squeezed at the largest letters](a-list-row-is-squeezed-at-the-largest-letters.md) | ui | low | open 2026-12-26 (seen in the pictures the tests take; a layout to choose) |
 | [An unknown kind of playback is read as a podcast](an-unknown-kind-of-playback-is-read-as-a-podcast.md) | data | low | open 2026-12-26 (seen while sharing playlists; the queue and backups still do it) |
@@ -290,6 +293,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [feed-pagination](feed-pagination.md) | video | high | shipped — feeds, channel tabs AND search; playlist/related still page one |
 | [queue-drag-reorder](queue-drag-reorder.md) | queue | high | shipped (auto-scroll); pickup + resilience open |
 | [public-domain-film-tv](public-domain-film-tv.md) | search | medium | **shipped** → [features/torrents.md](../features/torrents.md) |
+| [ai-examples-in-the-public-domain](ai-examples-in-the-public-domain.md) | tooling | low | open: the files that ask an AI move to films in the public domain, with dry runs before and after |
+| [speaker-ids-from-a-setting](speaker-ids-from-a-setting.md) | tooling | low | open: the speaker ids come from a setting |
 | [age-restricted-videos](age-restricted-videos.md) | video | high | shipped — age-restricted videos play on-device |
 | [torrent-zero-config](torrent-zero-config.md) | torrent | high | **shipped** — host from a CI secret, sign-in one tap |
 | [testing-depth](testing-depth.md) | tests | medium | refined 2026-10-14 — the scenario half happened under other names; four named gaps remain |
@@ -344,9 +349,13 @@ command).
 | [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [What the next library batch should take along](next-library-batch.md) | ci | low | open 2026-12-25: two CI runners, both Aerarium's, still on Ubuntu 24.04 |
 | [A TV that drops out during the hand-over loses the chosen item without a word](a-tv-that-drops-out-during-the-hand-over-loses-the-item.md) | casting | low | open 2026-12-26 |
-| [An item that waits while a PIN is typed is not on the card, and Cancel does not reach it](an-item-that-waits-for-a-pin-is-not-on-the-card.md) | casting | medium | open 2026-12-26; goes with whichever of the card and Totum TV comes second on main |
+| [An item that waits while a PIN is typed is not on the card, and Cancel does not reach it](an-item-that-waits-for-a-pin-is-not-on-the-card.md) | casting | medium | done 2026-12-26, with Totum TV |
 | [An item chosen for a TV just as that TV answers a tap without one may stay silent](an-item-chosen-just-as-its-tv-answers-an-empty-tap.md) | casting | low | open 2026-12-26 |
 | [The card does not name the app that answers on the device, or its version](the-card-does-not-name-the-app-on-the-device.md) | casting | low | open 2026-12-26 |
+| [When a browser page cannot play an item sent by the Pi, its own reason is not on the card](the-reason-of-a-browser-page-is-not-on-the-card.md) | casting | low | open 2026-12-26 |
+| [A DLNA TV that still loads an item is told as playing it](a-dlna-tv-that-still-loads-is-told-as-playing.md) | casting | medium | open 2026-12-26 |
+| [A film in pieces with no index starts slowly on Kodi for Android](a-film-in-pieces-with-no-index-starts-slowly-on-kodi.md) | casting | low | open 2026-12-26 |
+| [The receiver bench does not see a small slide after a jump](the-bench-does-not-see-a-small-slide-after-a-jump.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
 | [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | done 2026-12-26 (ADR 23 amended) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |
@@ -355,3 +364,6 @@ command).
 - [🔈 A second queue on the Pi's speakers](speaker-queues.md) — superseded 2026-11-07: folded into `TargetDeck` (ADR 152, [the Pi playing everywhere](pi-plays-everywhere.md)); `TargetDeckSpeakerTest` covers it
 - [🏠 Move or copy a phone download to home](move-to-home.md) — done 2026-11-01 (ADRs 110, 111)
 - [✨ Ask about anything, as a chat that knows your taste](ask-everything.md) — done 2026-11-01 (ADR 109; chats kept across restarts the same day)
+- [📺 Totum TV is found, and opens, while something else is on the TV](totum-tv-found-while-something-else-is-open.md) — done 2026-12-26, not tried on a real TV yet (ADR 297)
+- [🖼️ Photos on every nearby device, Totum TV first, and the album picture with a song](totum-tv-photos-and-album-pictures.md) — open, the first pull request after Totum TV (ADR 297)
+- [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open, after photos; sizes and licences measured (ADR 297)

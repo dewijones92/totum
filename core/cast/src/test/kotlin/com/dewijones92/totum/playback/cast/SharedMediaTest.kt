@@ -1,7 +1,10 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.AUDIO_EXTENSIONS
 import com.dewijones92.totum.domain.VIDEO_EXTENSIONS
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,14 +14,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.ServerSocket
 import java.net.URL
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicLong
 
 class SharedMediaTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val host = FakeCastHost("http://phone:$port")
     private val dir = Files.createTempDirectory("shared-media").toFile()
     private val clock = AtomicLong(1_000_000L)
@@ -197,6 +199,43 @@ class SharedMediaTest {
         clock.addAndGet(2)
         ticks.removeLast().second()
         assertEquals(listOf(true, false), host.holds)
+    }
+
+    @Test
+    fun `the phone stays awake for a TV that plays an original, also when no shared file is asked for`() {
+        val bytes = checkNotNull(javaClass.getResourceAsStream("/cast/song.mp3")).use { it.readBytes() }
+        val song = File(dir, "song.mp3").apply { writeBytes(bytes) }
+
+        isHeldUntilLetGo("song") {
+            val original = server.originalFor(CastItem("song", song.path), "TV", TakesFiles { TakesFile.As(it.type) })
+            assertTrue(original is Original.Given)
+        }
+    }
+
+    @Test
+    fun `the phone stays awake for a TV that plays a list it passes on, also when no shared file is asked for`() {
+        val list = "https://manifest.googlevideo.com/api/manifest/hls_playlist/id/made-up/file/index.m3u8"
+
+        isHeldUntilLetGo("video") { assertNotNull(server.urlFor(CastItem("video", list))) }
+    }
+
+    private fun isHeldUntilLetGo(mediaId: String, send: () -> Unit) {
+        val shared = server.shareMedia(media("film.mp4"))!!
+        send()
+        sharedFilesGoQuiet()
+        assertTrue("held", host.holds.last())
+        assertFalse("let go while a TV still fetches", false in host.holds)
+
+        server.release(mediaId)
+        assertEquals(200, fetch(shared).status)
+        assertTrue("held for the shared file", host.holds.last())
+        sharedFilesGoQuiet()
+        assertFalse("nothing is sent any more", host.holds.last())
+    }
+
+    private fun sharedFilesGoQuiet() {
+        clock.addAndGet(CastStreamServer.FILES_QUIET_MS + 1)
+        ticks.removeLast().second()
     }
 
     @Test

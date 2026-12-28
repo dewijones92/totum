@@ -10,6 +10,6 @@ updated: 2026-10-22
 
 # Lock a download so it is not easily deleted
 
-A 🔒 on any download (Miss Rachel): never suggested for clean-up or auto-removed, and deleting it asks to unlock first.
+A 🔒 on any download (Miss Rowena): never suggested for clean-up or auto-removed, and deleting it asks to unlock first.
 
 Done 2026-10-22: [ADR 75](../adr/0075-a-locked-download-is-kept-until-unlocked.md).

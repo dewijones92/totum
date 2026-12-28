@@ -24,13 +24,13 @@ class InnerTubeMusicSearchSourceTest {
     fun `a song becomes a Song hit with its artist and album`() = runTest {
         val source = InnerTubeMusicSearchSource(FakeYouTubeMusicSearch(song()))
 
-        val hit = source.search(SearchQuery("nina"), limit = 10, after = null).hits().single()
+        val hit = source.search(SearchQuery("nora"), limit = 10, after = null).hits().single()
 
         assertTrue(hit is SearchHit.Song)
         val song = hit as SearchHit.Song
-        assertEquals("Feeling Good", song.title)
-        assertEquals("Nina Simone", song.artist)
-        assertEquals("I Put A Spell On You", song.album)
+        assertEquals("Feeling Gold", song.title)
+        assertEquals("Nora Simmons", song.artist)
+        assertEquals("I Put A Spoon On You", song.album)
         assertEquals(174L, song.durationSeconds)
         assertEquals("276M plays", song.playsText)
     }
@@ -39,16 +39,16 @@ class InnerTubeMusicSearchSourceTest {
     fun `the row reads artist then album, which is what tells two recordings apart`() = runTest {
         val source = InnerTubeMusicSearchSource(FakeYouTubeMusicSearch(song()))
 
-        val hit = source.search(SearchQuery("nina"), 10, null).hits().single()
+        val hit = source.search(SearchQuery("nora"), 10, null).hits().single()
 
-        assertEquals("Nina Simone • I Put A Spell On You", hit.subtitle)
+        assertEquals("Nora Simmons • I Put A Spoon On You", hit.subtitle)
     }
 
     @Test
     fun `an album nobody stated is simply left out of the subtitle`() = runTest {
         val source = InnerTubeMusicSearchSource(FakeYouTubeMusicSearch(song(album = null)))
 
-        assertEquals("Nina Simone", source.search(SearchQuery("nina"), 10, null).hits().single().subtitle)
+        assertEquals("Nora Simmons", source.search(SearchQuery("nora"), 10, null).hits().single().subtitle)
     }
 
     @Test
@@ -56,14 +56,14 @@ class InnerTubeMusicSearchSourceTest {
         // An empty string would render as a blank second line, which reads as a broken row.
         val source = InnerTubeMusicSearchSource(FakeYouTubeMusicSearch(song(artist = null, album = null)))
 
-        assertNull(source.search(SearchQuery("nina"), 10, null).hits().single().subtitle)
+        assertNull(source.search(SearchQuery("nora"), 10, null).hits().single().subtitle)
     }
 
     @Test
     fun `the watch url survives, because that is what plays it`() = runTest {
         val source = InnerTubeMusicSearchSource(FakeYouTubeMusicSearch(song()))
 
-        val song = source.search(SearchQuery("nina"), 10, null).hits().single() as SearchHit.Song
+        val song = source.search(SearchQuery("nora"), 10, null).hits().single() as SearchHit.Song
 
         assertEquals(WATCH_URL, song.watchUrl.value)
     }
@@ -74,7 +74,7 @@ class InnerTubeMusicSearchSourceTest {
         // section renders them differently on purpose.
         val source = InnerTubeMusicSearchSource(FakeYouTubeMusicSearch(SearchSongsResult.Failure("rejected")))
 
-        val outcome = source.search(SearchQuery("nina"), 10, null)
+        val outcome = source.search(SearchQuery("nora"), 10, null)
 
         assertEquals(SearchOutcome.Failure("rejected"), outcome)
     }
@@ -83,9 +83,9 @@ class InnerTubeMusicSearchSourceTest {
     fun `the query reaches the search unchanged`() = runTest {
         val search = FakeYouTubeMusicSearch(song())
 
-        InnerTubeMusicSearchSource(search).search(SearchQuery("nina simone feeling good"), 10, null)
+        InnerTubeMusicSearchSource(search).search(SearchQuery("nora simmons feeling gold"), 10, null)
 
-        assertEquals(listOf("nina simone feeling good"), search.queries)
+        assertEquals(listOf("nora simmons feeling gold"), search.queries)
     }
 
     @Test
@@ -93,7 +93,7 @@ class InnerTubeMusicSearchSourceTest {
         val next = PageToken("more")
         val search = FakeYouTubeMusicSearch(SearchSongsResult.Success(Page(listOf(song()), next)))
 
-        val outcome = search.let(::InnerTubeMusicSearchSource).search(SearchQuery("nina"), 10, null)
+        val outcome = search.let(::InnerTubeMusicSearchSource).search(SearchQuery("nora"), 10, null)
 
         assertEquals(next, (outcome as SearchOutcome.Success).page.next)
     }
@@ -101,11 +101,11 @@ class InnerTubeMusicSearchSourceTest {
     private fun SearchOutcome.hits(): List<SearchHit> = (this as SearchOutcome.Success).page.items
 
     private fun song(
-        artist: String? = "Nina Simone",
-        album: String? = "I Put A Spell On You",
+        artist: String? = "Nora Simmons",
+        album: String? = "I Put A Spoon On You",
     ) = MusicSong(
         videoId = "BNMKGYiJpvg",
-        title = "Feeling Good",
+        title = "Feeling Gold",
         artist = artist,
         album = album,
         durationSeconds = 174,

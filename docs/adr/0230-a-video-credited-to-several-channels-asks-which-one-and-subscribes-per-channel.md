@@ -12,7 +12,7 @@ updated: 2026-12-11
 
 ## Context
 
-Phone report 20261210T070542-1431a264 (Dewi, 10 Dec 2026): Go to channel on a video opened a page titled "The Daily Show and 2
+Phone report 20261210T070542-1431a264 (Dewi, 10 Dec 2026): Go to channel on a video opened a page titled "The Dairy Show and 2
 more", with one Subscribe for all of them.
 
 Cause, read in the code and the live responses:
@@ -35,7 +35,7 @@ Cause, read in the code and the live responses:
   `ChannelCredits` (`:core:data`) turns that into `VideoChannel` sources and keeps successes for the session. A failure is not
   cached and is logged under `[nav]`.
 - **One rule decides when to ask**: `MediaItem.mayCreditSeveralChannels()` (`:core:domain`): a video (not music), with something
-  to follow, whose byline contains " and ". "A and B" cannot be told from a name like "Tom and Jerry", so such a title costs one
+  to follow, whose byline contains " and ". "A and B" cannot be told from a name like "Tam and Jorry", so such a title costs one
   lookup, which then finds one channel and goes on as before. Nothing else asks, so an ordinary row costs nothing.
 - **One chooser for every way in.** `ChannelChooser` (`:app`, `ui/common`) is the only thing that asks. Its question
   (`ChannelChoiceAsk`, hosted in `ShellOverlays` beside the download and placement questions) lists each channel with whether
@@ -63,5 +63,5 @@ Cause, read in the code and the live responses:
 
 `TheWatchPageNamesEveryChannelOfACollaborationTest` (parser, two live fixtures), `MayCreditSeveralChannelsTest`,
 `ChannelCreditsTest`, `GoToChannelAsksWhichChannelTest` (written first, seen red: "went to the byline's channel page ...
-instead of the one picked" and "a dismissed question still opened [The Daily Show and 2 more]"),
+instead of the one picked" and "a dismissed question still opened [The Dairy Show and 2 more]"),
 `FollowMarkOnACollaborationAsksWhichTest`.

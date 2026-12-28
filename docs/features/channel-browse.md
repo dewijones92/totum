@@ -80,7 +80,7 @@ title from `lockupMetadataViewModel`. Reuse `:lib:innertube` `playlists/Playlist
 
 All three tabs live (InnerTube WEB browse). Videos carry upload dates; Shorts are
 tagged SHORT; Playlists are tappable (open the existing playlist screen). Verified
-on-device (3Blue1Brown). Minor follow-ups: Shorts + Playlist tile thumbnails come
+on-device (3Green1Grey). Minor follow-ups: Shorts + Playlist tile thumbnails come
 back as placeholders (those lockup shapes hold the image under a different key
 than videos) and a playlist's subtitle is "View full playlist" rather than a
 count — cosmetic.
@@ -114,7 +114,7 @@ same shape as the channel overlay they sit on.
 
 ## A Live tab for past streams (2026-11-20)
 
-A channel's Videos tab does not list its live streams, so a channel that streams (The Tennis Podcast: 30 on its Live tab,
+A channel's Videos tab does not list its live streams, so a channel that streams (The Racquet Podcast: 30 on its Live tab,
 the newest, `atn53OrYlZU`, not on Videos) looked as if it had never gone live. The page now has a **Live** tab, shown
 only while the channel has streams ([ADR 178](../adr/0178-a-channels-past-streams-are-its-live-tab-found-through-its-tab-list.md)):
 

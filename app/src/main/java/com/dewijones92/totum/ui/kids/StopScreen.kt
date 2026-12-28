@@ -39,14 +39,19 @@ internal fun VoyageScreen(
     night: Boolean,
     company: Company,
 ) = CompositionLocalProvider(LocalCompany provides company) {
+    if (travels.dressing) return@CompositionLocalProvider DressingRoom(travels, look)
     when (travels.stop) {
         null -> VoyageMap(travels, visit, look, night)
         Stop.PATCH -> PatchStop(travels, look, travels.voice)
         Stop.BAKERY -> BakeryStop(travels, look, travels.voice)
-        Stop.FLIGHT -> FlightStop(travels, look, travels.voice)
-        Stop.PARTY -> PartyStop(travels, look, travels.voice)
+        Stop.FLIGHT -> MangoIsElsewhere { FlightStop(travels, look, travels.voice) }
+        Stop.PARTY -> MangoIsElsewhere { PartyStop(travels, look, travels.voice) }
     }
 }
+
+@Composable
+private fun MangoIsElsewhere(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalMangoIsElsewhere provides true, content = content)
 
 @Composable
 internal fun StopScreen(

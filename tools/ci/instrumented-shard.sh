@@ -22,6 +22,8 @@ fi
 index=$1
 count=$2
 WHOLE=:lib:ytdlp-chaquopy:connectedDebugAndroidTest
+# Run on a TV by tv.yml, so that the TV app can never hold up a release of the phone app (ADR 297).
+ON_A_TV=:tv:connectedDebugAndroidTest
 
 # The live tests are left out: YouTube refuses CI's address. The list is the one live-test-via-home.sh runs.
 # `[[:space:]]` rather than `\s`, which is a GNU extension and not POSIX ERE.
@@ -46,7 +48,7 @@ look() {
 
 result=0
 timeout -k 5 30 python3 tools/ci/emulator-lost.py before || echo "dewidebug emulator-lost: stopped or could not run"
-connected connectedDebugAndroidTest -x "$WHOLE" \
+connected connectedDebugAndroidTest -x "$WHOLE" -x "$ON_A_TV" \
     -Pandroid.testInstrumentationRunnerArguments.numShards="$count" \
     -Pandroid.testInstrumentationRunnerArguments.shardIndex="$index" || { result=$?; look; }
 last=$((count - 1))
@@ -62,6 +64,6 @@ fi
 python3 tools/ci/instrumented-tests.py ran || exit 1
 if [ "$index" -eq "$last" ]; then
     # Gradle took the test apps off the device again when it finished.
-    ./gradlew --no-daemon installDebug installDebugAndroidTest || exit 1
+    ./gradlew --no-daemon installDebug installDebugAndroidTest -x :tv:installDebug -x :tv:installDebugAndroidTest || exit 1
     python3 tools/ci/instrumented-tests.py list --not-class "$L" || exit 1
 fi

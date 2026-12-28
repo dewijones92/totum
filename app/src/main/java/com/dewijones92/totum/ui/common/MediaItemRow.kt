@@ -55,7 +55,8 @@ import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayState
-import com.dewijones92.totum.domain.isOnThisPhone
+import com.dewijones92.totum.domain.canBeDownloaded
+import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.domain.offersDownloadChoice
 import com.dewijones92.totum.domain.offersListenAndWatch
 import com.dewijones92.totum.domain.opensExternally
@@ -106,9 +107,9 @@ fun MediaItemRow(
      * (Related, Notifications, Search). Full media, as a screen's own Download tap fetches; the
      * action sheet's "Download video" covers upgrading an audio-only copy.
      */
-    onDownload: (() -> Unit)? = LocalItemActions.current.takeUnless { item.isOnThisPhone }
+    onDownload: (() -> Unit)? = LocalItemActions.current.takeIf { item.canBeDownloaded }
         .bind { chooseDownload(item, pillar, askAnyway = false) },
-    onDeleteDownload: (() -> Unit)? = LocalItemActions.current.takeUnless { item.isOnThisPhone }
+    onDeleteDownload: (() -> Unit)? = LocalItemActions.current.takeIf { item.canBeDownloaded }
         .bind { deleteDownload(item.id) },
     /** Defaults to the app-wide offline state, so no screen has to plumb it. */
     downloadState: DownloadState = downloadStateOf(item.id),
@@ -132,13 +133,14 @@ fun MediaItemRow(
      * way left to ask for the picture too.
      */
     onDownloadVideo: (() -> Unit)? = LocalItemActions.current
-        .takeIf { item.offersDownloadChoice(pillar) && !item.isOnThisPhone }
+        .takeIf { item.offersDownloadChoice(pillar) && item.canBeDownloaded }
         .bind { chooseDownload(item, pillar, askAnyway = false, videoOnly = true) },
     /** Switches between listening and watching (and sets the mode); anything with a picture. */
     onSwitchMode: (() -> Unit)? =
-        LocalItemActions.current.takeIf { item.offersListenAndWatch(pillar) }.bind { switchMode(item) },
+        LocalItemActions.current.takeIf { item.offersListenAndWatch(pillar) && !item.isKaraoke }
+            .bind { switchMode(item) },
     /** True when the mode is audio, so the action reads "Watch with video" instead. */
-    audioMode: Boolean = LocalItemActions.current?.audioMode == true,
+    audioMode: Boolean? = null,
     /** Defaults to the app-wide play state, so no screen has to plumb it. */
     playState: PlayState = playStateOf(item.id),
     /** Marks the item played or unplayed by hand — AntennaPod's most-used action. */
@@ -163,13 +165,7 @@ fun MediaItemRow(
     cardInset: Dp = ROW_CARD_MARGIN_H,
     followMark: FollowMarkSpec? = LocalRowFollowing.current?.markFor(item, pillar),
     onStartRadio: (() -> Unit)? =
-        LocalStartRadio.current?.takeIf { item.contentKind == MediaContentKind.MUSIC }?.let { start ->
-            {
-                start(
-                    item
-                )
-            }
-        },
+        LocalStartRadio.current?.takeIf { item.canStartRadio }?.let { start -> { start(item) } },
     onStartDiscover: (() -> Unit)? =
         LocalStartDiscover.current?.takeIf { item.discoverSeed() != null }?.let { start -> { start(item) } },
     /** Queue-only: starts "put in order" with this row numbered 1. */
@@ -244,7 +240,7 @@ fun MediaItemRow(
             onDownload = sheetDownload,
             onDeleteDownload = sheetDeleteDownload,
             onSwitchMode = switchMode,
-            audioMode = audioMode,
+            audioMode = audioMode ?: (LocalItemActions.current?.audioModeFor(item.id) == true),
             onGoToSource = onGoToSource,
             sourcePillar = pillar,
             onMoveToTop = onMoveToTop,

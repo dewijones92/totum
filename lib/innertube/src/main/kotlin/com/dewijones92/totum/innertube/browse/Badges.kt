@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * guessed differently wrong. Verified against live responses on 2026-07-30:
  *
  * - **Channel lockups**: `badges[].badgeViewModel` with the text in `badgeText` and a style
- *   in `badgeStyle`. This is where "Members only" actually lives (The Rest Is Politics'
+ *   in `badgeStyle`. This is where "Members only" actually lives (The Rest Is Potatoes'
  *   Videos tab carries seven, signed out).
  * - **TV tiles**: `lineItemRenderer.badge.metadataBadgeRenderer` with the text in `label` —
  *   the subscriptions feed carries "4K" there. A different key AND a different field.

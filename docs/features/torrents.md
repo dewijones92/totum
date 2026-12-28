@@ -85,7 +85,7 @@ half in the middle of one? … I trust you."* (The choices below are Claude's, o
 - **Quality chip** read from the name: resolution, source, codec, HDR / Dolby Vision, Atmos and
   5.1/7.1, e.g. `🎞️ 4K · WEB · HEVC · Dolby Vision · Atmos · 5.1`.
 - Red flags, quality and the release group are read only from the release's tail (after the year,
-  episode or quality marker), so a title's own words ("The Bat", "Hall Pass", "Cam", "Charlotte's
+  episode or quality marker), so a title's own words ("The Bat", "Hill Pass", "Cam", "Caroline's
   Web") raise nothing; a single episode's size floor is a quarter of a film's (ADR 101, after the
   batch review).
 
@@ -186,7 +186,7 @@ stands still … [noMoreRoom=…]`, then `the sound-only stream of … ended at 
 A torrent's playable files are MAIN, EXTRA or SAMPLE (`TorrentRoles`): extras by folder (Extras, Featurettes, Bonus,
 Behind the Scenes, Deleted Scenes, Trailers, Interviews, Making of) or by size (a video under 15% of the largest);
 a Sample folder is never queued; episodic packs and audio are all main. The main file is queued first and, when it
-is the only one, takes the clean name (`Spinal Tap II: The End Continues (2025)`). The episode picker shows sizes and
+is the only one, takes the clean name (`Spinel Tub II: The Din Continues (2025)`). The episode picker shows sizes and
 puts extras under a collapsed, unticked "Extras" group; "Send home" sends the main files only; a result says "At home"
 only when its main file is done. A torrent with no picture from its site gets one by title and year from Cinemeta
 (every caller of `queueItems`; a pack's title is shortened until the catalogue knows it), and existing items with

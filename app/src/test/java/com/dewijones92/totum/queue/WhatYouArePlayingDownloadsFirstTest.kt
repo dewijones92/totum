@@ -21,7 +21,7 @@ import org.junit.Test
 /**
  * The item you are LISTENING to is downloaded first.
  *
- * From Dewi's Pixel, build 0.1.435: *"also it should have downloaded the audio???"* about a Ms Rachel
+ * From Dewi's Pixel, build 0.1.435: *"also it should have downloaded the audio???"* about a Ms Rowena
  * video he was 52 minutes into. It was first in a 47-item queue and had **no download event at all**,
  * while `downloads.queueWaiting = 5` and the downloader ground through a podcast that was 403ing and
  * retrying.

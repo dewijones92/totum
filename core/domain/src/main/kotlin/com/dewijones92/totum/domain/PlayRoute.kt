@@ -30,6 +30,9 @@ public enum class Refusal {
      * anything on the disk can stand in.
      */
     StreamWillNotPlay,
+
+    /** A karaoke song whose page did not answer, or does not have it any more. */
+    SongNotFound,
 }
 
 /**
@@ -87,6 +90,13 @@ public sealed interface PlayRoute {
         public val picture: Picture = if (viaAudioOnlyUrl) Picture.NO else playable.picture,
     ) : PlayRoute
 
+    /** A karaoke song: its address is looked up, and what is found is then streamed. */
+    public data class KaraokeStream(
+        public val playable: PlayableItem,
+        public val song: KaraokeSongId,
+        public val soundOnly: Boolean,
+    ) : PlayRoute
+
     public data class External(public val playable: PlayableItem, public val url: HttpUrl) : PlayRoute
 
     public data class Refused(public val reason: Refusal) : PlayRoute
@@ -97,7 +107,7 @@ public enum class PlayedFrom { PHONE, PI, STREAM }
 public fun PlayRoute.playedFrom(): PlayedFrom? = when (this) {
     is PlayRoute.File -> PlayedFrom.PHONE
     is PlayRoute.AudioStream -> if (fromHome) PlayedFrom.PI else PlayedFrom.STREAM
-    is PlayRoute.VideoStream -> PlayedFrom.STREAM
+    is PlayRoute.VideoStream, is PlayRoute.KaraokeStream -> PlayedFrom.STREAM
     is PlayRoute.External, is PlayRoute.Refused -> null
 }
 
@@ -129,21 +139,27 @@ private fun PlayableItem.routeHere(
     val copy = handle.ownCopy() ?: onDisk
     val usable = copy?.takeIf { it.isWorthPlaying(handle.pillar, offline, audioPreferred, streamRefused) }
     val audioUrl = (handle as? PlayHandle.Podcast)?.audioUrl?.takeIf { audioPreferred }
-    val hasStream = handle is PlayHandle.Video || item.mediaUrl != null || audioUrl != null
     return when {
         usable != null -> fileRoute(usable, audioPreferred)
         atHome != null && !offline && !streamRefused -> streamedFromHome(atHome)
         // Checked before the network, because "there is nothing to play" is true either way and
         // is the more useful thing to be told.
-        !hasStream -> PlayRoute.Refused(Refusal.NothingToPlay)
+        !hasStream(audioUrl) -> PlayRoute.Refused(Refusal.NothingToPlay)
         offline -> PlayRoute.Refused(Refusal.NotOnThisDevice)
         // Asking again for a stream that has just been given up on would loop. Reaching here
         // means there was no copy worth playing either, so there is genuinely nothing left.
         streamRefused -> PlayRoute.Refused(Refusal.StreamWillNotPlay)
         handle is PlayHandle.Video -> PlayRoute.VideoStream(this, handle.watchUrl)
+        handle is PlayHandle.Karaoke -> PlayRoute.KaraokeStream(this, handle.song, soundOnly = audioPreferred)
         audioUrl != null -> PlayRoute.AudioStream(copy(item = item.copy(mediaUrl = audioUrl)), viaAudioOnlyUrl = true)
         else -> PlayRoute.AudioStream(this, viaAudioOnlyUrl = false)
     }
+}
+
+private fun PlayableItem.hasStream(audioUrl: HttpUrl?): Boolean = when (handle) {
+    is PlayHandle.Video, is PlayHandle.Karaoke -> true
+    is PlayHandle.LocalVideo, is PlayHandle.Podcast, is PlayHandle.External ->
+        item.mediaUrl != null || audioUrl != null
 }
 
 private fun PlayableItem.streamedFromHome(home: HomeCopy) = PlayRoute.AudioStream(
@@ -198,7 +214,7 @@ private fun PlayHandle.ownCopy(): LocalCopy? = when (this) {
     is PlayHandle.LocalVideo -> LocalCopy(localPath, audioOnly = false)
     // A podcast file is the whole thing; there is no fuller version to prefer over it.
     is PlayHandle.Podcast -> localPath?.let { LocalCopy(it, audioOnly = false) }
-    is PlayHandle.Video, is PlayHandle.External -> null
+    is PlayHandle.Video, is PlayHandle.External, is PlayHandle.Karaoke -> null
 }
 
 /**

@@ -18,7 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * That is how `SeekDeepIntoALongVideoTest` came to fail with "the fixture should be long enough
  * … but it reported 1330245ms". 1,330,245ms is 22:10, which is not the 96:45 of NASA's "Cosmic
- * Dawn"; it is the length of a video called "School Stories That Sound Fake But Actually
+ * Dawn"; it is the length of a video called "School Dinners That Sound Fake But Actually
  * Happened", which the app had started on its own when the previous test's item reached its end
  * and autoplay looked for something related. The assertion was true, the diagnosis it invited
  * was "the fixture changed", and the fixture had not changed.

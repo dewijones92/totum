@@ -9,8 +9,8 @@ package com.dewijones92.totum.diagnostics
  * `Sent by hand from Settings`, which is the one thing the `kind` field already implies.
  *
  * It matters more than it looks. A report is 400 events, and the reader's whole problem is knowing
- * **which moment to look at**. On 0.1.383 the diagnosis needed the sentence "warfronts video not
- * playing, skipping to another Rest Is Politics video" to know that `21:03:48` was the interesting
+ * **which moment to look at**. On 0.1.383 the diagnosis needed the sentence "[wharffronts] video not
+ * playing, skipping to another [Rest Is Potatoes] video" to know that `21:03:48` was the interesting
  * timestamp out of four hundred; without it the trail reads as a video that failed and was skipped,
  * which is what the app is *supposed* to do. Six words of context turned an ambiguous trail into a
  * three-defect diagnosis.

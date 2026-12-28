@@ -59,7 +59,7 @@ to 20 items and rendered. That is the case that used to return nothing.
 
 The status above said "shipped", and the chips and picker were, but the merged feed was not what it claimed: channel
 pages give only an age, so every item was undated and "newest first" was each channel's block in turn. Found by
-checking Dewi's Backpacker Ben / Carry On Cat / Bald and Bankrupt group against their RSS feeds; fixed by
+checking Dewi's Backpacker Bix / Carry On Cod / Bare and Buoyant group against their RSS feeds; fixed by
 [ADR 94](../adr/0094-a-groups-dates-come-from-the-feed-then-each-videos-own-day.md). The rest of the follow-up (new
 marker, notifications, a Library tile, CRUD from the group page) is
 [group-feeds-done-properly](group-feeds-done-properly.md).

@@ -19,8 +19,8 @@ import java.time.Instant
 
 class NewUploadsTest {
 
-    private val channelUrl = "https://www.youtube.com/channel/UCpeepshowpeepshowpeepsh"
-    private val peep = MediaSource.VideoChannel(SourceId(channelUrl), "Peep Show", HttpUrl.of(channelUrl))
+    private val channelUrl = "https://www.youtube.com/channel/UCpondshowpondshowpondsh"
+    private val peep = MediaSource.VideoChannel(SourceId(channelUrl), "Pond Show", HttpUrl.of(channelUrl))
     private val other = MediaSource.VideoChannel(
         SourceId("https://www.youtube.com/channel/UCotherotherotherotherot"),
         "Other",
@@ -28,7 +28,7 @@ class NewUploadsTest {
     )
     private val shuffle = Pin.ShuffleAllOf(
         target = "peep",
-        title = "Peep Show",
+        title = "Pond Show",
         artUrl = null,
         sources = listOf(PinnedSource.of(peep)),
         includeShorts = false,
@@ -154,7 +154,7 @@ class NewUploadsTest {
 
         val report = uploads.check("manual", onlyGroup = "shuffle:peep")
 
-        assertEquals(listOf("Peep Show"), report.failed)
+        assertEquals(listOf("Pond Show"), report.failed)
         assertTrue(saved.inboxSeen.isEmpty())
     }
 
@@ -286,7 +286,7 @@ class NewUploadsTest {
 
         val report = uploads.check("the feed failed")
 
-        assertEquals(listOf("Peep Show"), report.failed)
+        assertEquals(listOf("Pond Show"), report.failed)
         assertEquals(emptyList<String>(), inboxGot)
         latest[peep.id] = videos(10, 11, 12, 13)
         uploads.check("the feed is back")

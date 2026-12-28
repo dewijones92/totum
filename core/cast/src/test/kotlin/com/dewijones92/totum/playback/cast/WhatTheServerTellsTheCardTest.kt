@@ -1,8 +1,10 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.Extra
 import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
@@ -12,22 +14,27 @@ import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.domain.sending.Without
+import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.net.ServerSocket
 import java.nio.file.Files
 
 class WhatTheServerTellsTheCardTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val host = FakeCastHost("http://pi:$port")
     private val tv = FakeCastTv(CastScreen("Plain TV", setOf(VideoCodecFamily.AVC), 1080, known = true))
     private val dir = Files.createTempDirectory("cast-card").toFile()
     private var skips = false
     private var boosted = false
+    private val laterOn = mutableListOf<() -> Unit>()
     private val server = CastStreamServer(
         engines = { FakeAudioEngine() },
         skipSilence = { skips },
@@ -45,6 +52,7 @@ class WhatTheServerTellsTheCardTest {
                 height = rung.height,
             )
         },
+        later = { _, work -> synchronized(laterOn) { laterOn += work } },
         boosts = { boosted },
     )
 
@@ -212,6 +220,105 @@ class WhatTheServerTellsTheCardTest {
         assertTrue(state(StepKind.MADE_READY) is StepState.Done)
         server.release("yt")
         assertEquals("a later end is an end", null, told.itemId)
+    }
+
+    private fun originalOf(item: CastItem): Original.Given =
+        server.originalFor(item, "TV", TakesFiles { TakesFile.As(it.type) }) as Original.Given
+
+    private fun soundFile(): CastItem = film("song.mp3").copy(mediaId = "song", listening = true)
+
+    private fun withoutTheOriginal(vararg extras: Extra) =
+        extras.map { Without(it, Why(Reason.THE_ORIGINAL_IS_SENT)) }
+
+    @Test
+    fun `an original is told as what it is, and is ticked and counted once the TV fetches it`() {
+        val item = film("hvc1-whole-320x180.mp4")
+        val given = originalOf(item)
+
+        assertEquals(Part.Sent(Shape("HEVC", "MP4"), Made.AsItIs), told.picture)
+        assertEquals(Made.AsItIs, (told.sound as Part.Sent).made)
+        assertEquals(ComesFrom.PI, told.from)
+        assertEquals(StepState.NotNeeded, state(StepKind.MADE_READY))
+        assertEquals(StepState.Waiting, state(StepKind.FETCHES_PICTURE))
+
+        get(given.url)
+        assertTrue(state(StepKind.ASKED_TO_PLAY) is StepState.Done)
+        assertTrue(state(StepKind.FETCHES_PICTURE) is StepState.Done)
+        assertTrue(state(StepKind.FETCHES_SOUND) is StepState.Done)
+
+        synchronized(laterOn) { laterOn.toList() }.forEach { it() }
+        assertEquals(File(item.uri).length(), told.fetched?.bytes)
+    }
+
+    @Test
+    fun `a sound file sent as it is has no picture to wait for`() {
+        val given = originalOf(soundFile())
+        get(given.url)
+
+        assertEquals(Part.Sent(Shape(container = "MP3"), Made.AsItIs), told.sound)
+        assertEquals(StepState.NotNeeded, state(StepKind.FETCHES_PICTURE))
+        assertTrue(state(StepKind.FETCHES_SOUND) is StepState.Done)
+    }
+
+    @Test
+    fun `what does not reach the TV with an original is said, and only what is switched on`() {
+        originalOf(soundFile())
+        assertEquals(emptyList<Without>(), told.without)
+
+        boosted = true
+        skips = true
+        val given = originalOf(soundFile())
+        assertEquals(withoutTheOriginal(Extra.BOOST, Extra.SILENCE_SKIPPING), told.without)
+
+        boosted = false
+        get(given.url)
+        assertEquals("switched off while it plays", withoutTheOriginal(Extra.SILENCE_SKIPPING), told.without)
+
+        originalOf(soundFile().copy(skipsSilence = false))
+        assertEquals("this item keeps its silences", emptyList<Without>(), told.without)
+
+        server.release("song")
+        boosted = true
+        originalOf(film("avc-bframes-moov-end.mp4"))
+        assertEquals("the silences of a film are never cut", withoutTheOriginal(Extra.BOOST), told.without)
+    }
+
+    @Test
+    fun `after a refused original the boost reaches the TV again, and what was tried is told`() {
+        boosted = true
+        val item = soundFile()
+        val given = originalOf(item)
+        val load = server.loadOf(given, "Song", startAtMs = 0) { atMs ->
+            server.urlFor(item, CastFormat.HLS)?.let { CastLoad(it, "application/x-mpegURL", "Song", atMs, false) }
+        }
+
+        assertEquals("with the original", withoutTheOriginal(Extra.BOOST), told.without)
+        assertTrue("nothing was tried before", told.tried.isEmpty())
+
+        val instead = checkNotNull(load.ifRefused?.invoke(0)).what
+        get(instead.url)
+
+        assertEquals(emptyList<Without>(), told.without)
+        assertEquals(Reason.BOOST_IS_ON, why())
+        val before = told.tried.single()
+        assertEquals(Reason.REFUSED, before.why.reason)
+        assertEquals(Part.Sent(Shape(container = "MP3"), Made.AsItIs), before.sound)
+        assertTrue(state(StepKind.MADE_READY) is StepState.Done)
+
+        server.urlFor(item, CastFormat.HLS)
+        assertEquals("sent anew, it is a new try", 0, told.tried.size)
+    }
+
+    @Test
+    fun `what a refused original still had under way is not counted for the way after it`() {
+        val item = film("avc-bframes-moov-end.mp4")
+        val given = originalOf(item)
+        get(given.url)
+
+        checkNotNull(server.loadOf(given, "Film", startAtMs = 0) { null }).ifRefused?.invoke(0)
+        synchronized(laterOn) { laterOn.toList() }.forEach { it() }
+
+        assertNull(told.fetched)
     }
 
     @Test

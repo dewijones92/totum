@@ -3,7 +3,12 @@ package com.dewijones92.totum.kids
 internal object ListenRules : GameRules {
     override fun possible(bag: Bag): Boolean = bag.looks >= FEWEST_PICTURES
 
-    override fun deal(bag: Bag, before: Int): Round = ListenRound(bag.language, bag.pictures().take(LISTEN_PICTURES))
+    override fun deal(bag: Bag, step: Step): Round {
+        val (new, known) = bag.pictures().partition { bag.isNew(it.word) }
+        val some = new.take(maxOf(Ladder.newWords(step), LISTEN_PICTURES - known.size))
+        val pictures = some + known.take(LISTEN_PICTURES - some.size)
+        return ListenRound(bag.language, pictures.take(LISTEN_PICTURES).shuffled(bag.random))
+    }
 
     private const val LISTEN_PICTURES = 6
 }
@@ -23,7 +28,7 @@ public data class ListenRound(
 
     override fun tap(spot: Int): Turn {
         val picture = pictures.getOrNull(spot) ?: return Turn(this, emptyList())
-        val next = if (spot in heard) this else copy(heard = heard + spot)
-        return Turn(next, listOf(picture.word.clip(language)))
+        val said = listOf(picture.word.clip(language))
+        return if (spot in heard) Turn(this, said) else Turn(copy(heard = heard + spot), said, Pick.RIGHT)
     }
 }

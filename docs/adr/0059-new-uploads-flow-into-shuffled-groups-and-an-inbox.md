@@ -12,7 +12,7 @@ updated: 2026-12-25
 
 ## Context
 
-Dewi, 2026-10-15: he shuffles the whole Peep Show channel into the queue for mealtimes, and the channel keeps
+Dewi, 2026-10-15: he shuffles the whole Pond Show channel into the queue for mealtimes, and the channel keeps
 uploading; *"is there a slick, elegant way … to pull in the new items from the channel to go in that group?"*. The
 product review had also proposed a queue inbox (new items from chosen sources into the queue). Asked, he chose: one
 mechanism for both; automatic and a manual pull; a new upload goes **next** in its group; every shuffle-all group,
@@ -66,7 +66,7 @@ at the end of the queue; the inbox switched on per source (page and Settings) or
 
 ## Amended 2026-11-20: uploads never play next from behind the cursor
 
-Reports of 15, 16 and 18 November: with Peep Show's 1,290-item shuffle group wholly behind the play cursor, every new
+Reports of 15, 16 and 18 November: with Pond Show's 1,290-item shuffle group wholly behind the play cursor, every new
 upload was put straight after whatever was playing (the `?: (place + 1)` fallback in `QueuePlace.nextSpotIn`), so
 new uploads of a group that had been played through jumped ahead of the rest of the queue. Dewi chose, from two
 options, that **new uploads join the end of the group's own section and never play next** when the whole group is

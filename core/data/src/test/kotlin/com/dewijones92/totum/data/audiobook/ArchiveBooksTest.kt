@@ -62,15 +62,15 @@ class ArchiveBooksTest {
     @Test
     fun `when the title and author search finds little, a looser search adds more`() = runTest {
         val asked = mutableListOf<String>()
-        val strict = """{"response": {"docs": [{"identifier": "one", "title": "Dune talk", "downloads": 5}]}}"""
-        val loose = """{"response": {"docs": [{"identifier": "one", "title": "Dune talk"},
+        val strict = """{"response": {"docs": [{"identifier": "one", "title": "Dorn talk", "downloads": 5}]}}"""
+        val loose = """{"response": {"docs": [{"identifier": "one", "title": "Dorn talk"},
             {"identifier": "two", "title": "Desert planet tales", "downloads": 9}]}}"""
         val source = ArchiveBookSearchSource { url ->
             asked += URLDecoder.decode(url.value, Charsets.UTF_8)
             FetchResult.Success(if (asked.size == 1) strict else loose)
         }
 
-        val hits = (source.search(SearchQuery("dune"), limit = 40, after = null) as SearchOutcome.Success).page.items
+        val hits = (source.search(SearchQuery("dorn"), limit = 40, after = null) as SearchOutcome.Success).page.items
 
         assertEquals(listOf("one", "two"), hits.filterIsInstance<SearchHit.Book>().map { it.identifier })
         assertEquals(2, asked.size)
@@ -95,7 +95,7 @@ class ArchiveBooksTest {
     fun `a network failure is a value`() = runTest {
         val source = ArchiveBookSearchSource { FetchResult.Failure("HTTP 503") }
 
-        assertEquals(SearchOutcome.Failure("HTTP 503"), source.search(SearchQuery("dune"), 10, null))
+        assertEquals(SearchOutcome.Failure("HTTP 503"), source.search(SearchQuery("dorn"), 10, null))
     }
 
     @Test

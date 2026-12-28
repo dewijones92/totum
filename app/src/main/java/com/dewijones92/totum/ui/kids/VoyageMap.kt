@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Face
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Topping
 import com.dewijones92.totum.kids.Voyage
@@ -95,6 +97,7 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
         if (stop != null && !travels.voyage.open(stop)) return wobbles.touch()
         if (going) return enter(stop)
         going = true
+        travels.sounds(Noise.TOOT)
         scope.launch {
             rolls.animateTo(map.parked(stop), tween(ROLLS_MS))
             if (stop == Stop.PARTY) flies.animateTo(1f, tween(FLIES_MS))
@@ -105,13 +108,21 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
     map.places().forEach { stop ->
         key(stop) { OnTheMap(stop, map, travels, look.clock, wobbles) { go(stop) } }
     }
-    Engine(map) { rolls.value }
+    Engine(map, look.clock) { rolls.value }
     if (going) Flying(map) { flies.value }
+    TheBoxOnTheMap(travels, look)
     if (visit.languages.size > 1) FlagsOnTheMap(visit, look, upright)
     val next = travels.voyage.train
     val at = map.middle(next).let { Dot(it.x / board.wide, it.y / board.high) }
     if (!going) Helping(next, board, Dot(at.x, at.y + 0.2f), Dot(at.x, at.y + 0.04f), help = null)
 }
+
+@Composable
+private fun TheBoxOnTheMap(travels: Travels, look: Look) =
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val (away, side) = if (look.room.low) 8.dp to 64.dp else EDGE to CORNER
+        ToTheBox(travels, Modifier.align(Alignment.TopEnd).padding(away).size(side))
+    }
 
 @Composable
 private fun FlagsOnTheMap(visit: Visit, look: Look, upright: Boolean) =
@@ -152,16 +163,22 @@ private fun Ground(map: MapPlan.MapOn, night: Boolean) {
 }
 
 @Composable
-private fun Engine(map: MapPlan.MapOn, along: () -> Float) {
+private fun Engine(map: MapPlan.MapOn, clock: FloatState, along: () -> Float) {
     val engine = rememberPicture("🚂")
-    val mango = rememberPicture("mango waves")
+    val crew = rememberCrew()
+    val rewards = LocalRewards.current
+    val mascot = LocalMango.current
     Spacer(
         Modifier.fillMaxSize().graphicsLayer().drawBehind {
             val foot = map.engine(along()) + Offset(0f, 14f * map.unit)
-            scale(if (map.goesRight(along())) -1f else 1f, 1f, foot) {
-                mango?.let { picture(it, foot + Offset(58f, -16f) * map.unit, 80f * map.unit) }
-                engine?.let { picture(it, foot, 104f * map.unit) }
-            }
+            val right = map.goesRight(along())
+            clock.floatValue
+            val behind = foot + Offset(if (right) -62f else 62f, -14f) * map.unit
+            standing(behind, 150f * map.unit, facesLeft = !right) { mascot?.draw(this, tiny = true) }
+            val side = 104f * map.unit
+            scale(if (right) -1f else 1f, 1f, foot) { engine?.let { picture(it, foot, side) } }
+            val cab = foot + Offset(if (right) -side * 0.247f else side * 0.247f, -side * 0.64f)
+            drawDriverFace(crew, cab, side * 0.23f, golden = rewards.isNotEmpty())
         },
     )
 }
@@ -169,11 +186,16 @@ private fun Engine(map: MapPlan.MapOn, along: () -> Float) {
 @Composable
 private fun Flying(map: MapPlan.MapOn, along: () -> Float) {
     val plane = rememberPicture("plane")
+    val crew = rememberCrew()
+    val rewards = LocalRewards.current
     Spacer(
         Modifier.fillMaxSize().graphicsLayer().drawBehind {
             if (along() == 0f) return@drawBehind
             val foot = map.plane(along()) + Offset(0f, 60f * map.unit)
-            plane?.let { picture(it, foot, 130f * map.unit) }
+            val side = 130f * map.unit
+            plane?.let { picture(it, foot, side) }
+            val cabin = foot + Offset(side * 0.12f, -side * 0.52f)
+            drawDriverFace(crew, cabin, side * 0.14f, golden = rewards.isNotEmpty())
         },
     )
 }
@@ -262,7 +284,12 @@ private fun BoxScope.Inside(stop: Stop?, side: Dp, voyage: Voyage) {
             Drawn("pumpkin", side * 0.36f, Modifier.align(BiasAlignment(0.6f, 0.55f)))
         }
         Stop.BAKERY -> CakeOnAPlate(cake, Modifier.size(side * 0.72f).align(BiasAlignment(0f, 0.2f)))
-        Stop.FLIGHT -> Drawn("plane", side * 0.84f, Modifier.align(Alignment.Center))
+        Stop.FLIGHT -> {
+            Drawn("plane", side * 0.84f, Modifier.align(Alignment.Center))
+            if (LocalDriver.current.driver.face != Face.NOBODY) {
+                FaceInARing(side * 0.28f, Modifier.align(BiasAlignment(0.32f, -0.1f)))
+            }
+        }
         Stop.PARTY -> {
             Drawn("🎈", side * 0.32f, Modifier.align(BiasAlignment(-0.7f, -0.45f)))
             Drawn("temple", side * 0.6f, Modifier.align(BiasAlignment(0f, 0.3f)))
@@ -271,7 +298,7 @@ private fun BoxScope.Inside(stop: Stop?, side: Dp, voyage: Voyage) {
     }
 }
 
-private val Stop?.title: Int
+internal val Stop?.title: Int
     get() = when (this) {
         null -> R.string.kids_map_games
         Stop.PATCH -> R.string.kids_map_patch

@@ -7,10 +7,14 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.settings.listeningIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 enum class SoundWhy {
     PICTURE_GIVEN_UP,
@@ -22,10 +26,11 @@ enum class SoundWhy {
     MOBILE_DATA,
     NO_SCREEN_THERE,
     LISTEN_PRESSED_THERE,
+    LISTEN_PRESSED_FOR_THIS_SONG,
     ONLY_THE_SOUND_IS_SAVED,
 }
 
-enum class PictureWhy { WATCHING, SCREEN_THERE, ASKED_FOR }
+enum class PictureWhy { WATCHING, SCREEN_THERE, ASKED_FOR, THE_WORDS_ARE_IN_IT }
 
 sealed interface SoundOrPicture {
     data class Sound(val why: SoundWhy) : SoundOrPicture
@@ -45,8 +50,8 @@ class PictureRule(
 ) {
     private val choices = PictureChoices()
 
-    @Volatile
-    private var listenOn: String? = null
+    private val _listenOn = MutableStateFlow<String?>(null)
+    val listenOnDevice: StateFlow<String?> = _listenOn.asStateFlow()
 
     fun of(item: MediaItem, overTheNetwork: Boolean = true): SoundOrPicture {
         val there = playsOn()
@@ -64,6 +69,7 @@ class PictureRule(
     }
 
     private fun onThePhone(item: MediaItem): SoundOrPicture = when {
+        item.isKaraoke -> karaokeOnThePhone(item.id)
         item.contentKind == MediaContentKind.MUSIC && !choices.wasAskedFor(item.id) ->
             SoundOrPicture.Sound(SoundWhy.MUSIC_ON_THE_PHONE)
         !listeningIn(mode(), metered()) -> SoundOrPicture.Picture(PictureWhy.WATCHING)
@@ -71,20 +77,33 @@ class PictureRule(
         else -> SoundOrPicture.Sound(SoundWhy.MOBILE_DATA)
     }
 
+    /** The phone's own mode does not decide here: without its picture a karaoke song has no words. */
+    private fun karaokeOnThePhone(id: MediaItemId): SoundOrPicture = when {
+        choices.isListenedTo(id) -> SoundOrPicture.Sound(SoundWhy.LISTEN_PRESSED_FOR_THIS_SONG)
+        choices.wasAskedFor(id) -> SoundOrPicture.Picture(PictureWhy.ASKED_FOR)
+        metered() && mode() != PlaybackMode.VIDEO -> SoundOrPicture.Sound(SoundWhy.MOBILE_DATA)
+        else -> SoundOrPicture.Picture(PictureWhy.THE_WORDS_ARE_IN_IT)
+    }
+
     private fun onAScreen(there: PlaysOn, id: MediaItemId?, overTheNetwork: Boolean): SoundOrPicture = when {
-        listenOn == there.device -> SoundOrPicture.Sound(SoundWhy.LISTEN_PRESSED_THERE)
+        _listenOn.value == there.device -> SoundOrPicture.Sound(SoundWhy.LISTEN_PRESSED_THERE)
         id != null && choices.wasAskedFor(id) -> SoundOrPicture.Picture(PictureWhy.ASKED_FOR)
         overTheNetwork && metered() && mode() != PlaybackMode.VIDEO -> SoundOrPicture.Sound(SoundWhy.MOBILE_DATA)
         else -> SoundOrPicture.Picture(PictureWhy.SCREEN_THERE)
     }
 
-    fun choose(listen: Boolean, preferences: AppPreferences) {
+    fun choose(listen: Boolean, preferences: AppPreferences, playing: MediaItem? = null) {
         val there = playsOn()?.takeIf { it.showsPictures }
+        if (there == null && playing?.isKaraoke == true) {
+            choices.listenTo(playing.id, listen)
+            Diag.log(TAG, "dewidebug listen=$listen counts for ${playing.id.value} only; the mode stays ${mode()}")
+            return
+        }
         if (there == null) {
             preferences.setPlaybackMode(if (listen) PlaybackMode.AUDIO else PlaybackMode.VIDEO)
             return
         }
-        listenOn = there.device.takeIf { listen }
+        _listenOn.value = there.device.takeIf { listen }
         Diag.log(
             TAG,
             "dewidebug ${if (listen) "Listen" else "Watch"} counts on ${there.device} until it is let go; " +
@@ -95,10 +114,10 @@ class PictureRule(
     fun deviceWithoutAScreen(): PlaysOn? = playsOn()?.takeIf { !it.showsPictures }
 
     fun nowOn(there: PlaysOn?) {
-        val was = listenOn ?: return
+        val was = _listenOn.value ?: return
         if (there?.device == was) return
         Diag.log(TAG, "dewidebug Listen on $was is forgotten: it now plays on ${there?.device ?: "this phone"}")
-        listenOn = null
+        _listenOn.value = null
     }
 
     fun gaveUpOn(id: MediaItemId) = choices.gaveUpOn(id)
@@ -107,7 +126,7 @@ class PictureRule(
 
     fun inputs(overTheNetwork: Boolean): String = "mode=${mode()} metered=${metered()} " +
         "on=${playsOn()?.let { "${it.device}, screen=${it.showsPictures}" } ?: "this phone"} " +
-        "listenThere=${listenOn != null} overTheNetwork=$overTheNetwork"
+        "listenThere=${_listenOn.value != null} overTheNetwork=$overTheNetwork"
 
     private companion object {
         const val TAG = "playback"
@@ -117,5 +136,5 @@ class PictureRule(
 internal fun PlayableItem.comesOverTheNetwork(onDisk: LocalCopy?): Boolean = when (val from = handle) {
     is PlayHandle.LocalVideo -> false
     is PlayHandle.Podcast -> from.localPath == null && onDisk?.audioOnly != false
-    is PlayHandle.Video, is PlayHandle.External -> onDisk?.audioOnly != false
+    is PlayHandle.Video, is PlayHandle.External, is PlayHandle.Karaoke -> onDisk?.audioOnly != false
 }

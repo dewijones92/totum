@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -39,7 +40,9 @@ import com.dewijones92.totum.kids.BakingStep
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Luggage
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Stirring
+import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsBatter
 import com.dewijones92.totum.theme.KidsCounter
 import com.dewijones92.totum.theme.KidsKitchen
@@ -61,7 +64,11 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
         baking = next
         if (next.cake.baked) travels.keep(Luggage(friends, next.cake))
     }
-    LaunchedEffect(baking.step) { asked?.let { travels.say(it) } }
+    var rings: Noise? by remember { mutableStateOf(null) }
+    LaunchedEffect(baking.step) {
+        asked?.let { travels.say(it, after = rings) }
+        rings = null
+    }
     LaunchedEffect(baking.finished) {
         if (!baking.finished) return@LaunchedEffect
         delay(STANDS_MS * 2)
@@ -75,7 +82,8 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                 BakingStep.EGGS -> Eggs(board, baking) { egg ->
                     if (egg in baking.cracked) return@Eggs
                     now(baking.crack(egg))
-                    travels.count(baking.cracked.size)
+                    travels.count(baking.cracked.size, after = Noise.CRACK)
+                    travels.tells(Happening.InPlace)
                 }
                 BakingStep.STIR -> Bowl(
                     board = board,
@@ -83,13 +91,17 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                     onStir = { at, middle -> now(baking.stir(at, middle)) },
                     onLift = { now(baking.copy(stirring = baking.stirring.lifted())) },
                 )
-                BakingStep.OVEN -> Oven(board, baking) { now(baking.bake(LAYERS)) }
+                BakingStep.OVEN -> Oven(board, baking) {
+                    rings = Noise.BELL
+                    now(baking.bake(LAYERS))
+                }
                 BakingStep.ICING -> Icing(board, baking.cake, travels) { now(baking.copy(cake = it)) }
                 BakingStep.FRUIT -> Fruit(board, baking.cake, travels) { now(baking.copy(cake = it)) }
                 BakingStep.CANDLES -> Candles(board, baking, travels) { which ->
                     if (which in baking.onTheCake) return@Candles
                     now(baking.candle(which))
                     travels.count(baking.cake.candles)
+                    travels.tells(Happening.InPlace)
                 }
             }
         }
@@ -105,20 +117,27 @@ private val BakingStep.asked: String?
     }
 
 @Composable
-private fun Kitchen() = Spacer(
-    Modifier.fillMaxSize().graphicsLayer().drawBehind {
-        drawRect(KidsKitchen[0])
-        val wide = size.minDimension * 0.1f
-        var x = 0f
-        while (x < size.width) {
-            drawRect(KidsKitchen[1], Offset(x, 0f), Size(wide, size.height))
-            x += wide * 2
-        }
-        val top = size.height * COUNTER
-        drawRect(KidsCounter[1], Offset(0f, top), Size(size.width, size.height - top))
-        drawRect(KidsCounter[0], Offset(0f, top), Size(size.width, size.height * 0.03f))
-    },
-)
+private fun Kitchen() = Box(Modifier.fillMaxSize()) {
+    Spacer(
+        Modifier.fillMaxSize().graphicsLayer().drawBehind {
+            drawRect(KidsKitchen[0])
+            val wide = size.minDimension * 0.1f
+            var x = 0f
+            while (x < size.width) {
+                drawRect(KidsKitchen[1], Offset(x, 0f), Size(wide, size.height))
+                x += wide * 2
+            }
+            val top = size.height * COUNTER
+            drawRect(KidsCounter[1], Offset(0f, top), Size(size.width, size.height - top))
+            drawRect(KidsCounter[0], Offset(0f, top), Size(size.width, size.height * 0.03f))
+        },
+    )
+    DriverInWindow(
+        side = 60.dp,
+        tag = KIDS_BAKERY_DRIVER_TAG,
+        modifier = Modifier.align(BiasAlignment(0.76f, -0.44f)),
+    )
+}
 
 @Composable
 private fun Eggs(board: Board, baking: Baking, onCrack: (Int) -> Unit) {

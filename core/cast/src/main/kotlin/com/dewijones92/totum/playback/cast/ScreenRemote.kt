@@ -139,6 +139,8 @@ public interface ScreenQueue {
     public fun play(position: Int, key: String): String?
 
     public fun startCurrent(): String?
+
+    public fun nextIsComing(): Boolean = false
 }
 
 public object ScreenQueues {

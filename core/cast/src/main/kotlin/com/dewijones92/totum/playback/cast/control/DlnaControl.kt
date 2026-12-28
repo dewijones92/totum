@@ -21,24 +21,6 @@ public class DlnaControl(
 
     override val keepsAddressesPrivate: Boolean get() = true
 
-    override var onEnded: (failed: Boolean) -> Unit
-        get() = watch.onEnded
-        set(value) {
-            watch.onEnded = value
-        }
-
-    override var onLost: (reason: String) -> Unit
-        get() = watch.onLost
-        set(value) {
-            watch.onLost = value
-        }
-
-    override var onPlaysNow: (playing: Boolean) -> Unit
-        get() = watch.onPlaysNow
-        set(value) {
-            watch.onPlaysNow = value
-        }
-
     override val model: String? get() = device?.model ?: device?.friendlyName
 
     override val showsPictures: Boolean get() = picturesListed
@@ -64,6 +46,11 @@ public class DlnaControl(
         seekNow = ::seekNow,
         extras = ::readVolume,
     )
+
+    override var onEnded: (failed: Boolean) -> Unit by watch::onEnded
+    override var onLost: (reason: String) -> Unit by watch::onLost
+    override var onPlaysNow: (playing: Boolean) -> Unit by watch::onPlaysNow
+    override var onStartMissed: (wantedMs: Long) -> Unit by watch::onStartMissed
 
     private fun avTransport() = device?.service(UpnpDevice.AV_TRANSPORT)
 
@@ -152,27 +139,38 @@ public class DlnaControl(
         }
     }
 
-    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
+    override fun takes(file: FileKind): TakesFile =
+        SinkList(listed).spellingOf(file.type)?.let(TakesFile::As) ?: TakesFile.No(NoOriginal.NOT_ON_ITS_LIST)
+
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean): Unit =
+        load(CastLoad(url, contentType, title, startAtMs, picture))
+
+    override fun load(what: CastLoad) {
         watch.beforeLoad()
-        val shown = picture && picturesListed
-        val mime = hlsMimeFrom(listed, shown) ?: contentType
+        val shown = what.picture && picturesListed
+        val mime = what.contentType.takeIf { what.file != null } ?: hlsMimeFrom(listed, shown) ?: what.contentType
         val upnpClass = if (shown) Didl.VIDEO else Didl.MUSIC
+        val described = Didl.item(what.title, what.url, Didl.protocolInfo(mime, what.file), upnpClass, what.file)
         try {
             runCatching { transport("Stop", by = patientSoap) }
             transport(
                 "SetAVTransportURI",
-                "CurrentURI" to url,
-                "CurrentURIMetaData" to Didl.item(title, url, Didl.protocolInfo(mime), upnpClass),
+                "CurrentURI" to what.url,
+                "CurrentURIMetaData" to described,
                 by = patientSoap,
             )
             transport("Play", "Speed" to "1", by = patientSoap)
         } catch (e: java.io.IOException) {
-            Diag.warn("cast-target", "$label: load of \"$title\" was refused: ${e.message}")
+            Diag.warn("cast-target", "$label: load of \"${what.title}\" was refused: ${e.message}")
             watch.refused()
             return
         }
-        watch.loaded(startAtMs)
-        Diag.log("cast-target", "$label: DLNA load sent as $mime $upnpClass from=${startAtMs}ms \"$title\"")
+        watch.loaded(what.startAtMs)
+        val whole = what.file?.let { " whole=${it.bytes} bytes, ${it.durationMs ?: "unknown"}ms" }.orEmpty()
+        Diag.log(
+            "cast-target",
+            "$label: DLNA load sent as $mime $upnpClass from=${what.startAtMs}ms$whole \"${what.title}\"",
+        )
     }
 
     public fun poll(readVolumeToo: Boolean = false) {
@@ -185,6 +183,7 @@ public class DlnaControl(
     private fun look(): RendererSnapshot {
         val state = said("GetTransportInfo")
         val position = said("GetPositionInfo")
+        val placeMs = UpnpTime.parse(position["RelTime"])
         val transportState = state["CurrentTransportState"].orEmpty()
         val status = state["CurrentTransportStatus"].orEmpty()
         return RendererSnapshot(
@@ -194,10 +193,11 @@ public class DlnaControl(
                 "STOPPED", "NO_MEDIA_PRESENT" -> RendererState.OVER
                 else -> RendererState.OTHER
             },
-            positionMs = UpnpTime.parse(position["RelTime"]) ?: 0,
+            positionMs = placeMs ?: 0,
             durationMs = UpnpTime.parse(position["TrackDuration"])?.takeIf { it > 0 },
             errored = status == "ERROR_OCCURRED",
             detail = "$transportState (status ${status.ifEmpty { "unreported" }})",
+            tellsItsPlace = placeMs != null,
         )
     }
 

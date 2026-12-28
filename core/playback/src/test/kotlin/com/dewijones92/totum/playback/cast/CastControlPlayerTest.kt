@@ -3,12 +3,17 @@ package com.dewijones92.totum.playback.cast
 import androidx.media3.common.Player
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.control.FileFacts
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,6 +50,33 @@ class CastControlPlayerTest {
     }
 
     @Test
+    fun `the speed reaches the device, and every item sent after it is told the speed first`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.setRate(1.5f)
+        player.attach(control)
+        player.setMediaItems(listOf(FakeItem("ep1", "Episode 1")), startIndex = 0, startPositionMs = 0L)
+        player.prepare()
+
+        player.setRate(2f)
+
+        assertEquals(listOf(1.5f, 2f), control.rates)
+    }
+
+    @Test
+    fun `a device that says why it failed is quoted`() {
+        val refusals = mutableListOf<NearbyRefusal>()
+        val control = FakeCastControl(whyFailed = WhyItFailed("it has no decoder for this", "Play it on this phone."))
+        val player = bridge(onRefused = { refusals += it })
+        player.attach(control)
+        player.playsFromTheApp("film")
+
+        control.onEnded(true)
+
+        assertEquals(listOf("it has no decoder for this"), refusals.map { it.reason })
+    }
+
+    @Test
     fun `the device is told of every item whether it is sent with a picture`() {
         val control = FakeCastControl()
         val player = bridge(urlFor = { item, _ ->
@@ -59,6 +91,27 @@ class CastControlPlayerTest {
         }
 
         assertEquals(listOf(true, false), control.pictures)
+    }
+
+    @Test
+    fun `an original is loaded with what it is and with its other way`() {
+        val kind = FileKind("video/mp4", "hvc1")
+        val control = FakeCastControl()
+        val player = bridge(urlFor = { item, _ ->
+            val url = "http://192.168.0.5:8765/c/${item.id}/original.mp4"
+            NearbyStream(url, direct = false, picture = true) { title, startAtMs ->
+                CastLoad(url, kind.type, title, startAtMs, picture = true, file = FileFacts(kind, 9)) { null }
+            }
+        })
+        player.attach(control)
+
+        player.setMediaItems(listOf(FakeItem("film", "Film")), startIndex = 0, startPositionMs = 15_000L)
+        player.prepare()
+
+        val load = control.whole.single()
+        assertEquals(listOf("load:${load.url}|video/mp4|Film|15000"), control.calls.filter { it.startsWith("load") })
+        assertEquals(kind, load.file?.kind)
+        assertNotNull(load.ifRefused)
     }
 
     @Test
@@ -377,6 +430,33 @@ class CastControlPlayerTest {
 
         assertEquals(Player.STATE_BUFFERING, player.snapshot().playbackState)
         assertEquals(7_000L, player.positionNow())
+    }
+
+    @Test
+    fun `a device that can start paused is sent a paused item as paused, with nothing after it`() {
+        val control = FakeCastControl(canStartPaused = true)
+        val player = bridge()
+        player.attach(control)
+        player.setMediaItems(listOf(FakeItem("paused", "Paused")), startIndex = 0, startPositionMs = 5_000L)
+        player.prepare()
+
+        assertTrue(control.startsPaused)
+        assertEquals(1, control.calls.size)
+
+        player.setPlayWhenReady(true)
+        assertEquals(listOf("pause:false"), control.calls.drop(1))
+    }
+
+    @Test
+    fun `play pressed while a paused item is on its way is not lost`() {
+        val control = FakeCastControl(canStartPaused = true)
+        val player = bridge()
+        player.attach(control)
+        control.onLoad = { player.setPlayWhenReady(true) }
+        player.setMediaItems(listOf(FakeItem("paused", "Paused")), startIndex = 0, startPositionMs = 5_000L)
+        player.prepare()
+
+        assertEquals(listOf("pause:false"), control.calls.drop(1))
     }
 
     @Test

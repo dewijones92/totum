@@ -11,10 +11,17 @@ import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.isStill
+import com.dewijones92.totum.domain.offersListenAndWatch
 import com.dewijones92.totum.domain.picture
 
 public val TargetState.showsPicture: Boolean
-    get() = target.kind.hasPicture && current?.toQueueEntry()?.item?.picture.let { it != null && it != Picture.NO }
+    get() = target.kind.hasPicture &&
+        !sound.audioOnly &&
+        current?.toQueueEntry()?.item?.picture.let { it != null && it != Picture.NO }
+
+public val TargetState.offersListenOrWatch: Boolean
+    get() = target.kind.hasPicture &&
+        current?.toQueueEntry()?.item?.let { it.offersListenAndWatch && !it.isStill } == true
 
 public val PlayableItem.keepsItsPlace: Boolean
     get() = item.contentKind != MediaContentKind.MUSIC && item.contentKind != MediaContentKind.LIVE && !isStill

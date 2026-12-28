@@ -24,7 +24,7 @@ class MannersTest {
     @Test
     fun `every picture that a game shows is in the app`() {
         val shown = Words.all.filter { it.set != WordSet.NUMBERS }.flatMap { it.pictures } + CountRound.COUNTED + "🏠"
-        val fetched = shown - KidsPictures.OWN.keys
+        val fetched = shown - KidsPictures.OWN.keys - MANGO_DRAWN
         val missing = fetched.filterNot { File("src/main/assets/${KidsPictures.fileOf(it)}").exists() }
         assertTrue("no picture for $missing", missing.isEmpty())
     }

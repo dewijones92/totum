@@ -69,7 +69,8 @@ Cancelling a running download is remembered (`DownloadManager.cancelledByUser`, 
 skips that item with the reason "you cancelled its download" until you tap Download for it, delete it, or it leaves the
 queue; the queue banner counts it as downloadable only if asked and the report carries `downloads.cancelledByYou`. A torrent
 or Jellyfin item (`keptOnTheHomeServer`) has no audio-only fetch, so the queue never copies it to the phone; the skip is logged
-once and counted as "no audio-only fetch". The Pi follower (copy home on Wi-Fi) reads the same memory and does not copy a job
+once and counted as "no audio-only fetch". The same goes for what cannot be downloaded at all, a file on this phone or a karaoke
+song. A group with nothing in it that the queue could fetch is not asked about, and its menu does not offer it (26 Dec 2026). The Pi follower (copy home on Wi-Fi) reads the same memory and does not copy a job
 you cancelled by itself (one logged line per job); Copy now still does.
 
 **Every skip is counted (2026-11-27, [ADR 197](../adr/0197-the-auto-downloader-counts-every-skip-and-restarts-a-download-nothing-is-running.md)).**
@@ -118,7 +119,7 @@ both pillars one routing decision (`routeNow`); the full account, including the 
 [`../todos/downloaded-video-not-played-offline.md`](../todos/downloaded-video-not-played-offline.md).
 
 Also worth knowing: an item YouTube serves but will not let yt-dlp download (members-only —
-Novara's `AD FREE` uploads) can play with signal and never offline. The app marks these
+Norvale's `AD FREE` uploads) can play with signal and never offline. The app marks these
 `Online only` rather than pretending.
 
 ## Several at once, and it keeps going in the background (2026-08-31)

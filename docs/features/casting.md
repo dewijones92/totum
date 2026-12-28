@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Casting
@@ -27,6 +27,9 @@ plays a stream the phone serves, so Totum's queue, autoplay, boost and position 
 - **Seeking** with the TV remote works; **next** on the TV remote moves Totum's queue (while the next item is waiting
   on the TV, its last 75 s); the TV moves to the next queue item by itself at the end of one.
 - **Stop casting** hands back to the phone at the TV's position, picture and all.
+- **Listen-only on a TV (2026-12-27):** every item with a picture offers **🎧 Listen** in the player's quick strip and item menu while casting
+  to any TV (DLNA, CastBay, Kodi, AirPlay, Chromecast, Totum TV, browser screen, and Pi targets via `SoundSettings.audioOnly`), switching the
+  TV to sound-only at the current position without changing the phone's saved mode and flipping the button to **🎬 Watch** to bring the picture back.
 
 - **Downloads** cast with their picture: the video track is copied (never re-encoded) into a seekable WebM or MP4
   once and cached.
@@ -339,7 +342,7 @@ for already-filed downloads), so the first cast carries captions immediately. Te
   (see the last section).
 - **PC screen:** a seek bar with the time; back, forward, next and previous work from the phone; stale reports are counted
   (`stale reports in the last 30s: …`, `… sending load N to the page again`).
-- **Failures say why:** `❌ <TV> couldn't start “<title>”: <reason>` after three failed manifests or sound segments in a
+- **Failures say why:** `❌ <TV> couldn't play “<title>”: <reason>` after three failed manifests or sound segments in a
   minute (logs: `… failed (n of 3 before the user is told)`, `telling the user`). While casting, the phone no longer
   logs "the tail is not coming" for the TV's buffer.
 - **Needs a real TV:** the read-ahead on a throttled link, the 12 s step-down, the SubRip captions on the LG, and the seek
@@ -517,7 +520,8 @@ Chromecast. The wait is in the progress strip with Cancel. A TV that has not ans
 same item; a home device chosen before stays chosen until the TV is connected (ADR 303). A
 failure is a fact of its own (`nearbyMiss`), so a message left over from another TV ends no wait, and a TV that fails no longer hides
 the one that still plays. In a report: `the start on <name> is given up, with <item>: <why>`, `nothing was started: <name> ended as …`,
-`something newer was chosen meanwhile`. Tests: `AnItemForASlowTvTest`, `ConnectAttemptsTest`. Not covered: a TV tapped without an item
+`something newer was chosen meanwhile`. Where a device asks for a PIN, the item waits in the same place
+meanwhile. Tests: `AnItemForASlowTvTest`, `ConnectAttemptsTest`. Not covered: a TV tapped without an item
 still connects after a home device was chosen. Not tried on a real slow TV.
 
 ## What is happening (2026-12-26, [ADR 303](../adr/0303-one-card-says-what-is-happening-while-something-is-sent.md))
@@ -590,13 +594,24 @@ For every DLNA and AirPlay device the phone casts to by itself:
 - Letting go of a device, or losing it, keeps the place. An item that had finished there does not start on the phone.
 - A TV that never tells its place is counted by the phone's own clock, from where it was asked to start. So the place shown and
   saved is right, and the queue goes on after it too.
+- A DLNA device or a Kodi that plays from the beginning instead of the kept place is asked to jump again, three times in all. The kept
+  place stays until it gets there, somebody jumps, or it has played for two minutes. After the third time:
+  `⚠️ <TV> started this from the beginning, it did not go to 5:00`.
 - An older AirPlay receiver that hangs up when an item is over has finished it, and the next one plays.
 - A DLNA device that offers no volume says `it takes no volume from Totum, so use its own remote`.
 
 In a report: `nearby <id> would not play at <n>ms (<reason>); the queue may go on|it waits here`, then `[advance] <id> would not play on
 the device … -> the queue goes on|it waits here: <why>`; `nearby onEnded … short of its end, so it waits here`; `the look for a picture
-took <n>ms`. Not seen on a real TV. Why:
+took <n>ms`; `the start at <n>ms: AGAIN|THERE|MISSED (the renderer is … after <n> time(s))`; `the device plays at <n>ms and was to
+start at <n>ms, so that place is kept`. Not seen on a real TV. Why:
 [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s last amendment.
+
+## Which stream is closed to make room (2026-12-26)
+
+Totum keeps six prepared streams. The two a device asked for last are never closed for a new one, so changing the next item again and again
+near the end does not cut off what is playing. Of the others the one not asked for the longest goes first. In a report: `closed to make
+room, not asked for lately`. The home server's public links go by the same rule, eight of them. A link still ends after its six hours, and
+when the phone ends the cast. Found by reading the code, not seen on a TV.
 
 ## Sound or picture on a device (2026-12-26, [ADR 302](../adr/0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md))
 
@@ -613,6 +628,23 @@ In a report: `<id> as Sound(why=…)` or `Picture(why=…)` with `mode=`, `meter
 from … to … on <device>`; `it plays on <device> now; sound or picture changed=`; `Listen counts on <device> until it is let go`. Not seen on
 a real TV.
 
+## The original file (2026-12-26, [ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md))
+
+Kodi, a TV or another DLNA or AirPlay device with a screen is given the file itself when an item is one file: a film or a phone video with its picture, HEVC too,
+a song, a podcast, and only the sound of a video that has a file of its own for it. The phone or the Pi passes on just the part that is
+asked for. The device sees one address of ours, good for that item only.
+
+- A speaker or a soundbar goes on getting the sound Totum works on, so Skip silences and the volume boost work there.
+- A film in pieces inside (fMP4, as some recorders write it) goes as it is too, with an index or without one.
+  Without an index a long one starts slowly on Kodi for Android: about 20 s for 10 minutes on GitHub's emulator, and more the longer the film
+  is. If its pieces of sound and picture do not line up, both Kodis fall back 3 to 5 s at a kept place and at a jump.
+- What comes apart (YouTube with its picture), a live stream and only the sound of a film go as before, and so does every Chromecast and every Totum TV.
+- A device that does not list that kind of file is not offered it. One that refuses it is given what it got before, once, from the same
+  place, and is not offered that kind again until it is let go.
+- The volume boost and Skip silences do not change a file that is sent as it is. The card says so, for whichever of them is switched on.
+- In a report: `the original, <kind>, <bytes>` with who it was given to, `not given as its original: <why>`, and
+  `would not play the original of …; trying the other way once`.
+
 ## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
 
 Every casting change is played to these in CI (`.github/workflows/receiver-matrix.yml`): start, kept place, seek, pause, next, one
@@ -623,17 +655,19 @@ worse than on main.
 
 | | CastBay 1.15.1, DLNA | CastBay, AirPlay | Kodi 21.3 for Android, DLNA | Ubuntu's Kodi (FFmpeg 8), DLNA |
 |---|---|---|---|---|
-| a song, a podcast | ✅ | ✅ | 🟡 silent | ✅ |
-| a saved film (H.264) | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
-| the phone's own video (HEVC) | 🔇 | 🔇 | 🟡 nothing plays | 🔇 |
+| a song, a podcast | ✅ | ✅ | ✅ | ✅ |
+| only the sound of a video that comes apart | ✅ | ✅ | ✅ | ✅ |
+| a saved film (H.264) | ✅ | ✅ | ✅ | ✅ |
+| a karaoke film from its page | ⏳ | ⏳ | ⏳ | ⏳ |
+| the phone's own video (HEVC), also filmed upright | ✅ | ✅ | ✅ | ✅ |
+| a film in pieces, picture and sound in one file, with an index or without | ✅ | ✅ | ✅ | ✅ |
 | a YouTube video, a song that has a video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
 | a live stream | ✅ | ✅ | ✅ | ✅ |
 | a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
 
-The same files from a plain server, without Totum, play on Kodi for Android in every step, HEVC too (run on 26 Dec 2026). The break at a
-jump is Kodi's own, for any list with fMP4 pieces: its FFmpeg 6.0.1 does not read the header again after one. A song is silent for the same
-reason, because Kodi's song player tries a jump before it plays. The plain file and TS pieces do not have it, so what we send is what has
-to change.
+What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart is
+still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
+pieces do not have it, so they are the next step.
 
 The matrix plays from the Pi's code. The installed phone app itself is tried too (`.github/workflows/real-apps.yml`,
 [ADR 301](../adr/0301-the-installed-app-plays-to-the-installed-tv-app-on-pull-requests.md)): its buttons are pressed on an emulator, and

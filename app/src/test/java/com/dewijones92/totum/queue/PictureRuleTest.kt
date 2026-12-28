@@ -79,6 +79,45 @@ class PictureRuleTest {
     }
 
     @Test
+    fun `a karaoke song shows its words wherever there is a screen, also in Listen mode`() {
+        val karaoke = item("karaoke:tin-boat", MediaContentKind.MUSIC)
+        val words = Picture(PictureWhy.THE_WORDS_ARE_IN_IT)
+        PlaybackMode.entries.forEach { mode ->
+            preferences.setPlaybackMode(mode)
+            on = null
+            metered = false
+            assertEquals("on the phone, mode $mode", words, rule.of(karaoke))
+            metered = true
+            val onMobileData = if (mode == VIDEO) words else Sound(SoundWhy.MOBILE_DATA)
+            assertEquals("on mobile data, mode $mode", onMobileData, rule.of(karaoke))
+            on = speaker
+            assertEquals("on a speaker, mode $mode", Sound(SoundWhy.NO_SCREEN_THERE), rule.of(karaoke))
+        }
+        on = tv
+        metered = false
+        assertEquals(Picture(PictureWhy.SCREEN_THERE), rule.of(karaoke))
+    }
+
+    @Test
+    fun `Listen pressed on a karaoke song counts for that song alone, and a picture asked for on mobile data comes`() {
+        val karaoke = item("karaoke:tin-boat", MediaContentKind.MUSIC)
+        val another = item("karaoke:wool-lamp", MediaContentKind.MUSIC)
+
+        rule.choose(listen = true, preferences, karaoke)
+        assertEquals(Sound(SoundWhy.LISTEN_PRESSED_FOR_THIS_SONG), rule.of(karaoke))
+        assertEquals(Picture(PictureWhy.THE_WORDS_ARE_IN_IT), rule.of(another))
+        assertEquals(AUTO, preferences.settings.value.playbackMode)
+
+        rule.choose(listen = false, preferences, karaoke)
+        assertEquals(Picture(PictureWhy.THE_WORDS_ARE_IN_IT), rule.of(karaoke))
+
+        metered = true
+        rule.wantsThePictureAgain(karaoke.id)
+        assertEquals(Picture(PictureWhy.ASKED_FOR), rule.of(karaoke))
+        assertEquals(Sound(SoundWhy.MOBILE_DATA), rule.of(another))
+    }
+
+    @Test
     fun `mobile data takes no picture away that does not come over it`() {
         on = tv
         metered = true

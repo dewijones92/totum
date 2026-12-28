@@ -116,6 +116,8 @@ import com.dewijones92.totum.innertube.related.fake.FakeYouTubeRelated
 import com.dewijones92.totum.innertube.subscriptions.fake.FakeYouTubeSubscriptions
 import com.dewijones92.totum.jobs.InMemoryLastRunStore
 import com.dewijones92.totum.jobs.LastRuns
+import com.dewijones92.totum.karaoke.InMemoryKaraokeChoices
+import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kids.InMemoryKidsStore
 import com.dewijones92.totum.kids.KidsCorner
@@ -151,6 +153,7 @@ import com.dewijones92.totum.playback.NoOpPlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.SleepTimer
+import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.playlists.CopiesOfFiles
 import com.dewijones92.totum.playlists.SharedPlaylists
@@ -293,6 +296,7 @@ class FakeAppContainer(
         alarmRings = emptyFlow(),
         scope = applicationScope,
     ),
+    override val karaoke: Karaoke = Karaoke(InMemoryKaraokeChoices(), { FetchResult.Failure("no page here") }),
     override val kidsCorner: KidsCorner = KidsCorner(InMemoryKidsStore(), kidLock, SilentKidsVoice(), ownVoice),
     override val dailyAlarms: DailyAlarmController = DailyAlarmController(InMemoryDailyAlarmStore(), NoDailyAlarmPorts),
     override val phoneUse: PhoneUse = PhoneUse(
@@ -477,9 +481,10 @@ class FakeAppContainer(
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
         )
     }
+    val nearbyScanner: EmptyNearbyScanner = EmptyNearbyScanner()
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(
-            scanner = EmptyNearbyScanner(),
+            scanner = nearbyScanner,
             credentials = InMemoryAirPlayCredentialStore(),
             playbackController = playbackController,
             selectPhoneTarget = { targets.select(null) },
@@ -493,6 +498,7 @@ class FakeAppContainer(
                 homeDevicePicks = targets.devicePicks,
             ),
             scope = applicationScope,
+            tvs = PairedTvsInMemory("this-phone", "This phone"),
         )
     }
     override val deviceMarks: com.dewijones92.totum.targets.DeviceMarks by lazy {

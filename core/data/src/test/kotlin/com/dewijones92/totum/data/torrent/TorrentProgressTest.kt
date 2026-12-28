@@ -70,7 +70,7 @@ class TorrentProgressTest {
         )
         assertEquals(
             emptyList<String>(),
-            TorrentProgress.chips("Night of the Comet 1984 1080p", viaIndexer, states, seen)
+            TorrentProgress.chips("Night of the Camel 1984 1080p", viaIndexer, states, seen)
         )
     }
 

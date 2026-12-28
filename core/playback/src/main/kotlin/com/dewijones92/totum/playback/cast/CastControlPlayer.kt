@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DeviceTries
 import com.dewijones92.totum.playback.cast.control.PauseMirror
@@ -35,7 +36,15 @@ internal data class NearbyItemMeta(
     val durationMs: Long?,
 )
 
-internal data class NearbyStream(val url: String, val direct: Boolean, val picture: Boolean)
+internal data class NearbyStream(
+    val url: String,
+    val direct: Boolean,
+    val picture: Boolean,
+    val whole: ((title: String, startAtMs: Long) -> CastLoad)? = null,
+) {
+    fun load(title: String, startAtMs: Long, format: CastFormat): CastLoad =
+        whole?.invoke(title, startAtMs) ?: CastLoad(url, CastFormat.mimeOf(url, format), title, startAtMs, picture)
+}
 
 internal data class CastControlSnapshot<T>(
     val items: List<T>,
@@ -62,6 +71,7 @@ internal class CastControlBridge<T>(
     private val onVolumeChanged: (Int?) -> Unit,
     private val onStoppedThere: (stopped: Boolean) -> Unit = {},
     private val onRefused: (NearbyRefusal) -> Unit = {},
+    private val onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     private val endsAtMs: (mediaId: String) -> Long? = { null },
     private val sendings: (mediaId: String) -> SendingRecorder? = { null },
     private val now: () -> Long = System::currentTimeMillis,
@@ -80,11 +90,13 @@ internal class CastControlBridge<T>(
     private var ended: Boolean = false
     private var failed: Boolean = false
     private var volumePercent: Int? = null
+    private var rate: Float = 1f
     private var loadGeneration: Long = 0L
     private var loadedOn: CastControl? = null
     private var arrivedGeneration: Long = 0L
     private var anotherFollows: Boolean = false
     private var waiting: Boolean = false
+    private var startWasMissed: Boolean = false
     private var pollTask: ScheduledFuture<*>? = null
     private val pauses = PauseMirror(now)
     private val place = NearbyPlace(now)
@@ -114,6 +126,7 @@ internal class CastControlBridge<T>(
         }
         control.onEnded = { didFail -> handleEnded(control, didFail) }
         control.onLost = { reason -> handleLost(control, reason) }
+        control.onStartMissed = { wantedMs -> handleStartMissed(control, wantedMs) }
         Diag.log(
             TAG,
             "dewidebug CastControlBridge attached format=${control.format} model=${control.model ?: "?"} " +
@@ -218,8 +231,11 @@ internal class CastControlBridge<T>(
         val targetPos = positionMs.coerceAtLeast(0L)
         val switchedItem: Boolean
         val controlToSeek: CastControl?
+        val wasMissed: Boolean
         synchronized(lock) {
             pauses.asked()
+            wasMissed = startWasMissed
+            startWasMissed = false
             place.seekTo(targetPos)
             reading = null
             ended = false
@@ -233,6 +249,7 @@ internal class CastControlBridge<T>(
                 controlToSeek = activeControl.takeUnless { waiting }
             }
         }
+        if (wasMissed) onStoppedThere(false)
         if (switchedItem) {
             loadCurrent()
         } else if (controlToSeek != null) {
@@ -244,6 +261,18 @@ internal class CastControlBridge<T>(
             onStateChanged()
         } else {
             onStateChanged()
+        }
+    }
+
+    fun setRate(wanted: Float) {
+        val control = synchronized(lock) {
+            rate = wanted
+            activeControl
+        } ?: return
+        io.execute {
+            Diag.log(TAG, "dewidebug nearby speed(${wanted}x)")
+            runCatching { control.rate(wanted) }
+                .onFailure { Diag.warn(TAG, "dewidebug nearby speed(${wanted}x) failed: ${it.message}") }
         }
     }
 
@@ -331,13 +360,16 @@ internal class CastControlBridge<T>(
         wantsToPlay = verdict.playing
     }
 
+    private val stillLoads: Boolean
+        get() = reading.let { it == null || (it.buffering && wantsToPlay) }
+
     fun snapshot(): CastControlSnapshot<T> = synchronized(lock) {
         val current = items.getOrNull(index)
         val state = when {
             !prepared || current == null -> Player.STATE_IDLE
             ended -> Player.STATE_ENDED
             waiting -> Player.STATE_READY
-            reading == null -> Player.STATE_BUFFERING
+            stillLoads -> Player.STATE_BUFFERING
             else -> Player.STATE_READY
         }
         val duration = reading?.durationMs?.takeIf { it > 0 }
@@ -357,7 +389,7 @@ internal class CastControlBridge<T>(
     }
 
     fun positionNow(): Long = synchronized(lock) {
-        val latest = reading ?: return place.reachedMs(addedAtMost = 0L)
+        val latest = reading?.takeUnless { place.isHeld } ?: return place.reachedMs(addedAtMost = 0L)
         latest.positionAt(now()).coerceAtLeast(0L)
     }
 
@@ -367,12 +399,15 @@ internal class CastControlBridge<T>(
         val startAtMs: Long
         val shouldPause: Boolean
         val generation: Long
+        val rateNow: Float
         synchronized(lock) {
+            rateNow = rate
             item = items.getOrNull(index) ?: return
             control = activeControl ?: return
             startAtMs = place.askedMs
             shouldPause = !wantsToPlay
             waiting = false
+            startWasMissed = false
             place.startsNow()
             reading = null
             ended = false
@@ -400,15 +435,20 @@ internal class CastControlBridge<T>(
                 return@execute
             }
             if (replaced(control, generation, meta)) return@execute
-            val mime = CastFormat.mimeOf(stream.url, control.format)
+            val load = stream.load(meta.title, startAtMs, control.format)
             Diag.log(
                 TAG,
                 "dewidebug nearby load \"${meta.title}\" (${meta.mediaId}) format=${control.format} " +
-                    "mime=$mime picture=${stream.picture} direct=${stream.direct} " +
+                    "mime=${load.contentType} picture=${stream.picture} direct=${stream.direct} " +
+                    "original=${load.file} " +
                     "startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
             )
             sendings(meta.mediaId)?.going(StepKind.ASKED_TO_PLAY, meta.mediaId)
-            val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs, stream.picture) }
+            val result = runCatching {
+                control.rate(rateNow)
+                control.startsPaused = synchronized(lock) { !wantsToPlay }
+                control.load(load)
+            }
             if (result.isFailure) {
                 val err = result.exceptionOrNull()?.message ?: "load failed"
                 Diag.warn(TAG, "dewidebug nearby load failed for ${meta.mediaId}: $err", result.exceptionOrNull())
@@ -417,23 +457,24 @@ internal class CastControlBridge<T>(
                 }
                 return@execute
             }
-            var arrived = false
-            val pauseNow = synchronized(lock) {
-                val newest = activeControl === control && loadGeneration == generation
-                if (newest) {
-                    arrived = true
-                    arrivedGeneration = generation
-                    place.arrived()
-                }
-                newest && !wantsToPlay && !waiting
-            }
-            if (arrived) tellTaken(meta.mediaId, begins = !pauseNow)
-            if (pauseNow) {
-                Diag.log(TAG, "dewidebug nearby pausing immediately after load (playWhenReady=false)")
-                runCatching { control.pause(true) }
-                    .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
-            }
+            taken(control, generation, meta.mediaId)
         }
+    }
+
+    private fun taken(control: CastControl, generation: Long, mediaId: String) {
+        val playNow = synchronized(lock) {
+            val newest = activeControl === control && loadGeneration == generation
+            if (newest) {
+                tellTaken(mediaId, begins = !failed && (wantsToPlay || waiting))
+                arrivedGeneration = generation
+                place.arrived()
+            }
+            wantsToPlay.takeIf { newest && !waiting && it == control.startsPaused }
+        }
+        if (playNow == null) return
+        Diag.log(TAG, "dewidebug nearby pause(${!playNow}) immediately after its load")
+        runCatching { control.pause(!playNow) }
+            .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
     }
 
     private fun replaced(control: CastControl, generation: Long, meta: NearbyItemMeta): Boolean {
@@ -488,6 +529,7 @@ internal class CastControlBridge<T>(
         val stoppedAtMs: Long?
         val refusal: NearbyRefusal?
         val byOurClock: Boolean
+        val whyFailed = control.whyFailed
         synchronized(lock) {
             if (activeControl !== control) return
             if (!didFail && arrivedGeneration != loadGeneration) {
@@ -498,7 +540,7 @@ internal class CastControlBridge<T>(
             byOurClock = place.hasPlayedByOurClock
             current = items.getOrNull(index)?.let(itemMeta)
             refusal = current?.takeIf { didFail }?.let {
-                refusedLocked(it.mediaId, STOPPED_WITH_AN_ERROR, place.reachedMs())
+                refusedLocked(it.mediaId, whyFailed?.why ?: STOPPED_WITH_AN_ERROR, place.reachedMs())
             }
             stoppedAtMs = current?.takeUnless { didFail }?.let(::shortOfItsEndLocked)
             stoppedAtMs?.let(::waitHereLocked)
@@ -514,11 +556,20 @@ internal class CastControlBridge<T>(
         )
         if (refusal != null) {
             sendings(refusal.mediaId)
-                ?.failed(StepKind.PLAYING, Why(Reason.STOPPED_WITH_AN_ERROR), refusal.mediaId)
+                ?.failed(StepKind.PLAYING, whyFailed?.onTheCard ?: Why(Reason.STOPPED_WITH_AN_ERROR), refusal.mediaId)
             tellOf(refusal)
         }
         if (stoppedAtMs != null) onStoppedThere(true)
         onStateChanged()
+    }
+
+    private fun handleStartMissed(control: CastControl, wantedMs: Long) {
+        val meta = synchronized(lock) {
+            if (activeControl !== control || arrivedGeneration != loadGeneration) return
+            startWasMissed = true
+            items.getOrNull(index)?.let(itemMeta)
+        } ?: return
+        onStartMissed(meta.mediaId, wantedMs)
     }
 
     private fun waitHereLocked(atMs: Long) {
@@ -583,6 +634,7 @@ internal class CastControlBridge<T>(
     private fun clearCallbacks(control: CastControl) {
         control.onEnded = {}
         control.onLost = {}
+        control.onStartMissed = {}
     }
 
     companion object {
@@ -617,6 +669,7 @@ internal class CastControlPlayer(
     onVolumeChanged: (Int?) -> Unit,
     onStoppedThere: (stopped: Boolean) -> Unit = {},
     onRefused: (NearbyRefusal) -> Unit = {},
+    onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     endsAtMs: (mediaId: String) -> Long? = { null },
     sendings: (mediaId: String) -> SendingRecorder? = { null },
     now: () -> Long = System::currentTimeMillis,
@@ -640,6 +693,7 @@ internal class CastControlPlayer(
         onVolumeChanged = onVolumeChanged,
         onStoppedThere = onStoppedThere,
         onRefused = onRefused,
+        onStartMissed = onStartMissed,
         endsAtMs = endsAtMs,
         sendings = sendings,
         now = now,
@@ -716,6 +770,7 @@ internal class CastControlPlayer(
 
     override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
         parameters = playbackParameters
+        bridge.setRate(playbackParameters.speed)
         return Futures.immediateVoidFuture()
     }
 

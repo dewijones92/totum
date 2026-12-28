@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -29,9 +30,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.kids.Reward
+import com.dewijones92.totum.theme.KidsGold
 import com.dewijones92.totum.theme.KidsLight
+import com.dewijones92.totum.theme.KidsPennants
+import com.dewijones92.totum.theme.KidsRainbow
 import com.dewijones92.totum.theme.KidsSpoke
 import com.dewijones92.totum.theme.KidsSteel
+import com.dewijones92.totum.theme.KidsSun
 import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWheel
 import kotlin.math.sin
@@ -48,6 +54,8 @@ internal fun Train(
 ) {
     val engine = rememberPicture("🚂")
     val crew = rememberCrew()
+    val rewards = LocalRewards.current
+    val star = remember { starPath() }
     val loads = List(wagons) { wagon -> rememberLoad(aboard.getOrNull(wagon)) }
     BoxWithConstraints(modifier.fillMaxWidth().testTag(KIDS_TRAIN_TAG), contentAlignment = Alignment.BottomStart) {
         val density = LocalDensity.current
@@ -64,18 +72,21 @@ internal fun Train(
                 val shot = rolls.shot()
                 val unit = shot.unit
                 val rail = size.height - shot.lift
-                smoke(shot, rail, land.smoke, clock.floatValue)
+                smoke(shot, land.smoke, clock.floatValue, rewards, star)
                 loads.forEachIndexed { nth, load ->
                     val at = Offset(shot.start + unit * (ENGINE_LENGTH + nth), rail)
                     if (at.x > size.width + unit) return@forEachIndexed
                     val foot = at + Offset(unit * 0.44f, -unit * (0.22f + (1f - load.settled.value)))
                     load.picture?.takeUnless { rolls.gone(nth) }?.let { picture(it, foot, unit * 0.72f) }
-                    wagon(at, unit, KidsWagons[nth % KidsWagons.size], rolls.by() * size.width)
+                    wagon(at, unit, KidsWagons[nth % KidsWagons.size], rolls.by() * size.width, rewards)
                 }
                 val hum = sin(clock.floatValue * 5f) * unit * 0.01f
                 val foot = Offset(shot.start + unit * 0.66f, rail + unit * 0.08f + hum)
                 engine?.let { picture(it, foot, unit * 1.3f) }
-                drawCrew(crew, foot, unit * 1.3f)
+                if (Reward.GOLDEN_WHEEL in rewards) {
+                    placed(star, foot + Offset(-unit * 0.44f, -unit * 0.54f), unit * 0.14f, KidsGold)
+                }
+                drawCrew(crew, foot, unit * 1.3f, golden = rewards.isNotEmpty())
             },
         )
     }
@@ -107,13 +118,29 @@ private fun DrawScope.rails(shot: Shot, track: Color, rolled: Float) {
     }
 }
 
-private fun DrawScope.smoke(shot: Shot, rail: Float, colour: Color, seconds: Float) = repeat(PUFFS) { nth ->
-    val risen = (seconds * 0.45f + nth / PUFFS.toFloat()) % 1f
-    val at = Offset(shot.start + shot.unit * (0.42f + risen * 0.7f), rail - shot.unit * (1.08f + risen * 0.5f))
-    drawCircle(colour, shot.unit * (0.08f + risen * 0.17f), at, alpha = (1f - risen) * 0.8f)
+private fun DrawScope.smoke(
+    shot: Shot,
+    colour: Color,
+    seconds: Float,
+    rewards: Set<Reward>,
+    star: Path,
+) {
+    val rail = size.height - shot.lift
+    val rainbow = Reward.RAINBOW_STEAM in rewards
+    val stars = Reward.STAR_TRAIL in rewards
+    repeat(PUFFS) { nth ->
+        val risen = (seconds * 0.45f + nth / PUFFS.toFloat()) % 1f
+        val at = Offset(shot.start + shot.unit * (0.42f + risen * 0.7f), rail - shot.unit * (1.08f + risen * 0.5f))
+        val puff = if (rainbow) KidsRainbow[nth % KidsRainbow.size] else colour
+        drawCircle(puff, shot.unit * (0.08f + risen * 0.17f), at, alpha = (1f - risen) * 0.8f)
+        if (stars) {
+            val sparkle = at + Offset(shot.unit * 0.14f, -shot.unit * 0.08f)
+            placed(star, sparkle, shot.unit * (0.08f + 0.04f * (nth % 2)), KidsSun, alpha = (1f - risen) * 0.95f)
+        }
+    }
 }
 
-private fun DrawScope.wagon(at: Offset, unit: Float, colours: List<Color>, rolled: Float) {
+private fun DrawScope.wagon(at: Offset, unit: Float, colours: List<Color>, rolled: Float, rewards: Set<Reward>) {
     drawRect(KidsWheel, at + Offset(-unit * 0.12f, -unit * 0.24f), Size(unit * 0.16f, unit * 0.05f))
     val top = at.y - unit * 0.48f
     drawRoundRect(
@@ -129,12 +156,27 @@ private fun DrawScope.wagon(at: Offset, unit: Float, colours: List<Color>, rolle
         cornerRadius = CornerRadius(unit * 0.03f),
         alpha = 0.45f,
     )
-    listOf(0.22f, 0.66f).forEach { x -> wheel(at + Offset(unit * x, -unit * 0.1f), unit * 0.115f, rolled) }
+    if (Reward.FESTIVE_BUNTING in rewards) bunting(at.x, top + unit * 0.06f, unit)
+    val golden = Reward.GOLDEN_WHEEL in rewards
+    listOf(0.22f, 0.66f).forEach { x -> wheel(at + Offset(unit * x, -unit * 0.1f), unit * 0.115f, rolled, golden) }
 }
 
-private fun DrawScope.wheel(middle: Offset, radius: Float, rolled: Float) {
+private fun DrawScope.bunting(left: Float, top: Float, unit: Float) = repeat(BUNTING_FLAGS) { nth ->
+    val flagWide = unit * 0.16f
+    val x = left + unit * 0.12f + nth * flagWide
+    val flag = Path().apply {
+        moveTo(x, top)
+        lineTo(x + flagWide, top)
+        lineTo(x + flagWide / 2f, top + unit * 0.14f)
+        close()
+    }
+    drawPath(flag, KidsPennants[nth % KidsPennants.size])
+}
+
+private fun DrawScope.wheel(middle: Offset, radius: Float, rolled: Float, golden: Boolean) {
     drawCircle(KidsWheel, radius, middle)
-    val shine = Brush.verticalGradient(KidsSteel, startY = middle.y - radius, endY = middle.y + radius)
+    val rim = if (golden) listOf(KidsSun, KidsGold) else KidsSteel
+    val shine = Brush.verticalGradient(rim, startY = middle.y - radius, endY = middle.y + radius)
     drawCircle(shine, radius * 0.68f, middle)
     repeat(3) { spoke ->
         rotate(spoke * 60f - Math.toDegrees((rolled / radius).toDouble()).toFloat(), middle) {
@@ -142,10 +184,11 @@ private fun DrawScope.wheel(middle: Offset, radius: Float, rolled: Float) {
             drawLine(KidsSpoke, middle - reach, middle + reach, strokeWidth = radius * 0.14f)
         }
     }
-    drawCircle(KidsSpoke, radius * 0.2f, middle)
+    drawCircle(if (golden) KidsGold else KidsSpoke, radius * 0.24f, middle)
 }
 
 internal const val KIDS_TRAIN_TAG = "kids-train"
 internal val TALLEST = 150.dp
 private const val TRAIN_SHARE = 0.2f
 private const val PUFFS = 5
+private const val BUNTING_FLAGS = 4

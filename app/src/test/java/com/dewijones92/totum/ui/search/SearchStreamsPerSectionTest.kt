@@ -76,8 +76,8 @@ class SearchStreamsPerSectionTest {
         MusicSong(
             videoId = title.filter { it.isLetterOrDigit() },
             title = title,
-            artist = "Nina Simone",
-            album = "I Put A Spell On You",
+            artist = "Nora Simmons",
+            album = "I Put A Spoon On You",
             durationSeconds = 174,
             thumbnailUrl = null,
             watchUrl = HttpUrl.of("https://www.youtube.com/watch?v=${title.filter { it.isLetterOrDigit() }}"),
@@ -230,10 +230,10 @@ class SearchStreamsPerSectionTest {
 
     @Test
     fun `an audiobook torrent queues as book chapters`() = runTest(dispatcher) {
-        homeServer.files = listOf(TorrentFile(index = 0, path = "Dune/Dune.m4b", sizeBytes = 1_000))
+        homeServer.files = listOf(TorrentFile(index = 0, path = "Dorn/Dorn.m4b", sizeBytes = 1_000))
         val model = model(withHomeServer = true)
 
-        model.playTorrent(torrent("Dune - Frank Herbert [M4B]").copy(category = TorrentCategory.AUDIOBOOKS))
+        model.playTorrent(torrent("Dorn - Frida Halvard [M4B]").copy(category = TorrentCategory.AUDIOBOOKS))
         advanceUntilIdle()
 
         assertEquals(MediaContentKind.AUDIOBOOK, playback.lastItem?.contentKind)
@@ -271,15 +271,15 @@ class SearchStreamsPerSectionTest {
     fun `a source that has not answered does not hold back the ones that have`() = runTest(dispatcher) {
         val model = model()
         backgroundScope.launch { model.uiState.collect {} }
-        startSearch(model, "novara")
+        startSearch(model, "norvale")
 
-        podcastGate.complete(page(podcast("Novara FM")))
+        podcastGate.complete(page(podcast("Norvale FM")))
         runCurrent()
 
         val results = model.uiState.value.results
         assertTrue("results must already be Loaded, not still Searching", results is Results.Loaded)
         assertEquals(
-            listOf("Novara FM"),
+            listOf("Norvale FM"),
             (results as Results.Loaded).podcasts.itemsOrNull?.map { it.title },
         )
         assertTrue(results.videos.isSearching)
@@ -296,7 +296,7 @@ class SearchStreamsPerSectionTest {
         assertTrue((model.uiState.value.results as Results.Loaded).podcasts.isSearching)
 
         podcastGate.complete(page(podcast("A Feed")))
-        musicGate.complete(page(song("Feeling Good")))
+        musicGate.complete(page(song("Feeling Gold")))
         runCurrent()
         assertTrue("the books are still out", (model.uiState.value.results as Results.Loaded).stillSearching)
 

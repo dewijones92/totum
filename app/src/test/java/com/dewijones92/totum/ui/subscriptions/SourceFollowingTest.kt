@@ -21,12 +21,12 @@ class SourceFollowingTest {
 
     private val channel = MediaSource.VideoChannel(
         id = SourceId(CHANNEL_URL),
-        title = "Novara Media",
+        title = "Norvale Media",
         channelUrl = HttpUrl.of(CHANNEL_URL),
     )
     private val feed = MediaSource.PodcastFeed(
         id = SourceId(FEED_URL),
-        title = "Football Daily",
+        title = "Football Dairy",
         feedUrl = HttpUrl.of(FEED_URL),
     )
     private val channelCalls = mutableListOf<Pair<MediaSource.VideoChannel, Boolean>>()
@@ -53,7 +53,7 @@ class SourceFollowingTest {
         title = "Protesters around the world",
         publishedAt = null,
         duration = null,
-        author = "Middle East Eye",
+        author = "Middle Marsh Eye",
         mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=v1"),
     )
 
@@ -141,7 +141,7 @@ class SourceFollowingTest {
     }
 
     private companion object {
-        const val CHANNEL_URL = "https://www.youtube.com/channel/UCnovara"
-        const val FEED_URL = "https://podcasts.example.com/football-daily.xml"
+        const val CHANNEL_URL = "https://www.youtube.com/channel/UCnorvale"
+        const val FEED_URL = "https://podcasts.example.com/football-dairy.xml"
     }
 }

@@ -22,8 +22,11 @@ import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.dataSaverSound
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PictureRule
+import com.dewijones92.totum.queue.PictureWhy
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.QueueNotice
+import com.dewijones92.totum.queue.SoundOrPicture
+import com.dewijones92.totum.queue.SoundWhy
 import com.dewijones92.totum.queue.isSound
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.settings.PlaybackMode
@@ -31,6 +34,7 @@ import com.dewijones92.totum.ui.common.ListenMode
 import com.dewijones92.totum.ui.common.MediaItemActions
 import com.dewijones92.totum.ui.common.RowRefusal
 import com.dewijones92.totum.ui.common.UiEffects
+import com.dewijones92.totum.ui.qualityControl
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.MediaFormat
@@ -47,6 +51,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -201,15 +207,131 @@ class ModeSwitchUsesThePlayingItemTest {
         queue.peek(video("current"))
         controller.seekTo(POSITION)
 
+        assertTrue(model.quality.value.canListen)
+        assertFalse(model.quality.value.listening)
+        assertTrue(qualityControl(model.quality.value, model).offersListenOrWatch(hasVideo = false))
+        assertEquals(false, controller.lastAudioOnly)
+
         model.listen()
         advanceUntilIdle()
         assertEquals("https://media.test/current-audio?n=solved", controller.lastItem?.mediaUrl?.value)
+        assertEquals(true, controller.lastAudioOnly)
         assertEquals(POSITION, controller.lastStartPositionMs)
+        assertTrue(model.quality.value.listening)
+        assertEquals(
+            MediaItemId("current") to SoundOrPicture.Sound(SoundWhy.LISTEN_PRESSED_THERE),
+            queue.soundOrPicture.value,
+        )
+        assertTrue(rule.listening(MediaItemId("current")))
 
         model.watch()
         advanceUntilIdle()
         assertEquals("https://media.test/current-video?n=solved", controller.lastItem?.mediaUrl?.value)
+        assertEquals(false, controller.lastAudioOnly)
+        assertFalse(model.quality.value.listening)
+        assertEquals(
+            MediaItemId("current") to SoundOrPicture.Picture(PictureWhy.ASKED_FOR),
+            queue.soundOrPicture.value,
+        )
+        assertEquals(SoundOrPicture.Picture(PictureWhy.SCREEN_THERE), rule.of(video("earlier").item))
+        assertFalse(rule.listening(MediaItemId("current")))
+        assertFalse(rule.listening(MediaItemId("earlier")))
         assertEquals(PlaybackMode.AUTO, preferences.settings.value.playbackMode)
+    }
+
+    @Test
+    fun `a video without a separate audio-only stream still offers Listen and plays with the picture off`() = runTest(
+        dispatcher,
+    ) {
+        val (queue, model) = fixture(backgroundScope)
+        engine.registerMedia(
+            watchUrl("muxed"),
+            MediaMetadata(
+                "muxed",
+                "Signal Drift",
+                null,
+                900,
+                null,
+                listOf(
+                    MediaFormat(
+                        "18", "mp4", 640, 360, true, true, null,
+                        "https://media.test/muxed-av?n=solved", "avc1", "mp4a",
+                    ),
+                ),
+            ),
+        )
+        controller.playsOnFlow.value = TV
+        queue.peek(video("muxed"))
+        controller.seekTo(POSITION)
+
+        assertTrue(model.quality.value.canListen)
+        assertFalse(model.quality.value.listening)
+        assertTrue(qualityControl(model.quality.value, model).offersListenOrWatch(hasVideo = false))
+        assertEquals(false, controller.lastAudioOnly)
+
+        model.listen()
+        advanceUntilIdle()
+        assertEquals(true, controller.lastAudioOnly)
+        assertEquals(POSITION, controller.lastStartPositionMs)
+        assertTrue(model.quality.value.canListen)
+        assertTrue(model.quality.value.listening)
+        assertEquals(
+            MediaItemId("muxed") to SoundOrPicture.Sound(SoundWhy.LISTEN_PRESSED_THERE),
+            queue.soundOrPicture.value,
+        )
+
+        model.watch()
+        advanceUntilIdle()
+        assertEquals(false, controller.lastAudioOnly)
+        assertFalse(model.quality.value.listening)
+    }
+
+    @Test
+    fun `row and sheet actions reflect the active TV listen state and per-item picture overrides`() = runTest(
+        dispatcher,
+    ) {
+        val (queue, model) = fixture(backgroundScope)
+        val rows = MediaItemActions(
+            queue,
+            {},
+            DefaultSourceLocator(FakePodcastRepository(), engine),
+            this,
+            object : ListenMode {
+                override val listening get() = rule.listening()
+                override fun listeningFor(itemId: MediaItemId) = rule.listening(itemId)
+                override fun choose(audio: Boolean) = rule.choose(listen = audio, preferences)
+            },
+            object : UiEffects {
+                override fun couldNot(refusal: RowRefusal) = Unit
+                override fun announce(message: String) = Unit
+                override fun expandPlayer() = Unit
+            },
+        )
+        controller.playsOnFlow.value = TV
+        queue.peek(video("current"))
+
+        assertFalse(rows.audioModeFor(MediaItemId("current")))
+        model.listen()
+        advanceUntilIdle()
+        assertTrue(rows.audioModeFor(MediaItemId("current")))
+        assertTrue(rows.audioModeFor(MediaItemId("earlier")))
+        assertEquals(TV.device, rule.listenOnDevice.value)
+
+        model.watch()
+        advanceUntilIdle()
+        assertFalse(rows.audioModeFor(MediaItemId("current")))
+        assertFalse(rows.audioModeFor(MediaItemId("earlier")))
+        assertEquals(null, rule.listenOnDevice.value)
+
+        metered = true
+        assertFalse(rows.audioModeFor(MediaItemId("current")))
+        assertTrue(rows.audioModeFor(MediaItemId("earlier")))
+
+        queue.peek(video("earlier"))
+        model.watch()
+        advanceUntilIdle()
+        assertFalse(rows.audioModeFor(MediaItemId("earlier")))
+        assertTrue(rows.audioModeFor(MediaItemId("other")))
     }
 
     @Test

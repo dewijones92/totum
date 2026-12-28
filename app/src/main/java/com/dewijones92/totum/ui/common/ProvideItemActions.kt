@@ -229,6 +229,8 @@ private class ContainerItemActions(
 
     override val audioMode: Boolean get() = rows.audioMode
 
+    override fun audioModeFor(itemId: MediaItemId): Boolean = rows.audioModeFor(itemId)
+
     private val rejecter by lazy {
         NotForMeRejecter(container.playbackQueue, container.notForMe) { container.playbackController.setPlaying(false) }
     }
@@ -300,7 +302,7 @@ private class ContainerItemActions(
 
     override fun switchMode(item: MediaItem) {
         // Labels come from the row; the mode change and its announcement live in MediaItemActions.
-        rows.switchMode(item, toAudio = !rows.audioMode, audioOnMessage = "", videoOnMessage = "")
+        rows.switchMode(item, toAudio = !audioModeFor(item.id), audioOnMessage = "", videoOnMessage = "")
     }
 }
 
@@ -344,6 +346,10 @@ private fun startRadioMix(container: AppContainer, items: List<MediaItem>) {
     if (seeds.isEmpty()) return
     container.applicationScope.launch { container.musicRadio.startMix(seeds) }
 }
+
+/** A radio starts from a song of YouTube, so a file on the phone or a karaoke song has none. */
+internal val MediaItem.canStartRadio: Boolean
+    get() = contentKind == MediaContentKind.MUSIC && radioVideoId() != null
 
 internal fun MediaItem.radioVideoId(): String? = mediaUrl?.youTubeVideoId() ?: HttpUrl.parse(id.value)?.youTubeVideoId()
 

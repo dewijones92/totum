@@ -26,10 +26,10 @@ already offered and not "not for me" (`MusicRadio.wanted`), so a batch dominated
 
 | Radio group | Songs | Distinct artists | Commonest credited artist |
 |---|---|---|---|
-| Radio · Two Guitar Heroes | 40 | 35 | Francisco Tárrega, 24 (60%) |
-| Radio · The Chopin Project : Trilogy | 49 | 72 | Camille Thomas, 17 (35%) |
+| Radio · Two Guitar Herons | 40 | 35 | Francisco Tárrega, 24 (60%) |
+| Radio · The Chopin Pantry : Trilogy | 49 | 72 | Camilla Thorne, 17 (35%) |
 | Radio · Rodrigo: Cançoneta … (the longer one) | 48 | 88 | Sir Neville Marriner, 13 (27%) |
-| Radio · Pepe Romero | 110 | 116 | Pepe Romero, 29 (26%) |
+| Radio · Pepe Romano | 110 | 116 | Pepe Romano, 29 (26%) |
 | Radio · María (123 across three blocks) | 123 | 110 | Francisco Tárrega, 26 (21%) |
 
 So the complaint is real for the artist level: one credited name can fill a quarter to three fifths of a radio block.
@@ -61,8 +61,8 @@ batch as offered), so they do not return. (The size of a real batch was not meas
 
 Why it was not built here:
 
-- It changes shipped radio behaviour on a taste call: how much of an *artist's own* radio should be that artist (Pepe Romero's
-  radio is expected to be mostly Pepe Romero). The cap, and whether the seed's own artist is exempt, are Dewi's to pick.
+- It changes shipped radio behaviour on a taste call: how much of an *artist's own* radio should be that artist (Pepe Romano's
+  radio is expected to be mostly Pepe Romano). The cap, and whether the seed's own artist is exempt, are Dewi's to pick.
 - `MusicRadioTest` builds every song with the same artist ("someone"), so the cap would turn its batch-size assertions red; the
   fixtures would need distinct artists first. Not a one-line change, so it was left for a decision rather than slipped in.
 - The cap is per batch, not per station: a station's earlier songs are not counted, because `Station` persists only the offered

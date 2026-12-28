@@ -12,7 +12,7 @@ class ItemShieldTest {
     private val item = MediaItem(
         id = MediaItemId("a"),
         sourceId = SourceId("s"),
-        title = "Alcaraz beats Sinner",
+        title = "Alcobar beats Sollner",
         publishedAt = null,
         duration = 120.minutes,
         thumbnailUrl = HttpUrl.parse("https://img.example/a.jpg"),
@@ -21,12 +21,12 @@ class ItemShieldTest {
     @Test
     fun `no shield shows the item as it is`() {
         val face = NoShield.face(item)
-        assertEquals("Alcaraz beats Sinner", face.title)
+        assertEquals("Alcobar beats Sollner", face.title)
         assertEquals(120.minutes, face.duration)
         assertFalse(face.shielded)
         assertFalse(face.blurThumbnail)
         assertEquals(item.thumbnailUrl, face.artworkUrl)
-        assertEquals("Alcaraz beats Sinner", NoShield.titleOf(item))
+        assertEquals("Alcobar beats Sollner", NoShield.titleOf(item))
     }
 
     @Test

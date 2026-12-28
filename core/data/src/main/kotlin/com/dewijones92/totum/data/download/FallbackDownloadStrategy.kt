@@ -18,7 +18,7 @@ import kotlin.coroutines.CoroutineContext
  *
  * The shape mirrors `FallbackSearchSource`, for the same reason: one path handles almost
  * everything, and a second exists for the cases the first cannot reach — here, the videos YouTube
- * serves to the signed-in app and refuses to yt-dlp. Novara's members-only uploads sat in Dewi's
+ * serves to the signed-in app and refuses to yt-dlp. Norvale's members-only uploads sat in Dewi's
  * queue for days as "asking again cannot help", correctly, because nothing was ever going to ask
  * differently (report 0.1.346).
  *

@@ -25,12 +25,12 @@ import org.junit.Test
 class DownloadChooserTest {
 
     private val video = MediaItem(
-        id = MediaItemId("peppa"),
-        sourceId = SourceId("peppa"),
-        title = "Peppa",
+        id = MediaItemId("pimmy"),
+        sourceId = SourceId("pimmy"),
+        title = "Pimmy",
         publishedAt = null,
         duration = null,
-        mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=peppa"),
+        mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=pimmy"),
     )
     private val episode = video.copy(id = MediaItemId("ep"), mediaUrl = HttpUrl.of("https://feed.test/ep.mp3"))
 
@@ -247,7 +247,7 @@ class DownloadChooserTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(0, rig.asked.size)
-        assertEquals(listOf(MediaItemId("peppa") to true, MediaItemId("ep") to false), rig.downloads.requested)
+        assertEquals(listOf(MediaItemId("pimmy") to true, MediaItemId("ep") to false), rig.downloads.requested)
     }
 
     @Test
@@ -259,6 +259,6 @@ class DownloadChooserTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals("the where-question needs a dialog too", 0, rig.asked.size)
-        assertEquals(listOf(MediaItemId("peppa") to true), rig.downloads.requested)
+        assertEquals(listOf(MediaItemId("pimmy") to true), rig.downloads.requested)
     }
 }

@@ -30,6 +30,7 @@ import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_START_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerScreen
+import com.dewijones92.totum.ui.kids.PageGroup
 import com.dewijones92.totum.ui.kids.RESTS_AFTER_MS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -167,7 +168,7 @@ class KidsGamesTest {
     }
 
     @Test
-    fun sidewaysTheDragonStandsBesideThePictures() {
+    fun sidewaysMangoStandsBesideThePictures() {
         games.show(games.finding, widthDp = 800, heightDp = 360)
         games.assertBigEnough(count = 2)
         compose.onNodeWithTag(KIDS_AGAIN_TAG).assertIsDisplayed()
@@ -255,6 +256,7 @@ class KidsGamesTest {
         compose.setContent {
             TotumTheme(darkTheme = false) { KidsCornerScreen(container, onBack = {}) }
         }
+        compose.openThePageAt(PageGroup.WORDS)
         val page = compose.onNodeWithTag(KIDS_PAGE_TAG)
         page.performScrollToNode(tagged("${KIDS_CHECK_TAG}zh"))
         page.performScrollToNode(tagged("${KIDS_LEAVE_OUT_TAG}cy/dog"))

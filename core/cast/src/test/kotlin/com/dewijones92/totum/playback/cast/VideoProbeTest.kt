@@ -81,6 +81,20 @@ class VideoProbeTest {
     }
 
     @Test
+    fun `sound in pieces with an index has no picture, and a film in pieces has one whichever track comes first`() {
+        val sound = soundInPieces()
+        val film = fixture("avc-fragmented-sidx.mp4").readBytes()
+
+        assertTrue(VideoProbe.of(bytes(sound), "sound") is FoundVideo.NoPicture)
+        assertTrue(VideoProbe.of(bytes(film), "film") is FoundVideo.Fragmented)
+        assertTrue(VideoProbe.of(bytes(withItsSoundFirst(film, sound)), "sound first") is FoundVideo.Fragmented)
+    }
+
+    private fun bytes(file: ByteArray) = RangeReader { span ->
+        file.copyOfRange(span.first.toInt(), minOf(span.last + 1, file.size.toLong()).toInt())
+    }
+
+    @Test
     fun `a file that is not video says so rather than failing`() {
         val text = File.createTempFile("not-video", ".txt").apply {
             writeText("hello")

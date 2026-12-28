@@ -70,7 +70,7 @@ class QueueAutoDownloader(
      * What is playing right now, which is fetched before the rest of the queue.
      *
      * Not the cursor: a PEEK leaves `currentIndex` at -1 by design, and a peek is precisely how the
-     * reported case arose. Reported from a real device (0.1.435): a Ms Rachel video he was 52 minutes
+     * reported case arose. Reported from a real device (0.1.435): a Ms Rowena video he was 52 minutes
      * into sat first in a 47-item queue with NO download event at all, while the downloader ground
      * through a podcast that was 403ing and retrying.
      *
@@ -550,8 +550,8 @@ class QueueAutoDownloader(
         )
         !fetchesAudioOnly(entry.item) -> Skip(
             "no audio-only fetch",
-            "there is no audio-only fetch for it (a film kept on the home server is a whole file), and fetching " +
-                "the whole thing is not this feature; a tap on Download still copies it",
+            "there is no audio-only fetch for it: a film kept on the home server is a whole file, which only a " +
+                "tap on Download copies, and a file on this phone or a karaoke song is not downloaded at all",
         )
         else -> null
     }

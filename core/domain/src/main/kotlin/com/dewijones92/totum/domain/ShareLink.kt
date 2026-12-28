@@ -14,6 +14,7 @@ public sealed interface ShareLink {
 
 public fun MediaItem.shareLink(homeHost: String?): ShareLink {
     if (isTorrent) return ShareLink.TitleOnly("a torrent has no public address, only the Pi's stream")
+    if (isKaraoke) return ShareLink.TitleOnly("the karaoke page is the owner's own, so its address is not given away")
     val watch = listOfNotNull(mediaUrl, HttpUrl.parse(id.value)).firstOrNull { it.youTubeVideoId() != null }
     if (watch != null) return ShareLink.Link(watch.canonicalWatchUrl(), "a YouTube video, as its watch address")
     val media = mediaUrl ?: return ShareLink.TitleOnly("no address is known for it")

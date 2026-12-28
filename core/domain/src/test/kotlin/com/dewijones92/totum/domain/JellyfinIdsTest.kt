@@ -19,8 +19,8 @@ class JellyfinIdsTest {
 
     @Test
     fun `an episode carries its season and episode, a film carries none`() {
-        val episode = item("jellyfin:abcd1234", "S02E05 · The Creek", "Bluey")
-        val film = item("jellyfin:ef567890", "Heat", null)
+        val episode = item("jellyfin:abcd1234", "S02E05 · The Creek", "Blonk")
+        val film = item("jellyfin:ef567890", "Hoof", null)
 
         assertEquals(EpisodeCode(2, 5), episode.jellyfinEpisode)
         assertNull(film.jellyfinEpisode)

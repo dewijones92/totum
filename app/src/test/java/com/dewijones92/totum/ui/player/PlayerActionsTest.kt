@@ -201,6 +201,23 @@ class PlayerActionsTest {
     }
 
     @Test
+    fun `setAudioOnly on a target keeps skip silence and boost`() {
+        targetState = deckState(sound = SoundSettings(skipSilence = true, boost = VolumeBoost.AUTO, audioOnly = false))
+        target.setAudioOnly(true)
+        targetState = deckState(sound = SoundSettings(skipSilence = true, boost = VolumeBoost.AUTO, audioOnly = true))
+        target.setAudioOnly(false)
+
+        assertEquals(
+            listOf(
+                SoundSettings(skipSilence = true, boost = VolumeBoost.AUTO, audioOnly = true),
+                SoundSettings(skipSilence = true, boost = VolumeBoost.AUTO, audioOnly = false),
+            ),
+            sent().map { it.sound },
+        )
+        assertEquals(listOf(TargetAction.SOUND, TargetAction.SOUND), sent().map { it.action })
+    }
+
+    @Test
     fun `skip silence and boost go to the phone's controller on the phone`() {
         controller.emitState(phonePlaying())
 

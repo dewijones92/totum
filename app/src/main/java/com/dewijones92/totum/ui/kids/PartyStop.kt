@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,15 +36,20 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Face
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.mango.Bones
+import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsCloth
 import com.dewijones92.totum.theme.KidsJumpers
 import com.dewijones92.totum.theme.KidsLight
@@ -63,9 +69,11 @@ internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
     fun blow(nth: Int) {
         if (nth in out) return
         out = out + nth
-        travels.count(out.size)
+        travels.count(out.size, after = Noise.PUFF)
     }
+    DisposableEffect(travels) { onDispose { travels.tells(Happening.MusicEnds) } }
     LaunchedEffect(dances) {
+        if (dances) travels.tells(Happening.Music(BEAT_MS))
         if (dances) delay(STANDS_MS)
         travels.say("happy-birthday")
     }
@@ -87,14 +95,17 @@ private fun partyCake(voyage: Voyage): Cake {
     return made.copy(candles = made.candles.takeIf { it > 0 } ?: voyage.candles)
 }
 
+private const val BEAT_MS = 520L
+
 private class Seat(val at: Dot, val share: Float)
 
-private class Seats(val table: Float, val cake: Float, val birthday: Seat, val guests: List<Seat>)
+private class Seats(val table: Float, val cake: Float, val birthday: Seat, val driver: Seat, val guests: List<Seat>)
 
 private val SIDEWAYS = Seats(
     table = 0.84f,
     cake = 0.52f,
     birthday = Seat(Dot(0.75f, 0.86f), 0.4f),
+    driver = Seat(Dot(0.35f, 0.87f), 0.24f),
     guests = listOf(
         Seat(Dot(0.08f, 0.9f), 0.24f),
         Seat(Dot(0.925f, 0.9f), 0.22f),
@@ -106,6 +117,7 @@ private val UPRIGHT = Seats(
     table = 0.84f,
     cake = 0.46f,
     birthday = Seat(Dot(0.84f, 0.86f), 0.32f),
+    driver = Seat(Dot(0.28f, 0.86f), 0.23f),
     guests = listOf(
         Seat(Dot(0.13f, 0.88f), 0.24f),
         Seat(Dot(0.13f, 0.68f), 0.22f),
@@ -117,11 +129,34 @@ private val UPRIGHT = Seats(
 @Composable
 private fun Guests(board: Board, seats: Seats, travels: Travels, clock: FloatState, dances: Boolean) {
     val voyage = travels.voyage
+    val hasDriver = LocalDriver.current.driver.face != Face.NOBODY
     val others = listOf(GRANDMA, GRANDAD) + voyage.luggage.friends
-    others.zip(seats.guests).sortedBy { (_, seat) -> seat.at.y }.forEach { (guest, seat) ->
-        key(guest) { Guest(guest, seat, board, travels, clock, dances, others.indexOf(guest)) }
+    val seated = others.zip(seats.guests) + (voyage.birthday to seats.birthday)
+    val items = seated.mapIndexed { nth, pair ->
+        Triple(pair.second.at.y, nth, Pair<Passenger?, Seat>(pair.first, pair.second))
+    } + if (hasDriver) listOf(Triple(seats.driver.at.y, DRIVER_KEY, null to seats.driver)) else emptyList()
+    items.sortedBy { it.first }.forEach { (_, nth, sits) ->
+        val (guest, seat) = sits
+        key(nth) {
+            if (guest == null) {
+                val side = maxOf(board.share(seat.share), 64.dp)
+                DriverAtTheParty(
+                    side = side,
+                    clock = clock,
+                    dances = dances,
+                    modifier = Modifier.offset {
+                        val foot = board.spot(seat.at)
+                        IntOffset(
+                            (foot.x - side.toPx() / 2).roundToInt(),
+                            (foot.y - side.toPx() * TALL_GUEST).roundToInt(),
+                        )
+                    }.size(side, side * TALL_GUEST),
+                )
+            } else {
+                Guest(guest, seat, board, travels, clock, dances, nth)
+            }
+        }
     }
-    Guest(voyage.birthday, seats.birthday, board, travels, clock, dances, others.size)
 }
 
 @Composable
@@ -135,11 +170,11 @@ private fun Guest(
     nth: Int,
 ) {
     val side = maxOf(board.share(seat.share), 64.dp)
-    val mango = guest == Voyage.MANGO
-    val jumper = KidsJumpers[nth % KidsJumpers.size].takeIf { !mango && guest.drawn !in WHOLE }
+    if (guest == Voyage.MANGO) return AtTheParty(seat, side, board, travels, clock)
+    val jumper = KidsJumpers[nth % KidsJumpers.size].takeIf { guest.drawn !in WHOLE }
     val tall = if (jumper == null) 1f else TALL_GUEST
     Greeting(
-        drawn = if (mango) "mango laughs" else guest.drawn,
+        drawn = guest.drawn,
         side = side,
         spoken = Words.written(travels.clip(guest.word)),
         tag = "$KIDS_GUEST_TAG$nth",
@@ -153,6 +188,18 @@ private fun Guest(
         dances = dances,
         jumper = jumper,
     )
+}
+
+@Composable
+private fun AtTheParty(seat: Seat, side: Dp, board: Board, travels: Travels, clock: FloatState) {
+    val mascot = LocalMango.current ?: return
+    val wide = side * (Bones.WIDE / Bones.HIGH)
+    val spoken = Words.written(travels.clip("mango"))
+    val place = Modifier.offset {
+        val foot = board.spot(seat.at)
+        IntOffset((foot.x - wide.toPx() * 0.4f).roundToInt(), (foot.y - side.toPx()).roundToInt())
+    }.size(wide, side)
+    MangoHere(mascot, clock, place, spoken) { travels.say("mango") }
 }
 
 @Composable
@@ -273,4 +320,5 @@ private val TOUCH = 64.dp
 private val WIPE = 16.dp
 internal const val KIDS_GUEST_TAG = "kids-guest-"
 internal const val KIDS_CANDLES_TAG = "kids-candles"
+private const val DRIVER_KEY = -1
 private const val STARS = 26

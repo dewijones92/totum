@@ -14,7 +14,7 @@ updated: 2026-12-24
 > 2026-11-14" section below still lists `saveProgress`/`standInFor`, `announceEnd`'s duplicate guard and the cast player's source
 > duration as owed. It is "in part".
 
-Reports 20261101T174143 ("finished on the TV, app says 70%") and 20261101T205710 (TV off, app showed Peep Show):
+Reports 20261101T174143 ("finished on the TV, app says 70%") and 20261101T205710 (TV off, app showed Pond Show):
 - `Media3PlaybackController.saveProgress` returns on a blank receiver mediaId (~1008), so nothing is saved while casting;
 - `RemoteEnd.seen` is seeded only from a named item, so the TV's end is missed (no mark played, no advance);
 - `PlaybackService.switchTo` caches `lastHandoffItem` only at cast start (~477-485), so the phone takes back the item
