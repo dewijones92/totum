@@ -70,6 +70,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     var notPinned = false
     var progress = Progress()
     var known = Guide.KNOWN
+    var pressedInstead: ((String) -> Unit)? = null
     val did = mutableListOf<Act>()
     var endsInMs: Long? = null
     var barsDp by mutableStateOf<Int?>(null)
@@ -188,6 +189,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     }
 
     fun touch(tag: String) {
+        pressedInstead?.let { return it(tag) }
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
     }

@@ -106,6 +106,7 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
     }
 
     fun rubOne(tag: String) {
+        games.pressedInstead?.let { return it(tag) }
         compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
@@ -127,25 +128,23 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
 
     private fun thePatch() {
         PumpkinField.of(games.voyage.patchesPlayed).finds.forEach { find ->
-            compose.onNodeWithTag(KIDS_FIELD_TAG).performTouchInput {
-                click(Offset(width * find.at.x, height * find.at.y))
-            }
+            games.pressedInstead?.invoke(KIDS_FIELD_TAG) ?: drivesTo(find)
             games.pass(ms = 3_000)
         }
         PumpkinSize.entries.forEach { games.touch("$KIDS_PUMPKIN_TAG${it.name}") }
         games.pass(ms = 2_000)
     }
 
+    private fun drivesTo(find: Find) {
+        compose.onNodeWithTag(KIDS_FIELD_TAG).performTouchInput {
+            click(Offset(width * find.at.x, height * find.at.y))
+        }
+    }
+
     private fun theBakery() {
         repeat(Baking.MOST_EGGS) { games.touch("$KIDS_EGG_TAG$it") }
-        compose.onNodeWithTag(KIDS_BOWL_TAG).performTouchInput {
-            val middle = Offset(center.x, center.y * 0.9f)
-            fun at(turn: Float) = (turn * 2 * PI.toFloat()).let { middle + Offset(cos(it), sin(it)) * (width * 0.3f) }
-            down(at(0f))
-            (1..60).forEach { moveTo(at(it / 15f)) }
-            up()
-        }
-        compose.waitForIdle()
+        games.pressedInstead?.invoke(KIDS_BOWL_TAG) ?: stirs()
+        games.pass(ms = 6_000)
         games.touch(KIDS_TRAY_TAG)
         games.pass(ms = 3_000)
         repeat(2) { games.touch(KIDS_GO_ON_TAG) }
@@ -153,10 +152,19 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
         games.pass(ms = 3_000)
     }
 
+    private fun stirs() {
+        compose.onNodeWithTag(KIDS_BOWL_TAG).performTouchInput {
+            val middle = Offset(center.x, center.y * 0.9f)
+            fun at(turn: Float) = (turn * 2 * PI.toFloat()).let { middle + Offset(cos(it), sin(it)) * (width * 0.3f) }
+            down(at(0f))
+            (1..60).forEach { moveTo(at(it / 15f)) }
+            up()
+        }
+    }
+
     private fun theParty() {
         repeat(games.voyage.luggage.cake.candles) {
-            compose.onNodeWithTag(KIDS_CANDLES_TAG).performTouchInput { click(center) }
-            compose.waitForIdle()
+            games.touch(KIDS_CANDLES_TAG)
         }
         games.touch(KIDS_GO_ON_TAG)
     }

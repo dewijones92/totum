@@ -220,8 +220,28 @@ private fun Bowl(board: Board, baking: Baking, onStir: (Dot, Dot) -> Unit, onLif
         turned = atan2(at.y - middle.y, at.x - middle.x)
         onStir(Dot(at.x, at.y), Dot(middle.x, middle.y))
     }
+    fun stirTo(turns: Float) {
+        val angle = turns * 2 * PI.toFloat()
+        stir(middle + Offset(cos(angle), sin(angle)) * board.side * 0.2f)
+    }
+    var stirs by remember { mutableStateOf(false) }
+    fun stirItAll() {
+        if (stirs) return
+        stirs = true
+        scope.launch {
+            var stirred = 0f
+            stirTo(stirred)
+            Animatable(0f).animateTo(Stirring.ENOUGH + 0.1f, tween(STIRS_MS, easing = LinearEasing)) {
+                while (stirred < value) {
+                    stirred = minOf(stirred + A_BIT_OF_A_TURN, value)
+                    stirTo(stirred)
+                }
+            }
+        }
+    }
+    val spoken = stringResource(R.string.kids_stir)
     Box(
-        Modifier.fillMaxSize().testTag(KIDS_BOWL_TAG).pointerInput(board) {
+        Modifier.fillMaxSize().testTag(KIDS_BOWL_TAG).spokenButton(spoken) { stirItAll() }.pointerInput(board) {
             awaitEachGesture {
                 val down = awaitFirstDown()
                 stir(down.position)
@@ -240,22 +260,7 @@ private fun Bowl(board: Board, baking: Baking, onStir: (Dot, Dot) -> Unit, onLif
             to = Dot(rim.x + across, rim.y),
             act = Act.STIR,
             glow = rim,
-        ) {
-            fun stirTo(turns: Float) {
-                val angle = turns * 2 * PI.toFloat()
-                stir(middle + Offset(cos(angle), sin(angle)) * board.side * 0.2f)
-            }
-            scope.launch {
-                var stirred = 0f
-                stirTo(stirred)
-                Animatable(0f).animateTo(Stirring.ENOUGH + 0.1f, tween(STIRS_MS, easing = LinearEasing)) {
-                    while (stirred < value) {
-                        stirred = minOf(stirred + A_BIT_OF_A_TURN, value)
-                        stirTo(stirred)
-                    }
-                }
-            }
-        }
+        ) { stirItAll() }
     }
 }
 
