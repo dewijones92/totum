@@ -35,7 +35,7 @@ every device, on the phone and on the Pi:
 | 1 | the original | there is one file and the device may take it |
 | 2 | the same picture in pieces of ours, the sound as AAC | always, where the picture can be cut |
 | 3 | another version the source has | the source offers several |
-| 4 | converting only the part that needs it | the sound now; the picture in the next pull request |
+| 4 | the picture converted to plain H.264, in pieces of ours | on a phone, for one file with a known length |
 | 5 | the sound alone | a film whose every picture was refused, and the card says so |
 | 6 | the original once more, and the TV plays what it can of it | only a Totum TV that says what it can play, for a film |
 | 7 | a plain message with the reason | nothing is left |
@@ -51,9 +51,33 @@ Its own list answers whether it hears a sound: yes and the film goes as it is, n
 What it refused counts until that list changes, so an update of the TV app gets every way again. An older one that says nothing is sent our
 pieces and does not walk, so nothing is ever remembered against it.
 
+**A picture is converted on the phone when nothing else is left** (`Rung.CONVERTED`, `ConvertedPicture`). It becomes H.264 in 8 bits
+without HDR, made while it is watched, in pieces of four seconds. The pieces, the lists and the sound beside it are those of every other cast.
+
+- *How tall.* Never taller than the film, 1080p or what the device says of H.264, and what a measured link carries. Then 720p, then 480p. The
+  frame rate stays; above 30 a second a 1080p picture is thinned out. The bit rate is twice the usual one, because a phone's encoder works in one pass.
+- *HDR.* The decoder is asked for plain light. Where it leaves the picture as PQ or HLG, Totum maps it itself.
+- *Jumps and pauses.* A jump starts the converter at that piece. It stays three pieces ahead and then waits.
+- *A slow or hot phone.* The first piece is made before the device hears of the film. Slower than 1.2 times real time means one height lower. So do,
+  while it plays, three slow pieces in a row or a phone that Android calls severely hot, from the same place. Below 480p the sound goes alone, and
+  the card says that the phone is too slow. It never just stops.
+- *A decoder that breaks down.* One that says it takes the film comes before one that does not say so. When it breaks before the first picture,
+  the next one is tried.
+- *The Pi never does it.* It has no such converter, and says so.
+
+What comes in several versions (YouTube), a live stream and a film whose length nobody knows are not converted.
+
+**A film without sound goes with silence beside its picture** when it goes in pieces, because the lists need a sound. A song without sound stays a failure.
+
+**A photo goes to the nearby device that is connected**, as the file where the device says it takes photos, and otherwise as a film that stands still. What
+was playing there comes back at its place and paused when the photo is put away.
+
+**Subtitles go beside a film that a DLNA TV gets as it is**, as SubRip, for a TV that says it reads them. With subtitles switched on, for a TV
+that does not say so, the pieces go first, because they carry the subtitles in themselves.
+
 **"Play what you can" is the last way** (`Rung.WHAT_PLAYS`, `CastLoad.playWhatYouCan`). It is tried only when every way
-that gives both the picture and the sound was refused, and the sound alone too. The TV then plays the picture without its sound, or the other way round, and the card
-says which half is missing. Never before, because the TV would take half of a film that could have come whole.
+that gives both the picture and the sound was refused, and the sound alone too. The TV then plays the picture without its
+sound, or the other way round, and the card says which half is missing. Never before, because the TV would take half of a film that could have come whole.
 
 **Totum TV that may not open on the screen** refused nothing. That ends the walk with its own words, and no other way is tried.
 
@@ -111,13 +135,16 @@ there yet. A few seconds later is better than stopping.
 ## Limits
 
 - **A device that reads no HLS** has only the original left, because our pieces are HLS or DASH. What is converted is not yet offered as one file.
-- **No picture is converted yet.** What a device cannot show at all comes as sound alone. The Pi never will: it says so and offers the phone.
+- **The Pi converts no picture.** It says so and offers the phone.
+- **What the phone itself cannot decode is not converted** either: MPEG-2, VC-1 and 10-bit H.264 on most phones.
+- **No photo goes to a Chromecast from the phone.** Google's player cannot put another item in the place of the one that plays and bring it back safely.
+- **No real phone has converted a film for a real TV yet.** The mapping of HDR in 10 bits depends on the phone's own decoder and graphics.
 - **Always stereo.** Only a Totum TV says how many channels it takes, and the converter does not ask yet.
 - **A choice about the sound can only be made on the phone**, for a device the phone plays to by itself.
 - **From outside the home, over the public address,** an item goes one way only.
 - **A TV that calls a broken stream a normal stop** is not asked for its source: the item waits at its place, and Play asks for a new address.
 - A Chromecast's codes for "I cannot play this" are taken from Google's list and were not seen on a device.
-- **A Totum TV that says a picture is too slow** plays it on. Converting it then waits for the picture converter.
+- **A Totum TV that says a picture is too slow** plays it on. It is not converted for that.
 - Films with copy protection are out of scope.
 
 ## What was run and seen (28 December 2026)

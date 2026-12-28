@@ -666,7 +666,7 @@ asked for. The device sees one address of ours, good for that item only.
 ## The next way when a device refuses (2026-12-28, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md))
 
 Totum tries the ways it has one after the other, each once, from the same place: the original, our own pieces with the sound as AAC, another
-version the source has, the sound alone. Only then it says that it does not play, and why. It is the same for a Chromecast, a DLNA TV, AirPlay,
+version the source has, the picture converted by the phone, the sound alone. Only then it says that it does not play, and why. It is the same for a Chromecast, a DLNA TV, AirPlay,
 Kodi, a PC page and a Totum TV. An item that no way plays is never marked as played.
 
 - A network that breaks, a device that is gone, a file that is gone and a source that does not answer are no refusals. They end it with that
@@ -683,10 +683,18 @@ Kodi, a PC page and a Totum TV. An item that no way plays is never marked as pla
   changes the order only.
 - Any sound the phone plays can be converted, also DTS, TrueHD, 96 kHz and 24 bits.
 - A live stream reaches a DLNA TV, AirPlay and Kodi as HLS, a few seconds behind.
-- **Not yet:** converting a picture, a converted file for a device that reads no HLS, more than two channels, and the choice about the sound for
+- **A picture the device does not play is converted by the phone** to plain H.264 while it is watched, at most 1080p, HDR made plain. The card
+  says so. A phone that is too slow or too hot goes to 720p, then 480p, then the sound alone, from the same place. The Pi does not do this. Not for
+  YouTube, live, or a film whose length nobody knows.
+- **A photo** opened in Totum can go to the connected nearby device, from the same button as for a PC page: as the photo where the device takes
+  one, otherwise as a film that stands still. What played there waits, paused at its place. Not to a Chromecast.
+- **Subtitles** go to a DLNA TV beside the original as a SubRip file when the TV says it reads them. When it does not and they are switched on,
+  the film goes in pieces, which carry them. Switching them on or off sends the film again from its place.
+- **Not yet:** a converted file for a device that reads no HLS, more than two channels, and the choice about the sound for
   a device the Pi plays to ([what is left](../todos/anything-plays-anywhere-what-is-left.md)).
 - In a report: `the ways to <device> are …` with every fact that decided, `refused by <device>; now …, then …`, `… is no refusal`,
-  `<way> plays on <device>`, and for the sound `is decoded by …` and `…Hz becomes …Hz`.
+  `<way> plays on <device>`, and for the sound `is decoded by …` and `…Hz becomes …Hz`. For a
+  picture: `… can become …`, `its first piece at … was made in …ms`, `a piece was made in …ms, …% of real time`, `decoded by …, encoded by …`.
 
 ## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
 
@@ -706,11 +714,12 @@ worse than on main.
 | a film in pieces, picture and sound in one file, with an index or without | ✅ | ✅ | ✅ | ✅ |
 | a YouTube video, a song that has a video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
 | a live stream | ✅ | ✅ | ✅ | ✅ |
-| a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
+| a photo | 🟡 not tried | 🟡 not tried | 🟡 not tried | 🟡 not tried |
 
 Beside them, five stand-ins that each take only what a device of their kind takes are played seventeen kinds of file, on the way a real one
 goes: a TV for H.264 and AAC only, one for pieces only, an old TV that reads no pieces, a speaker, and a box that plays everything. What
-they accept is decoded: the picture moves, the sound is heard, both are as long as the file.
+they accept is decoded: the picture moves, the sound is heard, both are as long as the file. Thirteen of those files are also sent the way a phone sends
+them, with FFmpeg in place of the phone's codecs, and picture and sound have to stay in step.
 
 What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart is
 still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS

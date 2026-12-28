@@ -227,7 +227,7 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
 - `:core:cast` — the plain-Kotlin half of casting (manifest, rung choice, container layouts and remuxers, the cast HTTP
   server, reach, `ScreenLink`, captions, probes, the `CastTvPort`), pure JVM with `explicitApi()`, package
   `…playback.cast`, so the Pi's `:cli` runs the same code as the phone (ADR 119). `:core:playback` keeps what touches
-  Media3, MediaCodec or Android (`CastStreams` as an adapter, `MediaCodecAudioEngine`, `CastHost`, `CastStatus`, `ScreenPlayer`); the stream server itself (`CastStreamServer`, `ProcessedAudio`) is here. Held by `koverVerify` (87.5%
+  Media3, MediaCodec or Android (`CastStreams` as an adapter, `MediaCodecAudioEngine`, `MediaCodecPictureEngine`, `CastHost`, `CastStatus`, `ScreenPlayer`); the stream server itself (`CastStreamServer`, `ProcessedAudio`, `ConvertedPicture`) is here. Held by `koverVerify` (87.5%
   on 2026-11-07).
 - `:core:sound` — the sound processing (`SilenceCutter`, `SpeechModel`, `SpeechTrack`, `LoudnessBoost`, `VolumeBoost`,
   `LookaheadLimiter`), pure JVM with `explicitApi()`, shared with the Pi (ADR 119). The Silero weights
