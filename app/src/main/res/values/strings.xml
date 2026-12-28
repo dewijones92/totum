@@ -303,16 +303,34 @@
     <string name="related_error">❌ Couldn\'t load related videos.</string>
 
     <string name="comments_title">Comments</string>
+    <string name="comments_title_with_count">%1$s · %2$s</string>
+    <string name="comments_sort_top">🔥 Top</string>
+    <string name="comments_sort_newest">🕒 Newest</string>
     <string name="comments_loading">⏳ Loading comments…</string>
     <string name="comments_empty">📭 No comments.</string>
     <string name="comments_disabled">🚫 Comments are turned off for this video.</string>
     <string name="comments_error">❌ Couldn\'t load comments.</string>
-    <!-- Compact reply count next to a comment; English-only app. -->
-    <string name="comments_replies" tools:ignore="PluralsCandidate">%1$d replies</string>
+    <string name="comments_show_more">Show more comments</string>
+    <string name="comments_loading_more">⏳ Loading more comments…</string>
+    <string name="comments_load_more_error">❌ Couldn\'t load more comments.</string>
+    <string name="comments_pinned">📌 Pinned</string>
+    <string name="comments_creator">Creator</string>
+    <string name="comments_verified">Verified author</string>
+    <string name="comments_hearted">❤️ Creator</string>
+    <string name="comments_edited">Edited</string>
+    <string name="comments_copy_what">comment</string>
+    <string name="comments_replies_view">💬 View replies</string>
+    <string name="comments_replies_many">💬 %1$s replies</string>
+    <plurals name="comments_replies_count">
+        <item quantity="one">💬 %1$d reply</item>
+        <item quantity="other">💬 %1$d replies</item>
+    </plurals>
     <string name="replies_hide">Hide replies</string>
     <string name="replies_loading">⏳ Loading replies…</string>
     <string name="replies_error">❌ Couldn\'t load replies.</string>
     <string name="replies_show_more">Show more replies</string>
+    <string name="replies_loading_more">⏳ Loading more replies…</string>
+    <string name="replies_load_more_error">❌ Couldn\'t load more replies.</string>
     <string name="like">Like</string>
     <string name="liked">👍 Liked</string>
     <string name="dislike">Dislike</string>
