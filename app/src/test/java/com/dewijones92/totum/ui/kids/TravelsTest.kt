@@ -1,12 +1,19 @@
 package com.dewijones92.totum.ui.kids
 
+import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
+import com.dewijones92.totum.kids.Lesson
+import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.SilentKidsVoice
+import com.dewijones92.totum.kids.Stop
+import com.dewijones92.totum.kids.Tune
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.WordId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TravelsTest {
@@ -53,5 +60,79 @@ class TravelsTest {
         travels.say("cow")
         travels.count(2)
         assertEquals(listOf(cow, two), heard())
+    }
+
+    private var kept: Voyage? = null
+
+    private fun from(voyage: Voyage) = Travels(voyage, KidsSettings(), voice, emptySet()) { kept = it }
+
+    @Test
+    fun `a chapter opens with its scene once, and closes with one`() {
+        val travels = from(Voyage(lesson = null))
+        travels.arrive(Stop.PATCH, chosen = null)
+        val opens = Aside.Opens(Chapter.BIRTHDAY)
+        assertEquals(opens, travels.aside)
+        travels.told(Aside.Closes(Chapter.BIRTHDAY, was = 0f))
+        assertEquals("only the scene that is shown can end", opens, travels.aside)
+        travels.told(opens)
+        assertNull(travels.aside)
+        assertEquals(setOf(Chapter.BIRTHDAY), kept?.told)
+        travels.toTheMap()
+        travels.arrive(Stop.PATCH, chosen = null)
+        assertNull("it is told twice", travels.aside)
+        Stop.entries.forEach { stop ->
+            travels.arrive(stop, chosen = null)
+            assertNull("a scene in the middle of a chapter", travels.aside)
+            travels.finish(Luggage())
+        }
+        assertEquals(Aside.Closes(Chapter.BIRTHDAY, was = 0.75f), travels.aside)
+        assertEquals("the ending is kept before it is told", 1, kept?.ride)
+    }
+
+    @Test
+    fun `a world that closes knows how much of its colour was there before`() {
+        val all = Stop.entries.toSet()
+        val byHand = Voyage().openedAt(Stop.PARTY)
+        val nearly = byHand.copy(stickers = all - Stop.PARTY)
+        listOf(byHand to 0.2f, nearly to 0.75f, byHand.copy(stickers = all) to 1f).forEach { (voyage, was) ->
+            val travels = from(voyage)
+            travels.arrive(Stop.PARTY, chosen = null)
+            travels.finish(Luggage())
+            assertEquals(Aside.Closes(Chapter.BIRTHDAY, was), travels.aside)
+        }
+    }
+
+    @Test
+    fun `a place that was done before ends without a scene`() {
+        val travels = from(Voyage(lesson = null, train = Stop.BAKERY, stickers = Stop.entries.toSet()))
+        travels.arrive(Stop.PARTY, chosen = null)
+        travels.finish(Luggage())
+        assertNull(travels.aside)
+    }
+
+    @Test
+    fun `lessons that are left wait for the next visit and are not in the way of the evening`() {
+        val travels = from(Voyage())
+        assertEquals(Lesson.FLOWERS, travels.lesson)
+        assertFalse(travels.busy)
+        travels.learnt(Lesson.FLOWERS)
+        assertEquals(Lesson.CLOUDS, travels.lesson)
+        travels.toTheMap()
+        assertNull(travels.lesson)
+        assertEquals("the next visit has no lessons", Lesson.CLOUDS, kept?.lesson)
+    }
+
+    @Test
+    fun `every place has its tune`() {
+        val travels = from(Voyage(lesson = null))
+        assertEquals(Tune.MAP, travels.tune)
+        travels.arrive(Stop.PATCH, chosen = null)
+        assertEquals(Tune.BIRTHDAY, travels.tune)
+        travels.dances = true
+        travels.told(Aside.Opens(Chapter.BIRTHDAY))
+        assertEquals(Tune.PARTY, travels.tune)
+        travels.dances = false
+        travels.toTheMap()
+        assertEquals(Tune.MAP, travels.tune)
     }
 }

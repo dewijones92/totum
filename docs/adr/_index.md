@@ -318,3 +318,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 310 | [Marking an item unplayed resets play progress to zero everywhere](0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md) | Accepted |
 | 311 | [Every player control declares its fullscreen placement and shares one controls seam](0311-every-player-control-declares-its-fullscreen-placement-and-shares-one-controls-seam.md) | Accepted |
 | 315 | [Totum TV plays what other apps send over DLNA, once somebody at the TV allowed it](0315-totum-tv-plays-what-other-apps-send-over-dlna-once-somebody-allowed-it.md) | Accepted |
+| 316 | [The kids' corner is one story that gives the rainbow its colours back](0316-the-kids-corner-is-one-story-that-gives-the-rainbow-its-colours-back.md) | Accepted |
