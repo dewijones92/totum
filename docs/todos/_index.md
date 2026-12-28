@@ -357,7 +357,7 @@ command).
 | [A film in pieces with no index starts slowly on Kodi for Android](a-film-in-pieces-with-no-index-starts-slowly-on-kodi.md) | casting | low | open 2026-12-26 |
 | [The receiver bench does not see a small slide after a jump](the-bench-does-not-see-a-small-slide-after-a-jump.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
-| [Letting a TV go in the second a film ends starts the film again on the phone](letting-go-as-a-film-ends-starts-it-again.md) | casting | low | open 2026-12-28; a playback change, so it waits for a yes |
+| [A device that says place 0 as an item ends takes the item's real place away](letting-go-as-a-film-ends-starts-it-again.md) | casting | medium | open 2026-12-28; a playback change, so it waits for a yes |
 | [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | done 2026-12-26 (ADR 23 amended) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |
 | [PO token minting works; it has not lifted the ceiling](po-token-minting.md) | playback | — | superseded 2026-09-06 — the ceiling was the request shape, not attestation; no PO token is minted in the app and none is needed (corrected 2026-11-14) |
