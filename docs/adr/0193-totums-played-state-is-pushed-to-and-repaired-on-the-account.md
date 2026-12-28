@@ -2,7 +2,7 @@
 title: Totum's played state is pushed to the account, and repaired there when the account disagrees
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-28
 ---
 
 # 193. Totum's played state is pushed to the account, and repaired there when the account disagrees
@@ -66,8 +66,9 @@ The investigator's evidence, checked against the code:
    a final for a YouTube item, using the length from the item's progress row, else the account's own duration for it.
    A mark on an item already Played changes nothing (the repair handles a stale account). Backup restore writes the
    raw store and is repaired on the next read instead of pinging hundreds of videos at once.
-   - `setPlayed(false)` writes a ping at 0 only when the account already holds a position for the item: pinging an
-     item YouTube never saw would put a new entry in the person's history. A rewind to the very start is now sent.
+   - `setPlayed(false)` writes a ping at 0 only when the account already holds a position for the item, or (since
+     28 Dec 2026, [ADR 310](0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md)) it was started
+     here: pinging an item YouTube never saw would put a new entry in the person's history. A rewind to the very start is now sent.
      **YouTube keeps a floor**: its history page reports 10% at the lowest, so a reset can leave an item reading as
      "started" there, and Totum cannot clear a history entry (that is a different call, not built). Unproven on the
      live account: the app's fakes cannot show what YouTube does with a ping at 0.

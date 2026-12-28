@@ -23,7 +23,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | done 2026-12-28 (ADRs 201 and 303 amended; not seen on a real TV) |
 | [A DLNA TV that says goodbye stays in the list for a while](a-tv-that-says-goodbye-stays-in-the-list-for-a-while.md) | casting | low | open 2026-12-28 (needs a socket that listens) |
 | [A karaoke song cannot be saved on the phone](a-karaoke-song-cannot-be-saved-on-the-phone.md) | karaoke/downloads | medium | open 2026-12-26 |
-| [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | open 2026-12-26 (right after the first part) |
+| [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | ✅ done 2026-12-28 (ADR 305) |
 | [Karaoke on the Pi's devices](karaoke-on-the-pis-devices.md) | karaoke/pi | medium | open 2026-12-26 (the next change after the first part) |
 | [📱 means "on this phone" and also "a Short"](the-phone-sign-also-means-a-short.md) | ui | low | open 2026-12-26 (a sign to choose; waits for Dewi) |
 | [A list row is squeezed at the largest letters](a-list-row-is-squeezed-at-the-largest-letters.md) | ui | low | open 2026-12-26 (seen in the pictures the tests take; a layout to choose) |
