@@ -34,6 +34,7 @@ internal class ExoTvPlayer(
     private class Seen(val now: TvPlayerNow, val atMs: Long, val rate: Float)
 
     private val main = Handler(Looper.getMainLooper())
+    private val anyWebAddress = AnyWebAddress()
 
     @Volatile private var phone: String? = null
 
@@ -52,6 +53,7 @@ internal class ExoTvPlayer(
 
     private val putAway = Runnable {
         Diag.log(TAG, "dewidebug nothing plays, so the player is put away")
+        volume.applyTo(null)
         exo?.release()
         exo = null
     }
@@ -67,7 +69,7 @@ internal class ExoTvPlayer(
 
     override fun load(load: TvLoad) = onMain {
         val address = load.url.toUri()
-        phone = address.encodedAuthority
+        phone = address.encodedAuthority.takeUnless { load.anyAddress }
         loaded = load
         failure = null
         opening = false
@@ -75,8 +77,15 @@ internal class ExoTvPlayer(
         wanted = load.play
         val exo = player()
         exo.setPlaybackSpeed(load.rate)
-        exo.setMediaItem(MediaItem.fromUri(address), load.positionMs)
         exo.playWhenReady = false
+        if (load.anyAddress) {
+            val source = runCatching { anyWebAddress.sourceOf(load) }
+                .onFailure { Diag.warn(TAG, "dewidebug load ${load.load} is of a kind this player lacks", it) }
+                .getOrElse { return@onMain fail(TvFailure(TvFailure.Kind.FILE)) }
+            exo.setMediaSource(source, load.positionMs)
+        } else {
+            exo.setMediaItem(MediaItem.fromUri(address), load.positionMs)
+        }
         exo.prepare()
         if (load.play) comeToTheFront(load) else look()
     }
@@ -117,7 +126,7 @@ internal class ExoTvPlayer(
     }
 
     override fun volume(percent: Int) = onMain {
-        volume.set(percent, exo)
+        volume.set(percent)
         look()
     }
 
@@ -143,7 +152,10 @@ internal class ExoTvPlayer(
             0L
         }
         val position = last.now.positionMs + moved
-        return last.now.copy(positionMs = last.now.durationMs?.let(position::coerceAtMost) ?: position)
+        return last.now.copy(
+            positionMs = last.now.durationMs?.let(position::coerceAtMost) ?: position,
+            volumePercent = volume.percent(),
+        )
     }
 
     private fun onMain(work: () -> Unit) {
@@ -164,7 +176,6 @@ internal class ExoTvPlayer(
                 buffering = (opening || state == Player.STATE_BUFFERING) && failure == null,
                 ended = state == Player.STATE_ENDED && failure == null,
                 failure = failure,
-                volumePercent = volume.percent(),
             ),
             SystemClock.elapsedRealtime(),
             exo?.playbackParameters?.speed ?: 1f,
@@ -196,6 +207,7 @@ internal class ExoTvPlayer(
             val picture = tracks.cannotPlay(C.TRACK_TYPE_VIDEO)
             val sound = tracks.cannotPlay(C.TRACK_TYPE_AUDIO)
             when {
+                tracks.areProtected() -> fail(TvFailure(TvFailure.Kind.PROTECTED))
                 picture != null -> fail(TvFailure(TvFailure.Kind.PICTURE, picture))
                 sound != null -> fail(TvFailure(TvFailure.Kind.SOUND, sound))
             }
@@ -226,6 +238,11 @@ private fun Tracks.cannotPlay(type: Int): String? {
     if (!containsType(type) || isTypeSupported(type, true)) return null
     return groups.first { it.type == type }.getTrackFormat(0).words()
 }
+
+@OptIn(UnstableApi::class)
+private fun Tracks.areProtected(): Boolean = listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
+    .filter { containsType(it) && !isTypeSupported(it, true) }
+    .any { type -> groups.first { it.type == type }.getTrackFormat(0).drmInitData != null }
 
 @OptIn(UnstableApi::class)
 private fun Format.words(): String =

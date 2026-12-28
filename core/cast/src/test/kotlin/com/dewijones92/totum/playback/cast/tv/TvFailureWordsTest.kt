@@ -45,6 +45,13 @@ class TvFailureWordsTest {
     }
 
     @Test
+    fun `what another app sent is never blamed on a phone`() = TvFailure.Kind.entries.forEach { kind ->
+        val said = TvFailure(kind).words(TvTeller.THE_TV_ABOUT_ANOTHER_APP)
+
+        listOf(said.what, said.why, said.helps).forEach(::callsItNoPhone)
+    }
+
+    @Test
     fun `a tablet calls itself a tablet, in every failure and in every refusal`() = try {
         DeviceWord.word = "tablet"
 

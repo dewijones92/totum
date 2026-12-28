@@ -18,6 +18,7 @@ internal class RecordingPlayer : TargetPlayer {
     var stopped = false
     var volume: Int? = null
     val volumeCommands = mutableListOf<Int>()
+    val seeks = mutableListOf<Long>()
     override fun play(request: PlayRequest) {
         requests += request
         paused = false
@@ -26,7 +27,9 @@ internal class RecordingPlayer : TargetPlayer {
     override fun pause(paused: Boolean) {
         this.paused = paused
     }
-    override fun seek(positionMs: Long) = Unit
+    override fun seek(positionMs: Long) {
+        seeks += positionMs
+    }
     override fun volume(percent: Int) {
         volumeCommands += percent
         volume = percent

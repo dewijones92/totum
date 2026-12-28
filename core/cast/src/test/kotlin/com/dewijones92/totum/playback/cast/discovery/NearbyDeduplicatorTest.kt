@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.discovery
 
+import com.dewijones92.totum.playback.cast.tv.dlna.rendererIdOf
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -125,5 +126,21 @@ class NearbyDeduplicatorTest {
         val result = NearbyDeduplicator.deduplicate(listOf(one, other, one), emptySet(), emptySet())
 
         assertEquals(listOf("one", "other"), result.map { it.id })
+    }
+
+    @Test
+    fun `a Totum TV that is also a DLNA renderer stands there once, whatever its names and addresses`() {
+        val renderer = "dlna-uuid:${rendererIdOf("tv-1")}::urn:schemas-upnp-org:device:MediaRenderer:1"
+        val discovered = listOf(
+            device(renderer, "Another name", "10.0.0.21", DiscoveredProtocol.DLNA, 8767),
+            device("totum-tv-1", "Living Room TV", "10.0.0.20", DiscoveredProtocol.TOTUM_TV, 8766)
+                .copy(deviceId = "tv-1"),
+            device("dlna-uuid:of-the-TV-itself", "Living Room TV", "10.0.0.20", DiscoveredProtocol.DLNA, 1285),
+        )
+
+        val result = NearbyDeduplicator.deduplicate(discovered, emptySet(), emptySet())
+
+        assertEquals(listOf("totum-tv-1"), result.map { it.id })
+        assertEquals(listOf("dlna-uuid:of-the-TV-itself"), result.single().alternatives.map { it.id })
     }
 }

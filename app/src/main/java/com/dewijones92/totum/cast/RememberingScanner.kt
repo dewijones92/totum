@@ -22,7 +22,9 @@ class RememberingScanner(
         val here = found.flatMap { it.allOptions }.filter { it.protocol == DiscoveredProtocol.TOTUM_TV }
         here.forEach { tvs.remember(RememberedTv(it.deviceId.orEmpty(), it.name, it.host, it.port)) }
         val hereIds = here.map { it.deviceId }.toSet()
-        return found + tvs.remembered().filter { it.id !in hereIds }.sortedBy { it.name.lowercase() }.map(::notFound)
+        val remembered = tvs.remembered().filter { it.id !in hereIds }.sortedBy { it.name.lowercase() }
+        val others = found.filterNot { device -> remembered.any { device.isTheRendererOf(it.id) } }
+        return others + remembered.map(::notFound)
     }
 
     private fun notFound(tv: RememberedTv) = DiscoveredDevice(

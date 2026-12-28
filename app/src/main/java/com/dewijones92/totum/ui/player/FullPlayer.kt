@@ -166,6 +166,20 @@ internal fun FullPlayerOverlay(
     // is handled by the same window that hosts the app — a Dialog sub-window
     // would stay portrait-sized and leave the video in a stale frame.
     val videoSettings = rememberVideoSettings(state, quality, onSetSpeed, onSetSubtitleLanguage)
+    val surfaceControls = PlayerSurfaceControls(
+        state = state,
+        settings = videoSettings,
+        quality = quality,
+        sleepTimer = sleepTimer,
+        toggles = toggles,
+        watchActions = watchActions,
+        onStartSleep = onStartSleep,
+        onStopSleepAfterItem = onStopSleepAfterItem,
+        onCancelSleep = onCancelSleep,
+        onSetSpeed = onSetSpeed,
+        onSeekTo = onSeekTo,
+        onMore = onMore,
+    )
     BackHandler { if (fullscreen) fullscreenMode = FullscreenMode.WINDOWED else onDismiss() }
     FullscreenEffect(active = fullscreen, lockLandscape = fullscreenMode == FullscreenMode.MANUAL)
     Surface(modifier = Modifier.fillMaxSize().testTag(FULL_PLAYER_TAG)) {
@@ -186,33 +200,23 @@ internal fun FullPlayerOverlay(
                 onSeekBackward = onSeekBackward,
                 onSeekForward = onSeekForward,
                 lock = lock,
+                controls = surfaceControls,
             )
         } else {
             IdleBlackout(active = videoPlayer != null && state.isPlaying) {
                 DraggablePlayerContent(
-                    state = state,
+                    controls = surfaceControls,
                     videoPlayer = videoPlayer,
                     comments = comments,
                     replies = replies,
                     related = related,
-                    watchActions = watchActions,
-                    quality = quality,
-                    sleepTimer = sleepTimer,
                     queue = queue,
                     onEnterFullscreen = { fullscreenMode = FullscreenMode.MANUAL },
                     onDismiss = onDismiss,
                     onPlayRelated = onPlayRelated,
-                    onStartSleep = onStartSleep,
-                    onStopSleepAfterItem = onStopSleepAfterItem,
-                    onCancelSleep = onCancelSleep,
                     onTogglePlayPause = onTogglePlayPause,
-                    onSeekTo = onSeekTo,
                     onSeekBackward = onSeekBackward,
                     onSeekForward = onSeekForward,
-                    onSetSpeed = onSetSpeed,
-                    onSetSubtitleLanguage = onSetSubtitleLanguage,
-                    onMore = onMore,
-                    toggles = toggles,
                 )
             }
         }
@@ -228,32 +232,21 @@ internal fun FullPlayerOverlay(
  */
 @Composable
 private fun DraggablePlayerContent(
-    state: PlaybackState,
+    controls: PlayerSurfaceControls,
     videoPlayer: Player?,
     comments: CommentsState,
     replies: CommentReplies,
     related: RelatedState,
-    watchActions: WatchActions,
-    quality: QualityControl,
-    sleepTimer: State<SleepTimerState>,
     queue: QueueControls,
     onEnterFullscreen: () -> Unit,
     onDismiss: () -> Unit,
     onPlayRelated: (MediaItem) -> Unit,
-    onStartSleep: (Duration) -> Unit,
-    onStopSleepAfterItem: () -> Unit,
-    onCancelSleep: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
-    onSetSpeed: (Float) -> Unit,
-    onSetSubtitleLanguage: (String?) -> Unit,
-    onMore: (() -> Unit)?,
-    toggles: PlaybackToggles,
 ) {
+    val state = controls.state
     val drag = rememberStageDragDismiss(onDismiss)
-    val videoSettings = rememberVideoSettings(state, quality, onSetSpeed, onSetSubtitleLanguage)
     // The screen takes its colour from what is playing — see [rememberPlayerBackdrop], including
     // the one switch that reverts it to a fixed brand gradient.
     val backdrop = rememberPlayerBackdrop(state.artworkUrl, MaterialTheme.colorScheme.primary)
@@ -274,15 +267,15 @@ private fun DraggablePlayerContent(
         PlayerStage(
             state = state,
             videoPlayer = videoPlayer,
-            settings = videoSettings,
+            settings = controls.settings,
             dragHandle = { content -> Box(drag.handle) { content() } },
             onEnterFullscreen = onEnterFullscreen,
             onDismiss = onDismiss,
             onTogglePlayPause = onTogglePlayPause,
-            onSeekTo = onSeekTo,
+            onSeekTo = controls.onSeekTo,
             onSeekBackward = onSeekBackward,
             onSeekForward = onSeekForward,
-            onMore = onMore,
+            onMore = controls.onMore,
         )
 
         // Wrapped rather than padded per-child: PlayerDetails emits into this column's
@@ -293,26 +286,16 @@ private fun DraggablePlayerContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PlayerDetails(
-                state = state,
-                settings = videoSettings,
+                controls = controls,
                 controlsOverlaid = videoPlayer != null,
                 comments = comments,
                 replies = replies,
                 related = related,
-                watchActions = watchActions,
-                quality = quality,
-                sleepTimer = sleepTimer,
                 queue = queue,
                 onPlayRelated = onPlayRelated,
-                onStartSleep = onStartSleep,
-                onStopSleepAfterItem = onStopSleepAfterItem,
-                onCancelSleep = onCancelSleep,
                 onTogglePlayPause = onTogglePlayPause,
-                onSeekTo = onSeekTo,
                 onSeekBackward = onSeekBackward,
                 onSeekForward = onSeekForward,
-                onSetSpeed = onSetSpeed,
-                toggles = toggles,
             )
         }
     }
@@ -372,27 +355,19 @@ private fun ColumnScope.PlayerStage(
  */
 @Composable
 private fun PlayerDetails(
-    state: PlaybackState,
-    settings: VideoSettings,
+    controls: PlayerSurfaceControls,
     controlsOverlaid: Boolean,
     comments: CommentsState,
     replies: CommentReplies,
     related: RelatedState,
-    watchActions: WatchActions,
-    quality: QualityControl,
-    sleepTimer: State<SleepTimerState>,
     queue: QueueControls,
     onPlayRelated: (MediaItem) -> Unit,
-    onStartSleep: (Duration) -> Unit,
-    onStopSleepAfterItem: () -> Unit,
-    onCancelSleep: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
-    onSetSpeed: (Float) -> Unit,
-    toggles: PlaybackToggles,
 ) {
+    val state = controls.state
+    val settings = controls.settings
     Spacer(Modifier.height(if (state.hasVideo) 16.dp else 32.dp))
     val subtitleMenu: @Composable () -> Unit = { if (settings.subtitles.isNotEmpty()) SubtitleMenu(settings) }
     val destinationStrip = LocalDestinationStrip.current
@@ -407,26 +382,29 @@ private fun PlayerDetails(
     // Audio: seek + transport sit below the artwork (video has them overlaid).
     if (!controlsOverlaid) {
         Spacer(Modifier.height(24.dp))
-        SeekBar(state, onSeekTo)
+        SeekBar(state, controls.onSeekTo)
         Spacer(Modifier.height(24.dp))
         TransportControls(state, onTogglePlayPause, onSeekBackward, onSeekForward)
     }
 
     Spacer(Modifier.height(16.dp))
-    PlayerQuickStrip(state, quality, sleepTimer, toggles, onStartSleep, onStopSleepAfterItem, onCancelSleep, onSetSpeed)
+    PlayerQuickStrip(controls)
 
     // Like / dislike / Watch Later — signed-in write actions for anything from YouTube, a song
     // playing as sound included.
-    if (state.kind == MediaKind.VIDEO && watchActions.canAct) {
+    if (state.kind == MediaKind.VIDEO && controls.watchActions.canAct) {
         Spacer(Modifier.height(16.dp))
-        WatchActionButtons(watchActions)
+        WatchActionButtons(controls.watchActions)
     }
 
     Spacer(Modifier.height(16.dp))
-    PlayerTabs(state, PlayerTabContent(queue, related, onPlayRelated, comments, replies, watchActions, onSeekTo))
+    PlayerTabs(
+        state,
+        PlayerTabContent(queue, related, onPlayRelated, comments, replies, controls.watchActions, controls.onSeekTo),
+    )
 
     Spacer(Modifier.height(24.dp))
-    SecondaryControls(toggles)
+    SecondaryControls(controls.toggles)
 }
 
 /**
@@ -516,7 +494,7 @@ data class CommentReplies(
 }
 
 @Composable
-private fun WatchActionButtons(actions: WatchActions) {
+internal fun WatchActionButtons(actions: WatchActions) {
     val scheme = MaterialTheme.colorScheme
     val liked = actions.rating == VideoRating.LIKE
     val disliked = actions.rating == VideoRating.DISLIKE

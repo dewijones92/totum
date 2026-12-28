@@ -11,7 +11,11 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.tv.TvWire
 import java.text.BreakIterator
 
-internal class TvAnnouncer(context: Context, private val onNetwork: (TvNetwork) -> Unit) {
+internal class TvAnnouncer(
+    context: Context,
+    private val onBack: () -> Unit,
+    private val onNetwork: (TvNetwork) -> Unit,
+) {
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val main = Handler(Looper.getMainLooper())
@@ -31,6 +35,7 @@ internal class TvAnnouncer(context: Context, private val onNetwork: (TvNetwork) 
                     tries = 0
                     onNetwork(if (there) TvNetwork.THERE else TvNetwork.NONE)
                     if (there) say() else hush()
+                    if (there) onBack()
                 }
             }
         }

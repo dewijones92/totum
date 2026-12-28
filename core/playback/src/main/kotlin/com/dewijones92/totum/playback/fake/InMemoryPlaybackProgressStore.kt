@@ -32,6 +32,9 @@ public class InMemoryPlaybackProgressStore(
 
     override suspend fun playState(itemId: MediaItemId): PlayState = states.value[itemId] ?: PlayState.Unplayed
 
+    override suspend fun durationMs(itemId: MediaItemId): Long? =
+        (states.value[itemId] as? PlayState.InProgress)?.durationMs
+
     override suspend fun save(itemId: MediaItemId, positionMs: Long, durationMs: Long?, chosen: Chosen) {
         // [Chosen.AS_A_RECORD] is a PORT rule ("completion is left exactly as it is"), not one of
         // the Room store's own, so a double that ignored it could not catch a caller passing it
