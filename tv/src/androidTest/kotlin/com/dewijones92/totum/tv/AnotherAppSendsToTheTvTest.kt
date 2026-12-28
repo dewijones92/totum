@@ -1,5 +1,6 @@
 package com.dewijones92.totum.tv
 
+import android.media.AudioManager
 import android.view.KeyEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +23,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -162,6 +164,26 @@ class AnotherAppSendsToTheTvTest {
     }
 
     @Test
+    fun theVolumeIsTheOneOfTheTvAlsoWhileAFilmIsHeld() {
+        val audio = instrumentation.targetContext.getSystemService(AudioManager::class.java)
+        assumeFalse("this TV has no volume of its own", audio.isVolumeFixed)
+        allowMyself()
+        send("/film.mp4")
+        eventually("it plays", SLOW_MS) { plays() }
+        sender.pause(true)
+        eventually("it is paused") { sender.reading()?.playsNow == false }
+        val before = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        try {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+            eventually("silence is known") { home.player.now().volumePercent == 0 }
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0)
+            eventually("turned up is known") { home.player.now().volumePercent == LOUDEST }
+        } finally {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, before, 0)
+        }
+    }
+
+    @Test
     fun aSearchOnTheNetworkFindsIt() {
         eventually("the TV is found", SLOW_MS) {
             SsdpDiscovery.scan(bindInterface = card).any { it.isTheRendererOf(home.tvId) && it.host == here }
@@ -181,5 +203,6 @@ class AnotherAppSendsToTheTvTest {
         const val NONSENSE_BYTES = 4_096
         const val NEAR_THE_END_MS = 2_000L
         const val FOUND = 302
+        const val LOUDEST = 100
     }
 }

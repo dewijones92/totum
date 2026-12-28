@@ -153,7 +153,7 @@ internal class ExoTvPlayer(
         val position = last.now.positionMs + moved
         return last.now.copy(
             positionMs = last.now.durationMs?.let(position::coerceAtMost) ?: position,
-            volumePercent = last.now.volumePercent?.takeIf { last.now.load != 0L } ?: volume.percent(),
+            volumePercent = volume.percent(),
         )
     }
 
@@ -175,7 +175,6 @@ internal class ExoTvPlayer(
                 buffering = (opening || state == Player.STATE_BUFFERING) && failure == null,
                 ended = state == Player.STATE_ENDED && failure == null,
                 failure = failure,
-                volumePercent = volume.percent(),
             ),
             SystemClock.elapsedRealtime(),
             exo?.playbackParameters?.speed ?: 1f,
