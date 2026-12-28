@@ -150,7 +150,7 @@ private fun Kitchen() = Box(Modifier.fillMaxSize()) {
     DriverInWindow(
         side = 60.dp,
         tag = KIDS_BAKERY_DRIVER_TAG,
-        modifier = Modifier.align(BiasAlignment(0.76f, -0.44f)),
+        modifier = Modifier.align(BiasAlignment(0.64f, -0.44f)),
     )
 }
 
