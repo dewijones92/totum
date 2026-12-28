@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Testing
@@ -23,6 +23,21 @@ an order of magnitude out.
 `:core:cast` was exempt until its tests reached 75% and is now held by the gate: 63.8% on 2026-11-07
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
+
+## Marking an item unplayed resets play progress to zero (27 Dec 2026, ADR 310)
+
+| What | Test |
+|---|---|
+| After a reset, every landing, the old place and the first five seconds are not saved, however long it sits paused; a place played or sought to is | `:core:playback` `ResetSeekGuardTest` (6) |
+| The real player and store: a paused item goes to 0 and stays Unplayed and paused; a playing one plays on from 0 and later saves its new place | instrumented `:app` `MarkedUnplayedGoesBackToTheStartTest` (2) |
+| Saved progress clears; a playing, paused or ended item goes to 0 and another is left alone; a lined-up next item is dropped; random starts, waiting device places, a Pi target's current item and an item waiting in its queue are reset | `:app` `MarkUnplayedResetsProgressTest` (11) |
+| Which of the two marks a state, or several items, offer | `:app` `PlayedSheetActionsTest` (4) |
+| YouTube is told 0 for an item started here even when its copy is old, never for one never started, and one waiting report is replaced | `:app` `PlayedByHandReporterTest` (4 new) |
+| Our own old place turning up late on the account, or while the reset waits offline, does not come back, nor while the account is slow to answer the reset; a further one does | `:app` `AResetStaysResetTest` (4 new) |
+| Jellyfin is told 0 with the length, and an older place there does not come back while the reset waits | `:app` `JellyfinResumeStoreTest` (2 new) |
+| The Pi's deck resets the current item, and only the start place of one that waits, which then starts at 0 | `:cli` `TargetDeckRestartPlaceTest` (3 new) |
+| The menu offers it for started and played items, in sight without scrolling and saying 0:00; several chosen items and a book's started chapters go back together (pictures `half-watched-item-menu`, `half-watched-items-chosen`) | instrumented `:app` `MarkUnplayedMenuTest` (7) |
+| A book knows its own chapters | `:core:data` `ArchiveBooksTest` (1 new) |
 
 ## What a Media3 bump changes without saying so (25 Dec 2026)
 
@@ -2676,6 +2691,7 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 | YouTube comments parsing (pinned, creator, verified, hearted, edited, formatted reply counts, Top/Newest sort tokens + positional fallback, total count, top-level and reply continuations, `page(token)`, `repliesFor(token)`, disabled vs empty vs errors) | JVM | `:lib:innertube` `CommentsResponseParserTest`, `HttpYouTubeCommentsTest` |
 | YouTube comments pagination deduplication and retry, Top/Newest sort switching and cache reuse, reply expand/collapse/cache/pagination/retry, per-video LRU cache restoration and eviction, slow answers given up on a video or sort switch, threads closed and reopened while loading, comment timestamp parsing and `SeekSource.COMMENT_TIME_LINK` logging | JVM | `:app` `WatchCommentsTest` |
 | YouTube comments UI with badges, collapsible long text, largest font size (`2x`), expanded replies, sort switching, clickable timestamp seeking, distinct error/disabled/empty states; pictures `comments-rich-list`, `comments-rich-list-largest-letters`, `comments-replies-expanded` | instrumented | `:app` `PlayerCommentsUpgradeTest` |
+| Every player control declares its fullscreen placement, shares one controls seam across windowed and fullscreen, and Skip silences plus all other player controls work from the fullscreen Controls sheet while respecting auto-hide, Back, the padlock and large font sizes (ADR 311) | JVM and instrumented | `:app` `PlayerControlsParityTest` (5), instrumented `FullscreenControlsParityTest` (4; pictures `fullscreen-controls-sheet`, `fullscreen-skip-silence-on`, `fullscreen-controls-sheet-large-font`) |
 
 Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.
 
