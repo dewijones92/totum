@@ -5,8 +5,10 @@ package com.dewijones92.totum.ui.kids
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.dewijones92.totum.theme.KidsGold
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsRainbow
 import kotlin.math.PI
@@ -35,6 +37,18 @@ internal fun DrawScope.rainbow(within: Rect, shares: List<Float>, seconds: Float
     drawCircle(KidsRainbow[now], band * 0.66f, tip)
 }
 
+internal fun DrawScope.starsOn(within: Rect, shares: List<Float>, star: Path) {
+    val band = within.height * BAND
+    shares.forEachIndexed { nth, share ->
+        val arc = within.deflate(band * (nth + 0.5f))
+        repeat((share * STARS).toInt()) { at ->
+            val middle = tipOf(arc, (at + 0.5f) / STARS)
+            placed(star, middle, band * 0.62f, KidsLight)
+            placed(star, middle, band * 0.46f, KidsGold)
+        }
+    }
+}
+
 internal fun tipOf(arc: Rect, share: Float): Offset {
     val angle = PI.toFloat() * (1f + share)
     return arc.center + Offset(cos(angle) * arc.width / 2, sin(angle) * arc.height / 2)
@@ -48,4 +62,5 @@ internal fun overTheSky(size: Size): Rect {
 
 internal val NO_COLOURS = List(KidsRainbow.size) { 0f }
 private const val BAND = 0.036f
+private const val STARS = 12
 private const val PALE = 0.24f

@@ -11,8 +11,15 @@ import com.dewijones92.totum.theme.KidsMapGrass
 import com.dewijones92.totum.theme.KidsMapIsland
 import com.dewijones92.totum.theme.KidsMapSand
 import com.dewijones92.totum.theme.KidsMapSea
+import com.dewijones92.totum.theme.KidsMeadowMid
+import com.dewijones92.totum.theme.KidsMeadowNear
 import com.dewijones92.totum.theme.KidsMountain
 import com.dewijones92.totum.theme.KidsMountainFar
+import com.dewijones92.totum.theme.KidsMountainNight
+import com.dewijones92.totum.theme.KidsNightFar
+import com.dewijones92.totum.theme.KidsNightLeaf
+import com.dewijones92.totum.theme.KidsNightMid
+import com.dewijones92.totum.theme.KidsNightSky
 import com.dewijones92.totum.theme.KidsSeasideSand
 import com.dewijones92.totum.theme.KidsSeasideSea
 import com.dewijones92.totum.theme.KidsValleyFar
@@ -40,6 +47,8 @@ internal class ChapterLand(
     val peaks: List<List<Color>> = emptyList(),
     val afloat: List<String> = emptyList(),
     val flies: Boolean = false,
+    val grows: String? = null,
+    val night: Boolean = false,
 )
 
 internal class MapColours(val ground: Color, val water: Color, val shore: Color, val island: Color)
@@ -49,6 +58,10 @@ internal val Chapter.look: ChapterLook
         Chapter.BIRTHDAY -> birthday
         Chapter.VALLEY -> valley
         Chapter.HARBOUR -> harbour
+        Chapter.MEADOW -> meadow
+        Chapter.SEA -> sea
+        Chapter.MARKET -> market
+        Chapter.FESTIVAL -> festival
     }
 
 private fun shown(vararg things: Pair<String, String>) = things.map { (drawn, word) ->
@@ -114,5 +127,85 @@ private val harbour = ChapterLook(
         colours = MapColours(KidsSeasideSand[0], KidsSeasideSea[0], KidsLight, KidsMapIsland),
         landmark = "castle",
         afloat = listOf("⛵", "🐳"),
+    ),
+)
+
+private val meadow = ChapterLook(
+    drawn = "🎸",
+    title = R.string.kids_chapter_meadow,
+    tune = Tune.MEADOW,
+    scenes = Scenes(
+        opens = shown("🎹" to "piano", "🎸" to "guitar", "🥁" to "drum", "🎵" to "music"),
+        closes = shown("🟢" to "green", "🎵" to "music"),
+        made = "🎸",
+        guests = listOf("🐸", "🐰"),
+    ),
+    land = ChapterLand(
+        place = Place.MEADOW,
+        colours = MapColours(KidsMeadowMid[0], KidsMapSea, KidsMapSand, KidsMeadowNear[0]),
+        landmark = "🥁",
+        peaks = listOf(KidsMountainFar, KidsMountain, KidsMountainFar),
+        afloat = listOf("🦆", "🐸"),
+        grows = "🎵",
+    ),
+)
+
+private val sea = ChapterLook(
+    drawn = "🐳",
+    title = R.string.kids_chapter_sea,
+    tune = Tune.SEA,
+    scenes = Scenes(
+        opens = shown("🐳" to "whale", "⛵" to "boat", "plane" to "aeroplane", "⭐" to "star"),
+        closes = shown("🔵" to "blue", "🐳" to "whale"),
+        made = "🐳",
+        guests = listOf("🐟", "⛵"),
+    ),
+    land = ChapterLand(
+        place = Place.SEASIDE,
+        colours = MapColours(KidsMapSea, KidsSeasideSea[1], KidsSeasideSea[0], KidsSeasideSand[0]),
+        landmark = "🐳",
+        afloat = listOf("⛵", "🐟"),
+        grows = "🐚",
+    ),
+)
+
+private val market = ChapterLook(
+    drawn = "🏮",
+    title = R.string.kids_chapter_market,
+    tune = Tune.MARKET,
+    scenes = Scenes(
+        opens = shown("🌙" to "moon", "🍎" to "apple", "🏮" to "lantern", "😀" to "happy"),
+        closes = shown("🟣" to "purple", "🏮" to "lantern"),
+        made = "🏮",
+        guests = listOf("🐰", "🐻"),
+    ),
+    land = ChapterLand(
+        place = Place.MEADOW,
+        colours = MapColours(KidsNightMid[0], KidsNightSky[1], KidsNightFar[0], KidsNightLeaf[0]),
+        landmark = "stall",
+        peaks = List(size = 3) { KidsMountainNight },
+        afloat = listOf("🦆", "🏮"),
+        grows = "🏮",
+        night = true,
+    ),
+)
+
+private val festival = ChapterLook(
+    drawn = "🌈",
+    title = R.string.kids_chapter_festival,
+    tune = Tune.FESTIVAL,
+    scenes = Scenes(
+        opens = shown("🌈" to "rainbow", "🚂" to "train", "⭐" to "star"),
+        closes = shown("👏" to "well-done", "🌈" to "rainbow", "🎂" to "happy-birthday"),
+        made = "🎂",
+        guests = listOf("🦕", "🐳"),
+    ),
+    land = ChapterLand(
+        place = Place.MEADOW,
+        colours = MapColours(KidsMapGrass, KidsMapSea, KidsMapSand, KidsMapIsland),
+        landmark = "castle",
+        peaks = listOf(KidsMountainFar, KidsMountain, KidsMountainFar),
+        afloat = listOf("🐳", "⛵"),
+        grows = "🎈",
     ),
 )

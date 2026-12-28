@@ -95,7 +95,7 @@ private fun TheMap(board: Board, world: Chapter, travels: Travels, visit: Visit,
             enter(stop)
         }
     }
-    Ground(map, night, travels.voyage.rainbow, look.clock)
+    Ground(map, night, travels.voyage, look.clock)
     (listOf(null) + world.stops).forEach { stop ->
         key(stop) { OnTheMap(stop, map, travels, look.clock, wobbles) { go(stop) } }
     }

@@ -141,4 +141,17 @@ class TravelsTest {
         travels.toTheMap()
         assertEquals(Tune.MAP, travels.tune)
     }
+
+    @Test
+    fun `an own tune is kept, and only the places that make their own music are without a tune`() {
+        val travels = from(Voyage(lesson = null))
+        travels.composed(listOf(4, 1, 0))
+        assertEquals(listOf(4, 1, 0), kept?.ownTune)
+        val quiet = Stop.entries.filter { stop ->
+            travels.changes { it.copy(train = stop).toldOf(stop.chapter) }
+            travels.arrive(stop, chosen = null)
+            travels.tune == null
+        }
+        assertEquals(Chapter.MEADOW.stops + Stop.FIREWORKS, quiet)
+    }
 }

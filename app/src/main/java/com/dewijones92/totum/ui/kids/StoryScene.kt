@@ -68,7 +68,7 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { over() },
     ) {
-        Scenery(story.chapter.look.land.place, Air(night = false), look.clock, Modifier.fillMaxSize())
+        story.chapter.look.land.let { GroundAt(it.place, look, it.night) }
         ColourComes(story.chapter, travels.voyage.rainbow, comes = !opens, look)
         OnABoard(Modifier.safeDrawingPadding()) { board ->
             if (opens) Thinks(board, tells[at], look, lively) else Friends(board, story.chapter, travels, look)
@@ -133,7 +133,7 @@ private fun DrawScope.thought(board: Board, foot: Dot, side: Float) {
 private fun Friends(board: Board, chapter: Chapter, travels: Travels, look: Look) {
     val aside = board.wide > board.high
     val scenes = chapter.look.scenes
-    val cake = travels.voyage.lastCake.takeIf { chapter == Chapter.BIRTHDAY }
+    val cake = travels.voyage.lastCake.takeIf { chapter in CAKES }
     val side = board.share(0.34f)
     val middle = if (aside) 0.56f else 0.7f
     val made = Modifier.standing(board, side) { Dot(middle, 0.97f) }
@@ -152,5 +152,6 @@ private fun Friends(board: Board, chapter: Chapter, travels: Travels, look: Look
 }
 
 internal const val KIDS_SCENE_TAG = "kids-scene"
+private val CAKES = setOf(Chapter.BIRTHDAY, Chapter.FESTIVAL)
 private const val EACH_MS = 1_300L
 private const val COMES_MS = 2_200

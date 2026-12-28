@@ -150,12 +150,12 @@ internal fun SoundsStop(travels: Travels, look: Look) {
         val hidden = sounds.asked ?: return@LaunchedEffect
         delay(if (sounds.nth == 0 && again == 0) AFTER_THE_WORD_MS else AFTER_A_WORD_MS)
         curtain.touch()
-        travels.plays(hidden.sounds.song(A_CALL, everyMs = 260))
+        travels.plays(hidden.sounds.song(A_CALL))
     }
     fun choose(one: Instrument) {
         if (sounds.done) return
         val next = sounds.choose(one)
-        travels.tell(listOf(one.word.value).takeIf { next != sounds }.orEmpty(), one.song(A_CALL, everyMs = 200))
+        travels.tell(listOf(one.word.value).takeIf { next != sounds }.orEmpty(), one.song(A_CALL))
         travels.tells(if (next == sounds) Happening.SomethingElse else Happening.Right)
         if (next.done) practice.done(Act.ALIKE)
         if (next == sounds) {
@@ -235,7 +235,7 @@ private fun DrawScope.stage(open: Boolean) {
 }
 
 private val DRUMS = listOf(KidsPaints[0], KidsPaints[3])
-private val A_CALL = listOf(0, 1, 0)
+internal val A_CALL = listOf(0, 1, 0)
 internal const val KIDS_DRUM_TAG = "kids-drum-"
 internal const val KIDS_CURTAIN_TAG = "kids-curtain"
 internal const val KIDS_SOUND_TAG = "kids-sound-"

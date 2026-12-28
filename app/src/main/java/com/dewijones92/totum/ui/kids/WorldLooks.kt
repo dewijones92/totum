@@ -16,16 +16,17 @@ import com.dewijones92.totum.theme.KidsSeasideSky
 import com.dewijones92.totum.theme.KidsValleyMid
 import com.dewijones92.totum.theme.KidsValleySky
 
-private class Thing(val drawn: String, val share: Float, val x: Float, val y: Float)
+internal class Thing(val drawn: String, val share: Float, val x: Float, val y: Float)
 
-private class Pictured(
+internal class Pictured(
     title: Int,
     skill: Int,
     sky: Color,
     ground: Color,
     private val things: List<Thing>,
+    makesItsOwnMusic: Boolean = false,
     private val plays: @Composable (Travels, Look) -> Unit,
-) : StopLook(title, skill, sky, ground) {
+) : StopLook(title, skill, sky, ground, makesItsOwnMusic = makesItsOwnMusic) {
     @Composable
     override fun BoxScope.Tile(side: Dp, voyage: Voyage) =
         things.forEach { Drawn(it.drawn, side * it.share, Modifier.align(BiasAlignment(it.x, it.y))) }

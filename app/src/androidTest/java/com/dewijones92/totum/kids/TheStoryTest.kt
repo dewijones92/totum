@@ -97,7 +97,7 @@ class TheStoryTest {
     private fun theMapIsThere() = compose.onNodeWithTag(KIDS_MAP_TAG).assertIsDisplayed()
 
     @Test
-    fun theWholeStoryIsPlayedFromTheVeryFirstStartToTheLastWorldThereIs() {
+    fun theWholeStoryIsPlayedFromTheVeryFirstStartToTheFinaleAndANewRideBegins() {
         games.known = 0
         games.showTheVoyage(Voyage(), widthDp = 1280, heightDp = 800, fromTheVeryStart = true)
         assertEquals("the map comes before the first steps", 0, many(KIDS_MAP_TAG))
@@ -135,13 +135,13 @@ class TheStoryTest {
         val played = setOf(Act.DRIVE, Act.LOAD, Act.EGGS, Act.STIR, Act.OVEN, Act.CANDLES, Act.BLOW)
         assertTrue("not all of it counts as known: ${games.did}", games.did.containsAll(played))
 
-        listOf(Chapter.VALLEY, Chapter.HARBOUR).forEach { chapter ->
+        Chapter.entries.drop(1).forEach { chapter ->
             chapter.stops.forEach { stop ->
                 games.touch("$KIDS_STOP_TAG${stop.name.lowercase()}")
                 if (stop.beginsItsChapter) games.touch(KIDS_SCENE_TAG)
                 stops.play(stop)
                 if (stop.endsItsChapter) {
-                    TestShots.take("kids-story-closes-${chapter.name.lowercase()}")
+                    TestShots.take("kids-story-closes-${chapter.name.lowercase()}-tablet")
                     games.touch(KIDS_SCENE_TAG)
                 }
                 theMapIsThere()
@@ -151,14 +151,14 @@ class TheStoryTest {
         }
         assertEquals("a new ride begins", 1, games.voyage.ride)
         assertEquals(Stop.PATCH, games.voyage.train)
-        val later = setOf(Act.DIG, Act.JOIN, Act.FEED, Act.HATCH, Act.SHAPES, Act.COLOURS, Act.WASH, Act.STACK)
+        val later = Act.entries.filter { it >= Act.DIG }
         assertTrue("not all of it counts as known: ${games.did}", games.did.containsAll(later))
         TestShots.take("kids-story-map-second-ride")
 
         games.touch(KIDS_TO_THE_ALBUM_TAG)
         assertEquals(8, many(KIDS_KEPT_TAG))
         TestShots.take("kids-story-album-tablet")
-        listOf(Chapter.VALLEY, Chapter.HARBOUR).forEach { chapter ->
+        Chapter.entries.drop(1).forEach { chapter ->
             games.touch("$KIDS_WORLD_TAG${chapter.name.lowercase()}")
             assertEquals("something is missing in $chapter", 0, many(KIDS_NOT_YET_TAG))
             TestShots.take("kids-story-album-${chapter.name.lowercase()}")

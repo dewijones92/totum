@@ -7,28 +7,71 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_BLOCK_TAG
 import com.dewijones92.totum.ui.kids.KIDS_BOAT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_BONE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
+import com.dewijones92.totum.ui.kids.KIDS_BOW_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLES_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_EGG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FIELD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_FISH_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FOOD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_GO_ON_TAG
+import com.dewijones92.totum.ui.kids.KIDS_HEIGHT_TAG
+import com.dewijones92.totum.ui.kids.KIDS_HELP_TAG
+import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_MUD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_NEST_TAG
+import com.dewijones92.totum.ui.kids.KIDS_NIGHT_SKY_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PUMPKIN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SAND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SHAPE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_STAR_TAG
+import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
+import com.dewijones92.totum.ui.kids.KIDS_STRINGS_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TRAY_TAG
+import com.dewijones92.totum.ui.kids.KIDS_WATER_TAG
+import org.junit.Assert.assertEquals
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 internal class PlaysTheStops(private val compose: ComposeContentTestRule, private val games: KidsGamesShown) {
 
+    val music = PlaysTheMusic(games)
+    val market = PlaysTheMarket(games)
+
+    fun at(stop: Stop) =
+        Voyage(train = stop, stickers = Stop.entries.filter { it < stop }.toSet(), patches = 1, candles = 1)
+
+    fun open(stop: Stop) = games.touch("$KIDS_STOP_TAG${stop.name.lowercase()}")
+
+    fun bothWaysUp(stop: Stop, half: () -> Unit) {
+        val name = stop.name.lowercase()
+        games.showTheVoyage(at(stop), widthDp = 1280, heightDp = 800)
+        open(stop)
+        TestShots.take("kids-$name-tablet")
+        half()
+        TestShots.take("kids-$name-tablet-half")
+        games.touch(KIDS_HOME_TAG)
+        games.turn(widthDp = 360, heightDp = 800)
+        compose.waitForIdle()
+        open(stop)
+        half()
+        TestShots.take("kids-$name")
+        games.touch(KIDS_HOME_TAG)
+        games.turn(widthDp = 800, heightDp = 360)
+        compose.waitForIdle()
+        open(stop)
+        half()
+        TestShots.take("kids-$name-sideways")
+        assertEquals("a stop that was left counts as done", stop, games.voyage.train)
+    }
+
+    @Suppress("CyclomaticComplexMethod")
     fun play(stop: Stop) = when (stop) {
         Stop.PATCH -> thePatch()
         Stop.BAKERY -> theBakery()
@@ -42,6 +85,20 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
         Stop.BOATS -> put(KIDS_BOAT_TAG)
         Stop.WASH -> rubbed(KIDS_MUD_TAG)
         Stop.TOWER -> put(KIDS_BLOCK_TAG)
+        Stop.PIANO -> music.thePiano()
+        Stop.GUITAR -> rubbed(KIDS_STRINGS_TAG)
+        Stop.ECHO -> music.theEcho()
+        Stop.SOUNDS -> music.theSounds()
+        Stop.WHALES -> many(times = 6, "${KIDS_FISH_TAG}0")
+        Stop.TRACE -> rubbed(KIDS_WATER_TAG, times = 8)
+        Stop.RINGS -> rubbed(KIDS_HEIGHT_TAG, times = 4)
+        Stop.STARS -> put(KIDS_STAR_TAG, things = 4)
+        Stop.STALL -> market.theStall()
+        Stop.LANTERNS -> market.theLanterns()
+        Stop.PAINTS -> market.thePaints()
+        Stop.FEELINGS -> put(KIDS_HELP_TAG)
+        Stop.RAINBOW -> rubbed(KIDS_BOW_TAG, times = 7)
+        Stop.FIREWORKS -> rubbed(KIDS_NIGHT_SKY_TAG, times = 6)
     }
 
     fun most(tag: String) {
@@ -53,13 +110,18 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
         compose.waitForIdle()
     }
 
-    private fun put(tag: String) {
-        repeat(EASIEST) { games.touch("$tag$it") }
+    private fun many(times: Int, tag: String) {
+        repeat(times) { games.touch(tag) }
         games.pass(ENDS_MS)
     }
 
-    private fun rubbed(tag: String) {
-        repeat(EASIEST) { rubOne(tag) }
+    private fun put(tag: String, things: Int = EASIEST) {
+        repeat(things) { games.touch("$tag$it") }
+        games.pass(ENDS_MS)
+    }
+
+    private fun rubbed(tag: String, times: Int = EASIEST) {
+        repeat(times) { rubOne(tag) }
         games.pass(ENDS_MS)
     }
 
@@ -101,6 +163,7 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
 
     private companion object {
         const val EASIEST = 3
-        const val ENDS_MS = 5_600L
     }
 }
+
+internal const val ENDS_MS = 9_000L

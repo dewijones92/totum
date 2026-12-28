@@ -21,35 +21,45 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
+import com.dewijones92.totum.kids.Voyage
+import com.dewijones92.totum.theme.KidsDusk
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMapSand
 import com.dewijones92.totum.theme.KidsNightSky
+import com.dewijones92.totum.theme.KidsRainCloud
+import com.dewijones92.totum.theme.KidsSnow
 import com.dewijones92.totum.theme.KidsSun
 import com.dewijones92.totum.theme.KidsToy
 import kotlin.math.abs
 import kotlin.math.sin
 
 @Composable
-internal fun Ground(map: MapPlan.MapOn, night: Boolean, colours: List<Float>, clock: FloatState) {
+internal fun Ground(map: MapPlan.MapOn, night: Boolean, voyage: Voyage, clock: FloatState) {
     val here = map.chapter.look.land
-    val land = remember(map) { landOf(here.place, Air(night = false)) }
+    val air = airOfTheRide(here.night)
+    val land = remember(map, air) { landOf(here.place, air) }
+    val colours = remember(map, air) { if (here.night) here.colours else here.colours.under(air.weather) }
+    val grows = here.grows?.let { rememberPicture(it) }
     val landmark = rememberPicture(here.landmark)
     val afloat = here.afloat.map { rememberPicture(it) }
     Spacer(
         Modifier.fillMaxSize().graphicsLayer().drawBehind {
             val unit = map.unit
-            drawRect(here.colours.ground)
+            drawRect(colours.ground)
             drawRect(Brush.verticalGradient(land.sky, endY = map.horizon), size = Size(size.width, map.horizon))
             hills(map, land.far)
-            drawPath(map.sea, here.colours.shore, style = Stroke(52f * unit))
-            drawPath(map.sea, here.colours.water)
-            drawPath(map.island, here.colours.shore, style = Stroke(40f * unit))
-            drawPath(map.island, here.colours.island)
-            map.peaks.zip(here.peaks).forEachIndexed { nth, (foot, colours) ->
-                peak(foot, (150f + 20f * nth) * unit, (150f + 25f * nth) * unit, colours)
+            drawPath(map.sea, colours.shore, style = Stroke(52f * unit))
+            drawPath(map.sea, colours.water)
+            drawPath(map.island, colours.shore, style = Stroke(40f * unit))
+            drawPath(map.island, colours.island)
+            map.peaks.zip(here.peaks).forEachIndexed { nth, (foot, shades) ->
+                peak(foot, (150f + 20f * nth) * unit, (150f + 25f * nth) * unit, shades)
             }
-            map.trees.forEach { tree(it, 105f * unit, land.leaf) }
+            map.trees.forEach { foot ->
+                if (grows == null) tree(foot, 105f * unit, land.leaf, land.snow) else picture(grows, foot, 80f * unit)
+            }
             map.afloat.zip(afloat).forEach { (foot, drawn) -> drawn?.let { picture(it, foot, 110f * unit) } }
             landmark?.let { picture(it, map.landmark, 190f * unit) }
             drawPath(map.track, land.track, style = Stroke(30f * unit, cap = StrokeCap.Round))
@@ -61,12 +71,24 @@ internal fun Ground(map: MapPlan.MapOn, night: Boolean, colours: List<Float>, cl
             if (night) drawRect(KidsNightSky.first(), alpha = 0.5f)
         },
     )
+    val star = remember { starPath() }
     Spacer(
         Modifier.fillMaxSize().graphicsLayer().testTag(KIDS_RAINBOW_TAG).drawBehind {
-            rainbow(map.rainbow, colours, clock.floatValue)
+            rainbow(map.rainbow, voyage.rainbow, clock.floatValue)
+            starsOn(map.rainbow, voyage.starred, star)
         },
     )
 }
+
+private fun MapColours.under(weather: Weather): MapColours = when (weather) {
+    Weather.SNOW -> toward(KidsSnow, land = 0.72f, sea = 0.3f)
+    Weather.EVENING -> toward(KidsDusk, land = 0.3f, sea = 0.3f)
+    Weather.RAIN -> toward(KidsRainCloud, land = 0.18f, sea = 0.3f)
+    Weather.SUN -> this
+}
+
+private fun MapColours.toward(other: Color, land: Float, sea: Float) =
+    MapColours(lerp(ground, other, land), lerp(water, other, sea), lerp(shore, other, land), lerp(island, other, land))
 
 private fun DrawScope.hills(map: MapPlan.MapOn, far: List<Color>) = repeat(HILLS_FAR) { nth ->
     val wide = size.width * 0.34f

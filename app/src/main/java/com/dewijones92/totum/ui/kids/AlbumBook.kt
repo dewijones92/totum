@@ -46,6 +46,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Album
 import com.dewijones92.totum.kids.Chapter
+import com.dewijones92.totum.kids.Instrument
 import com.dewijones92.totum.kids.Keepsake
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.Noise
@@ -61,7 +62,7 @@ internal fun AlbumBook(travels: Travels, look: Look) {
     val kept = Album.met(travels.voyage, chapter)
     val spoken = stringResource(R.string.kids_album)
     LaunchedEffect(Unit) { travels.sounds(Noise.CHIME) }
-    Scenery(chapter.look.land.place, Air(night = false), look.clock, Modifier.fillMaxSize())
+    chapter.look.land.let { GroundAt(it.place, look, it.night) }
     Box(Modifier.fillMaxSize().testTag(KIDS_ALBUM_TAG).semantics { contentDescription = spoken }.safeDrawingPadding()) {
         val wide = look.room.wide
         val beside = look.room.teller + EDGE * 2
@@ -126,7 +127,10 @@ private fun Kept(thing: Keepsake, side: Dp, travels: Travels, look: Look, nth: I
     spoken = Words.written(travels.clip(thing.word.value)),
     tag = "$KIDS_KEPT_TAG$nth",
     clock = look.clock,
-    onTouch = { travels.say(thing.word.value, after = Noise.POP) },
+    onTouch = {
+        val sound = if (thing.drawn == Album.THE_MELODY) Instrument.PIANO.song(travels.voyage.ownTune) else Noise.POP.sound
+        travels.tell(listOf(thing.word.value), after = sound)
+    },
     seed = nth,
 ) {
     val cake = travels.voyage.run { lastCake ?: luggage.cake }

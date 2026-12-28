@@ -34,63 +34,36 @@ class WorldsTest {
     private val games = KidsGamesShown(compose)
     private val stops = PlaysTheStops(compose, games)
 
-    private fun at(stop: Stop) =
-        Voyage(train = stop, stickers = Stop.entries.filter { it < stop }.toSet(), patches = 1, candles = 1)
-
-    private fun open(stop: Stop) = games.touch("$KIDS_STOP_TAG${stop.name.lowercase()}")
-
     private fun theMapIsThere() = compose.onNodeWithTag(KIDS_MAP_TAG).assertIsDisplayed()
 
-    private fun bothWaysUp(stop: Stop, half: () -> Unit) {
-        val name = stop.name.lowercase()
-        games.showTheVoyage(at(stop), widthDp = 1280, heightDp = 800)
-        open(stop)
-        TestShots.take("kids-$name-tablet")
-        half()
-        TestShots.take("kids-$name-tablet-half")
-        games.touch(KIDS_HOME_TAG)
-        games.turn(widthDp = 360, heightDp = 800)
-        compose.waitForIdle()
-        open(stop)
-        half()
-        TestShots.take("kids-$name")
-        games.touch(KIDS_HOME_TAG)
-        games.turn(widthDp = 800, heightDp = 360)
-        compose.waitForIdle()
-        open(stop)
-        half()
-        TestShots.take("kids-$name-sideways")
-        assertEquals("a stop that was left counts as done", stop, games.voyage.train)
-    }
+    @Test
+    fun bonesAreDugUp() = stops.bothWaysUp(Stop.DIG) { stops.rubOne(KIDS_SAND_TAG) }
 
     @Test
-    fun bonesAreDugUp() = bothWaysUp(Stop.DIG) { stops.rubOne(KIDS_SAND_TAG) }
+    fun aDinosaurIsPutTogether() = stops.bothWaysUp(Stop.BONES) { stops.most(KIDS_BONE_TAG) }
 
     @Test
-    fun aDinosaurIsPutTogether() = bothWaysUp(Stop.BONES) { stops.most(KIDS_BONE_TAG) }
+    fun theDinosaursAreFed() = stops.bothWaysUp(Stop.FEED) { games.touch("${KIDS_FOOD_TAG}0") }
 
     @Test
-    fun theDinosaursAreFed() = bothWaysUp(Stop.FEED) { games.touch("${KIDS_FOOD_TAG}0") }
+    fun theEggsHatch() = stops.bothWaysUp(Stop.EGG) { stops.rubOne(KIDS_NEST_TAG) }
 
     @Test
-    fun theEggsHatch() = bothWaysUp(Stop.EGG) { stops.rubOne(KIDS_NEST_TAG) }
+    fun theBridgeIsBuiltFromShapes() = stops.bothWaysUp(Stop.BRIDGE) { stops.most(KIDS_SHAPE_TAG) }
 
     @Test
-    fun theBridgeIsBuiltFromShapes() = bothWaysUp(Stop.BRIDGE) { stops.most(KIDS_SHAPE_TAG) }
+    fun theBoatsAreSortedByColour() = stops.bothWaysUp(Stop.BOATS) { stops.most(KIDS_BOAT_TAG) }
 
     @Test
-    fun theBoatsAreSortedByColour() = bothWaysUp(Stop.BOATS) { stops.most(KIDS_BOAT_TAG) }
+    fun theTrainIsWashed() = stops.bothWaysUp(Stop.WASH) { stops.rubOne(KIDS_MUD_TAG) }
 
     @Test
-    fun theTrainIsWashed() = bothWaysUp(Stop.WASH) { stops.rubOne(KIDS_MUD_TAG) }
-
-    @Test
-    fun theCastleIsStacked() = bothWaysUp(Stop.TOWER) { stops.most(KIDS_BLOCK_TAG) }
+    fun theCastleIsStacked() = stops.bothWaysUp(Stop.TOWER) { stops.most(KIDS_BLOCK_TAG) }
 
     @Test
     fun aFingerThatStrokesAnEggHatchesIt() {
-        games.showTheVoyage(at(Stop.EGG))
-        open(Stop.EGG)
+        games.showTheVoyage(stops.at(Stop.EGG))
+        stops.open(Stop.EGG)
         compose.onNodeWithTag("${KIDS_BABY_TAG}0-in").assertIsDisplayed()
         compose.onNodeWithTag(KIDS_NEST_TAG).performTouchInput {
             down(Offset(width * 0.1f, height * 0.84f))
@@ -104,8 +77,8 @@ class WorldsTest {
 
     @Test
     fun aWrongFoodSpringsBackAndTheWordIsSaidAgain() {
-        games.showTheVoyage(at(Stop.FEED))
-        open(Stop.FEED)
+        games.showTheVoyage(stops.at(Stop.FEED))
+        stops.open(Stop.FEED)
         val asked = games.voice.said.flatten().last().word
         games.touch("${KIDS_FOOD_TAG}1")
         compose.onNodeWithTag("${KIDS_FOOD_TAG}1").assertIsDisplayed()
@@ -117,8 +90,8 @@ class WorldsTest {
 
     @Test
     fun theCastleGrowsFromTheBiggestBlockAndCounts() {
-        games.showTheVoyage(at(Stop.TOWER))
-        open(Stop.TOWER)
+        games.showTheVoyage(stops.at(Stop.TOWER))
+        stops.open(Stop.TOWER)
         games.touch("${KIDS_BLOCK_TAG}2")
         compose.onNodeWithTag("${KIDS_WALL_TAG}2", useUnmergedTree = true).assertDoesNotExist()
         games.touch("${KIDS_BLOCK_TAG}0")
@@ -132,21 +105,21 @@ class WorldsTest {
             Language.entries.fold(all) { done, language -> done.set(Skill.of(game, language), Step.entries.last()) }
         }
         games.progress = hard
-        games.showTheVoyage(at(Stop.BOATS), widthDp = 1280, heightDp = 800)
-        open(Stop.BOATS)
+        games.showTheVoyage(stops.at(Stop.BOATS), widthDp = 1280, heightDp = 800)
+        stops.open(Stop.BOATS)
         compose.onNodeWithTag("${KIDS_BOAT_TAG}5").assertIsDisplayed()
         TestShots.take("kids-boats-hard-tablet")
         games.turn(widthDp = 360, heightDp = 800)
         compose.waitForIdle()
         TestShots.take("kids-boats-hard")
         games.touch(KIDS_HOME_TAG)
-        open(Stop.FEED)
+        stops.open(Stop.FEED)
         TestShots.take("kids-feed-hard")
     }
 
     @Test
     fun theWorldsTurnBothWaysAndOnlyWhatWasReachedIsThere() {
-        games.showTheVoyage(at(Stop.BONES))
+        games.showTheVoyage(stops.at(Stop.BONES))
         TestShots.take("kids-map-valley")
         compose.onNodeWithTag("${KIDS_WORLD_TAG}harbour").assertDoesNotExist()
         games.touch("${KIDS_WORLD_TAG}birthday")
@@ -154,14 +127,14 @@ class WorldsTest {
         compose.onNodeWithTag("${KIDS_WORLD_TAG}birthday").assertDoesNotExist()
         TestShots.take("kids-map-birthday-with-a-sign")
         games.touch("${KIDS_WORLD_TAG}valley")
-        open(Stop.EGG)
+        stops.open(Stop.EGG)
         theMapIsThere()
         assertEquals("a place that is not reached opens nothing", Stop.BONES, games.voyage.train)
     }
 
     @Test
     fun theHarbourOnATabletAndSideways() {
-        games.showTheVoyage(at(Stop.WASH), widthDp = 1280, heightDp = 800)
+        games.showTheVoyage(stops.at(Stop.WASH), widthDp = 1280, heightDp = 800)
         TestShots.take("kids-map-harbour-tablet")
         games.touch("${KIDS_WORLD_TAG}valley")
         TestShots.take("kids-map-valley-tablet")
@@ -176,9 +149,9 @@ class WorldsTest {
 
     @Test
     fun everyChapterOpensWithItsOwnScene() {
-        val next = at(Stop.BRIDGE).copy(lesson = null)
+        val next = stops.at(Stop.BRIDGE).copy(lesson = null)
         games.showTheVoyage(next, widthDp = 1280, heightDp = 800, fromTheVeryStart = true)
-        open(Stop.BRIDGE)
+        stops.open(Stop.BRIDGE)
         TestShots.take("kids-story-opens-harbour")
         assertEquals("bridge", games.voice.said.last().single().word.value)
     }

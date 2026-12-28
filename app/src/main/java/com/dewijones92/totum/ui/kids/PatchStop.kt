@@ -69,7 +69,7 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
         delay(STANDS_MS)
         travels.finish(travels.voyage.luggage.copy(friends = field.aboard - PumpkinField.PUMPKIN))
     }
-    Scenery(Place.MEADOW, Air(night = false), look.clock, Modifier.fillMaxSize())
+    GroundAt(Place.MEADOW, look)
     StopScreen(travels, look, voice, asked) {
         OnABoard { board ->
             Farm(board)

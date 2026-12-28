@@ -84,6 +84,8 @@ public data class Voyage(
     public val patchesPlayed: Int
         get() = patches ?: if (train > Stop.PATCH && Stop.PATCH in stickers) ride + 1 else ride
 
+    public val ownTune: List<Int> get() = melody.ifEmpty { A_TUNE }
+
     public val rainbow: List<Float>
         get() = List(COLOURS) { nth -> Chapter.entries.getOrNull(nth)?.let(::coloured) ?: 0f }
 
@@ -153,6 +155,7 @@ public data class Voyage(
         public val MANGO: Passenger = Passenger.Ours("mango", WordId("mango"))
         public val CANDLES: IntRange = 1..5
         public const val COLOURS: Int = 6
+        private val A_TUNE = listOf(0, 2, 4, 2, 0)
         private const val FIRST_CANDLES = 3
         internal const val FIRST_DROPS = 0.2f
         private val json = Json {

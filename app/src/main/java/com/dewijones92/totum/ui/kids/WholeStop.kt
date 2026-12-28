@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.kids
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -33,13 +34,17 @@ internal fun WholeStop(
 }
 
 @Composable
-internal fun GroundAt(place: Place, look: Look) =
-    Scenery(place, Air(night = false), look.clock, Modifier.fillMaxSize())
+internal fun GroundAt(place: Place, look: Look, night: Boolean = false) =
+    Scenery(place, airOfTheRide(night), look.clock, Modifier.fillMaxSize())
 
 @Composable
-internal fun Hopping(drawn: String, side: Dp, now: Boolean, look: Look, modifier: Modifier = Modifier) {
+internal fun Hopping(drawn: String, side: Dp, now: Boolean, look: Look, modifier: Modifier = Modifier) =
+    Hops(now, look, modifier) { Drawn(drawn, side) }
+
+@Composable
+internal fun Hops(now: Boolean, look: Look, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val lively = rememberLively()
     LaunchedEffect(now) { if (now) lively.touch() }
     val pose = Modifier.sparkling(lively).posed { poseOf(Manner.HOP, lively.at, look.clock.floatValue, seed = 0) }
-    Drawn(drawn, side, modifier.then(pose))
+    Box(modifier.then(pose)) { content() }
 }

@@ -142,8 +142,9 @@ private class ServedIn(private val board: Board, private val room: Rect) {
         Rect(room.left + room.width * 0.04f, room.top, room.right - room.width * 0.04f, room.top + high)
     }
 
-    fun served(nth: Int): Dot =
-        board.dot(Offset(room.left + tall * (0.27f + 0.34f * nth), room.bottom - tall * 0.02f - tall * 0.28f * (nth % 2)))
+    fun served(nth: Int): Dot = board.dot(
+        Offset(room.left + tall * (0.27f + 0.34f * nth), room.bottom - tall * (0.02f + 0.28f * (nth % 2))),
+    )
 
     fun mouth(board: Board): Dot = board.middleOf(guest, share)
 }

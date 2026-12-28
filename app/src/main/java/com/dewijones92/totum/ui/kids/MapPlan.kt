@@ -57,7 +57,10 @@ internal class MapPlan(
 
         fun parked(stop: Stop?): Float = parked[if (flies(stop)) places.lastIndex - 1 else nth(stop)]
 
-        private fun nth(stop: Stop?): Int = if (stop?.chapter == chapter) 1 + chapter.stops.indexOf(stop) else 0
+        private fun nth(stop: Stop?): Int {
+            val stops = chapter.stops
+            return if (stop in stops) (1 + stops.indexOf(stop)) * places.lastIndex / stops.size else 0
+        }
 
         fun engine(along: Float): Offset = rails.getPosition(along * rails.length)
 
