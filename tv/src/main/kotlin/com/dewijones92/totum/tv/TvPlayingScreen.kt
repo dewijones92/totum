@@ -35,6 +35,8 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
+import com.dewijones92.totum.domain.CodecWords
+import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
@@ -51,7 +53,7 @@ internal fun Playing(face: TvFace.Playing, player: Player?, touchedAtMs: Long, b
     val moving = now.playing && !now.buffering
     KeepScreenOn(now.playing && now.failure == null)
     var words by remember { mutableStateOf(true) }
-    LaunchedEffect(moving, face.title, touchedAtMs) {
+    LaunchedEffect(moving, face.title, touchedAtMs, now.cannot) {
         words = true
         delay(TvTimes.WORDS_STAY_MS)
         words = !moving
@@ -73,7 +75,7 @@ internal fun Playing(face: TvFace.Playing, player: Player?, touchedAtMs: Long, b
     }
     when {
         !hasPicture -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            Middle { About(face, backAgain, Alignment.CenterHorizontally, TextAlign.Center) }
+            Middle { About(face, backAgain, false, Alignment.CenterHorizontally, TextAlign.Center) }
         }
         words || backAgain -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
             Column(
@@ -81,13 +83,19 @@ internal fun Playing(face: TvFace.Playing, player: Player?, touchedAtMs: Long, b
                     .background(MaterialTheme.colorScheme.background.copy(alpha = BEHIND_WORDS))
                     .padding(horizontal = 58.dp, vertical = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) { About(face, backAgain, Alignment.Start, TextAlign.Start) }
+            ) { About(face, backAgain, true, Alignment.Start, TextAlign.Start) }
         }
     }
 }
 
 @Composable
-private fun About(face: TvFace.Playing, backAgain: Boolean, side: Alignment.Horizontal, align: TextAlign) = Column(
+private fun About(
+    face: TvFace.Playing,
+    backAgain: Boolean,
+    hasPicture: Boolean,
+    side: Alignment.Horizontal,
+    align: TextAlign,
+) = Column(
     modifier = Modifier.fillMaxWidth(),
     horizontalAlignment = side,
     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -109,7 +117,12 @@ private fun About(face: TvFace.Playing, backAgain: Boolean, side: Alignment.Hori
             textAlign = align,
         )
     }
-    face.now.failure?.let { Why(it, face.teller, align) } ?: Progress(face.now)
+    face.now.failure?.let { Why(it, face.teller, align) } ?: run {
+        face.now.cannot.mapNotNull { missingWords(it, hasPicture) }.forEach {
+            Text(it, color = quiet, style = MaterialTheme.typography.titleLarge, textAlign = align)
+        }
+        Progress(face.now)
+    }
     Text(
         stringResource(if (face.fromAnotherApp) R.string.playing_from_another else R.string.playing_from, face.phone),
         color = quiet,
@@ -144,6 +157,20 @@ private fun stateWords(now: TvPlayerNow, teller: TvTeller): String? = when {
     now.buffering -> stringResource(R.string.playing_loading)
     !now.playing -> stringResource(R.string.playing_paused)
     else -> null
+}
+
+@Composable
+private fun missingWords(lost: CannotPlay, hasPicture: Boolean): String? {
+    val what = CodecWords.of(lost.kind, lost.codecs)
+    return when (lost.part) {
+        CannotPlay.Part.SOUND -> stringResource(R.string.playing_no_sound, what)
+        CannotPlay.Part.PICTURE -> when {
+            lost.why == CannotPlay.Why.TOO_SLOW -> stringResource(R.string.playing_too_slow, what)
+            hasPicture -> null
+            else -> stringResource(R.string.playing_no_picture, what)
+        }
+        CannotPlay.Part.FILE -> null
+    }
 }
 
 @Composable

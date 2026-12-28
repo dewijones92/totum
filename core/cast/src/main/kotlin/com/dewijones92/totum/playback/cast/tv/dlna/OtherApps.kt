@@ -206,7 +206,17 @@ public class OtherApps internal constructor(
             synchronized(lock) {
                 held = next
                 player.load(
-                    TvLoad(next.load, item.url, next.startAtMs, true, 1f, item.title, item.mime, anyAddress = true),
+                    TvLoad(
+                        next.load,
+                        item.url,
+                        next.startAtMs,
+                        play = true,
+                        rate = 1f,
+                        title = item.title,
+                        mime = item.mime,
+                        anyAddress = true,
+                        playWhatYouCan = true,
+                    ),
                 )
             }
         }

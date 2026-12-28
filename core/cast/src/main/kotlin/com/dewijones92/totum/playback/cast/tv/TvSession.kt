@@ -2,7 +2,6 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.Http
-import com.dewijones92.totum.playback.cast.control.CanPlay
 import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.control.UpnpAnswer
 import kotlinx.serialization.SerialName
@@ -18,7 +17,6 @@ public data class TvFacts(
     val name: String,
     val codecs: String,
     val height: Int?,
-    val canPlay: CanPlay? = null,
 )
 
 public class TvTimings(

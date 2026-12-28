@@ -25,6 +25,15 @@ public enum class VideoCodecFamily(public val prefixes: List<String>) {
     }
 }
 
+public val VideoCodecFamily.mimeType: String
+    get() = when (this) {
+        VideoCodecFamily.AVC -> "video/avc"
+        VideoCodecFamily.HEVC -> "video/hevc"
+        VideoCodecFamily.VP9 -> "video/x-vnd.on2.vp9"
+        VideoCodecFamily.VP8 -> "video/x-vnd.on2.vp8"
+        VideoCodecFamily.AV1 -> "video/av01"
+    }
+
 public val VideoCodecFamily.plainName: String
     get() = when (this) {
         VideoCodecFamily.AVC -> "H.264"

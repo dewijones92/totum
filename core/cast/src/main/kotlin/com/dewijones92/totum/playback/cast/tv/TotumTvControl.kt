@@ -2,14 +2,19 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.domain.mimeType
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.ScreenListeners
 import com.dewijones92.totum.playback.cast.ScreenWords
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.Says
 import com.dewijones92.totum.playback.cast.control.ScreenControl
+import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -85,7 +90,14 @@ public class TotumTvControl private constructor(
 
     override val showsStills: Boolean get() = false
 
-    override val takesNone: NoOriginal get() = NoOriginal.THIS_WAY_CANNOT_CARRY_IT
+    override val takesNone: NoOriginal?
+        get() = NoOriginal.THIS_WAY_CANNOT_CARRY_IT.takeIf { canPlay == null }
+
+    override fun takes(file: FileKind): TakesFile {
+        val picture = VideoCodecFamily.of(file.codec)?.mimeType
+        val said = picture?.let { canPlay?.picture(it) }
+        return if (said == Says.No) TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) else TakesFile.As(file.type)
+    }
 
     override suspend fun reachable(): Boolean {
         val refusal = come()

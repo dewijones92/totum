@@ -16,6 +16,13 @@ internal object WhatItPlays {
     private const val AAC = "audio/mp4a-latm"
     private const val OPUS = "audio/opus"
     private const val VORBIS = "audio/vorbis"
+    private const val ALAC = "audio/alac"
+    private const val AC3 = "audio/ac3"
+    private const val EAC3 = "audio/eac3"
+    private const val DTS = "audio/vnd.dts"
+    private const val TRUEHD = "audio/true-hd"
+    private const val FLAC = "audio/flac"
+    private const val MP3 = "audio/mpeg"
 
     private class Kind(val type: String, vararg val needsOneOf: String)
 
@@ -30,14 +37,17 @@ internal object WhatItPlays {
         Kind("video/x-msvideo", AVC, MPEG4),
         Kind("video/x-flv", AVC),
         Kind(Http.MPD, AVC),
-        Kind("audio/mpeg", "audio/mpeg"),
-        Kind("audio/mp4", AAC),
+        Kind(MP3, MP3),
+        Kind("audio/mp4", AAC, ALAC, AC3, EAC3),
         Kind("audio/aac", AAC),
-        Kind("audio/flac", "audio/flac"),
-        Kind("audio/ogg", OPUS, VORBIS),
+        Kind(FLAC, FLAC),
+        Kind("audio/ogg", OPUS, VORBIS, FLAC),
+        Kind("audio/x-matroska", AAC, MP3, OPUS, VORBIS, FLAC, AC3, EAC3, DTS, TRUEHD),
         Kind("audio/webm", OPUS, VORBIS),
-        Kind("audio/ac3", "audio/ac3"),
-        Kind("audio/eac3", "audio/eac3"),
+        Kind(AC3, AC3),
+        Kind(EAC3, EAC3),
+        Kind("audio/amr", "audio/3gpp"),
+        Kind("audio/amr-wb", "audio/amr-wb"),
     )
 
     fun sink(decoders: Set<String>): String {

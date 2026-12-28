@@ -146,9 +146,9 @@ class APhoneAndATvOfDifferentVersionsTest {
         assertStillAsks(old["ask-pair-finish"], asked.last())
     }
 
-    private fun tv(player: TvPlayer, memory: TvMemory, canPlay: CanPlay? = null): Int = TvReceiver(
+    private fun tv(player: TvPlayer, memory: TvMemory): Int = TvReceiver(
         memory = memory,
-        facts = { TvFacts(TV_ID, "A test TV", "AVC:1080", 1080, canPlay) },
+        facts = { TvFacts(TV_ID, "A test TV", "AVC:1080", 1080) },
         player = player,
         timings = TvTimings(reportMs = 50, retryMs = 50, lostAfterMs = 60_000),
         onFace = {},
@@ -156,9 +156,9 @@ class APhoneAndATvOfDifferentVersionsTest {
 
     @Test
     fun `an older phone plays on this TV`() = all.forEach { old ->
-        val player = FakeTvPlayer()
+        val player = FakeTvPlayer().apply { plays = CanPlay.read(old["plays"]) }
         val memory = FakeMemory().apply { keep(PairedPhone(OLD_PHONE, "A phone", old["secret"])) }
-        val port = tv(player, memory, CanPlay.read(old["plays"]))
+        val port = tv(player, memory)
         val asked = CopyOnWriteArrayList<String>()
         val toSend = CopyOnWriteArrayList<String>()
         fun heard(call: String) = asked.lastOrNull { "/screen/$call" in it }

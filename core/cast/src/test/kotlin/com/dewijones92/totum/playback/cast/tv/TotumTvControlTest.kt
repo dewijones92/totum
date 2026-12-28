@@ -100,14 +100,14 @@ class TotumTvControlTest {
     @Test
     fun `the phone knows what the TV said it plays`() {
         val said = CanPlay(sound = listOf(CanPlay.Sound("audio/eac3", DecodedBy.SOFTWARE, channels = 8)))
-        home.canPlay = said
+        player.plays = said
 
         assertEquals(said, connected().canPlay)
     }
 
     @Test
     fun `a list too long for the phone's door is left out, and the TV still comes`() {
-        home.canPlay = CanPlay(picture = List(500) { CanPlay.Picture("video/a-kind-$it", DecodedBy.HARDWARE) })
+        player.plays = CanPlay(picture = List(500) { CanPlay.Picture("video/a-kind-$it", DecodedBy.HARDWARE) })
 
         assertNull(connected().canPlay)
     }

@@ -13,6 +13,7 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import com.dewijones92.totum.playback.cast.Http
@@ -23,7 +24,11 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 @OptIn(UnstableApi::class)
-internal fun phoneOnlyPlayer(context: Context, phone: () -> String?): ExoPlayer = ExoPlayer.Builder(context)
+internal fun phoneOnlyPlayer(
+    context: Context,
+    decoders: RenderersFactory,
+    phone: () -> String?,
+): ExoPlayer = ExoPlayer.Builder(context, decoders)
     .setMediaSourceFactory(DefaultMediaSourceFactory(phoneOnly(phone)))
     .setLoadControl(
         DefaultLoadControl.Builder()

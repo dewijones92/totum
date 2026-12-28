@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast.tv
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.SCREEN_WRONG_KEY
+import com.dewijones92.totum.playback.cast.control.CanPlay
 import com.dewijones92.totum.playback.cast.control.UpnpAnswer
 import com.dewijones92.totum.playback.cast.control.UpnpHttp
 import java.io.IOException
@@ -15,6 +16,7 @@ internal class TvLine(
     private val facts: TvFacts,
     private val polls: UpnpHttp,
     private val calls: UpnpHttp,
+    private val canPlay: () -> CanPlay?,
 ) {
     private val tab = TvPairing.randomId()
     private val unanswered = AtomicInteger()
@@ -30,7 +32,7 @@ internal class TvLine(
     )
 
     private fun whatItPlays(): String {
-        val said = facts.canPlay?.onTheWire().orEmpty()
+        val said = canPlay()?.onTheWire().orEmpty()
         val chars = URLEncoder.encode(said, "UTF-8").length
         if (chars <= MOST_CHARS) return said
         Diag.warn(TAG, "dewidebug what this TV plays takes $chars characters, and a phone reads no such line; not said")

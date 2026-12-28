@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.tv
 
+import com.dewijones92.totum.playback.cast.control.CanPlay
 import com.dewijones92.totum.playback.cast.control.CannotPlay
 
 public data class TvLoad(
@@ -44,4 +45,6 @@ public interface TvPlayer {
     public fun stop()
 
     public fun now(): TvPlayerNow
+
+    public fun canPlay(): CanPlay? = null
 }
