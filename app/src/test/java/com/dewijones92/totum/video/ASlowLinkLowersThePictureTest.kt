@@ -198,11 +198,13 @@ class ASlowLinkLowersThePictureTest {
         runTest {
             play()
             playsUntil(30_000)
+            playback.seekTo(30_000)
             link = LinkNow(1_700, stalledLately = false)
 
             stalls(30_000)
 
             assertEquals("480", height())
+            assertEquals("the same place", 30_000L, playback.lastStartPositionMs)
             assertEquals(listOf(PictureRung(480)), announced)
             assertTrue(stepper.stalledLately())
         }

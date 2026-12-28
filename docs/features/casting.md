@@ -260,7 +260,8 @@ rows for "…" (…): asked from=… count=…; sent #…..#… of … (current=
 of picture and sound ahead (50 MB at most, 20 s at least), tells the phone when it waits, how much it has and how fast the link
 is, and has up to five lower pictures in its manifest. The phone tells it to go down after stalls, or before one when the link
 does not carry the picture and the buffer runs dry, and up again after a calm minute. Nothing starts again for that. The page
-says "⏳ Waiting for more of it to arrive: the link gives … Mbit/s now", and "🐢 The link is slow, so the picture is …p" for as
+adds up small pieces to measure the link, so 144p finds out too that it is better. A new boost or speech gate makes it fetch
+sound and picture again, all but the next 8 s (20 s while the picture is lowered). It says "⏳ Waiting for more of it to arrive: the link gives … Mbit/s now", and "🐢 The link is slow, so the picture is …p" for as
 long as it is lowered. When it stands still with film in hand (a PC that slept, for example) it says 😴 and starts itself again
 at the same place. Logs: `[screen] screen … flow: …` every 30 s, `… the picture goes down/up from … to … because …`, `… plays
 again after waiting …ms`, `… has media in hand but stands still`. Checked in CI by `tools/cast-bench/screen/slow-link-check.py`;

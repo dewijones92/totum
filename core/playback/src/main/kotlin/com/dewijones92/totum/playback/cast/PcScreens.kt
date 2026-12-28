@@ -117,7 +117,11 @@ internal class PcScreens(
 
     fun freshSound(why: String) {
         val id = screen.screenId?.takeIf { session.current() === player } ?: return
-        Diag.log(TAG, "screen $id fetches its sound again: $why, and up to a minute of the old sound is in hand there")
+        Diag.log(
+            TAG,
+            "screen $id fetches its sound again, and the picture with it: $why, and up to a minute of the old sound " +
+                "is in hand there. What plays in the next seconds stays, and more of it while its picture is lowered",
+        )
         link.send(id, FRESH_SOUND_COMMAND)
     }
 
