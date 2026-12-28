@@ -101,16 +101,17 @@ private fun TheMap(board: Board, world: Chapter, travels: Travels, visit: Visit,
     }
     if (!going) TheWayOn(map, travels, look.clock)
     Engine(map, look.clock) { rolls.value }
-    if (going) Flying(map) { flies.value }
+    Flying(map) { flies.value }
     AroundTheMap(travels, world, look, board, onCall = { sign = it }) { if (!going) travels.turnTo(it) }
     FlagsOnTheMap(visit, look, upright)
-    val next = travels.voyage.train
-    val at = if (next.chapter != world) {
-        sign
-    } else {
-        map.middle(next).let { Dot(it.x / board.wide, it.y / board.high + 0.04f) }
-    }
-    if (!going && at != null) Helping(next, board, at, at, Act.MAP, help = null)
+    if (!going) ShowsWhereToGo(travels.voyage.train, map, board, sign)
+}
+
+@Composable
+private fun ShowsWhereToGo(next: Stop, map: MapPlan.MapOn, board: Board, sign: Dot?) {
+    val here = map.middle(next).let { Dot(it.x / board.wide, it.y / board.high + 0.04f) }
+    val at = if (next.chapter == map.chapter) here else sign ?: return
+    Helping(next, board, at, at, Act.MAP, help = null)
 }
 
 @Composable

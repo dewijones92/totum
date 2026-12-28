@@ -34,6 +34,7 @@ internal fun AroundTheMap(
     val train = travels.voyage.train.chapter
     val low = look.room.low
     val (away, side) = if (low) 8.dp to SIGN else EDGE to CORNER
+
     @Composable
     fun ToWorld(to: Chapter?, forward: Boolean, modifier: Modifier = Modifier) {
         if (to == null) return
