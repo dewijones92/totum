@@ -21,7 +21,7 @@ import java.net.ServerSocket
 import java.net.URL
 import kotlin.math.roundToInt
 
-/** With the codecs of the emulator, which are Android's own in software. The films are from tools/ci/make-odd-films.sh. */
+/** With Android's own codecs in software. The films are from tools/ci/make-odd-films.sh. */
 @UnstableApi
 @RunWith(AndroidJUnit4::class)
 class ThePhoneConvertsAPictureTest {

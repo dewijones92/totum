@@ -167,12 +167,12 @@ class APictureTheTvCannotPlayIsConvertedTest {
         val item = film("hvc1-320x180.mp4")
         val walk = server.walk(WantedThere(item, "TV", CastFormat.HLS, takes, shows))
         val original = checkNotNull(walk.load("Film", 5_000))
-        assertEquals("video/mp4", original.type)
+        assertEquals("video/mp4", original.contentType)
         get(original.url)
 
         val converted = (checkNotNull(original.ifRefused).invoke(5_000) as NextWay.Go).what
 
-        assertEquals(CastFormat.HLS.mime, converted.type)
+        assertEquals(CastFormat.HLS.mime, converted.contentType)
         val base = converted.url.substringBeforeLast('/')
         assertTrue("avc1.42001F" in String(get(converted.url).second))
         assertEquals(15, String(get("$base/hls-video.m3u8").second).lines().count { it.startsWith("#EXTINF") })

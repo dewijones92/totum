@@ -247,7 +247,8 @@ public class SendingWalk internal constructor(
         if (soundAlone && look.cutUp != Takes.NO) {
             ways.tell(item.mediaId) { copy(picture = Part.LeftOut(Why(Reason.REFUSED))) }
         }
-        if (look !is Look.Whole || !canBeChosen || opened.inPart || rung == Rung.CONVERTED) return
+        val isOneOfTheTwo = !opened.inPart && rung != Rung.CONVERTED
+        if (look !is Look.Whole || !canBeChosen || !isOneOfTheTwo) return
         val offer = if (opened.file != null) SoundOffer.CONVERT_IT else SoundOffer.SEND_THE_ORIGINAL
         val wouldBeSilent = offer == SoundOffer.SEND_THE_ORIGINAL && hears == Takes.NO
         if (!wouldBeSilent) ways.tell(item.mediaId) { copy(soundOffer = offer) }

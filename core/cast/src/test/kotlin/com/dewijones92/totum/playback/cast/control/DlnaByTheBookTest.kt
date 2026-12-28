@@ -115,7 +115,7 @@ class DlnaByTheBookTest {
         val control = DlnaControl(renderer.descriptionUrl, "Fake", polls = false)
         assertTrue(runSuspend { control.reachable() })
         val beside = SubtitlesBeside("http://phone/c/a/subtitles.srt?a=1&b=2", "text/srt", "cy")
-        control.load(CastLoad("http://phone/c/a/o.mkv", film.kind.type, "A paper boat", 0, true, film, subtitles = beside))
+        control.load(CastLoad("http://phone/c/a/o.mkv", film.kind.type, "A film", 0, true, film, subtitles = beside))
 
         val didl = renderer.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
         val item = UpnpXml.parse(didl).documentElement.only("item")

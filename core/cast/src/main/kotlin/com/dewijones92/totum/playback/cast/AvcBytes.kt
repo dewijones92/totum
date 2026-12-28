@@ -2,6 +2,8 @@
 
 package com.dewijones92.totum.playback.cast
 
+import java.io.ByteArrayOutputStream
+
 /** H.264 as an encoder gives it (start codes), made into what an MP4 holds (lengths, and the parameters apart). */
 internal object AvcBytes {
     private const val SPS = 7
@@ -51,11 +53,14 @@ internal object AvcBytes {
             parameters.pps.map { u16(it.size) + it }
         // From the High profile on, the record also says: 4:2:0, 8 bits for light and for colour.
         val high = if (profile >= 100) byteArrayOf(0xFD.toByte(), 0xF8.toByte(), 0xF8.toByte(), 0) else ByteArray(0)
-        return Boxes.concat(head, *body.toTypedArray(), high)
+        return (listOf(head) + body + high).flat()
     }
 
     private fun joined(units: List<ByteArray>): ByteArray =
-        Boxes.concat(*units.flatMap { listOf(u32(it.size.toLong()), it) }.toTypedArray())
+        units.flatMap { listOf(u32(it.size.toLong()), it) }.flat()
+
+    private fun List<ByteArray>.flat(): ByteArray =
+        ByteArrayOutputStream(sumOf { it.size }).also { all -> forEach { all.write(it) } }.toByteArray()
 
     private fun kindOf(unit: ByteArray): Int = unit[0].toInt() and 0x1F
 }
