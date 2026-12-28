@@ -131,8 +131,8 @@ internal class OriginalCasts(
         if (looked == null || file == null) {
             return noneOf(item, if (looked == null) NoOriginal.NOT_READ_IN_TIME else NoOriginal.NOT_IN_PARTS)
         }
-        val found = pictureIn(item, file)
-        val kind = kindOf(address, file, found)
+        val found = if (item.isStill) null else pictureIn(item, file)
+        val kind = Stills.typeOf(address)?.let { FileKind(it) } ?: kindOf(address, file, found)
         return when {
             kind == null -> noneOf(item, NoOriginal.NOT_READ_IN_TIME)
             item.listening && kind.picture -> noneOf(item, NoOriginal.ONLY_THE_SOUND_OF_A_FILM)
@@ -229,7 +229,8 @@ internal class OriginalCasts(
         private val subtitlesFrom: (String, String?) -> UpstreamReply,
     ) {
         val item = look.item
-        val picture = look.kind.picture
+        private val kind = look.kind
+        val picture = kind.picture
         val canHaveSubtitles = look.maySayWhereSubtitlesAre && picture && item.subtitles.isNotEmpty()
         private val file = look.file
         private val type = look.type
@@ -286,8 +287,11 @@ internal class OriginalCasts(
         }
 
         private fun whatItSaysToDlna(request: HttpRequest): Map<String, String> = buildMap {
-            put("transferMode.dlna.org", request.header("transferMode.dlna.org") ?: "Streaming")
-            if (request.header("getcontentFeatures.dlna.org") == "1") put("contentFeatures.dlna.org", DlnaFile.FEATURES)
+            val mode = if (kind.still) "Interactive" else "Streaming"
+            put("transferMode.dlna.org", request.header("transferMode.dlna.org") ?: mode)
+            if (request.header("getcontentFeatures.dlna.org") == "1") {
+                put("contentFeatures.dlna.org", DlnaFile.featuresOf(kind))
+            }
             if (beside != null && request.header("getCaptionInfo.sec") == "1") put("CaptionInfo.sec", beside.url)
         }
     }

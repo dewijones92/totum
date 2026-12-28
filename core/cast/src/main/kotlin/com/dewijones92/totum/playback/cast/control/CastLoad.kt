@@ -5,7 +5,8 @@ public data class FileKind(
     public val codec: String? = null,
     public val sound: String? = null,
 ) {
-    public val picture: Boolean get() = type.startsWith("video/")
+    public val still: Boolean get() = type.startsWith("image/")
+    public val picture: Boolean get() = still || type.startsWith("video/")
 
     override fun toString(): String = listOfNotNull(type, codec, sound.takeIf { picture }).joinToString(" ")
 }

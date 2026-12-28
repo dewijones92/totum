@@ -22,6 +22,8 @@ public data class SendingCase(
     public val playsWhatItCan: Boolean = false,
     /** Whether this phone can make the picture into one that nearly every device plays. */
     public val converts: Boolean = false,
+    /** A photo. It has no sound, and nothing cuts it into pieces. */
+    public val still: Boolean = false,
     /** Subtitles are on, and the device reads none beside a file. */
     public val subtitlesOnlyInPieces: Boolean = false,
     public val refusedBefore: Set<Rung> = emptySet(),
@@ -56,6 +58,7 @@ public object SendingLadder {
 
     public fun rungsFor(case: SendingCase): List<Rung> {
         val whole = if (case.noOriginal in CANNOT_BE_GIVEN_LATER) emptyList() else listOf(Rung.ORIGINAL)
+        if (case.still) return aStill(case, whole)
         val cut = when {
             case.pictureWanted && case.picturePieces == Takes.NO -> emptyList()
             case.hasOtherVersions -> listOf(Rung.PIECES, Rung.OTHER_VERSION)
@@ -68,6 +71,12 @@ public object SendingLadder {
             emptyList()
         }
         return (withConverted(full, case) + soundAlone(case) + inPart).ifEmpty { listOf(Rung.PIECES) }
+    }
+
+    private fun aStill(case: SendingCase, whole: List<Rung>): List<Rung> {
+        val asAFilm = if (case.converts) listOf(Rung.CONVERTED) else emptyList()
+        val isTaken = case.noOriginal == null && Rung.ORIGINAL !in case.refusedBefore
+        return if (isTaken) whole + asAFilm else asAFilm + whole
     }
 
     /** What was refused before comes after the converted picture, so the next film begins without the refusals. */

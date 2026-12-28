@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.opengl.EGL14
 import android.opengl.EGLConfig
@@ -64,6 +65,14 @@ internal class PictureCanvas(encoder: Surface, private val width: Int, private v
         check(came.tryAcquire(LONGEST_S, TimeUnit.SECONDS)) { "the decoder painted nothing in ${LONGEST_S}s" }
         texture.updateTexImage()
         texture.getTransformMatrix(placed)
+    }
+
+    fun takeIn(photo: Bitmap) {
+        texture.setDefaultBufferSize(photo.width, photo.height)
+        val paper = input.lockCanvas(null)
+        paper.drawBitmap(photo, 0f, 0f, null)
+        input.unlockCanvasAndPost(paper)
+        takeIn()
     }
 
     /** Sends out what was taken in last, or black where nothing was. */

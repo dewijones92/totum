@@ -5,8 +5,14 @@ import com.dewijones92.totum.common.Diag
 /** A film that never had a sound. */
 public class NoSoundInIt(public val durationUs: Long, what: String) : IllegalStateException(what)
 
-/** Silence for a film without a sound, because a device that is told of a sound waits for it. */
-internal class OrSilence(private val engine: AudioEngine) : AudioEngine by engine {
+/**
+ * Silence for a film without a sound, because a device that is told of a sound waits for it. What has none by its
+ * nature, a photo, says [lastsUs].
+ */
+internal class OrSilence(
+    private val engine: AudioEngine,
+    private val lastsUs: Long? = null,
+) : AudioEngine by engine {
     @Volatile private var without: NoSoundInIt? = null
 
     val isSilent: Boolean get() = without != null
@@ -17,6 +23,7 @@ internal class OrSilence(private val engine: AudioEngine) : AudioEngine by engin
     }
 
     override fun probe(): AudioProbe = try {
+        lastsUs?.let { throw NoSoundInIt(it, "a photo") }
         engine.probe()
     } catch (e: NoSoundInIt) {
         Diag.log("cast", "dewidebug ${e.message}; silence goes with its picture")

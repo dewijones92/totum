@@ -124,4 +124,17 @@ class DlnaByTheBookTest {
         assertEquals("http-get:*:text/srt:*", resources[1].getAttribute("protocolInfo"))
         assertEquals(beside.url, item.only("CaptionInfoEx").textContent)
     }
+
+    @Test
+    fun `a photo is an image item that is fetched all at once`() {
+        val control = DlnaControl(renderer.descriptionUrl, "Fake", polls = false)
+        assertTrue(runSuspend { control.reachable() })
+        val photo = FileFacts(FileKind("image/jpeg"), bytes = 90_000)
+        control.load(CastLoad("http://phone/c/a/original.jpg", "image/jpeg", "A boat", 0, true, photo))
+
+        val didl = renderer.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
+        val item = UpnpXml.parse(didl).documentElement.only("item")
+        assertEquals("object.item.imageItem.photo", item.only("class").textContent)
+        assertTrue("DLNA.ORG_FLAGS=00F0" in item.only("res").getAttribute("protocolInfo"))
+    }
 }

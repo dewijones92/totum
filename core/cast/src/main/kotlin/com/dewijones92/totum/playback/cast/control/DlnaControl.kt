@@ -159,7 +159,11 @@ public class DlnaControl(
         whyFailed = null
         val shown = what.picture && picturesListed
         val mime = what.contentType.takeIf { what.file != null } ?: hlsMimeFrom(listed, shown) ?: what.contentType
-        val upnpClass = if (shown) Didl.VIDEO else Didl.MUSIC
+        val upnpClass = when {
+            what.file?.kind?.still == true -> Didl.PHOTO
+            shown -> Didl.VIDEO
+            else -> Didl.MUSIC
+        }
         val described =
             Didl.item(what.title, what.url, Didl.protocolInfo(mime, what.file), upnpClass, what.file, what.subtitles)
         try {

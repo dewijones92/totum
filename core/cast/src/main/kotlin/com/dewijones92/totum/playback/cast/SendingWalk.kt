@@ -112,6 +112,7 @@ public class SendingWalk internal constructor(
         playsWhatItCan = wanted.takes.playsWhatItCan,
         converts = (kind?.picture ?: (item.picture == Picture.YES)) && ways.converts(item) &&
             wanted.takes.takesNone != NoOriginal.NO_SCREEN,
+        still = item.isStill,
         subtitlesOnlyInPieces = item.subtitlesOn != null && wanted.takes.readsSubtitlesBeside == Takes.NO,
         refusedBefore = refusedBefore,
     )

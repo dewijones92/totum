@@ -185,6 +185,7 @@ public object Didl {
 
     public const val MUSIC: String = "object.item.audioItem.musicTrack"
     public const val VIDEO: String = "object.item.videoItem"
+    public const val PHOTO: String = "object.item.imageItem.photo"
 
     public fun item(
         title: String,
@@ -212,7 +213,7 @@ public object Didl {
     }
 
     public fun protocolInfo(mime: String, file: FileFacts? = null): String =
-        "http-get:*:$mime:${if (file == null) "*" else DlnaFile.FEATURES}"
+        "http-get:*:$mime:${file?.kind?.let(DlnaFile::featuresOf) ?: "*"}"
 
     private fun facts(file: FileFacts?): String {
         val duration = file?.durationMs?.takeIf { it > 0 }
@@ -227,8 +228,12 @@ public object DlnaFile {
     private const val ANY_BYTES_CAN_BE_ASKED_FOR = "DLNA.ORG_OP=01"
     private const val NOT_CONVERTED = "DLNA.ORG_CI=0"
     private const val HOW_IT_MAY_BE_FETCHED = "DLNA.ORG_FLAGS=01700000000000000000000000000000"
+    private const val ALL_OF_IT_AT_ONCE = "DLNA.ORG_FLAGS=00F00000000000000000000000000000"
 
     public const val FEATURES: String = "$ANY_BYTES_CAN_BE_ASKED_FOR;$NOT_CONVERTED;$HOW_IT_MAY_BE_FETCHED"
+    private const val OF_A_PHOTO = "$ANY_BYTES_CAN_BE_ASKED_FOR;$NOT_CONVERTED;$ALL_OF_IT_AT_ONCE"
+
+    public fun featuresOf(file: FileKind): String = if (file.still) OF_A_PHOTO else FEATURES
 }
 
 public object UpnpTime {

@@ -60,10 +60,10 @@ internal class SentOriginals(
             } else {
                 SendingFacts.noPicture(item)
             },
-            itsSound = if (kind.picture) {
-                Part.Sent(Shape(codec = SendingFacts.nameOfSound(kind.sound)), Made.AsItIs)
-            } else {
-                Part.Sent(Shape(container = container), Made.AsItIs)
+            itsSound = when {
+                kind.still -> Part.NotThere
+                kind.picture -> Part.Sent(Shape(codec = SendingFacts.nameOfSound(kind.sound)), Made.AsItIs)
+                else -> Part.Sent(Shape(container = container), Made.AsItIs)
             },
             lacks = notIn(item, kind.picture),
             again = again,
@@ -97,7 +97,7 @@ internal class SentOriginals(
         val mediaId = asked.mediaId
         done(StepKind.ASKED_TO_PLAY, mediaId)
         if (asked.picture) done(StepKind.FETCHES_PICTURE, mediaId)
-        done(StepKind.FETCHES_SOUND, mediaId)
+        if (!asked.item.isStill) done(StepKind.FETCHES_SOUND, mediaId)
         about(mediaId) { copy(without = notIn(asked.item, asked.picture)) }
     }
 

@@ -19,6 +19,7 @@ internal class Conversions(private val engines: PictureEngines?, private val now
     fun allowedFor(item: CastItem, wasRefused: Boolean): MayConvert? = when {
         !canDo(item) -> null
         wasRefused -> MayConvert(Reason.REFUSED)
+        item.isStill -> MayConvert(Reason.CANNOT_PLAY_THIS_FORMAT)
         else -> MayConvert()
     }
 

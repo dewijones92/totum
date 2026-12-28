@@ -76,6 +76,7 @@ internal class CastControlBridge<T>(
     private val onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     private val endsAtMs: (mediaId: String) -> Long? = { null },
     private val sendings: (mediaId: String) -> SendingRecorder? = { null },
+    private val onPhotoFailed: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val io: Executor = defaultIoExecutor(),
     private val scheduler: ScheduledExecutorService? = defaultPollScheduler(),
@@ -100,6 +101,7 @@ internal class CastControlBridge<T>(
     private var waiting: Boolean = false
     private var startWasMissed: Boolean = false
     private var goneFile: String? = null
+    private var photoIsUp: Boolean = false
     private var pollTask: ScheduledFuture<*>? = null
     private val pauses = PauseMirror(now)
     private val place = NearbyPlace(now)
@@ -115,6 +117,7 @@ internal class CastControlBridge<T>(
             previous?.let { clearCallbacks(it) }
             if (loadedOn !== control) loadedOn = null
             activeControl = control
+            photoIsUp = false
             keepThePlaceLocked()
             tries.newConnection()
             ended = false
@@ -146,6 +149,7 @@ internal class CastControlBridge<T>(
             cancelPollLocked()
             old = activeControl
             activeControl = null
+            photoIsUp = false
             keepThePlaceLocked()
             ended = false
             failed = false
@@ -206,6 +210,54 @@ internal class CastControlBridge<T>(
         }
         Diag.log(TAG, "dewidebug nearby prepare: ${if (shouldLoad) "loads" else "loaded already, or waiting"}")
         if (shouldLoad) loadCurrent() else onStateChanged()
+    }
+
+    /** A photo takes the place of the item, which waits here until it is played again. */
+    fun showInstead(name: String, make: (CastControl) -> CastLoad?) {
+        val control = synchronized(lock) {
+            val here = activeControl ?: return
+            cancelPollLocked()
+            keepThePlaceLocked()
+            if (prepared) waitHereLocked(place.askedMs)
+            loadGeneration++
+            photoIsUp = true
+            here
+        }
+        onStateChanged()
+        io.execute {
+            val load = runCatching { make(control) }
+                .onFailure { Diag.warn(TAG, "dewidebug nearby photo $name could not be made ready", it) }
+                .getOrNull()
+            val isWanted = synchronized(lock) { activeControl === control && photoIsUp }
+            Diag.log(TAG, "dewidebug nearby photo $name as ${load?.contentType} [wanted=$isWanted]")
+            if (!isWanted) return@execute
+            if (load == null) return@execute onPhotoFailed()
+            runCatching {
+                control.startsPaused = false
+                control.load(load)
+            }.onFailure {
+                Diag.warn(TAG, "dewidebug nearby photo $name failed", it)
+                onPhotoFailed()
+            }
+        }
+    }
+
+    fun clearWhatIsShownInstead() {
+        val control = synchronized(lock) {
+            if (!photoIsUp) return
+            photoIsUp = false
+            activeControl ?: return
+        }
+        io.execute {
+            runCatching { control.stop() }
+                .onFailure { Diag.warn(TAG, "dewidebug nearby stop() of a photo failed: ${it.message}") }
+        }
+    }
+
+    private fun isAboutThePhoto(control: CastControl, didFail: Boolean): Boolean {
+        val isUp = synchronized(lock) { photoIsUp && activeControl === control }
+        if (isUp && didFail) onPhotoFailed()
+        return isUp
     }
 
     fun sendAgain() {
@@ -455,6 +507,7 @@ internal class CastControlBridge<T>(
             waiting = false
             startWasMissed = false
             goneFile = null
+            photoIsUp = false
             place.startsNow()
             reading = null
             ended = false
@@ -581,6 +634,7 @@ internal class CastControlBridge<T>(
         val stoppedAtMs: Long?
         val refusal: NearbyRefusal?
         val byOurClock: Boolean
+        if (isAboutThePhoto(control, didFail)) return
         val whyFailed = control.whyFailed
         synchronized(lock) {
             if (!endsWhatIsHereLocked(control, didFail)) return
@@ -740,6 +794,7 @@ internal class CastControlPlayer(
     endsAtMs: (mediaId: String) -> Long? = { null },
     sendings: (mediaId: String) -> SendingRecorder? = { null },
     private val onSubtitleLanguageChanged: (String?) -> Unit = {},
+    onPhotoFailed: () -> Unit = {},
     now: () -> Long = System::currentTimeMillis,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
@@ -764,6 +819,7 @@ internal class CastControlPlayer(
         onStartMissed = onStartMissed,
         endsAtMs = endsAtMs,
         sendings = sendings,
+        onPhotoFailed = onPhotoFailed,
         now = now,
     )
 
@@ -778,6 +834,10 @@ internal class CastControlPlayer(
     fun fileGone(mediaId: String) = bridge.fileGone(mediaId)
 
     fun sendAgain() = bridge.sendAgain()
+
+    fun showInstead(name: String, make: (CastControl) -> CastLoad?) = bridge.showInstead(name, make)
+
+    fun clearWhatIsShownInstead() = bridge.clearWhatIsShownInstead()
 
     fun shutdown() = bridge.shutdown()
 

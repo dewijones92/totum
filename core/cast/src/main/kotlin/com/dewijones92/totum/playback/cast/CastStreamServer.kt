@@ -423,8 +423,10 @@ public class CastStreamServer(
         )
 
         val cuts = videoUrl == null && (item.skipsSilence ?: skipSilence())
-        private val sound =
-            OrSilence(engines.open(AudioRequest(item.mediaId, audioSource, "${item.mediaId}/$token", cuts)))
+        private val sound = OrSilence(
+            engines.open(AudioRequest(item.mediaId, audioSource, "${item.mediaId}/$token", cuts)),
+            lastsUs = if (item.isStill) TimeUnit.MILLISECONDS.toMicros(Stills.LASTS_MS) else null,
+        )
         val audio = ProcessedAudio(sound, "${item.mediaId}/$token", cuts)
         val subtitles = if (cuts) {
             emptyList()

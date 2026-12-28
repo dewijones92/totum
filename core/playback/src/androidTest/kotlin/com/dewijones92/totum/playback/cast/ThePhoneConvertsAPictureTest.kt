@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -77,6 +79,19 @@ class ThePhoneConvertsAPictureTest {
         assertTrue("${seen.first()}", seen.first().isA("cyan"))
     }
 
+    @Test(timeout = 120_000)
+    fun aPhotoBecomesAFilmThatStandsStill() {
+        val photo = File(context.cacheDir, "odd-photo.jpg").also { files += it }
+        val cyan = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.CYAN) }
+        photo.outputStream().use { cyan.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+
+        val seen = framesSent(Stills.itemOf(photo), pieces = listOf(0, 1))
+
+        assertEquals(640 to 360, seen.first().size)
+        assertEquals((0L..7L).map { it * 1_000 }, seen.map { it.atMs })
+        assertTrue("$seen", seen.all { it.isA("cyan") })
+    }
+
     @Test
     fun theDotsOfADvdAreNotSquare() {
         val dvd = MediaFormat.createVideoFormat("video/mpeg2", 720, 576).apply {
@@ -111,11 +126,15 @@ class ThePhoneConvertsAPictureTest {
     private fun converted(asset: String, pieces: List<Int> = listOf(0, 1)): List<Seen> {
         val source = File(context.cacheDir, asset).also { files += it }
         instrumentation.context.assets.open(asset).use { from -> source.outputStream().use(from::copyTo) }
-        val url = checkNotNull(server.urlFor(CastItem("film", source.path)))
+        return framesSent(CastItem("film", source.path), pieces)
+    }
+
+    private fun framesSent(item: CastItem, pieces: List<Int>): List<Seen> {
+        val url = checkNotNull(server.urlFor(item))
         val base = url.substringBeforeLast('/')
         val manifest = String(get(url))
         assertTrue(manifest, "avc1." in manifest)
-        val sent = File(context.cacheDir, "sent-$asset.mp4").also { files += it }
+        val sent = File(context.cacheDir, "sent.mp4").also { files += it }
         sent.writeBytes(get("$base/video/init.mp4"))
         pieces.forEach { sent.appendBytes(get("$base/video/$it.m4s")) }
         return framesOf(sent)

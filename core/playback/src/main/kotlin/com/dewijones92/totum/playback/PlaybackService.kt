@@ -714,8 +714,11 @@ public class PlaybackService : MediaSessionService() {
                 nearby?.abandonConnect("a PC screen, or the phone itself, was chosen")
                 pc?.play(args.getString(EXTRA_SCREEN_ID))
             }
-            ACTION_CLEAR_SCREEN -> pc?.clear(args.getString(EXTRA_SCREEN_ID))
-            ACTION_SHOW_PICTURE_ON_SCREEN -> pc?.showPicture(
+            ACTION_CLEAR_SCREEN -> {
+                val tv = nearby?.takeIf { it.isOn(args.getString(EXTRA_SCREEN_ID)) }
+                if (tv != null) tv.clearPhoto() else pc?.clear(args.getString(EXTRA_SCREEN_ID))
+            }
+            ACTION_SHOW_PICTURE_ON_SCREEN -> showPicture(
                 args.getString(EXTRA_SCREEN_ID),
                 args.getString(EXTRA_PICTURE_PATH),
                 args.getString(EXTRA_PICTURE_TITLE).orEmpty(),
@@ -724,6 +727,12 @@ public class PlaybackService : MediaSessionService() {
         }
         if (pc == null) Diag.warn("screen", "asked $action, but screens are not set up")
         return true
+    }
+
+    @UnstableApi
+    private fun showPicture(on: String?, path: String?, title: String) {
+        val tv = nearby?.takeIf { it.isOn(on) }
+        if (tv != null) tv.showPhoto(path, title) else screens?.showPicture(on, path, title)
     }
 
     @UnstableApi

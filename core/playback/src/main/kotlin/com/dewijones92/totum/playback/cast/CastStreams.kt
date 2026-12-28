@@ -22,6 +22,8 @@ import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
@@ -165,6 +167,12 @@ internal class CastStreams(
         return NearbyStream(routed.url, routed.direct, there.picture) { title, startAtMs ->
             checkNotNull(there.load(title, startAtMs)) { "a way that has an address can be loaded" }
         }
+    }
+
+    /** Asks the source and may convert it, so it takes a while. */
+    fun still(photo: File, title: String, control: CastControl, to: String): CastLoad? {
+        val shows = { url: String -> server.sendsPicture(url) ?: true }
+        return server.walk(WantedThere(Stills.itemOf(photo), to, control.format, control, shows)).load(title, 0L)
     }
 
     fun chooseSound(receiver: String, choice: SoundSent) = server.chooseSound(receiver, choice)

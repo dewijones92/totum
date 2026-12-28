@@ -373,7 +373,12 @@ public data class PlaysOn(public val device: String, public val showsPictures: B
 
 public data class ScreenTarget(val id: String, val name: String)
 
-public data class ScreenTargets(val present: List<ScreenTarget> = emptyList(), val pageUrl: String? = null)
+public data class ScreenTargets(
+    val present: List<ScreenTarget> = emptyList(),
+    val pageUrl: String? = null,
+    /** The nearby TV that is connected. It takes photos, but it is chosen elsewhere to play on. */
+    val nearby: ScreenTarget? = null,
+)
 
 private val NO_NEARBY: StateFlow<String?> = MutableStateFlow(null)
 

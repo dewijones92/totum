@@ -19,7 +19,11 @@ internal class PhonePictureEngines(private val context: Context) : PictureEngine
         get() = (power?.currentThermalStatus ?: 0) >= PowerManager.THERMAL_STATUS_SEVERE
 
     override fun open(mediaId: String, source: String, label: String): PictureEngine =
-        MediaCodecPictureEngine(context, source, label)
+        if (Stills.typeOf(source) != null) {
+            StillPictureEngine(source, label)
+        } else {
+            MediaCodecPictureEngine(context, source, label)
+        }
 }
 
 @OptIn(markerClass = [UnstableApi::class])

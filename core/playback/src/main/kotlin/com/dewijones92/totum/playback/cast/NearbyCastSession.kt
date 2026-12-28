@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import java.io.File
 
 /**
  * Owns direct-from-phone DLNA and AirPlay sessions inside `PlaybackService`, modeled on [PcScreens].
@@ -72,6 +73,7 @@ internal class NearbyCastSession(
         sendings = status::sendings,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
         onSubtitleLanguageChanged = ::subtitlesChanged,
+        onPhotoFailed = { status.nearbyProblem("🖼️ ${activeDevice?.name ?: "The TV"} did not show the photo.") },
     )
 
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(controlPlayer, streams::timelineFor)
@@ -189,6 +191,19 @@ internal class NearbyCastSession(
         streams.chooseSound(device.id, choice)
         controlPlayer.sendAgain()
     }
+
+    fun isOn(deviceId: String?): Boolean = deviceId != null && activeDevice?.id == deviceId
+
+    fun showPhoto(path: String?, title: String) {
+        val device = activeDevice ?: return
+        val photo = path?.takeIf { it.isNotBlank() }?.let(::File)
+        Diag.log(TAG, "dewidebug nearby photo ${photo?.name ?: "without a file"} goes to \"${device.name}\"")
+        if (photo != null) {
+            controlPlayer.showInstead(photo.name) { control -> streams.still(photo, title, control, device.id) }
+        }
+    }
+
+    fun clearPhoto() = controlPlayer.clearWhatIsShownInstead()
 
     private fun subtitlesChanged(language: String?) {
         if (language == preferredSubtitleLanguage) return
