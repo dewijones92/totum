@@ -43,6 +43,11 @@ Each rule is small and in `lib/kids`. What they share on the screen is shared in
 - Every key and every drum sounds, also one that was not asked for: it is music, not a mistake. Another beat plays the pattern again from its start, and nothing that was done is lost. Whoever asks to hear it again begins it again too, and that is no slip.
 - Another instrument lets itself be heard, and then the hidden one comes again, so the two can be compared.
 
+### What the game does by itself waits for the voice
+
+A word and the sound before it have no fixed length: a Mandarin word can be twice as long as the English one, and the family records its own. So the next hidden sound, a beat that comes again, the next word of a scene and the end of a place do not come after a
+fixed time alone. `KidsVoice.sounding` says whether anything still sounds or waits, `settles` waits for its end and a breath more, and after 10 seconds the game goes on whatever the voice says. A child's own touch is answered at once, also in the middle of a word.
+
 ### Music that is made is kept, and the tune is silent there
 
 The five own notes are kept with the journey (`Voyage.melody`), play in the album and carry the fireworks. A stop that makes its own music has no tune under it (`makesItsOwnMusic`): two musics at once would hide both. Who has no own tune yet hears a small one of ours.

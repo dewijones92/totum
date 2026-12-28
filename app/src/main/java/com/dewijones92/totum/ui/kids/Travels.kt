@@ -25,6 +25,7 @@ import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Treasure
+import com.dewijones92.totum.kids.settles
 
 internal class Travels(
     first: Voyage,
@@ -178,6 +179,8 @@ internal fun Travels.say(word: String, after: Noise? = null) = say(listOf(word),
 internal fun Travels.count(number: Int, after: Noise? = null) = say(Words.numbers[number - 1].id.value, after)
 
 internal fun Travels.plays(sound: ShortArray) = voice.say(emptyList(), after = sound)
+
+internal suspend fun Travels.settles(atLeastMs: Long = 0) = voice.settles(atLeastMs)
 
 internal fun Travels.sounds(noise: Noise) = voice.squeak(noise.sound)
 

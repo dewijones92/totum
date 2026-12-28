@@ -52,7 +52,6 @@ import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWheel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -66,7 +65,7 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
     LaunchedEffect(loading.done) {
         if (!loading.done) return@LaunchedEffect
         practice.done(Act.LOAD)
-        delay(STANDS_MS)
+        travels.settles(STANDS_MS)
         travels.finish(travels.voyage.luggage.copy(friends = field.aboard - PumpkinField.PUMPKIN))
     }
     GroundAt(Place.MEADOW, look)

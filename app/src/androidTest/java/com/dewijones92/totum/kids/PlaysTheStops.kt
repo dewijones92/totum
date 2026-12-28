@@ -106,6 +106,7 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
     }
 
     fun rubOne(tag: String) {
+        games.untilItIsQuiet()
         games.pressedInstead?.let { return it(tag) }
         compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
@@ -128,11 +129,12 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
 
     private fun thePatch() {
         PumpkinField.of(games.voyage.patchesPlayed).finds.forEach { find ->
+            games.untilItIsQuiet()
             games.pressedInstead?.invoke(KIDS_FIELD_TAG) ?: drivesTo(find)
             games.pass(ms = 3_000)
         }
         PumpkinSize.entries.forEach { games.touch("$KIDS_PUMPKIN_TAG${it.name}") }
-        games.pass(ms = 2_000)
+        games.untilItEnds()
     }
 
     private fun drivesTo(find: Find) {
@@ -149,7 +151,7 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
         games.pass(ms = 3_000)
         repeat(2) { games.touch(KIDS_GO_ON_TAG) }
         repeat(games.voyage.candles) { games.touch("$KIDS_CANDLE_TAG$it") }
-        games.pass(ms = 3_000)
+        games.untilItEnds()
     }
 
     private fun stirs() {
@@ -166,6 +168,7 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
         repeat(games.voyage.luggage.cake.candles) {
             games.touch(KIDS_CANDLES_TAG)
         }
+        games.pass(ms = 2_000)
         games.touch(KIDS_GO_ON_TAG)
     }
 

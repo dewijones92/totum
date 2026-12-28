@@ -62,6 +62,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   dances, juggles its pebble, yawns and sleeps, and giggles differently when its tummy, nose, ears or tail is touched. It is never sad and never waits for anybody.
 - **The dressing-up box** (top right on the map, once there is something in it): each stop gives one thing to wear or hold. A touch puts it on or takes it off. The box fills over two rides; nothing is ever taken away.
 - **Things have a sound**: the train toots, eggs crack, the oven rings, fruit and pumpkins pop, candles are puffed out, a whale splashes. All soft, and never under a word. The oven rings once for each cake.
+- **Nobody is spoken over**: what the game says or does next by itself (the next hidden sound, a beat again, the next scene word, the end of a place) waits until the voice is done, at most 10 seconds. A touch of the child still answers at once.
 - **The map** has five places. One is the four games below; 🏠 and the small castle lead back to it. The others are one chapter: the train goes from one to the next, and the next one glows. A round sign with its picture leads to the next or the earlier world.
 - **🎃 The pumpkin patch**: drive the tractor to the pumpkin and two animals, then load three pumpkins onto wagons of their size.
 - **🎂 The bakery**: eggs, stirring, the oven, icing painted with a finger, fruit, candles. A cake made before the train is there waits for it.
@@ -97,7 +98,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   `Instrument` (the sounds of the instruments, made on the device), `MusicMeadow`, `SeaAndSky`, `NightMarket`, `Festival` and `Serving` (the rules of the last worlds).
   A chapter is one line in `Chapter`, its `Stop`s, a page in `Album` and a `ChapterLook`; a stop is a `StopLook` (its picture, ground, tile and what is played there).
 - `lib/kids/…/mango/`: `Mango` (the one place that decides), `Heart` (moods), `Rig` and `Aims` (springs and poses), `Bones`, `Pen` and the `Mango…` drawings, `Wardrobe`, `Squeak`. `Noise` beside them has the sounds of things.
-- `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice`, `KidsMusic` (the tunes), `VoiceOfTheGames` (who may sound), `KidsStore`.
+- `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice` with `settles` (the one wait for its end), `KidsMusic` (the tunes), `VoiceOfTheGames` (who may sound), `KidsStore`.
 - `KeptDriver` and `PickedPhoto` in `app/…/kids/`, `Driver` and `Cut` in `lib/kids/`: the driver. `NotInReports` in `app/…/diagnostics/quick/` keeps a name or face out of a report's picture.
 - `app/…/ownvoice/`: `OwnVoice` (the recorder and its steps), `OwnRecordings` (the files), `PhoneMicrophone`. Only the grown-up's page names it.
   `OwnTake` in `lib/kids/` cuts the quiet away and sets the loudness.

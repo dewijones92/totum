@@ -57,7 +57,7 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
             at = nth
             lively.touch()
             travels.say(thing.word.value, after = Noise.CHIME.takeIf { nth == 0 })
-            delay(EACH_MS)
+            travels.settles(EACH_MS)
         }
         delay(if (opens) STANDS_MS else STANDS_MS * 4)
         over()

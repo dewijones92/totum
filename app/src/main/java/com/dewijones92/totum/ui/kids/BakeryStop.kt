@@ -69,12 +69,14 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
     }
     var rings: Noise? by remember { mutableStateOf(null) }
     LaunchedEffect(baking.step) {
-        asked?.let { travels.say(it, after = rings) }
+        val word = asked ?: return@LaunchedEffect
+        travels.settles()
+        travels.say(word, after = rings)
         rings = null
     }
     LaunchedEffect(baking.finished) {
         if (!baking.finished) return@LaunchedEffect
-        delay(STANDS_MS * 2)
+        travels.settles(STANDS_MS * 2)
         travels.finish(Luggage(friends, baking.cake))
     }
     Kitchen()

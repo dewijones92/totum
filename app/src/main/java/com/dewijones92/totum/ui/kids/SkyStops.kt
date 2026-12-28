@@ -66,6 +66,7 @@ internal fun RingsStop(travels: Travels, look: Look) {
         goesThrough = rings.through > 0
         delay(GOES_THROUGH_MS.toLong())
         goesThrough = false
+        travels.settles()
         if (rings.through > 0) fly(height)
     }
     val flown by animateFloatAsState(height, label = "the plane climbs")

@@ -55,11 +55,11 @@ internal fun EchoStop(travels: Travels, look: Look) {
     var mine by remember { mutableStateOf(false) }
     val practice = LocalPractice.current
     val frog = rememberLively()
-    LaunchedEffect(echo.nth, echo.slips, practice.asked) {
+    LaunchedEffect(echo.nth, echo.slips, practice.asked, travels.language) {
         mine = false
         played = null
         echo = echo.again()
-        delay(if (echo.nth == 0 && echo.slips == 0) AFTER_THE_WORD_MS else AFTER_A_BEAT_MS)
+        travels.settles(if (echo.nth == 0 && echo.slips == 0) AFTER_THE_WORD_MS else AFTER_A_BEAT_MS)
         echo.pattern.forEach { pad ->
             played = pad
             frog.touch()
@@ -148,9 +148,9 @@ internal fun SoundsStop(travels: Travels, look: Look) {
     var again by remember { mutableIntStateOf(0) }
     val practice = LocalPractice.current
     val curtain = rememberLively()
-    LaunchedEffect(sounds.nth, again, practice.asked) {
+    LaunchedEffect(sounds.nth, again, practice.asked, travels.language) {
         val hidden = sounds.asked ?: return@LaunchedEffect
-        delay(if (sounds.nth == 0 && again == 0) AFTER_THE_WORD_MS else AFTER_A_WORD_MS)
+        travels.settles(if (sounds.nth == 0 && again == 0) AFTER_THE_WORD_MS else AFTER_A_WORD_MS)
         curtain.touch()
         travels.plays(hidden.sounds.song(A_CALL))
     }

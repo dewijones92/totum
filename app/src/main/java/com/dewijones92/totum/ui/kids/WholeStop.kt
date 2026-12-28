@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun WholeStop(
@@ -23,9 +22,9 @@ internal fun WholeStop(
     LaunchedEffect(Unit) { travels.say(first) }
     LaunchedEffect(done) {
         if (!done) return@LaunchedEffect
-        delay(STANDS_MS * 2)
+        travels.settles(STANDS_MS * 2)
         ends()
-        delay(STANDS_MS)
+        travels.settles(STANDS_MS)
         travels.finish(travels.voyage.luggage)
     }
     ground()

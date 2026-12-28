@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,8 @@ internal fun KidsCorner.pastTheLessons() = keep(voyage().pastTheLessons())
 
 internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     val voice = SilentKidsVoice()
+    var timed: TimedKidsVoice? = null
+    private val spoken: KidsVoice get() = timed ?: voice
     var view: View? = null
         private set
     private var pxPerDp = 1f
@@ -106,7 +109,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         fromTheVeryStart: Boolean = false,
     ) {
         voyage = if (fromTheVeryStart) from else from.pastTheLessons()
-        travels = Travels(voyage, settings, voice, recorded = emptySet(), { progress }) { voyage = it }
+        travels = Travels(voyage, settings, spoken, recorded = emptySet(), { progress }) { voyage = it }
         show(first = null, widthDp, heightDp, letters, dark, driver = driver, settings = settings)
     }
 
@@ -170,9 +173,10 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         Surface(Modifier.size(size)) {
             val games = @Composable {
                 val rounds = Rounds(settings, Random(1), progress = { progress })
+                timed?.let { voice -> LaunchedEffect(voice) { voice.speaks() } }
                 KidsGames(
                     rounds,
-                    voice,
+                    spoken,
                     first,
                     weather,
                     firstToPass = 0,
@@ -190,6 +194,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     }
 
     fun touch(tag: String) {
+        untilItIsQuiet()
         pressedInstead?.let { return it(tag) }
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
@@ -202,9 +207,13 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     fun stillThere(tag: String): Boolean = shown(tag).isNotEmpty()
 
-    fun untilItEnds() {
+    fun untilItEnds() = until { !stillThere(KIDS_HOME_TAG) }
+
+    fun untilItIsQuiet() = until { !voice.sounding.value }
+
+    fun until(so: () -> Boolean) {
         var passed = 0L
-        while (passed < ENDS_MS && stillThere(KIDS_HOME_TAG)) {
+        while (passed < AT_MOST_MS && !so()) {
             pass(A_WHILE_MS)
             passed += A_WHILE_MS
         }
@@ -282,6 +291,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         private const val MANGO = "Mango: "
         private const val TOUCHED_DP = 64f
         private const val A_WHILE_MS = 300L
+        private const val AT_MOST_MS = 30_000L
         private const val SMALLEST_DP = 63.5f
         private const val A_PIXEL = 1.01f
         private const val SETTINGS_WITHIN_MS = 5_000L

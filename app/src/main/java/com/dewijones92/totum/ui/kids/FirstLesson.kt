@@ -50,7 +50,6 @@ import com.dewijones92.totum.theme.KidsMeadowPetals
 import com.dewijones92.totum.theme.KidsRainbow
 import com.dewijones92.totum.theme.KidsStalk
 import com.dewijones92.totum.theme.KidsSun
-import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -66,7 +65,7 @@ private fun Taught(lesson: Lesson, travels: Travels, look: Look) {
     LaunchedEffect(Unit) { word?.let { travels.say(it) } }
     LaunchedEffect(steps.finished) {
         if (!steps.finished) return@LaunchedEffect
-        delay(STANDS_MS * 3 / 2)
+        travels.settles(STANDS_MS * 3 / 2)
         travels.learnt(lesson)
     }
     fun touch(nth: Int) {
