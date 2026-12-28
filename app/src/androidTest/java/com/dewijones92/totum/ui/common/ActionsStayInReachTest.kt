@@ -3,7 +3,6 @@ package com.dewijones92.totum.ui.common
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -47,31 +46,29 @@ class ActionsStayInReachTest(private val name: String, private val largest: Bool
     fun aSmallScrollUpBringsTheActionsOfTheWholeListBack() {
         show()
         if (!largest) actions().assertIsDisplayed()
+        val taken = actions().fetchSemanticsNode().size.height
 
         screen.swipeToRow(DEEP)
         assertTrue("$name is deep in its list, at row ${screen.firstRow()}", screen.firstRow() >= DEEP)
-        actions().assertIsNotDisplayed()
+        assertTrue("the actions of $name went with the list", screen.nothingOf(page.actions))
 
         val room = screen.list().fetchSemanticsNode().size.height
-        val taken = actions().fetchSemanticsNode().size.height
         val held = !leavesNoRoom(taken, room)
         Log.i("dewidebug", "actions-in-reach $name largest=$largest: $taken px in a list of $room px, held=$held")
-        assertTrue("on an ordinary screen the actions leave room for rows: $taken of $room px", held || largest)
+        assertTrue("the actions leave room for rows: $taken of $room px", held)
 
         val most = if (largest) MOST_SCROLLS_LARGEST else MOST_SCROLLS
         var scrolls = 0
-        while (held && !screen.theWholeOf(page.actions) && scrolls < most) {
+        while (!screen.theWholeOf(page.actions) && scrolls < most) {
             screen.scrollUpALittle()
             scrolls++
         }
         TestShots.take(shot)
         assertTrue("$name is still deep in its list, at row ${screen.firstRow()}", screen.firstRow() >= STILL_DEEP)
-        if (held) {
-            assertTrue("the actions of $name are whole after $scrolls small scroll(s)", screen.theWholeOf(page.actions))
-        }
+        assertTrue("the actions of $name are whole after $scrolls small scroll(s)", screen.theWholeOf(page.actions))
 
         repeat(most) { screen.swipeOn() }
-        actions().assertIsNotDisplayed()
+        assertTrue("scrolling on takes the actions of $name away again", screen.nothingOf(page.actions))
     }
 
     @Composable

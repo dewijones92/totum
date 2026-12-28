@@ -82,7 +82,7 @@ internal fun EpisodePicker(
         modifier = Modifier.testTag(EPISODE_PICKER_TAG),
         title = { Text(stringResource(R.string.episodes_title, current.title)) },
         text = {
-            HeaderScrollHost("episode picker", Modifier) {
+            HeaderScrollHost("episode picker", takesThePage = false) {
                 PickerBody(
                     ask = current,
                     known = known,

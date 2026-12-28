@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
@@ -270,9 +271,10 @@ class TargetChipsTest {
         compose.onNodeWithTag(NEARBY_CHIP_TAG).performClick()
         assertEquals("this phone's queue is shown, so the tap opens the player", 1, opened)
 
-        compose.onNodeWithText("📺 LG TV").performClick()
+        compose.onNodeWithText("📺 LG TV").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(NEARBY_CHIP_TAG).performClick()
+        assertEquals("lg-tv", repo.selected.value)
+        compose.onNodeWithTag(NEARBY_CHIP_TAG).performScrollTo().performClick()
         compose.waitForIdle()
         assertNull("from another device's queue it goes back to this one's", repo.selected.value)
         assertEquals(1, opened)

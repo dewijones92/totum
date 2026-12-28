@@ -20,7 +20,7 @@ list of hundreds you had to scroll all the way back for it. Reading every list i
 
 ## Decision
 
-**1. One piece, `listActions(reach) { … }`** (`ui/common/ListActions.kt`), for everything that acts on the whole list.
+**1. One piece, `listActions(reach) { … }`** (`ui/common/ActionsInReach.kt`), for everything that acts on the whole list.
 
 - At rest nothing has changed: the actions are one item of the list, in the place they always had, and they scroll away like one.
 - Deep in the list a small scroll up slides them back over the rows at the top, together with the page's header, and scrolling down takes

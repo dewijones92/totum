@@ -3,7 +3,6 @@ package com.dewijones92.totum.ui.common
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -15,20 +14,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-
-/** Where one row of a list was laid out. */
-internal data class RowSpan(val key: Any, val offset: Int, val size: Int) {
-    val end: Int get() = offset + size
-}
-
-internal fun LazyListState.spansOnScreen(): List<RowSpan> =
-    layoutInfo.visibleItemsInfo.map { RowSpan(it.key, it.offset, it.size) }
-
-/** How far down from the top a heading that stays there hides the rows under it (ADR 325). */
-internal fun coveredAtTheTop(rows: List<RowSpan>): Int {
-    val (top, next) = rows.take(2).takeIf { it.size == 2 } ?: return 0
-    return if (top.end > next.offset) top.end.coerceAtLeast(0) else 0
-}
 
 /** A heading that stays at the top may take a quarter of the list. A taller one is shown in its short form there. */
 internal fun fillsThePage(headingPx: Int, listPx: Int): Boolean = headingPx * QUARTERS > listPx

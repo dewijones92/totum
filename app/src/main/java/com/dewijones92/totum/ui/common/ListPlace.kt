@@ -64,3 +64,17 @@ internal class ListPlace(val list: LazyListState, private val clock: () -> Long 
         const val WAIT_MS = 5_000L
     }
 }
+
+/** Where one row of a list was laid out. */
+internal data class RowSpan(val key: Any, val offset: Int, val size: Int) {
+    val end: Int get() = offset + size
+}
+
+internal fun LazyListState.spansOnScreen(): List<RowSpan> =
+    layoutInfo.visibleItemsInfo.map { RowSpan(it.key, it.offset, it.size) }
+
+/** How far down from the top a heading that stays there hides the rows under it (ADR 325). */
+internal fun coveredAtTheTop(rows: List<RowSpan>): Int {
+    val (top, next) = rows.take(2).takeIf { it.size == 2 } ?: return 0
+    return if (top.end > next.offset) top.end.coerceAtLeast(0) else 0
+}

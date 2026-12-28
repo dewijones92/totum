@@ -59,9 +59,16 @@ internal class LongListOnScreen(private val compose: ComposeTestRule) {
     }
 
     fun theWholeOf(tag: String): Boolean {
-        val node = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull() ?: return false
+        val node = placed(tag).firstOrNull() ?: return false
         return node.size.height > 0 && node.boundsInRoot.height >= node.size.height - NEAR_PX
     }
+
+    /** Drawn nowhere, whether the list still keeps it or not. */
+    fun nothingOf(tag: String): Boolean = placed(tag).all { it.boundsInRoot.height < NEAR_PX }
+
+    /** Without what a lazy list only made ready: that has a size, but no place on the screen. */
+    private fun placed(tag: String): List<SemanticsNode> =
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }
 
     companion object {
         const val NEAR_PX = 2f

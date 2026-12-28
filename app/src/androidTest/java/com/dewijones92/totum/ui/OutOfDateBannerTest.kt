@@ -2,6 +2,8 @@ package com.dewijones92.totum.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
@@ -238,7 +241,9 @@ class OutOfDateBannerTest {
         composeTestRule.setContent {
             TotumTheme {
                 CompositionLocalProvider(LocalFolds provides folds) {
-                    Column(Modifier.width(NARROW)) { states.forEach { OutOfDateBanner(status, it, actions) } }
+                    Column(Modifier.width(NARROW).verticalScroll(rememberScrollState())) {
+                        states.forEach { OutOfDateBanner(status, it, actions) }
+                    }
                 }
             }
         }
@@ -246,7 +251,7 @@ class OutOfDateBannerTest {
     }
 
     private fun assertFits(words: String): SemanticsNodeInteraction {
-        val node = composeTestRule.onNodeWithText(words).assertIsDisplayed()
+        val node = composeTestRule.onNodeWithText(words).performScrollTo().assertIsDisplayed()
         val end = node.getUnclippedBoundsInRoot().right
         assertTrue("\"$words\" ends at $end", end <= NARROW)
         return node

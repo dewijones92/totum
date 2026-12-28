@@ -1,6 +1,6 @@
 package com.dewijones92.totum.ui.library
 
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -20,14 +19,6 @@ import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.filterOutcome
-
-internal class SectionCounts(
-    val running: Int,
-    val failed: Int,
-    val onThePhone: Int,
-    val atHome: Int,
-    val homeAvailable: Boolean,
-)
 
 /**
  * What acts on a whole section of Downloads: which section it is, its sort and filter, and for the failed ones Try all
@@ -106,10 +97,7 @@ internal fun LazyListScope.sectionOutcome(view: SectionView) {
 
 @Composable
 private fun FailedActions(count: Int, sections: Sections) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-    ) {
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         TextButton(onClick = sections.onRetryAll, modifier = Modifier.testTag(DOWNLOADS_RETRY_ALL_TAG)) {
             Text(stringResource(R.string.downloads_retry_all, count))
         }

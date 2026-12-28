@@ -79,7 +79,7 @@ class ListActionsTest {
 
         assertTrue("the actions are whole", screen.theWholeOf(LIST_ACTIONS_TAG))
         assertEquals("at the top", screen.top, compose.onNodeWithTag(LIST_ACTIONS_TAG).fetchSemanticsNode().top, 2f)
-        compose.onAllNodesWithTag(COVER).assertCountEquals(0)
+        assertTrue("the cover did not come back", screen.nothingOf(COVER))
     }
 
     @Test

@@ -175,6 +175,14 @@ internal fun LibraryViewModel.InProgress.isWaiting(): Boolean = when (state.phas
     -> false
 }
 
+internal class SectionCounts(
+    val running: Int,
+    val failed: Int,
+    val onThePhone: Int,
+    val atHome: Int,
+    val homeAvailable: Boolean,
+)
+
 @Composable
 internal fun SectionChips(
     current: DownloadsSection,

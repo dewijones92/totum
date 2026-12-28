@@ -151,7 +151,7 @@ internal val LocalHeadersFixed = staticCompositionLocalOf<Boolean?> { null }
 @Composable
 internal fun HeaderScrollHost(
     name: String,
-    modifier: Modifier = Modifier.fillMaxSize(),
+    takesThePage: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val system = rememberHeadersFixed()
@@ -163,7 +163,8 @@ internal fun HeaderScrollHost(
         Diag.log("header", "dewidebug $name headers $now")
     }
     CompositionLocalProvider(LocalHeaderScroll provides scroll) {
-        Box(modifier.nestedScroll(scroll.connection)) { content() }
+        val size = if (takesThePage) Modifier.fillMaxSize() else Modifier
+        Box(size.nestedScroll(scroll.connection)) { content() }
     }
 }
 

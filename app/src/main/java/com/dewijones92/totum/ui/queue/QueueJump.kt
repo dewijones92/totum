@@ -64,12 +64,8 @@ internal suspend fun LazyListState.jumpTo(
     if (exact != null) scrollToItem(exact)
     val covered = coveredAtTheTop(spansOnScreen())
     if (exact != null && covered > 0) scrollToItem(exact, -covered)
-    Diag.log(
-        "queue",
-        "jumped to the playing item on $queue ($why): row $row key=$key, " +
-            (exact?.let { "found at $it, ${covered}px below the pinned heading" }
-                ?: "not on screen after scrolling there"),
-    )
+    val end = if (exact == null) "still not on screen" else "found at $exact, ${covered}px below the top"
+    Diag.log("queue", "jumped to the playing item on $queue ($why): row $row key=$key, $end")
 }
 
 @Composable

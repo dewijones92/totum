@@ -28,8 +28,10 @@ import com.dewijones92.totum.data.podcast.fake.FakePodcastRepository
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchOutcome
 import com.dewijones92.totum.data.search.SearchSource
+import com.dewijones92.totum.data.search.TorrentPicks
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.torrent.TorrentLink
+import com.dewijones92.totum.data.torrent.fake.FakeHomeTorrentServer
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.MediaFilter
@@ -266,12 +268,13 @@ internal object PagesWithListActions {
                 seeders = n,
                 sizeBytes = 1,
                 indexer = "x",
-                resolution = if (n % 2 == 0) "1080p" else "720p",
+                resolution = TorrentPicks.RESOLUTIONS[n % TorrentPicks.RESOLUTIONS.size],
                 trusted = n % 3 == 0,
             )
         }
         val source = SearchSource { _, _, _ -> SearchOutcome.Success(Page.last(hits)) }
-        return PageWithActions(FakeAppContainer(torrentSearchSource = source), makeLong = ::showMoreTorrents) {
+        val container = FakeAppContainer(torrentSearchSource = source, homeTorrentServer = FakeHomeTorrentServer())
+        return PageWithActions(container, makeLong = ::showMoreTorrents) {
             SearchScreen(it, initialRequest = SearchRequests.Request(1, "public domain film"))
         }
     }
