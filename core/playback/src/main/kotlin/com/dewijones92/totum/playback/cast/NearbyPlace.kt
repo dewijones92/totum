@@ -23,6 +23,8 @@ internal class NearbyPlace(private val now: () -> Long) {
 
     val hasPlayedByOurClock: Boolean get() = !hasMoved && playedMs > SETTLES_MS
 
+    val hasBegun: Boolean get() = hasMoved || hasPlayedByOurClock
+
     private val tellsNoPlace: Boolean
         get() = !hasMoved && (playedMs > SETTLES_MS || isShortOfWhatWasAsked(firstToldMs))
 
@@ -141,4 +143,5 @@ internal data class NearbyRefusal(
     val reason: String,
     val atMs: Long,
     val mayMoveOn: Boolean,
+    val fileIsGone: Boolean = false,
 )

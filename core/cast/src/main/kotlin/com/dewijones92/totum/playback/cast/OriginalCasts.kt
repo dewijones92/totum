@@ -22,7 +22,7 @@ public sealed interface Original {
     public class None(public val why: NoOriginal) : Original
 }
 
-internal enum class OriginalRefusal { THE_DEVICE_WOULD_NOT, ITS_SOURCE_BROKE }
+internal enum class OriginalRefusal { THE_DEVICE_WOULD_NOT, ITS_SOURCE_BROKE, ITS_FILE_IS_GONE }
 
 internal class RefusedOriginal(val mediaId: String?, val why: OriginalRefusal)
 
@@ -56,7 +56,8 @@ internal class OriginalCasts(
                 when (val taken = takes.takes(kind)) {
                     is TakesFile.No -> noneOf(item, taken.why, kind)
                     is TakesFile.As -> {
-                        entries[token] = Entry(item, owner, file, taken.type, kind.picture, meterOf(item, token))
+                        entries[token] =
+                            Entry(item, address, owner, file, taken.type, kind.picture, meterOf(item, token))
                         val url = "$base/c/$token/$NAME${endingOf(kind.type)}"
                         Diag.log(
                             "cast",
@@ -108,7 +109,11 @@ internal class OriginalCasts(
 
     fun refused(url: String): RefusedOriginal {
         val entry = entries.remove(tokenIn("/c/" + url.substringAfter("/c/", "")))
-        val why = if (entry?.broke == true) OriginalRefusal.ITS_SOURCE_BROKE else OriginalRefusal.THE_DEVICE_WOULD_NOT
+        val why = when {
+            entry?.broke != true -> OriginalRefusal.THE_DEVICE_WOULD_NOT
+            SourceGone.isGone(entry.address) -> OriginalRefusal.ITS_FILE_IS_GONE
+            else -> OriginalRefusal.ITS_SOURCE_BROKE
+        }
         Diag.warn("cast", "dewidebug ${entry?.mediaId ?: "an item let go"}: the original was not played ($why)")
         return RefusedOriginal(entry?.mediaId, why)
     }
@@ -154,6 +159,7 @@ internal class OriginalCasts(
 
     internal class Entry(
         val item: CastItem,
+        val address: String,
         val owner: String,
         private val file: WholeFile,
         private val type: String,

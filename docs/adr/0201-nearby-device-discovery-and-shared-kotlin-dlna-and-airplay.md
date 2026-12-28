@@ -2,7 +2,7 @@
 title: Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
 kind: adr
 status: accepted
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # 201. Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
@@ -297,3 +297,22 @@ made by a person keeps the rule it had, 10 s.
 the cast strip, on the Pi the notice of the device. It goes at the next jump.
 
 **Not covered.** AirPlay is told its place in the load and has no such second try. No real TV has been tried.
+
+## Amendment (28 Dec 2026): a file that is gone is not the device's fault
+
+**What happened.** The next song of a queue was deleted from the phone while the one before it played on a TV. The phone knew after 0.1 s. CastBay
+asked for it for about 21 s, and then the notice blamed the TV. Kodi gave up after 2 s and called that a normal stop, so the song was marked as
+played and nobody was told.
+
+**When the phone finds the file gone, it decides.** An item that has not begun is given up at once: the device is told to stop, the item is a
+refused one and not a played one, and what the device says of it afterwards counts no more. Whether the queue goes on is the rule above, unchanged:
+past the first refusal in a row, once something has played in this connection. The notice is "⏭️ … was passed over: its file is no longer on this
+phone" and does not name the TV (`QueueNotice.FileIsGone`).
+
+**An item that already plays goes on**, because the device has some of it and may have all. If it then stops short of its end, that is a refusal for
+the same reason. If it gets to its end, it was played.
+
+`CastStreamServer` tells it each time the file is asked for (`CastTvPort.fileGone`), of a converted stream and of an original alike, and only when the disk
+says that the file is not there.
+
+**Not covered:** a `content:` address, a Chromecast, the PC screen, and the Pi's own devices. There the device or its player gives up by itself, as before.

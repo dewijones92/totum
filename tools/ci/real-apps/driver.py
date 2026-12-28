@@ -22,6 +22,7 @@ import urllib.request
 TOTUM = "com.dewijones92.totum"
 PORT = 8971
 LOOK_S = 0.2
+GONE = "Song that is gone was passed over: its file is no longer on this phone"
 CELLS = 8
 HEADER_PX = 380
 FILM_S = 63
@@ -495,6 +496,8 @@ class Bench:
         self.choose_receiver()
         self.sound_runs(f"{self.receiver.name} has no sound running")
         self.is_shown("music", "Song of one note")
+        wait_for(lambda: f"the phone does not say that the sound plays; it said {self.hands.texts(TOTUM)[:40]}",
+                 lambda: self.hands.says(TOTUM, f"The sound plays on {self.receiver.name}"))
         self.right_address()
 
     def a_film_plays_with_its_picture(self):
@@ -564,7 +567,6 @@ class Bench:
         self.right_address()
 
     def an_item_that_is_gone_is_passed_over(self):
-        """What the phone says of it is kept, not asked: docs/todos/a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md"""
         self.fresh()
         self.open_file("First of two")
         self.choose_receiver()
@@ -573,17 +575,28 @@ class Bench:
         self.open_file("Second of two", after=True)
         shell("rm '/sdcard/Music/Song that is gone.m4a'")
         told, raw = set(), set()
+        first_was_there = time.monotonic()
 
         def went_on():
+            nonlocal first_was_there
             texts = self.hands.texts(TOTUM)
             told.update(text for text in texts if "Song that is gone" in text or text.startswith("❌"))
             raw.update(text for text in texts if "/storage/" in text or "Exception" in text)
-            return self.receiver.shows() == ("music", "Second of two")
+            shown = self.receiver.shows()
+            if shown == ("music", "First of two"):
+                first_was_there = time.monotonic()
+            return shown == ("music", "Second of two")
         wait_for(lambda: f"{self.receiver.name} did not get past the song that is gone; it shows {self.receiver.shows()}, "
                  f"and the phone said {self.hands.texts(TOTUM)[:40]}", went_on, 60)
-        self.note(f"of the song that is gone the phone said {sorted(told)}")
+        after = time.monotonic() - first_was_there
+        self.note(f"the song after the one that is gone was there {after:.1f} s after the first one; "
+                  f"the phone said {sorted(told)}")
         if raw:
             raise Red(f"the phone showed what the system said, not words for a person: {sorted(raw)}")
+        if after > 15:
+            raise Red(f"the song after the one that is gone came only after {after:.1f} s")
+        if not any(GONE in text for text in told):
+            raise Red(f"the phone did not say \"{GONE}\"; it said {sorted(told)}")
         self.sound_runs(f"the song after it has no sound running on {self.receiver.name}")
 
     def a_slow_receiver_tapped_twice_gets_the_song_once(self):

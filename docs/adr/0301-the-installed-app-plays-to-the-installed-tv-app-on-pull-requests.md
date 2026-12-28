@@ -23,13 +23,13 @@ end. A film that came to the TV as sound alone was right in every test we had: w
 **The installed Totum is driven through its screen, and the receiver says whether it worked.** Both apps run on one emulator, the receiver on a second
 screen. `tools/ci/real-apps/driver.py` plays these journeys, in the order a person does:
 
-1. choose the device in the list, and a song plays;
+1. choose the device in the list, and a song plays, and the phone says that the sound plays there;
 2. a film that plays on the phone goes on there, with its picture and at its place;
 3. pause, on, jump back, leave the app;
 4. let go: the phone has the place;
 5. a queue of two goes on by itself;
 6. a receiver that is slow to answer and is tapped a second time gets the song once (CastBay only: Kodi does not say how often it was given one);
-7. an item that is gone is passed over;
+7. an item that is gone is passed over within 15 s, and the phone says that its file is gone;
 8. after the last item nothing starts again, on the receiver or on the phone, also when the receiver is let go.
 
 - **What counts is what the receiver does.** The film has its own second painted in it, so a picture of the screen says that the film is there, where it is and

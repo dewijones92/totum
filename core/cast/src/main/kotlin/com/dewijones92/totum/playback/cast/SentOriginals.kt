@@ -54,7 +54,7 @@ internal class SentOriginals(
             itsPicture = if (kind.picture) {
                 Part.Sent(SendingFacts.shapeOf(kind.codec, height = null).copy(container = container), Made.AsItIs)
             } else {
-                SendingFacts.noPicture(item.listening)
+                SendingFacts.noPicture(item)
             },
             itsSound = if (kind.picture) {
                 SendingFacts.AS_IT_IS
@@ -76,7 +76,7 @@ internal class SentOriginals(
         val reply = try {
             asked.reply(request)
         } catch (e: IOException) {
-            failures.failed(asked.mediaId, "the original", e)
+            failures.failed(asked.mediaId, "the original", SourceGone.orSame(asked.address, e))
             throw e
         }
         failures.worked(asked.mediaId)
@@ -110,6 +110,7 @@ internal class SentOriginals(
         val reason = when (over.why) {
             OriginalRefusal.THE_DEVICE_WOULD_NOT -> Reason.REFUSED
             OriginalRefusal.ITS_SOURCE_BROKE -> Reason.CANNOT_BE_READ
+            OriginalRefusal.ITS_FILE_IS_GONE -> Reason.FILE_IS_GONE
         }
         tvs.sendings(mediaId)?.run {
             tryAnotherWay(mediaId, Why(reason))
