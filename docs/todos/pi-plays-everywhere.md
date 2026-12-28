@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed)
 batch: A (2026-11), phase 7
 priority: high
-updated: 2026-12-08
+updated: 2026-12-28
 ---
 
 # 📡 The Pi plays to any TV, browser or speaker; the phone is a remote
@@ -199,5 +199,5 @@ Still owed, with the reason:
   the queue moves on; Pi log `the player ended ... at its end while the deck believed it paused`, and earlier `the device
   is playing on its own`). Also still open: the deck's `playing` flag does not follow a TV resumed from its own remote
   (the read path runs outside the deck's lock and the watch does not run while paused, so it is a larger change).
-- Compose: `RemoteQueue` rows and `SendToButton` (device).
+- Compose: `RemoteQueue` rows and "📡 Send to…" in the queue's ⋮ More (device).
 - `PyCastControl` against a real Chromecast and the real `chromecast_helper.py` (the Pi).

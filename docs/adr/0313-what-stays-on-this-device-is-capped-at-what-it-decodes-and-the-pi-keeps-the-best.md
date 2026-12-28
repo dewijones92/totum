@@ -35,6 +35,11 @@ The same cap also applied to downloads on the Pi, where the copy is for 4K TVs.
   cannot decode (ADR 127).
 - **So a copy at home can be taller than this device decodes**, and `routeNow` then streams a smaller one from YouTube. Not when
   only the sound is wanted, not while casting, and not for something that comes in one size.
+- **The taller copy is still a way left.** When the stream will not play, the copy at home plays after all. That covers a video
+  that is gone from YouTube (nothing resolves, so the player never starts and no recovery runs) and a stream that recovery gives
+  up on. From then on it is a copy at home like any other: replayed after a fault, then given up on, so it cannot loop. The next
+  time the person plays the item, the stream is asked for first again.
+- **What counts as the height is the shorter side**, so an upright 1080 × 1920 video is 1080p here too.
 - **A film or podcast that comes in one size is never capped**: there is no smaller copy to fetch.
 - **A failure can show two buttons.** A TV that is on, or a smaller copy, comes first and 🎧 Listen beside it. A sleeping TV
   comes after 🎧 Listen.
@@ -43,8 +48,13 @@ The same cap also applied to downloads on the Pi, where the copy is for 4K TVs.
 
 - A 4K file that is already on a tablet stays there until its "⬇️ Get a 1080p copy" is tapped.
 - "Best" for the Pi may now be a bigger file than before when a tablet asked for it.
-- When a video is gone from YouTube, the taller copy at home is still taken, with the notice that says so.
-- The log says why: `effectiveCap=` on the selector line, `tooTall=` when a copy at home is offered, and both buttons of a refusal.
+- When a video is gone from YouTube, the taller copy at home is still taken: a download with the notice that says so, a play with
+  the Pi named as where it comes from. If this device cannot show it, the message says so and offers what there is, a TV or
+  🎧 Listen.
+- **Limit:** a height stored before this change stays as it is, on the Pi and on the phone, so an older upright 1080 × 1920 copy
+  at home still counts as 1920. It is streamed instead, and played from home when the stream is refused.
+- The log says why: `its stream will not play, so the copy at home plays` when the taller one stands in, `effectiveCap=` on
+  the selector line, `tooTall=` when a copy at home is offered, and both buttons of a refusal.
 
-Tests: `ABestDownloadIsTheBestThisDeviceDecodesTest`, `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`, `RefusalButtonsTest`,
-`WayOutTest`, `WhereThisPhonesQueuePlaysTest`.
+Tests: `ABestDownloadIsTheBestThisDeviceDecodesTest`, `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`,
+`ATallerCopyAtHomeIsTheLastWayLeftTest`, `VideoHeightProbeTest`, `RefusalButtonsTest`, `WayOutTest`, `WhereThisPhonesQueuePlaysTest`.

@@ -2,7 +2,7 @@
 title: Every row and the item page say where copies are, what they are and where the sound plays from
 kind: adr
 status: accepted
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # 209. Every row and the item page say where copies are, what they are and where the sound plays from
@@ -34,7 +34,8 @@ from a long-press menu.
   signed-in, HTTP, torrent, a Pi copy fetched to the phone). It is stored in `DownloadState.Downloaded.height`: on the
   phone in a new nullable `downloads.videoHeight` column (Room 29 to 30, `ALTER TABLE … ADD COLUMN`, `RollBack.kt`
   updated), on the Pi in its JSON store, and sent as the optional `HomeJob.height`. A probe that fails or finds nothing
-  leaves the height null and the download lands anyway (logged `dewidebug … height probe failed`).
+  leaves the height null and the download lands anyway (logged `dewidebug … height probe failed`). Since 2026-12-28 it is the
+  shorter side, so an upright 1080 × 1920 video says 1080p ([ADR 313](0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md)).
   `DownloadNotes` was rejected: it holds only the height ceiling that was asked for, not the one the file has, and it is
   internal to the manager, so the Pi's job could not be built from it.
 - **Deploy order: any.** `HomeJob.height` is `Int? = null`; `AskJson` ignores unknown keys and omits nulls, so a new Pi's

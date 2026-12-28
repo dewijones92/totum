@@ -2729,7 +2729,9 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 |---|---|---|
 | A download kept here is capped at what this device decodes, a hand-picked height and the signed-in route included; one for the Pi is not | JVM unit | `:core:video` `ABestDownloadIsTheBestThisDeviceDecodesTest` (5 new) |
 | A copy at home that is too tall is not copied, and a film of one size is | JVM unit | `:core:data` `HomeCopyRespectsDeviceReachTest` (4) |
-| A copy at home that is too tall is streamed smaller, unless only its sound is wanted | JVM unit | `:core:domain` `PlayRouteTest` (1 new) |
+| A copy at home that is too tall is streamed smaller, unless only its sound is wanted, and plays when the stream is refused; one that was tried does not come back | JVM unit | `:core:domain` `PlayRouteTest` (2 new) |
+| The real queue and recovery: a video gone from its site plays from the taller copy at home with nobody told it would not, a refused stream gives way to it at the same place, it is given up on in its turn, the next play asks for the stream first, and offline says offline | JVM unit | `:app` `ATallerCopyAtHomeIsTheLastWayLeftTest` (5) |
+| The height of a file is its shorter side, so an upright video is named as people name it | JVM unit | `:core:cast` `VideoHeightProbeTest` (1 new) |
 | A smaller copy and Listen are both offered, in the right order, each tapped once | JVM unit | `:app` `RefusalButtonsTest` (5), `WayOutTest` |
 | Three whole queue rows show at rest on a 411 × 914 dp phone, what left the title row is in More, and an update coming in is said in one place (pictures) | instrumented | `ThreeQueueRowsShowAtRestTest` (3) |
 | A fold stays as it was left and a screen reader can work it; More shows names, choices and why not, and a lone action keeps its icon | instrumented | `FoldsAndMoreTest` (6) |
