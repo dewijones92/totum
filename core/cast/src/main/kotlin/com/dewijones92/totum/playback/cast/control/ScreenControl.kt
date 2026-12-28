@@ -27,7 +27,7 @@ public class ScreenControl(
     private var loads = 0L
     private var endedFor = NONE
     private var rate = 1f
-    private var wanted: Wanted? = null
+    private var wanted: CastLoad? = null
     private var plays = true
 
     @Volatile private var latest: CastReading? = null
@@ -35,6 +35,9 @@ public class ScreenControl(
     @Volatile private var volume: Int? = null
 
     @Volatile override var whyFailed: WhyItFailed? = null
+        private set
+
+    @Volatile override var cannotPlay: List<CannotPlay> = emptyList()
         private set
 
     @Volatile private var volumeSetAt = NONE
@@ -45,33 +48,40 @@ public class ScreenControl(
 
     override val screen: CastScreen? get() = screenProfile(link.screen(screenId))
 
+    override val canPlay: CanPlay? get() = link.screen(screenId)?.canPlay
+
     override val keepsAddressesPrivate: Boolean get() = true
 
     override val showsStills: Boolean get() = true
 
     @Volatile override var startsPaused: Boolean = false
 
-    private class Wanted(val url: String, val title: String, val startAtMs: Long)
-
     public fun listening(): ScreenControl = apply {
         listeners.listen(screenId, ::reported, ::seekedOnThePage) { reason -> onLost(reason) }
     }
 
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean): Unit =
+        load(CastLoad(url, contentType, title, startAtMs, picture))
+
     @Synchronized
-    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
+    override fun load(what: CastLoad) {
+        val title = what.title
+        val type = what.contentType
         loads++
         stale.current()
         latest = null
         whyFailed = null
-        if (contentType.startsWith("image/")) {
+        cannotPlay = emptyList()
+        if (type.startsWith("image/")) {
             wanted = null
-            Diag.log(tag, "$screenId: load $loads of the photo \"$title\" ($contentType), shown from its own address")
-            link.send(screenId, showPictureCommand(url, title, direct = true))
+            Diag.log(tag, "$screenId: load $loads of the photo \"$title\" ($type), shown from its own address")
+            link.send(screenId, showPictureCommand(what.url, title, direct = true))
             return
         }
-        wanted = Wanted(url, title, startAtMs)
+        wanted = what
         plays = !startsPaused
-        Diag.log(tag, "$screenId: load $loads of \"$title\" from ${startAtMs}ms ($contentType) plays=$plays")
+        val how = "($type) plays=$plays${if (what.playWhatYouCan) ", whatever of it can be played" else ""}"
+        Diag.log(tag, "$screenId: load $loads of \"$title\" from ${what.startAtMs}ms $how")
         sendLoad()
     }
 
@@ -80,7 +90,16 @@ public class ScreenControl(
         link.send(
             screenId,
             loadCommand(
-                ScreenLoad(loads, RoutedStream(now.url, direct = false), now.startAtMs, plays, rate, now.title, null)
+                ScreenLoad(
+                    load = loads,
+                    stream = RoutedStream(now.url, direct = false),
+                    positionMs = now.startAtMs,
+                    play = plays,
+                    rate = rate,
+                    title = now.title,
+                    subs = null,
+                    playWhatYouCan = now.playWhatYouCan,
+                ),
             ),
         )
     }
@@ -141,6 +160,7 @@ public class ScreenControl(
         }
         stale.current()
         report.error?.let { Diag.warn(tag, "$screenId reports an error: $it") }
+        noteWhatCannotPlay(report)
         val before = latest?.playsNow
         val now = CastReading(
             report.positionMs,
@@ -159,6 +179,13 @@ public class ScreenControl(
             onEnded(false)
         }
         report.error?.let(::failed)
+    }
+
+    private fun noteWhatCannotPlay(report: ScreenReport) {
+        if (report.cannot == cannotPlay) return
+        cannotPlay = report.cannot
+        val said = CannotPlay.onTheWire(report.cannot).ifEmpty { "nothing any more" }
+        Diag.log(tag, "dewidebug $screenId: of load $loads it cannot play $said [playing=${report.playing}]")
     }
 
     private fun failed(error: String) {

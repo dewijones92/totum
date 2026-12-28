@@ -115,6 +115,12 @@ internal class PcScreens(
         if (hadItem) player.play() else session.wantsAnItem()
     }
 
+    fun freshSound(why: String) {
+        val id = screen.screenId?.takeIf { session.current() === player } ?: return
+        Diag.log(TAG, "screen $id fetches its sound again: $why, and up to a minute of the old sound is in hand there")
+        link.send(id, FRESH_SOUND_COMMAND)
+    }
+
     fun seek(id: String, tvPositionMs: Long) {
         val screenIsActive = session.current() === player
         if (!screenIsActive || screen.screenId != id) {

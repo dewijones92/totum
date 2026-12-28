@@ -17,6 +17,7 @@ fun videoAndPodcastDownloads(
     transferClient: OkHttpClient,
     sabr: SabrRoute,
     codecs: VideoCodecSupport = resolver.codecSupport,
+    capToDeviceReach: Boolean = true,
 ): DownloadStrategy =
     RoutedDownloadStrategy(
         // yt-dlp first, because it handles everything. Its one blind spot is anything YouTube
@@ -31,7 +32,7 @@ fun videoAndPodcastDownloads(
                 // the one you cannot re-pick a track for.
                 preferredAudioLanguages = preferredAudioLanguages,
                 videoCodecsToAvoid = codecs::codecsToAvoid,
-                bestHeight = codecs::bestHeight,
+                bestHeight = { if (capToDeviceReach) codecs.bestHeight() else null },
             ),
             secondary = PlayerBackedDownloadStrategy(
                 // The SAME resolution playback uses, so anything watchable is fetchable.
@@ -40,7 +41,7 @@ fun videoAndPodcastDownloads(
                 // handed a different audio format each time, so continuing a part-fetched
                 // file would splice two formats into one that never plays.
                 http = HttpDownloadStrategy(transferClient, resumable = false),
-                resolveVideo = signedInVideo(resolver),
+                resolveVideo = signedInVideo(resolver, codecs.takeIf { capToDeviceReach }),
                 fetch = RangedFetch(transferClient),
                 merge = engine::mergeStreams,
                 sabr = sabr,

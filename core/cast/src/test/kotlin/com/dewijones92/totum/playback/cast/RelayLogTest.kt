@@ -147,6 +147,21 @@ class RelayLogTest {
     }
 
     @Test
+    fun `the measured speed is that of the last big pieces from the source, not of memory or crumbs`() {
+        val l = log()
+        l.request(bytes = 1_000_000, transferMs = 4_000)
+        assertEquals("one piece is not a measure", null, l.measuredKbps())
+
+        l.request(bytes = 1_000_000, transferMs = 4_000)
+        l.request(bytes = 10_000, transferMs = 1)
+        l.request(from = RelayLog.Source.MEMORY)
+
+        assertEquals(2_000, l.measuredKbps())
+        repeat(8) { l.request(bytes = 1_000_000, transferMs = 1_000) }
+        assertEquals("the old ones no longer count", 8_000, l.measuredKbps())
+    }
+
+    @Test
     fun `asking what is in flight is safe while the only request ends`() {
         val busy = RelayLog("t", { 0 }, sink = {})
         val requests = thread { repeat(ROUNDS) { busy.begin(null).done(1, aborted = false) } }

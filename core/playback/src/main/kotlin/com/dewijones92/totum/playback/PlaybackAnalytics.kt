@@ -404,6 +404,7 @@ internal class PlaybackAnalytics(
         totalBytesLoaded: Long,
         bitrateEstimate: Long,
     ) {
+        if (totalBytesLoaded > 0) PlaybackVitals.sampled()
         Vitals.set("playback.bandwidthKbps", (bitrateEstimate / BITS_PER_KILOBIT).toString())
     }
 

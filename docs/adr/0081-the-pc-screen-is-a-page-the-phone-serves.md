@@ -2,7 +2,7 @@
 title: The PC screen is a page the phone serves, found through a Pi bookmark
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-28
 ---
 
 # 81. The PC screen is a page the phone serves, found through a Pi bookmark
@@ -122,3 +122,9 @@ guard answers `401` to everything for that host except `^/cast/(c/[0-9a-f]{16}/.
 the tunnel now announces `https://<home server>/cast/c/<16 hex>/screen#key=…`, `ScreenLink` answers the page and its calls under that
 `/c/<session>` prefix, `screen.html` takes its calls' base from its own path, and the crash-log server accepts exactly that shape and refuses the old
 one. The sentence "accepts `https://<a host in CRASHLOG_SCREEN_RELAY_HOSTS>/cast/screen#key=…`" above is superseded; the host list is unchanged.
+
+## Amended 2026-12-28: the page says how its buffer is doing, and takes two more commands ([ADR 314](0314-the-picture-follows-what-the-link-carries.md))
+
+`/screen/state` also carries `ahead`, `goal`, `rest`, `kbps`, `height`, `rungs`, `stuck` and `hidden`, and `buffering` is now what the player
+says, not `readyState`. An older open tab sends none of them and works as before. New commands: `quality` (the picture's height) and `sound`
+(fetch the sound again).

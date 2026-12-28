@@ -3,14 +3,28 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Playback queue
 
+> **What is where in the title row (28 Dec 2026).** The row has filter, jump to playing, search and **More**. Sort, both shuffles, Put in
+> order, Collapse all, Send to…, music ⇄ talk, Explore, Clear all and Ask are in **More**, by name ([ADR 312](../adr/0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md)).
+> Where this doc says "the header's button" for one of those, it is now an item of that menu.
+
 One up-next list for both pillars (`app/…/queue/PlaybackQueue.kt`), persisted and restored at
 launch. This doc started on 2026-09-26 with the row actions; the rest of the queue's behaviour is
 still described in the code and in `offline-queue.md`.
+
+## In a very big group (ADR 325, 28 Dec 2026)
+
+- The heading of the group you are in **stays at the top of the list** with its fold, shuffle and menu, until the next one pushes it
+  away. So does "Added by you". To drag a group, scroll to where its heading belongs: the handle is only there.
+- **Fold** from there, and you are at that heading. **Move** or **remove** the group from there, and what came after it takes its
+  place. The list does not run to the start of the queue.
+- A row's own menu has **Group: <name>**, which opens the group's menu. It works in a filtered list too.
+- With very large letters the heading held at the top is shorter: its name, the fold and the menu.
+- Removing a group asks first and has to be held. It has no undo.
 
 ## One queue page, for the phone and every device (ADR 260, 24 Dec 2026)
 
@@ -422,7 +436,8 @@ Added in the 2026-11-06 consistency sweep: the full player's **Up next ✕** off
 long-press, `HistorySlot`, in search and in every filter, channel, transcript and Ask box), and unticking a channel in a
 group's edit sheet (the sheet hosts its own snackbar, because a modal sheet covers the shell's; Undo re-adds the channel at the end of the group).
 
-Up next rows in the player also have the ordinary item menu on a long press (`ItemActionSheet`), like every other row.
+Up next rows in the player also have the ordinary item menu on a long press (`ItemActionSheet`), like every other row. A row in a group has
+"Group: <name>" there too, which opens the menu of that group, as on the queue page (ADR 326; without Select).
 
 ### Removing the playing entry (the coordinator's call; Dewi delegated it, 2026-11-06)
 

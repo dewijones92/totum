@@ -27,6 +27,7 @@ import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.innertube.playlists.Playlist
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.ui.common.BackHeader
+import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.ListLoading
@@ -40,9 +41,11 @@ import com.dewijones92.totum.ui.common.SectionHeaderWithSort
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.downloadAllButton
 import com.dewijones92.totum.ui.common.filter
-import com.dewijones92.totum.ui.common.filterField
+import com.dewijones92.totum.ui.common.filterOutcome
 import com.dewijones92.totum.ui.common.filteredByItems
+import com.dewijones92.totum.ui.common.listActions
 import com.dewijones92.totum.ui.common.nextPageFooter
+import com.dewijones92.totum.ui.common.rememberActionsInReach
 import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
@@ -64,6 +67,7 @@ fun PlaylistScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val title = state.title.ifBlank { stringResource(R.string.playlist_unnamed) }
     val listState = rememberLazyListState()
+    val reach = rememberActionsInReach(listState)
     val listFilter = rememberListFilter("account-playlist ${playlist.title}", key = playlist.browseId)
     val itemFilters = rememberItemFilters("account-playlist")
     val shown = listFilter.filter(
@@ -93,9 +97,12 @@ fun PlaylistScreen(
                             state.error -> item { ListMessage(stringResource(R.string.feed_error)) }
                             state.videos.isEmpty() -> item { ListMessage(stringResource(R.string.feed_empty)) }
                             else -> {
-                                item { PlaylistDownload(container, title, state, viewModel) }
-                                item { VideosHeading(state, viewModel::setSort, listFilter, itemFilters) }
-                                filterField(listFilter, shown.size, state.videos.size, hosted = true)
+                                listActions(reach) {
+                                    PlaylistDownload(container, title, state, viewModel)
+                                    VideosHeading(state, viewModel::setSort, listFilter, itemFilters)
+                                    FilterField(listFilter, shown.size, state.videos.size, hosted = true)
+                                }
+                                filterOutcome(listFilter, shown.size, state.videos.size)
                                 items(shown, key = { it.id.value }) { video ->
                                     MediaItemRow(
                                         item = video,

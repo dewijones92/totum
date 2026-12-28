@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
@@ -25,6 +26,7 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ListLoading
 import com.dewijones92.totum.ui.common.ListToolsActions
+import com.dewijones92.totum.ui.common.ListToolsField
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalOpenMusicPage
 import com.dewijones92.totum.ui.common.MediaItemRow
@@ -32,8 +34,10 @@ import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.NameSort
 import com.dewijones92.totum.ui.common.NamedListToolsActions
 import com.dewijones92.totum.ui.common.applyTo
-import com.dewijones92.totum.ui.common.listToolsField
+import com.dewijones92.totum.ui.common.listActions
+import com.dewijones92.totum.ui.common.listToolsOutcome
 import com.dewijones92.totum.ui.common.namedListToolsField
+import com.dewijones92.totum.ui.common.rememberActionsInReach
 import com.dewijones92.totum.ui.common.rememberListTools
 import com.dewijones92.totum.ui.common.rememberNamedListTools
 import com.dewijones92.totum.ui.common.rowFacts
@@ -47,17 +51,19 @@ fun ArtistSongsScreen(container: AppContainer, page: MusicPage.ArtistSongs, onBa
     val tools = rememberListTools("artist songs ${page.label}")
     val everySong = (state as? ArtistSongsViewModel.State.Loaded)?.songs.orEmpty()
     val songs = tools.applyTo(everySong) { it }
+    val listState = rememberLazyListState()
+    val reach = rememberActionsInReach(listState)
     Column(Modifier.fillMaxSize()) {
         BackHeader(title = stringResource(R.string.music_all_songs_of, page.artist), onBack = onBack) {
             ListToolsActions(tools, everySong.size)
         }
         SelectableSongs("artist-songs", everySong, songs, Modifier.weight(1f), key = page.label) {
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), listState) {
                 when (val current = state) {
                     ArtistSongsViewModel.State.Loading -> item { ListLoading() }
                     is ArtistSongsViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
                     is ArtistSongsViewModel.State.Loaded -> {
-                        item {
+                        listActions(reach) {
                             val chooser = container.placementChooser
                             MusicButtons(
                                 listOf(
@@ -77,8 +83,9 @@ fun ArtistSongsScreen(container: AppContainer, page: MusicPage.ArtistSongs, onBa
                                     },
                                 ),
                             )
+                            ListToolsField(tools, songs.size, everySong.size)
                         }
-                        listToolsField(tools, songs.size, everySong.size)
+                        listToolsOutcome(tools, songs.size, everySong.size)
                         items(songs, key = { item -> "all:" + item.id.value }) { item ->
                             MediaItemRow(
                                 item = item,

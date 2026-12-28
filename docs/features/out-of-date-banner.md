@@ -3,10 +3,13 @@ title: Out-of-date banner
 kind: feature
 status: built — banner shipped 2026-10-12; in-app install and What's new built 2026-11-06 (ADR 130), not yet run on a device
 area: ui/diagnostics
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Out-of-date banner
+
+> **Since 28 Dec 2026** the banner is one line with its first button, and opens to the versions and every button. While the update comes in
+> the banner is away: the progress strip shows it, with its Cancel ([ADR 312](../adr/0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md)).
 
 When the installed build is older than the newest GitHub **stable** release (the repo's Latest; a push publishes a
 prerelease canary that only becomes Latest once its tests pass, [ADR 202](../adr/0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md),

@@ -27,6 +27,7 @@ public class CastLoad(
     public val ifItPlays: (() -> Unit)? = null,
     /** Whether it is the source and not the device. Null when it is not. Asks the source, so it can take a while. */
     public val sourceTrouble: (() -> WhyItFailed?)? = null,
+    public val playWhatYouCan: Boolean = false,
 )
 
 public sealed interface NextWay {

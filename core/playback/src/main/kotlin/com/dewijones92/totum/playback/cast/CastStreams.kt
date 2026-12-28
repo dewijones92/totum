@@ -10,6 +10,7 @@ import com.dewijones92.totum.common.SharedGate
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.pictureOf
 import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.playback.BoostingAudioProcessor
@@ -22,6 +23,8 @@ import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
@@ -140,6 +143,7 @@ internal class CastStreams(
         val castItem = item.toCastItem(uri, subtitleLanguage)
         val shows = { url: String -> showsAPicture(item, castItem, url) }
         var walk: SendingWalk? = null
+        var original: Original.Given? = null
         val routed = publicRoute.takeUnless { onlyFromThePhone }.routedStream(
             item = castItem,
             model = model,
@@ -149,16 +153,45 @@ internal class CastStreams(
             format = format,
         ) {
             if (to == null) {
-                server.urlFor(castItem, format)
+                original = server.originalFor(castItem, NEARBY, takes) as? Original.Given
+                original?.url ?: server.urlFor(castItem, format)
             } else {
                 server.walk(WantedThere(castItem, to, format, takes, shows)).also { walk = it }.url
             }
         } ?: return null
+        val whole = original
+        if (whole != null) {
+            return NearbyStream(whole.url, routed.direct, whole.file.kind.picture) { title, startAtMs ->
+                whole.orPacked(title, startAtMs) { atMs ->
+                    server.urlFor(castItem, format)?.let { url ->
+                        CastLoad(url, CastFormat.mimeOf(url, format), title, atMs, shows(url))
+                    }
+                }
+            }
+        }
         val there = walk ?: return NearbyStream(routed.url, routed.direct, shows(routed.url))
         return NearbyStream(routed.url, routed.direct, there.picture) { title, startAtMs ->
             checkNotNull(there.load(title, startAtMs)) { "a way that has an address can be loaded" }
         }
     }
+
+    /** For a Totum TV, which has its own two ways and does not walk the ladder: the original, then once the pieces. */
+    private fun Original.Given.orPacked(
+        title: String,
+        startAtMs: Long,
+        packed: (atMs: Long) -> CastLoad?,
+    ): CastLoad = CastLoad(
+        url,
+        type,
+        title,
+        startAtMs,
+        file.kind.picture,
+        file,
+        ifRefused = { atMs ->
+            packed(atMs)?.let { NextWay.Go(it) }
+                ?: NextWay.Over(WhyItFailed("no way of sending it was played", reason = Reason.EVERY_WAY_WAS_REFUSED))
+        },
+    )
 
     fun chooseSound(receiver: String, choice: SoundSent) = server.chooseSound(receiver, choice)
 

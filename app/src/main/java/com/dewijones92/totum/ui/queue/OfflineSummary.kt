@@ -1,29 +1,24 @@
 package com.dewijones92.totum.ui.queue
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Downloading
-import androidx.compose.material.icons.filled.OfflinePin
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.OfflineReadiness
+import com.dewijones92.totum.ui.common.Fold
+import com.dewijones92.totum.ui.common.FoldAway
+import com.dewijones92.totum.ui.common.LocalFolds
 
 /**
  * One line at the top of the queue answering "could I listen to this with no signal?".
@@ -57,25 +52,23 @@ internal fun OfflineSummary(
     val onlineOnly = (readiness.streamOnly + if (settled) readiness.unavailableOffline else 0).takeIf { it > 0 }
         ?.let { pluralStringResource(R.plurals.online_only_count, it, it) }
     if (readiness.total == 0 && onlineOnly != null) {
-        return Banner(icon = Icons.Filled.CloudOff, text = onlineOnly, playable = playable, modifier = modifier)
+        return Banner(brief = onlineOnly, text = onlineOnly, playable = playable, modifier = modifier)
     }
 
-    val (icon, text) = when {
+    val signalLost = readiness.pausedForSignal > 0 && readiness.downloading == 0
+    val text = when {
         // Named first and plainly: this is the one state where nothing will improve on its own,
         // and the person has to do something about it.
         autoDownloadOff && readiness.waiting > 0 ->
-            Icons.Filled.CloudOff to
-                pluralStringResource(R.plurals.queue_offline_auto_off, readiness.waiting, readiness.waiting)
+            pluralStringResource(R.plurals.queue_offline_auto_off, readiness.waiting, readiness.waiting)
 
         pausedForRoom && readiness.waiting > 0 ->
-            Icons.Filled.CloudOff to
-                pluralStringResource(R.plurals.queue_offline_paused_room, readiness.waiting, readiness.waiting)
+            pluralStringResource(R.plurals.queue_offline_paused_room, readiness.waiting, readiness.waiting)
 
         waitingForWifi && readiness.waiting > 0 ->
-            Icons.Filled.Wifi to
-                pluralStringResource(R.plurals.queue_offline_waiting_wifi, readiness.waiting, readiness.waiting)
+            pluralStringResource(R.plurals.queue_offline_waiting_wifi, readiness.waiting, readiness.waiting)
 
-        readiness.pausedForSignal > 0 && readiness.downloading == 0 -> Icons.Filled.CloudOff to pluralStringResource(
+        signalLost -> pluralStringResource(
             R.plurals.queue_offline_paused_signal,
             readiness.pausedForSignal,
             readiness.ready,
@@ -83,36 +76,35 @@ internal fun OfflineSummary(
             readiness.pausedForSignal,
         )
 
-        readiness.downloading > 0 || readiness.waiting > 0 || readiness.pausedForSignal > 0 ->
-            Icons.Filled.Downloading to pluralStringResource(
-                R.plurals.queue_offline_in_progress,
-                readiness.downloading + readiness.waiting + readiness.pausedForSignal,
-                readiness.ready,
-                readiness.total,
-                readiness.downloading + readiness.waiting + readiness.pausedForSignal,
-            )
+        readiness.downloading > 0 || readiness.waiting > 0 || readiness.pausedForSignal > 0 -> pluralStringResource(
+            R.plurals.queue_offline_in_progress,
+            readiness.downloading + readiness.waiting + readiness.pausedForSignal,
+            readiness.ready,
+            readiness.total,
+            readiness.downloading + readiness.waiting + readiness.pausedForSignal,
+        )
 
         // Downloadable, but only if asked — a film, which nothing fetches on your behalf. Said
         // before what is online only, because the two are different answers and this one
         // has something the person can do about it.
-        readiness.notAutomatic > 0 -> Icons.Filled.OfflinePin to pluralStringResource(
+        readiness.notAutomatic > 0 -> pluralStringResource(
             R.plurals.queue_offline_manual_only,
             readiness.notAutomatic,
             readiness.ready,
             readiness.notAutomatic,
         )
 
-        onlineOnly != null ->
-            Icons.Filled.OfflinePin to
-                pluralStringResource(R.plurals.queue_offline_ready_some, readiness.ready, readiness.ready)
+        onlineOnly != null -> pluralStringResource(R.plurals.queue_offline_ready_some, readiness.ready, readiness.ready)
 
-        else ->
-            Icons.Filled.OfflinePin to
-                pluralStringResource(R.plurals.queue_offline_ready_all, readiness.ready, readiness.ready)
+        else -> pluralStringResource(R.plurals.queue_offline_ready_all, readiness.ready, readiness.ready)
     }
 
-    val line = listOfNotNull(text, onlineOnly).joinToString(" · ")
-    Banner(icon = icon, text = line, playable = playable, modifier = modifier)
+    Banner(
+        brief = if (signalLost) stringResource(R.string.queue_offline_paused_signal_brief) else text,
+        text = listOfNotNull(text, onlineOnly).joinToString(" · "),
+        playable = playable,
+        modifier = modifier,
+    )
 }
 
 internal data class OfflinePlayable(
@@ -122,30 +114,31 @@ internal data class OfflinePlayable(
     val onToggle: () -> Unit,
 )
 
+/** Folded it says only [brief]. A filter that is on stays in sight, because it hides rows. */
 @Composable
-private fun Banner(icon: ImageVector, text: String, playable: OfflinePlayable?, modifier: Modifier = Modifier) {
+private fun Banner(brief: String, text: String, playable: OfflinePlayable?, modifier: Modifier = Modifier) {
+    val chip = playable?.takeIf { it.count > 0 || it.onlyThose }
+    val opened by LocalFolds.current.open.collectAsStateWithLifecycle()
+    val open = Fold.QUEUE_DOWNLOADS in opened
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    // The text says everything; the icon is decoration beside it, and announcing
-                    // both would read the state twice to a screen reader.
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
+        val inside = Modifier.padding(horizontal = 16.dp)
+        if (chip == null && brief == text) {
+            Text(text, style = MaterialTheme.typography.bodySmall, modifier = inside.padding(vertical = 8.dp))
+        } else {
+            FoldAway(
+                Fold.QUEUE_DOWNLOADS,
+                inside,
+                beside = { chip?.takeIf { it.onlyThose }?.let { PlayableChip(it) } },
+                line = { place ->
+                    Text(if (open) text else brief, style = MaterialTheme.typography.bodySmall, modifier = place)
+                },
+            ) {
+                chip?.let { PlayableChip(it) }
             }
-            playable?.takeIf { it.count > 0 || it.onlyThose }?.let { PlayableChip(it) }
         }
     }
 }
@@ -164,7 +157,7 @@ private fun PlayableChip(playable: OfflinePlayable) {
                 ),
             )
         },
-        modifier = Modifier.padding(top = 4.dp).testTag(QUEUE_PLAYABLE_CHIP_TAG),
+        modifier = Modifier.testTag(QUEUE_PLAYABLE_CHIP_TAG),
     )
 }
 

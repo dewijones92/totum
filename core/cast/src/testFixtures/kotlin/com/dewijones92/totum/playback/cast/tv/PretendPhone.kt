@@ -61,9 +61,10 @@ public class PretendPhone(
         title: String = "A song",
         direct: Boolean = false,
         play: Boolean = true,
+        anyway: Boolean = false,
     ) {
         val stream = RoutedStream("http://203.0.113.9:1234$path", direct)
-        send(loadCommand(ScreenLoad(number, stream, positionMs, play, 1f, title, null)))
+        send(loadCommand(ScreenLoad(number, stream, positionMs, play, 1f, title, null, anyway)))
     }
 
     public fun gone(): Unit = server.stop()

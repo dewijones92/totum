@@ -13,7 +13,10 @@ android {
 androidComponents {
     onVariants { variant ->
         variant.hostTests.values.forEach { it.sources.kotlin?.addStaticSourceDirectory("src/sharedTest/kotlin") }
-        variant.deviceTests.values.forEach { it.sources.kotlin?.addStaticSourceDirectory("src/sharedTest/kotlin") }
+        variant.deviceTests.values.forEach {
+            it.sources.kotlin?.addStaticSourceDirectory("src/sharedTest/kotlin")
+            it.sources.kotlin?.addStaticSourceDirectory("$rootDir/lib/extractors/src/sharedTest/kotlin")
+        }
     }
 }
 
@@ -26,6 +29,7 @@ dependencies {
     api(project(":core:cast"))
     api(project(":core:domain"))
     api(project(":core:sound"))
+    implementation(project(":lib:extractors"))
     api(project(":lib:sabr"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)

@@ -180,13 +180,17 @@ public class CastStreamServer(
     private val soundOnlyNext = ConcurrentHashMap.newKeySet<String>()
     private val whyConverted = ConcurrentHashMap<String, Reason>()
 
-    public fun stepDown(mediaId: String): CastStep? =
-        lowerPicture(mediaId, "the TV keeps stalling") { Why(Reason.TOO_SLOW) }
+    /** For a stall. It is no refusal, so nothing is kept against the TV and no other way of sending is tried. */
+    public fun stepDown(mediaId: String): CastStep? {
+        val session = latest[mediaId]
+        if (session?.rungs?.changesByItself() == true) return null
+        return lowerPicture(mediaId, "the TV keeps stalling", session?.relay?.measuredKbps()) { Why(Reason.TOO_SLOW) }
+    }
 
-    private fun lowerPicture(mediaId: String, because: String, tell: () -> Why?): CastStep? {
+    private fun lowerPicture(mediaId: String, because: String, measured: Int? = null, tell: () -> Why?): CastStep? {
         val rungs = latest[mediaId]?.rungs
         val from = rungs?.rungs?.firstOrNull()?.first
-        val lower = rungs?.nextCeiling()
+        val lower = rungs?.nextCeiling(measured)
         if (from == null || lower == null) {
             Diag.log(
                 "cast",
@@ -202,7 +206,8 @@ public class CastStreamServer(
         Diag.warn(
             "cast",
             "$mediaId: stepping down from ${from.label}${from.fps?.let { " @${it}fps" }.orEmpty()} " +
-                "to ${lower.text} because $because [ceiling now ${lower.text}]",
+                "to ${lower.text} because $because [ceiling now ${lower.text}, " +
+                "measured ${measured?.let { "${it}kbps" } ?: "nothing yet"}]",
         )
         return CastStep(from.quality, lower.height, toFps = lower.fps)
     }
@@ -991,7 +996,7 @@ public class CastStreamServer(
                 ?.also { facts.givenAsItIs(item.mediaId, relayed = true, again = item.mediaId in movingOn) }
         }
 
-    internal fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
+    public fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
         val given = originals.open(item, owner, random.token(), boundBase(), takes)
         if (given is Original.Given) {
             latest.remove(item.mediaId)

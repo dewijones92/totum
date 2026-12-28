@@ -76,6 +76,8 @@ public interface CastControl : TakesFiles {
     public val way: SendWay get() = SendWay.UNKNOWN
     public val model: String? get() = null
     public val screen: CastScreen? get() = null
+    public val canPlay: CanPlay? get() = null
+    public val cannotPlay: List<CannotPlay> get() = emptyList()
     public val keepsAddressesPrivate: Boolean get() = false
     public val playsOnlyFromThePhone: Boolean get() = false
     public val format: CastFormat get() = CastFormat.DASH

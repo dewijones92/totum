@@ -64,8 +64,10 @@ import com.dewijones92.totum.ui.player.WatchViewModel.CommentsState
 import com.dewijones92.totum.ui.player.WatchViewModel.RelatedState
 import com.dewijones92.totum.ui.player.asDestination
 import com.dewijones92.totum.ui.player.endOfGroupSleep
+import com.dewijones92.totum.ui.queue.GroupMenuInThePlayer
 import com.dewijones92.totum.ui.queue.SelectedRemote
 import com.dewijones92.totum.ui.queue.playRow
+import com.dewijones92.totum.ui.queue.rememberDeviceSurface
 import com.dewijones92.totum.ui.queue.rememberQueueChanges
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -130,7 +132,12 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
     val edits = remember(targets, id) { targets.queues.on(id) }
     val changes = rememberQueueChanges(edits)
     val queue = remember(id, live.entries, live.at, changes) {
-        queueControls(live.toSnapshot().upNext, changes) { targets.playRow(latest.value, it.item.item.id) }
+        queueControls(live.toSnapshot().upNext, changes) { targets.playRow(latest.value, it.item.item.id) }.copy(
+            groupMenu = { group, open, onClose ->
+                val surface = rememberDeviceSurface(targets, id, latest, colour.value)
+                GroupMenuInThePlayer(container, surface, group, open, onClose)
+            },
+        )
     }
     val links = remember(id, live.entries, live.at, switchesOff) {
         val snapshot = live.entries.toSnapshot(live.at)

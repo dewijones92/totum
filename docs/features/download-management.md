@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Managing downloads
@@ -263,6 +263,13 @@ still show a title.
 - **Test:** `DownloadGroupCardTest` now lays the list out 320 dp wide, and "a downloading row keeps real width for its title beside a
   long status" asserts the title is one line and wider than it is tall (the title is wrap-content, so its width is the width of its words, not a share of the list; old code gave 6 px wide, about 200 px tall). Run on the emulator by the orchestrator.
 
+## What acts on the list stays in reach (2026-12-28, ADR 326)
+
+- **The section chips, sort, filter, Try all again and Clear** are in the page's header. They slide away on scrolling down and come back with a
+  small scroll up. With TalkBack on or animations off they are the first row of the list, as before. Choosing a section starts at its top.
+- **The card of an open group of files stays at the top** while its files go by, in a short form: its name, how many files, and the fold. Closing
+  it there keeps your place and brings back the whole card, with its progress and its Cancel or Try again.
+
 ## A download file's name cannot be shared (2026-12-08, ADR 226)
 
 A file used to be named from the item id's `hashCode()`, so two ids that hash alike (`"Aa"` and `"BB"`) were fetched into one
@@ -459,6 +466,17 @@ reachable, so a Pixel is unchanged), and the yt-dlp selector takes the capped fo
 selector log carries `deviceBestHeight=`. The same code runs for "At home" through `PhoneCodecs`. A refused home
 download logs that nothing falls back to the phone by itself. [ADR 194](../adr/0194-best-means-the-best-this-device-decodes-and-a-failure-says-why-and-offers-a-way-out.md).
 Test: `ABestDownloadIsTheBestThisDeviceDecodesTest`.
+
+**Since 28 December 2026 ([ADR 313](../adr/0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md)):**
+
+- The cap is on every download kept on this device: a height picked by hand, the copy taken from home, and the signed-in
+  fallback route too. It counts hardware reach, and only the codecs YouTube publishes at that height, so an AVC or HEVC
+  decoder that reaches 2160p no longer makes 4K VP9 look playable.
+- A copy meant for the Pi has no height cap: it is for the TVs. It still avoids the codecs the asking device cannot decode.
+- A YouTube copy at home that is taller than this device decodes is not streamed here; a smaller one comes from YouTube.
+  Listening, casting, and anything that comes in one size are unchanged.
+
+Tests: `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`.
 
 ## A finished video remembers its height (2026-12-04, report #278, ADR 209)
 

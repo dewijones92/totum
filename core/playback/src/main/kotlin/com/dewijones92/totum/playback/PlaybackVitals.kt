@@ -18,5 +18,18 @@ public object PlaybackVitals {
     /** Kilobits per second, or null when nothing has been measured yet. */
     public fun kbps(): Long? = bitrateEstimate?.invoke()?.takeIf { it > 0 }?.div(BITS_PER_KILOBIT)
 
+    @Volatile
+    private var sampledAtMs: Long? = null
+
+    internal fun sampled(atMs: Long = System.currentTimeMillis()) {
+        sampledAtMs = atMs
+    }
+
+    public fun measuredKbps(nowMs: Long = System.currentTimeMillis()): Int? {
+        val at = sampledAtMs ?: return null
+        return if (nowMs - at < FRESH_MS) kbps()?.toInt() else null
+    }
+
     private const val BITS_PER_KILOBIT = 1_000L
+    private const val FRESH_MS = 300_000L
 }

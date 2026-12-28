@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,19 +82,21 @@ internal fun EpisodePicker(
         modifier = Modifier.testTag(EPISODE_PICKER_TAG),
         title = { Text(stringResource(R.string.episodes_title, current.title)) },
         text = {
-            PickerBody(
-                ask = current,
-                known = known,
-                qualities = qualities,
-                choice = choice,
-                onChoice = { choice = it },
-                place = place.takeIf { suggestedPlace != null && episodes.homeAvailable },
-                onPlace = { place = it },
-                ticked = ticked,
-                onTicked = { ticked = it },
-                extrasOpen = extrasOpen,
-                onExtrasOpen = { extrasOpen = it },
-            )
+            HeaderScrollHost("episode picker", takesThePage = false) {
+                PickerBody(
+                    ask = current,
+                    known = known,
+                    qualities = qualities,
+                    choice = choice,
+                    onChoice = { choice = it },
+                    place = place.takeIf { suggestedPlace != null && episodes.homeAvailable },
+                    onPlace = { place = it },
+                    ticked = ticked,
+                    onTicked = { ticked = it },
+                    extrasOpen = extrasOpen,
+                    onExtrasOpen = { extrasOpen = it },
+                )
+            }
         },
         confirmButton = {
             TextButton(
@@ -124,7 +128,10 @@ private fun PickerBody(
     val shown = filter.filter(ordered, { it.item.searchableText })
     val (extraRows, mainRows) = shown.partition { it.item.id in ask.extras }
     val shownIds = (if (extrasOpen) shown else mainRows).mapTo(mutableSetOf()) { it.item.id }
-    LazyColumn(Modifier.fillMaxWidth().testTag(EPISODE_LIST_TAG)) {
+    val listState = rememberLazyListState()
+    val reach = rememberActionsInReach(listState)
+    val behind = AlertDialogDefaults.containerColor
+    LazyColumn(Modifier.fillMaxWidth().testTag(EPISODE_LIST_TAG), listState) {
         item(key = "on-phone") {
             val onPhone = ask.items.count { known[it.item.id] is DownloadState.Downloaded }
             Text(
@@ -134,22 +141,18 @@ private fun PickerBody(
         }
         if (place != null) item(key = "place") { PlaceChips(place, onPlace) }
         if (ask.offersAChoice) item(key = "choice") { ChoiceChips(choice, qualities, onChoice) }
-        item(key = "shape") {
+        val nothing = filter.filtering && shown.isEmpty()
+        listActions(reach, behind) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
                 ShapeControl(shape)
             }
+            FilterField(filter, shown.size, ordered.size, inset = 0.dp)
+            if (!nothing) AllOrNone({ onTicked(ticked + shownIds) }, { onTicked(ticked - shownIds) })
         }
-        item(key = "filter") { FilterField(filter, shown.size, ordered.size, inset = 0.dp) }
-        if (filter.filtering && shown.isEmpty()) {
+        if (nothing) {
             item(key = "no-matches") { NoFilterMatches(filter.query) }
             return@LazyColumn
-        }
-        item(key = "all-none") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { onTicked(ticked + shownIds) }) { Text(stringResource(R.string.episodes_all)) }
-                TextButton(onClick = { onTicked(ticked - shownIds) }) { Text(stringResource(R.string.episodes_none)) }
-            }
         }
         val onTick = { id: MediaItemId, on: Boolean -> onTicked(if (on) ticked + id else ticked - id) }
         pickerRows(mainRows, ask, known, ticked, onTick)
@@ -167,6 +170,14 @@ private fun PickerBody(
             }
             if (extrasOpen) pickerRows(extraRows, ask, known, ticked, onTick)
         }
+    }
+}
+
+@Composable
+private fun AllOrNone(onAll: () -> Unit, onNone: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onAll) { Text(stringResource(R.string.episodes_all)) }
+        TextButton(onClick = onNone) { Text(stringResource(R.string.episodes_none)) }
     }
 }
 

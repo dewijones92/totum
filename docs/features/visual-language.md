@@ -3,7 +3,7 @@ title: One visual language across the app
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # One visual language
@@ -73,6 +73,7 @@ title**. Before/after screenshots were taken on `totum-api35` in both themes.
 | Tab titles | A big display title opens every tab. The Videos title is the feed you are on | `ui/common/ScreenHeader.kt` |
 | Header actions | Filter, sort and the notifications bell sit in the title row | `FilterToggle`, `SortControl` |
 | Headers on scroll | Scrolling down slides a tab's or page's header away (title, actions, the Queue's device chips and offline banner); any scroll up brings it back; the dock, the progress strip and the Play on row stay; fixed under TalkBack or with animations off ([ADR 198](../adr/0198-a-header-slides-away-on-scrolling-down-and-comes-back-on-scrolling-up.md)) | `ui/common/HeaderScroll.kt`, `TitleAndActions` |
+| What acts on a whole list | At rest a row of the list in its usual place. Deep in the list a small scroll up slides it back over the rows, with the header. An open group keeps a short heading at the top | `ui/common/ActionsInReach.kt`, `HeldAtTheTop.kt` (ADR 326) |
 | Filter field | Hidden behind the ⌕ toggle in every list's header; stays open while it holds text; clearing closes it. Pickers keep it open | `FilterField(hosted = true)` — [list-filter.md](list-filter.md) |
 | Sources | Channels and shows as an avatar strip, one component for both pillars | `SourceAvatarStrip` in `SourceChip.kt` |
 | Play-state filter | Segmented buttons | `MediaFilterChips` |

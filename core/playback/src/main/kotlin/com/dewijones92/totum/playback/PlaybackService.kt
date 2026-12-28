@@ -37,6 +37,7 @@ import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.extractors.totumExtractors
 import com.dewijones92.totum.playback.cast.CastHost
 import com.dewijones92.totum.playback.cast.CastReceiverWatch
 import com.dewijones92.totum.playback.cast.CastStandIn
@@ -418,7 +419,10 @@ public class PlaybackService : MediaSessionService() {
                         ?: VolumeBoost.OFF,
                 )
                 val gate = SpeechGate.fromStoredName(args.getString(EXTRA_SPEECH_GATE))
-                if (gate != booster.speechGate) booster.speechGate = gate
+                if (gate != booster.speechGate) {
+                    booster.speechGate = gate
+                    screens?.freshSound("the speech gate is ${gate.name} now")
+                }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             if (customCommand.customAction == ACTION_USER_SPEED) {
@@ -464,7 +468,9 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     private fun applyVolumeBoost(boost: VolumeBoost) {
+        val changed = booster.level != boost
         booster.level = boost
+        if (changed) screens?.freshSound("the boost is ${boost.name} now")
     }
 
     /**

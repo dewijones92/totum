@@ -19,6 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [Actions at the top of a long list scroll away](actions-at-the-top-of-a-long-list-scroll-away.md) | ui | medium | done 2026-12-28 (ADR 326; the queue was ADR 325) |
 | [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
 | [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | done 2026-12-28 (ADRs 201 and 303 amended; not seen on a real TV) |
 | [A DLNA TV that says goodbye stays in the list for a while](a-tv-that-says-goodbye-stays-in-the-list-for-a-while.md) | casting | low | open 2026-12-28 (needs a socket that listens) |
@@ -26,6 +27,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | ✅ done 2026-12-28 (ADR 305) |
 | [Karaoke on the Pi's devices](karaoke-on-the-pis-devices.md) | karaoke/pi | medium | open 2026-12-26 (the next change after the first part) |
 | [📱 means "on this phone" and also "a Short"](the-phone-sign-also-means-a-short.md) | ui | low | open 2026-12-26 (a sign to choose; waits for Dewi) |
+| [Two small things at large letters](two-small-things-at-large-letters.md) | ui | low | open 2026-12-28 (a filter breaks mid-word; a limit written twice) |
 | [A list row is squeezed at the largest letters](a-list-row-is-squeezed-at-the-largest-letters.md) | ui | low | open 2026-12-26 (seen in the pictures the tests take; a layout to choose) |
 | [An unknown kind of playback is read as a podcast](an-unknown-kind-of-playback-is-read-as-a-podcast.md) | data | low | open 2026-12-26 (seen while sharing playlists; the queue and backups still do it) |
 | [A second tap on what is already chosen is not offered to a screen reader](a-second-tap-is-not-offered-to-a-screen-reader.md) | ui | low | open 2026-12-26 (read in the code; each has another way) |
@@ -87,6 +89,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A backed-up, pinned or Pi-held item carries no description](backup-item-carries-no-description.md) | downloads/data | low | open 2026-12-08 (found fixing finding 299; BackupItem has no description field, so a Jellyfin overview is lost on every backup, pin and Pi round trip; not built, it changes the wire format) |
 | [🔒 A Pi target deck holds its lock while it looks up streams](deck-lock-held-across-lookups.md) | casting/pi | medium | built 2026-12-08 (ADR 225 section 3; the deck's lock is released while a stream is looked up, so Pause, Stop and Jump answer at once; JVM tests, not seen on a real TV) |
 | [📐 Format gaps found by the format matrix, ranked by how common the format is](format-gaps.md) | playback/casting | high | open 2026-12-02 (measured on the emulator, 28 Nov, the JVM and the real LG, Ultra and LG AirPlay through the Pi, 2 Dec; rows 1a, 5a and the S half of 5b fixed 24 Dec; the phone tables are from before ADR 200 and not re-run; Pixel 7, Kodi, kodi-dlna and the soundbar not measured; Google Photos blocked on setup) |
+| [🐢 A picture lowered for the link does not climb back while it plays on the phone](the-phones-picture-does-not-climb-back-mid-play.md) | playback | medium | open 2026-12-28 (needs a new start of the stream; the next start does go back up) |
+| [🏠 The PC screen page fetches straight from the phone over the home Wi-Fi](the-pc-screen-page-straight-over-the-home-wi-fi.md) | casting | low | open 2026-12-28 (blocked as mixed content; Chrome and Edge may allow it after a prompt, not tried) |
 | [📜 Edit the queue from the PC screen page (remove, reorder, Play next)](screen-page-queue-editing.md) | casting/queue | low | open 2026-12-22 (scope B of Dewi's request; scope A, seeing the queue and the play controls, built by ADR 254) |
 | [📋 Other devices' queues match the phone's](other-devices-queues-match-the-phones.md) | queue/casting | medium | built 2026-12-24 (ADR 260: one page and one set of edits; the Pi must be deployed; not seen on a real device) |
 | [🎶 Playlists from phone files and Totum items, played as a group, with copy or move of phone audio to the Pi](playlists-from-phone-files-and-totum-items.md) | library/pi | medium | partly built 2026-12-12 (ADR 244: phone files in playlists, Add files, Copy to the Pi as a copy; still open: the Jellyfin library, a move, the Pi playing a mixed playlist) |
@@ -369,5 +373,5 @@ command).
 - [✨ Ask about anything, as a chat that knows your taste](ask-everything.md) — done 2026-11-01 (ADR 109; chats kept across restarts the same day)
 - [📺 Totum TV is found, and opens, while something else is on the TV](totum-tv-found-while-something-else-is-open.md) — done 2026-12-26, not tried on a real TV yet (ADR 297)
 - [🖼️ Photos on every nearby device, Totum TV first, and the album picture with a song](totum-tv-photos-and-album-pictures.md) — open, the first pull request after Totum TV (ADR 297)
-- [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open, after photos; sizes and licences measured (ADR 297)
+- [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open: written, to try on a real TV (ADR 324)
 - [📺 Totum TV receives more from other apps](totum-tv-receives-more-from-other-apps.md) — open: other people's apps to try, photos, no gaps (ADR 315)

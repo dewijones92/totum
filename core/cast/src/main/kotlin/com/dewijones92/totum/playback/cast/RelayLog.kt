@@ -29,6 +29,7 @@ public class RelayLog(
     private var windowAborted = 0
     private var windowFromMemory = 0
     private var windowFirstByteMs = 0L
+    private val recent = ArrayDeque<Pair<Long, Long>>()
 
     public inner class Request(private val range: String?) {
         internal val startedAt = clock()
@@ -116,7 +117,7 @@ public class RelayLog(
         windowBytes += f.bytes
         windowMs += f.transferMs
         windowFirstByteMs += f.firstByteMs
-        if (f.source == Source.MEMORY) windowFromMemory++
+        if (f.source == Source.MEMORY) windowFromMemory++ else measure(f)
         if (f.aborted) windowAborted++
         val slow = isSlow(f)
         if (slow) windowSlow++
@@ -125,6 +126,18 @@ public class RelayLog(
             sink(line(f, slow))
         }
         flushIfDue()
+    }
+
+    private fun measure(f: Finished) {
+        if (f.bytes < minBytesToJudgeSpeed || f.transferMs <= 0) return
+        recent += f.bytes to f.transferMs
+        while (recent.size > RECENT) recent.removeFirst()
+    }
+
+    @Synchronized
+    public fun measuredKbps(): Int? {
+        if (recent.size < ENOUGH) return null
+        return (recent.sumOf { it.first } * BITS / recent.sumOf { it.second }).toInt()
     }
 
     private fun isSlow(f: Finished): Boolean {
@@ -171,6 +184,8 @@ public class RelayLog(
         public const val SLOW_BELOW_MBPS: Double = 8.0
         public const val SLOW_FIRST_BYTE_MS: Long = 1_500L
         public const val MIN_BYTES_TO_JUDGE: Long = 256 * 1024L
+        private const val RECENT = 8
+        private const val ENOUGH = 2
         private const val NOT_YET = Long.MIN_VALUE
         private const val BITS = 8.0
         private const val MS_PER_S = 1000.0

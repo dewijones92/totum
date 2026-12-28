@@ -67,6 +67,26 @@ class PlayRouteTest {
     }
 
     @Test
+    fun `a copy at home taller than this device decodes gives way to a stream, unless only sound is wanted`() {
+        val home = HomeCopy(HttpUrl.of("https://home.test/fetch/files/aaaaaaaaaaa"), audioOnly = false, height = 2160)
+        fun PlayableItem.from(copy: HomeCopy, listening: Boolean = false, tallestHere: Int? = 1080) = routeNow(
+            onDisk = null,
+            offline = false,
+            audioPreferred = listening,
+            atHome = copy,
+            tallestHere = tallestHere,
+        ).playedFrom()
+
+        assertEquals(PlayedFrom.STREAM, video().from(home))
+        assertEquals(PlayedFrom.PI, video().from(home, listening = true))
+        assertEquals(PlayedFrom.PI, video().from(home, tallestHere = null))
+        assertEquals(PlayedFrom.PI, video().from(home.copy(height = 1080)))
+        assertEquals(PlayedFrom.PI, video().from(home.copy(height = null)))
+        val film = PlayableItem(item(HttpUrl.of("https://home.test/torrent/stream/film.mkv")), PlayHandle.Podcast())
+        assertEquals("a film at home has one size", PlayedFrom.PI, film.from(home))
+    }
+
+    @Test
     fun `where a play comes from follows the route, and only the home copy says Pi`() {
         val home = HomeCopy(HttpUrl.of("https://home.test/fetch/files/aaaaaaaaaaa"), audioOnly = false)
 

@@ -123,8 +123,21 @@ public fun PlayableItem.routeNow(
     audioPreferred: Boolean,
     streamRefused: Boolean = false,
     atHome: HomeCopy? = null,
+    tallestHere: Int? = null,
 ): PlayRoute = (handle as? PlayHandle.External)?.let { PlayRoute.External(this, it.url) }
-    ?: routeHere(onDisk, offline, audioPreferred, streamRefused, atHome)
+    ?: routeHere(
+        onDisk,
+        offline,
+        audioPreferred,
+        streamRefused,
+        atHome?.takeIf { audioPreferred || !isTooTallAtHome(it, tallestHere) },
+    )
+
+/** The home server keeps the best copy for its TVs. This device may decode less, and can stream a smaller one. */
+public fun PlayableItem.isTooTallAtHome(home: HomeCopy, tallestHere: Int?): Boolean {
+    val height = home.height ?: return false
+    return !comesInOneSize && tallestHere != null && height > tallestHere
+}
 
 private fun PlayableItem.routeHere(
     onDisk: LocalCopy?,
