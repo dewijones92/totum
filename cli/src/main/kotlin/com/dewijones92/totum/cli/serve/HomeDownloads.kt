@@ -364,6 +364,10 @@ internal class HomeDownloads(
         return sponsorBlock.lookup(videoId, categories)
     }
 
+    fun forgetAddressOf(item: PlayableItem) {
+        (item.handle as? PlayHandle.Video)?.let { resolverFor(emptyList()).forget(it.watchUrl) }
+    }
+
     suspend fun castOf(item: PlayableItem, picture: Boolean): CastItem? {
         val id = item.item.id.value
         if (!picture || item.handle !is PlayHandle.Video || fileOf(id) != null) return null

@@ -25,6 +25,8 @@ public class CastLoad(
     public val file: FileFacts? = null,
     public val ifRefused: ((atMs: Long) -> NextWay)? = null,
     public val ifItPlays: (() -> Unit)? = null,
+    /** Whether it is the source and not the device. Null when it is not. Asks the source, so it can take a while. */
+    public val sourceTrouble: (() -> WhyItFailed?)? = null,
 )
 
 public sealed interface NextWay {

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import androidx.media3.common.FlagSet
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.dewijones92.totum.playback.Ticker
@@ -13,6 +14,7 @@ class ARefusedCastIsSentAnotherWayTest {
     private val film = MediaItem.Builder().setMediaId("film").build()
     private val told = mutableListOf<String>()
     private val asked = mutableListOf<String>()
+    private val looked = mutableListOf<Pair<String, Long>>()
     private var held: MediaItem? = film
     private var positionMs = 42_000L
     private var plays = false
@@ -52,6 +54,7 @@ class ARefusedCastIsSentAnotherWayTest {
             asked += id
             then(answer)
         },
+        lookAtTheSource = { id, atMs -> looked += id to atMs },
     )
 
     @Test
@@ -97,5 +100,36 @@ class ARefusedCastIsSentAnotherWayTest {
         watch.refused("104")
 
         assertEquals(emptyList<String>(), told)
+    }
+
+    @Test
+    fun `an error on the way that cannot be a refusal is looked for at the source, from its place`() {
+        plays = true
+        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        watch.onPlaybackStateChanged(Player.STATE_READY)
+        positionMs = 60_000
+        watch.onEvents(player, Player.Events(FlagSet.Builder().build()))
+        positionMs = 0
+
+        watch.broke("301")
+        watch.refused("104")
+
+        assertEquals(listOf("film" to 60_000L, "film" to 60_000L), looked)
+        assertEquals(emptyList<String>(), told)
+    }
+
+    @Test
+    fun `so is a refusal with no other way, and nothing is while it is paused`() {
+        answer = null
+        plays = true
+        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        watch.refused("104")
+        assertEquals(listOf("film" to 42_000L), looked)
+
+        plays = false
+        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        watch.broke("301")
+
+        assertEquals(1, looked.size)
     }
 }

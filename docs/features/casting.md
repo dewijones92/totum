@@ -649,7 +649,10 @@ Totum tries the ways it has one after the other, each once, from the same place:
 version the source has, the sound alone. Only then it says that it does not play, and why. It is the same for a Chromecast, a DLNA TV, AirPlay,
 Kodi and a PC page. An item that no way plays is never marked as played.
 
-- A network that breaks, a device that is gone and a source that does not answer are no refusals. They end it with that reason.
+- A network that breaks, a device that is gone, a file that is gone and a source that does not answer are no refusals. They end it with that
+  reason.
+- **An address that ran out** (403 or 410, some hours after it was given) is looked up again once and the item goes on from its place, from
+  the phone and from the Pi. In a report: `its address ran out`, `so it was asked for anew`; on the Pi `the address of … had run out at …`.
 - **A film with DTS or TrueHD gets converted stereo sound** unless the device lists that sound, because many TVs play it silently. The picture
   is not touched. The card says the surround sound is lost and has **🔊 Send the original sound**. With AC-3 or E-AC-3 the film goes as it is and
   the card has **🔇 No sound? Convert it**. The choice holds for that device.

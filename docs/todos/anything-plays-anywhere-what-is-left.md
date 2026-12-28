@@ -21,6 +21,8 @@ updated: 2026-12-28
 6. **Several channels** where the device says it takes them.
 7. **The choice about the sound for a device the Pi plays to.**
 8. **The ladder over the public address**, for a cast from a friend's house.
+9. **Subtitles beside an original.** A file sent to a DLNA TV as it is carries no separate subtitle file. Send it along where the TV takes one,
+   and otherwise repackage the film with them when subtitles are on.
 
 **On a real device, not tried:** which error a Chromecast gives for a sound or a container it does not take, and whether its next load comes
 through after one.

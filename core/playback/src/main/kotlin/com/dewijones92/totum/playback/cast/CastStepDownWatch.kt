@@ -18,6 +18,7 @@ internal class CastStepDownWatch(
     private val judge: CastStallJudge = CastStallJudge(),
     private val ticker: Ticker = HandlerTicker(),
     private val anotherWay: (id: String, then: (sent: String?) -> Unit) -> Unit = { _, then -> then(null) },
+    private val lookAtTheSource: (id: String, atMs: Long) -> Unit = { _, _ -> },
 ) : Player.Listener {
 
     private data class Asked(val id: String, val positionMs: Long, val playing: Boolean)
@@ -25,6 +26,7 @@ internal class CastStepDownWatch(
     private var standInLogged: String? = null
     private var asked: Asked? = null
     private var playedId: String? = null
+    private var place: Pair<String, Long>? = null
 
     private fun currentId(): String? {
         val receiver = player.currentMediaItem
@@ -48,6 +50,14 @@ internal class CastStepDownWatch(
                 ticker.later(this, TICK_MS)
             }
         }
+    }
+
+    override fun onEvents(player: Player, events: Player.Events) = notePlace()
+
+    /** A receiver that stops with an error can say that it is at 0. */
+    private fun notePlace() {
+        val at = player.currentPosition.takeIf { it > 0 } ?: return
+        currentId()?.let { place = it to at }
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
@@ -138,15 +148,29 @@ internal class CastStepDownWatch(
         return current == id
     }
 
+    /** An error that says nothing of the format, or one on the way. It can be the source, and not the TV. */
+    fun broke(why: String) {
+        val waits = asked
+        val id = waits?.id ?: currentId() ?: sentItem()?.mediaId?.ifBlank { null } ?: return
+        val atMs = waits?.positionMs ?: player.currentPosition.takeIf { it > 0 }
+            ?: place?.takeIf { it.first == id }?.second ?: 0
+        val wantsToPlay = waits?.playing ?: player.playWhenReady
+        Diag.warn("cast", "dewidebug $id broke off at ${atMs}ms: $why [wantsToPlay=$wantsToPlay]")
+        if (wantsToPlay) lookAtTheSource(id, atMs)
+    }
+
     /** Only an item that has not played yet can be refused: later on it is a fault on the way. */
     fun refused(why: String) {
         val refused = asked
         Diag.warn("cast", "dewidebug ${refused?.id ?: "nothing that waits to start"} was refused by the TV: $why")
-        if (refused == null) return
+        if (refused == null) return broke(why)
         asked = null
         anotherWay(refused.id) { sent ->
             val held = player.currentMediaItem ?: sentItem()
-            if (sent != null && isStillOn(refused.id, held, "the TV refused it")) sendAgain(refused, sent)
+            when {
+                sent == null -> if (refused.playing) lookAtTheSource(refused.id, refused.positionMs)
+                isStillOn(refused.id, held, "the TV refused it") -> sendAgain(refused, sent)
+            }
         }
     }
 

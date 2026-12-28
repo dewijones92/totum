@@ -48,6 +48,7 @@ import com.dewijones92.totum.domain.skipsSilence
 import com.dewijones92.totum.playback.CaptionChoice
 import com.dewijones92.totum.playback.cast.PictureStallJudge
 import com.dewijones92.totum.playback.cast.control.DeviceTries
+import com.dewijones92.totum.playback.cast.control.FreshAddressOnce
 import com.dewijones92.totum.playback.cast.control.MovedOn
 import com.dewijones92.totum.playback.cast.control.PauseMirror
 import com.dewijones92.totum.playback.cast.control.PauseVerdict
@@ -132,6 +133,7 @@ internal class TargetDeck(
     private val hiddenLooks = LogOnChange("targets")
     private var audioRetriedItem: String? = null
     private var audioRetriedAtMs = 0L
+    private val freshAddress = FreshAddressOnce(clock)
     private val provenance = Provenances()
     private val edits = DeckEdits(target.id)
     private var reachedAhead: String? = null
@@ -880,8 +882,33 @@ internal class TargetDeck(
             }
             return
         }
+        val ranOutAt = lock.withLock { whereItsAddressRanOut(failed) }
+        if (ranOutAt != null) {
+            reachingFirst(needsLink = true, because = "asking for a new address") {
+                startGuarded(queue.currentIndex, StartAsk.SameAgain(ranOutAt), "its address had run out")
+            }
+            return
+        }
         val there = !playing || looked("the player ending") != LinkPresence.Gone
         reachingFirst(needsLink = false, because = "the player ending") { endedLocked(failed, there) }
+    }
+
+    /** The place to go on from with a new address, or null when that is not what is wrong. */
+    private fun whereItsAddressRanOut(failed: Boolean): Long? {
+        val item = queue.current?.item
+        if (!failed || !playing || resolving != null || pending != null || item == null) return null
+        if (!player.addressRanOut) return null
+        val itemId = item.item.id.value
+        val place = playerPlace() ?: lastReadOf(itemId) ?: placeMs
+        val due = freshAddress.isDue(itemId)
+        Diag.warn(
+            "targets",
+            "dewidebug ${target.id}: the address of $itemId had run out at ${place}ms; " +
+                if (due) "a new one is asked for" else "a new one was asked for already, so it failed",
+        )
+        if (!due) return null
+        sounds.forgetAddressOf(item)
+        return place
     }
 
     private fun audioRetryDue(failed: Boolean): Boolean {

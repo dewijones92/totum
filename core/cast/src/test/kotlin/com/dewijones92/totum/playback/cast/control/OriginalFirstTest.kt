@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast.control
 
 import com.dewijones92.totum.domain.sending.Reason
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -66,6 +67,7 @@ class OriginalFirstTest {
     private fun original(
         startAtMs: Long = 0,
         kind: FileKind = hevc,
+        sourceTrouble: (() -> WhyItFailed?)? = null,
         otherWay: (Long) -> NextWay = { NextWay.Go(list(it)) },
     ) = CastLoad(
         "whole",
@@ -79,6 +81,7 @@ class OriginalFirstTest {
             otherWay(atMs)
         },
         ifItPlays = { played += "whole" },
+        sourceTrouble = sourceTrouble,
     )
 
     private fun list(atMs: Long, thenRefused: ((Long) -> NextWay)? = null) =
@@ -179,6 +182,52 @@ class OriginalFirstTest {
 
         assertEquals(listOf(true), ended)
         assertEquals(0, otherWays)
+    }
+
+    @Test
+    fun `when it stops with an error on the way the source is asked, and its trouble is the reason`() {
+        val ranOut = WhyItFailed("its address ran out", reason = Reason.ADDRESS_RAN_OUT)
+        listOf(ranOut, null).forEach { trouble ->
+            device.whyFailed = WhyItFailed("it stopped")
+            control.load(original(sourceTrouble = { trouble }))
+            deviceIsAt(0)
+            deviceIsAt(3_000)
+
+            device.onEnded(true)
+            assertEquals("not before the source has answered", emptyList<Boolean>(), ended)
+            goOn()
+
+            assertEquals(listOf(true), ended)
+            assertEquals(trouble?.reason ?: Reason.STOPPED_WITH_AN_ERROR, control.whyFailed?.reason)
+            assertEquals("no other way", 0, otherWays)
+            ended.clear()
+        }
+    }
+
+    @Test
+    fun `what the source said comes too late for an item that is not on any more`() {
+        control.load(original(sourceTrouble = { WhyItFailed("gone", reason = Reason.FILE_IS_GONE) }))
+        deviceIsAt(0)
+        deviceIsAt(3_000)
+        device.onEnded(true)
+
+        control.load(list(0))
+        goOn()
+
+        assertEquals(emptyList<Boolean>(), ended)
+        assertNotEquals(Reason.FILE_IS_GONE, control.whyFailed?.reason)
+    }
+
+    @Test
+    fun `the same error told twice does not end what is still on its way`() {
+        control.load(original())
+
+        device.onEnded(true)
+        device.onEnded(true)
+        goOn()
+
+        assertEquals(listOf("load whole from 0", "load list from 0"), device.told)
+        assertEquals(emptyList<Boolean>(), ended)
     }
 
     @Test

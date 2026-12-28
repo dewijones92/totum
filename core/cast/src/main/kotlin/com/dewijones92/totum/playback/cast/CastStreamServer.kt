@@ -17,6 +17,7 @@ import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.cast.control.SoundChoice
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
+import com.dewijones92.totum.playback.isExpiredStatus
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -79,6 +80,8 @@ public class CastStreamServer(
     private val lookMs: Long = LOOK_MS,
     private val boosts: (mediaId: String) -> Boolean = { false },
     private val memory: SendingMemory = SendingMemory(now = now),
+    /** The source itself, never what is held of it here. */
+    private val atTheSource: (String, String?) -> UpstreamReply = upstream,
 ) {
     private val videos = TvVideos(tvs)
     private val facts = SendingFacts(tvs)
@@ -298,12 +301,12 @@ public class CastStreamServer(
     /** For a TV that is sent the item again and again, not way by way. Says in words what it gets the next time. */
     public fun refusedThere(mediaId: String): String? {
         val session = latest[mediaId]
-        val trouble = session?.let { ways.trouble(it.item, url = "") }
+        val trouble = sourceTrouble(mediaId)
         val why = when {
             session == null -> "nothing of it is served from here"
             !session.wasAskedFor -> "the TV fetched nothing of it, so it is no word about the format"
             trouble != null -> trouble.why
-            session.item.listening -> "its sound alone was refused too"
+            session.item.listening || session.item.picture == Picture.NO -> "its sound alone was refused too"
             else -> null
         }
         if (why != null || session == null) {
@@ -318,6 +321,10 @@ public class CastStreamServer(
         Diag.warn("cast", "dewidebug $mediaId: the TV refused every picture of it, so its sound goes alone")
         return "sound only"
     }
+
+    /** For an error on the way: whether it is the source of what is sent, and not the TV. Asks it, so it can wait. */
+    public fun sourceTrouble(mediaId: String): WhyItFailed? =
+        latest[mediaId]?.let { ways.trouble(it.item, url = "") }
 
     public fun walk(wanted: WantedThere): SendingWalk = SendingWalk(wanted, ways, memory)
 
@@ -346,29 +353,33 @@ public class CastStreamServer(
         override fun trouble(item: CastItem, url: String): WhyItFailed? {
             val address = item.separateAudioUrl?.takeIf { item.listening } ?: item.uri
             val sourceBroke = originals.brokeOff(url)
-            val why = when {
-                CastStreamServer.isAList(address) -> null
-                !address.startsWith("http") -> "its file is no longer there".takeIf { isGone(address) }
-                sourceBroke -> "its source broke off"
-                else -> silentSource(address)
+            return when {
+                SourceGone.isGone(address) -> WhyItFailed(SourceGone.WORDS, reason = Reason.FILE_IS_GONE)
+                !address.startsWith("http") || CastStreamServer.isAList(address) -> null
+                else -> silentSource(address) ?: notReached("its source broke off").takeIf { sourceBroke }
             }
-            return why?.let { WhyItFailed(it, reason = Reason.SOURCE_NOT_REACHED) }
         }
 
-        private fun isGone(address: String): Boolean =
-            (address.startsWith("file:") || address.startsWith("/")) && !File(pathOf(address)).exists()
+        private fun notReached(why: String) = WhyItFailed(why, reason = Reason.SOURCE_NOT_REACHED)
 
-        private fun silentSource(address: String): String? {
-            val answer = awaiting("the question whether the source is still there", lookMs, letItFinish = true) {
-                try {
-                    val reply = upstream(address, "bytes=0-0")
-                    reply.body().close()
-                    if (reply.failed) "its source answers ${reply.status}" else ""
-                } catch (e: IOException) {
-                    "its source does not answer: ${e.message}"
-                }
+        private fun silentSource(address: String): WhyItFailed? {
+            val asked = awaiting("the question whether the source is still there", lookMs, letItFinish = true) {
+                listOfNotNull(saidNoAt(address))
             }
-            return if (answer == null) "its source did not answer in time" else answer.ifEmpty { null }
+            return if (asked == null) notReached("its source did not answer in time") else asked.firstOrNull()
+        }
+
+        private fun saidNoAt(address: String): WhyItFailed? = try {
+            val reply = atTheSource(address, "bytes=0-0")
+            reply.body().close()
+            when {
+                !reply.failed -> null
+                isExpiredStatus(reply.status) ->
+                    WhyItFailed("its address ran out (${reply.status})", reason = Reason.ADDRESS_RAN_OUT)
+                else -> notReached("its source answers ${reply.status}")
+            }
+        } catch (e: IOException) {
+            notReached("its source does not answer: ${e.message}")
         }
 
         override fun <T> movingOn(mediaId: String, why: Why, open: () -> T): T {

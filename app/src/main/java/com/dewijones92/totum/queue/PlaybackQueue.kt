@@ -1373,19 +1373,22 @@ class PlaybackQueue(
      * Goes back through [play] rather than nudging the player, because for a video that
      * routing is what re-resolves the URL: the queue holds the stable watch URL, never the
      * signed one that died.
+     *
+     * [playsOn] is for a player that shows itself paused because it failed, and not because anybody paused it.
      */
     suspend fun replayCurrent(
         positionMs: Long,
         reason: PlayReason? = null,
         expected: MediaItemId? = null,
         askedBy: String = "replay",
+        playsOn: Boolean = false,
     ): Boolean {
         val item = playingNow ?: return false
         if (expected != null && item.item.id != expected) {
             rescueIntent.dropped(askedBy, expected, item.item.id)
             return true
         }
-        return rescueIntent.keeping(item.item.id, "replay", askedBy) { replayNow(item, positionMs, reason) }
+        return rescueIntent.keeping(item.item.id, "replay", askedBy, playsOn) { replayNow(item, positionMs, reason) }
     }
 
     private suspend fun replayNow(item: PlayableItem, positionMs: Long, reason: PlayReason?): Boolean {

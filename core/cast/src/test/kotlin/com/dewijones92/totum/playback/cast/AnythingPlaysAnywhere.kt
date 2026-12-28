@@ -124,8 +124,13 @@ private object NoBytes : WholeFile {
 /** How it ended: what plays now, or the words of the end, after everything that was tried. */
 internal class Ended(val tries: List<Sent>, val plays: Sent?, val over: WhyItFailed?, val ways: PretendWays)
 
-internal fun sendTo(there: There, media: Media, memory: SendingMemory = SendingMemory()): Ended {
-    val ways = PretendWays(media, there)
+internal fun sendTo(
+    there: There,
+    media: Media,
+    memory: SendingMemory = SendingMemory(),
+    trouble: WhyItFailed? = null,
+): Ended {
+    val ways = PretendWays(media, there).also { it.trouble = trouble }
     val item = CastItem(
         media.name,
         "/a/file",

@@ -13,7 +13,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
-import java.io.IOException
 
 /** A Chromecast and the page on a PC are sent the item again and again, and not a file way by way. */
 class ARefusalOnATvThatIsSentItAgainTest {
@@ -21,7 +20,7 @@ class ARefusalOnATvThatIsSentItAgainTest {
     private val port = TestPorts.free()
     private val both = setOf(VideoCodecFamily.VP9, VideoCodecFamily.AVC)
     private val tv = FakeCastTv(CastScreen("Odd TV", both, 1080, known = true))
-    private var sourceIsThere = true
+    private var atTheSource = 206
     private val server = CastStreamServer(
         engines = { FakeAudioEngine() },
         skipSilence = { false },
@@ -29,9 +28,10 @@ class ARefusalOnATvThatIsSentItAgainTest {
         tvs = tv,
         tools = null,
         port = port,
-        upstream = { _, _ -> if (sourceIsThere) bytes() else throw IOException("the source is gone") },
+        upstream = { _, _ -> bytes() },
         probeRung = ::layoutOf,
         later = { _, _ -> },
+        atTheSource = { _, _ -> bytes(atTheSource) },
     )
 
     @After
@@ -46,7 +46,7 @@ class ARefusalOnATvThatIsSentItAgainTest {
         height = rung.height,
     )
 
-    private fun bytes() = UpstreamReply(206, "video/webm", "bytes 0-63/10000", 64) {
+    private fun bytes(status: Int = 206) = UpstreamReply(status, "video/webm", "bytes 0-63/10000", 64) {
         ByteArrayInputStream(ByteArray(64))
     }
 
@@ -100,10 +100,22 @@ class ARefusalOnATvThatIsSentItAgainTest {
         assertNull("nothing was fetched", server.refusedThere("yt"))
 
         sentAndAskedFor()
-        sourceIsThere = false
+        atTheSource = 503
         assertNull("the source is gone", server.refusedThere("yt"))
-        sourceIsThere = true
+        atTheSource = 206
         assertNotNull(server.refusedThere("yt"))
         assertNull("not from here", server.refusedThere("another"))
+    }
+
+    @Test
+    fun `an address that ran out is known at the source, also where the beginning is still held here`() {
+        assertNull("nothing is sent", server.sourceTrouble("yt"))
+        sentAndAskedFor()
+        assertNull(server.sourceTrouble("yt"))
+
+        atTheSource = 403
+
+        assertEquals(Reason.ADDRESS_RAN_OUT, server.sourceTrouble("yt")?.reason)
+        assertNull("and no refusal", server.refusedThere("yt"))
     }
 }

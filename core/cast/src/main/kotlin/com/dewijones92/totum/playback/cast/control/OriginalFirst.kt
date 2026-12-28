@@ -17,6 +17,9 @@ public class OriginalFirst(
         private var hasPlayed = false
         private var hasTried = false
 
+        /** Its error is being looked into already: a device can tell the same one twice. */
+        val isSeenTo: Boolean get() = hasTried && !hasPlayed
+
         fun soughtTo(ms: Long) {
             askedMs = ms
             place.soughtTo(ms)
@@ -110,11 +113,34 @@ public class OriginalFirst(
         if (failed) reading()
         val why = control.whyFailed
         val isRefusal = failed && SendingLadder.movesARung(why?.reason)
+        if (failed && synchronized(lock) { current?.isSeenTo == true }) {
+            Diag.log("cast-target", "dewidebug $label: told again that it would not play; the next way is on its way")
+            return
+        }
         val wouldNot = synchronized(lock) { current?.takeIf { isRefusal && it.mayTryAnotherWay() } }
         if (failed && !isRefusal) {
             Diag.log("cast-target", "dewidebug $label: ${why?.reason} is no refusal, so no other way is tried")
         }
-        if (wouldNot == null) endedHandler(failed) else runs { goAnotherWay(wouldNot, why) }
+        val brokeOff = if (isRefusal) synchronized(lock) { current?.takeIf { it.what.sourceTrouble != null } } else null
+        when {
+            wouldNot != null -> runs { goAnotherWay(wouldNot, why) }
+            brokeOff != null -> runs { askTheSource(brokeOff, why) }
+            else -> endedHandler(failed)
+        }
+    }
+
+    /** It stopped on the way, so no other way is tried. It can be the source, and then it is not the device's fault. */
+    private fun askTheSource(from: Playing, why: WhyItFailed?) {
+        val trouble = from.what.sourceTrouble?.invoke()
+        val stillWanted = synchronized(lock) {
+            (current === from).also { if (it) whyItIsOver = trouble?.after(why) }
+        }
+        Diag.log(
+            "cast-target",
+            "dewidebug $label: \"${from.what.title}\" stopped with an error on the way; the source: " +
+                "${trouble?.why ?: "answers"} [stillWanted=$stillWanted]",
+        )
+        if (stillWanted) endedHandler(true)
     }
 
     private fun goAnotherWay(from: Playing, why: WhyItFailed?) {

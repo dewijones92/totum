@@ -2021,20 +2021,6 @@ internal fun PlaybackException.isSabrPrematureEnd(): Boolean {
 }
 
 /**
- * Which HTTP statuses mean "this address is dead, the content is not".
- *
- * Split out from the cause-chain walk above so the judgement is unit-testable: building a
- * Media3 [HttpDataSource.InvalidResponseCodeException] needs an `android.net.Uri`, which a
- * JVM test cannot make, and the codes are the part that would actually be wrong. 403 is an
- * expired signature and 410 a retired URL, so both earn a re-resolve. 404 means the content
- * itself is gone and 5xx would fail identically on a fresh URL, so neither does.
- */
-internal fun isExpiredStatus(code: Int): Boolean = code == HTTP_FORBIDDEN || code == HTTP_GONE
-
-private const val HTTP_FORBIDDEN = 403
-private const val HTTP_GONE = 410
-
-/**
  * A stream URL short enough to log and safe to keep.
  *
  * Host and path answer the questions that matter — which CDN, and whether this is a

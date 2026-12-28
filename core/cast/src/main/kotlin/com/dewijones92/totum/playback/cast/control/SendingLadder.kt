@@ -43,6 +43,8 @@ public object SendingLadder {
         Reason.NO_ADDRESS,
         Reason.VPN_IN_THE_WAY,
         Reason.SOURCE_NOT_REACHED,
+        Reason.ADDRESS_RAN_OUT,
+        Reason.FILE_IS_GONE,
     )
 
     public fun rungsFor(case: SendingCase): List<Rung> {

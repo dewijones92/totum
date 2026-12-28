@@ -42,6 +42,7 @@ internal class ScreenPlayer(
     private var refusedLoad = 0L
 
     var onRefused: (why: String) -> Unit = {}
+    var onBroke: (why: String) -> Unit = {}
 
     fun follow() {
         link.onReport = { id, latest ->
@@ -66,10 +67,11 @@ internal class ScreenPlayer(
     }
 
     private fun tellARefusal(latest: ScreenReport) {
-        val failure = latest.error?.let(PageFailure::read)?.takeIf { it.kind == PageFailure.Kind.FORMAT } ?: return
+        val failure = latest.error?.let(PageFailure::read) ?: return
         if (latest.load == null || refusedLoad == loads) return
         refusedLoad = loads
-        onRefused(failure.words().why)
+        val why = failure.words().why
+        if (failure.kind == PageFailure.Kind.FORMAT) onRefused(why) else onBroke(why)
     }
 
     override fun getState(): State {

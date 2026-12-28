@@ -231,11 +231,25 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         _events.tryEmit(PlaybackEvent.CouldNotPlay(current.itemId, current.positionMs, problem, hasSound))
     }
 
-    public fun refuseThere(device: String?, reason: String, mayMoveOn: Boolean, fileIsGone: Boolean = false) {
+    public fun refuseThere(
+        device: String?,
+        reason: String,
+        mayMoveOn: Boolean,
+        fileIsGone: Boolean = false,
+        wantsANewAddress: Boolean = false,
+    ) {
         val current = checkNotNull(_state.value) { "refuseThere() while nothing is playing" }
         _state.update { it?.copy(isPlaying = false, isBuffering = false, wantsToPlay = false) }
         _events.tryEmit(
-            PlaybackEvent.RefusedThere(current.itemId, current.positionMs, device, reason, mayMoveOn, fileIsGone),
+            PlaybackEvent.RefusedThere(
+                current.itemId,
+                current.positionMs,
+                device,
+                reason,
+                mayMoveOn,
+                fileIsGone,
+                wantsANewAddress,
+            ),
         )
     }
 

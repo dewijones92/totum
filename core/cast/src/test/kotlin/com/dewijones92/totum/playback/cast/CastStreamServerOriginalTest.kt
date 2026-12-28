@@ -237,6 +237,21 @@ class CastStreamServerOriginalTest {
     }
 
     @Test
+    fun `an address that ran out is told apart from a source that is away`() {
+        val song = resource("song.mp3")
+        listOf(403, 410).forEach { status ->
+            var old = false
+            val no = HttpReply.Bytes(status, "text/plain", ByteArray(0))
+            val given = loaded(CastItem("song", source { if (old) no else whole(song, "audio/mpeg")(it) }))
+            old = true
+            get(given.url, "bytes=0-")
+
+            assertEquals("on the way", Reason.ADDRESS_RAN_OUT, given.sourceTrouble?.invoke()?.reason)
+            assertEquals("$status", Reason.ADDRESS_RAN_OUT, (given.refused() as NextWay.Over).why.reason)
+        }
+    }
+
+    @Test
     fun `an original is loaded with what it is, and when it is refused its address goes and the other way starts`() {
         val film = resource("hvc1-whole-320x180.mp4")
 

@@ -46,7 +46,13 @@ What is not possible is left out, and what a device's list does not name goes la
 item is never marked as played.
 
 **Trouble on the way is no refusal.** A device that is gone, a network that breaks, an address it did not fetch and a source that does not
-answer end the walk with that reason. Before each step the source is asked for one byte.
+answer end the walk with that reason. Before each step the source is asked for one byte. A file that is gone says so in its own words
+([ADR 303](0303-one-card-says-what-is-happening-while-something-is-sent.md) has what the phone does then), and nothing is held against the device.
+
+**An address that ran out is asked for anew, once.** A signed address answers 403 or 410 after some hours, for example after a long pause. The
+source is fine then. When a device stops with an error, on the way or at the start, and the source answers like that, the phone and the Pi
+throw away the address they hold, look up a new one and go on from the same place. Nobody is told. If the new one is turned away too within
+ten minutes, it is a failure with that reason. Something that is paused waits until Play.
 
 **DTS and TrueHD are converted first, unless the device lists them.** A silent film counts as one that does not play. The picture stays as it
 is. The card says that the surround sound is lost and offers **🔊 Send the original sound**. AC-3 and E-AC-3 go as they are, and the card
@@ -60,7 +66,9 @@ kept for ever.
 **Dolby, DTS and TrueHD are decoded by the bundled FFmpeg when a cast is converted**, the same choice the player makes. A rate that is no common
 one becomes 48 kHz, and 8, 24 and 32 bits and float become 16.
 
-**A live stream of ours goes as HLS where DASH is not read**, over the same pieces, H.264 and AAC, with a list that slides with the clock.
+**A live stream of ours goes as HLS where DASH is not read**, over the same pieces, H.264 and AAC, with a list that slides with the clock. The list
+ends one piece before the one the clock says, because a source can be a little behind and no device says what it does with a piece that is not
+there yet. A few seconds later is better than stopping.
 
 ## What changes for what plays today
 
@@ -87,6 +95,7 @@ one becomes 48 kHz, and 8, 24 and 32 bits and float become 16.
 - **Always stereo.** No device says how many channels it takes. The question has a place once a Totum TV answers it.
 - **A choice about the sound can only be made on the phone**, for a device the phone plays to by itself.
 - **From outside the home, over the public address,** an item goes one way only.
+- **A TV that calls a broken stream a normal stop** is not asked for its source: the item waits at its place, and Play asks for a new address.
 - A Chromecast's codes for "I cannot play this" are taken from Google's list and were not seen on a device.
 - Totum TV keeps its own hand-over (ADR 297). It fits as a device that gets the original and says what it cannot play.
 - Films with copy protection are out of scope.

@@ -33,6 +33,7 @@ internal fun Reason.wording(): Int = when (this) {
     Reason.NO_ADDRESS -> R.string.sending_why_no_address
     Reason.VPN_IN_THE_WAY -> R.string.sending_why_vpn
     Reason.SOURCE_NOT_REACHED -> R.string.sending_why_source
+    Reason.ADDRESS_RAN_OUT -> R.string.sending_why_ran_out
     Reason.SOUND_CANNOT_BE_DECODED -> R.string.sending_why_sound_format
     Reason.DID_NOT_START -> R.string.sending_why_not_started
     Reason.STOPPED_WITH_AN_ERROR -> R.string.sending_why_error
@@ -64,6 +65,7 @@ internal fun Reason.advice(): Int? = when (this) {
     Reason.SOURCE_NOT_REACHED, Reason.ONLY_THE_SOUND_IS_SAVED -> R.string.sending_try_internet
     Reason.SOUND_CANNOT_BE_DECODED -> R.string.sending_try_other_sound
     Reason.DID_NOT_START, Reason.STOPPED_WITH_AN_ERROR -> R.string.sending_try_again
+    Reason.ADDRESS_RAN_OUT -> R.string.sending_try_play_again
     Reason.BOOST_IS_ON,
     Reason.SILENCE_SKIPPING_IS_ON,
     Reason.THE_ORIGINAL_IS_SENT,

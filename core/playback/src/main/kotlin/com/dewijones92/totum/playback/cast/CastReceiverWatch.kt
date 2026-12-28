@@ -6,6 +6,7 @@ import com.google.android.gms.cast.framework.media.RemoteMediaClient
 internal class CastReceiverWatch(
     private val log: ReceiverLog = ReceiverLog(),
     private val onRefused: (why: String) -> Unit = {},
+    private val onBroke: (why: String) -> Unit = {},
 ) : RemoteMediaClient.Callback() {
 
     private var client: RemoteMediaClient? = null
@@ -34,7 +35,8 @@ internal class CastReceiverWatch(
             error.customData?.toString(),
         )
         val code = error.detailedErrorCode
-        if (ReceiverLog.isAboutTheFormat(code)) onRefused("the receiver's error $code")
+        val why = "the receiver's error $code"
+        if (ReceiverLog.isAboutTheFormat(code)) onRefused(why) else onBroke(why)
     }
 
     private fun look() {

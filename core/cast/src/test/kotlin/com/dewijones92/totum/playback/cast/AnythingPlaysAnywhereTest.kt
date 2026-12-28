@@ -4,10 +4,12 @@ import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.Rung
 import com.dewijones92.totum.playback.cast.control.SoundChoice
 import com.dewijones92.totum.playback.cast.control.Sounds
 import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -126,6 +128,22 @@ class AnythingPlaysAnywhereTest {
                 val most = 1 + media.otherVersions.size
                 assertTrue("$what: ${ended.tries}", each.values.all { it <= most })
             }
+        }
+    }
+
+    @Test
+    fun `when it is the source, one try ends it with that reason, and nothing is held against a device`() {
+        val sources = listOf(Reason.FILE_IS_GONE, Reason.ADDRESS_RAN_OUT, Reason.SOURCE_NOT_REACHED)
+        val deaf = EVERY_KIND_OF_DEVICE.map { it.copy(playsFile = { false }, playsPieces = false) }
+        for (reason in sources) for (there in deaf) for (media in EVERY_KIND_OF_MEDIA) {
+            val memory = SendingMemory()
+            val ended = sendTo(there, media, memory, WhyItFailed("it is the source", reason = reason))
+            val what = "$reason: ${media.name} on ${there.name}"
+            assertEquals(what, 1, ended.tries.size)
+            assertEquals(what, reason, ended.over?.reason)
+            memory.worked(there.name, media.kind, Rung.SOUND_ONLY)
+            val remembered = memory.refusedBy(there.name, there.takes.saysItTakes, media.kind)
+            assertTrue("$what: $remembered", remembered.isEmpty())
         }
     }
 

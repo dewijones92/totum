@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.Why
@@ -55,7 +56,7 @@ public class SendingWalk internal constructor(
     }
     private val kind: FileKind? = look.kind
     private val hears = kind?.sound?.let(wanted.takes::hears) ?: Takes.NOT_SAID
-    private val pictureWanted = !item.listening && kind?.picture != false
+    private val pictureWanted = !item.listening && (kind?.picture ?: (item.picture != Picture.NO))
     private val isHeard = SendingLadder.isHeard(kind?.sound, hears, choice)
     private val refusedBefore = kind?.let { memory.refusedBy(receiver, saysItTakes, it) }.orEmpty()
     private val left = ArrayDeque(SendingLadder.rungsFor(theCase()))
@@ -105,6 +106,7 @@ public class SendingWalk internal constructor(
         file,
         ifRefused = { atMs -> after(this, title, atMs) },
         ifItPlays = ::played,
+        sourceTrouble = { ways.trouble(item, url) },
     )
 
     private fun played() {

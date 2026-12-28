@@ -340,6 +340,7 @@ private fun targetStreamsFrom(home: HomeDownloads, jellyfin: Jellyfin?, polite: 
     jellyfinSubtitles = jellyfinSubtitleLookup(jellyfin),
     castFromHome = home::castOf,
     skipsFromHome = home::skipsOf,
+    forgetAtHome = home::forgetAddressOf,
 )
 
 internal suspend fun fileCheck(command: Command.FileCheck, out: (String) -> Unit): Int {

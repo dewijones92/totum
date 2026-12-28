@@ -172,6 +172,9 @@ public enum class Reason {
     NO_ADDRESS,
     VPN_IN_THE_WAY,
     SOURCE_NOT_REACHED,
+
+    /** Its address is good for some hours only, and those are over. */
+    ADDRESS_RAN_OUT,
     SOUND_CANNOT_BE_DECODED,
 
     /** It was fetched and then nothing played. */
