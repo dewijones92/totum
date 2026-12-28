@@ -1,0 +1,168 @@
+package com.dewijones92.totum.tv
+
+import android.view.KeyEvent
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.playback.cast.CastHttpServer
+import com.dewijones92.totum.playback.cast.Http
+import com.dewijones92.totum.playback.cast.HttpReply
+import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.control.FileFacts
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.discovery.SsdpDiscovery
+import com.dewijones92.totum.playback.cast.tv.TvFace
+import com.dewijones92.totum.playback.cast.tv.TvFailure
+import com.dewijones92.totum.playback.cast.tv.TvWire
+import com.dewijones92.totum.playback.cast.tv.dlna.Sender
+import com.dewijones92.totum.playback.cast.tv.eventually
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.util.concurrent.CopyOnWriteArrayList
+
+@RunWith(AndroidJUnit4::class)
+class AnotherAppSendsToTheTvTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val home by lazy { (instrumentation.targetContext.applicationContext as TvApp).home }
+    private val card = NetworkInterface.getNetworkInterfaces().toList().first { card ->
+        card.isUp && !card.isLoopback && card.inetAddresses.toList().any { it is Inet4Address }
+    }
+    private val here = card.inetAddresses.toList().first { it is Inet4Address }.hostAddress!!
+    private val film = instrumentation.context.assets.open("keyframes-every-5s.mp4").use { it.readBytes() }
+    private val files = CastHttpServer({ asked ->
+        when (asked.path) {
+            "/film.mp4" -> HttpReply.Bytes(Http.OK, "video/mp4", film)
+            "/moved.mp4" -> HttpReply.Bytes(FOUND, "text/plain", ByteArray(0), mapOf("Location" to "/film.mp4"))
+            "/nonsense.mp4" -> HttpReply.Bytes(Http.OK, "video/mp4", ByteArray(NONSENSE_BYTES) { it.toByte() })
+            else -> HttpReply.Bytes(Http.NOT_FOUND, "text/plain", ByteArray(0))
+        }
+    })
+    private val filesPort = files.start(0)
+    private val ended = CopyOnWriteArrayList<Boolean>()
+    private val sender = DlnaControl("http://$here:${TvWire.RENDERER_PORT}/description.xml", "The TV", pollMs = 200)
+        .also { it.onEnded = { failed -> ended += failed } }
+    private lateinit var scenario: ActivityScenario<TvActivity>
+
+    @Before
+    fun open() {
+        scenario = ActivityScenario.launch(TvActivity::class.java)
+        home.receiver.forgetPhones()
+        home.others.allowed().forEach(home.receiver.others::forget)
+        onMain { if (!home.others.wanted) home.others.turn() }
+        eventually("the TV answers other apps", SLOW_MS, ::reachable)
+        eventually("nothing is on") { home.face is TvFace.Waiting }
+    }
+
+    @After
+    fun close() {
+        sender.stop()
+        home.others.allowed().forEach(home.receiver.others::forget)
+        home.receiver.leave()
+        files.stop()
+        scenario.close()
+    }
+
+    private fun reachable(): Boolean = runBlocking { sender.reachable() }
+
+    private fun allowMyself() = home.others.allow(Sender(here, "A test app"))
+
+    private fun send(path: String, title: String = "A film made for this test") {
+        val facts = FileFacts(FileKind("video/mp4"), film.size.toLong())
+        sender.load(CastLoad("http://$here:$filesPort$path", "video/mp4", title, 0L, picture = true, file = facts))
+    }
+
+    private fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
+
+    private fun plays(pastMs: Long = 0): Boolean =
+        sender.reading().let { it?.playsNow == true && it.positionMs > pastMs }
+
+    @Test
+    fun aFilmIsAskedAboutAllowedPlayedPausedAndMovedOn() {
+        send("/film.mp4")
+        eventually("the TV asks") { (home.face as? TvFace.Asking)?.sender?.address == here }
+        shot("tv-asks-another-app")
+        assertEquals("nothing is fetched yet", null, onMain { home.player.exo?.currentMediaItem })
+
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        eventually("the film moves", SLOW_MS) { plays(pastMs = 1_000) }
+        assertTrue("the picture has a size", onMain { home.player.exo!!.videoSize.width > 0 })
+        shot("tv-film-from-another-app")
+
+        sender.pause(true)
+        eventually("it is paused") { sender.reading()?.playsNow == false }
+        val lengthMs = sender.reading()!!.durationMs!!
+        sender.seek(lengthMs - NEAR_THE_END_MS)
+        eventually("it is near the end") { sender.reading()!!.positionMs >= lengthMs - NEAR_THE_END_MS - 1_000 }
+        sender.pause(false)
+        eventually("the sender hears the end", SLOW_MS) { ended.isNotEmpty() }
+        assertEquals(listOf(false), ended.toList())
+
+        send("/film.mp4")
+        eventually("the second time it is not asked about", SLOW_MS) { plays() }
+    }
+
+    @Test
+    fun aNoPlaysNothing() {
+        send("/film.mp4")
+        eventually("the TV asks") { home.face is TvFace.Asking }
+
+        press(KeyEvent.KEYCODE_BACK)
+
+        eventually("the question is gone") { home.face is TvFace.Waiting }
+        assertFalse(home.others.allowed().any { it.address == here })
+        assertEquals(null, onMain { home.player.exo?.currentMediaItem })
+    }
+
+    @Test
+    fun whatCannotPlaySaysWhyOnTheTvAndToTheSender() {
+        allowMyself()
+
+        send("/nonsense.mp4", title = "Not a film")
+
+        eventually("the sender hears that it failed", SLOW_MS) { ended.isNotEmpty() }
+        assertEquals(true, ended.first())
+        val face = home.face as TvFace.Playing
+        assertEquals(TvFailure.Kind.FILE, face.now.failure?.kind)
+        shot("tv-cannot-play-from-another-app")
+    }
+
+    @Test
+    fun anAddressThatHasMovedIsFollowed() {
+        allowMyself()
+
+        send("/moved.mp4")
+
+        eventually("it plays", SLOW_MS) { plays() }
+    }
+
+    @Test
+    fun aSearchOnTheNetworkFindsIt() {
+        eventually("the TV is found", SLOW_MS) {
+            SsdpDiscovery.scan(bindInterface = card).any { it.isTheRendererOf(home.tvId) && it.host == here }
+        }
+    }
+
+    @Test
+    fun theSwitchTurnsItOffAndOn() {
+        onMain { home.others.turn() }
+        eventually("it no longer answers", SLOW_MS) { !reachable() }
+
+        onMain { home.others.turn() }
+        eventually("it answers again", SLOW_MS, ::reachable)
+    }
+
+    private companion object {
+        const val NONSENSE_BYTES = 4_096
+        const val NEAR_THE_END_MS = 2_000L
+        const val FOUND = 302
+    }
+}

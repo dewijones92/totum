@@ -67,8 +67,9 @@ internal class SsdpPresence(
     private fun reopen() {
         if (timer == null) return
         close()
+        val notYet: SocketAddress? = null
         val socket = try {
-            MulticastSocket(null as SocketAddress?).apply {
+            MulticastSocket(notYet).apply {
                 reuseAddress = true
                 bind(InetSocketAddress(listenAt))
                 timeToLive = HOPS

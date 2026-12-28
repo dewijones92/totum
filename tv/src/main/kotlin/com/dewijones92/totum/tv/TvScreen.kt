@@ -11,6 +11,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvPairingShown
+import com.dewijones92.totum.playback.cast.tv.dlna.Sender
 
 internal enum class TvNetwork { THERE, NONE, NOT_HEARD, NOT_ALLOWED }
 
@@ -40,18 +45,27 @@ internal fun TvScreen(
     touchedAtMs: Long,
     backAtMs: Long,
     ready: TvReady,
+    others: TvOthers,
     onAllow: () -> Unit,
-    onForget: () -> Unit,
+    onForgetPhones: () -> Unit,
+    onForget: (Sender) -> Unit,
+    onAnswer: (Sender, Boolean) -> Unit,
 ) {
+    var settings by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val ask = ready.ask
         when (face) {
-            is TvFace.Waiting -> if (ask == null) Waiting(face, network, ready, onAllow, onForget) else Ask(ask, ready)
+            is TvFace.Waiting -> when {
+                ask != null -> Ask(ask, ready)
+                settings -> Settings(face.phones, ready, others, onForgetPhones, onForget) { settings = false }
+                else -> Waiting(face, network, others.wanted, onAllow) { settings = true }
+            }
+            is TvFace.Asking -> Asking(face.sender, onAnswer)
             is TvFace.Pairing -> Pairing(face.shown)
             is TvFace.Ready -> if (ask == null) {
                 Middle {
                     Big(stringResource(R.string.ready_title, face.phone))
-                    Line(stringResource(R.string.ready_how))
+                    Line(stringResource(if (face.fromAnotherApp) R.string.ready_how_there else R.string.ready_how))
                 }
             } else {
                 Ask(ask, ready)
@@ -91,9 +105,9 @@ internal fun Line(
 private fun Waiting(
     face: TvFace.Waiting,
     network: TvNetwork,
-    ready: TvReady,
+    othersMaySend: Boolean,
     onAllow: () -> Unit,
-    onForget: () -> Unit,
+    onSettings: () -> Unit,
 ) = Middle(gap = 12.dp) {
     Big(stringResource(R.string.waiting_title))
     when (network) {
@@ -103,6 +117,9 @@ private fun Waiting(
                 null -> Steps()
                 else -> Line(stringResource(R.string.waiting_lost, lost), MaterialTheme.colorScheme.tertiary)
             }
+            if (othersMaySend) {
+                Line(stringResource(R.string.waiting_others), style = MaterialTheme.typography.titleLarge)
+            }
         }
         TvNetwork.NOT_HEARD -> Line(stringResource(R.string.waiting_not_heard), MaterialTheme.colorScheme.tertiary)
         TvNetwork.NONE -> Line(stringResource(R.string.waiting_no_network), MaterialTheme.colorScheme.tertiary)
@@ -111,27 +128,12 @@ private fun Waiting(
             TvButton(stringResource(R.string.waiting_allow), first = true, onClick = onAllow)
         }
     }
-    if (face.phones > 0) {
-        CarefulButton(
-            stringResource(if (ready.wanted) R.string.ready_always_on else R.string.ready_always_off),
-            again = stringResource(R.string.ready_off_sure).takeIf { ready.wanted },
-            first = network != TvNetwork.NOT_ALLOWED,
-            onSure = ready::turn,
-        )
-        Forget(face.phones, onForget)
-    }
+    TvButton(stringResource(R.string.settings_open), first = network != TvNetwork.NOT_ALLOWED, onClick = onSettings)
 }
 
 @Composable
 private fun Steps() = listOf(R.string.waiting_step_open, R.string.waiting_step_cast, R.string.waiting_step_choose)
     .forEach { Line(stringResource(it), style = MaterialTheme.typography.titleLarge) }
-
-@Composable
-private fun Forget(phones: Int, onForget: () -> Unit) = CarefulButton(
-    pluralStringResource(R.plurals.waiting_forget, phones, phones),
-    again = stringResource(R.string.waiting_forget_sure),
-    onSure = onForget,
-)
 
 @Composable
 private fun Pairing(shown: TvPairingShown) = Middle {
