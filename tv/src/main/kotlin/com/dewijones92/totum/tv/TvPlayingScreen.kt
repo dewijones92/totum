@@ -100,7 +100,7 @@ private fun About(face: TvFace.Playing, backAgain: Boolean, side: Alignment.Hori
         textAlign = align,
     )
     face.by?.let { Text(it, color = quiet, style = MaterialTheme.typography.headlineSmall, textAlign = align) }
-    val state = if (backAgain) stringResource(R.string.playing_back_again) else stateWords(face.now)
+    val state = if (backAgain) stringResource(R.string.playing_back_again) else stateWords(face.now, face.teller)
     state?.let {
         Text(
             it,
@@ -109,9 +109,9 @@ private fun About(face: TvFace.Playing, backAgain: Boolean, side: Alignment.Hori
             textAlign = align,
         )
     }
-    face.now.failure?.let { Why(it, align) } ?: Progress(face.now)
+    face.now.failure?.let { Why(it, face.teller, align) } ?: Progress(face.now)
     Text(
-        stringResource(R.string.playing_from, face.phone),
+        stringResource(if (face.fromAnotherApp) R.string.playing_from_another else R.string.playing_from, face.phone),
         color = quiet,
         style = MaterialTheme.typography.titleLarge,
         textAlign = align,
@@ -138,8 +138,8 @@ private fun Progress(now: TvPlayerNow) {
 }
 
 @Composable
-private fun stateWords(now: TvPlayerNow): String? = when {
-    now.failure != null -> now.failure?.words(TvTeller.THE_TV)?.let { "⚠️ ${it.what.asASentence()}" }
+private fun stateWords(now: TvPlayerNow, teller: TvTeller): String? = when {
+    now.failure != null -> now.failure?.words(teller)?.let { "⚠️ ${it.what.asASentence()}" }
     now.ended -> stringResource(R.string.playing_ended)
     now.buffering -> stringResource(R.string.playing_loading)
     !now.playing -> stringResource(R.string.playing_paused)
@@ -147,13 +147,16 @@ private fun stateWords(now: TvPlayerNow): String? = when {
 }
 
 @Composable
-private fun Why(failure: TvFailure, align: TextAlign) {
-    val words = failure.words(TvTeller.THE_TV)
+private fun Why(failure: TvFailure, teller: TvTeller, align: TextAlign) {
+    val words = failure.words(teller)
     val style = MaterialTheme.typography.titleLarge
     val why = "${words.why.asASentence()}."
     Text(why, color = MaterialTheme.colorScheme.onBackground, style = style, textAlign = align)
     Text(words.helps, color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, textAlign = align)
 }
+
+private val TvFace.Playing.teller: TvTeller
+    get() = if (fromAnotherApp) TvTeller.THE_TV_ABOUT_ANOTHER_APP else TvTeller.THE_TV
 
 private fun String.asASentence() = replaceFirstChar(Char::uppercase)
 
