@@ -29,6 +29,8 @@ internal data class Media(
     val apart: Boolean = false,
     val otherVersions: List<VideoCodecFamily> = emptyList(),
     val listening: Boolean = false,
+    /** Whether this phone converts its picture fast enough. */
+    val keepsUp: Boolean = true,
 ) {
     val family: VideoCodecFamily? get() = VideoCodecFamily.of(kind.codec)
     val hasPicture: Boolean get() = kind.picture && !listening
@@ -42,18 +44,27 @@ internal data class There(
     val playsFile: (FileKind) -> Boolean,
     val shows: Set<VideoCodecFamily>,
     val playsPieces: Boolean = true,
+    /** The Pi converts no picture, a phone does. */
+    val fromAPhone: Boolean = true,
     /** What it says of a file that it plays in part. */
     val cannot: (FileKind) -> List<CannotPlay> = { emptyList() },
 ) {
     fun plays(sent: Sent): Boolean = when {
-        sent.file == null -> playsPieces
+        sent.file == null -> playsPieces && (sent.converted == null || VideoCodecFamily.AVC in shows)
         playsFile(sent.file) -> true
         else -> sent.whatPlays && cannot(sent.file).size == 1
     }
 }
 
 /** What reached the device in one try. */
-internal data class Sent(val file: FileKind?, val picture: VideoCodecFamily?, val whatPlays: Boolean = false)
+internal data class Sent(
+    val file: FileKind?,
+    val picture: VideoCodecFamily?,
+    val whatPlays: Boolean = false,
+    val converted: Int? = null,
+) {
+    val hasAPicture: Boolean get() = file?.picture ?: (picture != null)
+}
 
 internal class PretendWays(private val media: Media, private val there: There) : Ways {
     var trouble: WhyItFailed? = null
@@ -64,6 +75,8 @@ internal class PretendWays(private val media: Media, private val there: There) :
     private val versions = ArrayDeque(media.otherVersions)
     private var version: VideoCodecFamily? = media.family
     var inPieces: VideoCodecFamily? = null
+        private set
+    var convertedTo: Int? = null
         private set
 
     override fun look(wanted: WantedThere, item: CastItem, anyway: Boolean): Look {
@@ -87,11 +100,25 @@ internal class PretendWays(private val media: Media, private val there: There) :
 
     override fun give(look: Look.Whole, wanted: WantedThere): Original.Given {
         card = Sending(to = card.to)
+        convertedTo = null
         return StandIn.given(look)
+    }
+
+    override fun converts(item: CastItem): Boolean =
+        there.fromAPhone && media.hasPicture && media.otherVersions.isEmpty()
+
+    override fun converted(item: CastItem, format: CastFormat, because: Reason, lower: Boolean): String? {
+        if (lower && convertedTo != FULL_HD) return null
+        card = Sending(to = card.to)
+        whyConverted = because
+        convertedTo = (if (lower) LOWEST else FULL_HD).takeIf { media.keepsUp }
+        inPieces = VideoCodecFamily.AVC.takeIf { media.keepsUp }
+        return "http://phone/c/0/${format.file}"
     }
 
     override fun pieces(item: CastItem, format: CastFormat, why: Reason?): String {
         card = Sending(to = card.to)
+        convertedTo = null
         whyConverted = why
         val carried = version?.takeIf { format == CastFormat.DASH || format.cutsFilesOf(it) }
         inPieces = carried?.takeIf { media.hasPicture && media.cutUp && !item.listening && it in there.shows }
@@ -153,7 +180,7 @@ internal fun sendTo(
     while (load != null && tries.size < MOST_TRIES) {
         check(load.startAtMs == 7_000L) { "the place was lost: ${load?.startAtMs}" }
         val file = load.file?.kind
-        val sent = Sent(file, if (file == null) ways.inPieces else null, load.playWhatYouCan)
+        val sent = Sent(file, if (file == null) ways.inPieces else null, load.playWhatYouCan, ways.convertedTo)
         tries += sent
         if (there.plays(sent)) {
             load.ifItPlays?.invoke(file?.let(there.cannot).orEmpty())
@@ -171,6 +198,8 @@ internal fun sendTo(
 }
 
 internal const val MOST_TRIES = 12
+internal const val FULL_HD = 1080
+internal const val LOWEST = 480
 
 internal fun dlna(name: String, sink: String, shows: Set<VideoCodecFamily>, playsFile: (FileKind) -> Boolean): There {
     val listed = SinkList(sink)
@@ -232,7 +261,7 @@ internal val EVERY_KIND_OF_DEVICE: List<There> = listOf(
     There("AirPlay", CastFormat.HLS, TakesFiles(AirPlayFiles::takes), { it.isPlain(AVC_HEVC, "video/mp4") }, AVC_HEVC),
     There("a speaker", CastFormat.HLS, Speaker, { !it.picture }, emptySet()),
     There("Kodi", CastFormat.HLS_FFMPEG, HearsEverything, { true }, EVERYTHING),
-    There("a Chromecast on the Pi", CastFormat.DASH, OnlyPieces, { false }, EVERYTHING),
+    There("a Chromecast on the Pi", CastFormat.DASH, OnlyPieces, { false }, EVERYTHING, fromAPhone = false),
     totumTv("Totum TV that decodes every sound", AVC_HEVC, EVERY_SOUND.filterNotNull().toSet()),
     totumTv("Totum TV that decodes few sounds", AVC, setOf(Sounds.AAC, Sounds.MP3, Sounds.OPUS)),
 )

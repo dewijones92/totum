@@ -76,7 +76,7 @@ internal class OriginalCasts(
         return when {
             takesNone != null -> noneOf(item, takesNone)
             address == null -> noneOf(item, NoOriginal.COMES_APART)
-            CastStreamServer.isAList(address) -> noneOf(item, NoOriginal.A_LIST)
+            AddressSays.isAList(address) -> noneOf(item, NoOriginal.A_LIST)
             base == null -> noneOf(item, NoOriginal.NO_PLACE_TO_FETCH_IT)
             else -> readable(item, address) { file, kind, cutUp ->
                 val taken = takes.takes(kind)

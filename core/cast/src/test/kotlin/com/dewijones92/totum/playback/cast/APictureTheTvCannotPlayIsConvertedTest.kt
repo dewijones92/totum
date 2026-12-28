@@ -1,0 +1,175 @@
+package com.dewijones92.totum.playback.cast
+
+import com.dewijones92.totum.common.testing.TestPorts
+import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.domain.sending.Made
+import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.playback.cast.control.NextWay
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
+
+class APictureTheTvCannotPlayIsConvertedTest {
+
+    private val port = TestPorts.free()
+    private val dir = Files.createTempDirectory("cast-converted").toFile()
+    private val clock = WorkClock()
+    private val tv = FakeCastTv(CastScreen("Plain TV", setOf(VideoCodecFamily.AVC), 1080, known = true))
+    private var speed: (ConvertPlan, Long) -> Double = { _, _ -> 10.0 }
+    private val source = PictureProbe("video/hevc", 3840, 2160, 60_000_000)
+    private val pictures = FakePictures { FakePictureEngine(source, clock) { plan, atUs -> speed(plan, atUs) } }
+    private val server = serverWith(pictures)
+
+    private fun serverWith(pictures: PictureEngines?) = CastStreamServer(
+        engines = { FakeAudioEngine(durationUs = 60_000_000) },
+        skipSilence = { false },
+        host = FakeCastHost("http://pi:$port"),
+        tvs = tv,
+        tools = null,
+        port = port,
+        later = { _, _ -> },
+        now = clock::now,
+        pictures = pictures,
+    )
+
+    @After
+    fun tidy() {
+        server.stopAll()
+        dir.deleteRecursively()
+    }
+
+    private fun film(name: String) = CastItem(
+        "film",
+        File(dir, name).also { file ->
+            file.writeBytes(checkNotNull(javaClass.getResourceAsStream("/cast/$name")).use { it.readBytes() })
+        }.path,
+    )
+
+    private fun get(url: String) = fetchFrom(url.replace("http://pi:$port", "http://127.0.0.1:$port"))
+
+    private fun sent(item: CastItem, from: CastStreamServer = server): Pair<String, String> {
+        val url = checkNotNull(from.urlFor(item))
+        return url.substringBeforeLast('/') to String(get(url).second)
+    }
+
+    private val card get() = tv.told.single { it.itemId == "film" }
+
+    @Test
+    fun `a film that the TV cannot show arrives as plain H264, and the card says from what and why`() {
+        val (base, manifest) = sent(film("hvc1-320x180.mp4"))
+
+        assertTrue(manifest, "avc1.42001F" in manifest && "height=\"1080\"" in manifest)
+        assertEquals("ftyp", String(get("$base/video/init.mp4").second, 4, 4))
+        assertEquals("moof", String(get("$base/video/14.m4s").second, 4, 4))
+        val picture = card.picture as Part.Sent
+        assertEquals(1080, picture.what.height)
+        val made = picture.made as Made.Converted
+        assertEquals("HEVC" to 2160, made.from.codec to made.from.height)
+        assertEquals(Reason.CANNOT_PLAY_THIS_FORMAT, made.why.reason)
+        assertTrue(tv.refused.toString(), tv.refused.isEmpty())
+    }
+
+    @Test
+    fun `where nothing converts, as on the Pi, its sound goes alone as before`() {
+        server.stopAll()
+        val pi = serverWith(null)
+        try {
+            val (_, manifest) = sent(film("hvc1-320x180.mp4"), pi)
+
+            assertFalse(manifest, "contentType=\"video\"" in manifest)
+            assertEquals(Reason.CANNOT_PLAY_THIS_FORMAT, (card.picture as Part.LeftOut).why.reason)
+        } finally {
+            pi.stopAll()
+        }
+    }
+
+    @Test
+    fun `what the TV can show is never converted`() {
+        val (_, manifest) = sent(film("avc-bframes-moov-faststart.mp4"))
+
+        assertTrue(manifest, "contentType=\"video\"" in manifest)
+        assertTrue(pictures.opened.isEmpty())
+    }
+
+    @Test
+    fun `a TV that refuses it all the same gets it converted, then smaller, then its sound, and then it ends`() {
+        val item = film("avc-bframes-moov-faststart.mp4")
+        val said = mutableListOf<String?>()
+        val heights = mutableListOf<String?>()
+        repeat(4) {
+            heights += Regex("height=\"(\\d+)\"").find(sent(item).second)?.groupValues?.get(1)
+            said += server.refusedThere("film")
+        }
+
+        assertEquals(listOf("converted", "converted", "sound only", null), said)
+        assertEquals(listOf("1080", "480", null), heights.drop(1))
+        assertEquals(Reason.REFUSED, (card.picture as Part.LeftOut).why.reason)
+    }
+
+    @Test
+    fun `a phone that is too slow sends the sound alone, and the card says that it is too slow`() {
+        speed = { _, _ -> 0.3 }
+
+        val (_, manifest) = sent(film("hvc1-320x180.mp4"))
+
+        assertFalse(manifest, "contentType=\"video\"" in manifest)
+        assertEquals(Reason.TOO_SLOW, (card.picture as Part.LeftOut).why.reason)
+        assertTrue(pictures.opened.all { (it as FakePictureEngine).closed })
+    }
+
+    @Test
+    fun `a phone that falls behind later on asks to send it again, and it comes one step lower`() {
+        val again = CopyOnWriteArrayList<String>()
+        server.onFallingBehind = { again += it }
+        speed = { plan, atUs -> if (plan.shape.rung == 1080 && atUs > 8_000_000) 0.5 else 5.0 }
+        val item = film("hvc1-320x180.mp4")
+
+        val (base, _) = sent(item)
+        repeat(12) { get("$base/video/$it.m4s") }
+        assertEquals(listOf("film"), again.toList())
+
+        assertTrue("height=\"720\"" in sent(item).second)
+    }
+
+    @Test
+    fun `a TV that keeps stalling gets a smaller one`() {
+        val item = film("hvc1-320x180.mp4")
+        sent(item)
+
+        assertEquals(720, server.stepDown("film")?.toHeight)
+        assertTrue("height=\"720\"" in sent(item).second)
+        assertEquals(480, server.stepDown("film")?.toHeight)
+        assertTrue("height=\"480\"" in sent(item).second)
+        assertNull(server.stepDown("film"))
+    }
+
+    @Test
+    fun `a device that is tried way by way gets it after the original was refused`() {
+        val takes = TakesFiles { TakesFile.As(it.type) }
+        val shows = { url: String -> server.sendsPicture(url) ?: true }
+        val item = film("hvc1-320x180.mp4")
+        val walk = server.walk(WantedThere(item, "TV", CastFormat.HLS, takes, shows))
+        val original = checkNotNull(walk.load("Film", 5_000))
+        assertEquals("video/mp4", original.type)
+        get(original.url)
+
+        val converted = (checkNotNull(original.ifRefused).invoke(5_000) as NextWay.Go).what
+
+        assertEquals(CastFormat.HLS.mime, converted.type)
+        val base = converted.url.substringBeforeLast('/')
+        assertTrue("avc1.42001F" in String(get(converted.url).second))
+        assertEquals(15, String(get("$base/hls-video.m3u8").second).lines().count { it.startsWith("#EXTINF") })
+        assertEquals("moof", String(get("$base/video/3.m4s").second, 4, 4))
+        assertEquals(Reason.REFUSED, ((card.picture as Part.Sent).made as Made.Converted).why.reason)
+    }
+}

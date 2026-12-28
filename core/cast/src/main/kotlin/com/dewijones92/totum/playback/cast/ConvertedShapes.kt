@@ -14,6 +14,9 @@ internal object ConvertedShapes {
         return offered.filter { LinkCarries.fits(it.kbps, measuredKbps) }.ifEmpty { listOf(offered.last()) }
     }
 
+    /** The height to ask for after [shape], or null where nothing is below it. */
+    fun below(shape: ConvertedShape): Int? = RUNGS.map { it.height }.firstOrNull { it < shape.rung }
+
     private fun shapeOf(source: PictureProbe, rung: Rung): ConvertedShape {
         val long = maxOf(source.width, source.height)
         val short = minOf(source.width, source.height)

@@ -2,7 +2,8 @@ package com.dewijones92.totum.playback.cast.control
 
 import com.dewijones92.totum.domain.sending.Reason
 
-public enum class Rung { ORIGINAL, PIECES, OTHER_VERSION, SOUND_FILE, SOUND_ONLY, WHAT_PLAYS }
+/** [CONVERTED]: the phone makes the picture into plain H.264 while it is watched. */
+public enum class Rung { ORIGINAL, PIECES, OTHER_VERSION, CONVERTED, SOUND_FILE, SOUND_ONLY, WHAT_PLAYS }
 
 public enum class Takes { YES, NO, NOT_SAID }
 
@@ -19,6 +20,8 @@ public data class SendingCase(
     public val soundLiesApart: Boolean = false,
     public val soundGoesAlone: Boolean = true,
     public val playsWhatItCan: Boolean = false,
+    /** Whether this phone can make the picture into one that nearly every device plays. */
+    public val converts: Boolean = false,
     public val refusedBefore: Set<Rung> = emptySet(),
 )
 
@@ -62,7 +65,15 @@ public object SendingLadder {
         } else {
             emptyList()
         }
-        return (full + soundAlone(case) + inPart).ifEmpty { listOf(Rung.PIECES) }
+        return (withConverted(full, case) + soundAlone(case) + inPart).ifEmpty { listOf(Rung.PIECES) }
+    }
+
+    /** What was refused before comes after the converted picture, so the next film begins without the refusals. */
+    private fun withConverted(full: List<Rung>, case: SendingCase): List<Rung> {
+        if (!case.converts || !case.pictureWanted) return full
+        if (Rung.CONVERTED in case.refusedBefore) return full + Rung.CONVERTED
+        val (refused, open) = full.partition { it in case.refusedBefore }
+        return open + Rung.CONVERTED + refused
     }
 
     public fun movesARung(reason: Reason?): Boolean = reason !in NO_REFUSAL

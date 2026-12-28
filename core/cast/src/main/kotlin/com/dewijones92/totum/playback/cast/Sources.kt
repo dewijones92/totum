@@ -1,0 +1,42 @@
+package com.dewijones92.totum.playback.cast
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Part
+
+/** Where the picture and the sound of an item come from. Without [video] there is only sound. */
+internal data class Sources(
+    val video: String?,
+    val audio: String,
+    val listening: Boolean,
+    val ladder: List<CastRung> = emptyList(),
+    val pictureWhy: String,
+    val hasAnotherWay: Boolean = false,
+    val mayConvert: MayConvert? = null,
+) {
+    fun pictureSoFar(item: CastItem): Part = if (video != null) Part.Unknown else SendingFacts.noPicture(item)
+}
+
+/** Null for what the device is given as it is. */
+internal fun sourcesOf(item: CastItem): Sources? {
+    val uri = item.uri
+    val separateAudio = item.separateAudioUrl
+    val listening = item.listening
+    val why = AddressSays.goesAsItIs(uri, separateAudio, listening)
+    if (why != null) {
+        Diag.log("cast", "${item.mediaId}: $why; the receiver is given it as it is")
+        return null
+    }
+    val verdict = AddressSays.whetherAPicture(uri)
+    return when {
+        separateAudio != null && !listening ->
+            Sources(uri, separateAudio, listening, item.ladder, "a separate video stream with its own audio")
+        !listening && verdict.mayCarry -> Sources(uri, uri, listening, pictureWhy = verdict.why)
+        separateAudio != null -> Sources(null, separateAudio, listening, pictureWhy = "listening")
+        else -> Sources(
+            null,
+            uri,
+            listening,
+            pictureWhy = if (listening) "listening (the picture is off by choice)" else verdict.why,
+        )
+    }
+}
