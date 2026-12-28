@@ -1,0 +1,42 @@
+#!/bin/sh
+# Makes the small films of ThePhoneConvertsAPictureTest: red, green, blue, yellow, cyan and magenta for a second each, with
+# a white band along the top. Needs an ffmpeg with x265. They are kept in the repo, so this runs only to make them anew.
+#   tools/ci/make-odd-films.sh core/playback/src/androidTest/assets
+set -eu
+to="$1"
+
+colours() { # width height
+  n=0 in= names=
+  for colour in red lime blue yellow cyan magenta; do
+    in="${in}color=c=${colour}:s=$1x$2:r=25:d=1[c${n}];" names="${names}[c${n}]" n=$((n + 1))
+  done
+  echo "${in}${names}concat=n=6,drawbox=x=0:y=0:w=iw:h=24:color=white:t=fill"
+}
+
+make() { # name video-options...
+  name="$1"
+  shift
+  ffmpeg -hide_banner -loglevel error -y "$@" "${to}/${name}"
+}
+
+hevc="-c:v libx265 -tag:v hvc1 -preset fast"
+sound="-f lavfi -i sine=440:d=6:r=48000"
+
+# shellcheck disable=SC2086 # the options are meant to be split
+{
+  make odd-hevc.mp4 $sound -filter_complex "$(colours 320 180),format=yuv420p[v]" -map '[v]' -map 0:a \
+    $hevc -x265-params log-level=error -c:a aac
+  # One grey of 100 nits, as HDR10 writes it: 0.508 of the way from black to white.
+  make odd-hdr10.mp4 $sound -filter_complex \
+    "color=c=gray:s=320x180:r=25:d=6,format=yuv420p10le,geq=lum=509:cb=512:cr=512[v]" -map '[v]' -map 0:a \
+    $hevc -x265-params log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:hdr10=1 \
+    -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -c:a aac
+  # Shot upright: the picture lies on its side in the file, and the file says how to turn it.
+  make odd-lying.mp4 $sound -filter_complex "$(colours 180 320),transpose=2,format=yuv420p[v]" -map '[v]' -map 0:a \
+    $hevc -x265-params log-level=error -c:a aac
+  mv "${to}/odd-lying.mp4" "${to}/odd-lying-untold.mp4"
+  make odd-lying.mp4 -display_rotation:v:0 -90 -i "${to}/odd-lying-untold.mp4" -map 0 -c copy
+  rm "${to}/odd-lying-untold.mp4"
+  make odd-mpeg4.avi $sound -filter_complex "$(colours 320 180),format=yuv420p[v]" -map '[v]' -map 0:a \
+    -c:v mpeg4 -vtag XVID -q:v 4 -c:a libmp3lame
+}

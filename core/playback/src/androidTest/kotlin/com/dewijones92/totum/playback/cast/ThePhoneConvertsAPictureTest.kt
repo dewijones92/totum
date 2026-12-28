@@ -1,0 +1,194 @@
+package com.dewijones92.totum.playback.cast
+
+import android.media.Image
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import androidx.media3.common.util.UnstableApi
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.playback.VolumeBoost
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.ServerSocket
+import java.net.URL
+import kotlin.math.roundToInt
+
+/** With the codecs of the emulator, which are Android's own in software. The films are from tools/ci/make-odd-films.sh. */
+@UnstableApi
+@RunWith(AndroidJUnit4::class)
+class ThePhoneConvertsAPictureTest {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val port = ServerSocket(0).use { it.localPort }
+    private val here = "http://127.0.0.1:$port"
+    private val files = mutableListOf<File>()
+    private val server = CastStreamServer(
+        engines = { MediaCodecAudioEngine(context, it.source, it.label, { VolumeBoost.OFF }, cutter = null) },
+        skipSilence = { false },
+        host = object : CastHostPort {
+            override val vpnInTheWay = false
+            override fun baseUrl(port: Int) = here
+            override fun hold(active: Boolean) = Unit
+        },
+        tvs = CastStatus { }.apply {
+            connected(CastTv("Plain TV", CastScreen("Plain TV", setOf(VideoCodecFamily.AVC), 1080, known = true)))
+        },
+        tools = null,
+        port = port,
+        pictures = PhonePictureEngines(context),
+    )
+
+    @After
+    fun tidy() {
+        server.stopAll()
+        files.forEach { it.delete() }
+    }
+
+    @Test(timeout = 120_000)
+    fun anHevcFilmArrivesAsH264WithEveryColourInItsOwnSecond() = assertTheFilm(converted("odd-hevc.mp4"), 320 to 180)
+
+    @Test(timeout = 120_000)
+    fun anOldAviArrivesToo() = assertTheFilm(converted("odd-mpeg4.avi"), 320 to 180)
+
+    @Test(timeout = 120_000)
+    fun aFilmShotUprightArrivesUpright() = assertTheFilm(converted("odd-lying.mp4"), 180 to 320)
+
+    @Test(timeout = 120_000)
+    fun aGreyOfAnHdrFilmIsAsBrightAsItWasMeant() {
+        val greys = converted("odd-hdr10.mp4").map { it.middle }
+
+        assertTrue("$greys", greys.isNotEmpty() && greys.all { grey -> grey.all { it in 160..210 } })
+    }
+
+    @Test(timeout = 120_000)
+    fun aJumpBeginsWithThePictureOfThatPlace() {
+        val seen = converted("odd-hevc.mp4", pieces = listOf(1))
+
+        assertTrue("from ${seen.first().atMs}ms", seen.first().atMs in 3_990..4_200)
+        assertTrue("${seen.first()}", seen.first().isA("cyan"))
+    }
+
+    @Test
+    fun theDotsOfADvdAreNotSquare() {
+        val dvd = MediaFormat.createVideoFormat("video/mpeg2", 720, 576).apply {
+            setInteger(MediaFormat.KEY_PIXEL_ASPECT_RATIO_WIDTH, 64)
+            setInteger(MediaFormat.KEY_PIXEL_ASPECT_RATIO_HEIGHT, 45)
+        }
+
+        assertEquals("video/mpeg2 1024x576", "${MediaCodecPictureEngine.probeOf(dvd, 0)}")
+    }
+
+    private class Seen(val atMs: Long, val size: Pair<Int, Int>, val middle: List<Int>, val top: List<Int>) {
+        fun isA(colour: String): Boolean = middle.zip(checkNotNull(COLOURS[colour])).all { (is8, wanted) ->
+            if (wanted == 0) is8 < 90 else is8 > 160
+        }
+
+        override fun toString() = "${atMs}ms middle=$middle top=$top"
+    }
+
+    private fun assertTheFilm(seen: List<Seen>, size: Pair<Int, Int>) {
+        assertEquals(size, seen.first().size)
+        assertTrue("begins at ${seen.first().atMs}ms", seen.first().atMs <= 100)
+        assertTrue("ends at ${seen.last().atMs}ms", seen.last().atMs in 5_900..6_200)
+        val steps = seen.zipWithNext { a, b -> b.atMs - a.atMs }
+        assertTrue("$steps", steps.all { it in 20..1_000 } && steps.count { it > 100 } == 0)
+        COLOURS.keys.forEachIndexed { second, colour ->
+            val then = seen.filter { it.atMs in second * 1_000L + 120..second * 1_000L + 880 }
+            assertTrue("$colour in second $second: $then", then.size > 10 && then.all { it.isA(colour) })
+        }
+        assertTrue("the band is on top: ${seen.first()}", seen.all { frame -> frame.top.all { it > 190 } })
+    }
+
+    private fun converted(asset: String, pieces: List<Int> = listOf(0, 1)): List<Seen> {
+        val source = File(context.cacheDir, asset).also { files += it }
+        instrumentation.context.assets.open(asset).use { from -> source.outputStream().use(from::copyTo) }
+        val url = checkNotNull(server.urlFor(CastItem("film", source.path)))
+        val base = url.substringBeforeLast('/')
+        val manifest = String(get(url))
+        assertTrue(manifest, "avc1." in manifest)
+        val sent = File(context.cacheDir, "sent-$asset.mp4").also { files += it }
+        sent.writeBytes(get("$base/video/init.mp4"))
+        pieces.forEach { sent.appendBytes(get("$base/video/$it.m4s")) }
+        return framesOf(sent)
+    }
+
+    private fun get(url: String): ByteArray = (URL(url).openConnection() as HttpURLConnection).run {
+        assertEquals(url, 200, responseCode)
+        inputStream.use { it.readBytes() }
+    }
+
+    private fun framesOf(film: File): List<Seen> {
+        val extractor = MediaExtractor().apply { setDataSource(film.path) }
+        extractor.selectTrack(0)
+        val format = extractor.getTrackFormat(0)
+        assertEquals(MediaFormat.MIMETYPE_VIDEO_AVC, format.getString(MediaFormat.KEY_MIME))
+        val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        codec.configure(format, null, null, 0)
+        codec.start()
+        val seen = mutableListOf<Seen>()
+        val info = MediaCodec.BufferInfo()
+        var fed = false
+        while (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM == 0) {
+            if (!fed) fed = feed(codec, extractor)
+            val at = codec.dequeueOutputBuffer(info, WAIT_US)
+            if (at < 0) continue
+            if (info.size > 0) seen += checkNotNull(codec.getOutputImage(at)).use { it.seenAt(info.presentationTimeUs) }
+            codec.releaseOutputBuffer(at, false)
+        }
+        codec.release()
+        extractor.release()
+        return seen
+    }
+
+    private fun feed(codec: MediaCodec, extractor: MediaExtractor): Boolean {
+        val at = codec.dequeueInputBuffer(WAIT_US)
+        if (at < 0) return false
+        val bytes = extractor.readSampleData(checkNotNull(codec.getInputBuffer(at)), 0)
+        if (bytes < 0) {
+            codec.queueInputBuffer(at, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            return true
+        }
+        codec.queueInputBuffer(at, 0, bytes, extractor.sampleTime, 0)
+        extractor.advance()
+        return false
+    }
+
+    private fun Image.seenAt(us: Long): Seen {
+        val across = cropRect.width()
+        val down = cropRect.height()
+        return Seen(us / 1_000, across to down, colourAt(across / 2, down / 2), colourAt(across / 2, 8))
+    }
+
+    /** Red, green and blue, from the way every HD film is written down (BT.709, 16 to 235). */
+    private fun Image.colourAt(x: Int, y: Int): List<Int> {
+        fun of(plane: Int, column: Int, row: Int) = planes[plane].run {
+            (buffer.get(row * rowStride + column * pixelStride).toInt() and 0xFF).toDouble()
+        }
+        val light = (of(0, x, y) - 16) * 1.164
+        val u = of(1, x / 2, y / 2) - 128
+        val v = of(2, x / 2, y / 2) - 128
+        return listOf(light + 1.793 * v, light - 0.213 * u - 0.533 * v, light + 2.112 * u)
+            .map { it.roundToInt().coerceIn(0, 255) }
+    }
+
+    private companion object {
+        const val WAIT_US = 10_000L
+        val COLOURS = mapOf(
+            "red" to listOf(1, 0, 0),
+            "green" to listOf(0, 1, 0),
+            "blue" to listOf(0, 0, 1),
+            "yellow" to listOf(1, 1, 0),
+            "cyan" to listOf(0, 1, 1),
+            "magenta" to listOf(1, 0, 1),
+        )
+    }
+}

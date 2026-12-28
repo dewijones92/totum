@@ -155,7 +155,7 @@ public class CastStreamServer(
         return lowerPicture(mediaId, "the TV keeps stalling", session?.relay?.measuredKbps()) { Why(Reason.TOO_SLOW) }
     }
 
-    /** Null when it is the smallest already. A refusal goes [to] the lowest at once, for that is one try and not two. */
+    /** Null when it is the smallest already. A refusal goes [to] the lowest at once: one more try, and not two. */
     private fun lowerConverted(
         mediaId: String,
         sent: ConvertedPicture,

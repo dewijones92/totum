@@ -76,6 +76,7 @@ internal class CastStreams(
         boosts = { boost() != VolumeBoost.OFF },
         memory = memory,
         atTheSource = PatientUpstream(CachedUpstream(directHttpFactory(context))::get)::get,
+        pictures = PhonePictureEngines(context),
     )
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?
