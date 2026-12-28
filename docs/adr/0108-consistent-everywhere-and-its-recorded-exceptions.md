@@ -2,7 +2,7 @@
 title: Consistent everywhere, with its exceptions recorded
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-28
 ---
 
 # 108. Consistent everywhere, with its exceptions recorded
@@ -268,6 +268,7 @@ different colour"*). The table above is closed. Recorded exceptions:
 
 Everything you can play says where it is kept, 2026-12-24 ([ADR 278](0278-everything-you-can-play-says-where-it-is-kept.md)). These places do not, on purpose:
 
+- **A comment** shows the picture of whoever wrote it, not a thing to play (added 2026-12-28).
 - **The mini player and the player's title** say where the sound is playing *from* (ADR 209). The item page below says where it is kept.
 - **The Shorts reel** shows the title only, as above: the picture fills the screen, and a swipe moves on before anyone reads facts.
 - **Toasts, notifications and the dialogs a row opens** (how to download, where to put it, where to play): they ask or report one thing, and the row they came from says where it is kept.
