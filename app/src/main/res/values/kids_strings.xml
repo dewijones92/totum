@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kids_title">🧸 Kids’ corner</string>
-    <string name="kids_tile_detail">Four small games to hear words in Mandarin, Welsh and English</string>
+    <string name="kids_tile_detail">A story with games and tunes, in Mandarin, Welsh and English</string>
     <string name="kids_intro">Small games for a young child, about three. No reading needed, no score, no adverts and no internet. A wrong tap is answered kindly.</string>
     <string name="kids_start">🚂 Start and lock the phone to the games</string>
     <string name="kids_nothing_left">🧸 Nothing is left to play. Switch on a language and a game below.</string>
