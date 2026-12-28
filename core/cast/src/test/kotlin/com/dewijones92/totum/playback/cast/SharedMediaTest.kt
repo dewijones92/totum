@@ -192,7 +192,7 @@ class SharedMediaTest {
         fetch(url)
         assertEquals("a fetch while held takes no second lock", listOf(true), host.holds)
 
-        clock.addAndGet(CastStreamServer.FILES_QUIET_MS - 1)
+        clock.addAndGet(FilesFetchedHere.QUIET_MS - 1)
         ticks.removeLast().second()
         assertEquals(listOf(true), host.holds)
 
@@ -234,14 +234,14 @@ class SharedMediaTest {
     }
 
     private fun sharedFilesGoQuiet() {
-        clock.addAndGet(CastStreamServer.FILES_QUIET_MS + 1)
+        clock.addAndGet(FilesFetchedHere.QUIET_MS + 1)
         ticks.removeLast().second()
     }
 
     @Test
     fun `a fetch after the locks were let go takes them again`() {
         val url = server.shareMedia(media("film.mp4"))!!
-        clock.addAndGet(CastStreamServer.FILES_QUIET_MS + 1)
+        clock.addAndGet(FilesFetchedHere.QUIET_MS + 1)
         ticks.removeLast().second()
         assertEquals(listOf(true, false), host.holds)
 

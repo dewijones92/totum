@@ -101,7 +101,7 @@ public class CastStreamServer(
     private val server = CastHttpServer(
         handle = { request ->
             alsoServes(request) ?: live.replyTo(request) ?: relayedHls(request) ?: originals.replyTo(request)
-                ?: sharedFile(request)
+                ?: files.replyTo(request)
                 ?: screens?.replyTo(request) ?: handle(request)
         },
         ownPageOnly = { request -> screens?.owns(request.path) == true },
@@ -118,58 +118,18 @@ public class CastStreamServer(
     private val latest = ConcurrentHashMap<String, Session>()
     private val live = LiveCasts()
     private val hlsCasts = HlsCasts(upstream, subtitlesFrom ?: upstream)
-    private val files = SharedFiles(sharesFrom, now)
-    private val holdingForFiles = AtomicBoolean(false)
+    private val files = FilesFetchedHere(
+        SharedFiles(sharesFrom, now),
+        host,
+        later,
+        now,
+        baseUrl = ::boundBase,
+        aTvPlays = { sessions.isNotEmpty() || originals.inUse || hlsCasts.inUse },
+    )
 
-    private fun sharedFile(request: HttpRequest): HttpReply? =
-        files.replyTo(request)?.also { holdWhileFilesAreFetched() }
+    public fun shareMedia(file: File): String? = files.shareMedia(file, random.token())
 
-    private fun holdWhileFilesAreFetched() {
-        if (!holdingForFiles.compareAndSet(false, true)) return
-        host.hold(true)
-        Diag.log(
-            "cast",
-            "dewidebug holding the phone awake while a shared file is fetched; released after " +
-                "${FILES_QUIET_MS / MINUTE_MS} min with no request",
-        )
-        later(FILES_WATCH_MS) { releaseWhenFilesAreQuiet() }
-    }
-
-    private fun releaseWhenFilesAreQuiet() {
-        val quietMs = now() - files.lastUsedAtMs
-        when {
-            !holdingForFiles.get() -> Unit
-            quietMs < FILES_QUIET_MS -> later(FILES_WATCH_MS) { releaseWhenFilesAreQuiet() }
-            sessions.isNotEmpty() || originals.inUse || hlsCasts.inUse -> {
-                holdingForFiles.set(false)
-                Diag.log(
-                    "cast",
-                    "dewidebug shared files quiet for ${quietMs / MINUTE_MS} min; a TV session still holds the phone",
-                )
-            }
-            else -> {
-                holdingForFiles.set(false)
-                host.hold(false)
-                Diag.log(
-                    "cast",
-                    "dewidebug shared files quiet for ${quietMs / MINUTE_MS} min (${files.held()} still shared); " +
-                        "the phone may sleep",
-                )
-            }
-        }
-    }
-
-    public fun shareMedia(file: File): String? = share(file, Sharing.MEDIA)?.also { holdWhileFilesAreFetched() }
-
-    public fun sharePicture(file: File): String? = share(file, Sharing.PICTURE)
-
-    private fun share(file: File, what: Sharing): String? {
-        val base = boundBase()
-        if (base == null) {
-            Diag.warn("cast", "dewidebug ${file.name}: no address a TV can reach (not on Wi-Fi?); not shared as $what")
-        }
-        return base?.let { files.open(file, it, random.token(), what) }
-    }
+    public fun sharePicture(file: File): String? = files.sharePicture(file, random.token())
 
     public fun timelineFor(mediaId: String): CastTimeline? = latest[mediaId]?.audio?.timeline
 
@@ -1349,9 +1309,6 @@ public class CastStreamServer(
         private const val MAX_CODEC_STEPS = 2
         private const val MAX_VERSIONS = 3
         private const val HEARTBEAT_MS = 10_000L
-        private const val MINUTE_MS = 60_000L
-        internal const val FILES_QUIET_MS = 10 * MINUTE_MS
-        private const val FILES_WATCH_MS = MINUTE_MS
         private const val VIDEO_LOG_FIRST = 3
         private const val VIDEO_LOG_EVERY = 25
         private val MANIFEST_HINTS = listOf(".m3u8", ".mpd", "/manifest/")
