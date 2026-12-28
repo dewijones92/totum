@@ -127,4 +127,4 @@ one. The sentence "accepts `https://<a host in CRASHLOG_SCREEN_RELAY_HOSTS>/cast
 
 `/screen/state` also carries `ahead`, `goal`, `rest`, `kbps`, `height`, `rungs`, `stuck` and `hidden`, and `buffering` is now what the player
 says, not `readyState`. An older open tab sends none of them and works as before. New commands: `quality` (the picture's height) and `sound`
-(fetch the sound again).
+(fetch the sound again, and the picture with it).

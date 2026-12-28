@@ -595,6 +595,7 @@
     loading = false;
     title = command.title || '';
     still.at = -1;
+    small = { bytes: 0, ms: 0 };
     cannot = '';
     if (!player) {
       shaka.polyfill.installAll();
@@ -634,6 +635,7 @@
     retryS: 2, stillS: 5, reloadS: 20, longestReloadS: 600, sleptMs: 15000, safeS: 8,
   };
   let speeds = [];
+  let small = { bytes: 0, ms: 0 };
   let cap = 0;
   let title = '';
   let loaded = null;
@@ -655,11 +657,14 @@
     },
   });
 
-  function measure(type, response) {
+  function measure(type, response, context) {
     if (type !== shaka.net.NetworkingEngine.RequestType.SEGMENT || response.fromCache) return;
-    const bytes = response.data ? response.data.byteLength : 0;
-    if (!/\/video/.test(response.uri) || bytes < LINK.judgedBytes || !response.timeMs) return;
-    speeds = speeds.concat({ bytes, ms: response.timeMs }).slice(-LINK.judgedPieces);
+    const film = context && context.segment && context.stream && context.stream.type === 'video';
+    if (!film || !response.data || !response.timeMs) return;
+    small = { bytes: small.bytes + response.data.byteLength, ms: small.ms + response.timeMs };
+    if (small.bytes < LINK.judgedBytes) return;
+    speeds = speeds.concat(small).slice(-LINK.judgedPieces);
+    small = { bytes: 0, ms: 0 };
   }
   function measuredKbps() {
     const ms = speeds.reduce((sum, piece) => sum + piece.ms, 0);
@@ -697,7 +702,7 @@
 
   function freshSound() {
     const now = loaded && (playingPicture() || player.getVariantTracks().find((track) => track.active));
-    if (now) player.selectVariantTrack(now, true, LINK.safeS);
+    if (now) player.selectVariantTrack(now, true, loweredTo() ? LINK.leastAheadS : LINK.safeS);
   }
 
   function loweredTo() {

@@ -47,6 +47,15 @@ the page and the phone now use it too.
 - **It tells the truth**: it asks Shaka whether it waits, and once a second also says how much it has in hand, the speed it
   measured, the height it shows, the heights it could show, whether it stands still and whether its tab is hidden. The phone
   logs a line every 30 s and every wait with its length.
+- **It measures small pieces too.** A piece under 64 KB says little by itself: most of its time is the asking. At 144p every
+  piece is that small (80 kbit/s for 5 s is 50 KB), so leaving them out, as the first version did, froze the number at its
+  old low value and the picture never went back up, not even in the next film. The page adds small pieces of film together
+  until they pass 64 KB, and that sum is one entry. The file's header and index are never counted.
+  **How long an old slow speed lasts**: the number is all the bytes of the last 8 entries over all their time, so slow ones
+  weigh the most. At 144p two pieces of 5 s make one entry, so once the link is good again the slow entries are all gone after **80 s** of film (40 s for a taller picture), and
+  after about two minutes for a film that takes half as much. With a full buffer that is 80 s on the clock; after a jump or at
+  the start of a film the page fetches a minute of film at once, and the number follows within seconds. The judge wants a calm
+  minute before it goes up anyway, so this costs about 20 s more at the lowest picture, and never a freeze.
 - **It is given up to five lower pictures** of the same codec and container in its manifest. Only a page that says
   `switches=1` in its hello gets them. A TV still gets one (ADR 122): the LG never changes rung.
   This costs time at the start: up to five file headers read side by side, for at most 4 s. The log says how long it took.
@@ -63,7 +72,10 @@ the page and the phone now use it too.
   every 5 s; after 20 s it opens the film again at the same place, then after 40 s, 80 s and so on up to 10 minutes. It does
   not open it again in a hidden tab.
 - **A new boost or speech gate is still heard at once.** With a minute of sound in hand it would have come a minute late, so
-  the phone sends `{"do":"sound"}` and the page fetches the sound again from 8 s ahead.
+  the phone sends `{"do":"sound"}` and the page fetches the sound again from 8 s ahead, **and the picture with it**. The player
+  has no public call that lets go of the sound alone (`selectVariantTrack` clears both, read in 4.11.0). On a good link that
+  costs a few seconds of fetching. While the picture is lowered for the link the page keeps the next 20 s and not 8, so a new
+  boost is heard 12 s later there and nothing freezes.
 - `play` before anything is loaded no longer starts an empty player, which was reported as "play needs a click".
 
 ### A cast to a TV
@@ -108,9 +120,12 @@ address on the home Wi-Fi works as before.
 - The rule, both judges and the host's side by JVM tests with a clock of their own (`docs/tests/_index.md`).
 - The real `screen.html` in a headless Chromium with a film made by the test, over a link that is too slow, that stops for
   16 s and that fails for 15 s (`tools/cast-bench/screen/slow-link-check.py`). The same film over the same link also plays the
-  way the page was before, and must freeze there. Freezes are counted from the video's clock, not from the page's word.
+  way the page was before, and must freeze there. Freezes are counted from the video's clock, not from the page's word. Its
+  144p pieces are all under 64 KB (the check makes sure), and it sees the speed the page tells rise from them alone once the
+  link is better. It also reads which pieces a new sound makes the page fetch again.
 - **Not proven**: the stand-in phone in that check sends the quality command by script; the real judge is tested apart from
-  the browser. Firefox itself, the real relay, the real home link, and what caused the six minutes.
+  the browser. The 80 s themselves, because the check jumps back in the film so that the page fetches at once. Firefox itself,
+  the real relay, the real home link, and what caused the six minutes.
 
 ## Alternatives not taken
 
