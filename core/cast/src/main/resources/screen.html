@@ -544,6 +544,7 @@
   }
 
   function playRefused(e, otherwise) {
+    if (e.name === 'AbortError') return;
     if (e.name === 'NotSupportedError' && player && player.getAssetUri()) cannotPlay('FORMAT', e.message);
     else lastError = otherwise + ': ' + e.message;
   }
@@ -589,30 +590,215 @@
   async function load(command) {
     clearTimeout(stopTimer);
     hidePicture();
-    currentLoad = command.load || 0;
+    currentLoad = command.load || 1;
+    loaded = null;
+    loading = false;
+    title = command.title || '';
+    still.at = -1;
     cannot = '';
     if (!player) {
       shaka.polyfill.installAll();
       player = new shaka.Player();
       await player.attach(video);
       player.addEventListener('error', (e) => wentWrong(e.detail || {}, false));
+      player.getNetworkingEngine().registerResponseFilter(measure);
     }
+    player.configure(settings());
     stage.classList.add('on');
     bar.classList.add('on');
     document.getElementById('wait').style.display = 'none';
     const given = new URL(command.url);
     const address = command.direct ? command.url : location.origin + given.pathname + given.search;
     try { await player.load(address, (command.pos || 0) / 1000); } catch (e) { wentWrong(e, true); throw e; }
-    video.playbackRate = command.rate || 1;
-    if (command.subs) player.selectTextLanguage(command.subs), player.setTextTrackVisibility(true);
-    else player.setTextTrackVisibility(false);
+    loaded = { address, rate: command.rate || 1 };
+    video.playbackRate = loaded.rate;
+    showSubs(command.subs);
+    takePicture();
     if (command.play) start();
-    say('▶️ ' + (command.title || 'Playing from Totum'));
+    tellTitle();
   }
 
   function start() {
+    if (loading && loaded) loaded.plays = true;
+    if (!currentLoad || loading) return;
     if (!unlocked) tap.classList.add('on');
-    video.play().catch((e) => { playRefused(e, 'play needs a click'); tap.classList.toggle('on', !cannot); });
+    video.play().catch((e) => {
+      if (e.name === 'AbortError') return;
+      playRefused(e, 'play needs a click');
+      tap.classList.toggle('on', !cannot);
+    });
+  }
+
+  const LINK = {
+    mostAheadS: 60, leastAheadS: 20, behindS: 20, mostBytes: 50e6, judgedBytes: 65536, judgedPieces: 8,
+    retryS: 2, stillS: 5, reloadS: 20, longestReloadS: 600, sleptMs: 15000, safeS: 8,
+  };
+  let speeds = [];
+  let cap = 0;
+  let title = '';
+  let loaded = null;
+  let loading = false;
+  let goalS = LINK.mostAheadS;
+
+  const settings = () => ({
+    streaming: {
+      bufferingGoal: goalS,
+      bufferBehind: LINK.behindS,
+      retryParameters: { maxAttempts: 4, timeout: 0, connectionTimeout: 30000, stallTimeout: 20000 },
+      failureCallback: (error) => {
+        if (error.category === shaka.util.Error.Category.NETWORK) player.retryStreaming(LINK.retryS);
+      },
+    },
+    abr: {
+      enabled: false, useNetworkInformation: false, defaultBandwidthEstimate: 1e9,
+      restrictions: { maxHeight: cap || Infinity },
+    },
+  });
+
+  function measure(type, response) {
+    if (type !== shaka.net.NetworkingEngine.RequestType.SEGMENT || response.fromCache) return;
+    const bytes = response.data ? response.data.byteLength : 0;
+    if (!/\/video/.test(response.uri) || bytes < LINK.judgedBytes || !response.timeMs) return;
+    speeds = speeds.concat({ bytes, ms: response.timeMs }).slice(-LINK.judgedPieces);
+  }
+  function measuredKbps() {
+    const ms = speeds.reduce((sum, piece) => sum + piece.ms, 0);
+    return ms ? Math.round(speeds.reduce((sum, piece) => sum + piece.bytes, 0) * 8 / ms) : 0;
+  }
+
+  const pictures = () => (player ? player.getVariantTracks() : []).filter((track) => track.height)
+    .sort((a, b) => b.height - a.height || b.bandwidth - a.bandwidth);
+  const playingPicture = () => pictures().find((track) => track.active);
+
+  function fitBuffer() {
+    const now = playingPicture();
+    const wanted = now ? Math.floor(LINK.mostBytes * 8 / now.bandwidth) : LINK.mostAheadS;
+    const goal = Math.min(LINK.mostAheadS, Math.max(LINK.leastAheadS, wanted));
+    if (goal === goalS) return;
+    goalS = goal;
+    player.configure('streaming.bufferingGoal', goalS);
+  }
+
+  function takePicture() {
+    const offered = pictures();
+    const wanted = offered.find((track) => !cap || track.height <= cap) || offered[offered.length - 1];
+    if (!wanted) return;
+    if (!wanted.active) player.selectVariantTrack(wanted, false);
+    fitBuffer();
+  }
+
+  function changePicture(command) {
+    cap = command.height || 0;
+    if (!player || !loaded) return;
+    player.configure('abr.restrictions.maxHeight', cap || Infinity);
+    takePicture();
+    tellTitle();
+  }
+
+  function freshSound() {
+    const now = loaded && (playingPicture() || player.getVariantTracks().find((track) => track.active));
+    if (now) player.selectVariantTrack(now, true, LINK.safeS);
+  }
+
+  function loweredTo() {
+    const best = pictures()[0], now = playingPicture();
+    return cap && now && best.height > cap ? now.height + 'p' : '';
+  }
+  const tellTitle = () => say(loweredTo()
+    ? '🐢 The link is slow, so the picture is ' + loweredTo() + ' to keep playing: ' + (title || 'Totum')
+    : '▶️ ' + (title || 'Playing from Totum'));
+
+  function aheadS() {
+    for (let i = 0; i < video.buffered.length; i++) {
+      if (video.buffered.start(i) <= video.currentTime + 0.5 && video.buffered.end(i) > video.currentTime) {
+        return video.buffered.end(i) - video.currentTime;
+      }
+    }
+    return 0;
+  }
+  const restIsHere = () => isFinite(video.duration) && video.currentTime + aheadS() >= video.duration - 1;
+  const wantsToMove = () => !video.paused && !video.ended && !!loaded && !loading;
+  const waiting = () => (loading && !!loaded && loaded.plays)
+    || (!video.paused && !video.ended && (video.readyState < 3 || !!(player && player.isBuffering())));
+
+  const still = { at: -1, since: 0, lookedAt: 0, kicks: 0, nextReloadS: LINK.reloadS, stuck: false };
+  let waitingSince = 0;
+  function lookForStandstill() {
+    const now = Date.now();
+    const slept = still.lookedAt && now - still.lookedAt > LINK.sleptMs;
+    still.lookedAt = now;
+    const held = aheadS();
+    const stands = wantsToMove() && !waiting() && held > 1 && Math.abs(video.currentTime - still.at) < 0.05;
+    if (!stands || slept) {
+      if (still.stuck && !stands) { still.stuck = false; tellTitle(); }
+      if (wantsToMove() && !waiting() && !stands) still.nextReloadS = LINK.reloadS;
+      still.at = video.currentTime;
+      still.since = now;
+      still.kicks = 0;
+      return;
+    }
+    const forS = (now - still.since) / 1000;
+    if (forS < LINK.stillS) return;
+    still.stuck = true;
+    say('😴 The picture stood still with ' + Math.round(held) + ' s ready (this computer may have slept); starting it again…');
+    if (forS >= still.nextReloadS && !document.hidden) {
+      still.nextReloadS = Math.min(LINK.longestReloadS, still.nextReloadS * 2);
+      loadAgain();
+    } else if (forS >= LINK.stillS * (still.kicks + 1)) {
+      still.kicks++;
+      video.pause();
+      start();
+    }
+  }
+
+  function sayWaiting() {
+    if (!wantsToMove() || !waiting()) {
+      if (waitingSince && status.textContent.startsWith('⏳ Waiting')) tellTitle();
+      waitingSince = 0;
+      return;
+    }
+    waitingSince = waitingSince || Date.now();
+    if (Date.now() - waitingSince < 1500) return;
+    const kbps = measuredKbps();
+    say('⏳ Waiting for more of it to arrive'
+      + (kbps ? ': the link gives ' + (kbps / 1000).toFixed(1) + ' Mbit/s now' : '')
+      + (loweredTo() ? ' (picture lowered to ' + loweredTo() + ')' : ''));
+  }
+
+  async function loadAgain() {
+    const again = loaded;
+    const mine = () => loaded === again && !replaced;
+    again.at = video.currentTime;
+    again.plays = true;
+    loading = true;
+    let waitS = LINK.retryS;
+    while (mine()) {
+      try {
+        await player.load(again.address, again.at);
+        if (!mine()) break;
+        loading = false;
+        video.playbackRate = again.rate;
+        showSubs(again.subs);
+        takePicture();
+        if (again.plays) start();
+        return;
+      } catch (e) {
+        if (!mine()) break;
+        const fetching = e.category === shaka.util.Error.Category.NETWORK;
+        wentWrong(e, !fetching);
+        if (!fetching) break;
+        await new Promise((done) => setTimeout(done, waitS * 1000));
+        waitS = Math.min(60, waitS * 2);
+      }
+    }
+    if (loaded === again || !loaded) loading = false;
+  }
+  const position = () => (loading && loaded ? loaded.at : video.currentTime);
+
+  function showSubs(language) {
+    if (loaded) loaded.subs = language;
+    if (language) player.selectTextLanguage(language), player.setTextTrackVisibility(true);
+    else player.setTextTrackVisibility(false);
   }
 
   async function apply(command) {
@@ -620,17 +806,24 @@
       case 'load': return load(command);
       case 'show': return showPicture(command);
       case 'play': return start();
-      case 'pause': return video.pause();
-      case 'seek': video.currentTime = (command.pos || 0) / 1000; return;
-      case 'rate': video.playbackRate = command.rate || 1; return;
-      case 'subs':
-        if (!player) return;
-        if (command.lang) { player.selectTextLanguage(command.lang); player.setTextTrackVisibility(true); }
-        else player.setTextTrackVisibility(false);
+      case 'pause':
+        if (loading && loaded) loaded.plays = false;
+        return video.pause();
+      case 'seek':
+        if (loading && loaded) loaded.at = (command.pos || 0) / 1000;
+        else video.currentTime = (command.pos || 0) / 1000;
         return;
+      case 'rate':
+        video.playbackRate = command.rate || 1;
+        if (loaded) loaded.rate = command.rate || 1;
+        return;
+      case 'subs': if (player) showSubs(command.lang); return;
+      case 'quality': return changePicture(command);
+      case 'sound': return freshSound();
       case 'volume': video.volume = Math.min(1, Math.max(0, command.level)); return;
       case 'stop':
         cannot = '';
+        loaded = null;
         video.pause();
         if (player) await player.unload();
         clearTimeout(stopTimer);
@@ -670,7 +863,7 @@
   }
 
   async function hello() {
-    const reply = await api('hello', { name, id, codecs: await codecs(), height: screen.height * (window.devicePixelRatio || 1) });
+    const reply = await api('hello', { name, id, codecs: await codecs(), height: screen.height * (window.devicePixelRatio || 1), switches: 1 });
     const body = await reply.json();
     if (!reply.ok) throw new Error(body.error || reply.status);
     id = body.id;
@@ -712,18 +905,29 @@
 
   setInterval(() => {
     if (!id || replaced) return;
-    const buffering = !video.paused && video.readyState < 3;
+    lookForStandstill();
+    sayWaiting();
     const told = cannot;
-    api('state', {
+    const flow = !loaded ? {} : {
+      ahead: Math.round(aheadS() * 1000),
+      goal: goalS * 1000,
+      rest: restIsHere() ? 1 : 0,
+      kbps: measuredKbps(),
+      height: (playingPicture() || {}).height || '',
+      rungs: pictures().map((track) => track.height + ':' + Math.round((track.videoBandwidth || track.bandwidth) / 1000)).join(','),
+      stuck: still.stuck ? 1 : 0,
+      hidden: document.hidden ? 1 : 0,
+    };
+    api('state', Object.assign(flow, {
       id,
-      pos: Math.round(video.currentTime * 1000),
+      pos: Math.round(position() * 1000),
       load: currentLoad,
-      playing: !video.paused && !video.ended ? 1 : 0,
-      buffering: buffering ? 1 : 0,
+      playing: waiting() || (!video.paused && !video.ended) ? 1 : 0,
+      buffering: waiting() ? 1 : 0,
       ended: video.ended ? 1 : 0,
       error: told || lastError,
       vol: Math.round(video.volume * 100),
-    }).then((reply) => {
+    })).then((reply) => {
       if (reply.status === 409) { replacedByAnotherTab(); return null; }
       if (reply.ok && cannot === told) cannot = '';
       return reply.ok ? reply.json() : null;

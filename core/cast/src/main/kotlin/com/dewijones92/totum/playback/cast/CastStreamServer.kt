@@ -179,9 +179,19 @@ public class CastStreamServer(
     private val steppingDown = ConcurrentHashMap.newKeySet<String>()
 
     public fun stepDown(mediaId: String): CastStep? {
-        val rungs = latest[mediaId]?.rungs
+        val session = latest[mediaId]
+        val rungs = session?.rungs
+        if (rungs?.switches == true) {
+            Diag.log(
+                "cast",
+                "$mediaId: stalled, but this screen has every picture in hand and changes it without a new start; " +
+                    "its own judge decides (see [screen])",
+            )
+            return null
+        }
+        val measured = session?.relay?.measuredKbps()
         val from = rungs?.rungs?.firstOrNull()?.first
-        val lower = rungs?.nextCeiling()
+        val lower = rungs?.nextCeiling(measured)
         if (from == null || lower == null) {
             Diag.log(
                 "cast",
@@ -197,7 +207,8 @@ public class CastStreamServer(
         Diag.warn(
             "cast",
             "$mediaId: stepping down from ${from.label}${from.fps?.let { " @${it}fps" }.orEmpty()} " +
-                "to ${lower.text} because the TV keeps stalling [ceiling now ${lower.text}]",
+                "to ${lower.text} because the TV keeps stalling [ceiling now ${lower.text}, " +
+                "measured ${measured?.let { "${it}kbps" } ?: "nothing yet"}]",
         )
         return CastStep(from.quality, lower.height, toFps = lower.fps)
     }
