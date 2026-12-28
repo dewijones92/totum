@@ -19,7 +19,10 @@ public class FakeMemory : TvMemory {
 public class FakeTvPlayer : TvPlayer {
     override var onChange: () -> Unit = {}
 
-    @Volatile public var state: TvPlayerNow = TvPlayerNow()
+    /** Behind the same lock as [load], so nobody sees half a load: a test acts as soon as it sees any of it. */
+    @get:Synchronized
+    @set:Synchronized
+    public var state: TvPlayerNow = TvPlayerNow()
 
     @Volatile public var refuses: TvFailure? = null
 
@@ -34,6 +37,7 @@ public class FakeTvPlayer : TvPlayer {
         onChange()
     }
 
+    @Synchronized
     override fun load(load: TvLoad) {
         lastLoad = load
         told += "load ${load.load}"
