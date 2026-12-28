@@ -12,6 +12,7 @@ FILES = [
     "tv/src/main/A.kt", "tv/build.gradle.kts", "core/android/build.gradle.kts",
     "core/cast/src/main/A.kt", "core/cast/build.gradle.kts", "core/domain/src/main/A.kt", "core/domain/build.gradle.kts",
     "lib/common/src/main/A.kt", "lib/common/build.gradle.kts",
+    "lib/extractors/src/main/A.kt", "lib/extractors/build.gradle.kts",
     "lib/media3-ffmpeg/build.gradle.kts", "tools/ffmpeg/build.sh",
     "gradle/libs.versions.toml", "gradle.properties", "build.gradle.kts", "settings.gradle.kts",
 ]

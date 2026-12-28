@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import com.dewijones92.totum.extractors.totumExtractors
 import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.dewijones92.totum.playback.cast.tv.TvLoad
@@ -29,7 +30,7 @@ internal fun phoneOnlyPlayer(
     decoders: RenderersFactory,
     phone: () -> String?,
 ): ExoPlayer = ExoPlayer.Builder(context, decoders)
-    .setMediaSourceFactory(DefaultMediaSourceFactory(phoneOnly(phone)))
+    .setMediaSourceFactory(filesFrom(phoneOnly(phone)))
     .setLoadControl(
         DefaultLoadControl.Builder()
             .setTargetBufferBytes(bufferBytes(context))
@@ -49,7 +50,7 @@ internal fun phoneOnlyPlayer(
 
 @OptIn(UnstableApi::class)
 internal class AnyWebAddress {
-    private val sources by lazy { DefaultMediaSourceFactory(OkHttpDataSource.Factory(client().build())) }
+    private val sources by lazy { filesFrom(OkHttpDataSource.Factory(client().build())) }
 
     fun sourceOf(load: TvLoad): MediaSource {
         val list = load.mime?.let { mime ->
@@ -73,6 +74,9 @@ private fun phoneOnly(phone: () -> String?): DataSource.Factory {
         asked
     }
 }
+
+@OptIn(UnstableApi::class)
+private fun filesFrom(source: DataSource.Factory) = DefaultMediaSourceFactory(source, totumExtractors())
 
 private fun client() = OkHttpClient.Builder()
     .connectTimeout(CONNECT_S, TimeUnit.SECONDS)

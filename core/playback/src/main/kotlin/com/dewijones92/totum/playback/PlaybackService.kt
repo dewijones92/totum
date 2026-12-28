@@ -35,6 +35,7 @@ import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.extractors.totumExtractors
 import com.dewijones92.totum.playback.cast.CastHost
 import com.dewijones92.totum.playback.cast.CastReceiverWatch
 import com.dewijones92.totum.playback.cast.CastStandIn

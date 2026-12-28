@@ -1,6 +1,6 @@
-package com.dewijones92.totum.playback
+package com.dewijones92.totum.extractors
 
-import com.dewijones92.totum.playback.MkvBytes.Order
+import com.dewijones92.totum.extractors.MkvBytes.Order
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

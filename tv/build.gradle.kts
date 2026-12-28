@@ -6,7 +6,10 @@ plugins {
 android {
     namespace = "com.dewijones92.totum.tv"
     sourceSets {
-        getByName("androidTest").assets.directories += "$rootDir/core/playback/src/androidTest/assets"
+        getByName("androidTest").assets.directories += listOf(
+            "$rootDir/core/playback/src/androidTest/assets",
+            layout.buildDirectory.dir("films").get().asFile.path,
+        )
     }
     defaultConfig {
         applicationId = "com.dewijones92.totum.tv"
@@ -59,6 +62,7 @@ dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(project(":core:android"))
     implementation(project(":core:cast"))
+    implementation(project(":lib:extractors"))
     implementation(project(":lib:media3-ffmpeg"))
 
     val composeBom = platform(libs.androidx.compose.bom)

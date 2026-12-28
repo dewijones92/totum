@@ -15,7 +15,7 @@ the clock it needs (60fps at 2x is 120 decoded a second), and the screen is aske
 frames evenly. Decision and measurements: [ADR 139](../adr/0139-the-decoder-and-the-screen-are-told-the-frame-rate.md).
 
 **Seams:**
-- `core/playback/…/FrameRateStamp.kt`: `StampsFrameRate` wraps every extractor (`totumExtractors()`);
+- `lib/extractors/…/FrameRateStamp.kt`: `StampsFrameRate` wraps every extractor (`totumExtractors()`);
   `FrameRateStampingTrack` holds a rateless video track's format and first 12 frames, `frameRateFrom` judges the rate.
 - `lib/innertube/…/LiveDash.kt`: the live manifest's `frameRate`.
 - `app/…/ui/common/VideoSurface.kt`: the one video surface; `evenRefreshFor` picks the display mode.
