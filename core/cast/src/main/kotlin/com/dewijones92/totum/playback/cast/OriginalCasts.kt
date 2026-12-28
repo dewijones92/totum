@@ -45,6 +45,7 @@ internal sealed interface Look {
     ) : Look
 }
 
+@Suppress("TooManyFunctions")
 internal class OriginalCasts(
     private val upstream: (String, String?) -> UpstreamReply,
     private val lookMs: Long,
