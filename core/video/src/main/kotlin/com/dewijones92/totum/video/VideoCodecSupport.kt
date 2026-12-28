@@ -69,15 +69,33 @@ fun VideoCodecSupport.codecsToAvoid(height: Int?): List<String> {
 
 private fun VideoCodecSupport.usable(family: VideoCodecFamily, width: Int?, height: Int?): Boolean {
     val probe = family.prefixes.first()
-    return canDecode(probe, width, height) && !(family == VideoCodecFamily.AV1 && !isHardware(probe, width, height))
+    if (!canDecode(probe, width, height)) return false
+    if (family == VideoCodecFamily.AV1) return isHardware(probe, width, height)
+    val hwReach = hardwareReach(probe) ?: return true
+    return height == null || height <= hwReach
 }
 
 private val HEIGHT_LADDER = listOf(4320, 2160, 1440, 1080, 720, 480, 360, 240, 144)
 
+/** YouTube publishes nothing in HEVC, and nothing in AVC above 1080p, so neither makes a taller download playable. */
+private fun familiesPublishedAt(height: Int): List<VideoCodecFamily> =
+    listOf(VideoCodecFamily.AVC, VideoCodecFamily.VP9, VideoCodecFamily.AV1)
+        .filterNot { it == VideoCodecFamily.AVC && height > TALLEST_AVC }
+
+fun VideoCodecSupport.hardwareReach(codec: String): Int? = HEIGHT_LADDER.firstOrNull { height ->
+    val width = height * WIDE / TALL
+    canDecode(codec, width, height) && isHardware(codec, width, height)
+}
+
+fun VideoCodecSupport.usableForDownload(codec: String?, width: Int?, height: Int?): Boolean {
+    val family = VideoCodecFamily.of(codec) ?: return canDecode(codec, width, height)
+    return canDecode(codec, width, height) && usable(family, width, height)
+}
+
 fun VideoCodecSupport.reach(family: VideoCodecFamily): Int? = reach(family.prefixes.first())
 
 fun VideoCodecSupport.reach(codec: String): Int? =
-    HEIGHT_LADDER.firstOrNull { height -> canDecode(codec, height * WIDE / TALL, height) }
+    hardwareReach(codec) ?: HEIGHT_LADDER.firstOrNull { height -> canDecode(codec, height * WIDE / TALL, height) }
 
 data class PictureLimit(val words: String, val width: Int, val height: Int, val reach: Int?)
 
@@ -89,11 +107,16 @@ fun VideoCodecSupport.limitOn(codec: String?, width: Int?, height: Int?): Pictur
 
 fun VideoCodecSupport.bestHeight(): Int? {
     val top = HEIGHT_LADDER.firstOrNull { height ->
-        VideoCodecFamily.entries.any { family -> usable(family, height * WIDE / TALL, height) }
+        familiesPublishedAt(height).any { family -> usable(family, height * WIDE / TALL, height) }
     }
     return top?.takeUnless { it == HEIGHT_LADDER.first() }
 }
 
+/** Whether some decoder takes a YouTube picture this tall, in software too: [bestHeight] is what is decoded well. */
+fun VideoCodecSupport.decodesAtAll(height: Int): Boolean =
+    familiesPublishedAt(height).any { canDecode(it.prefixes.first(), height * WIDE / TALL, height) }
+
+private const val TALLEST_AVC = 1080
 private const val WIDE = 16
 private const val TALL = 9
 private const val FIRST = 0

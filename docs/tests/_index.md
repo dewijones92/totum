@@ -2559,6 +2559,7 @@ All with made-up tones, never a voice.
 | What | Kind | Test |
 |---|---|---|
 | A torrent filter that hides every result keeps its chips and says so, and undoing it brings them back; with a picture | Instrumented | `:app` `TorrentControlsTest` (1 new) |
+| At large letters the torrent filters fold to one line that names the one that is on, which stays on while folded; with a picture | Instrumented | `:app` `TorrentControlsTest` (1 new) |
 | Back up, Restore and Export go on when their page is left and say how they ended; a restore that fails says why; an import file that cannot be read says so; a file written over a longer one is whole | Instrumented | `:app` `APickedFileIsSeenThroughTest` (5) |
 | A silenced group is still silenced where a restore makes it anew; an older file still silences the groups of the phone that wrote it | JVM unit | `:app` `BackupServiceTest` (2 new) |
 | A restored history goes under what this phone played, in its old order, and never pushes any of it out | JVM unit | `:app` `BackupServiceTest` (2 new) |
@@ -2721,3 +2722,30 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | VPN search warning gate (no dialog when VPN off, shows once when VPN on, no loop during open search, resets on close/dismiss) and `NearbyDeviceController.vpnActive` | JVM | `:app` `VpnSearchWarningGateTest` (5), `NearbyDeviceControllerTest` (+1) |
 | VPN warning dialog shown when opening device picker with VPN on (shot `vpn-device-search-warning`), dismissed on "Search anyway" without looping on scan ticks, absent when VPN off | instrumented | `:app` `VpnDeviceSearchWarningTest` (2) |
 | HLS master playlist `#EXT-X-MEDIA:TYPE=SUBTITLES` (`GROUP-ID="subs"`, chosen language `DEFAULT=YES,AUTOSELECT=YES`, clean omission with no subs), `CastStreamServer` serving `subtitles/N.m3u8` and cleaned/converted `subtitles/N.vtt` with CORS + 404 for unknown indices, `/cast-out` allowing `subtitles/N.m3u8`, optional DIDL-Lite `text/vtt` resource | JVM | `:core:cast` `HlsPlaylistTest` (+2), `CastStreamServerHlsPictureTest` (+2), `UpnpTest` (+1), `DlnaControlTest` (+1); `:cli` `PublicCastsTest` (+1 path) |
+
+## Three phone reports in one: what a device decodes, one line for the extras, the device named (28 Dec 2026)
+
+| What | Level | Test |
+|---|---|---|
+| A download kept here is capped at what this device decodes, a hand-picked height and the signed-in route included; one for the Pi is not | JVM unit | `:core:video` `ABestDownloadIsTheBestThisDeviceDecodesTest` (5 new) |
+| A copy at home that is too tall is not copied, and a film of one size is | JVM unit | `:core:data` `HomeCopyRespectsDeviceReachTest` (4) |
+| A copy at home that is too tall is streamed smaller, unless only its sound is wanted, and plays when the stream is refused; one that was tried does not come back | JVM unit | `:core:domain` `PlayRouteTest` (2 new) |
+| The real queue and recovery: a video gone from its site plays from the taller copy at home; the whole order of the rungs for a copy this device can show and one it probably cannot; SABR near the start goes first; it is always tried with its picture, an older upright copy too; what cannot be shown, with an error or without one, plays as sound with a message, on a tap and by auto-play, and the queue goes on; Watch tries the picture again; given up on after one replay, also when the server does not answer, for the stream's own sound, and nothing goes round; the next play asks for the stream first; offline says offline | JVM unit | `:app` `ATallerCopyAtHomeIsTheLastWayLeftTest` (17) |
+| A picture that no decoder here takes is reported, once for each start; one beyond what a decoder promises is not, nor while casting | JVM unit + instrumented | `:core:playback` `PictureDecoderWatchTest` (4), `WhichPictureTracksAreTriedTest` (1) |
+| Whether a height is decoded at all, software included, apart from what is decoded well | JVM unit | `:core:video` `ABestDownloadIsTheBestThisDeviceDecodesTest` |
+| The words when only the sound of the copy at home plays | instrumented | `AnUnplayableVideoSaysWhyWordsTest` (1 new) |
+| The height of a file is its shorter side, so an upright video is named as people name it | JVM unit | `:core:cast` `VideoHeightProbeTest` (1 new) |
+| A smaller copy and Listen are both offered, in the right order, each tapped once | JVM unit | `:app` `RefusalButtonsTest` (5), `WayOutTest` |
+| Three whole queue rows show at rest on a 411 × 914 dp phone, what left the title row is in More, and an update coming in is said in one place (pictures) | instrumented | `ThreeQueueRowsShowAtRestTest` (3) |
+| A fold stays as it was left and a screen reader can work it; More shows names, choices and why not, and a lone action keeps its icon | instrumented | `FoldsAndMoreTest` (6) |
+| The download summary, the modes, the update banner and the cast volume are one line until opened; a filter that is on stays in sight | instrumented, JVM unit | `OfflineSummaryTest`, `ActiveModesRowTest`, `OutOfDateBannerTest`, `CastVolumeRowTest`, `UpdateBannerSaysTest`, `UpdateFetcherTest` |
+| The cap on a copy at home holds only where this device plays it: not on Google Cast, a nearby device, or one with no name | JVM unit | `:app` `WhereThisPhonesQueuePlaysTest` (5) |
+| A row names the nearby device that plays it, playing, starting or played earlier | JVM unit | `:app` `DeviceMarksTest` (3 new) |
+| The nearby device in use has a chip that says whose queue it plays, and the ones to pick from are counted | instrumented | `TargetChipsTest` (2 new) |
+| Which queue heading is held at the top, what is shown when a group goes, and which overlaps are a fault | JVM unit | `:app` `PinnedHeadingTest` (9) |
+| Deep in a group of 300 the heading stays, is pushed away by the next, and folds, moves and removes the group without losing the place; a row's menu opens the same menu; a row under it still drags; the jump ends below it; no tap goes through it; the largest letters; a device's queue (pictures) | instrumented | `QueueHeadingStaysTest` (10) |
+| Actions of a whole list slide back, stay away when too tall or where headers are fixed; the place kept when a group closes | JVM unit | `:app` `ActionsInReachTest` (4), `ListPlaceTest` (3), `HeaderScrollTest` (2 new) |
+| Every page with such actions: gone deep in the list, whole after a small scroll up, gone again; also at the largest letters on a small screen (pictures) | instrumented | `ActionsStayInReachTest` (one contract, 12 pages, 23 runs), `PagesWithListActions` |
+| What stands above the actions stays away, no tap goes through them, fixed headers, very tall actions, and the filter opens in reach | instrumented | `ListActionsTest` (5) |
+| In Downloads the card of an open group stays, short; closing it keeps the place; the sections come back above it (picture) | instrumented | `OpenGroupKeepsItsCardTest` (4) |
+| A row of Up next in the player opens the menu of its group, and a row in no group offers none (picture) | instrumented | `GroupMenuInUpNextTest` (2) |

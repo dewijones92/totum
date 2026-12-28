@@ -52,10 +52,12 @@ import com.dewijones92.totum.shuffle.ShuffleTarget
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.channel.ChannelScreen
 import com.dewijones92.totum.ui.common.EmptyState
+import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListMessage
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.LoadMoreUnlessFiltered
+import com.dewijones92.totum.ui.common.MediaFilterChips
 import com.dewijones92.totum.ui.common.MediaItemActions
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaListSkeleton
@@ -65,19 +67,21 @@ import com.dewijones92.totum.ui.common.ScreenHeader
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.ShowWhenAskedButton
 import com.dewijones92.totum.ui.common.ShuffleAllAction
-import com.dewijones92.totum.ui.common.SortControl
 import com.dewijones92.totum.ui.common.TotumFab
 import com.dewijones92.totum.ui.common.TrackPlace
 import com.dewijones92.totum.ui.common.filter
-import com.dewijones92.totum.ui.common.filterField
+import com.dewijones92.totum.ui.common.filterOutcome
 import com.dewijones92.totum.ui.common.filteredByItems
 import com.dewijones92.totum.ui.common.filteredByProgress
+import com.dewijones92.totum.ui.common.listActions
 import com.dewijones92.totum.ui.common.nextPageFooter
+import com.dewijones92.totum.ui.common.rememberActionsInReach
 import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberFeedGate
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
+import com.dewijones92.totum.ui.common.rememberSortItem
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.notifications.NotificationsScreen
 import com.dewijones92.totum.ui.notifications.NotificationsViewModel
@@ -353,16 +357,16 @@ private fun VideosHeader(
     itemFilters: MutableState<ItemFilters>,
     filterToggle: @Composable () -> Unit,
 ) {
-    ScreenHeader(title = feedTitle(state.selected)) {
+    val sort = rememberSortItem(
+        options = MediaSort.offered(addedKnown = false),
+        current = state.sort,
+        label = { it.labelRes },
+        onSelect = onSetSort,
+        filters = itemFilters.value,
+        onFilters = { itemFilters.value = it },
+    )
+    ScreenHeader(title = feedTitle(state.selected), more = listOf(sort)) {
         filterToggle()
-        SortControl(
-            options = MediaSort.offered(addedKnown = false),
-            current = state.sort,
-            label = { it.labelRes },
-            onSelect = onSetSort,
-            filters = itemFilters.value,
-            onFilters = { itemFilters.value = it },
-        )
         if (state.signedIn) NotificationsBell(newUploadsCount, onOpenNotifications)
     }
 }
@@ -401,6 +405,7 @@ private fun ChannelsAndVideos(
     groupAction: @Composable (SourceGroup, Boolean) -> Unit = { _, _ -> },
 ) {
     val listState = rememberLazyListState()
+    val reach = rememberActionsInReach(listState)
     // The item count belongs in the trail as much as the offset: a restored scroll index
     // cannot survive being applied to an empty list, so "scroll=40 videos=0" and
     // "scroll=0 videos=40" are different bugs that look identical without it.
@@ -432,12 +437,17 @@ private fun ChannelsAndVideos(
                 if (!feedHidden) FilterToggle(listFilter, unwatchedFiltered.size)
             }
             LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                feedHeader(state, onChannelClick, showChannels = !feedHidden, groupAction = groupAction) {
-                    FeedSelector(state, onSelectFeed, onOpenPlaylists, onOpenShorts) { groupAction(it, false) }
+                listActions(reach) {
+                    FeedHeader(state, onChannelClick, showChannels = !feedHidden, groupAction = groupAction) {
+                        FeedSelector(state, onSelectFeed, onOpenPlaylists, onOpenShorts) { groupAction(it, false) }
+                    }
+                    if (!state.hasAStandIn(feedHidden)) {
+                        MediaFilterChips(selected = filter, onSelect = onSetFilter)
+                        FilterField(listFilter, shown.size, unwatchedFiltered.size, hosted = true)
+                    }
                 }
                 if (!feedStandIn(state, feedHidden, onShowFeed)) {
-                    playStateFilter(filter, onSetFilter)
-                    filterField(listFilter, shown.size, unwatchedFiltered.size, hosted = true) {
+                    filterOutcome(listFilter, shown.size, unwatchedFiltered.size) {
                         ListMessage(stringResource(R.string.filter_hides_everything))
                     }
                     items(shown, key = { it.id.value }) { video ->
@@ -463,6 +473,10 @@ private fun ChannelsAndVideos(
         }
     }
 }
+
+/** Whether [feedStandIn] shows something in the place of the rows. */
+private fun VideosViewModel.UiState.hasAStandIn(feedHidden: Boolean): Boolean =
+    feedHidden || feedError || videos.isEmpty()
 
 private fun LazyListScope.feedStandIn(
     state: VideosViewModel.UiState,

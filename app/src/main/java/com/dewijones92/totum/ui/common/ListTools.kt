@@ -35,6 +35,12 @@ fun LazyListScope.listToolsField(tools: ListTools, shown: Int, total: Int) {
     filterField(tools.filter, shown, total, hosted = true)
 }
 
+/** [listToolsField] in two halves, for a list whose field is among its actions ([listActions]). */
+@Composable
+fun ListToolsField(tools: ListTools, shown: Int, total: Int) = FilterField(tools.filter, shown, total, hosted = true)
+
+fun LazyListScope.listToolsOutcome(tools: ListTools, shown: Int, total: Int) = filterOutcome(tools.filter, shown, total)
+
 enum class NameSort(@StringRes val labelRes: Int) {
     AS_LISTED(R.string.sort_as_listed),
     TITLE(R.string.sort_title),

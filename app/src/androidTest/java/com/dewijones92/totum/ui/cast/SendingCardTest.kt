@@ -46,6 +46,9 @@ import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.WholeDrawing
+import com.dewijones92.totum.ui.common.Fold
+import com.dewijones92.totum.ui.common.Folds
+import com.dewijones92.totum.ui.common.LocalFolds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -60,7 +63,7 @@ class SendingCardTest {
     private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
     private val words = SendingWords(resources)
     private val control = FakePlaybackController().apply { nearbyDeviceFlow.value = TV }
-    private val card = SendingCardOpen()
+    private val folds = Folds()
     private var sending by mutableStateOf<Sending?>(null)
     private val drawing = WholeDrawing()
 
@@ -92,7 +95,7 @@ class SendingCardTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(pxPerDp, letters),
                 LocalScreenControl provides control,
-                LocalSendingCardOpen provides card,
+                LocalFolds provides folds,
             ) {
                 TotumTheme(darkTheme = dark) {
                     Surface {
@@ -124,7 +127,7 @@ class SendingCardTest {
 
         compose.onNodeWithTag(SENDING_SENTENCE_TAG).performClick()
         compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
-        assertTrue(card.open.value)
+        assertTrue(Fold.SENDING in folds.open.value)
 
         sending = playing().copy(itemId = "another", startedAtMs = 5)
         compose.waitForIdle()
@@ -133,7 +136,7 @@ class SendingCardTest {
 
     @Test
     fun theMiniPlayerHasTheSentenceAndNothingToOpen() {
-        card.set(true)
+        folds.set(Fold.SENDING, true)
         show(playing(), whole = false)
 
         compose.onNodeWithText("📺 Picture and sound play, only the sound converted, on $TV").assertIsDisplayed()
@@ -143,7 +146,7 @@ class SendingCardTest {
 
     @Test
     fun theStepsAreOneLineOnceItPlaysAndOpenByThemselvesWhenOneHangs() {
-        card.set(true)
+        folds.set(Fold.SENDING, true)
         show(playing())
         compose.onNodeWithText("✅ It took 3.2 s until it played").assertExists()
         compose.onNodeWithText("✅ Connected to it: 1.2 s").assertDoesNotExist()
@@ -188,7 +191,7 @@ class SendingCardTest {
 
     @Test
     fun theOpenCardInTheDark() {
-        card.set(true)
+        folds.set(Fold.SENDING, true)
         show(converting(), dark = true, forAPicture = true)
         compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
         drawing.keep("the-card-open-dark")
@@ -196,7 +199,7 @@ class SendingCardTest {
 
     @Test
     fun theOpenCardInTheLight() {
-        card.set(true)
+        folds.set(Fold.SENDING, true)
         show(converting(), forAPicture = true)
         compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
         drawing.keep("the-card-open-light")
@@ -204,7 +207,7 @@ class SendingCardTest {
 
     @Test
     fun theOpenCardInTheLargestLettersStaysInsideItsPlace() {
-        card.set(true)
+        folds.set(Fold.SENDING, true)
         show(converting(), width = 320.dp, letters = 2f, forAPicture = true)
 
         val strip = compose.onNodeWithTag(CAST_STRIP_TAG).getUnclippedBoundsInRoot()

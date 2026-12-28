@@ -51,18 +51,24 @@ internal fun headersFixed(touchExploration: Boolean, animatorScale: Float): Bool
     touchExploration || animatorScale == 0f
 
 @Stable
-internal class HeaderScroll(val name: String) {
+internal class HeaderScroll(val name: String, startsFixed: Boolean = false) {
     var hidden by mutableFloatStateOf(0f)
         private set
 
-    var fixed: Boolean = false
+    private var staysFixed by mutableStateOf(startsFixed)
+
+    var fixed: Boolean
+        get() = staysFixed
         set(value) {
-            if (field == value) return
-            field = value
+            if (staysFixed == value) return
+            staysFixed = value
             if (value) reveal("headers are fixed")
         }
 
     private val registered = LinkedHashMap<Any, Int>()
+
+    /** What comes back over the rows (ADR 326). It takes no room from the list, so it is not part of [travelPx]. */
+    private val overTheRows = LinkedHashMap<Any, () -> Int>()
     private var edge = Edge.SHOWN
 
     val travelPx: Int get() = registered.values.sum()
@@ -73,14 +79,16 @@ internal class HeaderScroll(val name: String) {
     }
 
     fun scrolled(dy: Float): Float {
-        val travel = travelPx.toFloat()
+        val room = travelPx.toFloat()
+        // With no header of its own (a dialog) the page has only what lies over its rows, and the list moves as well.
+        val travel = if (room > 0f) room else (overTheRows.values.maxOfOrNull { it() } ?: 0).toFloat()
         if (fixed || dy == 0f || travel <= 0f) return 0f
         val before = hidden
         val after = hiddenAfter(before, dy, travel)
         if (after == before) return 0f
         hidden = after
         noteEdge(after, travel)
-        return -(after - before) * travel
+        return -(after - before) * room
     }
 
     fun reveal(why: String) {
@@ -88,6 +96,14 @@ internal class HeaderScroll(val name: String) {
         Diag.log("header", "dewidebug $name header revealed: $why (was ${(hidden * PERCENT).roundToInt()}% hidden)")
         hidden = 0f
         edge = Edge.SHOWN
+    }
+
+    fun registerOverTheRows(owner: Any, heightPx: () -> Int) {
+        overTheRows[owner] = heightPx
+    }
+
+    fun unregisterOverTheRows(owner: Any) {
+        overTheRows.remove(owner)
     }
 
     fun register(owner: Any, heightPx: Int) {
@@ -133,19 +149,28 @@ internal val LocalHeaderScroll = staticCompositionLocalOf<HeaderScroll?> { null 
 internal val LocalHeadersFixed = staticCompositionLocalOf<Boolean?> { null }
 
 @Composable
-internal fun HeaderScrollHost(name: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun HeaderScrollHost(
+    name: String,
+    takesThePage: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     val system = rememberHeadersFixed()
     val fixed = LocalHeadersFixed.current ?: system
-    val scroll = remember(name) { HeaderScroll(name) }
+    val scroll = remember(name) { HeaderScroll(name, startsFixed = fixed) }
     SideEffect { scroll.fixed = fixed }
     LaunchedEffect(name, fixed) {
         val now = if (fixed) "stay fixed (TalkBack or animations off)" else "slide away on scrolling down"
         Diag.log("header", "dewidebug $name headers $now")
     }
     CompositionLocalProvider(LocalHeaderScroll provides scroll) {
-        Box(modifier.fillMaxSize().nestedScroll(scroll.connection)) { content() }
+        val size = if (takesThePage) Modifier.fillMaxSize() else Modifier
+        Box(size.nestedScroll(scroll.connection)) { content() }
     }
 }
+
+/** Whether the headers here slide away. Where they stay, what is above a list takes its room for good. */
+@Composable
+internal fun headersSlide(): Boolean = LocalHeaderScroll.current?.fixed == false
 
 @Composable
 internal fun RevealHeaderWhen(key: Any?, why: String) {
@@ -206,10 +231,13 @@ private class ScrollsAwayNode(var scroll: HeaderScroll) : Modifier.Node(), Layou
     }
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
-        val placeable = measurable.measure(constraints)
+        // Measured whole, however little room there is: what does not fit is reached by scrolling the header away.
+        val placeable = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
         scroll.register(this@ScrollsAwayNode, placeable.height)
         val shown = ((1f - scroll.hidden) * placeable.height).roundToInt()
-        return layout(placeable.width, shown) { placeable.place(0, shown - placeable.height) }
+        return layout(placeable.width, shown.coerceAtMost(constraints.maxHeight)) {
+            placeable.place(0, shown - placeable.height)
+        }
     }
 }
 

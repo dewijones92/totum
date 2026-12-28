@@ -467,9 +467,11 @@ import com.dewijones92.totum.targets.PrefsTargetColours
 import com.dewijones92.totum.targets.RequesterIdentity
 import com.dewijones92.totum.targets.SendToTarget
 import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.targets.castTo
 import com.dewijones92.totum.targets.phoneNow
-import com.dewijones92.totum.targets.phonePlayedOn
+import com.dewijones92.totum.targets.queuePlayedOn
 import com.dewijones92.totum.targets.startOnADevice
+import com.dewijones92.totum.targets.tallestWhereItPlays
 import com.dewijones92.totum.targets.withPlayOn
 import com.dewijones92.totum.targets.withTargetColours
 import com.dewijones92.totum.tell.Teller
@@ -482,8 +484,8 @@ import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
 import com.dewijones92.totum.ui.ask.PASSED_OVER_STATS
-import com.dewijones92.totum.ui.cast.SendingCardOpen
 import com.dewijones92.totum.ui.common.ChannelChooser
+import com.dewijones92.totum.ui.common.Folds
 import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.player.GestureLock
@@ -530,6 +532,8 @@ import com.dewijones92.totum.video.VideoCaptionOffers
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.video.WatchHistorySync
+import com.dewijones92.totum.video.bestHeight
+import com.dewijones92.totum.video.decodesAtAll
 import com.dewijones92.totum.video.decodesTenBitHevc
 import com.dewijones92.totum.video.limitOn
 import com.dewijones92.totum.video.solvingChallenges
@@ -658,7 +662,7 @@ interface AppContainer {
     val pendingDownloadDeletes: PendingDownloadDeletes? get() = null
     val kidLock: KidLock
     val gestureLock: GestureLock
-    val sendingCardOpen: SendingCardOpen
+    val folds: Folds
     val kidTv: KidTv? get() = null
     val kidsCorner: KidsCorner
     val ownVoice: OwnVoice
@@ -1580,7 +1584,7 @@ class DefaultAppContainer(
 
     override val gestureLock: GestureLock = GestureLock(sharedPrefsGestureLockStore(context))
 
-    override val sendingCardOpen: SendingCardOpen = SendingCardOpen.keptOnThisPhone(context)
+    override val folds: Folds = Folds.keptOnThisPhone(context)
 
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
 
@@ -1663,6 +1667,7 @@ class DefaultAppContainer(
                     codecs = phoneCodecs,
                 ),
                 tellLarger = { tellLargerThanAsked(context, it) },
+                deviceBestHeight = { tallestHere },
             ),
             scope = applicationScope,
             onDownloaded = { item -> skipSegmentsOnDisk.refresh(item.item.id) },
@@ -1692,6 +1697,7 @@ class DefaultAppContainer(
     }
 
     private val phoneCodecs: PlatformVideoCodecSupport by lazy { PlatformVideoCodecSupport() }
+    private val tallestHere: Int? by lazy { phoneCodecs.bestHeight() }
 
     private fun pictureLimitOf(item: MediaItem): PictureLimit? =
         jellyfin?.videoOf(item.id)?.let { phoneCodecs.limitOn(it.codec, it.width, it.height) }
@@ -2272,6 +2278,8 @@ class DefaultAppContainer(
             // Asked per play, so an item downloaded after it was queued still plays from disk.
             localCopy = { id -> realCopyFor(id) },
             atHome = homeDownloads::atHome,
+            tallestHere = { playbackController.tallestWhereItPlays(tallestHere) },
+            decodesAtAll = { height -> phoneCodecs.decodesAtAll(height) },
             lookUpKaraoke = karaoke::lookUp,
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.
@@ -2652,7 +2660,7 @@ class DefaultAppContainer(
             background = applicationScope,
             onPlayBegun = { applicationScope.launch { accountResumePositions.refreshAhead() } },
             sidecarSubtitles = { item -> torrentSubtitles?.forItem(item).orEmpty() },
-            playedOn = targets::phonePlayedOn,
+            playedOn = { targets.queuePlayedOn(playbackController.castTo()) },
             playbackSpeed = { playbackSpeedStore.chosen.value },
             decodeLimits = decodeLimitsStore.load(),
             onDecodeLimitsLearned = decodeLimitsStore::save,

@@ -2,10 +2,12 @@
 title: Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device
 kind: adr
 status: accepted
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
 # 233. Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device
+
+> Amended by [ADR 312](0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md): where it is shown, not what it does.
 
 - Status: Accepted; amended 2026-12-18 (choose a number, Dewi's option A)
 - Date: 2026-12-11
