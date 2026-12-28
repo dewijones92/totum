@@ -3,9 +3,10 @@
 
     driver.py <folder for what was seen> <media folder> [rounds] [castbay|kodi-android]
 
-Nothing here asks our own log whether it worked. The receiver's screen says whether the film is there and how far it is
-(media.sh draws the second into it), Android says which app's sound is running, and the network table says which address the
-receiver was given. Nothing sleeps for a fixed time: each step waits for a fact and says in one sentence what was missing.
+Nothing here asks our own log whether it plays. The receiver's screen says whether the film is there and how far it is
+(media.sh draws the second into it), and Android says which app's sound is running. Only the address that the receiver was
+given, and that it came to it, is read in Totum's log. Nothing sleeps for a fixed time: each step waits for a fact and says
+in one sentence what was missing.
 """
 import json
 import os
@@ -15,7 +16,6 @@ import socket
 import struct
 import subprocess
 import sys
-import threading
 import time
 import urllib.request
 
@@ -173,45 +173,19 @@ def sounding(uid):
                for found in re.finditer(r"u/pid:(\d+)/\d+ .*?state:(\w+)", shell("dumpsys audio")))
 
 
-class Wires:
-    """Remembers every connection seen, because a short one is over before anybody asks."""
-
-    def __init__(self):
-        self.seen = set()
-        self.listening = {}
-        threading.Thread(target=self.watch, daemon=True).start()
-
-    def watch(self):
-        while True:
-            try:
-                self.note(shell("cat /proc/net/tcp /proc/net/tcp6"))
-            except (subprocess.SubprocessError, OSError, ValueError):
-                pass
-            time.sleep(0.3)
-
-    def note(self, table):
-        for line in table.splitlines():
-            parts = line.split()
-            if len(parts) < 8 or ":" not in parts[1]:
-                continue
-            (here, port), (there, to) = self.ends(parts[1]), self.ends(parts[2])
-            if parts[3] == "0A":
-                self.listening[port] = int(parts[7])
-            else:
-                self.seen.add((here, port, there, to))
-
-    @staticmethod
-    def ends(text):
-        address, port = text.split(":")
-        address = address[-8:]
-        return ".".join(str(byte) for byte in reversed(bytes.fromhex(address))), int(port, 16)
-
-    def forget(self):
-        self.seen.clear()
-
-    def addresses_of(self, uid):
-        """Every address at which something reached a door that this app holds open."""
-        return {there for _, _, there, to in self.seen if self.listening.get(to) == uid}
+def asked_for_at(log):
+    """The address in what Totum gave a receiver last, once the receiver has asked for it, or None. Totum closes each
+    connection after one answer, so a short song leaves nothing to see in the list of connections. Its log keeps it."""
+    given = address = reached = None
+    for line in log.splitlines():
+        gave = re.search(r"\[cast\] (?:dewidebug )?(\S+) -> http://([\d.]+):\d+/", line)
+        asked = re.search(r"\[cast\] (?:dewidebug )?(\S+): (?:the TV \(\S+\) is fetching|\S+ (?:GET|HEAD) #\d+ of the original)",
+                          line)
+        if gave:
+            (given, address), reached = gave.groups(), None
+        elif asked and asked.group(1) == given:
+            reached = address
+    return reached
 
 
 class CastBay:
@@ -278,7 +252,6 @@ class Bench:
         self.out.mkdir(parents=True, exist_ok=True)
         self.receiver = receiver
         self.hands = Hands()
-        self.wires = Wires()
         self.phone_uid, self.receiver_uid = uid_of(TOTUM), uid_of(self.receiver.app)
         self.last_was_red = False
         self.address = wait_for("the emulator has no Wi-Fi address",
@@ -369,7 +342,6 @@ class Bench:
             shell(f"am force-stop {app}")
         self.receiver.start(self.display)
         shell(f"am start -W --display 0 -n {TOTUM}/.MainActivity")
-        self.wires.forget()
         wait_for("Totum did not come up", lambda: self.wait_for_android() or self.hands.texts(TOTUM), 60)
         self.keep("both apps started")
         try:
@@ -462,10 +434,11 @@ class Bench:
         wait_for(missing, lambda: sounding(self.receiver_uid))
 
     def right_address(self):
-        found = wait_for("nothing ever connected to the phone's door", lambda: self.wires.addresses_of(self.phone_uid))
-        self.note(f"the receiver reached the phone at {sorted(found)}")
-        if found != {self.address}:
-            raise Red(f"the receiver was given {sorted(found)}, but other devices reach this phone at {self.address}")
+        found = wait_for("Totum's log has no request from the receiver for what it was given last",
+                         lambda: asked_for_at(shell(f"logcat -d -s dewidebug:I --pid=$(pidof {TOTUM})")))
+        self.note(f"the receiver reached the phone at {found}")
+        if found != self.address:
+            raise Red(f"the receiver was given {found}, but other devices reach this phone at {self.address}")
 
     def film_runs(self, at_least=0, at_most=FILM_S - 1):
         """A DLNA player starts a film at its beginning and jumps then, so its first picture says nothing of the place.
