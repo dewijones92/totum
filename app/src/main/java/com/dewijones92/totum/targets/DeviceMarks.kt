@@ -11,6 +11,7 @@ import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetPlacement
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.markLabel
+import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -31,12 +32,36 @@ data class DeviceMark(
     val positionMs: Long = 0,
 )
 
-data class PhoneNow(val itemId: String, val playing: Boolean)
+/** What this phone's own queue is at. [castTo] is the nearby device it plays on, when it is not played here. */
+data class PhoneNow(
+    val itemId: String,
+    val playing: Boolean,
+    val castTo: String? = null,
+    val starting: Boolean = false,
+)
 
-fun PlaybackState?.phoneNow(): PhoneNow? = this?.let { PhoneNow(itemId.value, isPlaying) }
+fun PlaybackState?.phoneNow(): PhoneNow? = this?.let {
+    PhoneNow(itemId.value, isPlaying, castDeviceName ?: UNNAMED.takeIf { onCastDevice }, starting = castLoading)
+}
 
-fun TargetsRepository.phonePlayedOn(): PlayedOn? =
-    if (available) PlayedOn(PlayOn.phone.id, PlayOn.phone.markLabel()) else null
+/** The nearby device this phone's queue plays on, whichever way it is sent there. */
+fun PlaybackController.castTo(): String? = castDevice.value ?: nearbyDeviceName.value
+
+/** What the history says a play of this phone's queue was heard or seen on. */
+fun TargetsRepository.queuePlayedOn(castTo: String?): PlayedOn? = when {
+    castTo != null -> PlayedOn(CAST_DEVICE_ID, castLabel(castTo))
+    available -> PlayedOn(PlayOn.phone.id, PlayOn.phone.markLabel())
+    else -> null
+}
+
+/** A nearby device has no colour of its own: it plays this phone's queue, so it wears this phone's. */
+private fun colourOf(colours: Map<String, Long>, deviceId: String): Long =
+    TargetColours.of(colours, if (deviceId == CAST_DEVICE_ID) TargetColours.PHONE_ID else deviceId)
+
+private fun castLabel(name: String): String = "📺 $name"
+
+const val CAST_DEVICE_ID = "nearby"
+private const val UNNAMED = "the TV"
 
 object DeviceMarkRules {
 
@@ -48,13 +73,13 @@ object DeviceMarkRules {
         playedOn: Map<String, PlayedOn> = emptyMap(),
     ): Map<String, DeviceMark> {
         val result = LinkedHashMap<String, DeviceMark>()
-        if (options.size > 1) {
+        if (options.size > 1 || phone?.castTo != null) {
             liveMarks(onDevices, colours, phone).forEach { (itemId, mark) -> result.putIfAbsent(itemId, mark) }
         }
         playedOn.forEach { (itemId, on) ->
             result.putIfAbsent(
                 itemId,
-                DeviceMark(on.deviceId, on.label, TargetColours.of(colours, on.deviceId), DeviceMarkState.PLAYED),
+                DeviceMark(on.deviceId, on.label, colourOf(colours, on.deviceId), DeviceMarkState.PLAYED),
             )
         }
         return result
@@ -68,11 +93,18 @@ object DeviceMarkRules {
         val devices = onDevices.map { (itemId, on) ->
             itemId to markOf(on.target, colours, on.state.asMarkState(), on.positionMs)
         }
-        val here = phone?.let {
-            val state = if (it.playing) DeviceMarkState.PLAYING else DeviceMarkState.PAUSED
-            listOf(it.itemId to markOf(PlayOn.phone, colours, state, 0))
-        }.orEmpty()
+        val here = phone?.let { listOf(it.itemId to it.mark(colours)) }.orEmpty()
         return (devices + here).sortedBy { (_, mark) -> mark.state.ordinal }
+    }
+
+    private fun PhoneNow.mark(colours: Map<String, Long>): DeviceMark {
+        val state = when {
+            castTo != null && starting -> DeviceMarkState.STARTING
+            playing -> DeviceMarkState.PLAYING
+            else -> DeviceMarkState.PAUSED
+        }
+        if (castTo == null) return markOf(PlayOn.phone, colours, state, 0)
+        return DeviceMark(CAST_DEVICE_ID, castLabel(castTo), colourOf(colours, CAST_DEVICE_ID), state)
     }
 
     private fun markOf(target: Target, colours: Map<String, Long>, state: DeviceMarkState, positionMs: Long) =

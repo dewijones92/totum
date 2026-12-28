@@ -465,8 +465,9 @@ import com.dewijones92.totum.targets.PrefsTargetColours
 import com.dewijones92.totum.targets.RequesterIdentity
 import com.dewijones92.totum.targets.SendToTarget
 import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.targets.castTo
 import com.dewijones92.totum.targets.phoneNow
-import com.dewijones92.totum.targets.phonePlayedOn
+import com.dewijones92.totum.targets.queuePlayedOn
 import com.dewijones92.totum.targets.startOnADevice
 import com.dewijones92.totum.targets.withPlayOn
 import com.dewijones92.totum.targets.withTargetColours
@@ -2628,7 +2629,7 @@ class DefaultAppContainer(
             background = applicationScope,
             onPlayBegun = { applicationScope.launch { accountResumePositions.refreshAhead() } },
             sidecarSubtitles = { item -> torrentSubtitles?.forItem(item).orEmpty() },
-            playedOn = targets::phonePlayedOn,
+            playedOn = { targets.queuePlayedOn(playbackController.castTo()) },
             playbackSpeed = { playbackSpeedStore.chosen.value },
             decodeLimits = decodeLimitsStore.load(),
             onDecodeLimitsLearned = decodeLimitsStore::save,

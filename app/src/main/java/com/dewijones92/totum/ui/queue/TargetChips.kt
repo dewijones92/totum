@@ -78,8 +78,8 @@ internal fun Target.chipLabel(power: TargetPower = TargetPower.ON): String {
 fun TargetChips(targets: TargetsRepository, modifier: Modifier = Modifier) {
     val nearby = LocalNearbyDevices.current
     val nearbyDevices = nearby?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
-    val nearbyConnected = nearby?.connectedDeviceName?.collectAsStateWithLifecycle()?.value
-    val hasNearby = nearbyDevices.isNotEmpty() || nearbyConnected != null
+    val castingTo = castingToNow()
+    val hasNearby = nearbyDevices.isNotEmpty() || castingTo != null
     if (!targets.available && !hasNearby) return
     val listed by targets.targets.collectAsStateWithLifecycle()
     val offered by targets.options.collectAsStateWithLifecycle()
@@ -111,6 +111,7 @@ fun TargetChips(targets: TargetsRepository, modifier: Modifier = Modifier) {
                 connection = null,
                 onClick = { targets.choosePhone() },
             )
+            castingTo?.let { NearbyChip(it, targets, colours, selected) }
             InUseTargetChips(targets, states, inUse, colours, selected)
             if (idle.isNotEmpty() || address != null || nearbyDevices.isNotEmpty()) {
                 MoreDevices(targets, offered, idle, colours, selected, address, doingLines(states)) { adding = true }
@@ -174,7 +175,7 @@ private fun MoreDevices(
     val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
     var picking by remember { mutableStateOf(false) }
     TargetChip(
-        label = stringResource(R.string.target_chip_more),
+        label = moreDevicesLabel(nearbyDevices.count { it.name != nearbyConnected }),
         colour = Color.Gray,
         selected = false,
         role = Role.DropdownList,

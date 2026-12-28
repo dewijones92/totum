@@ -1725,6 +1725,11 @@
     <string name="player_unavailable_phone_loaded">📱 Only loaded for what this phone plays, not %1$s</string>
     <string name="target_chip_phone">📱 This phone</string>
     <string name="target_chip_more">➕ Play on…</string>
+    <plurals name="target_chip_more_nearby">
+        <item quantity="one">➕ Play on… · 📡 1 nearby</item>
+        <item quantity="other">➕ Play on… · 📡 %1$d nearby</item>
+    </plurals>
+    <string name="nearby_chip_doing">▶️ Plays %1$s\'s queue</string>
     <string name="target_send_to">📡 Send to…</string>
     <string name="play_on_label">▶️ Play on</string>
     <string name="play_on_current">%1$s ▾</string>
