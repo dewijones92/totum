@@ -98,10 +98,11 @@ class HowItIsGoingOnThePageTest {
         show()
         corner.keep(Voyage(lesson = null))
         compose.openThePageAt(PageGroup.STORY)
-        TestShots.take("kids-page-story")
         compose.touchInACard("$KIDS_CHAPTER_TAG${Chapter.VALLEY.name}", "$KIDS_OPEN_STOP_TAG${Stop.BONES.name}")
         assertEquals("a world opens for a grown-up", Stop.BONES, corner.voyage().train)
         val chapter = "$KIDS_CHAPTER_TAG${Chapter.BIRTHDAY.name}"
+        compose.scrollThePageTo(chapter)
+        TestShots.take("kids-page-story")
         compose.touchInACard(chapter, "$KIDS_OPEN_STOP_TAG${Stop.PARTY.name}")
         assertEquals(Stop.PARTY, corner.voyage().train)
         compose.touchInACard(KIDS_LESSONS_AGAIN_TAG, KIDS_LESSONS_AGAIN_TAG)

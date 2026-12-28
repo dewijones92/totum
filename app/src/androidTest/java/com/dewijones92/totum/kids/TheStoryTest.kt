@@ -86,10 +86,11 @@ class TheStoryTest {
         aBreath()
         assertEquals(Lesson.WORD, games.voyage.lesson)
         shot("4-word")
-        games.touch("${KIDS_LESSON_TAG}1")
+        val asked = FirstSteps.WORDS.indexOfFirst { it.word == games.voice.said.flatten().last().word }
+        games.touch("$KIDS_LESSON_TAG${1 - asked}")
         assertEquals("a word that was not asked for ends nothing", Lesson.WORD, games.voyage.lesson)
-        games.touch("${KIDS_LESSON_TAG}0")
-        games.touch("${KIDS_LESSON_TAG}1")
+        games.touch("$KIDS_LESSON_TAG$asked")
+        if (asked == 0) games.touch("${KIDS_LESSON_TAG}1")
         aBreath()
         assertNull(games.voyage.lesson)
     }
