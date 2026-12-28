@@ -5,9 +5,9 @@ import com.dewijones92.totum.data.backup.BackupPlaylist
 import com.dewijones92.totum.data.backup.BackupProgress
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.diagnostics.StateDump
+import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
-import com.dewijones92.totum.domain.DownloadRecord
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.KaraokeSongId
