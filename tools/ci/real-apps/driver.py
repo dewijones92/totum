@@ -243,6 +243,9 @@ class Kodi:
     def start(self, on):
         shell(f"am start -W --display {on} -n {self.app}/.Splash")
         wait_for("Kodi did not come up", lambda: self.ask("JSONRPC.Ping") == "pong", 120)
+        # Kodi keeps its sound output open for a minute after a stop, so a sound that runs would say nothing about a song.
+        wait_for("Kodi does not let go of its sound output after a stop",
+                 lambda: self.ask("Settings.SetSettingValue", setting="audiooutput.streamsilence", value=0))
 
     @staticmethod
     def ask(method, **what):
