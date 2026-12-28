@@ -14,11 +14,12 @@ internal fun WholeStop(
     look: Look,
     asked: String,
     done: Boolean,
+    first: List<String> = listOf(asked),
     ends: suspend () -> Unit = {},
     ground: @Composable () -> Unit,
     content: @Composable BoxScope.(Board) -> Unit,
 ) {
-    LaunchedEffect(Unit) { travels.say(asked) }
+    LaunchedEffect(Unit) { travels.say(first) }
     LaunchedEffect(done) {
         if (!done) return@LaunchedEffect
         delay(STANDS_MS * 2)

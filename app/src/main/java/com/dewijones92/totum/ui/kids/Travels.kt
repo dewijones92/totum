@@ -59,10 +59,17 @@ internal class Travels(
 
     val busy: Boolean get() = stop != null || aside != null
 
-    val tune: Tune
-        get() = when (val beside = aside) {
-            is Aside.Story -> beside.chapter.look.tune
-            else -> if (dances) Tune.PARTY else stop?.chapter?.look?.tune ?: Tune.MAP
+    val tune: Tune?
+        get() {
+            val beside = aside
+            val at = stop
+            return when {
+                beside is Aside.Story -> beside.chapter.look.tune
+                dances -> Tune.PARTY
+                at == null -> Tune.MAP
+                at.look.makesItsOwnMusic -> null
+                else -> at.chapter.look.tune
+            }
         }
 
     val others: List<Language> get() = spoken.filter { it > language } + spoken.filter { it < language }
@@ -77,9 +84,9 @@ internal class Travels(
 
     fun clip(word: String): Clip = (words[WordId(word)] ?: Words[WordId(word)]).clip(language)
 
-    fun say(spoken: List<String>, after: Noise? = null) {
+    fun tell(spoken: List<String>, after: ShortArray?) {
         asked = listOfNotNull(spoken.lastOrNull())
-        voice.say(spoken.map(::clip), after?.sound)
+        voice.say(spoken.map(::clip), after)
     }
 
     fun arrive(at: Stop, chosen: Language?) {
@@ -91,9 +98,8 @@ internal class Travels(
         if (voyage.beginsAt(at)) lay(Aside.Opens(at.chapter))
     }
 
-    fun learnt(lesson: Lesson) {
-        voyage = voyage.learnt(lesson).also(keep)
-        Diag.log(KidsCorner.TAG, "the lesson ${lesson.name.lowercase()} is over; next is ${voyage.lesson}")
+    fun changes(to: (Voyage) -> Voyage) {
+        voyage = to(voyage).also(keep)
     }
 
     fun lay(over: Aside) {
@@ -128,11 +134,6 @@ internal class Travels(
         }
     }
 
-    fun dress(treasure: Treasure) {
-        voyage = voyage.copy(wardrobe = voyage.wardrobe.touched(treasure)).also(keep)
-        tells(if (voyage.wardrobe.wears(treasure)) Happening.Right else Happening.SomethingElse)
-    }
-
     fun turn(to: Language? = null) {
         language = to ?: others.firstOrNull() ?: return
         voice.say(asked.ifEmpty { listOf(Words.greeting.id.value) }.map(::clip))
@@ -154,9 +155,28 @@ internal class Travels(
     }
 }
 
+internal fun Travels.learnt(lesson: Lesson) {
+    changes { it.learnt(lesson) }
+    Diag.log(KidsCorner.TAG, "the lesson ${lesson.name.lowercase()} is over; next is ${voyage.lesson}")
+}
+
+internal fun Travels.dress(treasure: Treasure) {
+    changes { it.copy(wardrobe = it.wardrobe.touched(treasure)) }
+    tells(if (voyage.wardrobe.wears(treasure)) Happening.Right else Happening.SomethingElse)
+}
+
+internal fun Travels.composed(melody: List<Int>) {
+    changes { it.copy(melody = melody) }
+    Diag.log(KidsCorner.TAG, "an own tune of ${melody.size} notes is kept")
+}
+
+internal fun Travels.say(spoken: List<String>, after: Noise? = null) = tell(spoken, after?.sound)
+
 internal fun Travels.say(word: String, after: Noise? = null) = say(listOf(word), after)
 
 internal fun Travels.count(number: Int, after: Noise? = null) = say(Words.numbers[number - 1].id.value, after)
+
+internal fun Travels.plays(sound: ShortArray) = voice.say(emptyList(), after = sound)
 
 internal fun Travels.sounds(noise: Noise) = voice.squeak(noise.sound)
 

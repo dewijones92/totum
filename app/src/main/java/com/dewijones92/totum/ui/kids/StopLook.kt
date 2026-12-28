@@ -31,6 +31,7 @@ internal abstract class StopLook(
     val sky: Color,
     val ground: Color,
     val mangoPlaysAPart: Boolean = false,
+    val makesItsOwnMusic: Boolean = false,
 ) {
     @Composable
     abstract fun BoxScope.Tile(side: Dp, voyage: Voyage)
@@ -40,20 +41,39 @@ internal abstract class StopLook(
 }
 
 internal val Stop.look: StopLook
-    get() = when (this) {
-        Stop.PATCH -> PatchLook
-        Stop.BAKERY -> BakeryLook
-        Stop.FLIGHT -> FlightLook
-        Stop.PARTY -> PartyLook
-        Stop.DIG -> digLook
-        Stop.BONES -> bonesLook
-        Stop.FEED -> feedLook
-        Stop.EGG -> eggLook
-        Stop.BRIDGE -> bridgeLook
-        Stop.BOATS -> boatsLook
-        Stop.WASH -> washLook
-        Stop.TOWER -> towerLook
-    }
+    get() = LOOKS.getValue(this)
+
+private val LOOKS: Map<Stop, StopLook> by lazy { Stop.entries.associateWith(::lookOf) }
+
+@Suppress("CyclomaticComplexMethod")
+private fun lookOf(stop: Stop): StopLook = when (stop) {
+    Stop.PATCH -> PatchLook
+    Stop.BAKERY -> BakeryLook
+    Stop.FLIGHT -> FlightLook
+    Stop.PARTY -> PartyLook
+    Stop.DIG -> digLook
+    Stop.BONES -> bonesLook
+    Stop.FEED -> feedLook
+    Stop.EGG -> eggLook
+    Stop.BRIDGE -> bridgeLook
+    Stop.BOATS -> boatsLook
+    Stop.WASH -> washLook
+    Stop.TOWER -> towerLook
+    Stop.PIANO -> pianoLook
+    Stop.GUITAR -> guitarLook
+    Stop.ECHO -> echoLook
+    Stop.SOUNDS -> soundsLook
+    Stop.WHALES -> whalesLook
+    Stop.TRACE -> traceLook
+    Stop.RINGS -> ringsLook
+    Stop.STARS -> starsLook
+    Stop.STALL -> stallLook
+    Stop.LANTERNS -> lanternsLook
+    Stop.PAINTS -> paintsLook
+    Stop.FEELINGS -> feelingsLook
+    Stop.RAINBOW -> rainbowLook
+    Stop.FIREWORKS -> fireworksLook
+}
 
 private object PatchLook :
     StopLook(R.string.kids_map_patch, R.string.kids_skill_patch, KidsMeadowSky[1], KidsMeadowNear.first()) {

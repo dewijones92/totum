@@ -60,6 +60,7 @@ internal class PuzzleLook(
     val noise: Noise = Noise.POP,
     val asksOn: Boolean = true,
     val atLast: List<String> = emptyList(),
+    val thanks: (Int) -> String = word,
 )
 
 @Composable
@@ -79,7 +80,8 @@ internal fun Puzzling(
         val then = next.asked?.takeIf { look.asksOn }?.let(look.word)
         val last = if (next.done) look.atLast else emptyList()
         val noise = if (fits) look.noise else Noise.NUDGE
-        travels.say((listOfNotNull(look.word(nth), then) + last).distinct(), after = noise)
+        val said = if (fits) look.thanks(nth) else look.word(nth)
+        travels.say((listOfNotNull(said, then) + last).distinct(), after = noise)
         travels.tells(if (fits) Happening.InPlace else Happening.SomethingElse)
         if (fits) onPut(next)
         if (next.done) practice.done(look.act)
