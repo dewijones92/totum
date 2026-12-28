@@ -619,8 +619,11 @@ anything itself. The cost: a video only SABR can serve is looked up again when i
 ## The picture fits the link (2026-12-28, [ADR 314](../adr/0314-the-picture-follows-what-the-link-carries.md))
 
 A phone that YouTube had slowed down was given YouTube's HLS list with 1080p60 pinned, on a link that carried a fraction of it.
-Now the opening picture is lowered when the link is slower than the picture, or when playback stalled in the last 10 minutes and
-the picture needs more than three quarters of the measured speed. After repeated stalls with nothing in hand the picture steps
-down, with a message. A quality picked by hand is left alone. `LinkCeilings` decides at the start, `LinkStallStepper` after
-stalls, and both ask `LinkCarries`. Logs: `… starts at …p or lower, not …: the link measured …kbps`, `linkCeiling=` in the line
-that says why a quality was chosen, and `stays as it is though …: …p was picked by hand`.
+Now the picture steps down, with a message, on the first stall with nothing in hand when it needs more than three quarters of the
+measured speed, and else on the second. The next videos open lower too, but only for 10 minutes after a stall and only when they
+do not fit. A low speed alone lowers nothing. The next start goes back up once the link carries it, but a play that was lowered
+stays low to its end ([todo](../todos/the-phones-picture-does-not-climb-back-mid-play.md)). A quality picked by hand is left
+alone. `LinkCeilings` decides at the start, `LinkStallStepper` after stalls, and both ask `LinkCarries`; `PictureCeilings` keeps
+the link's ceilings apart from the picture judge's. Logs: `… starts at …p or lower, not …: the link measured …kbps`, `the link's
+ceiling …p is dropped`, `linkCeiling=` in the line that says why a quality was chosen, and `stays as it is though …: …p was
+picked by hand`.

@@ -10,7 +10,7 @@ data class LinkNow(val kbps: Int, val stalledLately: Boolean)
 
 internal val VideoQuality.onTheLink: LinkRung get() = LinkRung(rung, LinkCarries.kbpsOf(videoUrl.value, height))
 
-class LinkCeilings(
+internal class LinkCeilings(
     private val link: () -> LinkNow?,
     private val clockMs: () -> Long,
 ) {
@@ -25,27 +25,55 @@ class LinkCeilings(
     fun of(mediaId: String): PictureCeiling? =
         held[mediaId]?.takeIf { clockMs() - it.atMs < HOLDS_MS }?.ceiling
 
-    fun forStart(mediaId: String, offered: List<LinkRung>, wouldPlay: LinkRung?): PictureCeiling? {
-        of(mediaId)?.let { return it }
-        val now = link() ?: return null
-        if (wouldPlay == null || LinkCarries.fits(wouldPlay.kbps, now.kbps)) return null
-        val keepsUp = now.kbps >= wouldPlay.kbps && !now.stalledLately
-        val height = maxOf(LinkCarries.best(offered, now.kbps)?.rung?.height ?: 0, FLOOR)
-        if (keepsUp || height >= wouldPlay.rung.height) return null
-        val ceiling = PictureCeiling(height, wouldPlay.rung.fps)
-        held[mediaId] = Held(ceiling, clockMs())
-        Diag.log(
-            "playback",
-            "$mediaId starts at ${ceiling.text} or lower, not ${wouldPlay.text}: the link measured ${now.kbps}kbps" +
-                "${if (now.stalledLately) " and playback stalled lately" else ""} " +
-                "[offered=${offered.joinToString { it.text }}; a measured speed alone never goes below ${FLOOR}p]",
-        )
+    fun lower(mediaId: String, to: LinkRung): PictureCeiling =
+        PictureCeiling(to.rung.height, to.rung.fps).also { held[mediaId] = Held(it, clockMs()) }
+
+    fun forget(mediaId: String): PictureCeiling? = held.remove(mediaId)?.ceiling
+
+    fun atStart(mediaId: String, offered: List<LinkRung>, wouldPlay: LinkRung?): PictureCeiling? =
+        judged(of(mediaId), offered, wouldPlay, link())
+
+    fun settle(mediaId: String, offered: List<LinkRung>, wouldPlay: LinkRung?): PictureCeiling? {
+        val now = link()
+        val last = held[mediaId]?.ceiling
+        val before = of(mediaId)
+        val ceiling = judged(before, offered, wouldPlay, now)
+        val measured = now?.let { "the link measured ${it.kbps}kbps" } ?: "the link's speed is not known"
+        if (ceiling == null && forget(mediaId) != null) {
+            val old = "it is over ${HOLDS_MS / MS_PER_MIN} minutes old"
+            Diag.log(
+                "playback",
+                "$mediaId: the link's ceiling ${last?.text} is dropped, so ${wouldPlay?.text} may play: " +
+                    "$measured, ${if (before == null) old else "which carries it"}",
+            )
+        } else if (ceiling != null && ceiling != before) {
+            held[mediaId] = Held(ceiling, clockMs())
+            Diag.log(
+                "playback",
+                "$mediaId starts at ${ceiling.text} or lower, not ${wouldPlay?.text}: $measured and playback " +
+                    "stalled lately [link's ceiling before=${before?.text ?: "none"} " +
+                    "offered=${offered.joinToString { it.text }}]",
+            )
+        }
         return ceiling
+    }
+
+    private fun judged(
+        before: PictureCeiling?,
+        offered: List<LinkRung>,
+        wouldPlay: LinkRung?,
+        now: LinkNow?,
+    ): PictureCeiling? {
+        if (wouldPlay == null || now == null) return before
+        if (LinkCarries.fits(wouldPlay.kbps, now.kbps)) return null
+        if (!now.stalledLately && before == null) return null
+        val best = LinkCarries.best(offered, now.kbps)?.takeIf { it.kbps < wouldPlay.kbps } ?: return before
+        return PictureCeiling(best.rung.height, best.rung.fps)
     }
 
     private companion object {
         const val MAX_HELD = 200
         const val HOLDS_MS = 600_000L
-        const val FLOOR = 480
+        const val MS_PER_MIN = 60_000L
     }
 }

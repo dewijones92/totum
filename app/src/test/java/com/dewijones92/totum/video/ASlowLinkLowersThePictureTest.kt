@@ -1,11 +1,13 @@
 package com.dewijones92.totum.video
 
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.LinkRung
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PictureCeiling
 import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
@@ -29,12 +31,13 @@ class ASlowLinkLowersThePictureTest {
     private var link: LinkNow? = null
     private var clock = 1_000_000L
 
+    private val resolver = VideoResolver(
+        LadderEngine(),
+        SkipSegmentSource { emptyList() },
+        preferredAudioLanguages = choices::preferredAudioLanguages,
+    )
     private val launcher = VideoPlaybackLauncher(
-        resolver = VideoResolver(
-            LadderEngine(),
-            SkipSegmentSource { emptyList() },
-            preferredAudioLanguages = choices::preferredAudioLanguages,
-        ),
+        resolver = resolver,
         playback = playback,
         watchHistory = FakeYouTubeWatchHistory(),
         playHistory = InMemoryPlayHistoryStore(),
@@ -92,30 +95,102 @@ class ASlowLinkLowersThePictureTest {
     }
 
     @Test
-    fun `a link too slow for the best picture opens at one it carries`() = runTest {
-        link = LinkNow(3_500, stalledLately = false)
+    fun `a low speed alone lowers nothing, one bad moment gives a low number on a good link`() = runTest {
+        link = LinkNow(388, stalledLately = false)
         play()
 
+        assertEquals("1080", height())
+    }
+
+    @Test
+    fun `after a stall, a link too slow for the best picture opens at one it carries`() = runTest {
+        link = LinkNow(3_500, stalledLately = true)
+        play()
         assertEquals("720", height())
+
+        link = LinkNow(431, stalledLately = true)
+        play(SECOND)
+        assertEquals("240", height())
     }
 
     @Test
-    fun `a measured speed alone never opens below 480p`() = runTest {
-        link = LinkNow(431, stalledLately = false)
+    fun `after a stall, a link that carries the best picture still opens at it`() = runTest {
+        link = LinkNow(20_000, stalledLately = true)
         play()
 
-        assertEquals("480", height())
+        assertEquals("1080", height())
     }
 
     @Test
-    fun `a link that just keeps up is trusted until playback has stalled`() = runTest {
-        link = LinkNow(4_500, stalledLately = false)
+    fun `the next start opens at the best picture again once the link carries it, and the log says so`() = runTest {
+        play()
+        playsUntil(30_000)
+        link = LinkNow(1_700, stalledLately = true)
+        stalls(30_000)
+        assertEquals("480", height())
+        play()
+        assertEquals("still slow", "480", height())
+
+        Breadcrumbs.clear()
+        link = LinkNow(9_500, stalledLately = true)
+        play()
+
+        assertEquals("1080", height())
+        val logged = Breadcrumbs.snapshot().map { it.message }
+        assertTrue(logged.joinToString("\n"), logged.any { "link's ceiling 480p is dropped" in it && "9500kbps" in it })
+    }
+
+    @Test
+    fun `a lowered start is let go too, and so is one the link's speed says nothing about for ten minutes`() = runTest {
+        link = LinkNow(1_700, stalledLately = true)
+        play()
+        play(SECOND)
+        assertEquals("480", height())
+
+        link = LinkNow(9_500, stalledLately = false)
         play()
         assertEquals("1080", height())
 
-        link = LinkNow(4_500, stalledLately = true)
+        link = null
         play(SECOND)
+        assertEquals("not known, and it was slow just now", "480", height())
+        clock += 600_000
+        play(SECOND)
+        assertEquals("1080", height())
+    }
+
+    @Test
+    fun `what the picture judge lowered stays when the link's ceiling goes`() = runTest {
+        play()
+        launcher.stepPictureDown(FIRST, idleMs = 10_000, why = "no frames drawn")
         assertEquals("720", height())
+        playsUntil(30_000)
+        link = LinkNow(400, stalledLately = true)
+        stalls(30_000)
+        assertEquals("240", height())
+        assertEquals(PictureCeiling(720), launcher.pictureCeilingOf(FIRST))
+
+        link = LinkNow(50_000, stalledLately = true)
+        play()
+
+        assertEquals("720", height())
+    }
+
+    @Test
+    fun `looking at what the next start would play lets nothing go`() = runTest {
+        play()
+        playsUntil(30_000)
+        link = LinkNow(1_700, stalledLately = true)
+        stalls(30_000)
+        link = LinkNow(9_500, stalledLately = true)
+        val resolved = checkNotNull(resolver.resolve(watch(FIRST), SourceId("youtube"), asked = "preload"))
+
+        assertEquals("1080", launcher.urlThatWouldPlay(resolved)?.value?.substringBefore('?')?.substringAfterLast('/'))
+        assertEquals(LinkRung(480, 1_200), launcher.playingOnTheLink(FIRST))
+        link = null
+        play()
+
+        assertEquals("480", height())
     }
 
     @Test

@@ -49,6 +49,7 @@ the page and the phone now use it too.
   logs a line every 30 s and every wait with its length.
 - **It is given up to five lower pictures** of the same codec and container in its manifest. Only a page that says
   `switches=1` in its hello gets them. A TV still gets one (ADR 122): the LG never changes rung.
+  This costs time at the start: up to five file headers read side by side, for at most 4 s. The log says how long it took.
 - **The phone decides, the page obeys** (`{"do":"quality"}`), and what is in hand plays on. Down: on the second stall in 90 s
   or a wait of 12 s; on the first stall if the link does not carry the picture; before any stall, if it does not and less than
   10 s is left. Up: after a minute without trouble, with the buffer three quarters full and a taller picture that fits. If
@@ -72,9 +73,17 @@ slow link costs one restart and not three.
 
 ### The phone's player
 
-- **At the start** the opening picture is lowered when the link is slower than the picture itself, or when playback stalled in
-  the last 10 minutes and the picture does not fit. A measured speed alone never goes below 480p: it can be wrong, and only a
-  stall proves it. A speed older than five minutes is not used. The choice holds for that item for 10 minutes.
+- **At the start** the opening picture is lowered only when playback stalled in the last 10 minutes **and** the picture does not
+  fit. A low speed alone lowers nothing. On one good link the player's estimate went from 0.4 to 2.2, 1.2, 6.3 and 9.5 Mbit/s
+  within a minute: a few small or slowed pieces give a low number. Being wrong the other way costs one stall, because the first
+  stall on a link that does not carry the picture steps down.
+- **The way back is the next start**, of the same item or another. If the speed measured then carries the better picture, the
+  link's ceiling for that item goes and the log says so. It also goes after 10 minutes. A speed older than five minutes is not
+  used.
+- **The link's ceilings and the picture judge's are kept apart** (`PictureCeilings`). Letting go of the link's never lifts one
+  the decoder needs.
+- **It does not climb in the middle of a play.** That needs a new start of the stream; it is
+  [a todo](../todos/the-phones-picture-does-not-climb-back-mid-play.md).
 - **After stalls** (nothing in hand; not after a jump, not while paused, not while casting) it steps down by the same rule and
   says "🐢 The link is slow, so the picture now plays at 480p".
 - **A quality picked by hand wins**: nothing is lowered, and the log says that it was left alone and why.
