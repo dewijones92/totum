@@ -1,8 +1,10 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SoundOffer
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.Rung
 import com.dewijones92.totum.playback.cast.control.SoundSent
@@ -29,7 +31,7 @@ class AnythingPlaysAnywhereTest {
     private fun wentAsItWas(there: There, media: Media): Boolean {
         val kind = if (media.apart) FileKind("audio/mp4") else media.kind
         val isTheWholeOfIt = !(media.apart && !media.listening) && !(media.listening && kind.picture)
-        return there.format != CastFormat.DASH && there.takes.takesNone == null && isTheWholeOfIt &&
+        return there.takes.takesNone == null && isTheWholeOfIt &&
             there.takes.takes(kind) is TakesFile.As
     }
 
@@ -39,15 +41,18 @@ class AnythingPlaysAnywhereTest {
     }
 
     @Test
-    fun `what went as it was before still does, but for the sounds that many devices stay silent on`() =
+    fun `what went as it was before still does, but for a sound that is not or often not heard there`() =
         everyPair { there, media, ended ->
             if (!wentAsItWas(there, media)) return@everyPair
             val sound = media.kind.sound
             val picture = media.family
             val pictureGoesInPieces = picture != null && media.cutUp && picture in there.shows &&
-                there.format.cutsFilesOf(picture)
-            val converted = sound in oftenSilent && pictureGoesInPieces &&
-                there.takes.hears(checkNotNull(sound)) != Takes.YES
+                (there.format == CastFormat.DASH || there.format.cutsFilesOf(picture))
+            val converted = pictureGoesInPieces && when (sound?.let(there.takes::hears)) {
+                Takes.NO -> true
+                Takes.NOT_SAID -> sound in oftenSilent
+                Takes.YES, null -> false
+            }
             assertEquals("${media.name} on ${there.name}", !converted, ended.tries.first().file != null)
         }
 
@@ -60,7 +65,7 @@ class AnythingPlaysAnywhereTest {
 
         assertEquals(Sent(null, VideoCodecFamily.AVC), ended.plays)
         assertEquals(Reason.OFTEN_STAYS_SILENT, ended.ways.whyConverted)
-        assertEquals(listOf(SoundOffer.SEND_THE_ORIGINAL), ended.ways.offers)
+        assertEquals(SoundOffer.SEND_THE_ORIGINAL, ended.ways.card.soundOffer)
     }
 
     @Test
@@ -78,7 +83,7 @@ class AnythingPlaysAnywhereTest {
         memory.choose(tv.name, SoundSent.ORIGINAL)
         val again = sendTo(tv, film, memory)
         assertEquals(film.kind, again.plays?.file)
-        assertEquals(listOf(SoundOffer.CONVERT_IT), again.ways.offers)
+        assertEquals(SoundOffer.CONVERT_IT, again.ways.card.soundOffer)
     }
 
     @Test
@@ -117,8 +122,58 @@ class AnythingPlaysAnywhereTest {
     }
 
     @Test
+    fun `a Totum TV gets a sound that it decodes as it is, and one that it does not decode converted at once`() {
+        val film = Media("film", FileKind("video/x-matroska", "avc1", Sounds.DTS))
+
+        val decodes = sendTo(totumTv("TV", AVC, setOf(Sounds.DTS)), film)
+        assertEquals(listOf(Sent(film.kind, null)), decodes.tries)
+        assertEquals(SoundOffer.CONVERT_IT, decodes.ways.card.soundOffer)
+
+        val doesNot = sendTo(totumTv("TV", AVC, setOf(Sounds.AAC)), film)
+        assertEquals(listOf(Sent(null, VideoCodecFamily.AVC)), doesNot.tries)
+        assertEquals(Reason.CANNOT_PLAY_THIS_FORMAT, doesNot.ways.whyConverted)
+        assertNull("its original sound would only be silent there", doesNot.ways.card.soundOffer)
+    }
+
+    @Test
+    fun `a Totum TV plays what it can only when every way that gives both was refused`() {
+        val film = Media("film", FileKind("video/x-matroska", "avc1", Sounds.TRUE_HD))
+        val tv = totumTv("TV", AVC, setOf(Sounds.AAC))
+
+        val ended = sendTo(tv.copy(playsPieces = false), film)
+
+        assertEquals(Sent(film.kind, null, whatPlays = true), ended.plays)
+        assertEquals("it is asked for once, and last", listOf(ended.plays), ended.tries.filter { it.whatPlays })
+        assertTrue("${ended.tries}", Sent(film.kind, null) in ended.tries && ended.tries.any { it.file == null })
+        val leftOut = Part.LeftOut(Why(Reason.CANNOT_PLAY_THIS_FORMAT))
+        assertEquals(leftOut, ended.ways.card.sound)
+        assertEquals("the picture is there", Part.Unknown, ended.ways.card.picture)
+        assertTrue("a way that gives both comes first", sendTo(tv, film).tries.none { it.whatPlays })
+    }
+
+    @Test
+    fun `no other device is ever asked to play what it can`() = everyPair { there, media, ended ->
+        if (!there.takes.playsWhatItCan) {
+            assertTrue("${media.name} on ${there.name}", ended.tries.none { it.whatPlays })
+        }
+    }
+
+    @Test
+    fun `what a Totum TV refused counts until its own list is another one`() {
+        val film = Media("film", FileKind("video/mp4", "avc1", Sounds.AAC))
+        val refuses = totumTv("TV", AVC, setOf(Sounds.AAC)).copy(playsFile = { false })
+        val memory = SendingMemory()
+
+        assertEquals(film.kind, sendTo(refuses, film, memory).tries.first().file)
+        assertNull("in pieces at once", sendTo(refuses, film, memory).tries.first().file)
+
+        val updated = totumTv("TV", AVC, setOf(Sounds.AAC, Sounds.DTS))
+        assertEquals(listOf(Sent(film.kind, null)), sendTo(updated, film, memory).tries)
+    }
+
+    @Test
     fun `where nothing at all plays, it ends once with the reason, and each way was tried once`() {
-        val deaf = EVERY_KIND_OF_DEVICE.map { it.copy(playsFile = { false }, playsPieces = false) }
+        val deaf = EVERY_KIND_OF_DEVICE.map { it.deaf() }
         deaf.forEach { there ->
             EVERY_KIND_OF_MEDIA.forEach { media ->
                 val ended = sendTo(there, media)
@@ -134,7 +189,7 @@ class AnythingPlaysAnywhereTest {
     @Test
     fun `when it is the source, one try ends it with that reason, and nothing is held against a device`() {
         val sources = listOf(Reason.FILE_IS_GONE, Reason.ADDRESS_RAN_OUT, Reason.SOURCE_NOT_REACHED)
-        val deaf = EVERY_KIND_OF_DEVICE.map { it.copy(playsFile = { false }, playsPieces = false) }
+        val deaf = EVERY_KIND_OF_DEVICE.map { it.deaf() }
         for (reason in sources) for (there in deaf) for (media in EVERY_KIND_OF_MEDIA) {
             val memory = SendingMemory()
             val ended = sendTo(there, media, memory, WhyItFailed("it is the source", reason = reason))
@@ -194,8 +249,11 @@ class AnythingPlaysAnywhereTest {
         SoundSent.entries.randomOrNull(dice)?.takeIf { dice.nextBoolean() }?.let { choose(there.name, it) }
     }
 
+    private fun There.deaf() = copy(playsFile = { false }, playsPieces = false, cannot = { emptyList() })
+
     private companion object {
         const val PAIRS = 5_000
+        val AVC = setOf(VideoCodecFamily.AVC)
         val AVC_FILM = FileKind("video/mp4", "avc1", Sounds.AAC)
     }
 }

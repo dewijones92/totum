@@ -28,7 +28,7 @@ things ended in silence or in nothing:
 ## Decision
 
 **One ladder, and one place that decides.** `SendingLadder.rungsFor` puts the ways in order from plain facts, and `SendingWalk` walks them, for
-every device that is not a Totum TV, on the phone and on the Pi:
+every device, on the phone and on the Pi:
 
 | | The way | When |
 |---|---|---|
@@ -37,9 +37,25 @@ every device that is not a Totum TV, on the phone and on the Pi:
 | 3 | another version the source has | the source offers several |
 | 4 | converting only the part that needs it | the sound now; the picture in the next pull request |
 | 5 | the sound alone | a film whose every picture was refused, and the card says so |
-| 6 | a plain message with the reason | nothing is left |
+| 6 | the original once more, and the TV plays what it can of it | only a Totum TV that says what it can play, for a film |
+| 7 | a plain message with the reason | nothing is left |
 
 What is not possible is left out, and what a device's list does not name goes last instead of away, because lists are often wrong.
+
+**What a device takes decides, not the format of our pieces.** A Chromecast and a PC page read DASH and take no file, so they get pieces only
+(`CastControl.takesNone`). A Totum TV reads DASH too and does take files.
+
+**A Totum TV walks the same ladder** when it says what it can play
+([ADR 324](0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md)).
+Its own list answers whether it hears a sound: yes and the film goes as it is, no and the sound is converted at once, whatever sound it is.
+What it refused counts until that list changes, so an update of the TV app gets every way again. An older one that says nothing is sent our
+pieces and does not walk, so nothing is ever remembered against it.
+
+**"Play what you can" is the last way** (`Rung.WHAT_PLAYS`, `CastLoad.playWhatYouCan`). It is tried only when every way
+that gives both the picture and the sound was refused, and the sound alone too. The TV then plays the picture without its sound, or the other way round, and the card
+says which half is missing. Never before, because the TV would take half of a film that could have come whole.
+
+**Totum TV that may not open on the screen** refused nothing. That ends the walk with its own words, and no other way is tried.
 
 **A refusal moves one rung, once.** Every device reports a refusal through the same seam (`CastLoad.ifRefused`; for a Chromecast and a PC page
 `CastStepDownWatch`). Each rung is tried once for an item, so it always ends. The place, the pause and a jump made meanwhile are kept, and the
@@ -96,12 +112,12 @@ there yet. A few seconds later is better than stopping.
 
 - **A device that reads no HLS** has only the original left, because our pieces are HLS or DASH. What is converted is not yet offered as one file.
 - **No picture is converted yet.** What a device cannot show at all comes as sound alone. The Pi never will: it says so and offers the phone.
-- **Always stereo.** No device says how many channels it takes. The question has a place once a Totum TV answers it.
+- **Always stereo.** Only a Totum TV says how many channels it takes, and the converter does not ask yet.
 - **A choice about the sound can only be made on the phone**, for a device the phone plays to by itself.
 - **From outside the home, over the public address,** an item goes one way only.
 - **A TV that calls a broken stream a normal stop** is not asked for its source: the item waits at its place, and Play asks for a new address.
 - A Chromecast's codes for "I cannot play this" are taken from Google's list and were not seen on a device.
-- Totum TV keeps its own hand-over (ADR 297). It fits as a device that gets the original and says what it cannot play.
+- **A Totum TV that says a picture is too slow** plays it on. Converting it then waits for the picture converter.
 - Films with copy protection are out of scope.
 
 ## What was run and seen (28 December 2026)
@@ -122,5 +138,7 @@ On GitHub, before the pull request:
 - **A look at the requests in flight could fail** when the only one ended just then. One test met it, once. `main` had this too, and there the
   move to another codec would have been lost. The same look was mended in two more places where another thread can empty what is copied:
   the sounds offered to downloads, and saving the decks when the Pi stops.
+
+Totum TV joined the ladder after these runs. Unit tests hold it, one of them over the real link to the real receiver with a pretended player.
 
 No real TV has seen it yet.

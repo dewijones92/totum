@@ -54,8 +54,8 @@ They are `CanPlay` and `CannotPlay` in `:core:cast`, package `…cast.control`, 
 
 ### `"anyway":true` on a load: play what you can
 
-The phone has nothing left to try, or somebody wants it so. The TV then plays the part that it can, also a picture that is too slow, and says
-the rest in `cannot`. It fails only when nothing is left to play. In the code: `CastLoad.playWhatYouCan`.
+The phone has nothing left to try ([ADR 323](0323-nothing-is-refused-while-a-way-is-left.md): its last way). The TV
+then plays the part that it can, also a picture that is too slow, and says the rest in `cannot`. It fails only when nothing is left to play. In the code: `CastLoad.playWhatYouCan`.
 
 ## Old and new together
 
@@ -109,8 +109,9 @@ Media3's own FFmpeg module, `:lib:media3-ffmpeg`: AC-3, E-AC-3, DTS, TrueHD, ALA
 
 ## Decision: the TV is given the original
 
-A TV that says `plays` is handed the original by the phone, unless it has no decoder for the picture (`TotumTvControl.takes`). What it
-refuses is sent packed, as ADR 304 has it. A TV that says no `plays` is served as before. YouTube's separate picture and sound stay packed.
+A TV that says `plays` walks the ladder of [ADR 323](0323-nothing-is-refused-while-a-way-is-left.md), as every device does. It is handed the
+original first, unless its list has no decoder for the picture (`TotumTvControl.takes`) or for the sound (`hears`). What it refuses is sent
+the next way. A TV that says no `plays` is served as before. YouTube's separate picture and sound stay packed.
 
 So the TV reads the files itself, and what the phone learnt about reading them has to be there too: `totumExtractors()` moved from
 `:core:playback` to `:lib:extractors`, which both apps use.
@@ -118,7 +119,7 @@ So the TV reads the files itself, and what the phone learnt about reading them h
 ## Consequences
 
 - The phone can choose before it sends, and convert only the part that needs it after a refusal.
-- What to do with these words on the phone is ADR 323's.
+- What to do with these words on the phone is ADR 323's. `too-slow` waits there for the picture converter.
 - The list for other apps (ADR 315) grows by itself with the decoders.
 - As with every original, the phone's volume boost and silence cutting do not reach the TV. The card on the phone says so.
 

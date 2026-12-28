@@ -17,6 +17,8 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -33,7 +35,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private val host = wanted("TOTUM_RECEIVER_SEES_US_AT")
     private val streams =
         PiStreams(ProcessedSound(), "http://$host:$STREAMS", STREAMS, tools = piMediaTools(File(out, "work")))
-    private val control = OriginalFirst(receiver.name, receiver.control())
+    private val sent = NotesTheWay(receiver.control())
+    private val control = OriginalFirst(receiver.name, sent)
     private val player = ChromecastPlayer(receiver.name, control, streams)
     private val ended = CopyOnWriteArrayList<Boolean>()
     private var loads = 0
@@ -68,6 +71,12 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
             Step.SOUND_FIRST -> soundThenPicture(kind)
         }
     }.getOrElse { "failed: $it" }
+
+    /** What the receiver was given last, so that a row that works also says whether it was the original. */
+    fun wayThatPlays(): String {
+        val load = sent.last ?: return "nothing"
+        return load.file?.let { "the original, ${it.kind}" } ?: "pieces, ${load.contentType}"
+    }
 
     fun stop() {
         player.stop()
@@ -241,6 +250,17 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         const val GREEN_SHARE = 0.6
         const val CHANGED_SHARE = 0.02
         const val PERCENT = 100
+    }
+}
+
+private class NotesTheWay(private val device: CastControl) : CastControl by device {
+    @Volatile
+    var last: CastLoad? = null
+        private set
+
+    override fun load(what: CastLoad) {
+        last = what
+        device.load(what)
     }
 }
 

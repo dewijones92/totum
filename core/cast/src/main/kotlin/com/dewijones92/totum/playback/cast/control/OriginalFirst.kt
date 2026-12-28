@@ -96,7 +96,7 @@ public class OriginalFirst(
 
     override fun reading(): CastReading? = control.reading()?.also { heard ->
         val begun = synchronized(lock) { current?.takeIf { it.playsNowFor(heard) } }
-        begun?.what?.ifItPlays?.invoke()
+        begun?.what?.ifItPlays?.invoke(control.cannotPlay)
     }
 
     override fun stop() {

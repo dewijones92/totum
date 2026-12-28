@@ -15,6 +15,7 @@ import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
 import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
@@ -154,6 +155,7 @@ internal class FirstReachableControl(
     override val way: SendWay get() = current.way
     override val format: CastFormat get() = current.format
     override val showsPictures: Boolean get() = current.showsPictures
+    override val takesNone: NoOriginal? get() = current.takesNone
     override val showsStills: Boolean get() = current.showsStills
     override val keepsAddressesPrivate: Boolean get() = current.keepsAddressesPrivate
     override val model: String? get() = current.model

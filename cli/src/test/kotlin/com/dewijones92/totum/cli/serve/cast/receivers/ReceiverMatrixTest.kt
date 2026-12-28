@@ -39,7 +39,7 @@ class ReceiverMatrixTest(private val name: String) {
         val wrong = whatIsWrong(step)
         val gap = receiver.gaps.firstOrNull { it.covers(kind, step) }
         val known = if (gap == null) "" else " [known gap: ${gap.why}]"
-        say("=> ${kind.name} ${step.name}: ${wrong ?: "works"}$known")
+        say("=> ${kind.name} ${step.name}: ${wrong ?: "works"}$known [sent as: ${bench.wayThatPlays()}]")
         return when {
             wrong == null && gap == null -> "✅"
             wrong != null && gap != null -> "🟡"

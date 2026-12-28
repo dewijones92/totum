@@ -2,9 +2,12 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.Picture
+import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
@@ -34,8 +37,7 @@ internal interface Ways {
     fun anotherVersion(mediaId: String): Boolean
     fun trouble(item: CastItem, url: String): WhyItFailed?
     fun <T> movingOn(mediaId: String, why: Why, open: () -> T): T
-    fun pictureLeftOut(mediaId: String, why: Why)
-    fun offer(mediaId: String, offer: SoundOffer)
+    fun tell(mediaId: String, facts: Sending.() -> Sending)
 }
 
 public class SendingWalk internal constructor(
@@ -43,20 +45,24 @@ public class SendingWalk internal constructor(
     private val ways: Ways,
     private val memory: SendingMemory,
 ) {
-    private class Opened(val url: String, val type: String, val picture: Boolean, val file: FileFacts? = null)
+    private class Opened(
+        val url: String,
+        val type: String,
+        val picture: Boolean,
+        val file: FileFacts? = null,
+        val inPart: Boolean = false,
+    )
 
     private val item = wanted.item
     private val receiver = wanted.receiver
     private val saysItTakes = wanted.takes.saysItTakes
     private val choice = memory.choiceFor(receiver)
-    private val look = if (wanted.format == CastFormat.DASH) {
-        Look.None(NoOriginal.THIS_WAY_CANNOT_CARRY_IT)
-    } else {
-        ways.look(wanted, item, anyway = false)
-    }
+    private val takesFiles = wanted.takes.takesNone != NoOriginal.THIS_WAY_CANNOT_CARRY_IT
+    private val look = ways.look(wanted, item, anyway = false)
     private val kind: FileKind? = look.kind
     private val hears = kind?.sound?.let(wanted.takes::hears) ?: Takes.NOT_SAID
     private val pictureWanted = !item.listening && (kind?.picture ?: (item.picture != Picture.NO))
+    private val canBeChosen = SendingLadder.canBeChosen(kind?.sound)
     private val isHeard = SendingLadder.isHeard(kind?.sound, hears, choice)
     private val refusedBefore = kind?.let { memory.refusedBy(receiver, saysItTakes, it) }.orEmpty()
     private val left = ArrayDeque(SendingLadder.rungsFor(theCase()))
@@ -91,9 +97,10 @@ public class SendingWalk internal constructor(
         pictureWanted = pictureWanted,
         picturePieces = look.cutUp,
         hasOtherVersions = item.ladder.size > 1,
-        soundLiesApart = item.separateAudioUrl != null && wanted.format != CastFormat.DASH,
+        soundLiesApart = item.separateAudioUrl != null && takesFiles,
         soundGoesAlone = !CastStreamServer.isAList(item.uri) ||
             (wanted.format != CastFormat.DASH && LocalManifests.servesManifest(item.uri)),
+        playsWhatItCan = wanted.takes.playsWhatItCan,
         refusedBefore = refusedBefore,
     )
 
@@ -107,12 +114,24 @@ public class SendingWalk internal constructor(
         ifRefused = { atMs -> after(this, title, atMs) },
         ifItPlays = ::played,
         sourceTrouble = { ways.trouble(item, url) },
+        playWhatYouCan = inPart,
     )
 
-    private fun played() {
+    private fun played(without: List<CannotPlay>) {
         val rung = at ?: return
-        Diag.log("cast", "dewidebug ${item.mediaId}: $rung plays on $receiver")
+        val lacks = CannotPlay.onTheWire(without).ifEmpty { "nothing" }
+        Diag.log("cast", "dewidebug ${item.mediaId}: $rung plays on $receiver [it lacks $lacks]")
         kind?.let { memory.worked(receiver, it, rung) }
+        if (rung == Rung.WHAT_PLAYS) without.filterNot { it.why in PLAYS_ALL_THE_SAME }.forEach(::tellItLacks)
+    }
+
+    private fun tellItLacks(gone: CannotPlay) {
+        val leftOut = Part.LeftOut(Why(Reason.CANNOT_PLAY_THIS_FORMAT))
+        when (gone.part) {
+            CannotPlay.Part.PICTURE -> ways.tell(item.mediaId) { copy(picture = leftOut) }
+            CannotPlay.Part.SOUND -> ways.tell(item.mediaId) { copy(sound = leftOut) }
+            CannotPlay.Part.FILE -> Unit
+        }
     }
 
     private fun after(refused: Opened, title: String, atMs: Long): NextWay {
@@ -162,7 +181,8 @@ public class SendingWalk internal constructor(
     }
 
     private fun openOn(rung: Rung): Opened? = when (rung) {
-        Rung.ORIGINAL -> whole(look as? Look.Whole ?: ways.look(wanted, item, anyway = true))
+        Rung.ORIGINAL -> theOriginal()
+        Rung.WHAT_PLAYS -> theOriginal(inPart = true)
         Rung.PIECES -> pieces(item)
         Rung.OTHER_VERSION -> if (ways.anotherVersion(item.mediaId)) {
             left.addFirst(Rung.OTHER_VERSION)
@@ -178,9 +198,12 @@ public class SendingWalk internal constructor(
         }
     }
 
-    private fun whole(look: Look): Opened? {
+    private fun theOriginal(inPart: Boolean = false): Opened? =
+        whole(look as? Look.Whole ?: ways.look(wanted, item, anyway = true), inPart)
+
+    private fun whole(look: Look, inPart: Boolean = false): Opened? {
         val given = (look as? Look.Whole)?.let { ways.give(it, wanted) } ?: return null
-        return Opened(given.url, given.type, given.file.kind.picture, given.file)
+        return Opened(given.url, given.type, given.file.kind.picture, given.file, inPart)
     }
 
     private fun pieces(item: CastItem): Opened? {
@@ -190,17 +213,25 @@ public class SendingWalk internal constructor(
     }
 
     private fun whyConverted(): Reason? = when {
-        !SendingLadder.canBeChosen(kind?.sound) -> null
-        choice == SoundSent.CONVERTED -> Reason.CHOSEN_BY_YOU
-        !isHeard -> Reason.OFTEN_STAYS_SILENT
+        canBeChosen && choice == SoundSent.CONVERTED -> Reason.CHOSEN_BY_YOU
+        hears == Takes.NO -> Reason.CANNOT_PLAY_THIS_FORMAT
+        canBeChosen && !isHeard -> Reason.OFTEN_STAYS_SILENT
         else -> null
     }
 
     private fun tellAbout(rung: Rung, opened: Opened) {
         val soundAlone = rung == Rung.SOUND_FILE || rung == Rung.SOUND_ONLY
-        if (soundAlone && look.cutUp != Takes.NO) ways.pictureLeftOut(item.mediaId, Why(Reason.REFUSED))
-        if (look !is Look.Whole || !SendingLadder.canBeChosen(kind?.sound)) return
-        val isOriginal = opened.file != null
-        ways.offer(item.mediaId, if (isOriginal) SoundOffer.CONVERT_IT else SoundOffer.SEND_THE_ORIGINAL)
+        if (soundAlone && look.cutUp != Takes.NO) {
+            ways.tell(item.mediaId) { copy(picture = Part.LeftOut(Why(Reason.REFUSED))) }
+        }
+        if (look !is Look.Whole || !canBeChosen || opened.inPart) return
+        val offer = if (opened.file != null) SoundOffer.CONVERT_IT else SoundOffer.SEND_THE_ORIGINAL
+        val wouldBeSilent = offer == SoundOffer.SEND_THE_ORIGINAL && hears == Takes.NO
+        if (!wouldBeSilent) ways.tell(item.mediaId) { copy(soundOffer = offer) }
+    }
+
+    private companion object {
+        /** The TV plays these on, or tries to. */
+        val PLAYS_ALL_THE_SAME = setOf(CannotPlay.Why.TOO_SLOW, CannotPlay.Why.TOO_MUCH)
     }
 }

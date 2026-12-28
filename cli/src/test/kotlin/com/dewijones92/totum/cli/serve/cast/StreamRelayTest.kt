@@ -10,8 +10,6 @@ import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.HttpRequest
 import com.dewijones92.totum.playback.cast.WantedThere
-import com.dewijones92.totum.playback.cast.control.TakesFile
-import com.dewijones92.totum.playback.cast.control.TakesFiles
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
@@ -226,7 +224,7 @@ class StreamRelayTest {
         val tv = PiCastTv("LG TV") { null }
 
         val item = CastItem("a", upstream, listening = true, durationMs = 5_000)
-        val wanted = WantedThere(item, "LG TV", CastFormat.DASH, TakesFiles { TakesFile.As(it.type) })
+        val wanted = WantedThere(item, "LG TV", CastFormat.DASH, FakeCastControl())
         val manifest = s.walk(tv, wanted, SoundSettings()).url!!
         fetch(manifest.replace("manifest.mpd", "audio/0.m4s"))
 

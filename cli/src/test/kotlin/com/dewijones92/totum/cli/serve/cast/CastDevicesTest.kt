@@ -13,10 +13,12 @@ import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -265,11 +267,13 @@ class CastDevicesTest {
         )
 
         assertEquals(CastFormat.DASH, both.format)
+        assertEquals(NoOriginal.THIS_WAY_CANNOT_CARRY_IT, both.takesNone)
         assertTrue(both.reachable())
         both.load("u", "t", "T", 0, picture = false)
         both.pause(true)
 
         assertEquals(CastFormat.HLS, both.format)
+        assertNull(both.takesNone)
         assertEquals(listOf("reachable=false"), cast.calls.filterNot { it == "stop" })
         assertEquals(listOf("reachable=true", "load u", "pause=true"), airplay.calls)
     }

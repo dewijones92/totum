@@ -60,7 +60,7 @@ internal class NearbyCastSession(
                 format = control.format,
                 takes = control,
                 onlyFromThePhone = control.playsOnlyFromThePhone,
-                to = activeDevice?.id.takeUnless { control.way == SendWay.TOTUM_TV },
+                to = activeDevice?.id.takeUnless { control.isAnOlderTotumTv },
                 subtitleLanguage = preferredSubtitleLanguage,
             )
         },
@@ -294,6 +294,9 @@ internal class NearbyCastSession(
             }
     }
 }
+
+/** One that does not say what it plays. It is sent our pieces only, and nothing is remembered against it. */
+private val CastControl.isAnOlderTotumTv: Boolean get() = way == SendWay.TOTUM_TV && canPlay == null
 
 internal object NearbyCommandWire {
     private const val KEY_ID = "nearby_id"

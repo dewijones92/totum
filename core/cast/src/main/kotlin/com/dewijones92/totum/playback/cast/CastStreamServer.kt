@@ -10,8 +10,8 @@ import com.dewijones92.totum.domain.pictureAt
 import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Shape
-import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.cast.control.SoundSent
@@ -360,11 +360,8 @@ public class CastStreamServer(
             }
         }
 
-        override fun pictureLeftOut(mediaId: String, why: Why) = facts.about(mediaId) {
-            copy(picture = Part.LeftOut(why))
-        }
-
-        override fun offer(mediaId: String, offer: SoundOffer) = facts.about(mediaId) { copy(soundOffer = offer) }
+        override fun tell(mediaId: String, facts: Sending.() -> Sending) =
+            this@CastStreamServer.facts.about(mediaId, facts)
     }
 
     private fun beat() {
@@ -968,7 +965,7 @@ public class CastStreamServer(
     public fun urlFor(item: CastItem, format: CastFormat = CastFormat.DASH): String? {
         if (!soundOnlyNext.remove(item.mediaId)) return pieces(item, format)
         return pieces(item.soundOnly(), format)
-            ?.also { ways.pictureLeftOut(item.mediaId, Why(Reason.REFUSED)) }
+            ?.also { facts.about(item.mediaId) { copy(picture = Part.LeftOut(Why(Reason.REFUSED))) } }
     }
 
     private fun pieces(item: CastItem, format: CastFormat, hasAnotherWay: Boolean = false): String? {
@@ -996,7 +993,7 @@ public class CastStreamServer(
                 ?.also { facts.givenAsItIs(item.mediaId, relayed = true, again = item.mediaId in movingOn) }
         }
 
-    public fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
+    internal fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
         val given = originals.open(item, owner, random.token(), boundBase(), takes)
         if (given is Original.Given) {
             latest.remove(item.mediaId)

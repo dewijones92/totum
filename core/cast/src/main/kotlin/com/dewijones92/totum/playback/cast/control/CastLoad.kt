@@ -24,9 +24,10 @@ public class CastLoad(
     public val picture: Boolean,
     public val file: FileFacts? = null,
     public val ifRefused: ((atMs: Long) -> NextWay)? = null,
-    public val ifItPlays: (() -> Unit)? = null,
+    public val ifItPlays: ((without: List<CannotPlay>) -> Unit)? = null,
     /** Whether it is the source and not the device. Null when it is not. Asks the source, so it can take a while. */
     public val sourceTrouble: (() -> WhyItFailed?)? = null,
+    /** Only on the last way, when every way that gives both was refused. */
     public val playWhatYouCan: Boolean = false,
 )
 
@@ -52,6 +53,9 @@ public fun interface TakesFiles {
     public val takesNone: NoOriginal? get() = null
     public fun hears(sound: String): Takes = Takes.NOT_SAID
     public val saysItTakes: String? get() = null
+
+    /** Whether it can be asked to play the picture without the sound, or the sound without the picture. */
+    public val playsWhatItCan: Boolean get() = false
 }
 
 public sealed interface TakesFile {

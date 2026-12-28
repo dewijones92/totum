@@ -656,7 +656,8 @@ asked for. The device sees one address of ours, good for that item only.
 - A film in pieces inside (fMP4, as some recorders write it) goes as it is too, with an index or without one.
   Without an index a long one starts slowly on Kodi for Android: about 20 s for 10 minutes on GitHub's emulator, and more the longer the film
   is. If its pieces of sound and picture do not line up, both Kodis fall back 3 to 5 s at a kept place and at a jump.
-- What comes apart (YouTube with its picture) and only the sound of a film go as before, and so does every Chromecast and every Totum TV.
+- What comes apart (YouTube with its picture) and only the sound of a film go as before, and so does every Chromecast.
+- A Totum TV is given the original when it says what it can play. An older one gets our pieces as before.
 - What happens when the device refuses it, and which films are converted first, is in the next section.
 - The volume boost and Skip silences do not change a file that is sent as it is. The card says so, for whichever of them is switched on.
 - In a report: `the original, <kind>, <bytes>` with who it was given to, and `not given as its original: <why>`.
@@ -665,7 +666,7 @@ asked for. The device sees one address of ours, good for that item only.
 
 Totum tries the ways it has one after the other, each once, from the same place: the original, our own pieces with the sound as AAC, another
 version the source has, the sound alone. Only then it says that it does not play, and why. It is the same for a Chromecast, a DLNA TV, AirPlay,
-Kodi and a PC page. An item that no way plays is never marked as played.
+Kodi, a PC page and a Totum TV. An item that no way plays is never marked as played.
 
 - A network that breaks, a device that is gone, a file that is gone and a source that does not answer are no refusals. They end it with that
   reason.
@@ -674,6 +675,8 @@ Kodi and a PC page. An item that no way plays is never marked as played.
 - **A film with DTS or TrueHD gets converted stereo sound** unless the device lists that sound, because many TVs play it silently. The picture
   is not touched. The card says the surround sound is lost and has **🔊 Send the original sound**. With AC-3 or E-AC-3 the film goes as it is and
   the card has **🔇 No sound? Convert it**. The choice holds for that device.
+- **A Totum TV says itself which sounds it decodes.** Those go as they are, and every other one is converted at once. When every way was
+  refused, it is asked to play what it can: the picture without the sound, or the sound without the picture. The card says which is missing.
 - An AVI with DTS goes as the original all the same: converted, it would have no picture.
 - What worked and what was refused is remembered per device and kind of file, for 14 days or until the device lists something else. It
   changes the order only.

@@ -58,7 +58,14 @@ public interface CastControl : TakesFiles {
     public fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean)
     public fun load(what: CastLoad): Unit = load(what.url, what.contentType, what.title, what.startAtMs, what.picture)
     override fun takes(file: FileKind): TakesFile = TakesFile.As(file.type)
-    override val takesNone: NoOriginal? get() = NoOriginal.NO_SCREEN.takeUnless { showsPictures }
+
+    /** What reads DASH, a Chromecast or a page, takes only our pieces, unless it says otherwise. */
+    override val takesNone: NoOriginal?
+        get() = when {
+            format == CastFormat.DASH -> NoOriginal.THIS_WAY_CANNOT_CARRY_IT
+            showsPictures -> null
+            else -> NoOriginal.NO_SCREEN
+        }
     public fun pause(paused: Boolean)
     public fun seek(positionMs: Long)
     public fun rate(rate: Float) {}

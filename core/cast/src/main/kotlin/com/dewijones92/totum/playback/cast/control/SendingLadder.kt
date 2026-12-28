@@ -2,7 +2,7 @@ package com.dewijones92.totum.playback.cast.control
 
 import com.dewijones92.totum.domain.sending.Reason
 
-public enum class Rung { ORIGINAL, PIECES, OTHER_VERSION, SOUND_FILE, SOUND_ONLY }
+public enum class Rung { ORIGINAL, PIECES, OTHER_VERSION, SOUND_FILE, SOUND_ONLY, WHAT_PLAYS }
 
 public enum class Takes { YES, NO, NOT_SAID }
 
@@ -18,6 +18,7 @@ public data class SendingCase(
     public val hasOtherVersions: Boolean = false,
     public val soundLiesApart: Boolean = false,
     public val soundGoesAlone: Boolean = true,
+    public val playsWhatItCan: Boolean = false,
     public val refusedBefore: Set<Rung> = emptySet(),
 )
 
@@ -40,6 +41,7 @@ public object SendingLadder {
         Reason.NO_ANSWER,
         Reason.DID_NOT_FETCH_IT,
         Reason.LOST,
+        Reason.DID_NOT_START,
         Reason.NO_ADDRESS,
         Reason.VPN_IN_THE_WAY,
         Reason.SOURCE_NOT_REACHED,
@@ -55,7 +57,12 @@ public object SendingLadder {
             else -> listOf(Rung.PIECES)
         }
         val full = if (originalFirst(case, isLeft = cut.isNotEmpty())) whole + cut else cut + whole
-        return (full + soundAlone(case)).ifEmpty { listOf(Rung.PIECES) }
+        val inPart = if (case.playsWhatItCan && case.pictureWanted && whole.isNotEmpty()) {
+            listOf(Rung.WHAT_PLAYS)
+        } else {
+            emptyList()
+        }
+        return (full + soundAlone(case) + inPart).ifEmpty { listOf(Rung.PIECES) }
     }
 
     public fun movesARung(reason: Reason?): Boolean = reason !in NO_REFUSAL
