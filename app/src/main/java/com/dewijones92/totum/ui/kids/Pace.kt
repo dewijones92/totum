@@ -17,7 +17,7 @@ import com.dewijones92.totum.diagnostics.quick.findActivity
 import com.dewijones92.totum.kids.KidsCorner
 import java.util.EnumMap
 
-internal enum class Showing { FIRST_SCREEN, JOURNEY, GAME, VOYAGE }
+internal enum class Showing { FIRST_SCREEN, JOURNEY, GAME, VOYAGE, EVENING }
 
 internal class Pace {
     var falls by mutableStateOf(true)

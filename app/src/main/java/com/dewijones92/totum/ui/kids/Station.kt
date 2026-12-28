@@ -112,12 +112,12 @@ private fun Tiles(visit: Visit, night: Boolean, look: Look, there: Boolean) =
         if (look.room.low) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(EDGE), Alignment.CenterVertically) {
                 if (flags) FlagRope(visit, look, across = 2)
-                Box(Modifier.weight(1f)) { GameChooser(visit.games, night, look.clock, visit::play) }
+                Box(Modifier.weight(1f)) { GameChooser(visit, night, look.clock) }
             }
         } else {
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(GAP)) {
                 if (flags) FlagRope(visit, look, across = visit.languages.size + 1, Modifier.fillMaxWidth())
-                Box(Modifier.weight(1f)) { GameChooser(visit.games, night, look.clock, visit::play) }
+                Box(Modifier.weight(1f)) { GameChooser(visit, night, look.clock) }
             }
         }
     }

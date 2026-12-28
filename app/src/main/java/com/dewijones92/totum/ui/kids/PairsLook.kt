@@ -38,9 +38,12 @@ internal object PairsLook : GameLook<PairsRound>(PairsRound::class) {
         }
 
     @Composable
-    override fun Playing(round: PairsRound, clock: FloatState, onTap: (Int) -> Unit) =
+    override fun Playing(round: PairsRound, clock: FloatState, onTap: (Int) -> Unit) {
+        val feedback = LocalFeedback.current
         PictureGrid(round.cards.size) { spot, size ->
             val up = round.faceUp(spot)
+            val mark = markOf(round, spot, feedback)
+            val wobble = if (mark == CardMark.TRY_AGAIN) feedback?.token ?: 0 else 0
             PictureCard(
                 spot = spot,
                 size = size,
@@ -51,8 +54,11 @@ internal object PairsLook : GameLook<PairsRound>(PairsRound::class) {
                 language = round.language,
                 word = round.cards[spot].word.clip(round.language).takeIf { up },
                 faceDown = !up,
+                mark = mark,
+                wobbleToken = wobble,
             )
         }
+    }
 
     override fun landscape(round: PairsRound): Place = placeOf(round.cards.first().word.set)
 }

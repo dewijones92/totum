@@ -24,6 +24,7 @@ import com.dewijones92.totum.kids.AndroidPhoneSound
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Language
+import com.dewijones92.totum.kids.VisitLength
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.ownvoice.OwnRecordings
 import com.dewijones92.totum.ownvoice.OwnVoice
@@ -42,6 +43,7 @@ import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.support.PhoneInHand.eventually
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_EVENING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_JOURNEY_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
@@ -287,6 +289,37 @@ class AnAlarmComesThroughAPinnedAppTest {
         assertTrue("the train never came to the meadow", arrived)
         assertTrue("nobody got off", OwnScreen.tagged(KIDS_FRIEND_TAG).isNotEmpty())
         TestShots.take("alarm-over-the-journey-afterwards")
+    }
+
+    @Test
+    fun inTheEveningAtTheEndOfAVisitItRingsAndTheEveningIsBackAfterwards() {
+        val corner = container.kidsCorner
+        val length = corner.settings.value.visit
+        val clock = corner.now
+        val opened = clock()
+        try {
+            onMain { corner.change("test") { it.copy(visit = VisitLength.SHORT) } }
+            corner.now = { opened }
+            kidLockWithItsOwnPin {
+                onMain {
+                    corner.start("test")
+                    corner.now = { opened + Duration.ofHours(1).toMillis() }
+                }
+            }
+            fun evening() = OwnScreen.tagged(KIDS_EVENING_TAG).isNotEmpty()
+            assertTrue("no evening", eventually { evening() })
+            ring()
+            assertItCanBeStopped()
+            TestShots.take("alarm-over-the-evening")
+            letTheFirstMomentsPass()
+            touchDismiss()
+            assertItStopped()
+            assertTrue("the evening is not back", eventually { app.inFront && evening() })
+            assertTrue("the lock or its pin is gone", container.kidLock.locked.value && PhoneInHand.pinned)
+        } finally {
+            corner.now = clock
+            onMain { corner.change("test") { it.copy(visit = length) } }
+        }
     }
 
     @Test

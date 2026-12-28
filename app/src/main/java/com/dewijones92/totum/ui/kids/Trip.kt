@@ -90,6 +90,9 @@ internal class Halt {
     val aboard: List<String?>
         get() = trip?.let { if (it.over) stillAboard(it.aboard, it.leaving.size) else it.aboard } ?: FIRST_LOADS
 
+    val abed: List<String>
+        get() = (friends.map(Friend::drawn) + aboard.filterNotNull() + FIRST_LOADS).distinct().take(FIRST_LOADS.size)
+
     fun shot(stage: Stage): Shot = trip?.shot(stage) ?: stage.atRest(FIRST_LOADS.size)
 
     fun depart(round: Round, room: Int, moves: Boolean) {
