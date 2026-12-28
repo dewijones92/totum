@@ -100,18 +100,12 @@ internal class WhoDecodes : AnalyticsListener {
     var isPassedOn = false
         private set
 
-    var picture: String? = null
-        private set
-
     override fun onVideoDecoderInitialized(
         eventTime: AnalyticsListener.EventTime,
         decoderName: String,
         initializedTimestampMs: Long,
         initializationDurationMs: Long,
-    ) {
-        picture = decoderName
-        Diag.log(TAG, "dewidebug the picture is decoded by $decoderName")
-    }
+    ) = Diag.log(TAG, "dewidebug the picture is decoded by $decoderName")
 
     override fun onAudioDecoderInitialized(
         eventTime: AnalyticsListener.EventTime,

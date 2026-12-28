@@ -14,10 +14,12 @@ import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import com.dewijones92.totum.playback.cast.control.CannotPlay.Part
 
 @OptIn(UnstableApi::class)
@@ -35,6 +37,14 @@ internal class DecodersInOrder(
             MediaCodecSelector.DEFAULT.getDecoderInfos(kind, secure, tunneling)
                 .filterNot { avoided.avoids(it.mimeType, it.name) }
                 .sortedByDescending { it.hardwareAccelerated }
+        }
+    }
+
+    override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory {
+        val factory = super.getCodecAdapterFactory()
+        return MediaCodecAdapter.Factory { asked ->
+            avoided.opens(asked.codecInfo.mimeType, asked.codecInfo.name)
+            factory.createAdapter(asked)
         }
     }
 
@@ -107,6 +117,10 @@ private fun Throwable.decodersAtFault(): List<Pair<String, String>> = when (this
 
 @OptIn(UnstableApi::class)
 private fun MediaCodecInfo?.named(): Pair<String, String>? = this?.let { it.mimeType to it.name }
+
+@OptIn(UnstableApi::class)
+internal fun Format.kindsOfDecoder(): List<String> =
+    listOfNotNull(sampleMimeType, MediaCodecUtil.getAlternativeCodecMimeType(this))
 
 @OptIn(UnstableApi::class)
 private fun Format.passedOn(): List<Pair<String, String>> =

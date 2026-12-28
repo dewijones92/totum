@@ -80,6 +80,9 @@ too slow for it as well, and it would make the app several times as large. What 
 the app starts again, for a picture until the next film. A sound decoder that fails is broken on that TV. A picture decoder may have met
 a damaged film, and without hardware every film after it would stutter. When none is left, that part has `stopped`.
 
+A decoder is avoided under the kind it was opened for, which is not always the film's: on a TV without Dolby Vision, Media3 opens an HEVC
+decoder for many such films.
+
 **A picture that never appears** counts as a decoder that gave up: not one frame after eight seconds, although there is a screen, it is
 meant to play, and there is something to show (`NeverAppears`). Cheap TV boxes are known for it. The decoder
 itself reports nothing then, and the player would wait for ever.

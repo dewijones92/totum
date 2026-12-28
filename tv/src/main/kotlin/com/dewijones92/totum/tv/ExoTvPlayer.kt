@@ -49,7 +49,7 @@ internal class ExoTvPlayer(
             look()
         },
         onNeverAppears = { format ->
-            val gaveUp = listOfNotNull(whoDecodes.picture?.let { format.sampleMimeType.orEmpty() to it })
+            val gaveUp = listOfNotNull(avoided.openedForThePicture)
             val trouble = DecoderTrouble(CannotPlay.Part.PICTURE, format, tooMuch = false, decoders = gaveUp)
             if (exo?.let { parts.goOnAfter(trouble, it) } != true) {
                 fail(TvFailure(TvFailure.Kind.DECODER, format.words()))
