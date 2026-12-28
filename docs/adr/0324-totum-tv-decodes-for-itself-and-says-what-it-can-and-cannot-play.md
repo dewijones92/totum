@@ -100,8 +100,8 @@ Media3's own FFmpeg module, `:lib:media3-ffmpeg`: AC-3, E-AC-3, DTS, TrueHD, ALA
 - **The native half is built on GitHub** by `tools/ffmpeg/build-media3-ffmpeg.sh`, from the release on ffmpeg.org with a pinned checksum,
   the same version as the phone's ffmpeg. No binary is in the repo. The script with its options is also what the LGPL asks for: no
   `--enable-gpl` and no `--enable-nonfree`.
-- **For 32-bit and 64-bit ARM**, about 1.4 MB together by Jellyfin's build of the same module. For the emulator x86 is built instead. CI is
-  red when the app is over 4 MB or has no decoder in it.
+- **For 32-bit and 64-bit ARM**, about 1.8 MB together in the app, which is 3.9 MB with both (28 Dec 2026). For the emulator x86 is built
+  instead. CI is red when that app is over 4 MB or has no decoder in it.
 - **It never holds up the phone's release.** If its build fails, the phone's release goes out, and the TV app stays the last one. It is
   built before the signing key is there, so before the phone's app, and then kept: only the first release after a change to it
   waits, for about one minute (62 seconds, measured on GitHub on 28 Dec 2026).
@@ -126,7 +126,8 @@ So the TV reads the files itself, and what the phone learnt about reading them h
 
 `tools/formats/make-tv-clips.sh` makes 25 films in CI, red and then blue over a tone of 440 Hz: H.264 and HEVC with 8 and 10 bits, VP8,
 VP9, AV1, MPEG-2 and Xvid, with twelve kinds of sound, in seven containers. On an Android 8.1 TV emulator each is seen in both colours and
-heard at the right pitch, or the TV names exactly what is missing. That Android has no AV1, which is how the missing half is tried.
+heard at the right pitch, or the TV names exactly what is missing. That Android has no AV1 and no MPEG-2, which is how the missing half is tried.
+**Seen red** without our decoder: every film with AC-3, E-AC-3, DTS, TrueHD or ALAC was silent (28 Dec 2026).
 
 **Only a real TV can show:** passing on to a soundbar, a smooth 1080p and 4K, HDR, the speed of our decoder on 32-bit ARM, and TVs that
 list a decoder they do not have. No test on the emulator makes a decoder give

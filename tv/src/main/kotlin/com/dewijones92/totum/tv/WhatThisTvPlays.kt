@@ -46,8 +46,8 @@ internal class WhatThisTvPlays(private val context: Context) {
         val sizes = decoders.flatMap { decoder ->
             val bits = bitsOf(kind, decoder.profileLevels.map { it.profile })
             PICTURE_HEIGHTS.mapNotNull { height ->
-                decoder.framesPerSecondAt(height)?.let { fps -> PictureSize(height, fps, bits) }
-            }
+                decoder.framesPerSecondAt(evenWidthFor(height), height)?.let { fps -> PictureSize(height, fps, bits) }
+            }.ifEmpty { listOfNotNull(decoder.largest(bits)) }
         }
         return onlyWhatAdds(sizes).map { CanPlay.Picture(kind, by, it.height, it.fps, it.bits) }
     }
@@ -131,7 +131,7 @@ internal fun onlyWhatAdds(sizes: List<PictureSize>): List<PictureSize> = sizes.d
 @OptIn(UnstableApi::class)
 internal val Format.bits: Int?
     get() {
-        val kind = sampleMimeType?.takeIf(MimeTypes::isVideo) ?: return null
+        val kind = sampleMimeType?.takeIf { MimeTypes.isVideo(it) } ?: return null
         return colorInfo?.lumaBitdepth?.takeIf { it > 0 }
             ?: CodecSpecificDataUtil.getCodecProfileAndLevel(this)?.let { bitsOf(kind, listOf(it.first)) }
     }
@@ -150,8 +150,15 @@ private val MediaCodecInfo.by: DecodedBy
     get() = if (hardwareAccelerated) DecodedBy.HARDWARE else DecodedBy.SOFTWARE
 
 @OptIn(UnstableApi::class)
-private fun MediaCodecInfo.framesPerSecondAt(height: Int): Int? {
-    val width = evenWidthFor(height)
+private fun MediaCodecInfo.largest(bits: Int): PictureSize? {
+    val sizes = capabilities?.videoCapabilities ?: return null
+    val height = sizes.supportedHeights.upper
+    val width = runCatching { sizes.getSupportedWidthsFor(height).upper }.getOrNull() ?: return null
+    return framesPerSecondAt(width, height)?.let { fps -> PictureSize(height, fps, bits) }
+}
+
+@OptIn(UnstableApi::class)
+private fun MediaCodecInfo.framesPerSecondAt(width: Int, height: Int): Int? {
     val sizes = capabilities?.videoCapabilities?.takeIf { it.isSizeSupported(width, height) } ?: return null
     return runCatching { sizes.getSupportedFrameRatesFor(width, height).upper.toInt() }.getOrNull()
 }

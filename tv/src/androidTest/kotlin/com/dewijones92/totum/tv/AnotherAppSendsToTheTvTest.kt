@@ -13,7 +13,10 @@ import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.JdkUpnpHttp
 import com.dewijones92.totum.playback.cast.control.Says
+import com.dewijones92.totum.playback.cast.control.UpnpDevice
+import com.dewijones92.totum.playback.cast.control.UpnpSoap
 import com.dewijones92.totum.playback.cast.discovery.SsdpDiscovery
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFailure
@@ -52,7 +55,8 @@ class AnotherAppSendsToTheTvTest {
     })
     private val filesPort = files.start(0)
     private val ended = CopyOnWriteArrayList<Boolean>()
-    private val sender = DlnaControl("http://$here:${TvWire.RENDERER_PORT}/description.xml", "The TV", pollMs = 200)
+    private val description = "http://$here:${TvWire.RENDERER_PORT}/description.xml"
+    private val sender = DlnaControl(description, "The TV", pollMs = 200)
         .also { it.onEnded = { failed -> ended += failed } }
     private lateinit var scenario: ActivityScenario<TvActivity>
 
@@ -84,6 +88,12 @@ class AnotherAppSendsToTheTvTest {
     private fun send(path: String, title: String = "A film made for this test", type: String = "video/mp4") {
         val facts = FileFacts(FileKind(type), film.size.toLong())
         sender.load(CastLoad("http://$here:$filesPort$path", type, title, 0L, picture = true, file = facts))
+    }
+
+    private fun rendering(action: String, vararg more: Pair<String, String>): Map<String, String> {
+        val http = JdkUpnpHttp()
+        val service = UpnpDevice.parse(http.get(description).body, description).service(UpnpDevice.RENDERING_CONTROL)!!
+        return UpnpSoap(http).call(service, action, listOf("InstanceID" to "0", "Channel" to "Master") + more)
     }
 
     private fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
@@ -194,20 +204,27 @@ class AnotherAppSendsToTheTvTest {
     }
 
     @Test
-    fun theVolumeIsTheOneOfTheTvAlsoWhileAFilmIsHeld() {
+    fun aFilmThatIsMutedIsSilentUntilTheTvIsTurnedUp() {
         val audio = instrumentation.targetContext.getSystemService(AudioManager::class.java)
         assumeFalse("this TV has no volume of its own", audio.isVolumeFixed)
+        val most = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val before = audio.getStreamVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        fun heard() = onMain { home.player.exo!!.volume } * audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         allowMyself()
         send("/film.mp4")
         eventually("it plays", SLOW_MS) { plays() }
         sender.pause(true)
         eventually("it is paused") { sender.reading()?.playsNow == false }
-        val before = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         try {
-            audio.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
-            eventually("silence is known") { home.player.now().volumePercent == 0 }
-            audio.setStreamVolume(AudioManager.STREAM_MUSIC, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0)
-            eventually("turned up is known") { home.player.now().volumePercent == LOUDEST }
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, most / 2, 0)
+            rendering("SetMute", "DesiredMute" to "1")
+            eventually("it is silent") { heard() == 0f && home.player.now().volumePercent == 0 }
+            assertEquals("1", rendering("GetMute")["CurrentMute"])
+
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, most, 0)
+            eventually("it is as loud as the TV") { heard() == most.toFloat() }
+            assertEquals("0", rendering("GetMute")["CurrentMute"])
+            assertEquals("100", rendering("GetVolume")["CurrentVolume"])
         } finally {
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, before, 0)
         }
@@ -233,6 +250,5 @@ class AnotherAppSendsToTheTvTest {
         const val NONSENSE_BYTES = 4_096
         const val NEAR_THE_END_MS = 2_000L
         const val FOUND = 302
-        const val LOUDEST = 100
     }
 }

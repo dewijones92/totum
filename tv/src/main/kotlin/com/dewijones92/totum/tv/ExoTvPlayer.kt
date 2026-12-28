@@ -81,6 +81,7 @@ internal class ExoTvPlayer(
 
     private val putAway = Runnable {
         Diag.log(TAG, "dewidebug nothing plays, so the player is put away")
+        volume.applyTo(null)
         exo?.release()
         exo = null
     }
@@ -168,7 +169,7 @@ internal class ExoTvPlayer(
     }
 
     override fun volume(percent: Int) = onMain {
-        volume.set(percent, exo)
+        volume.set(percent)
         look()
     }
 
