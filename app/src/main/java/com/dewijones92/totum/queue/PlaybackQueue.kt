@@ -49,6 +49,7 @@ import com.dewijones92.totum.domain.pictureForSwitching
 import com.dewijones92.totum.domain.playedFrom
 import com.dewijones92.totum.domain.routeNow
 import com.dewijones92.totum.domain.titleOf
+import com.dewijones92.totum.domain.toldTitle
 import com.dewijones92.totum.domain.wentOnByItself
 import com.dewijones92.totum.music.labelledForPlay
 import com.dewijones92.totum.operations.Operations
@@ -671,7 +672,8 @@ class PlaybackQueue(
             return byYou && openInTheirOwnApp(item, "play now")
         }
         repeatTaps.repeatMs(item.item.id)?.let { sinceLast ->
-            Diag.warn("queue", "play-now REPEAT ${sinceLast}ms apart — ignored: ${item.item.title.take(TITLE_CHARS)}")
+            val title = item.item.toldTitle.take(TITLE_CHARS)
+            Diag.warn("queue", "play-now REPEAT ${sinceLast}ms apart — ignored: $title")
             return true
         }
         return withWaitingAttempt(item.item, quiet) { waiting ->
@@ -1309,7 +1311,7 @@ class PlaybackQueue(
         Diag.log(
             "queue",
             "$why: size=${now.entries.size} current=${now.currentIndex} " +
-                "playing=${now.current?.item?.item?.title ?: "-"}",
+                "playing=${now.current?.item?.item?.toldTitle ?: "-"}",
         )
         if (loadGuard.canPersist) {
             saver.ask(now)

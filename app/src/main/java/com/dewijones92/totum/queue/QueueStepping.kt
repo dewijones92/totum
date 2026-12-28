@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.PlayReason
+import com.dewijones92.totum.domain.toldTitle
 import com.dewijones92.totum.domain.word
 
 internal const val FORWARD = 1
@@ -37,7 +38,7 @@ private suspend fun PlaybackQueue.findAndPlay(direction: Int, keepTo: Listening?
         } else if (!keepTo.admits(entry.item)) {
             passedOver++
         } else if (direction == FORWARD && passOver(entry.item) != null) {
-            finished += "$title (${passOver(entry.item)})"
+            finished += "${entry.item.item.toldTitle.take(STEP_TITLE_CHARS)} (${passOver(entry.item)})"
         } else if (stillToPass > 0) {
             stillToPass--
             Diag.log("queue", "skipping past index $index \"$title\" without starting it; $stillToPass more to pass")

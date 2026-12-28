@@ -208,7 +208,8 @@ class KaraokeOnThePhoneTest {
             "https://karaoke.totum.invalid/tin-boat " +
             "https://songs.example/sing/songs/r7/tin-boat.json " +
             "https://songs.example/sing/songs/r7/tin-boat.jpg " +
-            "https://songs.example/sing/songs/r7/tin-boat/with.mp4"
+            "https://songs.example/sing/songs/r7/tin-boat/with.mp4 " +
+            "title=錫船 · Tin boat, \"無名 · Nobody\""
 
         listOf(false, true).forEach { keepIdentifiers ->
             val redactor = reportRedactorFor(
@@ -217,7 +218,7 @@ class KaraokeOnThePhoneTest {
                 "",
                 builtInBase = "",
                 keepIdentifiers = keepIdentifiers,
-                karaoke = rig.karaoke.settings.value.secrets,
+                karaoke = rig.karaoke.settings.value,
             )
 
             val said = redactor.redact(sample)
@@ -320,7 +321,7 @@ class KaraokeOnThePhoneTest {
         rig.songs()
         rig.karaoke.setAddress("https://new.example")
         rig.karaoke.setAddress("")
-        val redactor = reportRedactorFor("", "", "", builtInBase = "", karaoke = rig.karaoke.settings.value.secrets)
+        val redactor = reportRedactorFor("", "", "", builtInBase = "", karaoke = rig.karaoke.settings.value)
 
         val said = redactor.redact(
             "karaoke:tin-boat 錫船 · Tin boat, songs.example/sing, karaoke:wool-lamp, new.example",

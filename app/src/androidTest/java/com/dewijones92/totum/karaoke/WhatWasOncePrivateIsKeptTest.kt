@@ -23,8 +23,8 @@ class WhatWasOncePrivateIsKeptTest {
     fun turningThePageOffForgetsNothingOfWhatAReportLeavesOut() {
         PrefsKaraokeChoices(context, FILE).apply {
             setAddress("https://songs.example/sing")
-            remember(setOf("karaoke:tin-boat"))
-            remember(setOf("karaoke:wool-lamp"))
+            remember(ids = setOf("karaoke:tin-boat"), names = setOf("Tin"))
+            remember(ids = setOf("karaoke:wool-lamp"), names = setOf("Wool lamp"))
             setAddress("")
         }
 
@@ -35,6 +35,19 @@ class WhatWasOncePrivateIsKeptTest {
             "${afterANewStart.secrets}",
             afterANewStart.secrets.containsAll(listOf("songs.example/sing", "karaoke:tin-boat", "karaoke:wool-lamp")),
         )
+        assertEquals(setOf("Tin", "Wool lamp"), afterANewStart.names)
+    }
+
+    @Test
+    fun namesThatTheFirstVersionKeptWithTheIdsAreStillKnownAsNames() {
+        val ids = setOf("karaoke:tin-boat", "/tin-boat", "songs.example/sing", "songs.example")
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putStringSet("once_seen", ids + setOf("Tin", "無名 · Nobody")).commit()
+
+        val read = PrefsKaraokeChoices(context, FILE).settings.value
+
+        assertEquals(ids, read.onceSeen)
+        assertEquals(setOf("Tin", "無名 · Nobody"), read.names)
     }
 
     private companion object {
