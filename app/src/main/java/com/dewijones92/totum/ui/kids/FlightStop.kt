@@ -262,7 +262,9 @@ private fun Whales(travels: Travels, flown: () -> Float) = OnABoard { board ->
                 modifier = place,
                 seed = nth,
             )
-            if (met.isEmpty() && cue == Cue.HAND) Drawn("✋", side, place.testTag(KIDS_HAND_TAG))
+            if (met.isEmpty() && cue == Cue.HAND) {
+                Box(place, Alignment.BottomEnd) { Drawn("✋", side * 0.5f, Modifier.testTag(KIDS_HAND_TAG)) }
+            }
         }
     }
 }

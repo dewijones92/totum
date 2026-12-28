@@ -82,7 +82,10 @@ internal fun Helping(
     Drawn(
         "✋",
         side,
-        Modifier.standing(board, side) { way.at(share.value).let { Dot(it.x, it.y + 0.08f) } }.testTag(KIDS_HAND_TAG),
+        Modifier.standing(board, side) { way.at(share.value) }.testTag(KIDS_HAND_TAG).graphicsLayer {
+            translationX = size.width * 0.14f
+            translationY = minOf(size.height * 0.86f, (1f - way.at(share.value).y) * board.high)
+        },
     )
 }
 
