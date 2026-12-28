@@ -2680,6 +2680,9 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 | The five tab names are whole on one line at the largest letters, all of one size, untouched at the ordinary setting, and a long press shows a held-back name large | instrumented | `:app` `TheTabNamesStayWholeTest` (2), `AHeldTabNameIsShownLargeTest` (with the phone's own setting changed) |
 | A size in a text never has an ordinary space before its unit | JVM | `:app` `ASizeIsNeverPartedFromItsUnitTest`; the texts code makes are pinned where they are made |
 | The PC screen page a tablet serves says "tablet" | JVM and browser | `:core:cast` `ScreenOnThePiTest` (1 new); `tools/cast-bench/screen/queue-screen.sh`, whose relay path is a tablet |
+| YouTube comments parsing (pinned, creator, verified, hearted, edited, formatted reply counts, Top/Newest sort tokens + positional fallback, total count, top-level and reply continuations, `page(token)`, `repliesFor(token)`, disabled vs empty vs errors) | JVM | `:lib:innertube` `CommentsResponseParserTest`, `HttpYouTubeCommentsTest` |
+| YouTube comments pagination deduplication and retry, Top/Newest sort switching and cache reuse, reply expand/collapse/cache/pagination/retry, per-video LRU cache restoration and eviction, slow answers given up on a video or sort switch, threads closed and reopened while loading, comment timestamp parsing and `SeekSource.COMMENT_TIME_LINK` logging | JVM | `:app` `WatchCommentsTest` |
+| YouTube comments UI with badges, collapsible long text, largest font size (`2x`), expanded replies, sort switching, clickable timestamp seeking, distinct error/disabled/empty states; pictures `comments-rich-list`, `comments-rich-list-largest-letters`, `comments-replies-expanded` | instrumented | `:app` `PlayerCommentsUpgradeTest` |
 
 Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.
 
