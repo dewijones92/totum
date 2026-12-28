@@ -45,7 +45,7 @@ class LinkStallStepper(
     }
 
     fun check(state: PlaybackState?) {
-        if (state == null || state.onCastDevice || !state.hasVideo || state.picturePark || state.hasEnded) {
+        if (state == null || !showsAPictureHere(state)) {
             forget()
             return
         }
@@ -62,6 +62,11 @@ class LinkStallStepper(
             return
         }
         verdictOn(id, state)?.let { act(id, state, it) }
+    }
+
+    private fun showsAPictureHere(state: PlaybackState): Boolean {
+        val pictureIsOff = !state.hasVideo || state.picturePark
+        return !pictureIsOff && !state.onCastDevice && !state.hasEnded
     }
 
     private fun forget() {

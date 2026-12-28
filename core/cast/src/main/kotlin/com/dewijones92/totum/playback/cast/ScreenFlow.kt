@@ -45,9 +45,9 @@ public data class ScreenFlow(
         }
 
         private fun rungsIn(said: String): List<LinkRung> = said.split(',').take(MAX_RUNGS).mapNotNull { rung ->
-            val height = rung.substringBefore(':').toIntOrNull()
-            val kbps = rung.substringAfter(':', "").toIntOrNull()
-            if (height == null || kbps == null || height <= 0 || kbps <= 0) null else LinkRung(height, kbps)
+            val height = rung.substringBefore(':').toIntOrNull()?.takeIf { it > 0 }
+            val kbps = rung.substringAfter(':', "").toIntOrNull()?.takeIf { it > 0 }
+            if (height == null || kbps == null) null else LinkRung(height, kbps)
         }
     }
 }

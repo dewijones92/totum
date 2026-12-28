@@ -123,7 +123,8 @@ public class ScreenPictureJudge(
         val measured = flow.kbps ?: return null
         val full = flow.goalMs > 0 && flow.aheadMs * FULL_OF >= flow.goalMs * FULL_PARTS
         val calmMs = now() - troubleAtMs
-        if (flow.buffering || flow.restIsHere || !full || calmMs < calmWantedMs) return null
+        val calm = !flow.buffering && calmMs >= calmWantedMs
+        if (!calm || !full || flow.restIsHere) return null
         val better = LinkCarries.best(flow.offered, measured)?.takeIf { it.rung.height > playing.rung.height }
             ?: return null
         steppedUpAtMs = now()
