@@ -6,6 +6,7 @@ import kotlin.random.Random
 public object AwkwardText {
 
     public val SECRETS: List<String> = listOf("made-up-device-token-4f3e2d1c0b", "made-up-search-key-99887766")
+    public val NAMES: List<String> = listOf("Wren", "OK", "\u932B\u8239", "a.b", "Tin boat")
     public val HOSTS: List<String> = listOf("home.test", "totum.home.test", "localbox")
 
     public fun samples(count: Int, seed: Int): Sequence<String> {
@@ -66,5 +67,7 @@ public object AwkwardText {
         "\$1", "\\",
         "Dvo\u0159\u00e1k", "\uD83C\uDFBE", "\uD83C", "\uFB05", "\u0130", "plain words", "", "\t", "\u00a0",
         "\r\n", "'", ";", ")", "%20",
+        "Wren", "\"Wren\"", "\"\u932B\u8239\"", "\\\"OK\\\"", "\"axb\"", "\"a.b\"",
+        "title=Wren, ", "Title=OK", "title=\"OK\"", "Tin boat",
     )
 }

@@ -79,7 +79,7 @@ class Karaoke(
                 answer.inWords { "singer=${it.choice.file.singer} canSwitch=${it.choice.canSwitch}" },
         )
         val found = answer.orNull()?.takeIf { asked == settings.value.address } ?: return null
-        choices.remember(found.song.names())
+        remember(listOf(found.song))
         _withBothVersions.update { if (found.choice.canSwitch) it + route.song else it - route.song }
         val item = route.playable.item.copy(mediaUrl = found.choice.file.address, thumbnailUrl = found.song.picture)
         return PlayRoute.AudioStream(route.playable.copy(item = item), viaAudioOnlyUrl = route.soundOnly)
@@ -88,8 +88,13 @@ class Karaoke(
     private fun keep(address: String, songs: List<KaraokeSong>?) {
         if (songs == null && last?.takeIf(::isGood)?.songs != null) return
         last = LastRead(address, clock(), songs)
-        choices.remember(songs.orEmpty().flatMapTo(mutableSetOf()) { it.names() })
+        remember(songs.orEmpty())
     }
+
+    private fun remember(songs: List<KaraokeSong>) = choices.remember(
+        ids = songs.flatMapTo(mutableSetOf()) { listOf(KaraokeIds.id(it.id).value, "/${it.id.value}") },
+        names = songs.flatMapTo(mutableSetOf()) { listOf(it.title.both, it.credit.both) },
+    )
 
     private fun isGood(read: LastRead): Boolean {
         val goodFor = if (read.songs == null) NO_ANSWER_GOOD_FOR_MS else LIST_GOOD_FOR_MS
@@ -104,8 +109,6 @@ class Karaoke(
         const val NO_ANSWER_GOOD_FOR_MS = 30_000L
     }
 }
-
-private fun KaraokeSong.names() = setOf(KaraokeIds.id(id).value, "/${id.value}", title.both, credit.both)
 
 private fun FetchResult.asAnswer(): KaraokeAnswer<String> = when (this) {
     is FetchResult.Success -> KaraokeAnswer.Ok(body)

@@ -12,7 +12,7 @@ import com.dewijones92.totum.data.backup.toBackup
 /** What ADR 266 rewrote in the gathering of a state's rows, worked out as it was before: each answer from the start. */
 public class PlainGathering(private val inputs: AppStateInputs) {
 
-    private val prose = EveryRuleRedactor(inputs.secrets, inputs.hosts)
+    private val prose = EveryRuleRedactor(inputs.secrets, inputs.hosts, names = inputs.names)
     private val groups: List<Pair<String, List<String>>> =
         inputs.backup.groups.map { it.name to it.sources.map(BackupSubscription::id) }
     private val hiddenTitles: Map<String, String> = buildMap {
