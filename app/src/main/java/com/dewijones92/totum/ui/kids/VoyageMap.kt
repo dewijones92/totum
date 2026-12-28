@@ -227,7 +227,7 @@ private fun BoxScope.Done(stop: Stop, side: Dp, cake: Cake?) {
     }
     Spacer(
         Modifier
-            .align(BiasAlignment(-1.1f, -1.1f))
+            .align(BiasAlignment(0f, 1.25f))
             .size(side * 0.32f)
             .testTag("$KIDS_DONE_TAG${stop.name.lowercase()}")
             .shadow(3.dp, CircleShape)

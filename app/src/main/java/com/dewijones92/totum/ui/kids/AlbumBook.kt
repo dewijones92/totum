@@ -67,8 +67,8 @@ internal fun AlbumBook(travels: Travels, look: Look, chapter: Chapter = travels.
             page
                 .fillMaxSize()
                 .shadow(6.dp, RoundedCornerShape(24.dp))
-                .background(KIDS_PAPER, RoundedCornerShape(24.dp))
-                .drawBehind { fold(wide) }
+                .background(KidsLight, RoundedCornerShape(24.dp))
+                .drawBehind { if (wide) fold() }
                 .padding(EDGE),
         ) {
             Headline(chapter, travels, if (look.room.low) 40.dp else 64.dp)
@@ -127,12 +127,8 @@ private fun NotYet(thing: Keepsake, side: Dp, nth: Int) {
     )
 }
 
-private fun DrawScope.fold(wide: Boolean) {
-    val (from, to) = if (wide) {
-        Offset(center.x, size.height * 0.03f) to Offset(center.x, size.height * 0.97f)
-    } else {
-        Offset(size.width * 0.03f, center.y) to Offset(size.width * 0.97f, center.y)
-    }
+private fun DrawScope.fold() {
+    val (from, to) = Offset(center.x, size.height * 0.03f) to Offset(center.x, size.height * 0.97f)
     drawLine(KidsMapSand, from, to, 6.dp.toPx(), alpha = 0.7f)
 }
 
