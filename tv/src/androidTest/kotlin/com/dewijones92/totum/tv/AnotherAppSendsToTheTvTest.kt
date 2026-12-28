@@ -203,7 +203,7 @@ class AnotherAppSendsToTheTvTest {
     @Test
     fun aSearchOnTheNetworkFindsIt() {
         eventually("the TV is found", SLOW_MS) {
-            SsdpDiscovery.scan(bindInterface = card).any { it.isTheRendererOf(home.tvId) && it.host == here }
+            SsdpDiscovery.scan(bindInterface = card).orEmpty().any { it.isTheRendererOf(home.tvId) && it.host == here }
         }
     }
 

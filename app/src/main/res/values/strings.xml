@@ -1014,6 +1014,7 @@
     <string name="notice_stays_without_its_picture">🎧 %1$s goes on as sound on %2$s: its picture could not be loaded</string>
     <string name="notice_stays_without_its_picture_here">🎧 %1$s goes on as sound: its picture could not be loaded</string>
     <string name="notice_picture_stepped_down">📉 The picture kept freezing, so it now plays at %1$s</string>
+    <string name="notice_file_is_gone">⏭️ %1$s was passed over: its file is no longer on this phone</string>
     <string name="notice_would_not_play_there">⏭️ %1$s would not play on %2$s: %3$s</string>
     <string name="notice_repeat_one_off">🔁 Repeat one is off for “%1$s”, so it can play on</string>
     <string name="notice_queue_load_timed_out">⚠️ The queue loaded too slowly: changes are not saved</string>

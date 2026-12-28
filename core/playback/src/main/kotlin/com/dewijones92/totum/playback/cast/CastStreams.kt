@@ -206,6 +206,7 @@ private fun MediaItem.toCastItem(uri: String, subtitleLanguage: String? = null):
             .filter { TvSubtitles.carries(it.mimeType) }
             .map { CastSubtitleSource(it.uri.toString(), it.language, it.label?.toString()) },
         defaultSubtitleLanguage = subtitleLanguage,
+        picture = extras.picture(),
     )
 }
 

@@ -40,6 +40,8 @@ public data class CastItem(
     public val durationMs: Long? = null,
     public val subtitles: List<CastSubtitleSource> = emptyList(),
     public val defaultSubtitleLanguage: String? = null,
+    /** Whether the item has one at all, also when only its sound is wanted. */
+    public val picture: Picture = Picture.UNKNOWN,
 )
 
 public fun CastItem.soundOnly(): CastItem = copy(listening = true, ladder = emptyList())
@@ -818,10 +820,8 @@ public class CastStreamServer(
         val pictureWhy: String,
     )
 
-    private fun Sources.pictureSoFar(): Part = when {
-        video != null -> Part.Unknown
-        else -> SendingFacts.noPicture(listening)
-    }
+    private fun Sources.pictureSoFar(item: CastItem): Part =
+        if (video != null) Part.Unknown else SendingFacts.noPicture(item)
 
     private fun sourcesFor(item: CastItem): Sources? {
         val uri = item.uri
@@ -1036,7 +1036,7 @@ public class CastStreamServer(
         val token = random.token()
         val again = item.mediaId in steppingDown || originals.isRefused(item.mediaId)
         val session = sessionFor(token, item, sources, format)
-        facts.opened(item.mediaId, sources.pictureSoFar(), again)
+        facts.opened(item.mediaId, sources.pictureSoFar(item), again)
         sessions[token] = session
         latest[item.mediaId] = session
         kept.opened(token).mapNotNull { sessions.remove(it) }.forEach { left ->

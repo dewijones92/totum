@@ -80,6 +80,12 @@ internal class FakeCastTv(var screen: CastScreen? = null) : CastTvPort {
         failures += mediaId to reason
     }
 
+    val filesGone = CopyOnWriteArrayList<String>()
+
+    override fun fileGone(mediaId: String) {
+        filesGone += mediaId
+    }
+
     val unreachable = mutableListOf<Pair<String, String>>()
 
     override fun sourceUnreachable(mediaId: String, reason: String) {

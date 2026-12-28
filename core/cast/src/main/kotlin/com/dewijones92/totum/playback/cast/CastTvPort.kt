@@ -21,6 +21,9 @@ public interface CastTvPort {
 
     public fun failed(mediaId: String, reason: String?) {}
 
+    /** The file of this device that is sent was deleted. Told each time it is asked for. */
+    public fun fileGone(mediaId: String) {}
+
     public fun sourceUnreachable(mediaId: String, reason: String) {
         failed(mediaId, reason)
     }

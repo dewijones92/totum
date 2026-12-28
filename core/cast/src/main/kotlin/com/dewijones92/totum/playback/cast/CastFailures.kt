@@ -22,8 +22,14 @@ public class CastFailures(
     private class Told(val why: Why, var failedLastAt: Long)
 
     /** Told after [threshold] failures, but at the first when the file is gone: asking again does not bring it back. */
-    @Synchronized
     public fun failed(mediaId: String, what: String, cause: Throwable): Boolean {
+        val isNews = noted(mediaId, what, cause)
+        if (cause.has<SourceGone>()) tvs.fileGone(mediaId)
+        return isNews
+    }
+
+    @Synchronized
+    private fun noted(mediaId: String, what: String, cause: Throwable): Boolean {
         val at = now()
         val recent = seen.getOrPut(mediaId) { mutableListOf() }
         recent.removeAll { at - it > windowMs }
