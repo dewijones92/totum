@@ -3,6 +3,8 @@ package com.dewijones92.totum.data.words
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.radio.songKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -14,7 +16,9 @@ public sealed interface WordsShown {
     /** [nudgeMs] later than written down; [others] are the ones a person may take instead. */
     public data class Shown(val words: SongWords, val nudgeMs: Long, val others: List<SongWords>) : WordsShown
     public data class Ask(val among: List<SongWords>) : WordsShown
-    public data object Nothing : WordsShown
+
+    /** None that fits. [others] are of the same song, but of a recording of quite another length. */
+    public data class Nothing(val others: List<SongWords> = emptyList()) : WordsShown
     public data class Failed(val detail: String, val retryAfterS: Long?) : WordsShown
 }
 
@@ -28,6 +32,8 @@ public interface WordsChoices {
 }
 
 public class SongWordsFinder(private val source: WordsSource, private val choices: WordsChoices) {
+    /** Two quick taps are written in the order of the taps. */
+    private val oneAfterAnother = Mutex()
 
     public suspend fun find(song: SongAsked): WordsShown = withContext(Dispatchers.IO) { look(song) }
 
@@ -35,7 +41,7 @@ public class SongWordsFinder(private val source: WordsSource, private val choice
         val key = song.key
         if (key == null) {
             log(song, "nobody is credited, so it is not looked for")
-            return WordsShown.Nothing
+            return WordsShown.Nothing()
         }
         val found = when (val answer = source.search(song)) {
             is WordsAnswer.Failed -> {
@@ -51,7 +57,7 @@ public class SongWordsFinder(private val source: WordsSource, private val choice
         val timed = found.count { it.isTimed }
         log(song, "${found.size} by name, $timed timed -> ${pick.told(song)} [chosen before: $before]")
         return when (pick) {
-            WordsPick.Nothing -> WordsShown.Nothing
+            WordsPick.Nothing -> WordsShown.Nothing(others = found.filter { it.isTimed })
             is WordsPick.Ask -> WordsShown.Ask(pick.among)
             is WordsPick.Sure -> WordsShown.Shown(
                 words = pick.words,
@@ -73,7 +79,8 @@ public class SongWordsFinder(private val source: WordsSource, private val choice
     }
 
     private suspend fun keep(song: SongAsked, choice: WordsChoice) {
-        song.key?.let { key -> withContext(Dispatchers.IO) { choices.put(key, choice) } }
+        val key = song.key ?: return
+        oneAfterAnother.withLock { withContext(Dispatchers.IO) { choices.put(key, choice) } }
     }
 
     private fun WordsPick.told(song: SongAsked): String = when (this) {
@@ -117,7 +124,8 @@ public class FileWordsChoices(private val file: File) : WordsChoices {
     private fun load(): Map<String, WordsChoice> = try {
         if (file.exists()) json.decodeFromString(file.readText()) else emptyMap()
     } catch (e: SerializationException) {
-        Diag.warn("words", "dewidebug the choices could not be read; they start again", e)
+        // Without its message, which quotes the file, and that has the names of songs in it.
+        Diag.warn("words", "dewidebug the choices could not be read; they start again [${e::class.simpleName}]")
         emptyMap()
     } catch (e: IOException) {
         Diag.warn("words", "dewidebug the choices could not be read", e)

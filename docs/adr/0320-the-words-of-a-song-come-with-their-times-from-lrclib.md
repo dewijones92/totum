@@ -31,7 +31,7 @@ says (60 seconds when it does not say, an hour at most).
 |---|---|
 | at most 3 s away | those words are shown |
 | at most 10 s away, or a length is not known | Totum asks which one fits |
-| further away | they are offered only under "🔀 Wrong words?" |
+| further away | they are only offered: under "🔀 Wrong words?", or under the text without times or "No lyrics were found" |
 
 **A person has the last word.** "🔀 Wrong words?" offers the others, and two buttons move the words by 0.1 s. Both are remembered for the song,
 in every version of it: a small file on the phone holds the song's name, LRCLIB's number and the nudge.

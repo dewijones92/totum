@@ -167,6 +167,19 @@ class TheWordsFollowTheSongTest {
     }
 
     @Test
+    fun wordsOfQuiteAnotherLengthAreOfferedUnderNoLyrics() {
+        val far = words(5, "Long opening", "a button dances on the stairs", lengthMs = SONG_MS + 40_000)
+        open(listOf(far), letters = 1f)
+
+        compose.waitForNode(hasText(text(R.string.lyrics_none)), WAIT_MS)
+        compose.onNodeWithText(text(R.string.lyrics_others)).assertExists()
+        TestShots.take("words-none-that-fit")
+        compose.onNodeWithTag(LYRICS_CHOICE_TAG).performClick()
+
+        compose.waitForNode(hasText(far.lines.first().text), WAIT_MS)
+    }
+
+    @Test
     fun theLargestLettersFit() {
         show(letters = 2f)
         TestShots.take("words-largest-letters")

@@ -2,6 +2,8 @@ package com.dewijones92.totum.data.words
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.transcript.Cue
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -9,6 +11,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class SongWordsFinderTest {
 
@@ -30,6 +35,19 @@ class SongWordsFinderTest {
 
     private fun finder(vararg all: SongWords) =
         SongWordsFinder({ WordsAnswer.Found(all.toList()) }, FileWordsChoices(file))
+
+    /** Each line of the log with the whole of its exception, as a report has it. */
+    private suspend fun logged(act: suspend () -> Unit): List<String> {
+        val lines = Collections.synchronizedList(mutableListOf<String>())
+        val before = Diag.sink
+        Diag.sink = Diag.Sink { _, _, message, error -> lines += message + error?.stackTraceToString().orEmpty() }
+        try {
+            act()
+        } finally {
+            Diag.sink = before
+        }
+        return lines
+    }
 
     @Test
     fun `the nearest length is taken by itself when it is within three seconds`() = runTest {
@@ -57,7 +75,19 @@ class SongWordsFinderTest {
 
     @Test
     fun `another song of the same length is never shown`() = runTest {
-        assertEquals(WordsShown.Nothing, finder(words(1, 200, title = "Another Song")).find(song))
+        assertEquals(WordsShown.Nothing(), finder(words(1, 200, title = "Another Song")).find(song))
+    }
+
+    @Test
+    fun `when all timed words are of another length none is taken, and all are offered`() = runTest {
+        val far = words(1, 260)
+        val plain = words(2, 200, timed = false)
+
+        assertEquals(WordsShown.Nothing(others = listOf(far)), finder(far).find(song))
+        assertEquals(WordsShown.Shown(plain, 0, others = listOf(far)), finder(far, plain).find(song))
+
+        finder(far).choose(song, far)
+        assertEquals(WordsShown.Shown(far, 0, emptyList()), finder(far).find(song))
     }
 
     @Test
@@ -95,18 +125,36 @@ class SongWordsFinderTest {
     }
 
     @Test
-    fun `a choices file that cannot be read starts again`() = runTest {
-        file.writeText("{ nonsense")
+    fun `a choices file that cannot be read starts again, and the log does not quote it`() = runTest {
+        file.writeText("""{"nobody|made up song": nonsense""")
 
-        assertEquals(1L, (finder(words(1, 200)).find(song) as WordsShown.Shown).words.id)
+        val told = logged { assertEquals(1L, (finder(words(1, 200)).find(song) as WordsShown.Shown).words.id) }
+
+        assertTrue(told.joinToString("\n"), told.any { "could not be read" in it })
+        told.forEach { assertTrue(it, "made up" !in it.lowercase() && "nobody" !in it.lowercase()) }
+    }
+
+    @Test
+    fun `of two quick taps the later one is kept`() = runTest {
+        val second = CountDownLatch(1)
+        val kept = mutableListOf<Long>()
+        val slowAtFirst = object : WordsChoices {
+            override fun of(key: String): WordsChoice? = null
+            override fun put(key: String, choice: WordsChoice) {
+                if (choice.nudgeMs == 100L) second.await(LONG_ENOUGH_MS, TimeUnit.MILLISECONDS) else second.countDown()
+                synchronized(kept) { kept += choice.nudgeMs }
+            }
+        }
+        val finder = SongWordsFinder({ error("asked") }, slowAtFirst)
+
+        listOf(100L, 200L).map { by -> launch { finder.nudge(song, words(1, 200), by) } }.joinAll()
+
+        assertEquals(listOf(100L, 200L), kept)
     }
 
     @Test
     fun `the log says what was decided, and names neither the song nor its words nor their number`() = runTest {
-        val lines = mutableListOf<String>()
-        val before = Diag.sink
-        Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
-        try {
+        val lines = logged {
             val all = arrayOf(words(NUMBER, 200), words(NUMBER + 1, 205))
             finder(*all).find(song)
             finder(*all).choose(song, all[1])
@@ -114,8 +162,6 @@ class SongWordsFinderTest {
             finder(*all).find(song)
             finder(all[1]).find(song.copy(lengthMs = null))
             SongWordsFinder({ WordsAnswer.Failed("HTTP 500") }, FileWordsChoices(file)).find(song)
-        } finally {
-            Diag.sink = before
         }
 
         assertEquals(6, lines.size)
@@ -130,10 +176,11 @@ class SongWordsFinderTest {
     fun `a song that nobody is credited for is not asked about`() = runTest {
         val finder = SongWordsFinder({ error("asked") }, FileWordsChoices(file))
 
-        assertEquals(WordsShown.Nothing, finder.find(song.copy(artist = "")))
+        assertEquals(WordsShown.Nothing(), finder.find(song.copy(artist = "")))
     }
 
     private companion object {
+        const val LONG_ENOUGH_MS = 300L
         const val NUMBER = 7_654_321L
     }
 }

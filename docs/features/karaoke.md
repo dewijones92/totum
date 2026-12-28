@@ -35,7 +35,8 @@ and nobody is asked about them.
   goes there.
 - When Totum is not sure which words belong to this recording, it asks. **🔀 Wrong words?** offers others. **⏪ 0.1 s sooner** and **⏩ 0.1 s later** move them.
   Totum remembers both.
-- Without timed words there is YouTube Music's text, or the text alone.
+- Without timed words that fit there is YouTube Music's text, or the text alone. Timed words of a
+  recording of quite another length are offered under it.
 
 ## Where it lives
 
@@ -78,4 +79,5 @@ Not covered: the real LRCLIB, the real page, a real TV, and what a picture in a 
 ## Next
 
 A colour that follows the singing, the volumes, the singer turned down in any song, the TV app, the kids' corner.
+For words that are seconds off: one touch, "this line is sung now", in place of many taps of 0.1 s.
 Open: [saving a song](../todos/a-karaoke-song-cannot-be-saved-on-the-phone.md), [the Pi](../todos/karaoke-on-the-pis-devices.md).

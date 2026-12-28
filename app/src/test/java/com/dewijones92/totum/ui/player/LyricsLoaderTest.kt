@@ -29,6 +29,9 @@ class LyricsLoaderTest {
 
     private val text = Lyrics("Placeholder line one\nPlaceholder line two", "Source: Musixmatch")
     private val asked = mutableListOf<SongAsked>()
+    private val failing = object : YouTubeMusicCatalogue by FakeYouTubeMusicCatalogue() {
+        override suspend fun lyrics(videoId: String): MusicResult<Lyrics?> = MusicResult.Failure("HTTP 503")
+    }
 
     private fun song(id: String) = MediaItem(
         id = MediaItemId(id),
@@ -109,15 +112,22 @@ class LyricsLoaderTest {
 
     @Test
     fun `a song nobody has words for says so`() = runTest {
-        assertEquals(LyricsState.None, loader(ON_YOUTUBE).load(null))
+        assertEquals(LyricsState.None(), loader(ON_YOUTUBE).load(null))
+    }
+
+    @Test
+    fun `timed words of another length are offered with the text, without it and after a failure`() = runTest {
+        val far = words(1, 260)
+        val source = WordsSource { WordsAnswer.Found(listOf(far)) }
+        val withText = FakeYouTubeMusicCatalogue(lyricsById = mapOf(ON_YOUTUBE to text))
+
+        assertEquals(LyricsState.Shown(text, listOf(far)), loader(ON_YOUTUBE, withText, source).load(null))
+        assertEquals(LyricsState.None(listOf(far)), loader(ON_THE_PHONE, source = source).load(null))
+        assertEquals(LyricsState.Failed("HTTP 503", listOf(far)), loader(ON_YOUTUBE, failing, source).load(null))
     }
 
     @Test
     fun `a failed look is a failure to retry, not a song without lyrics`() = runTest {
-        val failing = object : YouTubeMusicCatalogue by FakeYouTubeMusicCatalogue() {
-            override suspend fun lyrics(videoId: String): MusicResult<Lyrics?> = MusicResult.Failure("HTTP 503")
-        }
-
         assertEquals(LyricsState.Failed("HTTP 503"), loader(ON_YOUTUBE, failing).load(null))
         assertEquals(
             LyricsState.Failed("HTTP 429"),

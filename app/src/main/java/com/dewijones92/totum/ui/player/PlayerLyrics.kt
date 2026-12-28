@@ -48,9 +48,11 @@ internal sealed interface LyricsState {
 
     /** Several fit by name and none by length, so a person says which. */
     data class Ask(val among: List<SongWords>) : LyricsState
-    data class Shown(val lyrics: Lyrics) : LyricsState
-    data object None : LyricsState
-    data class Failed(val detail: String) : LyricsState
+
+    /** In the last three, [others] have times but are of a recording of quite another length: only offered. */
+    data class Shown(val lyrics: Lyrics, val others: List<SongWords> = emptyList()) : LyricsState
+    data class None(val others: List<SongWords> = emptyList()) : LyricsState
+    data class Failed(val detail: String, val others: List<SongWords> = emptyList()) : LyricsState
 }
 
 /** Words with their times first, because they can follow the song; else YouTube Music's text; else any text. */
@@ -87,12 +89,17 @@ internal class LyricsLoader(
         val asked = videoId?.let { catalogue.lyrics(it) }
         val theirs = (asked as? MusicResult.Success)?.value
         val plain = (found as? WordsShown.Shown)?.words?.plain
+        val others = when (found) {
+            is WordsShown.Shown -> found.others
+            is WordsShown.Nothing -> found.others
+            else -> emptyList()
+        }
         return when {
-            theirs != null -> LyricsState.Shown(theirs)
-            plain != null -> LyricsState.Shown(Lyrics(plain, source = null))
-            asked is MusicResult.Failure -> LyricsState.Failed(asked.detail)
+            theirs != null -> LyricsState.Shown(theirs, others)
+            plain != null -> LyricsState.Shown(Lyrics(plain, source = null), others)
+            asked is MusicResult.Failure -> LyricsState.Failed(asked.detail, others)
             found is WordsShown.Failed -> LyricsState.Failed(found.detail)
-            else -> LyricsState.None
+            else -> LyricsState.None(others)
         }
     }
 }
@@ -105,9 +112,10 @@ internal fun lyricsFor(item: MediaItem, catalogue: YouTubeMusicCatalogue, words:
 private fun LyricsState.described(): String = when (this) {
     is LyricsState.Timed -> "${shown.words.lines.size} timed lines, ${shown.others.size} other(s)"
     is LyricsState.Ask -> "${among.size} to choose from"
-    is LyricsState.Shown -> "${lyrics.text.lines().size} lines, source=${lyrics.source ?: "unstated"}"
-    LyricsState.None -> "nobody has any"
-    is LyricsState.Failed -> "failed: $detail"
+    is LyricsState.Shown -> "${lyrics.text.lines().size} lines, source=${lyrics.source ?: "unstated"}, " +
+        "${others.size} other(s) with times"
+    is LyricsState.None -> "none that fit, ${others.size} other(s) with times"
+    is LyricsState.Failed -> "failed: $detail, ${others.size} other(s) with times"
     LyricsState.Closed, LyricsState.Loading -> toString()
 }
 
@@ -133,14 +141,23 @@ internal fun LyricsSection(state: PlaybackState, onSeekTo: (SeekAsk) -> Unit) {
         when (val shown = now) {
             LyricsState.Closed -> LyricsNote(stringResource(R.string.lyrics_show), open)
             LyricsState.Loading -> LyricsNote(stringResource(R.string.lyrics_loading), null)
-            LyricsState.None -> LyricsNote(stringResource(R.string.lyrics_none), null)
-            is LyricsState.Failed -> LyricsNote(stringResource(R.string.lyrics_failed), open)
+            is LyricsState.None -> {
+                LyricsNote(stringResource(R.string.lyrics_none), null)
+                OthersToChoose(shown.others, take)
+            }
+            is LyricsState.Failed -> {
+                LyricsNote(stringResource(R.string.lyrics_failed), open)
+                OthersToChoose(shown.others, take)
+            }
             is LyricsState.Ask -> WordsToChoose(R.string.lyrics_ask, shown.among, take)
             is LyricsState.Timed -> TimedWords(shown.shown, state, onSeekTo, take) { nudged ->
                 now = LyricsState.Timed(nudged)
                 scope.launch { loader.nudge(nudged, state.durationMs) }
             }
-            is LyricsState.Shown -> PlainWords(shown.lyrics)
+            is LyricsState.Shown -> {
+                PlainWords(shown.lyrics)
+                OthersToChoose(shown.others, take)
+            }
         }
         if (now is LyricsState.Shown || now is LyricsState.Timed || now is LyricsState.Ask) {
             Spacer(Modifier.height(4.dp))
@@ -186,7 +203,12 @@ private fun TimedWords(
         }
     }
     if (shown.nudgeMs != 0L) WhoseWords(nudged(shown.nudgeMs))
-    if (wrong) WordsToChoose(R.string.lyrics_others, shown.others, onTake)
+    if (wrong) OthersToChoose(shown.others, onTake)
+}
+
+@Composable
+private fun OthersToChoose(others: List<SongWords>, onTake: (SongWords) -> Unit) {
+    if (others.isNotEmpty()) WordsToChoose(R.string.lyrics_others, others, onTake)
 }
 
 /** The only part that is drawn again as the song goes on. */
