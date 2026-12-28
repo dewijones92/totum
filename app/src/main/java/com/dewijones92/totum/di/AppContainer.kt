@@ -369,6 +369,7 @@ import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackTee
+import com.dewijones92.totum.playback.PlaybackVitals
 import com.dewijones92.totum.playback.SharedPrefsPlaybackSpeedStore
 import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.playback.SleepTimer
@@ -506,6 +507,8 @@ import com.dewijones92.totum.video.FileLiveStatesStore
 import com.dewijones92.totum.video.FileLookupStore
 import com.dewijones92.totum.video.InnerTubePlayerStreams
 import com.dewijones92.totum.video.JellyfinResumeStore
+import com.dewijones92.totum.video.LinkNow
+import com.dewijones92.totum.video.LinkStallStepper
 import com.dewijones92.totum.video.LiveStates
 import com.dewijones92.totum.video.LiveStreamManifest
 import com.dewijones92.totum.video.PictureLimit
@@ -2607,6 +2610,19 @@ class DefaultAppContainer(
     override val offlineChanges: Flow<Boolean>
         get() = networkHealth.changes().map { !it.online }.distinctUntilChanged()
 
+    val linkStalls: LinkStallStepper by lazy {
+        LinkStallStepper(
+            playing = { videoPlaybackLauncher.playingOnTheLink(it) },
+            measuredKbps = PlaybackVitals::measuredKbps,
+            stepDown = { id, kbps, why -> videoPlaybackLauncher.stepDownForLink(id, kbps, why) },
+            announce = { playbackQueue.announce(QueueNotice.PictureSteppedDown(it.text, forTheLink = true)) },
+        )
+    }
+
+    private fun linkNow(): LinkNow? = PlaybackVitals.measuredKbps()
+        ?.takeIf { CastTarget.screen == null }
+        ?.let { LinkNow(it, linkStalls.stalledLately()) }
+
     override val videoPlaybackLauncher: VideoPlaybackLauncher by lazy {
         VideoPlaybackLauncher(
             videoResolver,
@@ -2629,6 +2645,7 @@ class DefaultAppContainer(
             decodeLimits = decodeLimitsStore.load(),
             onDecodeLimitsLearned = decodeLimitsStore::save,
             onPictureChosen = playedPictures::note,
+            link = ::linkNow,
         )
     }
 
@@ -3141,6 +3158,7 @@ private fun followSkipRequests(c: DefaultAppContainer, context: Context) = c.app
         announce = { rung -> c.playbackQueue.announce(QueueNotice.PictureSteppedDown(rung.text)) },
         handled = c.playbackController::pictureStallHandled,
     ).follow(c.playbackController.pictureStalls)
+    c.linkStalls.follow(c.applicationScope, c.playbackController.state)
 }
 
 private fun startHomeAhead(c: DefaultAppContainer) {

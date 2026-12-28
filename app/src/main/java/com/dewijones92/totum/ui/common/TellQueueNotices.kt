@@ -88,7 +88,10 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
     is QueueNotice.SomeAlreadyQueued ->
         resources.getQuantityString(R.plurals.notice_some_already_queued, notice.count, notice.count)
     is QueueNotice.BeyondThisDevice -> warningWords(notice.limit)
-    is QueueNotice.PictureSteppedDown -> getString(R.string.notice_picture_stepped_down, notice.rungText)
+    is QueueNotice.PictureSteppedDown -> getString(
+        if (notice.forTheLink) R.string.notice_link_stepped_down else R.string.notice_picture_stepped_down,
+        notice.rungText,
+    )
     is QueueNotice.WouldNotPlayThere -> getString(
         R.string.notice_would_not_play_there,
         ItemShields.titleOf(notice.item.item),
