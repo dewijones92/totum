@@ -107,7 +107,7 @@ class PublicCastsTest {
         val needed = listOf(
             "manifest.mpd", "hls.m3u8", "hls-video.m3u8", "hls-audio.m3u8", "audio/init.mp4", "audio/0.m4s",
             "audio/412.m4s", "video", "video.mp4", "video.webm", "video/init.mp4", "video/7.m4s", "video/r0",
-            "video/r0.mp4", "video/r2.webm", "subtitles/0.vtt",
+            "video/r0.mp4", "video/r2.webm", "subtitles/0.vtt", "subtitles/0.m3u8",
         )
         needed.forEach { assertEquals(it, 200, status(get(g, "$base/$it"))) }
 
