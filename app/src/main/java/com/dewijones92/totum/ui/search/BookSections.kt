@@ -25,17 +25,19 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.audiobook.ArchiveBooks
 import com.dewijones92.totum.data.audiobook.asItem
 import com.dewijones92.totum.data.search.AudiobookPicks
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchSection
 import com.dewijones92.totum.data.search.toSource
 import com.dewijones92.totum.domain.MediaKind
-import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.ui.common.ActionSheet
 import com.dewijones92.totum.ui.common.HoldingLines
+import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalOpenSource
+import com.dewijones92.totum.ui.common.LocalPlayStates
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.PlayedSheetActions
 import com.dewijones92.totum.ui.common.SheetExtras
@@ -148,7 +150,9 @@ internal fun BookHitRow(
 }
 
 @Composable
-private fun BookMenuSheet(hit: SearchHit.Book, onDismiss: () -> Unit) {
+internal fun BookMenuSheet(hit: SearchHit.Book, onDismiss: () -> Unit) {
+    val actions = LocalItemActions.current
+    val started = LocalPlayStates.current.value.keys.filter { ArchiveBooks.isChapterOf(hit.identifier, it) }
     ActionSheet(
         title = hit.title,
         onPlayInsteadOfCurrent = null,
@@ -167,8 +171,8 @@ private fun BookMenuSheet(hit: SearchHit.Book, onDismiss: () -> Unit) {
         sourcePillar = MediaKind.PODCAST,
         onMoveToTop = null,
         onMoveToBottom = null,
-        onSetPlayed = null,
-        playedActions = PlayedSheetActions.forState(PlayState.Unplayed),
+        onSetPlayed = actions?.let { a -> { played -> started.forEach { a.setPlayed(it, played) } } },
+        playedActions = PlayedSheetActions(markPlayed = false, markUnplayed = started.isNotEmpty()),
         onDismiss = onDismiss,
         extras = SheetExtras(item = hit.asItem()),
     )

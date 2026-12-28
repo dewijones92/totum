@@ -152,6 +152,7 @@ internal fun ActionSheet(
             SheetAction(onAddToPlaylist, Icons.AutoMirrored.Filled.PlaylistAdd, R.string.playlist_add_to, onDismiss)
             SheetAction(onRemoveFromPlaylist, Icons.Filled.Delete, R.string.playlist_remove_from, onDismiss)
             SheetAction(onRemoveFromQueue, Icons.Filled.Delete, R.string.queue_remove, onDismiss)
+            PlayedSheetRows(onSetPlayed, playedActions, onDismiss)
             SheetAction(onPeek, Icons.Outlined.Visibility, R.string.queue_peek, onDismiss)
             SheetAction(extras.onStartRadio, Icons.Outlined.Radio, R.string.music_start_radio, onDismiss)
             SheetAction(extras.onStartDiscover, Icons.Outlined.TravelExplore, R.string.music_start_discover, onDismiss)
@@ -200,7 +201,6 @@ internal fun ActionSheet(
                 onDismiss,
             )
             SheetAction(extras.onGoToAlbum, Icons.Outlined.Album, R.string.go_to_album, onDismiss)
-            PlayedSheetRows(onSetPlayed, playedActions, onDismiss)
             Spacer(Modifier.height(16.dp))
         }
     }

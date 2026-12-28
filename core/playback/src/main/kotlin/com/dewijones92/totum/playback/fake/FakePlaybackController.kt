@@ -375,6 +375,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     override fun resetToStart(itemId: MediaItemId) {
         resetItems += itemId
+        if (armedNext == itemId) disarmNext("${itemId.value} was marked unplayed")
         _state.update { state ->
             if (state?.itemId != itemId) {
                 state

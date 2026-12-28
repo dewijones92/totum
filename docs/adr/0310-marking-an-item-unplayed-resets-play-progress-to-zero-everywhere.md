@@ -2,7 +2,7 @@
 title: Marking an item unplayed resets play progress to zero everywhere
 kind: adr
 status: accepted
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # 310. Marking an item unplayed resets play progress to zero everywhere
@@ -22,15 +22,21 @@ Marking an item unplayed only deleted its local progress row and reconciled YouT
 5. **Jellyfin offline resets could be overwritten by older remote progress**, and `JellyfinResumeStore.setPlayed` read `durationMs` after deleting the local row.
 6. **YouTube outbox updates queued before the reset survived when the account cache did not hold the item yet**, and `AccountPlaybackProgressStore.setPlayed` deleted the local row before `PlayedByHandReporter` read its duration.
 
+7. **YouTube could bring the old place back.** The phone reads the account's history at most every five minutes, so a reset made soon after watching was not told to YouTube ("the account holds no position"), and the next read brought back the place this phone had itself reported.
+
 ## Decision
 
-- **UI (`PlayedSheetActions`).** `ActionSheet` decides its played rows from `PlayState` (or a collection of `PlayState`s for packs): `Unplayed` offers "Mark as played"; `InProgress` offers both "Mark as played" and "Mark as unplayed"; `Played` offers "Mark as unplayed".
-- **One hand-played seam (`HandPlayedProgressStore`).** `AppContainer.progressByHand` wraps `randomStarts` and, on `setPlayed(id, false)`, resets the active player (`PlaybackController.resetToStart`), seeks any Pi target currently holding the item to `0` (`TargetsRepository.resetToStart`), clears any pending `RandomStarts` entry, and clears local and synced progress.
-- **Reset seek guard (`ResetSeekGuard`).** `Media3PlaybackController.resetToStart` cancels any pending save job for the item, arms `ResetSeekGuard`, pauses an ended player so it does not auto-restart unasked, seeks to `0`, and suppresses the resulting `Chosen.BY_SEEKING` save when the seek lands near `0` so the row remains `PlayState.Unplayed`.
-- **Pi targets (`TargetDeck`, `PlaceBook`).** `TargetsRepository.resetToStart` sends `TargetAction.SEEK` with `positionMs = 0` and `itemId` for any target whose current item matches. `TargetDeck` honours `itemId` on `SEEK` so a track change in flight never seeks another item and a `0` seek still clears `brokenOff` and `startPlaces` for the named item. `PlaceBook.reset` also clears any waiting `others[id]` entry.
-- **Jellyfin and YouTube sync.** `JellyfinResumeStore` captures `durationMs` before deleting locally and refuses to adopt an older remote position while a newer unsent update waits (removing the stale unsent update only if remote is genuinely newer). `AccountPlaybackProgressStore` captures local `durationMs` before deletion and passes it to `PlayedByHandReporter`, which drops any stale pending outbox entry when the account holds no position for the video.
+- **Words.** The action reads **"Mark as unplayed, back to 0:00"** everywhere, and a queue group's reads "↩️ Start again (mark unplayed, back to 0:00)". "Mark as unplayed" alone did not tell the owner of a half-watched item that it goes back to the start.
+- **Where.** `PlayedSheetActions` decides the played rows from `PlayState`: `Unplayed` offers "Mark as played", `InProgress` both, `Played` only the reset. They sit right after the queue and playlist rows of the one `ActionSheet`, in sight without scrolling. With several items chosen, the reset is the chip after "Add to queue", shown when any of them is started or played. A pack's menu counts all its files; a book's menu resets the chapters started on this phone (`ArchiveBooks.isChapterOf`).
+- **One seam for a mark by hand (`HandPlayedProgressStore`, `AppContainer.progressByHand`).** On `setPlayed(id, false)` it resets the player (`PlaybackController.resetToStart`) and the Pi targets (`TargetsRepository.resetToStart`), then clears the random start, the waiting device place, and the saved and synced progress.
+- **The player.** `resetToStart` seeks to 0, keeps a paused item paused, pauses an ended one, cancels the last save if it is still running, and drops the item from the gapless line-up if it was lined up at its old place. `ResetSeekGuard` then leaves out every save of that item that has not left the first five seconds, and for ten seconds any save it could not have played to since the reset. A seek by the listener is always saved.
+- **Pi targets.** The item a target is on is sent `SEEK` to 0 with its `itemId`, so a change of track in flight never seeks another item. An item waiting in a target's queue with a place to start at is sent `SEEK` with `itemIds` and no `positionMs`; a Pi that is not yet updated ignores that.
+- **Jellyfin.** The length is read before the row goes, and an older place on the server is not taken while the reset waits to be sent.
+- **YouTube.** The account is told 0 when it holds a place **or** the item was started here; that report replaces one still waiting. For ten minutes after a reset (`AccountResets`), or while it waits to be sent, an account place no further than what was reached here is old news and is not acted on. A place further than that is somebody watching elsewhere, and still wins.
 
 ## Consequences
 
-- Every surface that shows a partially watched or finished item offers "Mark as unplayed" in one tap.
-- Marking an item unplayed resets saved progress, active phone/cast/Pi playback, pending random starts, waiting device places, and outbound sync queues cleanly back to zero / `PlayState.Unplayed`.
+- YouTube's history never shows less than 10%, so its own site may still show the item as started.
+- An item started here is reported at 0 even if YouTube had not yet listed it, which can add it to the history. It was already there or on its way, because playing it reports it.
+- Whoever watches the same video elsewhere to a lower place within ten minutes of the reset is not followed.
+- A book's menu knows only chapters played on this phone.

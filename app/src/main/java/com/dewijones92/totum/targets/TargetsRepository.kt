@@ -745,14 +745,20 @@ class TargetsRepository(
     fun resetToStart(itemId: MediaItemId) {
         val wanted = canonicalItemId(itemId.value)
         live.value.forEach { state ->
-            val current = state.current ?: return@forEach
-            if (canonicalItemId(current.item.itemId) != wanted) return@forEach
-            Diag.log(
-                "targets",
-                "dewidebug ${state.target.id}: ${current.item.itemId} marked unplayed; " +
-                    "seeking target back to 0ms [was=${state.positionMs}ms playing=${state.playing}]",
-            )
-            act(state.target.id, TargetControl(TargetAction.SEEK, positionMs = 0L, itemId = current.item.itemId))
+            val currentId = state.current?.item?.itemId
+            val waiting = state.startsAt.filterKeys { canonicalItemId(it) == wanted && it != currentId }
+            if (waiting.isNotEmpty()) {
+                Diag.log("targets", "dewidebug ${state.target.id}: marked unplayed, so no longer to start at $waiting")
+                act(state.target.id, TargetControl(TargetAction.SEEK, itemIds = waiting.keys.toList()))
+            }
+            if (currentId != null && canonicalItemId(currentId) == wanted) {
+                Diag.log(
+                    "targets",
+                    "dewidebug ${state.target.id}: $currentId marked unplayed, so it goes back to 0ms " +
+                        "[was=${state.positionMs}ms playing=${state.playing}]",
+                )
+                act(state.target.id, TargetControl(TargetAction.SEEK, positionMs = 0L, itemId = currentId))
+            }
         }
     }
 

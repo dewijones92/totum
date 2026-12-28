@@ -1063,6 +1063,10 @@ class DefaultAppContainer(
             // Known before asking, so an offline play never even starts the read that used to hang it.
             offline = ::isOffline,
             seen = SeenProgress.positions,
+            resetsToSend = {
+                accountProgressOutbox.pending().filter { it.positionMs == 0L && !it.finished }
+                    .mapTo(mutableSetOf()) { it.itemId }
+            },
         )
     }
 
@@ -1115,6 +1119,7 @@ class DefaultAppContainer(
             reconciled = reconciledAccountProgress,
             scope = applicationScope,
             held = ::reportsHeld,
+            settleResets = accountResumePositions::settleResets,
         )
     }
 

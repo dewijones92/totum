@@ -154,4 +154,25 @@ class TargetDeckRestartPlaceTest {
             assertEquals(600_000L, deck.state().positionMs)
             assertEquals(null, deck.state().startsAt["second"])
         }
+
+    @Test
+    fun `a seek with no place names items that are to start at zero, and leaves the player alone`() = runBlocking {
+        val deck = deck()
+        deck.enqueue(
+            TargetQueueRequest(
+                listOf(podcastItem("first"), podcastItem("second"), podcastItem("third")),
+                QueueMode.REPLACE,
+                places = mapOf("second" to 900_000L, "third" to 800_000L),
+            ),
+        )
+        player.positionMs = 600_000
+        deck.tick()
+        player.seeks.clear()
+
+        deck.control(TargetControl(TargetAction.SEEK, itemIds = listOf("second")))
+
+        assertEquals(emptyList<Long>(), player.seeks)
+        assertEquals(600_000L, deck.state().positionMs)
+        assertEquals(mapOf("third" to 800_000L), deck.state().startsAt)
+    }
 }

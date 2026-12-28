@@ -71,7 +71,9 @@ class AccountResumePositions(
     staleAfterMs: Long = STALE_AFTER_MS,
     private val remoteWaitMs: Long = REMOTE_WAIT_MS,
     private val seen: StateFlow<Map<String, AccountProgress>> = MutableStateFlow(emptyMap()),
+    private val resetsToSend: suspend () -> Set<MediaItemId> = { emptySet() },
 ) {
+    private val resets = AccountResets(reconciled, resetsToSend, now)
     private val held = HeldAccountPositions(history, scope, now, staleAfterMs)
     private val resetBurst = longArrayOf(0L, 0L)
 
@@ -97,7 +99,10 @@ class AccountResumePositions(
         Diag.log("yt-sync", "seek overrides cached youtube=${remoteMs}ms for ${itemId.value}; it is now acted on")
     }
 
-    suspend fun overriddenByReset(itemId: MediaItemId) {
+    suspend fun settleResets(account: Map<String, AccountProgress>) = resets.settleAll(account)
+
+    suspend fun overriddenByReset(itemId: MediaItemId, before: PlayState = PlayState.Unplayed) {
+        resets.note(itemId, before)
         val (remote, note) = remoteFor(itemId)
         val remoteMs = remote?.positionMs
         val alreadyUsedMs = reconciled.reconciledMs(itemId)
@@ -146,6 +151,7 @@ class AccountResumePositions(
         }
         val localMs = (here as? PlayState.InProgress)?.positionMs
         val (remote, note) = remoteFor(itemId)
+        if (remote != null) resets.settle(itemId, remote)
         val alreadyUsedMs = reconciled.reconciledMs(itemId)
         val choice = resumeFrom(localMs, remote?.positionMs, remote?.durationMs, alreadyUsedMs)
         // The inputs, not just the outcome — a surprising resume must be re-judgeable from a report
@@ -173,6 +179,7 @@ class AccountResumePositions(
             return null
         }
         val (remote, note) = remoteFor(itemId)
+        if (remote != null) resets.settle(itemId, remote)
         val alreadyUsedMs = reconciled.reconciledMs(itemId)
         val choice = resumeFrom(playingAtMs, remote?.positionMs, remote?.durationMs, alreadyUsedMs)
         val carriedOn = choice.because == Because.REMOTE_IS_AHEAD || choice.because == Because.ONLY_REMOTE
@@ -251,7 +258,10 @@ class AccountResumePositions(
         return known(itemId) to note
     }
 
-    suspend fun signedOut() = held.signedOut()
+    suspend fun signedOut() {
+        resets.forget()
+        held.signedOut()
+    }
 
     companion object {
         /** A watched position moves on the timescale of watching something, not of tapping one. */

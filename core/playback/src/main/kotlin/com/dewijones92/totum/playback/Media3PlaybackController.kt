@@ -76,7 +76,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.media3.common.MediaItem as Media3MediaItem
@@ -469,16 +468,6 @@ public class Media3PlaybackController(
                             // that change of item is the crossover handled above.
                             if (oldPosition.mediaItemIndex != newPosition.mediaItemIndex) return
                             ticksSinceSave = 0
-                            val currentId = connected.currentMediaItem?.mediaId?.ifBlank { null }
-                                ?: namedId(connected)
-                            if (resetSeekGuard.consume(currentId, newPosition.positionMs)) {
-                                Diag.log(
-                                    "playback",
-                                    "dewidebug $currentId reset seek to ${newPosition.positionMs}ms landed; " +
-                                        "not saving as in-progress",
-                                )
-                                return
-                            }
                             saveProgress(connected, Chosen.BY_SEEKING)
                         }
 
@@ -794,13 +783,17 @@ public class Media3PlaybackController(
     }
 
     override fun resetToStart(itemId: MediaItemId) {
-        pendingSaves.remove(itemId.value)?.cancel()
         withController { controller ->
+            if (armedNext == itemId) {
+                nextInLine.disarm("${itemId.value} was marked unplayed, and it was lined up at its old place")
+                dropAfterCurrent(controller)
+            }
             val currentId = controller.currentMediaItem?.mediaId?.ifBlank { null } ?: namedId(controller)
             if (currentId != itemId.value) return@withController
             val wasMs = controller.currentPosition
             val wasState = controller.playbackState
-            pendingSaves.remove(itemId.value)?.cancel()
+            controller.noteIfRefused(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, "a reset to the start")
+            lastSave?.takeIf { it.first == itemId.value }?.second?.cancel()
             resetSeekGuard.arm(itemId.value)
             ticksSinceSave = 0
             resumeRewind.forget()
@@ -1477,15 +1470,17 @@ public class Media3PlaybackController(
         unsavedLogged = false
         val position = controller.currentPosition.coerceAtLeast(0)
         val duration = controller.duration.takeIf { it > 0 }
+        if (resetSeekGuard.leavesOut(id, position, sought = chosen == Chosen.BY_SEEKING)) {
+            Diag.log("playback", "dewidebug not saving $id at ${position}ms [$chosen]: it was just marked unplayed")
+            return
+        }
         val standIn = own == null
         if (chosen != Chosen.NO || (standIn && savedUnderStandIn != id)) {
             val how = if (standIn) "under the id Totum sent, because the receiver names nothing" else "$chosen"
             Diag.log("playback", "saving $id at ${position}ms of ${duration ?: "unknown"}ms — $how")
         }
         savedUnderStandIn = id.takeIf { standIn }
-        val job = scope.launch { progressStore.save(MediaItemId(id), position, duration, chosen) }
-        pendingSaves[id] = job
-        job.invokeOnCompletion { pendingSaves.remove(id, job) }
+        lastSave = id to scope.launch { progressStore.save(MediaItemId(id), position, duration, chosen) }
     }
 
     private fun saveOutgoingPlace(controller: MediaController, incomingId: String) {
@@ -1493,6 +1488,14 @@ public class Media3PlaybackController(
         val position = controller.currentPosition.coerceAtLeast(0)
         val duration = controller.duration.takeIf { it > 0 }
         val ended = controller.playbackState == Player.STATE_ENDED
+        if (outgoing != null && resetSeekGuard.leavesOut(outgoing, position, sought = false)) {
+            Diag.log(
+                "playback",
+                "dewidebug not saving the place of $outgoing at ${position}ms as $incomingId replaces it: " +
+                    "it was just marked unplayed",
+            )
+            return
+        }
         when (val verdict = OutgoingPlace.verdict(outgoing, incomingId, ended, position)) {
             is OutgoingPlace.Verdict.Save -> {
                 Diag.log(
@@ -1510,8 +1513,8 @@ public class Media3PlaybackController(
         }
     }
 
-    private val resetSeekGuard = ResetSeekGuard()
-    private val pendingSaves = ConcurrentHashMap<String, Job>()
+    private val resetSeekGuard = ResetSeekGuard(SystemClock::elapsedRealtime)
+    private var lastSave: Pair<String, Job>? = null
     private var unsavedLogged = false
     private var savedUnderStandIn: String? = null
     private var itemStartedAtMs: Long? = null

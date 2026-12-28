@@ -9,13 +9,13 @@ import com.dewijones92.totum.domain.isYouTubeVideoId
 internal interface PlayedByHand {
     suspend fun played(itemId: MediaItemId)
 
-    suspend fun unplayed(itemId: MediaItemId, knownDurationMs: Long? = null)
+    suspend fun unplayed(itemId: MediaItemId, startedHere: Boolean, knownDurationMs: Long?)
 }
 
 internal object NoPlayedByHand : PlayedByHand {
     override suspend fun played(itemId: MediaItemId): Unit = Unit
 
-    override suspend fun unplayed(itemId: MediaItemId, knownDurationMs: Long?): Unit = Unit
+    override suspend fun unplayed(itemId: MediaItemId, startedHere: Boolean, knownDurationMs: Long?): Unit = Unit
 }
 
 internal class PlayedByHandReporter(
@@ -37,22 +37,13 @@ internal class PlayedByHandReporter(
         drain.kick()
     }
 
-    override suspend fun unplayed(itemId: MediaItemId, knownDurationMs: Long?) {
-        if (isYouTubeVideoId(itemId.value) && !accountHolds(itemId)) {
-            val stale = outbox.pending().firstOrNull { it.itemId == itemId }
-            if (stale != null) {
-                outbox.sent(stale.itemId, stale.recordedAtEpochMs)
-                Diag.log(
-                    "yt-sync-item",
-                    "dewidebug ${itemId.value} marked unplayed by hand: dropped stale pending account update " +
-                        "(${stale.positionMs}ms finished=${stale.finished}); the account holds no position for it",
-                )
-            } else {
-                Diag.log(
-                    "yt-sync-item",
-                    "${itemId.value} marked unplayed by hand: not told to the account, which holds no position for it",
-                )
-            }
+    override suspend fun unplayed(itemId: MediaItemId, startedHere: Boolean, knownDurationMs: Long?) {
+        if (isYouTubeVideoId(itemId.value) && !startedHere && !accountHolds(itemId)) {
+            Diag.log(
+                "yt-sync-item",
+                "${itemId.value} marked unplayed by hand: not told to the account, which holds no position for it, " +
+                    "and it was never started here",
+            )
             return
         }
         val length = lengthFor(itemId, "unplayed", knownDurationMs) ?: return
@@ -77,7 +68,9 @@ internal class PlayedByHandReporter(
             Diag.log("yt-sync-item", "$id marked $what by hand: not told to the account: $why")
             return null
         }
-        val length = knownDurationMs?.takeIf { it > 0 } ?: durationOf(itemId)?.takeIf { it > 0 }
+        val length = knownDurationMs?.takeIf { it > 0 }
+            ?: durationOf(itemId)?.takeIf { it > 0 }
+            ?: outbox.pending().firstOrNull { it.itemId == itemId }?.durationMs?.takeIf { it > 0 }
         if (length == null) {
             Diag.log("yt-sync-item", "$id marked $what by hand: not told to the account: no length known for it")
         }

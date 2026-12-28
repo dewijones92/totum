@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Testing
@@ -28,13 +28,16 @@ before the testing stretch, 87.5% after
 
 | What | Test |
 |---|---|
-| Landing seek to 0 from a hand reset is suppressed once (including cast tolerance), while wrong items, seeks past the start, and cleared/manual seeks still save | `:core:playback` `ResetSeekGuardTest` (5) |
-| Marking Played or InProgress items unplayed clears saved progress, seeks active/paused/ended phone playback to 0 without affecting other items, clears pending `RandomStarts`, sends `SEEK 0` with `itemId` to a Pi target holding the item, and clears waiting `PlaceBook.others` | `:app` `MarkUnplayedResetsProgressTest` (9) |
-| `PlayedSheetActions` offers "Mark as unplayed" for both `Played` and `InProgress` items (and hides it for `Unplayed`), plus multi-item packs | `:app` `PlayedSheetActionsTest` (4) |
-| YouTube hand reset drops stale pending outbox rows when the account holds no position, and preserves local duration before deleting the row | `:app` `PlayedByHandReporterTest` (+2) |
-| Jellyfin hand reset preserves duration before deletion and blocks older remote positions while an offline reset waits (while still taking a genuinely newer remote position) | `:app` `JellyfinResumeStoreTest` (+2) |
-| Pi `TargetDeck` resets current item on `SEEK 0` with matching `itemId`, and ignores player seek while clearing held start places when `itemId` is another queued item | `:cli` `TargetDeckRestartPlaceTest` (+2) |
-| `ItemActionSheet` and `MediaItemRow` show "Mark as unplayed" for `Played` and `InProgress` items, hide it for `Unplayed`, and invoke `setPlayed(id, false)` | instrumented `:app` `MarkUnplayedMenuTest` (4) |
+| After a reset, every landing, the old place and the first five seconds are not saved, however long it sits paused; a place played or sought to is | `:core:playback` `ResetSeekGuardTest` (6) |
+| The real player and store: a paused item goes to 0 and stays Unplayed and paused; a playing one plays on from 0 and later saves its new place | instrumented `:app` `MarkedUnplayedGoesBackToTheStartTest` (2) |
+| Saved progress clears; a playing, paused or ended item goes to 0 and another is left alone; a lined-up next item is dropped; random starts, waiting device places, a Pi target's current item and an item waiting in its queue are reset | `:app` `MarkUnplayedResetsProgressTest` (11) |
+| Which of the two marks a state, or several items, offer | `:app` `PlayedSheetActionsTest` (4) |
+| YouTube is told 0 for an item started here even when its copy is old, never for one never started, and one waiting report is replaced | `:app` `PlayedByHandReporterTest` (4 new) |
+| Our own old place turning up late on the account, or while the reset waits offline, does not come back; a further one does | `:app` `AResetStaysResetTest` (3 new) |
+| Jellyfin is told 0 with the length, and an older place there does not come back while the reset waits | `:app` `JellyfinResumeStoreTest` (2 new) |
+| The Pi's deck resets the current item, and only the start place of one that waits | `:cli` `TargetDeckRestartPlaceTest` (3 new) |
+| The menu offers it for started and played items, in sight without scrolling and saying 0:00; several chosen items and a book's started chapters go back together (pictures `half-watched-item-menu`, `half-watched-items-chosen`) | instrumented `:app` `MarkUnplayedMenuTest` (7) |
+| A book knows its own chapters | `:core:data` `ArchiveBooksTest` (1 new) |
 
 ## What a Media3 bump changes without saying so (25 Dec 2026)
 

@@ -3,7 +3,7 @@ title: Two-way progress sync with YouTube
 kind: feature
 status: both halves shipped; the app's plays reached YouTube as fully watched until 2026-10-23, fixed
 area: video
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Two-way progress sync with YouTube
@@ -352,13 +352,18 @@ is counted, not listed). A bulk reset of a 1,290-item group is one history read
 
 ### A reset clears every active and synced copy to zero (2026-12-27, [ADR 310](../adr/0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md))
 
-`AppContainer.progressByHand` (`HandPlayedProgressStore`) now resets every path on `setPlayed(id, false)`:
-- Active phone/Cast/Nearby/Screen playback seeks to `0` via `PlaybackController.resetToStart` (cancelling pending saves, pausing an ended item, and using `ResetSeekGuard` so the landing seek does not write `InProgress(0, duration)` over `PlayState.Unplayed`).
-- Any Pi target currently on the item is sent `TargetAction.SEEK` to `0` with `itemId` (`TargetDeck` checks `itemId` and clears `brokenOff` and `startPlaces`), and `PlaceBook.reset` clears waiting `others[id]`.
-- `RandomStarts` clears any pending shuffle start for the item.
-- `JellyfinResumeStore` reads duration before local deletion and keeps local `0` over older Jellyfin remote positions while an unsent reset waits.
-- `AccountPlaybackProgressStore` passes local duration before deletion to `PlayedByHandReporter`, which drops any stale pending outbox entry when the account holds no position for the item.
-Tests: `ResetSeekGuardTest`, `MarkUnplayedResetsProgressTest`, `PlayedSheetActionsTest`, `PlayedByHandReporterTest` (+2), `JellyfinResumeStoreTest` (+2), `TargetDeckRestartPlaceTest` (+2), instrumented `MarkUnplayedMenuTest`.
+"Mark as unplayed, back to 0:00" goes through `AppContainer.progressByHand` (`HandPlayedProgressStore`):
+- **Player** (phone, cast, screen): `PlaybackController.resetToStart` seeks to 0, drops the item from the gapless line-up, and
+  `ResetSeekGuard` keeps the old place and the first five seconds from being saved.
+- **Pi targets**: the current item gets `SEEK` to 0 with its `itemId`; an item waiting with a start place gets `SEEK` with
+  `itemIds`. `PlaceBook.reset` clears the waiting place on the phone, `RandomStarts` a shuffle's start.
+- **Jellyfin**: the length is read before the row goes, and an older place there is not taken while the reset waits to be sent.
+- **YouTube**: told 0 when the account holds a place or the item was started here. `AccountResets` settles the account's late
+  copy of our own old place for ten minutes, and for as long as the reset waits in the outbox. A further place still wins.
+
+Tests: `ResetSeekGuardTest`, `MarkUnplayedResetsProgressTest`, `PlayedSheetActionsTest`, `PlayedByHandReporterTest`,
+`AResetStaysResetTest`, `JellyfinResumeStoreTest`, `TargetDeckRestartPlaceTest`, instrumented `MarkUnplayedMenuTest` and
+`MarkedUnplayedGoesBackToTheStartTest`.
 
 ### Known limitation
 

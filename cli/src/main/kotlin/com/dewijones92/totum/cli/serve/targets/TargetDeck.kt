@@ -645,6 +645,7 @@ internal class TargetDeck(
             TargetAction.PREVIOUS -> moveTo((queue.place - 1).coerceAtLeast(0))
             TargetAction.JUMP -> index?.let { moveTo(it) }
             TargetAction.SEEK -> control.positionMs?.let { seekRequested(it, control.itemId) }
+                ?: control.itemIds?.forEach { seekRequested(0L, it) }
             TargetAction.VOLUME -> Unit
             TargetAction.STOP -> {
                 problem = null
@@ -676,8 +677,7 @@ internal class TargetDeck(
         if (askedId != null && currentId != askedId) {
             Diag.log(
                 "targets",
-                "dewidebug ${target.id}: seek to ${positionMs}ms for $askedId ignored for player " +
-                    "(current is $currentId)",
+                "dewidebug ${target.id}: $askedId is to start at ${positionMs}ms; the player stays on $currentId",
             )
             if (positionMs == 0L) {
                 brokenOff.sought(askedId, 0L)

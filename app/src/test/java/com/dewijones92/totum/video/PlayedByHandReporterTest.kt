@@ -141,7 +141,19 @@ class PlayedByHandReporterTest {
     }
 
     @Test
-    fun `a reset of an item the account has never seen does not create a history entry`() = runTest {
+    fun `a reset of an item never started anywhere does not create a history entry`() = runTest {
+        lengths[video] = 600_000
+        val store = store()
+
+        store.setPlayed(video, false)
+        runCurrent()
+
+        assertTrue(history.reports.isEmpty())
+        assertTrue(outbox.pending().isEmpty())
+    }
+
+    @Test
+    fun `a reset of an item started here tells the account even when its copy is too old to show it`() = runTest {
         lengths[video] = 600_000
         rows.value = mapOf(video to PlayState.InProgress(300_000, 600_000))
         val store = store()
@@ -149,7 +161,7 @@ class PlayedByHandReporterTest {
         store.setPlayed(video, false)
         runCurrent()
 
-        assertTrue(history.reports.isEmpty())
+        assertEquals(listOf(0f), history.reports.map { it.positionSec })
         assertEquals(null, rows.value[video])
     }
 
@@ -185,17 +197,17 @@ class PlayedByHandReporterTest {
     }
 
     @Test
-    fun `a reset drops a stale pending outbox update when the account holds no position for it`() = runTest {
+    fun `a reset replaces a place still waiting to be sent, so only zero reaches the account`() = runTest {
         outbox.record(PendingAccountProgress(video, 300_000, 600_000, finished = false, recordedAtEpochMs = 1L))
-        rows.value = mapOf(video to PlayState.InProgress(300_000, 600_000))
+        rows.value = mapOf(video to PlayState.Played)
         val store = store()
 
         store.setPlayed(video, false)
         runCurrent()
 
         assertTrue(outbox.pending().isEmpty())
-        assertTrue(history.reports.isEmpty())
-        assertEquals(null, rows.value[video])
+        assertEquals(listOf(0f), history.reports.map { it.positionSec })
+        assertEquals("the length came from the row that was waiting", 600f, history.reports.single().lengthSec)
     }
 
     @Test

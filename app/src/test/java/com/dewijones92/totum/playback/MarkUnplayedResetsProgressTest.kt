@@ -33,6 +33,7 @@ import com.dewijones92.totum.targets.PlaceBook
 import com.dewijones92.totum.targets.PlacesFromDevices
 import com.dewijones92.totum.targets.TargetsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -109,8 +110,7 @@ class MarkUnplayedResetsProgressTest {
     }
 
     @Test
-    fun `marking the currently playing item unplayed seeks active player to zero and clears saved progress`() =
-        runTest {
+    fun `marking the playing item unplayed takes the player to zero and clears saved progress`() = runTest {
         val raw = InMemoryPlaybackProgressStore()
         val controller = FakePlaybackController()
         val byHand = HandPlayedProgressStore(raw, controller::resetToStart) {}
@@ -123,6 +123,19 @@ class MarkUnplayedResetsProgressTest {
         assertTrue(controller.state.value?.isPlaying == true)
         assertEquals(PlayState.Unplayed, raw.playState(itemId))
         assertNull(raw.resumePositionMs(itemId))
+    }
+
+    @Test
+    fun `an item lined up to play next at its old place is no longer lined up once marked unplayed`() = runTest {
+        val controller = FakePlaybackController()
+        val byHand = HandPlayedProgressStore(InMemoryPlaybackProgressStore(), controller::resetToStart) {}
+        controller.emitState(state(itemId))
+        controller.armNext(item(otherId), MediaKind.PODCAST)
+
+        byHand.setPlayed(otherId, false)
+
+        assertNull(controller.armedNext)
+        assertEquals(twentyFiveMinutes, controller.state.value?.positionMs)
     }
 
     @Test
@@ -185,59 +198,52 @@ class MarkUnplayedResetsProgressTest {
         assertNull(randomStarts.resumePositionMs(itemId))
     }
 
+    private val speaker = Target("bar", "Speaker", TargetKind.SPEAKER)
+    private val tv = Target("tv-one", "Living TV", TargetKind.TV)
+    private val controls = mutableListOf<Pair<String, TargetControl>>()
+
+    private fun holding(target: Target, ids: List<MediaItemId>, startsAt: Map<String, Long> = emptyMap()) = TargetState(
+        target,
+        entries = ids.map { TargetEntry(playable(it).toBackup()) },
+        at = 0,
+        playing = true,
+        positionMs = twentyFiveMinutes,
+        startsAt = startsAt,
+    )
+
+    private fun pi(vararg states: TargetState) = object : TargetsApi {
+        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(states.toList()))
+
+        override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
+            HomeAnswer.No("unused")
+
+        override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {
+            controls += id to control
+            return HomeAnswer.Ok(states.first { it.target.id == id })
+        }
+
+        override suspend fun plays(after: Long?): HomeAnswer<TargetPlaysAnswer> =
+            HomeAnswer.Ok(TargetPlaysAnswer("plays", 0))
+
+        override suspend fun playsAndPlaces(
+            after: Long?,
+            places: DevicePlacesAsk?,
+        ): HomeAnswer<TargetPlaysAnswer> = HomeAnswer.Ok(
+            TargetPlaysAnswer("plays", 0, places = DevicePlacesAnswer("e", 0, 1_000L, emptyList<DevicePlace>())),
+        )
+    }
+
+    private suspend fun TestScope.targetsWith(pi: TargetsApi) = TargetsRepository(
+        pi,
+        { Requester("me", "My phone") },
+        InMemoryTargetColours(),
+        backgroundScope,
+        working = UnconfinedTestDispatcher(testScheduler),
+    ).also { it.refresh("test") }
+
     @Test
     fun `marking an item unplayed seeks a Pi target currently holding it back to zero`() = runTest {
-        val speaker = Target("bar", "Speaker", TargetKind.SPEAKER)
-        val tv = Target("tv-one", "Living TV", TargetKind.TV)
-        val controls = mutableListOf<Pair<String, TargetControl>>()
-        val pi = object : TargetsApi {
-            override suspend fun targets() = HomeAnswer.Ok(
-                TargetsAnswer(
-                    listOf(
-                        TargetState(
-                            speaker,
-                            entries = listOf(TargetEntry(playable(itemId).toBackup())),
-                            at = 0,
-                            playing = true,
-                            positionMs = twentyFiveMinutes,
-                        ),
-                        TargetState(
-                            tv,
-                            entries = listOf(TargetEntry(playable(otherId).toBackup())),
-                            at = 0,
-                            playing = true,
-                            positionMs = twentyFiveMinutes,
-                        ),
-                    ),
-                ),
-            )
-
-            override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
-                HomeAnswer.No("unused")
-
-            override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {
-                controls += id to control
-                return HomeAnswer.Ok(TargetState(speaker, positionMs = control.positionMs ?: 0L))
-            }
-
-            override suspend fun plays(after: Long?): HomeAnswer<TargetPlaysAnswer> =
-                HomeAnswer.Ok(TargetPlaysAnswer("plays", 0))
-
-            override suspend fun playsAndPlaces(
-                after: Long?,
-                places: DevicePlacesAsk?,
-            ): HomeAnswer<TargetPlaysAnswer> = HomeAnswer.Ok(
-                TargetPlaysAnswer("plays", 0, places = DevicePlacesAnswer("e", 0, 1_000L, emptyList<DevicePlace>())),
-            )
-        }
-        val repo = TargetsRepository(
-            pi,
-            { Requester("me", "My phone") },
-            InMemoryTargetColours(),
-            backgroundScope,
-            working = UnconfinedTestDispatcher(testScheduler),
-        )
-        repo.refresh("test")
+        val repo = targetsWith(pi(holding(speaker, listOf(itemId)), holding(tv, listOf(otherId))))
         val raw = InMemoryPlaybackProgressStore()
         val byHand = HandPlayedProgressStore(raw, {}, repo::resetToStart)
         raw.save(itemId, twentyFiveMinutes, hour)
@@ -250,6 +256,21 @@ class MarkUnplayedResetsProgressTest {
             controls,
         )
         assertEquals(PlayState.Unplayed, raw.playState(itemId))
+    }
+
+    @Test
+    fun `an item waiting in a Pi target's queue loses its start place and nothing else moves`() = runTest {
+        val waiting = holding(tv, listOf(itemId, otherId), startsAt = mapOf(otherId.value to 900_000L))
+        val repo = targetsWith(pi(waiting))
+        val byHand = HandPlayedProgressStore(InMemoryPlaybackProgressStore(), {}, repo::resetToStart)
+
+        byHand.setPlayed(otherId, false)
+        runCurrent()
+
+        assertEquals(
+            listOf("tv-one" to TargetControl(TargetAction.SEEK, itemIds = listOf(otherId.value))),
+            controls,
+        )
     }
 
     @Test
