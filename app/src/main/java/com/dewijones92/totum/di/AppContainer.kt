@@ -1921,7 +1921,7 @@ class DefaultAppContainer(
                     settings.homeServerBase,
                     settings.homeServerToken,
                     settings.prowlarrApiKey,
-                    karaoke = karaoke.settings.value.secrets,
+                    karaoke = karaoke.settings.value,
                 ).redact(text)
             },
         )
@@ -2134,7 +2134,7 @@ class DefaultAppContainer(
                     settings.homeServerToken,
                     settings.prowlarrApiKey,
                     keepIdentifiers = true,
-                    karaoke = karaoke.settings.value.secrets,
+                    karaoke = karaoke.settings.value,
                 )
             },
         )
@@ -2909,8 +2909,9 @@ class DefaultAppContainer(
                 starredName = STARRED_PLAYLIST_NAME,
                 secrets = {
                     val settings = appPreferences.settings.value
-                    reportSecrets(settings.homeServerToken, settings.prowlarrApiKey, karaoke.settings.value.secrets)
+                    reportSecrets(settings.homeServerToken, settings.prowlarrApiKey, karaoke.settings.value)
                 },
+                names = { karaoke.settings.value.names.toList() },
                 hosts = { knownHomeHosts(appPreferences.settings.value.homeServerBase) },
                 titleFor = { id, title, author -> aiFeatures.spoilerShield.titleOf(MediaItemId(id), title, author) },
             ),

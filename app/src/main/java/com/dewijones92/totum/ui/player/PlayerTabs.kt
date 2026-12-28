@@ -90,7 +90,12 @@ internal fun PlayerTabs(state: PlaybackState, content: PlayerTabContent) {
                     PlayerNote(why)
                 } else {
                     LaunchedEffect(state.itemId) { content.replies.onWanted() }
-                    CommentsSection(content.comments, content.watchActions, content.replies)
+                    CommentsSection(
+                        comments = content.comments,
+                        watchActions = content.watchActions,
+                        replies = content.replies,
+                        onSeekTo = content.onSeekTo,
+                    )
                 }
             }
             PlayerTab.TRANSCRIPT -> TranscriptSection(state, content.onSeekTo)
