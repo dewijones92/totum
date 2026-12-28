@@ -424,6 +424,15 @@ jobs:
           echo "the TV app: build=${build} [made of ${now:-unknown}, published ${before:-none}]"
           echo "build=${build}" >> "$GITHUB_OUTPUT"
 
+      # The sounds a TV cannot decode by itself (ADR 324). Before the key is unpacked, because it runs a source from outside,
+      # checked against its SHA-256. Without it the TV keeps the app it has.
+      - name: Build the TV app's own sound decoder
+        id: tv-sound
+        if: ${{ steps.tv.outputs.build != 'false' }}
+        continue-on-error: true
+        timeout-minutes: 8
+        run: tools/ffmpeg/build-media3-ffmpeg.sh armeabi-v7a arm64-v8a
+
       # Only this step and the build's are given the key. A part of it that is missing stops the job here, so that nothing
       # is ever built with another key instead: no installed Totum would accept that APK as an update.
       - name: Unpack the signing key, or stop if any part of it is missing
@@ -455,12 +464,15 @@ jobs:
           TOTUM_PHOTOS_CLIENT_ID: ${{ secrets.TOTUM_PHOTOS_CLIENT_ID }}
           TOTUM_PHOTOS_CLIENT_SECRET: ${{ secrets.TOTUM_PHOTOS_CLIENT_SECRET }}
           BUILD_TV: ${{ steps.tv.outputs.build }}
+          TV_SOUND: ${{ steps.tv-sound.outcome }}
         run: |
           version="-PversionCode=$((100 + GITHUB_RUN_NUMBER)) -PversionName=0.1.${GITHUB_RUN_NUMBER} -PgitSha=${GITHUB_SHA:0:7}"
           ./gradlew :app:assembleRelease --no-daemon ${version}
           # The TV app comes second, in at most eight minutes, and whatever goes wrong with it is a warning: the phone
           # app's APK is made by then and its release goes on without the TV app's (ADR 297).
-          if [ "${BUILD_TV}" != false ]; then
+          if [ "${BUILD_TV}" != false ] && [ "${TV_SOUND}" != success ]; then
+            echo "::warning::the TV app's sound decoder was not built (${TV_SOUND}), so the TV keeps the version it has"
+          elif [ "${BUILD_TV}" != false ]; then
             began=$SECONDS
             timeout -k 10 480 ./gradlew :tv:assembleRelease --no-daemon ${version} \
               || echo "::warning::the TV app was not built, so the TV keeps the version it has"

@@ -33,7 +33,7 @@ val lintPolicy: Lint.() -> Unit = {
 val (projectCompileSdk, projectCompileSdkMinor) = libs.versions.compileSdk.get().split(".").map(String::toInt)
 val projectMinSdk = libs.versions.minSdk.get().toInt()
 val tvMinSdk = libs.versions.tvMinSdk.get().toInt()
-val modulesOnTheTv = setOf(":tv", ":core:android")
+val modulesOnTheTv = setOf(":tv", ":core:android", ":lib:media3-ffmpeg")
 
 val androidDefaults: com.android.build.api.dsl.CommonExtension.(Int) -> Unit = { lowestSdk ->
   compileSdk = projectCompileSdk
@@ -128,7 +128,9 @@ subprojects {
   // Adapter modules are exempt: they are thin bridges to on-device machinery (Room,
   // embedded Python, Media3) verified by instrumented tests, whose coverage the JVM
   // gate cannot see.
-  val koverExemptAdapters = setOf(":core:android", ":core:database", ":lib:ytdlp-chaquopy", ":core:playback")
+  // :lib:media3-ffmpeg is Media3's own code, unchanged (ADR 324).
+  val koverExemptAdapters =
+    setOf(":core:android", ":core:database", ":lib:ytdlp-chaquopy", ":lib:media3-ffmpeg", ":core:playback")
   if ((path.startsWith(":core") || path.startsWith(":lib")) && path !in koverExemptAdapters) {
     apply(plugin = "org.jetbrains.kotlinx.kover")
     val optInOnly = path == ":lib:exsurge" && !exsurgeTestsRequested

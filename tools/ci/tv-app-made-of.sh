@@ -5,7 +5,7 @@
 set -eu
 set -- tv/src/main tv/build.gradle.kts core/android \
     core/cast/src/main core/cast/build.gradle.kts core/domain/src/main core/domain/build.gradle.kts \
-    lib/common/src/main lib/common/build.gradle.kts \
+    lib/common/src/main lib/common/build.gradle.kts lib/media3-ffmpeg tools/ffmpeg \
     gradle gradle.properties build.gradle.kts settings.gradle.kts
 found=$(git ls-tree HEAD "$@")
 if [ "$(printf '%s\n' "$found" | wc -l)" -ne "$#" ]; then

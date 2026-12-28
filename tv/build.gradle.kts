@@ -45,6 +45,9 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 }
 
@@ -56,6 +59,7 @@ dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(project(":core:android"))
     implementation(project(":core:cast"))
+    implementation(project(":lib:media3-ffmpeg"))
 
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
