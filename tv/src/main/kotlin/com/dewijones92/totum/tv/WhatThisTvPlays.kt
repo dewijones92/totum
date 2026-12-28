@@ -28,7 +28,7 @@ internal class WhatThisTvPlays(private val context: Context) {
     private val ours by lazy { OUR_SOUNDS.filterTo(mutableSetOf(), FfmpegLibrary::supportsFormat) }
     private val pictures by lazy {
         kindsOfThisTv.filter(MimeTypes::isVideo).flatMap { kind ->
-            platformDecoders(kind).groupBy { it.by }.flatMap { (by, decoders) -> picturesOf(kind, by, decoders) }
+            platformDecoders(kind).groupBy { it.by() }.flatMap { (by, decoders) -> picturesOf(kind, by, decoders) }
         }
     }
 
@@ -59,7 +59,7 @@ internal class WhatThisTvPlays(private val context: Context) {
                 ?.let { CanPlay.Sound(kind, DecodedBy.PASSED_ON, it) }
         }
         val byAndroid = kindsOfThisTv.filter { MimeTypes.isAudio(it) && it !in ours }.flatMap { kind ->
-            platformDecoders(kind).groupBy { it.by }.map { (by, decoders) ->
+            platformDecoders(kind).groupBy { it.by() }.map { (by, decoders) ->
                 val channels = decoders.maxOf { it.capabilities?.audioCapabilities?.maxInputChannelCount ?: 0 }
                 CanPlay.Sound(kind, by, channels.takeIf { it > 0 })
             }
@@ -146,8 +146,7 @@ internal fun bitsOf(kind: String, profiles: List<Int>): Int = when (kind) {
 }.let { ten -> if (profiles.any { it in ten }) TEN_BITS else EIGHT_BITS }
 
 @OptIn(UnstableApi::class)
-private val MediaCodecInfo.by: DecodedBy
-    get() = if (hardwareAccelerated) DecodedBy.HARDWARE else DecodedBy.SOFTWARE
+private fun MediaCodecInfo.by(): DecodedBy = if (hardwareAccelerated) DecodedBy.HARDWARE else DecodedBy.SOFTWARE
 
 @OptIn(UnstableApi::class)
 private fun MediaCodecInfo.largest(bits: Int): PictureSize? {
