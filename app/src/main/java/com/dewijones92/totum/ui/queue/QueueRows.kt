@@ -190,7 +190,7 @@ internal fun QueueRow(
             Box {
                 QueueMediaRow(entry, index, queue, drag, actions, place, inGroup)
                 entry.group?.takeIf { menuAsked }?.let { group ->
-                    GroupMenuOfRow(group, queue, actions, menuOpen) { menuOpen = false }
+                    GroupMenuOfRow(group, queue, actions.surface.phone, actions.forGroup, menuOpen) { menuOpen = false }
                 }
             }
         }

@@ -90,8 +90,10 @@ import com.dewijones92.totum.ui.playlist.AnswerLibraryRequests
 import com.dewijones92.totum.ui.podcasts.PodcastsScreen
 import com.dewijones92.totum.ui.queue.DockShown
 import com.dewijones92.totum.ui.queue.GroupDownloadAsk
+import com.dewijones92.totum.ui.queue.GroupMenuInThePlayer
 import com.dewijones92.totum.ui.queue.QueueScreen
 import com.dewijones92.totum.ui.queue.rememberDockShown
+import com.dewijones92.totum.ui.queue.rememberPhoneSurface
 import com.dewijones92.totum.ui.settings.DriveBackupPrompt
 import com.dewijones92.totum.ui.shorts.ShortsReelScreen
 import com.dewijones92.totum.ui.videos.VideosScreen
@@ -553,7 +555,11 @@ private fun FullPlayerFor(
             toggles = playbackToggles(state, actions, container, settings)
                 .copy(singer = singerSwitch(container, playing)),
             lock = lock,
-            queue = upNextControls(container.playbackQueue, upNext),
+            queue = upNextControls(container.playbackQueue, upNext).copy(
+                groupMenu = { group, open, onClose ->
+                    GroupMenuInThePlayer(container, rememberPhoneSurface(container), group, open, onClose)
+                },
+            ),
             onMore = { showItemSheet = true }.takeIf { playing != null },
         )
     }

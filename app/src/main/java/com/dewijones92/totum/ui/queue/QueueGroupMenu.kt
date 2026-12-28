@@ -21,10 +21,12 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.data.queue.GroupDestination
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.SortAndFilterSheet
 import com.dewijones92.totum.ui.common.destructiveTexts
 import com.dewijones92.totum.ui.common.rememberHoldToConfirmAsk
+import com.dewijones92.totum.ui.common.rememberShuffleAsk
 
 @Composable
 internal fun GroupMenuButton(model: GroupHeaderModel, actions: GroupHeaderActions) {
@@ -82,12 +84,28 @@ private fun GroupMenu(model: GroupHeaderModel, actions: GroupHeaderActions, open
     }
 }
 
+/** The same menu over the full player, which has no queue page around it. */
+@Composable
+internal fun GroupMenuInThePlayer(
+    container: AppContainer,
+    surface: QueueSurface,
+    group: QueueGroup,
+    open: Boolean,
+    onClose: () -> Unit,
+) {
+    val changes = rememberQueueChanges(surface.queue)
+    val ask = rememberShuffleAsk(container.appPreferences, offersRandomStarts = surface.phone != null)
+    val actions = rememberGroupActions(container, surface, changes, QueueShuffles(container, surface, changes, ask))
+    GroupMenuOfRow(group, surface.snapshot, surface.phone, actions, open, onClose)
+}
+
 /** The heading's own menu, opened from a row in the group. */
 @Composable
 internal fun GroupMenuOfRow(
     group: QueueGroup,
     queue: QueueSnapshot,
-    actions: QueueActions,
+    phone: PhoneQueueTools?,
+    actionsOf: (String) -> GroupHeaderActions,
     open: Boolean,
     onClose: () -> Unit,
 ) {
@@ -103,8 +121,8 @@ internal fun GroupMenuOfRow(
             addedKnown = queue.entries.any { it.addedAt != null },
         )
     }
-    val downloading = actions.surface.phone?.downloading?.invoke(group.id) == true
-    GroupMenu(model.copy(downloading = downloading), actions.forGroup(group.id), open, onClose)
+    val downloading = phone?.downloading?.invoke(group.id) == true
+    GroupMenu(model.copy(downloading = downloading), actionsOf(group.id), open, onClose)
 }
 
 @Composable
