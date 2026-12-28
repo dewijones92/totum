@@ -580,11 +580,15 @@ class Bench:
         told, raw = set(), set()
         first_was_there = time.monotonic()
 
-        def went_on():
-            nonlocal first_was_there
+        def says_so():
             texts = self.hands.texts(TOTUM)
             told.update(text for text in texts if "Song that is gone" in text or text.startswith("❌"))
             raw.update(text for text in texts if "/storage/" in text or "Exception" in text)
+            return any(GONE in text for text in told)
+
+        def went_on():
+            nonlocal first_was_there
+            says_so()
             shown = self.receiver.shows()
             if shown == ("music", "First of two"):
                 first_was_there = time.monotonic()
@@ -594,12 +598,12 @@ class Bench:
         after = time.monotonic() - first_was_there
         self.note(f"the song after the one that is gone was there {after:.1f} s after the first one; "
                   f"the phone said {sorted(told)}")
+        # The next song can be there before the phone was looked at again.
+        wait_for(lambda: f"the phone did not say \"{GONE}\"; it said {sorted(told)}", says_so, 5)
         if raw:
             raise Red(f"the phone showed what the system said, not words for a person: {sorted(raw)}")
         if after > 15:
             raise Red(f"the song after the one that is gone came only after {after:.1f} s")
-        if not any(GONE in text for text in told):
-            raise Red(f"the phone did not say \"{GONE}\"; it said {sorted(told)}")
         self.sound_runs(f"the song after it has no sound running on {self.receiver.name}")
 
     def a_slow_receiver_tapped_twice_gets_the_song_once(self):
