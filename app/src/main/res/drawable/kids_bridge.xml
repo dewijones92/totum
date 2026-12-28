@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for Totum; written by tools/kids-pictures/own.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200"
+    tools:ignore="VectorPath,VectorRaster">
+    <path
+        android:fillColor="#6cc7ee"
+        android:pathData="M0 168Q100 150 200 168V200H0Z" />
+    <path
+        android:strokeColor="#fffdf2"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M62 104V138" />
+    <path
+        android:strokeColor="#fffdf2"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M86 116V138" />
+    <path
+        android:strokeColor="#fffdf2"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M114 116V138" />
+    <path
+        android:strokeColor="#fffdf2"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M138 104V138" />
+    <path
+        android:strokeColor="#f0626b"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M30 78Q100 156 170 78" />
+    <path
+        android:fillColor="#c23a48"
+        android:pathData="M29 70h2a5 5 0 0 1 5 5v102a5 5 0 0 1 -5 5h-2a5 5 0 0 1 -5 -5v-102a5 5 0 0 1 5 -5z" />
+    <path
+        android:fillColor="#c23a48"
+        android:pathData="M169 70h2a5 5 0 0 1 5 5v102a5 5 0 0 1 -5 5h-2a5 5 0 0 1 -5 -5v-102a5 5 0 0 1 5 -5z" />
+    <path
+        android:fillColor="#e0a56a"
+        android:pathData="M6 134h188a6 6 0 0 1 6 6v4a6 6 0 0 1 -6 6h-188a6 6 0 0 1 -6 -6v-4a6 6 0 0 1 6 -6z" />
+</vector>
