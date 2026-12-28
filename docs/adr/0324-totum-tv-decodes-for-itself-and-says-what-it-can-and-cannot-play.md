@@ -61,7 +61,8 @@ The version stays 1. Every word is an extra that the other side may pass over.
 - **An older phone** goes on with `codecs`, `height` and the error in words, which do not change.
 - **An older TV** says no `plays` (`canPlay` is null) and no `cannot`, and passes `anyway` over.
 - **A later one of either** may use words nobody knows yet. An unknown `by` or `why` reads as `other`, an unknown `hdr` as not said, and an entry
-  that makes no sense is left out. A list of which nothing is understood counts as not said, never as "none".
+  that makes no sense is left out. What is missing from a list that lost an entry is not known, and a list of which nothing is understood was
+  not said, never "none".
 - The hello is one line, and a phone reads at most 16 KB of it. A list over 12 KB is not sent, so that the TV can always connect.
 
 ## Consequences

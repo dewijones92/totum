@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast.control
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -49,6 +50,8 @@ public data class CanPlay(
     public val picture: List<Picture>? = null,
     public val sound: List<Sound>? = null,
     public val hdr: Set<Hdr>? = null,
+    @Transient private val morePictures: Boolean = false,
+    @Transient private val moreSounds: Boolean = false,
 ) {
     @Serializable
     public data class Picture(
@@ -69,11 +72,14 @@ public data class CanPlay(
         public val channels: Int? = null,
     )
 
-    public fun picture(kind: String, height: Int? = null, fps: Int? = null, bits: Int? = null): Says =
-        answer(picture?.filter { it.kind.equals(kind, ignoreCase = true) && it.fits(height, fps, bits) }?.map { it.by })
+    public fun picture(kind: String, height: Int? = null, fps: Int? = null, bits: Int? = null): Says = answer(
+        picture?.filter { it.kind.equals(kind, ignoreCase = true) && it.fits(height, fps, bits) }?.map { it.by },
+        morePictures,
+    )
 
     public fun sound(kind: String, channels: Int? = null): Says = answer(
         sound?.filter { it.kind.equals(kind, ignoreCase = true) && channels isWithin it.channels }?.map { it.by },
+        moreSounds,
     )
 
     public fun onTheWire(): String = ReceiverWords.json.encodeToString(serializer(), this)
@@ -81,17 +87,22 @@ public data class CanPlay(
     public companion object {
         public fun read(text: String?): CanPlay? {
             val said = ReceiverWords.parse(text) as? JsonObject ?: return null
+            val picture = ReceiverWords.understood(said["picture"], Picture.serializer())
+            val sound = ReceiverWords.understood(said["sound"], Sound.serializer())
             return CanPlay(
-                picture = ReceiverWords.understood(said["picture"], Picture.serializer()),
-                sound = ReceiverWords.understood(said["sound"], Sound.serializer()),
-                hdr = ReceiverWords.understood(said["hdr"], Hdr.serializer())?.toSet(),
+                picture = picture?.known,
+                sound = sound?.known,
+                hdr = ReceiverWords.understood(said["hdr"], Hdr.serializer())?.known?.toSet(),
+                morePictures = picture?.more == true,
+                moreSounds = sound?.more == true,
             )
         }
 
-        private fun answer(ways: List<DecodedBy>?): Says = when {
+        private fun answer(ways: List<DecodedBy>?, more: Boolean): Says = when {
             ways == null -> Says.Nothing
-            ways.isEmpty() -> Says.No
-            else -> Says.Yes(ways.min())
+            ways.isNotEmpty() -> Says.Yes(ways.min())
+            more -> Says.Nothing
+            else -> Says.No
         }
     }
 }
@@ -112,7 +123,9 @@ internal object ReceiverWords {
         null
     }
 
-    fun <T> understood(said: JsonElement?, type: KSerializer<T>): List<T>? {
+    class Understood<T>(val known: List<T>, val more: Boolean)
+
+    fun <T> understood(said: JsonElement?, type: KSerializer<T>): Understood<T>? {
         val all = said as? JsonArray ?: return null
         val known = all.take(MOST_ENTRIES).mapNotNull { one ->
             try {
@@ -121,6 +134,6 @@ internal object ReceiverWords {
                 null
             }
         }
-        return known.takeUnless { it.isEmpty() && all.isNotEmpty() }
+        return Understood(known, more = known.size < all.size).takeUnless { known.isEmpty() && it.more }
     }
 }

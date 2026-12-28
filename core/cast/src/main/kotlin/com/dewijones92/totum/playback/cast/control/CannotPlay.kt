@@ -53,7 +53,7 @@ public data class CannotPlay(
         private const val CODECS_CHARS = 100
 
         public fun read(text: String?): List<CannotPlay> =
-            ReceiverWords.understood(ReceiverWords.parse(text), serializer()).orEmpty()
+            ReceiverWords.understood(ReceiverWords.parse(text), serializer())?.known.orEmpty()
 
         public fun onTheWire(all: List<CannotPlay>): String = if (all.isEmpty()) {
             ""

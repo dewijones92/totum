@@ -75,6 +75,21 @@ class WhatAReceiverSaysItPlaysTest {
     }
 
     @Test
+    fun `beside an entry that nobody could read, what is missing is not known`() {
+        val entries = """[{"kind":"video/avc","height":1080},{"codec":"video/hevc"}]"""
+        val said = CanPlay.read("""{"picture":$entries,"sound":[{"kind":"audio/ac3","channels":6},7]}""")!!
+
+        assertEquals(Says.Yes(DecodedBy.OTHER), said.picture("video/avc", height = 720))
+        assertEquals(Says.Nothing, said.picture("video/hevc"))
+        assertEquals("the lost entry may be this one", Says.Nothing, said.picture("video/avc", height = 2160))
+        assertEquals(Says.Yes(DecodedBy.OTHER), said.sound("audio/ac3", channels = 2))
+        assertEquals(Says.Nothing, said.sound("audio/eac3"))
+
+        val many = CanPlay(sound = List(300) { CanPlay.Sound("audio/kind-$it") })
+        assertEquals("there is a bound on what is read", Says.Nothing, CanPlay.read(many.onTheWire())!!.sound("audio/x"))
+    }
+
+    @Test
     fun `an older one says nothing, and nonsense is nothing said`() {
         listOf(null, "", " ", "{", "[]", "7", "null").forEach { assertNull("\"$it\"", CanPlay.read(it)) }
         listOf(null, "", " ", "[", "{}", "7", "null", "[null]").forEach {
