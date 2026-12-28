@@ -166,6 +166,17 @@ On GitHub, before the pull request:
   move to another codec would have been lost. The same look was mended in two more places where another thread can empty what is copied:
   the sounds offered to downloads, and saving the decks when the Pi stops.
 
+**The picture converter, photos and silent films** (the same evening):
+
+- **On a stand-in TV that shows only H.264, thirteen films sent the way a phone sends them** all came with a picture that moves and a sound that is
+  heard, among them HEVC, VP9, MPEG-2, WMV and 10-bit H.264. FFmpeg stood in for the phone's codecs. A flash and its beep stayed within 0.12 s. A
+  silent film came with silence, and a photo as a film.
+- **On an emulator, with Android's own software codecs,** HEVC, an old AVI, a film shot upright, a jump and a photo came out in the right colours,
+  size and place. A grey of 100 nits in HDR10 came out as bright as it should, mapped by Totum.
+- **It found a bug:** an HEVC decoder said yes to a 10-bit film and then broke down. That is why the next decoder is tried. The emulator has none
+  that can do it, so HEVC in 10 bits was not converted anywhere yet; the HDR film there is VP9.
+- An emulator says nothing about the speed of a phone.
+
 Totum TV joined the ladder after these runs. Unit tests hold it, one of them over the real link to the real receiver with a pretended player.
 
 No real TV has seen it yet.
