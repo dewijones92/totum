@@ -18,6 +18,7 @@ class TvIsFoundTest {
 
     private fun looksAt(port: Int): List<DiscoveredDevice> =
         SsdpDiscovery.scanTarget(InetSocketAddress("127.0.0.1", port), timeoutMs = 1_800, mxSeconds = 1)
+            ?: error("the search could not be made")
 
     private fun search(what: String, man: String = "\"ssdp:discover\"", mx: String = "MX: 3\r\n") =
         "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: $man\r\n${mx}ST: $what\r\n\r\n"
