@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -43,6 +44,7 @@ import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.ListLoading
 import com.dewijones92.totum.ui.common.ListToolsActions
+import com.dewijones92.totum.ui.common.ListToolsField
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalOpenMusicPage
 import com.dewijones92.totum.ui.common.MediaItemRow
@@ -54,7 +56,9 @@ import com.dewijones92.totum.ui.common.applyTo
 import com.dewijones92.totum.ui.common.artistsPage
 import com.dewijones92.totum.ui.common.downloadAllButton
 import com.dewijones92.totum.ui.common.isSelecting
-import com.dewijones92.totum.ui.common.listToolsField
+import com.dewijones92.totum.ui.common.listActions
+import com.dewijones92.totum.ui.common.listToolsOutcome
+import com.dewijones92.totum.ui.common.rememberActionsInReach
 import com.dewijones92.totum.ui.common.rememberListTools
 
 @Composable
@@ -68,19 +72,21 @@ fun MusicAlbumScreen(container: AppContainer, page: MusicPage.Album, onBack: () 
     val tools = rememberListTools("album tracks ${page.title}")
     val everyTrack = (state as? MusicAlbumViewModel.State.Loaded)?.tracks.orEmpty()
     val tracks = tools.applyTo(everyTrack) { it }
+    val listState = rememberLazyListState()
+    val reach = rememberActionsInReach(listState)
     Column(Modifier.fillMaxSize()) {
         val kind = (state as? MusicAlbumViewModel.State.Loaded)?.album?.kind
         BackHeader(title = kind?.let { stringResource(it.labelRes) } ?: page.title, onBack = onBack) {
             ListToolsActions(tools, everyTrack.size)
         }
         SelectableSongs("album", everyTrack, tracks, Modifier.weight(1f), key = page.label) {
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), listState) {
                 when (val current = state) {
                     MusicAlbumViewModel.State.Loading -> item { ListLoading() }
                     is MusicAlbumViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
                     is MusicAlbumViewModel.State.Loaded -> {
                         item { AlbumHeader(current.album) }
-                        item {
+                        listActions(reach) {
                             val save = rememberAlbumSave(
                                 container.musicFavourites,
                                 container.applicationScope,
@@ -95,10 +101,11 @@ fun MusicAlbumScreen(container: AppContainer, page: MusicPage.Album, onBack: () 
                                     listOfNotNull(save?.saveButton()) +
                                     pinButtons(current.album.asPin()),
                             )
+                            ListToolsField(tools, tracks.size, everyTrack.size)
                         }
                         item { OfflineLine(offline) }
                         item { AboutText(current.album.description) }
-                        listToolsField(tools, tracks.size, everyTrack.size)
+                        listToolsOutcome(tools, tracks.size, everyTrack.size)
                         items(tracks, key = { item -> item.id.value }) { item ->
                             val index = current.tracks.indexOf(item)
                             Row(verticalAlignment = Alignment.CenterVertically) {

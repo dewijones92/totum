@@ -19,6 +19,7 @@ import com.dewijones92.totum.ui.common.CollectionDownloadAsk
 import com.dewijones92.totum.ui.common.DeletedDownloadsUndo
 import com.dewijones92.totum.ui.common.DownloadChoiceAsk
 import com.dewijones92.totum.ui.common.EpisodePicker
+import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.LockedDownloadAsk
 import com.dewijones92.totum.ui.common.PlacementChoiceAsk
 import com.dewijones92.totum.ui.inbox.PhoneSendAsk
@@ -59,8 +60,24 @@ internal fun ShellOverlays(
     )
     CollectionDownloadAsk(container.collectionDownloads)
     key(source) { BackHandler(enabled = source != null) { pages.closeSource() } }
+    source?.let { open -> HeaderScrollHost("page ${open.title}") { SourcePage(container, open, pages) } }
+    // A playlist opened from that channel overlay, on top of it. Same shape, same reason.
+    key(playlist) { BackHandler(enabled = playlist != null) { pages.closePlaylist() } }
+    playlist?.let { open ->
+        HeaderScrollHost("playlist ${open.title}") {
+            PlaylistScreen(
+                container,
+                open,
+                onBack = { pages.closePlaylist() },
+                modifier = Modifier.safeDrawingPadding(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SourcePage(container: AppContainer, source: MediaSource, pages: ShellPages) {
     when (source) {
-        null -> Unit
         is MediaSource.PodcastFeed -> PodcastFeedScreen(
             container,
             source,
@@ -79,16 +96,6 @@ internal fun ShellOverlays(
             // is fine, which is why this only bites on "go to channel" from a
             // row. The full player and shorts reel are deliberately exempt: they
             // are full-bleed video and inset themselves.
-            modifier = Modifier.safeDrawingPadding(),
-        )
-    }
-    // A playlist opened from that channel overlay, on top of it. Same shape, same reason.
-    key(playlist) { BackHandler(enabled = playlist != null) { pages.closePlaylist() } }
-    playlist?.let { open ->
-        PlaylistScreen(
-            container,
-            open,
-            onBack = { pages.closePlaylist() },
             modifier = Modifier.safeDrawingPadding(),
         )
     }
