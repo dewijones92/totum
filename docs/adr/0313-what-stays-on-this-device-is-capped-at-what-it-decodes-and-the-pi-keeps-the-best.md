@@ -47,4 +47,4 @@ The same cap also applied to downloads on the Pi, where the copy is for 4K TVs.
 - The log says why: `effectiveCap=` on the selector line, `tooTall=` when a copy at home is offered, and both buttons of a refusal.
 
 Tests: `ABestDownloadIsTheBestThisDeviceDecodesTest`, `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`, `RefusalButtonsTest`,
-`WayOutTest`.
+`WayOutTest`, `WhereThisPhonesQueuePlaysTest`.

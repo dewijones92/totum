@@ -469,6 +469,7 @@ import com.dewijones92.totum.targets.castTo
 import com.dewijones92.totum.targets.phoneNow
 import com.dewijones92.totum.targets.queuePlayedOn
 import com.dewijones92.totum.targets.startOnADevice
+import com.dewijones92.totum.targets.tallestWhereItPlays
 import com.dewijones92.totum.targets.withPlayOn
 import com.dewijones92.totum.targets.withTargetColours
 import com.dewijones92.totum.tell.Teller
@@ -2261,7 +2262,7 @@ class DefaultAppContainer(
             // Asked per play, so an item downloaded after it was queued still plays from disk.
             localCopy = { id -> realCopyFor(id) },
             atHome = homeDownloads::atHome,
-            tallestHere = { tallestHere.takeIf { playbackController.castDevice.value == null } },
+            tallestHere = { playbackController.tallestWhereItPlays(tallestHere) },
             lookUpKaraoke = karaoke::lookUp,
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.

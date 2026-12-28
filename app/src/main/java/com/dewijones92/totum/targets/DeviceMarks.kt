@@ -45,7 +45,11 @@ fun PlaybackState?.phoneNow(): PhoneNow? = this?.let {
 }
 
 /** The nearby device this phone's queue plays on, whichever way it is sent there. */
-fun PlaybackController.castTo(): String? = castDevice.value ?: nearbyDeviceName.value
+fun PlaybackController.castTo(): String? =
+    castDevice.value ?: nearbyDeviceName.value ?: UNNAMED.takeIf { state.value?.onCastDevice == true }
+
+/** How tall a picture may be where this phone's queue plays: [here] on this phone, any height on another device. */
+fun PlaybackController.tallestWhereItPlays(here: Int?): Int? = here.takeIf { castTo() == null }
 
 /** What the history says a play of this phone's queue was heard or seen on. */
 fun TargetsRepository.queuePlayedOn(castTo: String?): PlayedOn? = when {
