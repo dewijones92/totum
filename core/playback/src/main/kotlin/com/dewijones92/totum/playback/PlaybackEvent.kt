@@ -69,5 +69,7 @@ public sealed interface PlaybackEvent {
         public val device: String?,
         public val reason: String,
         public val mayMoveOn: Boolean,
+        /** It is not the device: the file was deleted from this phone. */
+        public val fileIsGone: Boolean = false,
     ) : PlaybackEvent
 }

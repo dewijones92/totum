@@ -20,7 +20,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | Item | Area | Priority | Status |
 |---|---|---|---|
 | [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
-| [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | open 2026-12-26 (seen in the real-app test; the next change after it) |
+| [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | done 2026-12-28 (ADRs 201 and 303 amended; not seen on a real TV) |
+| [A DLNA TV that says goodbye stays in the list for a while](a-tv-that-says-goodbye-stays-in-the-list-for-a-while.md) | casting | low | open 2026-12-28 (needs a socket that listens) |
 | [A karaoke song cannot be saved on the phone](a-karaoke-song-cannot-be-saved-on-the-phone.md) | karaoke/downloads | medium | open 2026-12-26 |
 | [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | ✅ done 2026-12-28 (ADR 305) |
 | [Karaoke on the Pi's devices](karaoke-on-the-pis-devices.md) | karaoke/pi | medium | open 2026-12-26 (the next change after the first part) |
@@ -86,6 +87,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A backed-up, pinned or Pi-held item carries no description](backup-item-carries-no-description.md) | downloads/data | low | open 2026-12-08 (found fixing finding 299; BackupItem has no description field, so a Jellyfin overview is lost on every backup, pin and Pi round trip; not built, it changes the wire format) |
 | [🔒 A Pi target deck holds its lock while it looks up streams](deck-lock-held-across-lookups.md) | casting/pi | medium | built 2026-12-08 (ADR 225 section 3; the deck's lock is released while a stream is looked up, so Pause, Stop and Jump answer at once; JVM tests, not seen on a real TV) |
 | [📐 Format gaps found by the format matrix, ranked by how common the format is](format-gaps.md) | playback/casting | high | open 2026-12-02 (measured on the emulator, 28 Nov, the JVM and the real LG, Ultra and LG AirPlay through the Pi, 2 Dec; rows 1a, 5a and the S half of 5b fixed 24 Dec; the phone tables are from before ADR 200 and not re-run; Pixel 7, Kodi, kodi-dlna and the soundbar not measured; Google Photos blocked on setup) |
+| [🐢 A picture lowered for the link does not climb back while it plays on the phone](the-phones-picture-does-not-climb-back-mid-play.md) | playback | medium | open 2026-12-28 (needs a new start of the stream; the next start does go back up) |
+| [🏠 The PC screen page fetches straight from the phone over the home Wi-Fi](the-pc-screen-page-straight-over-the-home-wi-fi.md) | casting | low | open 2026-12-28 (blocked as mixed content; Chrome and Edge may allow it after a prompt, not tried) |
 | [📜 Edit the queue from the PC screen page (remove, reorder, Play next)](screen-page-queue-editing.md) | casting/queue | low | open 2026-12-22 (scope B of Dewi's request; scope A, seeing the queue and the play controls, built by ADR 254) |
 | [📋 Other devices' queues match the phone's](other-devices-queues-match-the-phones.md) | queue/casting | medium | built 2026-12-24 (ADR 260: one page and one set of edits; the Pi must be deployed; not seen on a real device) |
 | [🎶 Playlists from phone files and Totum items, played as a group, with copy or move of phone audio to the Pi](playlists-from-phone-files-and-totum-items.md) | library/pi | medium | partly built 2026-12-12 (ADR 244: phone files in playlists, Add files, Copy to the Pi as a copy; still open: the Jellyfin library, a move, the Pi playing a mixed playlist) |
@@ -357,7 +360,7 @@ command).
 | [A film in pieces with no index starts slowly on Kodi for Android](a-film-in-pieces-with-no-index-starts-slowly-on-kodi.md) | casting | low | open 2026-12-26 |
 | [The receiver bench does not see a small slide after a jump](the-bench-does-not-see-a-small-slide-after-a-jump.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
-| [A device that says place 0 as an item ends takes the item's real place away](letting-go-as-a-film-ends-starts-it-again.md) | casting | medium | open 2026-12-28; a playback change, so it waits for a yes |
+| [A device that says place 0 as an item ends takes the item's real place away](letting-go-as-a-film-ends-starts-it-again.md) | casting | medium | done 2026-12-28 (ADR 201 amended; not seen on a real TV) |
 | [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | done 2026-12-26 (ADR 23 amended) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |
 | [PO token minting works; it has not lifted the ceiling](po-token-minting.md) | playback | — | superseded 2026-09-06 — the ceiling was the request shape, not attestation; no PO token is minted in the app and none is needed (corrected 2026-11-14) |

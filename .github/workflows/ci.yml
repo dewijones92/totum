@@ -104,6 +104,15 @@ jobs:
           mkdir -p evidence
           tools/cast-bench/screen/queue-screen.sh "${RUNNER_TEMP}/screen-shots" 2>&1 | tee evidence/screen-queue-checks.txt
 
+      - name: Play a film on the page over links that are slow, stop and fail
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          tools/ci/apt-install.sh ffmpeg
+          mkdir -p evidence
+          python3 -u tools/cast-bench/screen/slow-link-check.py core/cast/src/main/resources/screen.html \
+            "${RUNNER_TEMP}/slow-link-shots" 2>&1 | tee evidence/screen-slow-link-checks.txt
+
       - name: Collect the pictures of the page
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
@@ -115,6 +124,10 @@ jobs:
             else
               echo "dewidebug no ${names%%:*}.png: the run ended before that picture was taken"
             fi
+          done
+          for name in slow-link stood-still; do
+            shot="${RUNNER_TEMP}/slow-link-shots/${name}.png"
+            if [ -f "$shot" ]; then cp "$shot" "evidence/screen-${name}.png"; else echo "dewidebug no ${name}.png"; fi
           done
 
       - name: Keep the pictures and the checks as evidence for the pull request

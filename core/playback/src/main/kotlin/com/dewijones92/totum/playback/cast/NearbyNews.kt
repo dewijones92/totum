@@ -23,5 +23,6 @@ internal fun Bundle.newRefusalThere(counted: RisingCount): PlaybackEvent.Refused
         device = getString(CastStatus.EXTRA_NEARBY_DEVICE),
         reason = getString(CastStatus.EXTRA_NEARBY_REFUSED_REASON).orEmpty(),
         mayMoveOn = getBoolean(CastStatus.EXTRA_NEARBY_REFUSED_MOVES_ON),
+        fileIsGone = getBoolean(CastStatus.EXTRA_NEARBY_REFUSED_FILE_GONE),
     )
 }

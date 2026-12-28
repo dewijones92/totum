@@ -2,7 +2,7 @@
 title: One card says what is happening while something is sent to a TV or speaker, and why
 kind: adr
 status: accepted
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # 303. One card says what is happening while something is sent to a TV or speaker, and why
@@ -51,6 +51,9 @@ and what does not work this way. What is not known is `Unknown` and the card say
   and the code that sends sees only sound: it cannot know that there is a picture. So the queue's typed reason goes to the recorder as
   `OnlySound`, and takes the place of "no picture" or "you chose to listen". It never covers a picture that is sent, or a reason the sender
   saw itself. The reason can change while the same sound plays on, and the card follows.
+- **A picture is "left out" only where there is one** (28 Dec 2026). The card of a plain song said that its picture was left out, because only the
+  sound was asked for. `CastItem.picture` now carries what Totum knows of the item: with a picture it is said to be left out, and without one, or
+  where nobody knows, the card says "🔊 The sound plays on …".
 - **The card and the message bar say the same.** A message is told once, when something changes; the card holds as long as it is so. Where the
   queue goes on past a refusal, the message names the item and the card is already about the next one. Where it waits, the card keeps the
   failure and no message is told. That holds for a device of the Pi too: its failure stays on the card until Play, Next or Stop.

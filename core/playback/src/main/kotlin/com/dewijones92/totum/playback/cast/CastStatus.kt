@@ -38,7 +38,13 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         publish()
     }
 
+    /** What sends to a nearby device gives the item up; the card says why by itself. */
+    @Volatile
+    var onFileGone: (mediaId: String) -> Unit = {}
+
     override fun current(): CastTv? = tv
+
+    override fun fileGone(mediaId: String) = onFileGone(mediaId)
 
     override fun sendings(mediaId: String): SendingRecorder? = sendings.active
 
@@ -165,6 +171,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
             putString(EXTRA_NEARBY_REFUSED_REASON, it.reason)
             putLong(EXTRA_NEARBY_REFUSED_AT, it.atMs)
             putBoolean(EXTRA_NEARBY_REFUSED_MOVES_ON, it.mayMoveOn)
+            putBoolean(EXTRA_NEARBY_REFUSED_FILE_GONE, it.fileIsGone)
         }
     }
 
@@ -188,6 +195,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         const val EXTRA_NEARBY_REFUSED_REASON: String = "nearby_refused_reason"
         const val EXTRA_NEARBY_REFUSED_AT: String = "nearby_refused_at"
         const val EXTRA_NEARBY_REFUSED_MOVES_ON: String = "nearby_refused_moves_on"
+        const val EXTRA_NEARBY_REFUSED_FILE_GONE: String = "nearby_refused_file_gone"
         const val EXTRA_PICTURE_PARKED: String = "picture_parked"
     }
 }

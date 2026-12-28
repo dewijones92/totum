@@ -54,7 +54,7 @@ internal class SentOriginals(
             itsPicture = if (kind.picture) {
                 Part.Sent(SendingFacts.shapeOf(kind.codec, height = null).copy(container = container), Made.AsItIs)
             } else {
-                SendingFacts.noPicture(item.listening)
+                SendingFacts.noPicture(item)
             },
             itsSound = if (kind.picture) {
                 SendingFacts.AS_IT_IS

@@ -41,6 +41,7 @@ public data class CastScreen(
     val known: Boolean,
     val codecHeights: Map<VideoCodecFamily, Int> = emptyMap(),
     val order: List<VideoCodecFamily> = PREFERRED,
+    val switchesPicture: Boolean = false,
 ) {
     public fun maxHeightOf(family: VideoCodecFamily): Int = minOf(maxHeight, codecHeights[family] ?: maxHeight)
 

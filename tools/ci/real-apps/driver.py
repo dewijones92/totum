@@ -3,9 +3,10 @@
 
     driver.py <folder for what was seen> <media folder> [rounds] [castbay|kodi-android]
 
-Nothing here asks our own log whether it worked. The receiver's screen says whether the film is there and how far it is
-(media.sh draws the second into it), Android says which app's sound is running, and the network table says which address the
-receiver was given. Nothing sleeps for a fixed time: each step waits for a fact and says in one sentence what was missing.
+Nothing here asks our own log whether it plays. The receiver's screen says whether the film is there and how far it is
+(media.sh draws the second into it), and Android says which app's sound is running. Only the address that the receiver was
+given, and that it came to it, is read in Totum's log. Nothing sleeps for a fixed time: each step waits for a fact and says
+in one sentence what was missing.
 """
 import json
 import os
@@ -15,13 +16,13 @@ import socket
 import struct
 import subprocess
 import sys
-import threading
 import time
 import urllib.request
 
 TOTUM = "com.dewijones92.totum"
 PORT = 8971
 LOOK_S = 0.2
+GONE = "Song that is gone was passed over: its file is no longer on this phone"
 CELLS = 9
 HEADER_PX = 380
 FILM_S = 120
@@ -172,45 +173,19 @@ def sounding(uid):
                for found in re.finditer(r"u/pid:(\d+)/\d+ .*?state:(\w+)", shell("dumpsys audio")))
 
 
-class Wires:
-    """Remembers every connection seen, because a short one is over before anybody asks."""
-
-    def __init__(self):
-        self.seen = set()
-        self.listening = {}
-        threading.Thread(target=self.watch, daemon=True).start()
-
-    def watch(self):
-        while True:
-            try:
-                self.note(shell("cat /proc/net/tcp /proc/net/tcp6"))
-            except (subprocess.SubprocessError, OSError, ValueError):
-                pass
-            time.sleep(0.3)
-
-    def note(self, table):
-        for line in table.splitlines():
-            parts = line.split()
-            if len(parts) < 8 or ":" not in parts[1]:
-                continue
-            (here, port), (there, to) = self.ends(parts[1]), self.ends(parts[2])
-            if parts[3] == "0A":
-                self.listening[port] = int(parts[7])
-            else:
-                self.seen.add((here, port, there, to))
-
-    @staticmethod
-    def ends(text):
-        address, port = text.split(":")
-        address = address[-8:]
-        return ".".join(str(byte) for byte in reversed(bytes.fromhex(address))), int(port, 16)
-
-    def forget(self):
-        self.seen.clear()
-
-    def addresses_of(self, uid):
-        """Every address at which something reached a door that this app holds open."""
-        return {there for _, _, there, to in self.seen if self.listening.get(to) == uid}
+def asked_for_at(log):
+    """The address in what Totum gave a receiver last, once the receiver has asked for it, or None. Totum closes each
+    connection after one answer, so a short song leaves nothing to see in the list of connections. Its log keeps it."""
+    given = address = reached = None
+    for line in log.splitlines():
+        gave = re.search(r"\[cast\] (?:dewidebug )?(\S+) -> http://([\d.]+):\d+/", line)
+        asked = re.search(r"\[cast\] (?:dewidebug )?(\S+): (?:the TV \(\S+\) is fetching|\S+ (?:GET|HEAD) #\d+ of the original)",
+                          line)
+        if gave:
+            (given, address), reached = gave.groups(), None
+        elif asked and asked.group(1) == given:
+            reached = address
+    return reached
 
 
 class CastBay:
@@ -277,7 +252,6 @@ class Bench:
         self.out.mkdir(parents=True, exist_ok=True)
         self.receiver = receiver
         self.hands = Hands()
-        self.wires = Wires()
         self.phone_uid, self.receiver_uid = uid_of(TOTUM), uid_of(self.receiver.app)
         self.last_was_red = False
         self.address = wait_for("the emulator has no Wi-Fi address",
@@ -368,7 +342,6 @@ class Bench:
             shell(f"am force-stop {app}")
         self.receiver.start(self.display)
         shell(f"am start -W --display 0 -n {TOTUM}/.MainActivity")
-        self.wires.forget()
         wait_for("Totum did not come up", lambda: self.wait_for_android() or self.hands.texts(TOTUM), 60)
         self.keep("both apps started")
         try:
@@ -461,10 +434,11 @@ class Bench:
         wait_for(missing, lambda: sounding(self.receiver_uid))
 
     def right_address(self):
-        found = wait_for("nothing ever connected to the phone's door", lambda: self.wires.addresses_of(self.phone_uid))
-        self.note(f"the receiver reached the phone at {sorted(found)}")
-        if found != {self.address}:
-            raise Red(f"the receiver was given {sorted(found)}, but other devices reach this phone at {self.address}")
+        found = wait_for("Totum's log has no request from the receiver for what it was given last",
+                         lambda: asked_for_at(shell(f"logcat -d -s dewidebug:I --pid=$(pidof {TOTUM})")))
+        self.note(f"the receiver reached the phone at {found}")
+        if found != self.address:
+            raise Red(f"the receiver was given {found}, but other devices reach this phone at {self.address}")
 
     def film_runs(self, at_least=0, at_most=FILM_S - 1):
         """A DLNA player starts a film at its beginning and jumps then, so its first picture says nothing of the place.
@@ -498,6 +472,8 @@ class Bench:
         self.choose_receiver()
         self.sound_runs(f"{self.receiver.name} has no sound running")
         self.is_shown("music", "Song of one note")
+        wait_for(lambda: f"the phone does not say that the sound plays; it said {self.hands.texts(TOTUM)[:40]}",
+                 lambda: self.hands.says(TOTUM, f"The sound plays on {self.receiver.name}"))
         self.right_address()
 
     def a_film_plays_with_its_picture(self):
@@ -567,7 +543,6 @@ class Bench:
         self.right_address()
 
     def an_item_that_is_gone_is_passed_over(self):
-        """What the phone says of it is kept, not asked: docs/todos/a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md"""
         self.fresh()
         self.open_file("First of two")
         self.choose_receiver()
@@ -576,17 +551,32 @@ class Bench:
         self.open_file("Second of two", after=True)
         shell("rm '/sdcard/Music/Song that is gone.m4a'")
         told, raw = set(), set()
+        first_was_there = time.monotonic()
 
-        def went_on():
+        def says_so():
             texts = self.hands.texts(TOTUM)
             told.update(text for text in texts if "Song that is gone" in text or text.startswith("❌"))
             raw.update(text for text in texts if "/storage/" in text or "Exception" in text)
-            return self.receiver.shows() == ("music", "Second of two")
+            return any(GONE in text for text in told)
+
+        def went_on():
+            nonlocal first_was_there
+            says_so()
+            shown = self.receiver.shows()
+            if shown == ("music", "First of two"):
+                first_was_there = time.monotonic()
+            return shown == ("music", "Second of two")
         wait_for(lambda: f"{self.receiver.name} did not get past the song that is gone; it shows {self.receiver.shows()}, "
                  f"and the phone said {self.hands.texts(TOTUM)[:40]}", went_on, 60)
-        self.note(f"of the song that is gone the phone said {sorted(told)}")
+        after = time.monotonic() - first_was_there
+        self.note(f"the song after the one that is gone was there {after:.1f} s after the first one; "
+                  f"the phone said {sorted(told)}")
+        # The next song can be there before the phone was looked at again.
+        wait_for(lambda: f"the phone did not say \"{GONE}\"; it said {sorted(told)}", says_so, 5)
         if raw:
             raise Red(f"the phone showed what the system said, not words for a person: {sorted(raw)}")
+        if after > 15:
+            raise Red(f"the song after the one that is gone came only after {after:.1f} s")
         self.sound_runs(f"the song after it has no sound running on {self.receiver.name}")
 
     def a_slow_receiver_tapped_twice_gets_the_song_once(self):

@@ -1,7 +1,7 @@
 ---
 title: A device that says place 0 as an item ends takes the item's real place away
 kind: todo
-status: open 2026-12-28; a playback change, so it waits for somebody to agree to it
+status: done 2026-12-28 (ADR 201 amended; not seen on a real TV)
 priority: medium
 updated: 2026-12-28
 ---
@@ -18,8 +18,8 @@ By reading the code, not seen: when Totum asks in that half second and nobody pr
 place is still 0, and `CastControlBridge.shortOfItsEndLocked` takes it for a stop far from the end. The queue would wait there and
 not go on.
 
-Cure to think about, in `NearbyPlace`: when the last place was near the end and the device says 0 without being asked to jump,
-the last place stays until the device has moved on from 0. A jump to 0 made in Totum, and one made on the device earlier in the
-item, count as now. Tests: `NearbyPlaceAndRefusalTest`, letting go in that moment, and an end right after it.
+**Done**, in `NearbyPlace`: when the last place was near the end and the device says 0 without being asked to jump,
+the last place stays until the device has moved on from 0, for three answers at most. A jump to 0 made in Totum, and one made on the
+device earlier in the item, count as before. Tests: `ADeviceThatSaysZeroAtTheEndTest`.
 
 The test's film is two minutes long now, so the journeys do not reach its end.
