@@ -1,0 +1,126 @@
+package com.dewijones92.totum.data.words
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.radio.songKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.IOException
+
+public sealed interface WordsShown {
+    /** [nudgeMs] later than written down; [others] are the ones a person may take instead. */
+    public data class Shown(val words: SongWords, val nudgeMs: Long, val others: List<SongWords>) : WordsShown
+    public data class Ask(val among: List<SongWords>) : WordsShown
+    public data object Nothing : WordsShown
+    public data class Failed(val detail: String, val retryAfterS: Long?) : WordsShown
+}
+
+/** What a person said about the words of one song. */
+@Serializable
+public data class WordsChoice(val id: Long? = null, val nudgeMs: Long = 0)
+
+public interface WordsChoices {
+    public fun of(key: String): WordsChoice?
+    public fun put(key: String, choice: WordsChoice)
+}
+
+public class SongWordsFinder(private val source: WordsSource, private val choices: WordsChoices) {
+
+    public suspend fun find(song: SongAsked): WordsShown = withContext(Dispatchers.IO) { look(song) }
+
+    private suspend fun look(song: SongAsked): WordsShown {
+        val key = song.key
+        if (key == null) {
+            log(song, "nobody is credited, so it is not looked for")
+            return WordsShown.Nothing
+        }
+        val found = when (val answer = source.search(song)) {
+            is WordsAnswer.Failed -> {
+                log(song, "no answer: ${answer.detail} [asked for quiet for ${answer.retryAfterS} s]")
+                return WordsShown.Failed(answer.detail, answer.retryAfterS)
+            }
+            is WordsAnswer.Found -> answer.all.filter { songKey(it.title, it.artist) == key }
+        }
+        val said = choices.of(key)
+        val chosen = found.firstOrNull { it.id == said?.id }
+        val pick = if (chosen != null) WordsPick.Sure(chosen) else found.pickFor(song)
+        val before = if (said == null) "no" else "yes, nudged ${said.nudgeMs} ms, still there=${chosen != null}"
+        val timed = found.count { it.isTimed }
+        log(song, "${found.size} by name, $timed timed -> ${pick.told(song)} [chosen before: $before]")
+        return when (pick) {
+            WordsPick.Nothing -> WordsShown.Nothing
+            is WordsPick.Ask -> WordsShown.Ask(pick.among)
+            is WordsPick.Sure -> WordsShown.Shown(
+                words = pick.words,
+                nudgeMs = said?.nudgeMs?.takeIf { said.id == pick.words.id } ?: 0,
+                others = found.filter { it.isTimed && it.id != pick.words.id },
+            )
+        }
+    }
+
+    /** Words of another recording need another nudge, so a choice starts at none. */
+    public suspend fun choose(song: SongAsked, words: SongWords) {
+        keep(song, WordsChoice(words.id))
+        log(song, "a person chose ${words.told(song)}")
+    }
+
+    public suspend fun nudge(song: SongAsked, words: SongWords, nudgeMs: Long) {
+        keep(song, WordsChoice(words.id, nudgeMs))
+        log(song, "${words.told(song)} now come $nudgeMs ms later")
+    }
+
+    private suspend fun keep(song: SongAsked, choice: WordsChoice) {
+        song.key?.let { key -> withContext(Dispatchers.IO) { choices.put(key, choice) } }
+    }
+
+    private fun WordsPick.told(song: SongAsked): String = when (this) {
+        is WordsPick.Sure -> words.told(song)
+        is WordsPick.Ask -> "${among.size} to ask about"
+        WordsPick.Nothing -> "nothing"
+    }
+
+    private fun SongWords.told(song: SongAsked): String =
+        "words with ${lines.size} timed lines, ${apartFrom(song) ?: "unknown"} ms apart in length"
+
+    /** Without the title or LRCLIB's number, which anybody can look up. The player logs which item it asked for. */
+    private fun log(song: SongAsked, what: String) =
+        Diag.log("words", "dewidebug words of a song of ${song.lengthMs} ms: $what")
+}
+
+/** For each song's name a number and a nudge, and no words. */
+public class FileWordsChoices(private val file: File) : WordsChoices {
+    private val json = Json { ignoreUnknownKeys = true }
+    private var all: Map<String, WordsChoice>? = null
+
+    @Synchronized
+    override fun of(key: String): WordsChoice? = read()[key]
+
+    @Synchronized
+    override fun put(key: String, choice: WordsChoice) {
+        val next = read() + (key to choice)
+        all = next
+        try {
+            file.absoluteFile.parentFile?.mkdirs()
+            val half = File(file.absoluteFile.parentFile, "${file.name}.half")
+            half.writeText(json.encodeToString(next))
+            if (!half.renameTo(file)) throw IOException("it could not be moved into place")
+        } catch (e: IOException) {
+            Diag.warn("words", "dewidebug the choice could not be kept", e)
+        }
+    }
+
+    private fun read(): Map<String, WordsChoice> = all ?: load().also { all = it }
+
+    private fun load(): Map<String, WordsChoice> = try {
+        if (file.exists()) json.decodeFromString(file.readText()) else emptyMap()
+    } catch (e: SerializationException) {
+        Diag.warn("words", "dewidebug the choices could not be read; they start again", e)
+        emptyMap()
+    } catch (e: IOException) {
+        Diag.warn("words", "dewidebug the choices could not be read", e)
+        emptyMap()
+    }
+}

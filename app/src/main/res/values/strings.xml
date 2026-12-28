@@ -181,7 +181,15 @@
     <string name="lyrics_show">Show lyrics</string>
     <string name="lyrics_hide">Hide lyrics</string>
     <string name="lyrics_loading">⏳ Loading the lyrics</string>
-    <string name="lyrics_none">📭 YouTube Music has no lyrics for this song</string>
+    <string name="lyrics_none">📭 No lyrics were found for this song</string>
+    <string name="lyrics_ask">🤔 Totum is not sure which words fit this recording. Which ones?</string>
+    <string name="lyrics_others">📜 Other words for this song</string>
+    <string name="lyrics_wrong">🔀 Wrong words?</string>
+    <string name="lyrics_sooner">⏪ 0.1 s sooner</string>
+    <string name="lyrics_later">⏩ 0.1 s later</string>
+    <string name="lyrics_nudged_sooner">⏱️ The words come %1$s s sooner</string>
+    <string name="lyrics_nudged_later">⏱️ The words come %1$s s later</string>
+    <string name="lyrics_from_lrclib">Words and times: LRCLIB</string>
     <string name="lyrics_failed">❌ Couldn\'t load the lyrics. Tap to try again</string>
     <string name="notifications_title">New uploads</string>
     <string name="notifications_subtitle">📥 The newest from every channel you subscribe to, not one group</string>

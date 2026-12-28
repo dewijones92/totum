@@ -155,6 +155,10 @@ import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.GitHubLatestRelease
 import com.dewijones92.totum.data.update.ReleaseSource
+import com.dewijones92.totum.data.words.FileWordsChoices
+import com.dewijones92.totum.data.words.KeptAnswers
+import com.dewijones92.totum.data.words.LrcLib
+import com.dewijones92.totum.data.words.SongWordsFinder
 import com.dewijones92.totum.database.RoomAccountProgressOutbox
 import com.dewijones92.totum.database.RoomChannelLatestStore
 import com.dewijones92.totum.database.RoomDownloadStore
@@ -626,6 +630,7 @@ interface AppContainer {
     val sendToTarget: SendToTarget
     val jellyfin: JellyfinApi?
     val karaoke: Karaoke
+    val songWords: SongWordsFinder
     val phoneMedia: PhoneMediaServices
     val trail: TrailNavigation
     val askCopies: AskCopies
@@ -1589,6 +1594,13 @@ class DefaultAppContainer(
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
 
     override val karaoke: Karaoke by lazy { Karaoke(PrefsKaraokeChoices(context), textFetcher) }
+
+    override val songWords: SongWordsFinder by lazy {
+        SongWordsFinder(
+            LrcLib(KeptAnswers(textFetcher, File(context.cacheDir, "song-words"))),
+            FileWordsChoices(File(context.filesDir, "song-words-choices.json")),
+        )
+    }
 
     override val kidsCorner: KidsCorner by lazy { kidsCornerFor(this, context) }
 

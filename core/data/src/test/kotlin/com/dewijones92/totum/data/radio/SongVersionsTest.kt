@@ -16,6 +16,15 @@ class SongVersionsTest {
         assertEquals(titles.toList(), titles.distinctBy { songKey(it, artist) })
 
     @Test
+    fun `a search gets the song's name as it is written, without the artist and the version`() {
+        assertEquals("Don't Fold the Map", titleForASearch("Don't Fold the Map (Remastered 2011)", "Nobody"))
+        assertEquals("Lampo of Soup", titleForASearch("Lampo - Lampo of Soup [Official Video]", "Lampo"))
+        assertEquals("Café & Bucket", titleForASearch("Nobody – Café & Bucket ft. Somebody", "Nobody"))
+        assertEquals("錫船", titleForASearch("錫船 (Live)", "Nobody"))
+        assertEquals("(((", titleForASearch("(((", "Nobody"))
+    }
+
+    @Test
     fun `versions of a song by the same lead artist are one song`() {
         assertSameSong(
             "Mi Chico",
