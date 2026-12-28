@@ -6,6 +6,7 @@ import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.GitHubReport
 import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.common.ReportRedactor
+import com.dewijones92.totum.karaoke.KaraokeSettings
 
 internal object GitHubReportSources {
 
@@ -31,8 +32,8 @@ internal fun knownHomeHosts(homeServerBase: String, builtInBase: String = BuildC
 internal fun reportSecrets(
     homeServerToken: String,
     prowlarrKey: String,
-    karaoke: List<String> = emptyList(),
-): List<String> = listOf(homeServerToken, prowlarrKey) + karaoke
+    karaoke: KaraokeSettings = KaraokeSettings(),
+): List<String> = listOf(homeServerToken, prowlarrKey) + karaoke.secrets
 
 internal fun reportRedactorFor(
     homeServerBase: String,
@@ -40,9 +41,10 @@ internal fun reportRedactorFor(
     prowlarrKey: String,
     builtInBase: String = BuildConfig.HOME_SERVER,
     keepIdentifiers: Boolean = false,
-    karaoke: List<String> = emptyList(),
+    karaoke: KaraokeSettings = KaraokeSettings(),
 ): ReportRedactor = ReportRedactor(
     secrets = reportSecrets(homeServerToken, prowlarrKey, karaoke),
     hosts = knownHomeHosts(homeServerBase, builtInBase),
     keepIdentifiers = keepIdentifiers,
+    names = karaoke.names,
 )
