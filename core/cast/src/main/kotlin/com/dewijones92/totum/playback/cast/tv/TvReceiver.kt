@@ -118,6 +118,7 @@ public class TvReceiver(
     public fun tick() {
         pairing.tick()
         others.tick()
+        if (session == null && others.isPlaying) draw()
     }
 
     public fun press(key: TvKey): Boolean {

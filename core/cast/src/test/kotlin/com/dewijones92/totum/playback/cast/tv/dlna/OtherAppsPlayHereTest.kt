@@ -149,6 +149,16 @@ class OtherAppsPlayHereTest {
     }
 
     @Test
+    fun `the time on the TV goes on while it plays`() {
+        friend.plays()
+        tv.player.state = tv.player.state.copy(positionMs = 42_000)
+
+        tv.later(1_000)
+
+        assertEquals(42_000L, (tv.face as TvFace.Playing).now.positionMs)
+    }
+
+    @Test
     fun `moving a film that has ended puts the player away, and the film starts from there`() {
         friend.plays()
         tv.player.becomes(tv.player.state.copy(playing = false, ended = true))
