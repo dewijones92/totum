@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Baking
 import com.dewijones92.totum.kids.BakingStep
 import com.dewijones92.totum.kids.Dot
@@ -48,19 +49,21 @@ import com.dewijones92.totum.theme.KidsCounter
 import com.dewijones92.totum.theme.KidsKitchen
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsSpoon
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
     var baking by remember { mutableStateOf(Baking.of(travels.voyage)) }
     val friends = travels.voyage.luggage.friends
     val asked = baking.step.asked
+    val practice = LocalPractice.current
     fun now(next: Baking) {
+        if (next.step != baking.step || next.finished) practice.done(baking.step.act)
         baking = next
         if (next.cake.baked) travels.keep(Luggage(friends, next.cake))
     }
@@ -107,6 +110,16 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
         }
     }
 }
+
+private val BakingStep.act: Act
+    get() = when (this) {
+        BakingStep.EGGS -> Act.EGGS
+        BakingStep.STIR -> Act.STIR
+        BakingStep.OVEN -> Act.OVEN
+        BakingStep.ICING -> Act.ICING
+        BakingStep.FRUIT -> Act.FRUIT
+        BakingStep.CANDLES -> Act.CANDLES
+    }
 
 private val BakingStep.asked: String?
     get() = when (this) {
@@ -161,7 +174,8 @@ private fun Eggs(board: Board, baking: Baking, onCrack: (Int) -> Unit) {
         }
     }
     val next = (0 until Baking.MOST_EGGS).firstOrNull { it !in baking.cracked } ?: return
-    Helping(baking.cracked, board, eggAt(next, down = 0.94f), Dot(0.5f, 0.6f)) { onCrack(next) }
+    val middle = board.middleOf(eggAt(next, down = 0.98f), 0.24f)
+    Helping(baking.cracked, board, middle, Dot(0.5f, 0.52f), Act.EGGS) { onCrack(next) }
 }
 
 private fun eggAt(nth: Int, down: Float) = Dot(0.5f + (nth - (Baking.MOST_EGGS - 1) / 2f) * 0.28f, down)
@@ -215,7 +229,16 @@ private fun Bowl(board: Board, baking: Baking, onStir: (Dot, Dot) -> Unit, onLif
         },
     ) {
         MixtureInTheMiddle(board, baking, turned)
-        Helping(baking.step, board, Dot(0.34f, 0.5f), Dot(0.66f, 0.5f)) {
+        val rim = board.dot(middle)
+        val across = 0.24f * board.side / board.wide
+        Helping(
+            step = baking.step,
+            board = board,
+            from = Dot(rim.x - across, rim.y),
+            to = Dot(rim.x + across, rim.y),
+            act = Act.STIR,
+            glow = rim,
+        ) {
             fun stirTo(turns: Float) {
                 val angle = turns * 2 * PI.toFloat()
                 stir(middle + Offset(cos(angle), sin(angle)) * board.side * 0.2f)
@@ -256,7 +279,7 @@ private fun Oven(board: Board, baking: Baking, onBaked: () -> Unit) {
         onDrop = { there -> (there.x > 0.42f).also { if (it) inside = true } },
         onTap = { inside = true },
     ) { Mixture(tray, baking, turned = 0f) }
-    Helping(inside, board, TRAY, OVEN) { inside = true }
+    Helping(inside, board, board.middleOf(TRAY, 0.4f), board.middleOf(OVEN, 0.5f), Act.OVEN) { inside = true }
 }
 
 internal const val COUNTER = 0.62f

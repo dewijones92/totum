@@ -2,7 +2,6 @@ package com.dewijones92.totum.kids
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.MediaDataSource
 import android.media.MediaPlayer
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +59,7 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
 
     private fun made(sound: ShortArray): MediaPlayer? {
         val wav = OwnTake.asWav(sound)
-        return started("a sound made in code") { setDataSource(Held(wav)) }
+        return started("a sound made in code") { setDataSource(HeldSound(wav)) }
             .onFailure { Diag.warn(KidsCorner.TAG, "could not play a sound made in code", it) }
             .getOrNull()
     }
@@ -115,19 +114,6 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
                 start()
             }
         }.onFailure { made.release() }
-    }
-
-    private class Held(private val sound: ByteArray) : MediaDataSource() {
-        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
-            val count = minOf(size.toLong(), sound.size - position).toInt()
-            if (count <= 0) return if (size == 0) 0 else -1
-            sound.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
-            return count
-        }
-
-        override fun getSize(): Long = sound.size.toLong()
-
-        override fun close() = Unit
     }
 
     companion object {

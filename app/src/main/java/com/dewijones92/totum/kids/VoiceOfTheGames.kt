@@ -4,7 +4,6 @@ import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.filter
 
 enum class SoundChange { OURS_AGAIN, SPOKEN_OVER, LOST_FOR_A_WHILE, LOST }
 
@@ -23,10 +22,12 @@ class VoiceOfTheGames(
     private val phone: PhoneSound,
     private val alarmRings: () -> Boolean,
     private val alarms: Flow<Boolean> = emptyFlow(),
+    private val music: KidsMusic = NoKidsMusic,
 ) : KidsVoice {
     private enum class Sound { NOT_ASKED, OURS, WAITING }
 
     private var sound = Sound.NOT_ASKED
+    private var tune: Tune? = null
     override val saying: StateFlow<Clip?> = voice.saying
 
     fun open() {
@@ -35,13 +36,29 @@ class VoiceOfTheGames(
 
     fun close() {
         voice.stop()
+        plays(null)
         phone.giveBack()
         sound = Sound.NOT_ASKED
     }
 
-    suspend fun hushForAlarms() = alarms.filter { it }.collect {
-        Diag.log(KidsCorner.TAG, "an alarm begins; the games stop speaking")
-        voice.stop()
+    fun plays(next: Tune?) {
+        tune = next
+        when {
+            next == null -> music.stop()
+            maySpeak() -> music.play(next)
+        }
+    }
+
+    suspend fun keepsMusicUnder() = saying.collect { music.under(words = it != null) }
+
+    suspend fun hushForAlarms() = alarms.collect { rings ->
+        if (rings) {
+            Diag.log(KidsCorner.TAG, "an alarm begins; the games stop speaking")
+            voice.stop()
+            music.stop()
+        } else {
+            tune?.let(::plays)
+        }
     }
 
     override fun say(clips: List<Clip>, after: ShortArray?) {
@@ -79,6 +96,11 @@ class VoiceOfTheGames(
             SoundChange.LOST -> Sound.NOT_ASKED
             SoundChange.SPOKEN_OVER -> sound
         }
-        if (sound != Sound.OURS) voice.stop()
+        if (sound == Sound.OURS) {
+            tune?.let(::plays)
+        } else {
+            voice.stop()
+            music.stop()
+        }
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -46,7 +47,7 @@ internal fun Framed(
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = EDGE)) {
-            Box(Modifier.size(CORNER), Alignment.Center) { if (asked == null && below == 0.dp) MangoPeeksIn(look) }
+            Spacer(Modifier.size(CORNER))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(EDGE, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,

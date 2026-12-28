@@ -59,6 +59,7 @@ fun KidsCornerScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     CompositionLocalProvider(LocalDriver provides driver) {
         Page(corner, settings, playing, recorder, OpenGroup(open) { open = it }, onBack, modifier) { groups ->
             group(PageGroup.GOING, groups) { howItIsGoing(corner, settings, progress) }
+            group(PageGroup.STORY, groups) { item { StoryChoices(corner, settings) } }
             group(PageGroup.GAMES, groups, { gamesOn(settings) }) { gameChoices(corner, settings) }
             group(PageGroup.WORDS, groups) { wordChoices(corner, settings, recorder, checking) { checking = it } }
             group(PageGroup.VISITS, groups) { item { VisitChoices(corner, settings) } }

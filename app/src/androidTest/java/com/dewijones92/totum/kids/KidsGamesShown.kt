@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -41,12 +42,17 @@ import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_THING_TAG
 import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.LocalDriver
+import com.dewijones92.totum.ui.kids.Practice
 import com.dewijones92.totum.ui.kids.Travels
 import com.dewijones92.totum.ui.kids.Weather
 import com.dewijones92.totum.ui.kids.WithAWayOut
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import kotlin.random.Random
+
+internal fun Voyage.pastTheLessons(): Voyage = copy(lesson = null, told = Chapter.entries.toSet())
+
+internal fun KidsCorner.pastTheLessons() = keep(voyage().pastTheLessons())
 
 internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     val voice = SilentKidsVoice()
@@ -60,6 +66,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     private var travels: Travels? = null
     var notPinned = false
     var progress = Progress()
+    var known = Guide.KNOWN
+    val did = mutableListOf<Act>()
     var endsInMs: Long? = null
     var barsDp by mutableStateOf<Int?>(null)
     var unlocks = 0
@@ -90,9 +98,10 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         dark: Boolean = false,
         driver: DriverSeen = DriverSeen(),
         settings: KidsSettings = KidsSettings(),
+        fromTheVeryStart: Boolean = false,
     ) {
-        voyage = from
-        travels = Travels(from, settings, voice, recorded = emptySet()) { voyage = it }
+        voyage = if (fromTheVeryStart) from else from.pastTheLessons()
+        travels = Travels(voyage, settings, voice, recorded = emptySet()) { voyage = it }
         show(first = null, widthDp, heightDp, letters, dark, driver = driver, settings = settings)
     }
 
@@ -156,7 +165,16 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         Surface(Modifier.size(size)) {
             val games = @Composable {
                 val rounds = Rounds(settings, Random(1), progress = { progress })
-                KidsGames(rounds, voice, first, weather, firstToPass = 0, travels = travels, endsInMs = { endsInMs })
+                KidsGames(
+                    rounds,
+                    voice,
+                    first,
+                    weather,
+                    firstToPass = 0,
+                    travels = travels,
+                    endsInMs = { endsInMs },
+                    practice = remember { Practice(known = { known }, did = { did += it }) },
+                )
             }
             if (notPinned) WithAWayOut(pinned = false, onUnlock = { unlocks++ }, games) else games()
         }

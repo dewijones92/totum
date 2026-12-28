@@ -3,6 +3,7 @@
 package com.dewijones92.totum.ui.kids
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
@@ -17,7 +18,10 @@ internal class MapPlan(
     private val water: Water,
     private val ways: Ways,
     private val stands: Stands,
+    private val sky: Sky,
 ) {
+    class Sky(val horizon: Float, val rainbow: Rect)
+
     class Water(val sea: String, val island: String)
 
     class Ways(val track: String, val flight: String)
@@ -40,6 +44,8 @@ internal class MapPlan(
         val peaks = stands.peaks.map(::spot)
         val trees = stands.trees.map(::spot)
         val castle = spot(stands.castle)
+        val horizon = sky.horizon * size.height
+        val rainbow = stretch.map(sky.rainbow)
 
         fun middle(stop: Stop?): Offset = spot(places.getValue(stop))
 
@@ -69,68 +75,68 @@ internal class MapPlan(
     }
 
     companion object {
-        private const val ROUND = 110f
+        private const val ROUND = 98f
         private const val PARKS = 1.25f
         private const val STEPS = 120
 
         val SIDEWAYS = MapPlan(
             sheet = Size(1280f, 800f),
             places = mapOf(
-                null to Dot(0.258f, 0.815f),
-                Stop.PATCH to Dot(0.17f, 0.34f),
-                Stop.BAKERY to Dot(0.39f, 0.52f),
-                Stop.FLIGHT to Dot(0.55f, 0.69f),
-                Stop.PARTY to Dot(0.805f, 0.31f),
+                null to Dot(0.258f, 0.83f),
+                Stop.PATCH to Dot(0.158f, 0.44f),
+                Stop.BAKERY to Dot(0.39f, 0.55f),
+                Stop.FLIGHT to Dot(0.55f, 0.735f),
+                Stop.PARTY to Dot(0.805f, 0.335f),
             ),
             water = Water(
-                sea = "M640 -10Q600 150 760 260T700 520T860 830H1300V-10Z",
-                island = "M880 250Q880 90 1060 90T1262 260T1090 450T880 250Z",
+                sea = "M700 172Q640 290 790 390T730 590T880 830H1300V172Z",
+                island = "M860 290Q860 168 1050 168T1255 290T1070 412T860 290Z",
             ),
             ways = Ways(
-                track = "M330 652C300 520 140 450 218 272C330 180 470 240 500 416C530 530 600 620 704 552",
-                flight = "M738 520Q880 450 1000 350",
+                track = "M330 664C290 560 120 500 200 352C290 250 470 300 500 440C530 560 600 640 704 588",
+                flight = "M738 548Q880 460 1000 330",
             ),
             stands = Stands(
-                castle = Dot(0.09f, 0.93f),
-                peaks = listOf(Dot(0.745f, 0.3f), Dot(0.91f, 0.3f), Dot(0.825f, 0.28f)),
+                castle = Dot(0.42f, 0.98f),
+                peaks = listOf(Dot(0.745f, 0.36f), Dot(0.9f, 0.36f), Dot(0.82f, 0.34f)),
                 trees = listOf(
-                    Dot(0.05f, 0.24f),
-                    Dot(0.45f, 0.17f),
-                    Dot(0.33f, 0.15f),
-                    Dot(0.05f, 0.62f),
-                    Dot(0.42f, 0.93f),
-                    Dot(0.265f, 0.6f),
+                    Dot(0.04f, 0.4f),
+                    Dot(0.3f, 0.35f),
+                    Dot(0.52f, 0.42f),
+                    Dot(0.05f, 0.7f),
+                    Dot(0.62f, 0.97f),
                 ),
             ),
+            sky = Sky(horizon = 0.215f, rainbow = Rect(320f, 14f, 900f, 366f)),
         )
         val UPRIGHT = MapPlan(
             sheet = Size(800f, 1280f),
             places = mapOf(
-                null to Dot(0.27f, 0.72f),
-                Stop.PATCH to Dot(0.74f, 0.66f),
-                Stop.BAKERY to Dot(0.26f, 0.53f),
-                Stop.FLIGHT to Dot(0.72f, 0.41f),
-                Stop.PARTY to Dot(0.5f, 0.17f),
+                null to Dot(0.53f, 0.725f),
+                Stop.PATCH to Dot(0.8f, 0.592f),
+                Stop.BAKERY to Dot(0.24f, 0.53f),
+                Stop.FLIGHT to Dot(0.74f, 0.415f),
+                Stop.PARTY to Dot(0.5f, 0.262f),
             ),
             water = Water(
-                sea = "M-10 470Q150 410 330 450T620 430T830 470V-10H-10Z",
-                island = "M130 220Q130 60 400 60T670 220T400 380T130 220Z",
+                sea = "M-10 480Q150 420 330 460T620 440T830 480V250H-10Z",
+                island = "M190 345Q190 235 400 235T610 345T400 455T190 345Z",
             ),
             ways = Ways(
-                track = "M216 922C260 990 620 1000 592 845C540 700 240 800 208 678C190 540 420 590 576 525",
-                flight = "M576 490Q600 350 440 260",
+                track = "M424 928C520 1010 700 900 640 758C560 660 290 800 192 678C160 560 420 610 592 531",
+                flight = "M592 500Q600 400 470 345",
             ),
             stands = Stands(
-                castle = Dot(0.78f, 0.86f),
-                peaks = listOf(Dot(0.3f, 0.17f), Dot(0.7f, 0.17f), Dot(0.5f, 0.13f)),
+                castle = Dot(0.86f, 0.8f),
+                peaks = emptyList(),
                 trees = listOf(
-                    Dot(0.07f, 0.45f),
-                    Dot(0.5f, 0.53f),
-                    Dot(0.93f, 0.55f),
-                    Dot(0.07f, 0.7f),
-                    Dot(0.53f, 0.86f),
+                    Dot(0.07f, 0.47f),
+                    Dot(0.5f, 0.5f),
+                    Dot(0.07f, 0.68f),
+                    Dot(0.5f, 0.63f),
                 ),
             ),
+            sky = Sky(horizon = 0.2f, rainbow = Rect(196f, 118f, 604f, 552f)),
         )
     }
 }
