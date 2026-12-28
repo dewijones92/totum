@@ -533,6 +533,7 @@ import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.video.WatchHistorySync
 import com.dewijones92.totum.video.bestHeight
+import com.dewijones92.totum.video.decodesAtAll
 import com.dewijones92.totum.video.decodesTenBitHevc
 import com.dewijones92.totum.video.limitOn
 import com.dewijones92.totum.video.solvingChallenges
@@ -2278,6 +2279,7 @@ class DefaultAppContainer(
             localCopy = { id -> realCopyFor(id) },
             atHome = homeDownloads::atHome,
             tallestHere = { playbackController.tallestWhereItPlays(tallestHere) },
+            decodesAtAll = { height -> phoneCodecs.decodesAtAll(height) },
             lookUpKaraoke = karaoke::lookUp,
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.

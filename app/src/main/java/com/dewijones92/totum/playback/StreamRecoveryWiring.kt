@@ -52,6 +52,7 @@ internal fun PlaybackQueue.startStreamRecovery(
             val title = controller.state.value?.title
             playCurrentFromItsWholeFile(at).also { if (it) tellOfTheWholeFile(title.orEmpty()) }
         },
+        playTallerCopy = this::playCurrentFromTallerCopy,
         linkQuality = { health.now().quality },
         playOneHeightLower = { at -> playCurrentOneHeightLower(at) },
         noteTrouble = health::noteTrouble,

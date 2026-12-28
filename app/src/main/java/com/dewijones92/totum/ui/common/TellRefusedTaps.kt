@@ -12,6 +12,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Refusal
+import com.dewijones92.totum.domain.pictureHeightName
 import com.dewijones92.totum.live.startsAtText
 import com.dewijones92.totum.playback.PlaybackProblem
 import com.dewijones92.totum.playback.TrackKind
@@ -113,6 +114,9 @@ internal fun Context.refusalMessage(
     reach: (PlaybackProblem.CannotDecode) -> Int? = { null },
 ): String {
     if (startsSoon != null) return startsSoonMessage(tap.title, startsSoon)
+    tap.soundOfHeight?.let {
+        return getString(R.string.sound_of_the_taller_copy, tap.title, pictureHeightName(it))
+    }
     tap.problem?.let { return problemMessage(tap.title, it, reach) }
     if (tap.reason == null && !signedIn) return getString(R.string.refused_sign_in, tap.title)
     val why = getString(
