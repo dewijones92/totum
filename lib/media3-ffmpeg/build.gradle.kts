@@ -23,6 +23,7 @@ androidComponents {
 }
 
 dependencies {
+    compileOnly(libs.checker.qual)
     implementation(libs.androidx.annotation)
     implementation(libs.media3.common)
     api(libs.media3.exoplayer)

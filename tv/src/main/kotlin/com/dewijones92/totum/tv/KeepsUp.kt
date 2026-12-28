@@ -19,7 +19,8 @@ internal class KeepsUp {
 
     fun tooSlow(atMs: Long, shown: Int, dropped: Int, moves: Boolean): Boolean {
         val before = looks.lastOrNull()
-        if (!moves || before != null && (shown < before.shown || dropped < before.dropped)) startAgain()
+        val countsAnew = before != null && (shown < before.shown || dropped < before.dropped)
+        if (!moves || countsAnew) startAgain()
         if (!moves) return false
         val since = movesSinceMs ?: atMs.also { movesSinceMs = it }
         if (atMs - since < SETTLES_MS) return false

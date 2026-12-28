@@ -27,7 +27,7 @@ internal class WatchesThePicture(
     private val again = object : Runnable {
         override fun run() {
             look()
-            main.postDelayed(this, LOOK_AGAIN_MS)
+            if (exo != null) main.postDelayed(this, LOOK_AGAIN_MS)
         }
     }
 
@@ -52,31 +52,37 @@ internal class WatchesThePicture(
 
     private fun look() {
         val player = exo ?: return
+        val format = player.videoFormat ?: return jumps()
         val counts = player.videoDecoderCounters?.apply { ensureUpdated() }
-        val format = player.videoFormat
-        val moves = player.isPlaying && player.playbackParameters.speed <= 1f && counts != null && format != null
         val shown = counts?.renderedOutputBufferCount ?: 0
+        val moves = player.isPlaying && player.playbackParameters.speed <= 1f && counts != null
         val slow = keepsUp.tooSlow(SystemClock.elapsedRealtime(), shown, counts?.droppedBufferCount ?: 0, moves)
-        val frames = keepsUp.last
-        if (frames != null && !logged && moves) {
-            logged = true
-            val missed = "missed ${frames.missed} of ${frames.all} frames"
-            val speed = player.playbackParameters.speed
-            Diag.log(TAG, "dewidebug the picture, ${format?.words()}, $missed [speed=$speed]")
-        }
-        if (slow && !said && format != null) {
-            said = true
-            val missed = "missed ${frames?.missed} of ${frames?.all} at ${player.currentPosition}ms"
-            Diag.warn(TAG, "dewidebug too slow for ${format.words()}: $missed")
-            onTooSlow(format)
-        }
-        if (format != null && neverAppears.isSo(SystemClock.elapsedRealtime(), shown, player.couldShow())) {
-            neverAppears.startAgain()
-            val state = "playing=${player.isPlaying} buffered=${player.totalBufferedDuration}ms"
-            val where = "at ${player.currentPosition}ms [$state]"
-            Diag.warn(TAG, "dewidebug no frame of ${format.words()} was ever shown, $where")
-            onNeverAppears(format)
-        }
+        keepsUp.last?.let { tellOnce(it, format, player) }
+        if (slow && !said) saysTooSlow(format, player)
+        if (neverAppears.isSo(SystemClock.elapsedRealtime(), shown, player.couldShow())) neverAppeared(format, player)
+    }
+
+    private fun tellOnce(frames: KeepsUp.Frames, format: Format, player: ExoPlayer) {
+        if (logged) return
+        logged = true
+        val missed = "missed ${frames.missed} of ${frames.all} frames"
+        val speed = player.playbackParameters.speed
+        Diag.log(TAG, "dewidebug the picture, ${format.words()}, $missed [speed=$speed]")
+    }
+
+    private fun saysTooSlow(format: Format, player: ExoPlayer) {
+        said = true
+        val missed = keepsUp.last?.let { "missed ${it.missed} of ${it.all}" }
+        Diag.warn(TAG, "dewidebug too slow for ${format.words()}: $missed at ${player.currentPosition}ms")
+        onTooSlow(format)
+    }
+
+    private fun neverAppeared(format: Format, player: ExoPlayer) {
+        neverAppears.startAgain()
+        val state = "playing=${player.isPlaying} buffered=${player.totalBufferedDuration}ms"
+        val where = "at ${player.currentPosition}ms [$state]"
+        Diag.warn(TAG, "dewidebug no frame of ${format.words()} was ever shown, $where")
+        onNeverAppears(format)
     }
 
     private fun ExoPlayer.couldShow(): Boolean = playWhenReady && surfaceSize.width > 0 &&

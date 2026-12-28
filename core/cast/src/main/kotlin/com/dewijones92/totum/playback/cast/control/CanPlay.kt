@@ -123,9 +123,9 @@ internal object ReceiverWords {
         null
     }
 
-    class Understood<T>(val known: List<T>, val more: Boolean)
+    class Understood<T : Any>(val known: List<T>, val more: Boolean)
 
-    fun <T> understood(said: JsonElement?, type: KSerializer<T>): Understood<T>? {
+    fun <T : Any> understood(said: JsonElement?, type: KSerializer<T>): Understood<T>? {
         val all = said as? JsonArray ?: return null
         val known = all.take(MOST_ENTRIES).mapNotNull { one ->
             try {
