@@ -135,6 +135,7 @@ internal fun Format.bits(): Int? {
         ?: CodecSpecificDataUtil.getCodecProfileAndLevel(this)?.let { bitsOf(kind, listOf(it.first)) }
 }
 
+@OptIn(UnstableApi::class)
 internal fun bitsOf(kind: String, profiles: List<Int>): Int = when (kind) {
     MimeTypes.VIDEO_H265 -> TEN_BIT_HEVC
     MimeTypes.VIDEO_VP9 -> TEN_BIT_VP9
