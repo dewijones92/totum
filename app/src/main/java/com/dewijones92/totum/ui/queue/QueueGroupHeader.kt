@@ -313,23 +313,6 @@ private fun KeepAtHomeItems(keeping: Int?, keep: (Int?) -> Unit, close: () -> Un
 
 private val HOME_AHEAD_CHOICES = listOf(2, 5)
 
-@Composable
-internal fun QueueShuffleButton(onShuffleUpNext: () -> Unit, onShuffleGroups: (() -> Unit)?) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { if (onShuffleGroups == null) onShuffleUpNext() else open = true }) {
-            Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.queue_shuffle_up_next))
-        }
-        onShuffleGroups?.let { shuffleGroups ->
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                val close = { open = false }
-                MenuItem(R.string.queue_shuffle_up_next, close, onShuffleUpNext)
-                MenuItem(R.string.queue_shuffle_groups, close, shuffleGroups)
-            }
-        }
-    }
-}
-
 internal fun queueGroupHeaderTag(groupId: String): String = "queue-group-header-$groupId"
 
 internal fun queueGroupMenuTag(groupId: String): String = "queue-group-menu-$groupId"

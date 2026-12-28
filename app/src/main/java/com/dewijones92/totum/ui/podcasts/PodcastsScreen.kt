@@ -54,7 +54,6 @@ import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.PodcastFeedSaver
 import com.dewijones92.totum.ui.common.ScreenHeader
 import com.dewijones92.totum.ui.common.SelectableMediaList
-import com.dewijones92.totum.ui.common.SortControl
 import com.dewijones92.totum.ui.common.SourceAvatarStrip
 import com.dewijones92.totum.ui.common.TotumFab
 import com.dewijones92.totum.ui.common.TrackPlace
@@ -65,6 +64,7 @@ import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
+import com.dewijones92.totum.ui.common.rememberSortItem
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.playlist.rememberPlaylistAdder
 
@@ -210,19 +210,20 @@ private fun SubscriptionsAndEpisodes(
     val shown = listFilter.filter(state.episodes.filteredByItems(itemFilters.value) { it }, { it.searchableText })
     SelectableMediaList("podcasts", state.episodes, shown, { it }, modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
+            val sort = rememberSortItem(
+                options = MediaSort.offered(addedKnown = false),
+                current = state.sort,
+                label = { it.labelRes },
+                onSelect = onSetSort,
+                filters = itemFilters.value,
+                onFilters = { itemFilters.value = it },
+            )
             ScreenHeader(
                 title = stringResource(R.string.destination_podcasts),
                 supporting = stringResource(R.string.latest_episodes),
+                more = listOf(sort),
             ) {
                 FilterToggle(listFilter, state.episodes.size)
-                SortControl(
-                    options = MediaSort.offered(addedKnown = false),
-                    current = state.sort,
-                    label = { it.labelRes },
-                    onSelect = onSetSort,
-                    filters = itemFilters.value,
-                    onFilters = { itemFilters.value = it },
-                )
             }
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (state.refreshFailures.isNotEmpty()) {

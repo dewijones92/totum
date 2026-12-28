@@ -45,6 +45,7 @@ class UpdateFetcherTest {
         override fun refused(release: Release, why: String) { said += "refused ${release.tag}" }
         override fun failed(release: Release, why: String) { said += "failed ${release.tag}" }
         override fun stopped() { said += "stopped" }
+        override fun why(reason: FetchReason): String? = reason.name.takeIf { reason != FetchReason.NEWEST }
     }
 
     private val news = News()

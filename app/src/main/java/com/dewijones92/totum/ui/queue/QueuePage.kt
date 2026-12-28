@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.queue
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -10,12 +9,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,25 +30,17 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ItemFilters
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.searchableText
-import com.dewijones92.totum.ui.common.ActionsHeader
 import com.dewijones92.totum.ui.common.BulkAction
 import com.dewijones92.totum.ui.common.CountRecompositions
-import com.dewijones92.totum.ui.common.ExploreToggle
 import com.dewijones92.totum.ui.common.FilterField
-import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.LocalDownloadStates
 import com.dewijones92.totum.ui.common.LocalLongPressHeldElsewhere
-import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.MessagesHereOutsideTheShell
 import com.dewijones92.totum.ui.common.NoFilterMatches
 import com.dewijones92.totum.ui.common.SelectableMediaList
-import com.dewijones92.totum.ui.common.SortControl
-import com.dewijones92.totum.ui.common.SwitchListeningButton
-import com.dewijones92.totum.ui.common.destructiveTexts
 import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filteredByItems
-import com.dewijones92.totum.ui.common.rememberHoldToConfirmAsk
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberSelection
@@ -194,60 +182,5 @@ private fun ForgetTheFilterWhenTheQueueEmpties(empty: Boolean, listFilter: ListF
     }
 }
 
-@Composable
-private fun QueueHeader(
-    container: AppContainer,
-    actions: QueueActions,
-    shuffles: QueueShuffles,
-    onJump: () -> Unit,
-    listFilter: ListFilter,
-    filters: MutableState<ItemFilters>,
-) {
-    val surface = actions.surface
-    val entries = surface.snapshot.entries
-    val picks = actions.orderPicks
-    val groups = actions.groups
-    val groupIds = remember(entries) { entries.mapNotNullTo(linkedSetOf()) { it.group?.id } }
-    val addedKnown = remember(entries) { entries.any { it.addedAt != null } }
-    ActionsHeader(title = stringResource(R.string.queue_title)) {
-        if (surface.phone != null) SendToButton(container.sendToTarget, container.targets, surface.plays)
-        FilterToggle(listFilter, entries.size)
-        SortControl(
-            options = MediaSort.offered(addedKnown),
-            current = MediaSort.AS_LISTED,
-            label = { it.labelRes },
-            onSelect = { order -> if (surface.snapshot.upNext.size > 1) actions.changes.sort(order, null) },
-            filters = filters.value,
-            onFilters = { filters.value = it },
-        )
-        if (surface.plays) JumpToPlayingButton(onJump)
-        if (groupIds.isNotEmpty()) {
-            CollapseAllButton(groupIds.all(groups::isCollapsed)) { groups.toggleAll(groupIds) }
-        }
-        if (surface.phone != null) {
-            SwitchListeningButton("queue header")
-            ExploreToggle("queue header")
-        }
-        shuffles.upNextOrNull?.let { QueueShuffleButton(it, shuffles.groupsOrNull) }
-        if (entries.size > 1 && !picks.active) {
-            PutInOrderButton {
-                actions.selection.clear("put in order started")
-                picks.begin(emptyList(), "the header button")
-            }
-        }
-        if (entries.isNotEmpty()) ClearAllButton(entries.size) { actions.changes.make(QueueEdit.Clear) }
-    }
-}
-
-@Composable
-private fun ClearAllButton(count: Int, onClear: () -> Unit) {
-    val confirm = rememberHoldToConfirmAsk()
-    val texts = destructiveTexts(R.plurals.queue_clear_confirm, count, R.string.queue_clear_all)
-    TextButton(onClick = { confirm(texts, onClear) }, contentPadding = ClearAllPadding) {
-        Text(stringResource(R.string.queue_clear_all))
-    }
-}
-
-private val ClearAllPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
 private const val QUEUE_TOP_KEY = "queue-top"
 const val QUEUE_LIST_TAG = "queue-list"

@@ -65,7 +65,6 @@ import com.dewijones92.totum.ui.common.ScreenHeader
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.ShowWhenAskedButton
 import com.dewijones92.totum.ui.common.ShuffleAllAction
-import com.dewijones92.totum.ui.common.SortControl
 import com.dewijones92.totum.ui.common.TotumFab
 import com.dewijones92.totum.ui.common.TrackPlace
 import com.dewijones92.totum.ui.common.filter
@@ -78,6 +77,7 @@ import com.dewijones92.totum.ui.common.rememberFeedGate
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
+import com.dewijones92.totum.ui.common.rememberSortItem
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.notifications.NotificationsScreen
 import com.dewijones92.totum.ui.notifications.NotificationsViewModel
@@ -353,16 +353,16 @@ private fun VideosHeader(
     itemFilters: MutableState<ItemFilters>,
     filterToggle: @Composable () -> Unit,
 ) {
-    ScreenHeader(title = feedTitle(state.selected)) {
+    val sort = rememberSortItem(
+        options = MediaSort.offered(addedKnown = false),
+        current = state.sort,
+        label = { it.labelRes },
+        onSelect = onSetSort,
+        filters = itemFilters.value,
+        onFilters = { itemFilters.value = it },
+    )
+    ScreenHeader(title = feedTitle(state.selected), more = listOf(sort)) {
         filterToggle()
-        SortControl(
-            options = MediaSort.offered(addedKnown = false),
-            current = state.sort,
-            label = { it.labelRes },
-            onSelect = onSetSort,
-            filters = itemFilters.value,
-            onFilters = { itemFilters.value = it },
-        )
         if (state.signedIn) NotificationsBell(newUploadsCount, onOpenNotifications)
     }
 }

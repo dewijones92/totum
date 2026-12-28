@@ -16,6 +16,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,16 +29,46 @@ import kotlinx.coroutines.flow.StateFlow
 
 internal val LocalActiveModes = staticCompositionLocalOf<StateFlow<List<ActiveMode>>?> { null }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** One mode is a chip. Two or more are one line of words that opens to a chip each. */
 @Composable
 fun ActiveModesRow(from: String, onOpenPlayer: () -> Unit, modifier: Modifier = Modifier) {
     val modes by (LocalActiveModes.current ?: return).collectAsStateWithLifecycle()
     if (modes.isEmpty()) return
+    val place = modifier.fillMaxWidth().testTag(ACTIVE_MODES_TAG)
+    if (modes.size == 1) {
+        ModeChips(modes, from, onOpenPlayer, place)
+    } else {
+        FoldAway(
+            Fold.MODES,
+            place,
+            line = { Text(modesInOneLine(modes), style = MaterialTheme.typography.labelMedium, modifier = it) },
+        ) {
+            ModeChips(modes, from, onOpenPlayer)
+        }
+    }
+}
+
+@Composable
+private fun modesInOneLine(modes: List<ActiveMode>): String {
+    val others = modes.size - NAMED_MODES
+    val named = modes.take(NAMED_MODES).map { it.label() }
+    val rest = if (others > 0) pluralStringResource(R.plurals.modes_and_more, others, others) else null
+    return (named + listOfNotNull(rest)).joinToString(" · ")
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModeChips(
+    modes: List<ActiveMode>,
+    from: String,
+    onOpenPlayer: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = modifier.fillMaxWidth().testTag(ACTIVE_MODES_TAG),
+        modifier = modifier,
     ) {
         modes.forEach { mode ->
             Surface(
@@ -77,6 +108,8 @@ private fun ActiveMode.label(): String = when (this) {
     ActiveMode.SleepTimer -> stringResource(R.string.mode_sleep_timer)
     ActiveMode.DataLimit -> stringResource(R.string.mode_data_limit)
 }
+
+private const val NAMED_MODES = 2
 
 const val ACTIVE_MODES_TAG = "active-modes"
 const val ACTIVE_MODE_TAG = "active-mode"

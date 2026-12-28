@@ -192,6 +192,11 @@
 
     <string name="sleep_timer">Sleep timer</string>
 
+    <string name="fold_show">Show more</string>
+    <string name="fold_hide">Show less</string>
+    <string name="header_more">More</string>
+    <string name="more_item_on">On</string>
+    <string name="more_item_off">Off</string>
     <string name="sort_label">Sort</string>
     <string name="sort_and_filter">Sort and filter</string>
     <string name="sort_by">🔃 Sort by</string>
@@ -878,6 +883,7 @@
         <item quantity="one">⬇️ %1$d of %2$d on this phone · 1 still to fetch</item>
         <item quantity="other">⬇️ %1$d of %2$d on this phone · %3$d still to fetch</item>
     </plurals>
+    <string name="queue_offline_paused_signal_brief">⏸️ Waiting for signal</string>
     <plurals name="queue_offline_paused_signal">
         <item quantity="one">⏸️ Waiting for signal · %1$d of %2$d on this phone · 1 download paused</item>
         <item quantity="other">⏸️ Waiting for signal · %1$d of %2$d on this phone · %3$d downloads paused</item>
@@ -1136,6 +1142,10 @@
     <string name="mode_kid_lock">👶 Kid mode</string>
     <string name="mode_quiet_hours">🔕 Work apps quiet</string>
     <string name="mode_sleep_timer">⏰ Sleep timer on</string>
+    <plurals name="modes_and_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
     <string name="player_tab_up_next">Up next</string>
     <string name="player_tab_related">Related</string>
     <string name="player_tab_comments">Comments</string>
@@ -1239,6 +1249,10 @@
     <string name="polite_bot_signed_out_detail">YouTube will not play here until you sign in: Library → Account → Sign in</string>
     <string name="out_of_date_detail">🆕 You\'re on v%1$s. v%2$s is out.</string>
     <string name="out_of_date_update">Update</string>
+    <string name="out_of_date_download_brief">⬇️ Update</string>
+    <string name="out_of_date_ready_brief">✅ v%1$s is ready to install</string>
+    <string name="out_of_date_refused_brief">❌ v%1$s was not installed</string>
+    <string name="out_of_date_failed_brief">❌ v%1$s did not download</string>
     <string name="out_of_date_download">⬇️ Download and install</string>
     <string name="out_of_date_obtainium">Obtainium</string>
     <string name="out_of_date_release_page">Release page</string>
@@ -1571,6 +1585,7 @@
     <string name="playlist_unnamed">YouTube playlist</string>
     <string name="home_notice_larger">⚠️ Copied from 🏠 Pi at %1$s, not %2$s: there was no smaller one to be had · %3$s</string>
     <string name="home_notice_no_room">⚠️ Not enough space on the phone (needs %1$s, has %2$s) · %3$s</string>
+    <string name="ops_update">⬇️ Getting %1$s</string>
     <string name="ops_home_percent">⏳ %1$d%%</string>
     <string name="ops_retrying">⏳ Retrying %1$d of %2$d at %3$s: %4$s</string>
     <plurals name="ops_home_done">
