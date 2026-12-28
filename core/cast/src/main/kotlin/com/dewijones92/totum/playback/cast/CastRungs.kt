@@ -78,10 +78,15 @@ public class CastRungs(
             .filter { it.height < best.first.height && VideoCodecFamily.of(it.codec) == family }
             .distinctBy { it.height }
             .take(MAX_LOWER)
+        val started = System.currentTimeMillis()
         val looks = wanted.map { rung -> Callable { probeOne(rung, screen, probe) } }
         val found = PROBERS.invokeAll(looks, LOWER_WAIT_MS, TimeUnit.MILLISECONDS)
         val late = found.count { it.isCancelled }
-        if (late > 0) Diag.log("cast", "$mediaId: $late lower picture(s) not read in ${LOWER_WAIT_MS}ms; left out")
+        Diag.log(
+            "cast",
+            "$mediaId: ${wanted.size} lower picture(s) read side by side before the start in " +
+                "${System.currentTimeMillis() - started}ms; $late not read in ${LOWER_WAIT_MS}ms and left out",
+        )
         return found.filterNot { it.isCancelled }.mapNotNull { it.get() }
             .filter { (rung, layout) -> layout.container == best.second.container && rung.height < best.first.height }
             .distinctBy { it.first.height }
