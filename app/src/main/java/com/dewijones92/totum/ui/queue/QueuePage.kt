@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,11 +58,12 @@ private fun QueueAndItsHeader(container: AppContainer, surface: QueueSurface) {
     val changes = rememberQueueChanges(surface.queue)
     val entries = surface.snapshot.entries
     val listState = rememberLazyListState()
+    val place = remember(listState) { QueuePlace(listState) }
     val listFilter = rememberListFilter("queue")
     ForgetTheFilterWhenTheQueueEmpties(entries.isEmpty(), listFilter)
     val filters = rememberItemFilters("queue")
     val folded = rememberSaveable { mutableStateOf(emptySet<String>()) }
-    val groups = remember(folded) { GroupCollapse(folded) }
+    val groups = remember(folded, place) { GroupCollapse(folded, place) }
     val jump = rememberJumpToPlaying(listState, surface, groups.collapsedIds) { folded.value = it }
     val selection = rememberSelection("queue")
     val picks = rememberOrderPicks(surface.queue.name)
@@ -73,6 +74,7 @@ private fun QueueAndItsHeader(container: AppContainer, surface: QueueSurface) {
     val shuffles = QueueShuffles(container, surface, changes, ask)
     val session = rememberQueueDragSession(changes)
     val actions = rememberQueueActions(container, surface, changes, session, groups, shuffles, selection, picks)
+        .keepingThePlace(place)
 
     Column(modifier = Modifier.fillMaxSize()) {
         QueueHeader(container, actions, shuffles, jump, listFilter, filters)
@@ -84,7 +86,7 @@ private fun QueueAndItsHeader(container: AppContainer, surface: QueueSurface) {
                 val downloads = LocalDownloadStates.current
                 QueueOfflineSummary(container, entries, downloads, filters, Modifier.scrollsAway())
             }
-            FilterableQueue(listFilter, filters.value, listState, actions)
+            FilterableQueue(listFilter, filters.value, place, actions)
         }
     }
 }
@@ -93,7 +95,7 @@ private fun QueueAndItsHeader(container: AppContainer, surface: QueueSurface) {
 private fun FilterableQueue(
     listFilter: ListFilter,
     filters: ItemFilters,
-    listState: LazyListState,
+    place: QueuePlace,
     actions: QueueActions,
 ) {
     val surface = actions.surface
@@ -117,7 +119,7 @@ private fun FilterableQueue(
         extra = { chosen -> queueBulkActions(actions.changes, chosen.map { it.item.item.id }, togetherTitle) },
     ) {
         if (!filtering) {
-            ReorderableQueue(listState, actions)
+            ReorderableQueue(place, actions)
         } else if (matches.isEmpty()) {
             NoFilterMatches(listFilter.query)
         } else {
@@ -131,7 +133,8 @@ private fun FilterableQueue(
 }
 
 @Composable
-private fun ReorderableQueue(listState: LazyListState, actions: QueueActions) {
+private fun ReorderableQueue(place: QueuePlace, actions: QueueActions) {
+    val listState = place.list
     val surface = actions.surface
     val session = actions.dragSession
     val shownQueue = rememberShownQueue(surface.snapshot, surface.queue.name, session)
@@ -139,7 +142,6 @@ private fun ReorderableQueue(listState: LazyListState, actions: QueueActions) {
     val shown = shownQueue.value
     val entries = shown.entries
     CompositionLocalProvider(LocalLongPressHeldElsewhere provides { session.grip.held }) {
-        WatchForOverlappingRows(listState)
         val dragging = session.dragging
         val collapsedIds = actions.groups.collapsedIds
         val blockCount = remember(entries) { entries.blocks().size }
@@ -147,10 +149,12 @@ private fun ReorderableQueue(listState: LazyListState, actions: QueueActions) {
         val layout = remember(shown, collapsedIds, dragging, blockCount, timesLeft) {
             QueueLayout(shown, queueRows(entries, collapsedIds, dragging, shown.currentIndex), blockCount, timesLeft)
         }
+        SideEffect { place.drawn(layout) }
+        WatchForOverlappingRows(listState) { key -> layout.headings.any { layout.rows[it].key == key } }
         LogGroupPanels(layout, dragging)
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag(QUEUE_LIST_TAG)) {
             item(key = QUEUE_TOP_KEY) { surface.top?.invoke() ?: Spacer(Modifier.height(0.dp)) }
-            itemsWithGroupHeaders(layout, reorder, actions)
+            itemsWithGroupHeaders(layout, reorder, actions, place)
         }
     }
 }

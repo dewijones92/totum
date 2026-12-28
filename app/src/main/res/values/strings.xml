@@ -131,6 +131,7 @@
     <string name="queue_reorder">Drag to reorder</string>
     <string name="queue_group_reorder">Drag %1$s to reorder</string>
     <string name="queue_group_menu">More for %1$s</string>
+    <string name="queue_row_group_menu">Group: %1$s</string>
     <string name="queue_group_shuffle">Shuffle this group</string>
     <string name="queue_group_sort">Sort this group…</string>
     <string name="queue_undo_refused">⚠️ Can\'t undo: the queue changed after that</string>

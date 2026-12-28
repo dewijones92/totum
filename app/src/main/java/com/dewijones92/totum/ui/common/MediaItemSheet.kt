@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Link
@@ -168,6 +169,7 @@ internal fun ActionSheet(
                 onDismiss,
             )
             QueueOrderSheetActions(onMoveToTop, onMoveToBottom, onPutInOrderFromHere, onPlayingAfterThis, onDismiss)
+            GroupSheetAction(extras.group, onDismiss)
             SheetAction(
                 onGoToSource,
                 if (extras.music) Icons.Outlined.Person else pillarIcon(sourcePillar),
@@ -189,6 +191,15 @@ internal fun ActionSheet(
             )
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+@Composable
+private fun GroupSheetAction(group: RowGroup?, onDismiss: () -> Unit) {
+    if (group == null) return
+    SheetRow(Icons.Outlined.Folder, stringResource(R.string.queue_row_group_menu, group.title), SHEET_GROUP_TAG) {
+        onDismiss()
+        group.onMenu()
     }
 }
 
@@ -222,6 +233,7 @@ private fun ShareSheetActions(item: MediaItem?, onShareList: (() -> Unit)?, onDi
     SheetAction(sendToPhone, Icons.Outlined.PhoneAndroid, R.string.send_to_phone, onDismiss)
 }
 
+internal const val SHEET_GROUP_TAG = "sheet-group-menu"
 internal const val SHEET_REARRANGE_TAG = "sheet-rearrange-pins"
 
 @Composable

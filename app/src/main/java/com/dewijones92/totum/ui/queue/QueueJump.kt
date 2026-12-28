@@ -30,7 +30,8 @@ internal fun playingRowIndex(entries: List<QueueEntry>, target: Int, collapsed: 
 
 private fun LazyListState.isFullyShown(key: Any): Boolean {
     val item = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return false
-    return item.offset >= layoutInfo.viewportStartOffset && item.offset + item.size <= layoutInfo.viewportEndOffset
+    val top = layoutInfo.viewportStartOffset + coveredAtTheTop(spansOnScreen())
+    return item.offset >= top && item.offset + item.size <= layoutInfo.viewportEndOffset
 }
 
 internal fun toggledAll(groups: Set<String>, collapsed: Set<String>): Set<String> =
@@ -59,10 +60,13 @@ internal suspend fun LazyListState.jumpTo(
     scrollToItem(row.coerceAtLeast(0))
     val exact = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.index
     if (exact != null) scrollToItem(exact)
+    val covered = coveredAtTheTop(spansOnScreen())
+    if (exact != null && covered > 0) scrollToItem(exact, -covered)
     Diag.log(
         "queue",
         "jumped to the playing item on $queue ($why): row $row key=$key, " +
-            (exact?.let { "found at $it" } ?: "not on screen after scrolling there"),
+            (exact?.let { "found at $it, ${covered}px below the pinned heading" }
+                ?: "not on screen after scrolling there"),
     )
 }
 

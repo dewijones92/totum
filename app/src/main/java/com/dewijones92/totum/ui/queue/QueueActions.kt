@@ -36,7 +36,7 @@ internal data class QueueActions(
 )
 
 @Stable
-internal class GroupCollapse(private val folded: MutableState<Set<String>>) {
+internal class GroupCollapse(private val folded: MutableState<Set<String>>, private val place: QueuePlace) {
     val collapsedIds: Set<String> get() = folded.value
 
     fun isCollapsed(id: String): Boolean = id in collapsedIds
@@ -45,6 +45,7 @@ internal class GroupCollapse(private val folded: MutableState<Set<String>>) {
 
     fun toggle(id: String) {
         val collapsing = id !in collapsedIds
+        place.folding { it == id }
         Diag.log(
             "queue",
             "${if (collapsing) "collapsed" else "expanded"} group $id (${collapsedIds.size} collapsed before)"
@@ -53,6 +54,7 @@ internal class GroupCollapse(private val folded: MutableState<Set<String>>) {
     }
 
     fun toggleAll(ids: Set<String>) {
+        place.folding { it in ids }
         folded.value = collapseAllLogged(ids, collapsedIds)
     }
 }
@@ -147,6 +149,23 @@ internal fun rememberQueueActions(
         },
     )
 }
+
+/** The same actions, which leave the list where a person expects when the group they are in the middle of goes. */
+internal fun QueueActions.keepingThePlace(place: QueuePlace): QueueActions = copy(
+    forGroup = { id ->
+        val group = forGroup(id)
+        group.copy(
+            onRemove = {
+                place.leaving(id)
+                group.onRemove()
+            },
+            onMove = { to ->
+                place.leaving(id)
+                group.onMove(to)
+            },
+        )
+    },
+)
 
 private fun QueueSnapshot.hasAudioOnlyFetchIn(groupId: String) =
     entries.any { it.group?.id == groupId && it.item.hasAudioOnlyFetch }

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.queue
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -7,13 +8,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -21,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -30,40 +36,69 @@ import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalRowSelection
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.PlayingEqualiser
+import com.dewijones92.totum.ui.common.RowGroup
 import com.dewijones92.totum.ui.common.downloadStateOf
 import com.dewijones92.totum.ui.common.rowFacts
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
 
+/** Every heading stays at the top while its own rows go by under it, and the next one pushes it away (ADR 325). */
 internal fun LazyListScope.itemsWithGroupHeaders(
     layout: QueueLayout,
     reorder: ReorderableLazyListState,
     actions: QueueActions,
+    place: QueuePlace,
 ) {
-    val session = actions.dragSession
-    val entries = layout.entries
-    items(layout.rows, key = { it.key }, contentType = { it::class.simpleName }) { row ->
-        when (row) {
-            is QueueRowSpec.GroupHeading -> GroupHeadingRow(row, layout, reorder, actions)
-            is QueueRowSpec.UngroupedHeading -> UngroupedHeader(
-                row.runSize,
-                layout.playingAt in row.index until row.index + row.runSize,
-                actions.surface.isPlaying.value,
-            )
-            is QueueRowSpec.Entry -> ReorderableItem(
-                reorder,
-                row.key,
-                animateItemModifier = if (session.dragging) Modifier.animateItem() else Modifier,
-            ) { dragging ->
-                QueueRow(
-                    entries[row.index],
-                    row.index,
-                    layout.queue,
-                    QueueRowDrag(this, dragging, row.key, session),
-                    actions,
-                    layout.places[row.key],
-                )
+    val rows = layout.rows
+    val headings = layout.headings
+    entryRows(layout, 0, headings.firstOrNull() ?: rows.size, reorder, actions)
+    headings.forEachIndexed { at, row ->
+        val heading = rows[row]
+        stickyHeader(key = heading.key, contentType = heading::class.simpleName) {
+            val pinned by remember(place, layout, row) {
+                derivedStateOf { layout.pinnedHeading(place.firstRow) == row }
             }
+            when (heading) {
+                is QueueRowSpec.GroupHeading -> GroupHeadingRow(heading, layout, reorder, actions, place, pinned)
+                is QueueRowSpec.UngroupedHeading -> OverTheRows(place, pinned) { short ->
+                    UngroupedHeader(
+                        heading.runSize,
+                        layout.playingAt in heading.index until heading.index + heading.runSize,
+                        actions.surface.isPlaying.value,
+                        short,
+                    )
+                }
+                is QueueRowSpec.Entry -> Unit
+            }
+        }
+        entryRows(layout, row + 1, headings.getOrNull(at + 1) ?: rows.size, reorder, actions)
+    }
+}
+
+private fun LazyListScope.entryRows(
+    layout: QueueLayout,
+    from: Int,
+    until: Int,
+    reorder: ReorderableLazyListState,
+    actions: QueueActions,
+) {
+    if (until <= from) return
+    val session = actions.dragSession
+    items(until - from, key = { layout.rows[from + it].key }, contentType = { ENTRY_ROW }) { at ->
+        val row = layout.rows[from + at]
+        ReorderableItem(
+            reorder,
+            row.key,
+            animateItemModifier = if (session.dragging) Modifier.animateItem() else Modifier,
+        ) { dragging ->
+            QueueRow(
+                layout.entries[row.index],
+                row.index,
+                layout.queue,
+                QueueRowDrag(this, dragging, row.key, session),
+                actions,
+                layout.places[row.key],
+            )
         }
     }
 }
@@ -74,39 +109,46 @@ private fun LazyItemScope.GroupHeadingRow(
     layout: QueueLayout,
     reorder: ReorderableLazyListState,
     actions: QueueActions,
+    place: QueuePlace,
+    pinned: Boolean,
 ) {
     val group = row.group
     val session = actions.dragSession
     val phone = actions.surface.phone
     val header: @Composable (QueueRowDrag?) -> Unit = { drag ->
-        GroupHeader(
-            model = GroupHeaderModel(
-                groupId = group.id,
-                isFirstRun = row.isFirstRun,
-                title = group.title,
-                count = row.groupSize,
-                hidden = layout.hidden[group.id] ?: 0,
-                collapsed = actions.groups.isCollapsed(group.id),
-                containsNowPlaying = layout.queue.current?.group?.id == group.id,
-                playing = actions.surface.isPlaying.value,
-                draggable = row.isFirstRun && layout.blockCount > 1,
-                downloading = phone?.downloading?.invoke(group.id) == true,
-                timeLeft = layout.timesLeft[group.id],
-                liveRadio = phone?.liveRadioGroup == group.id,
-                topsUp = phone != null,
-                addedKnown = layout.addedKnown,
-            ),
-            actions = actions.forGroup(group.id),
-            drag = drag,
-            closesThePanel = layout.places[row.key]?.last != false,
-        )
+        val lifted = drag?.isDragging == true
+        OverTheRows(place, pinned, lifted) { short ->
+            GroupHeader(
+                model = GroupHeaderModel(
+                    groupId = group.id,
+                    isFirstRun = row.isFirstRun,
+                    title = group.title,
+                    count = row.groupSize,
+                    hidden = layout.hidden[group.id] ?: 0,
+                    collapsed = actions.groups.isCollapsed(group.id),
+                    containsNowPlaying = layout.queue.current?.group?.id == group.id,
+                    playing = actions.surface.isPlaying.value,
+                    // Picking a group up folds it, and with its rows gone the list would let go of the finger.
+                    draggable = row.isFirstRun && layout.blockCount > 1 && (!pinned || lifted),
+                    downloading = phone?.downloading?.invoke(group.id) == true,
+                    timeLeft = layout.timesLeft[group.id],
+                    liveRadio = phone?.liveRadioGroup == group.id,
+                    topsUp = phone != null,
+                    addedKnown = layout.addedKnown,
+                    short = short,
+                ),
+                actions = actions.forGroup(group.id),
+                drag = drag,
+                closesThePanel = layout.places[row.key]?.last != false,
+            )
+        }
     }
     if (row.isFirstRun) {
         ReorderableItem(
             reorder,
             row.key,
             enabled = session.draggingGroup,
-            animateItemModifier = if (session.dragging) Modifier.animateItem() else Modifier,
+            animateItemModifier = if (session.dragging && !pinned) Modifier.animateItem() else Modifier,
         ) { dragging ->
             header(QueueRowDrag(this, dragging, row.key, session))
         }
@@ -125,6 +167,15 @@ internal fun QueueRow(
     place: GroupPlace? = null,
 ) {
     val selection = LocalRowSelection.current
+    var menuAsked by remember(entry.group?.id) { mutableStateOf(false) }
+    var menuOpen by remember(entry.group?.id) { mutableStateOf(false) }
+    val inGroup = entry.group?.let { group ->
+        RowGroup(group.title) {
+            Diag.log("queue", "dewidebug the menu of group ${group.id} asked for from row #$index")
+            menuAsked = true
+            menuOpen = true
+        }
+    }
     CompositionLocalProvider(LocalRowSelection provides if (actions.orderPicks.active) null else selection) {
         Column(Modifier.groupPanel(place.takeUnless { drag?.isDragging == true })) {
             if (index == queue.currentIndex) {
@@ -135,7 +186,12 @@ internal fun QueueRow(
                     folded = place != null && collapsedGroupOf(entry, actions.groups::isCollapsed) != null,
                 )
             }
-            QueueMediaRow(entry, index, queue, drag, actions, place)
+            Box {
+                QueueMediaRow(entry, index, queue, drag, actions, place, inGroup)
+                entry.group?.takeIf { menuAsked }?.let { group ->
+                    GroupMenuOfRow(group, queue, actions, menuOpen) { menuOpen = false }
+                }
+            }
         }
     }
 }
@@ -148,6 +204,7 @@ private fun QueueMediaRow(
     drag: QueueRowDrag?,
     actions: QueueActions,
     place: GroupPlace?,
+    inGroup: RowGroup?,
 ) {
     val media = entry.item.item
     val id = media.id.value
@@ -196,6 +253,7 @@ private fun QueueMediaRow(
         onMoveToTop = { changes.send(QueueEdit.MoveToEdge(listOf(id), top = true)) }.takeIf { index > 0 },
         onMoveToBottom = { changes.send(QueueEdit.MoveToEdge(listOf(id), top = false)) }
             .takeIf { index < queue.entries.lastIndex },
+        inGroup = inGroup,
         trailing = if (numbering) {
             {}
         } else {
@@ -282,5 +340,6 @@ internal fun NowPlayingLabel(
 }
 
 private val PROGRESS_HEIGHT = 2.dp
+private const val ENTRY_ROW = "entry"
 private const val DRAG_ELEVATION = 12f
 private const val DRAG_SCALE = 1.02f
