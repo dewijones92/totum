@@ -133,7 +133,7 @@ internal fun ToTheBox(travels: Travels, modifier: Modifier) {
             .testTag(KIDS_BOX_TAG)
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
-                travels.toTheBox()
+                travels.lay(Aside.Dressing)
             }
             .shadow(4.dp, CircleShape)
             .background(KidsLight, CircleShape),

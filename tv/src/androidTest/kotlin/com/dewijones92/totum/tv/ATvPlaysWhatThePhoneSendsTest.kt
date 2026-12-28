@@ -184,7 +184,6 @@ class ATvPlaysWhatThePhoneSendsTest {
     @Test
     fun theLargestLettersStillFit() {
         withTheLargestLetters {
-            scenario.recreate()
             shot("tv-waiting-largest-letters")
             pairAndConnect("-largest-letters")
             phone.link.nowPlaying = NowPlaying(LONG_NAME, "A band", true, tvId)

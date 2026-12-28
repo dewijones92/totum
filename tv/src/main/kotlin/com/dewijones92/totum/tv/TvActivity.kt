@@ -27,7 +27,10 @@ class TvActivity : ComponentActivity() {
     private var backAt by mutableLongStateOf(0L)
     private var allowed by mutableStateOf(true)
     private var stepsBack = false
-    private val asking = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
+    private val asking = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = it
+        if (it) home.mayUseTheNetwork()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,8 +46,11 @@ class TvActivity : ComponentActivity() {
                     touchedAtMs = touched,
                     backAtMs = backAt,
                     ready = home.ready,
+                    others = home.others,
                     onAllow = ::ask,
-                    onForget = home.receiver::forgetPhones,
+                    onForgetPhones = home.receiver::forgetPhones,
+                    onForget = home.receiver.others::forget,
+                    onAnswer = home.receiver.others::answer,
                 )
             }
         }

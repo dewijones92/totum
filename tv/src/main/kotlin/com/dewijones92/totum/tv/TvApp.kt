@@ -3,6 +3,7 @@ package com.dewijones92.totum.tv
 import android.app.Application
 import android.content.Context
 import android.hardware.display.DisplayManager
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +17,7 @@ import com.dewijones92.totum.diagnostics.installAndroidLogSink
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFacts
 import com.dewijones92.totum.playback.cast.tv.TvReceiver
+import com.dewijones92.totum.playback.cast.tv.dlna.TvRenderer
 import java.util.concurrent.Executors
 
 class TvApp : Application() {
@@ -34,6 +36,7 @@ internal class TvHome(private val context: Context) {
     private val desk = Executors.newSingleThreadExecutor { Thread(it, "tv-home") }
     private val prefs = context.getSharedPreferences("totum-tv", Context.MODE_PRIVATE)
     private val memory = PrefsTvMemory(prefs) { main.post { ready.settle("the paired phones changed") } }
+    val tvId: String get() = memory.tvId
     private val facts by lazy { TvFacts(memory.tvId, tvName(), codecs(), panelHeight()) }
 
     var face: TvFace by mutableStateOf(TvFace.Waiting("", 0))
@@ -42,9 +45,15 @@ internal class TvHome(private val context: Context) {
     var network by mutableStateOf(TvNetwork.THERE)
         private set
 
+    val others: TvOthers = TvOthers(prefs) { why ->
+        main.post {
+            settleRenderer()
+            ready.settle(why)
+        }
+    }
     val notes = TvNotes(context)
     val front = TvFront(context, notes)
-    val ready: TvReady = TvReady(context, prefs, memory)
+    val ready: TvReady = TvReady(context, prefs, memory, others)
     val player = ExoTvPlayer(context, TvVolume(context), front::show)
 
     val receiver = TvReceiver(
@@ -52,15 +61,25 @@ internal class TvHome(private val context: Context) {
         facts = { facts },
         player = player,
         onScreen = { front.visible },
+        senders = others,
         onFace = { next ->
             main.post {
+                val asking = (next as? TvFace.Asking)?.sender
+                if (asking != (face as? TvFace.Asking)?.sender) notes.asks(asking?.takeUnless { front.visible })
                 face = next
                 front.follow(next)
             }
         },
     )
 
-    private val announcer = TvAnnouncer(context) { network = it }
+    private val renderer by lazy {
+        TvRenderer(receiver.others, memory.tvId, { announcedName(facts.name) }, decoders = ::decodersOfThisTv)
+    }
+    private val announcer = TvAnnouncer(context, onBack = { renderer.networkIsBack() }) { network = it }
+    private val hearsSearches by lazy {
+        context.applicationContext.getSystemService(WifiManager::class.java)?.createMulticastLock("totum:tv")
+            ?.apply { setReferenceCounted(false) }
+    }
     private val openFor = mutableSetOf<For>()
 
     private val ticking = object : Runnable {
@@ -79,6 +98,22 @@ internal class TvHome(private val context: Context) {
             val port = receiver.start()
             main.post { if (openFor.isNotEmpty()) announcer.start(facts.id, facts.name, port) }
         }
+        settleRenderer()
+    }
+
+    fun mayUseTheNetwork() = renderer.networkIsBack()
+
+    private fun settleRenderer() {
+        val runs = openFor.isNotEmpty() && others.wanted
+        desk.execute {
+            if (runs) {
+                hearsSearches?.acquire()
+                renderer.start()
+            } else {
+                renderer.stop()
+                hearsSearches?.release()
+            }
+        }
     }
 
     fun close(why: For) {
@@ -88,6 +123,7 @@ internal class TvHome(private val context: Context) {
         Diag.log(TAG, "dewidebug Totum TV was left, so phones cannot find it until it is opened again")
         main.removeCallbacks(ticking)
         announcer.stop()
+        settleRenderer()
         desk.execute(receiver::stop)
     }
 

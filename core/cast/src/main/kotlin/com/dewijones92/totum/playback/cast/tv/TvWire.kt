@@ -7,6 +7,8 @@ import java.net.URLEncoder
 public object TvWire {
     public const val SERVICE_TYPE: String = "_totum-tv._tcp"
     public const val PORT: Int = 8766
+    public const val RENDERER_PORT: Int = 8767
+    public const val MODEL: String = "Totum TV"
     public const val VERSION: Int = 1
     public const val OLDEST_UNDERSTOOD: Int = 1
 
