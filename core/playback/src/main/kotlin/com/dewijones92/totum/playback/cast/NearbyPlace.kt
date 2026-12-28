@@ -18,13 +18,14 @@ internal class NearbyPlace(private val now: () -> Long) {
     private var isKeptPlace = true
     private var keptLengthMs: Long? = null
     private var zerosAtItsEnd = 0
+    private var hadBegunBeforeAJump = false
 
     var isHeld = false
         private set
 
     val hasPlayedByOurClock: Boolean get() = !hasMoved && playedMs > SETTLES_MS
 
-    val hasBegun: Boolean get() = hasMoved || hasPlayedByOurClock
+    val hasBegun: Boolean get() = hadBegunBeforeAJump || hasMoved || hasPlayedByOurClock
 
     private val tellsNoPlace: Boolean
         get() = !hasMoved && (playedMs > SETTLES_MS || isShortOfWhatWasAsked(firstToldMs))
@@ -49,6 +50,7 @@ internal class NearbyPlace(private val now: () -> Long) {
         isHeld = false
         keptLengthMs = null
         zerosAtItsEnd = 0
+        hadBegunBeforeAJump = false
     }
 
     fun arrived() {
@@ -57,7 +59,9 @@ internal class NearbyPlace(private val now: () -> Long) {
 
     fun seekTo(positionMs: Long) {
         val before = heard
+        val hadBegun = hasBegun
         askFor(positionMs)
+        hadBegunBeforeAJump = hadBegun
         isKeptPlace = false
         heard = before?.movedTo(askedMs, askedAtMs)
     }
