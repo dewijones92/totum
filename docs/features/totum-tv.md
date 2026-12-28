@@ -42,8 +42,8 @@ If it does not come by itself, open Totum TV on the TV and send it again. No rea
 1. 📺 Open Totum TV once after installing it. From then on it is ready by itself.
 2. 📱 On the same Wi-Fi, open the other app and tap its cast button, or in Windows choose "Cast to device" for a film or a song. The app has
    to speak **DLNA** (also called UPnP). Choose the TV: it has the name that Totum TV shows.
-3. 🙋 The first time, the TV asks "… wants to play on this TV". Choose **Allow** with the remote. If another app is open on the TV, open Totum
-   TV within two minutes to see the question. After that it is not asked again for that device.
+3. 🙋 The first time, the TV asks "… wants to play on this TV". "Not now" is chosen: press **down** once for **Allow**, then
+   OK. If another app is open on the TV, open Totum TV within two minutes to see the question. After that it is not asked again for that device.
 
 | From | Does it work? |
 |---|---|

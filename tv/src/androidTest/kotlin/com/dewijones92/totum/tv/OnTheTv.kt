@@ -1,6 +1,7 @@
 package com.dewijones92.totum.tv
 
 import android.graphics.Bitmap
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.playback.cast.tv.eventually
 import java.io.File
@@ -18,6 +19,18 @@ internal fun shot(name: String) {
     folder.mkdirs()
     File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it) }
 }
+
+internal fun AccessibilityNodeInfo.all(): List<AccessibilityNodeInfo> =
+    listOf(this) + (0 until childCount).mapNotNull { getChild(it) }.flatMap { it.all() }
+
+internal fun everything(): List<AccessibilityNodeInfo> =
+    InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow?.all().orEmpty()
+
+internal fun chosen(): List<String> = everything()
+    .filter { it.isFocused && it.isClickable }
+    .map { button -> button.all().mapNotNull { it.text }.joinToString(" ") }
+
+internal fun isChosen(button: String): Boolean = chosen().singleOrNull()?.contains(button) == true
 
 internal fun <T> onMain(ask: () -> T): T {
     var answer: Result<T>? = null

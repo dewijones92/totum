@@ -55,6 +55,8 @@ internal fun Settings(
 internal fun Asking(sender: Sender, onAnswer: (Sender, Boolean) -> Unit) = Middle {
     Big(stringResource(R.string.asking_title, sender.name))
     Line(stringResource(R.string.asking_why, sender.address))
-    TvButton(stringResource(R.string.asking_yes), first = true, onClick = { onAnswer(sender, true) })
-    TvButton(stringResource(R.string.asking_no), onClick = { onAnswer(sender, false) })
+    key(sender.address) {
+        TvButton(stringResource(R.string.asking_no), first = true, onClick = { onAnswer(sender, false) })
+        TvButton(stringResource(R.string.asking_yes), onClick = { onAnswer(sender, true) })
+    }
 }

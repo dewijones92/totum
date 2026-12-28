@@ -2,10 +2,10 @@ package com.dewijones92.totum.tv
 
 import android.graphics.Rect
 import android.view.KeyEvent
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -24,21 +24,9 @@ import org.junit.runner.RunWith
 class TheScreensFitTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    private fun AccessibilityNodeInfo.all(): List<AccessibilityNodeInfo> =
-        listOf(this) + (0 until childCount).mapNotNull { getChild(it) }.flatMap { it.all() }
-
-    private fun everything(): List<AccessibilityNodeInfo> =
-        instrumentation.uiAutomation.rootInActiveWindow?.all().orEmpty()
-
     private fun whereIs(words: String): Rect? = everything()
         .firstOrNull { it.isVisibleToUser && it.text?.contains(words) == true }
         ?.let { node -> Rect().also(node::getBoundsInScreen) }
-
-    private fun chosen(): List<String> = everything()
-        .filter { it.isFocused && it.isClickable }
-        .map { button -> button.all().mapNotNull { it.text }.joinToString(" ") }
-
-    private fun isChosen(button: String) = chosen().singleOrNull()?.contains(button) == true
 
     private fun theRemoteMoves(name: String, buttons: List<String>) {
         if (buttons.isEmpty()) return assertEquals("nothing to choose on $name", emptyList<String>(), chosen())
@@ -119,7 +107,7 @@ class TheScreensFitTest {
             Ask(TvAsk.THERE_IS_NO_PAGE, it.ready)
         }
         tv.settings("tv-settings$size")
-        val asked = listOf("Allow", "Not now")
+        val asked = listOf("Not now", "Allow")
         tv.shows("tv-asks$size", asked + "$LONG_PHONE wants to play on this TV" + "10.0.0.5", asked) {
             Screen(it, TvFace.Asking(Sender("10.0.0.5", LONG_PHONE)))
         }
@@ -155,6 +143,19 @@ class TheScreensFitTest {
         eventually("the second switches it off") { !ready.wanted && isChosen("ready: off") }
         ok()
         eventually("and one press switches it on") { ready.wanted && isChosen("ready: on") }
+    }
+
+    @Test
+    fun aQuestionAboutAnotherDeviceStartsAtNotNowAgain() = ActivityScenario.launch(TvActivity::class.java).use { tv ->
+        val asked = mutableStateOf(Sender("10.0.0.5", "A laptop"))
+        tv.shows("tv-asks-one", listOf("A laptop wants to play"), listOf("Not now", "Allow")) {
+            Screen(it, TvFace.Asking(asked.value))
+        }
+
+        onMain { asked.value = Sender("10.0.0.6", "A tablet") }
+
+        eventually("the other device is asked about") { whereIs("A tablet wants to play") != null }
+        eventually("\"Not now\" is chosen again") { isChosen("Not now") }
     }
 
     @Test

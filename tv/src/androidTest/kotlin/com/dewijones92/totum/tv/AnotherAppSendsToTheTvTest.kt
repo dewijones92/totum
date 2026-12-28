@@ -56,7 +56,7 @@ class AnotherAppSendsToTheTvTest {
     fun open() {
         scenario = ActivityScenario.launch(TvActivity::class.java)
         home.receiver.forgetPhones()
-        home.others.allowed().forEach(home.receiver.others::forget)
+        forgetMyself()
         onMain { if (!home.others.wanted) home.others.turn() }
         eventually("the TV answers other apps", SLOW_MS, ::reachable)
         eventually("nothing is on") { home.face is TvFace.Waiting }
@@ -65,7 +65,7 @@ class AnotherAppSendsToTheTvTest {
     @After
     fun close() {
         sender.stop()
-        home.others.allowed().forEach(home.receiver.others::forget)
+        forgetMyself()
         home.receiver.leave()
         files.stop()
         scenario.close()
@@ -74,6 +74,8 @@ class AnotherAppSendsToTheTvTest {
     private fun reachable(): Boolean = runBlocking { sender.reachable() }
 
     private fun allowMyself() = home.others.allow(Sender(here, "A test app"))
+
+    private fun forgetMyself() = home.receiver.others.forget(Sender(here, "A test app"))
 
     private fun send(path: String, title: String = "A film made for this test") {
         val facts = FileFacts(FileKind("video/mp4"), film.size.toLong())
@@ -92,6 +94,9 @@ class AnotherAppSendsToTheTvTest {
         shot("tv-asks-another-app")
         assertEquals("nothing is fetched yet", null, onMain { home.player.exo?.currentMediaItem })
 
+        eventually("\"Not now\" is chosen") { isChosen("Not now") }
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        eventually("\"Allow\" is one press away") { isChosen("Allow") }
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         eventually("the film moves", SLOW_MS) { plays(pastMs = 1_000) }
         assertTrue("the picture has a size", onMain { home.player.exo!!.videoSize.width > 0 })
@@ -116,6 +121,18 @@ class AnotherAppSendsToTheTvTest {
         eventually("the TV asks") { home.face is TvFace.Asking }
 
         press(KeyEvent.KEYCODE_BACK)
+
+        eventually("the question is gone") { home.face is TvFace.Waiting }
+        assertFalse(home.others.allowed().any { it.address == here })
+        assertEquals(null, onMain { home.player.exo?.currentMediaItem })
+    }
+
+    @Test
+    fun okAloneAllowsNobody() {
+        send("/film.mp4")
+        eventually("the TV asks, with \"Not now\" chosen") { home.face is TvFace.Asking && isChosen("Not now") }
+
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
 
         eventually("the question is gone") { home.face is TvFace.Waiting }
         assertFalse(home.others.allowed().any { it.address == here })

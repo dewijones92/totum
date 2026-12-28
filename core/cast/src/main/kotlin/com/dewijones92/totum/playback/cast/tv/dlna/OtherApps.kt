@@ -123,6 +123,7 @@ public class OtherApps internal constructor(
     public fun forget(sender: Sender) {
         Diag.log(TAG, "dewidebug ${sender.said()} is forgotten")
         memory.forget(sender.address)
+        quietUntilMs.remove(sender.address)
         if (held?.sender?.address == sender.address) letGo()
     }
 

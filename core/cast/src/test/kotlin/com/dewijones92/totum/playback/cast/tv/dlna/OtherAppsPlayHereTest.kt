@@ -245,6 +245,17 @@ class OtherAppsPlayHereTest {
     }
 
     @Test
+    fun `forgetting a device forgets a no as well`() {
+        stranger.plays()
+        answer(yes = false)
+
+        tv.receiver.others.forget(asked)
+
+        stranger.sends()
+        assertEquals(TvFace.Asking(asked), tv.face)
+    }
+
+    @Test
     fun `the TV's own remote pauses, plays on and jumps`() {
         friend.plays()
 
