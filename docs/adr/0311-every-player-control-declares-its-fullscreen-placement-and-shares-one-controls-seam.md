@@ -22,13 +22,14 @@ Because windowed and fullscreen rendered separate hand-picked lists, every new p
 1. **One sealed `PlayerControl` hierarchy (`ui/player/PlayerControls.kt`) owns every control on the player.** Each entry declares its `FullscreenPlacement` (`OverlayBar`, `ControlsSheetHeader`, `ControlsSheet(group)`, `OverlayAndSheet(group)`, or `WindowedOnly(reason)`) and its `isAvailable(PlayerControlAvailability)` rule at compile time. Adding a new control without choosing its fullscreen placement and availability is a compile error.
 2. **Only `StageControl.DISMISS` is `WindowedOnly`**, because fullscreen intentionally exits back to the player via `Exit fullscreen` rather than closing the player. Every playback, sound, picture, caption, tool, chapter, cast and action control is reachable in fullscreen.
 3. **One shared bundle (`PlayerSurfaceControls`) and one exhaustive renderer (`RenderPlayerControl` in `ui/player/PlayerControlTiles.kt`) drive both surfaces.** `PlayerQuickStrip`, `SecondaryControls` and `FullscreenControlsSheet` all render from the same `PlayerControl` entries and invoke the exact same state and callbacks.
-4. **Fullscreen stays uncluttered via an in-stage Controls side panel (`FullscreenControlsSheet`).** A single `Controls` (`Tune`) icon button sits in the fullscreen overlay top-right bar beside speed, audio track, subtitles and quality. Tapping it opens a scrollable, grouped side panel inside the same immersive window (avoiding system-bar flicker from a separate dialog window), organised into:
+4. **Fullscreen stays uncluttered via a Controls side panel over the stage (`FullscreenControlsSheet`).** A single `Controls` (`Tune`) icon button sits in the fullscreen overlay top-right bar beside speed, audio track, subtitles and quality. Tapping it opens a scrollable, grouped side panel inside the same immersive window (avoiding system-bar flicker from a separate dialog window), organised into:
    - **Sound & speed**: Speed, Skip silences, Volume boost, Audio track, Listen/Watch, Karaoke singer
    - **Picture & subtitles**: Quality, Subtitles
    - **Playback & tools**: Sleep timer, Repeat, Auto-play next, Fast start, Save moment, Play trail, Kid lock
    - **Chapters**: tappable chapter list
    - **Actions**: Like / Dislike / Watch Later, More options (with Play on screen and Cast in the panel header)
    Empty sections are hidden automatically.
+   The panel is drawn beside the stage, not inside it: the stage is one clickable, and Compose folds everything inside a clickable into it, so a screen reader would read the panel's words as part of the picture (found by the first CI run).
 5. **Overlay and lock interactions stay safe:**
    - While the controls panel is open, overlay auto-hide is paused, vertical drags scroll the panel rather than firing brightness/volume swipes, and 3-second hold-to-lock does not fire.
    - Pressing Back closes the panel before exiting fullscreen.

@@ -247,7 +247,7 @@ class FullscreenControlsParityTest {
 
         sheetControl(R.string.playback_speed).performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("1.5x").performClick()
+        composeTestRule.onNodeWithText("1.5x").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         assertEquals(listOf(1.5f), speedCalls)
 

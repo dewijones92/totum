@@ -124,6 +124,7 @@ internal fun VideoStageWithControls(
     val gestureLocked = lock?.locked == true
     var controlsVisible by remember { mutableStateOf(true) }
     val unlockedFullscreen = fullscreen && !gestureLocked
+    val controlsShown = controlsVisible && !gestureLocked
     val panel = rememberFullscreenControlsPanelState(fullscreen, gestureLocked)
     // Locked, the controls can neither be summoned nor left showing: the toggles go
     // quiet, the lock hides them as it lands, and the sheet below takes every touch.
@@ -145,52 +146,55 @@ internal fun VideoStageWithControls(
     // The gesture lock takes the drags away entirely: locked, they do nothing.
     val gestures = rememberVideoGestures(fullscreen, state.castVolume)
     val swipesOff by rememberUpdatedState(lock?.swipesOff == true)
-    GestureLockStage(
-        lock = lock,
-        hideControls = {
-            controlsVisible = false
-            panel.closeSilently()
-        },
-        isAnotherHold = { id -> panel.open || swipes.hold.isHeldBy(id) },
-        modifier = sizing.stageInteraction(
-            gestures = gestures,
-            allowSwipes = unlockedFullscreen && !panel.open,
-            swipesOff = { swipesOff },
-            onClick = toggleControls,
-        ),
-    ) {
-        // Inline, the stage is already the video's shape, so the surface fills it.
-        // Fullscreen the stage fills the (wider) screen, so the surface is constrained to
-        // the video's aspect and letterboxed — else the surface stretches the picture.
-        StagePicture(
-            player = player,
-            onCastDevice = state.onCastDevice,
-            modifier = if (fullscreen || landscapeCap != null) {
-                Modifier.aspectRatio(aspect ?: DEFAULT_VIDEO_ASPECT_RATIO, matchHeightConstraintsFirst = true)
-            } else {
-                Modifier.matchParentSize()
+    Box(sizing) {
+        GestureLockStage(
+            lock = lock,
+            hideControls = {
+                controlsVisible = false
+                panel.closeSilently()
             },
-        )
-        OverPicture(state, player, controlsVisible, fullscreen)
-        gestures.feedback?.let { AdjustmentReadout(it, modifier = Modifier.align(Alignment.Center)) }
-        StageOverlayLayer(controlsVisible && !gestureLocked, { controlsVisible }, showControls, swallowedWhileHiding) {
-            VideoControlsOverlay(
-                state = state,
-                settings = settings,
-                fullscreen = fullscreen,
-                onToggleFullscreen = onToggleFullscreen,
-                onDismiss = onDismiss,
-                onTogglePlayPause = onTogglePlayPause,
-                onSeekTo = onSeekTo,
-                onSeekBackward = onSeekBackward,
-                onSeekForward = onSeekForward,
-                bufferAhead = bufferAhead,
-                onMore = onMore,
-                controlsShown = { controlsVisible },
-                lock = lock,
-                swipes = swipes,
-                onOpenControls = controls?.let { { panel.open(state.itemId.value) } },
+            isAnotherHold = { id -> panel.open || swipes.hold.isHeldBy(id) },
+            modifier = Modifier.fillMaxSize().stageInteraction(
+                gestures = gestures,
+                allowSwipes = unlockedFullscreen && !panel.open,
+                swipesOff = { swipesOff },
+                onClick = toggleControls,
+            ),
+        ) {
+            // Inline, the stage is already the video's shape, so the surface fills it.
+            // Fullscreen the stage fills the (wider) screen, so the surface is constrained to
+            // the video's aspect and letterboxed — else the surface stretches the picture.
+            StagePicture(
+                player = player,
+                onCastDevice = state.onCastDevice,
+                modifier = if (fullscreen || landscapeCap != null) {
+                    Modifier.aspectRatio(aspect ?: DEFAULT_VIDEO_ASPECT_RATIO, matchHeightConstraintsFirst = true)
+                } else {
+                    Modifier.matchParentSize()
+                },
             )
+            OverPicture(state, player, controlsVisible, fullscreen)
+            gestures.feedback?.let { AdjustmentReadout(it, modifier = Modifier.align(Alignment.Center)) }
+            StageOverlayLayer(controlsShown, { controlsVisible }, showControls, swallowedWhileHiding) {
+                VideoControlsOverlay(
+                    state = state,
+                    settings = settings,
+                    fullscreen = fullscreen,
+                    onToggleFullscreen = onToggleFullscreen,
+                    onDismiss = onDismiss,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onSeekTo = onSeekTo,
+                    onSeekBackward = onSeekBackward,
+                    onSeekForward = onSeekForward,
+                    bufferAhead = bufferAhead,
+                    onMore = onMore,
+                    controlsShown = { controlsVisible },
+                    lock = lock,
+                    swipes = swipes,
+                    onOpenControls = controls?.let { { panel.open(state.itemId.value) } },
+                )
+            }
+            SwipesSwitchWords(lock, swipes)
         }
         FullscreenControlsPanelLayer(
             visible = unlockedFullscreen && panel.open,
@@ -198,7 +202,6 @@ internal fun VideoStageWithControls(
             hasLock = lock != null,
             onDismiss = { panel.close(state.itemId.value) },
         )
-        SwipesSwitchWords(lock, swipes)
     }
 }
 
