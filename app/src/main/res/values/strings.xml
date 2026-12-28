@@ -178,6 +178,9 @@
         <item quantity="other">Remove the %1$d songs of %2$s from this phone?</item>
     </plurals>
     <string name="lyrics_title">Lyrics</string>
+    <string name="sing_along">🎤 Sing along</string>
+    <string name="sing_along_close">Close the big words</string>
+    <string name="sing_along_no_times">🕐 These words have no times, so they do not follow the song</string>
     <string name="lyrics_show">Show lyrics</string>
     <string name="lyrics_hide">Hide lyrics</string>
     <string name="lyrics_loading">⏳ Loading the lyrics</string>

@@ -2,7 +2,7 @@
 title: 🎤 Karaoke
 kind: feature
 area: library/playback
-status: two parts built 2026-12-28 (ADRs 305, 320); tests with a made-up page and made-up words; not tried on a real TV, with the real page or with the real LRCLIB
+status: three parts built 2026-12-28 (ADRs 305, 320, 321); tests with a made-up page and made-up words; not tried on a real TV, with the real page or with the real LRCLIB
 updated: 2026-12-28
 ---
 
@@ -28,8 +28,8 @@ The songs of a karaoke page of your own, as films with the words in them. Decisi
 
 ## The words of any song
 
-Decision: [ADR 320](../adr/0320-the-words-of-a-song-come-with-their-times-from-lrclib.md). Not for the songs of the page: theirs are in the picture,
-and nobody is asked about them.
+Decision: [ADR 320](../adr/0320-the-words-of-a-song-come-with-their-times-from-lrclib.md). For a song of the page only
+the page is asked, and there is nothing to choose or to move.
 
 - **Details → Show lyrics** in the player, for music of any kind. With times, the sung line is marked and the list goes along with it. A tap on a line
   goes there.
@@ -39,6 +39,18 @@ and nobody is asked about them.
   recording of quite another length are offered under it.
 - LRCLIB is told the title, the first artist, and that Totum asks (its name, version and public page). Nothing about the phone.
 
+## 🎤 Sing along
+
+Decision: [ADR 321](../adr/0321-the-words-fill-the-screen-and-a-colour-goes-along-with-the-singing.md).
+
+- **Details → 🎤 Sing along** in the player, for music that shows no picture. The line that is sung and the next one fill the screen; each keeps its place
+  until the one after it has begun.
+- With the page's words the colour crosses each syllable, and Chinese characters have their reading above them. With LRCLIB's a line takes its colour
+  at once.
+- A tap shows the controls: close, the singer, the place in the song, pause, next. They go away by themselves while it plays.
+- The next song brings its own words. When Totum has to ask which words fit, or has only words without times, that is shown there.
+- Back, or a picture, ends it.
+
 ## Where it lives
 
 - `:core:karaoke`: `KaraokeAddress` (what was typed, and what a report must not hold), `KaraokeFormat` (the page's two kinds of file),
@@ -47,6 +59,8 @@ and nobody is asked about them.
 - `StateScrub` (`:core:data`) and `KaraokeIds.toldName` give the neutral name; `ReportRedactor` (`:lib:common`) takes `names` out of free text.
 - `:core:data` `words/`: `LrcLib` (the question and the answer), `KeptAnswers` (politeness and the cache), `Lrc` (times), `pickFor` (which words fit),
   `SongWordsFinder` (the one place that decides). `ui/player/PlayerLyrics.kt` shows them with `LinesThatFollow`, which the transcript uses too.
+- `SungLine` and `SungPart` (`:core:karaoke`) are the words with their times; `LyricsLoader.kt` has the two sources, the page and everything else.
+  `SingAlong.kt` is the screen, `SungLines` the one drawing, `SongClock` the place between two reports of the player.
 - `app/…/karaoke/`: `Karaoke` (one for the app), `KaraokeChoices` (what is saved), `KaraokePictureFetcher`. Screens in `ui/karaoke/`.
 - Logs: `dewidebug` lines with the tag `karaoke` say how many songs were read, which file was looked for and why there was none. They name a song by its id,
   and a report has the id taken out.
@@ -71,14 +85,17 @@ and nobody is asked about them.
 | Which words fit, what a person chose, a restart, and what the log does not say | `:core:data` `SongWordsFinderTest` |
 | What LRCLIB is told, of the song and of who asks, once, one at a time, and quiet when it wants that | `:core:data` `LrcLibIsAskedPolitelyTest` |
 | The times of the lines | `:core:data` `LrcTest` |
-| Timed words, then YouTube Music's text, then any; nobody is asked about a song of the page | `:app` `LyricsLoaderTest` |
+| Timed words, then YouTube Music's text, then any; only the page is asked about its songs | `:app` `LyricsLoaderTest` |
 | On an emulator: the marked line, a tap, the nudge, other words, which words fit, the largest letters | `:app` `TheWordsFollowTheSongTest` |
+| The page's words: times, readings, a line that cannot be read, a film that starts later, the colour in a syllable | `:core:karaoke` `SungWordsTest` |
+| The place between two reports of the player, a pause, a jump | `:app` `SongClockTest` |
+| On an emulator: how much of a line has the colour, a line that keeps its place, readings, long lines, the next song, Back, a picture | `:app` `SingAlongTest` |
 | A film from a plain web address on real receivers | `:cli` `ReceiverMatrixTest`, "a karaoke film from its page" |
 
 Not covered: the real LRCLIB, the real page, a real TV, and what a picture in a report shows of the page or of the words.
 
 ## Next
 
-A colour that follows the singing, the volumes, the singer turned down in any song, the TV app, the kids' corner.
+The volumes, the singer turned down in any song, the TV app, the kids' corner.
 For words that are seconds off: one touch, "this line is sung now", in place of many taps of 0.1 s.
 Open: [saving a song](../todos/a-karaoke-song-cannot-be-saved-on-the-phone.md), [the Pi](../todos/karaoke-on-the-pis-devices.md).

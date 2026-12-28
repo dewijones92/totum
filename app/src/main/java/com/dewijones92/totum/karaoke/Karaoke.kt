@@ -85,6 +85,16 @@ class Karaoke(
         return PlayRoute.AudioStream(route.playable.copy(item = item), viaAudioOnlyUrl = route.soundOnly)
     }
 
+    /** The words of [song] with their times, for its film or for its sound. */
+    suspend fun words(song: KaraokeSongId, withPicture: Boolean): KaraokeAnswer<List<SungLine>> {
+        val asked = settings.value.address
+        val kind = if (withPicture) KaraokeFileKind.FILM else KaraokeFileKind.SOUND
+        val answer = KaraokePage({ asked }, reader).words(song, kind)
+        val told = answer.inWords { "${it.size} line(s)" }
+        Diag.log("karaoke", "dewidebug ${KaraokeIds.id(song).value} words for the $kind -> $told")
+        return answer.takeIf { asked == settings.value.address } ?: KaraokeAnswer.No(KaraokeProblem.SONG_IS_GONE)
+    }
+
     private fun keep(address: String, songs: List<KaraokeSong>?) {
         if (songs == null && last?.takeIf(::isGood)?.songs != null) return
         last = LastRead(address, clock(), songs)

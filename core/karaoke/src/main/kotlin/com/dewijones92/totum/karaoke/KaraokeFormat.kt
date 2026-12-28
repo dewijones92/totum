@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -27,6 +28,13 @@ internal object KaraokeFormat {
         read(text, SongFile.serializer()) { song ->
             song.files.mapNotNull { entry -> one(entry, FileEntry.serializer())?.toFile(from) }
         }
+
+    /** The words at the normal speed; none when the song has none that can be read. */
+    fun words(text: String): KaraokeAnswer<List<SungLine>> = read(text, WordsFile.serializer()) { song ->
+        song.speeds[NORMAL]?.lines.orEmpty()
+            .mapNotNull { entry -> one(entry, LineEntry.serializer())?.toLine() }
+            .sortedBy { it.startMs }
+    }
 
     private fun <F, T> read(
         text: String,
@@ -74,8 +82,25 @@ internal object KaraokeFormat {
             singer = SINGERS[content] ?: return null,
             address = from.follow(address) ?: return null,
             bytes = bytes,
+            songStartsAt = songStartsAt.takeIf { it > 0 && it.isFinite() }?.seconds ?: Duration.ZERO,
         )
     }
+
+    private fun LineEntry.toLine(): SungLine? {
+        val parts = syllables.map { it.toPart() }
+        val inOrder = parts.zipWithNext().all { (one, next) -> one.startMs <= next.startMs }
+        val written = parts.isNotEmpty() && parts.all { it.text.isNotEmpty() }
+        return if (written && inOrder) SungLine(parts) else null
+    }
+
+    private fun SyllableEntry.toPart() = SungPart(
+        text = char,
+        startMs = start.seconds.inWholeMilliseconds,
+        endMs = end.seconds.inWholeMilliseconds,
+        reading = pinyin,
+        spaceAfter = space,
+        pauseBefore = gap,
+    )
 
     private const val NORMAL = "normal"
     private const val ORIGINAL = "original"
@@ -117,4 +142,24 @@ private data class FileEntry(
     val content: String,
     val speed: String,
     val key: String,
+    val songStartsAt: Double = 0.0,
+)
+
+@Serializable
+private data class WordsFile(val speeds: Map<String, SpeedEntry> = emptyMap())
+
+@Serializable
+private data class SpeedEntry(val lines: List<JsonElement> = emptyList())
+
+@Serializable
+private data class LineEntry(val syllables: List<SyllableEntry>)
+
+@Serializable
+private data class SyllableEntry(
+    val char: String,
+    val start: Double,
+    val end: Double,
+    val pinyin: String? = null,
+    val space: Boolean = false,
+    val gap: Boolean = false,
 )

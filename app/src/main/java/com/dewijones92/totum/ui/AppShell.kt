@@ -534,6 +534,7 @@ private fun FullPlayerFor(
             container.sleepTimer,
             state.chapters,
             container.songWords,
+            container.karaoke,
         )
     ) {
         FullPlayerOverlay(

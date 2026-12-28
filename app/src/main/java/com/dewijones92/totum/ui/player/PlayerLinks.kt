@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.Chapter
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
+import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.ui.common.LocalItemActions
 
@@ -17,7 +18,7 @@ internal data class PlayerLinks(
     val onArtist: (() -> Unit)? = null,
     val album: String? = null,
     val onAlbum: (() -> Unit)? = null,
-    val lyrics: LyricsLoader? = null,
+    val lyrics: LyricsSource? = null,
     val endOfGroup: EndOfGroupSleep? = null,
     val endOfChapter: EndOfChapterSleep? = null,
 )
@@ -59,9 +60,10 @@ internal fun playerLinksFor(
     timer: SleepTimer,
     chapters: List<Chapter> = emptyList(),
     words: SongWordsFinder? = null,
+    karaoke: Karaoke? = null,
 ): PlayerLinks {
     val actions = LocalItemActions.current
-    return remember(item, actions, catalogue, queue, currentIndex, timer, chapters, words) {
+    return remember(item, actions, catalogue, queue, currentIndex, timer, chapters, words, karaoke) {
         val endOfGroup = endOfGroupSleep(queue, currentIndex, timer)
         val endOfChapter = endOfChapterSleep(chapters, timer)
         if (item == null || actions == null) {
@@ -71,7 +73,7 @@ internal fun playerLinksFor(
                 onArtist = actions.sourceLink(item),
                 album = item.album?.title,
                 onAlbum = actions.albumLink(item),
-                lyrics = lyricsFor(item, catalogue, words),
+                lyrics = lyricsFor(item, catalogue, words, karaoke),
                 endOfGroup = endOfGroup,
                 endOfChapter = endOfChapter,
             )

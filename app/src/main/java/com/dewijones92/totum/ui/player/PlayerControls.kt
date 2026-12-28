@@ -210,6 +210,8 @@ internal data class PlayerSurfaceControls(
     val onSetSpeed: (Float) -> Unit,
     val onSeekTo: (SeekAsk) -> Unit,
     val onMore: (() -> Unit)?,
+    /** Null when there are no words to sing, or a picture is showing that has them. */
+    val onSing: (() -> Unit)? = null,
 ) {
     fun availability(
         hasTrail: Boolean = false,

@@ -323,6 +323,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 315 | [Totum TV plays what other apps send over DLNA, once somebody at the TV allowed it](0315-totum-tv-plays-what-other-apps-send-over-dlna-once-somebody-allowed-it.md) | Accepted |
 | 316 | [The kids' corner is one story that gives the rainbow its colours back](0316-the-kids-corner-is-one-story-that-gives-the-rainbow-its-colours-back.md) | Accepted |
 | 320 | [The words of a song come with their times from LRCLIB](0320-the-words-of-a-song-come-with-their-times-from-lrclib.md) | Accepted |
+| 321 | [The words fill the screen and a colour goes along with the singing](0321-the-words-fill-the-screen-and-a-colour-goes-along-with-the-singing.md) | Accepted |
 | 324 | [Totum TV decodes for itself, and says what it can and cannot play](0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md) | Accepted |
 | 325 | [The heading of the queue group you are in stays at the top](0325-the-heading-of-the-queue-group-you-are-in-stays-at-the-top.md) | Accepted |
 | 326 | [The actions of a whole list come back with a small scroll up](0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md) | Accepted |

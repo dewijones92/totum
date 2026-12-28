@@ -24,13 +24,28 @@ public class KaraokePage(private val typedAddress: () -> String, private val rea
         song: KaraokeSongId,
         kind: KaraokeFileKind,
         singer: Singer,
-    ): KaraokeAnswer<KaraokeFound> = songs().then { songs ->
-        val listed = songs.firstOrNull { it.id == song }
-            ?: return@then KaraokeAnswer.No(KaraokeProblem.SONG_IS_GONE)
-        reader.read(listed.data).then { KaraokeFormat.files(it, listed.data) }.then { files ->
+    ): KaraokeAnswer<KaraokeFound> = about(song) { listed, text ->
+        KaraokeFormat.files(text, listed.data).then { files ->
             files.choose(kind, singer)?.let { KaraokeAnswer.Ok(KaraokeFound(listed, it)) }
                 ?: KaraokeAnswer.No(KaraokeProblem.NO_FILE_FOR_THIS)
         }
+    }
+
+    /** The words of [song], with the times they have in its files of [kind]; both versions of a kind run alike. */
+    public suspend fun words(song: KaraokeSongId, kind: KaraokeFileKind): KaraokeAnswer<List<SungLine>> =
+        about(song) { listed, text ->
+            val startsAt = KaraokeFormat.files(text, listed.data).orNull()?.choose(kind, Singer.ON)?.file?.songStartsAt
+            val laterMs = startsAt?.inWholeMilliseconds ?: 0
+            KaraokeFormat.words(text).then { lines -> KaraokeAnswer.Ok(lines.map { it.later(laterMs) }) }
+        }
+
+    private suspend fun <T> about(
+        song: KaraokeSongId,
+        take: (KaraokeSong, String) -> KaraokeAnswer<T>,
+    ): KaraokeAnswer<T> = songs().then { songs ->
+        val listed = songs.firstOrNull { it.id == song }
+            ?: return@then KaraokeAnswer.No(KaraokeProblem.SONG_IS_GONE)
+        reader.read(listed.data).then { take(listed, it) }
     }
 }
 

@@ -246,7 +246,7 @@ private fun BoxScope.StageOverlayLayer(
 
 /** Hides the controls a while into playback; a toggle, or a hold on one of them ending, starts the wait again. */
 @Composable
-private fun AutoHideControls(shown: Boolean, playing: Boolean, held: Boolean, hide: () -> Unit) {
+internal fun AutoHideControls(shown: Boolean, playing: Boolean, held: Boolean, hide: () -> Unit) {
     val hideNow by rememberUpdatedState(hide)
     LaunchedEffect(shown, playing, held) {
         if (shown && playing && !held) {
