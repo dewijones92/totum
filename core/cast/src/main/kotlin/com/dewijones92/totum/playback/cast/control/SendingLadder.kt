@@ -22,6 +22,8 @@ public data class SendingCase(
     public val playsWhatItCan: Boolean = false,
     /** Whether this phone can make the picture into one that nearly every device plays. */
     public val converts: Boolean = false,
+    /** Subtitles are on, and the device reads none beside a file. */
+    public val subtitlesOnlyInPieces: Boolean = false,
     public val refusedBefore: Set<Rung> = emptySet(),
 )
 
@@ -91,6 +93,7 @@ public object SendingLadder {
         !isLeft -> true
         case.noOriginal != null -> false
         !isHeard(case.sound, case.hears, case.choice) -> false
+        case.subtitlesOnlyInPieces && Rung.PIECES !in case.refusedBefore -> false
         Rung.ORIGINAL in case.refusedBefore -> Rung.PIECES in case.refusedBefore
         else -> true
     }

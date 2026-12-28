@@ -71,7 +71,7 @@ internal class NearbyCastSession(
         onStartMissed = { mediaId, wantedMs -> status.nearbyProblem(startMissed(mediaId, wantedMs)) },
         sendings = status::sendings,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
-        onSubtitleLanguageChanged = { preferredSubtitleLanguage = it },
+        onSubtitleLanguageChanged = ::subtitlesChanged,
     )
 
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(controlPlayer, streams::timelineFor)
@@ -188,6 +188,15 @@ internal class NearbyCastSession(
         }
         streams.chooseSound(device.id, choice)
         controlPlayer.sendAgain()
+    }
+
+    private fun subtitlesChanged(language: String?) {
+        if (language == preferredSubtitleLanguage) return
+        preferredSubtitleLanguage = language
+        val now = player.currentMediaItem?.mediaId ?: return
+        val again = streams.hasSubtitlesBeside(now)
+        Diag.log(TAG, "dewidebug $now: subtitles ${language ?: "off"}; the film is sent again for it=$again")
+        if (again) controlPlayer.sendAgain()
     }
 
     fun phoneFellBehind(mediaId: String) {

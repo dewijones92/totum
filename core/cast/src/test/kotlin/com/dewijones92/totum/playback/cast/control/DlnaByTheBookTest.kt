@@ -109,4 +109,19 @@ class DlnaByTheBookTest {
         assertEquals("object.item.videoItem", classOf(picture = true))
         assertEquals("object.item.audioItem.musicTrack", classOf(picture = false))
     }
+
+    @Test
+    fun `subtitles beside a film are a second resource, and the film stays the first`() {
+        val control = DlnaControl(renderer.descriptionUrl, "Fake", polls = false)
+        assertTrue(runSuspend { control.reachable() })
+        val beside = SubtitlesBeside("http://phone/c/a/subtitles.srt?a=1&b=2", "text/srt", "cy")
+        control.load(CastLoad("http://phone/c/a/o.mkv", film.kind.type, "A paper boat", 0, true, film, subtitles = beside))
+
+        val didl = renderer.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
+        val item = UpnpXml.parse(didl).documentElement.only("item")
+        val resources = UpnpXml.all(item, "res")
+        assertEquals(listOf("http://phone/c/a/o.mkv", beside.url), resources.map { it.textContent })
+        assertEquals("http-get:*:text/srt:*", resources[1].getAttribute("protocolInfo"))
+        assertEquals(beside.url, item.only("CaptionInfoEx").textContent)
+    }
 }

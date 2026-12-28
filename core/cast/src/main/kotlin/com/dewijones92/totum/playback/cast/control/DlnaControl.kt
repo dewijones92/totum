@@ -147,6 +147,8 @@ public class DlnaControl(
 
     override fun hears(sound: String): Takes = SinkList(listed).hears(sound)
 
+    override val readsSubtitlesBeside: Takes get() = SinkList(listed).readsSubtitles()
+
     override val saysItTakes: String? get() = listed.ifBlank { null }
 
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean): Unit =
@@ -158,7 +160,8 @@ public class DlnaControl(
         val shown = what.picture && picturesListed
         val mime = what.contentType.takeIf { what.file != null } ?: hlsMimeFrom(listed, shown) ?: what.contentType
         val upnpClass = if (shown) Didl.VIDEO else Didl.MUSIC
-        val described = Didl.item(what.title, what.url, Didl.protocolInfo(mime, what.file), upnpClass, what.file)
+        val described =
+            Didl.item(what.title, what.url, Didl.protocolInfo(mime, what.file), upnpClass, what.file, what.subtitles)
         try {
             runCatching { transport("Stop", by = patientSoap) }
             transport(
@@ -178,7 +181,8 @@ public class DlnaControl(
         val whole = what.file?.let { " whole=${it.bytes} bytes, ${it.durationMs ?: "unknown"}ms" }.orEmpty()
         Diag.log(
             "cast-target",
-            "$label: DLNA load sent as $mime $upnpClass from=${what.startAtMs}ms$whole \"${what.title}\"",
+            "$label: DLNA load sent as $mime $upnpClass from=${what.startAtMs}ms$whole " +
+                "subtitles beside it=${what.subtitles?.run { language ?: "und" } ?: "none"} \"${what.title}\"",
         )
     }
 

@@ -78,6 +78,7 @@ internal class SentOriginals(
     fun replyTo(request: HttpRequest): HttpReply? {
         val asked = originals.askedFor(request) ?: return null
         reach.reached(asked.mediaId, request.from)
+        asked.subtitles(request)?.let { return it }
         val reply = try {
             asked.reply(request)
         } catch (e: IOException) {
@@ -99,6 +100,8 @@ internal class SentOriginals(
         done(StepKind.FETCHES_SOUND, mediaId)
         about(mediaId) { copy(without = notIn(asked.item, asked.picture)) }
     }
+
+    fun hasSubtitlesBeside(mediaId: String): Boolean = originals.hasSubtitlesBeside(mediaId)
 
     fun brokeOff(url: String): Boolean = originals.brokeOff(url)
 

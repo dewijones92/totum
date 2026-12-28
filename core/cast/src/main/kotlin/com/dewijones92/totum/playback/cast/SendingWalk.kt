@@ -17,6 +17,7 @@ import com.dewijones92.totum.playback.cast.control.Rung
 import com.dewijones92.totum.playback.cast.control.SendingCase
 import com.dewijones92.totum.playback.cast.control.SendingLadder
 import com.dewijones92.totum.playback.cast.control.SoundSent
+import com.dewijones92.totum.playback.cast.control.SubtitlesBeside
 import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
@@ -55,6 +56,7 @@ public class SendingWalk internal constructor(
         val picture: Boolean,
         val file: FileFacts? = null,
         val inPart: Boolean = false,
+        val subtitles: SubtitlesBeside? = null,
     )
 
     private val item = wanted.item
@@ -110,6 +112,7 @@ public class SendingWalk internal constructor(
         playsWhatItCan = wanted.takes.playsWhatItCan,
         converts = (kind?.picture ?: (item.picture == Picture.YES)) && ways.converts(item) &&
             wanted.takes.takesNone != NoOriginal.NO_SCREEN,
+        subtitlesOnlyInPieces = item.subtitlesOn != null && wanted.takes.readsSubtitlesBeside == Takes.NO,
         refusedBefore = refusedBefore,
     )
 
@@ -124,6 +127,7 @@ public class SendingWalk internal constructor(
         ifItPlays = ::played,
         sourceTrouble = { ways.trouble(item, url) },
         playWhatYouCan = inPart,
+        subtitles = subtitles,
     )
 
     private fun played(without: List<CannotPlay>) {
@@ -216,7 +220,7 @@ public class SendingWalk internal constructor(
 
     private fun whole(look: Look, inPart: Boolean = false): Opened? {
         val given = (look as? Look.Whole)?.let { ways.give(it, wanted) } ?: return null
-        return Opened(given.url, given.type, given.file.kind.picture, given.file, inPart)
+        return Opened(given.url, given.type, given.file.kind.picture, given.file, inPart, given.subtitles)
     }
 
     private fun pieces(item: CastItem): Opened? {

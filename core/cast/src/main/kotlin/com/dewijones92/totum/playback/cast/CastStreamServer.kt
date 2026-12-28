@@ -392,7 +392,7 @@ public class CastStreamServer(
     private val reach = CastReach(tvs, vpnInTheWay = { host.vpnInTheWay })
     private val failures = CastFailures(tvs, now)
     private val originals = SentOriginals(tvs, reach, failures, boosts, skipSilence) { fetched ->
-        OriginalCasts(upstream, lookMs, later, now, fetched)
+        OriginalCasts(upstream, lookMs, later, now, subtitlesFrom ?: upstream, fetched)
     }
 
     @Suppress("TooManyFunctions", "LongParameterList")
@@ -1037,6 +1037,9 @@ public class CastStreamServer(
         }
         return given
     }
+
+    /** The device has a whole file, so it hears of other subtitles only when that is sent again. */
+    public fun hasSubtitlesBeside(mediaId: String): Boolean = originals.hasSubtitlesBeside(mediaId)
 
     private fun noAddress(item: CastItem) {
         reach.noAddress()

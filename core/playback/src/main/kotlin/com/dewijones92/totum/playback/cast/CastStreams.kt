@@ -169,6 +169,8 @@ internal class CastStreams(
 
     fun chooseSound(receiver: String, choice: SoundSent) = server.chooseSound(receiver, choice)
 
+    fun hasSubtitlesBeside(mediaId: String): Boolean = server.hasSubtitlesBeside(mediaId)
+
     fun refusedThere(mediaId: String): String? = server.refusedThere(mediaId)
 
     fun sourceTrouble(mediaId: String): WhyItFailed? = server.sourceTrouble(mediaId)

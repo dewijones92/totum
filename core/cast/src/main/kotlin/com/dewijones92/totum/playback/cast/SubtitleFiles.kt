@@ -36,4 +36,43 @@ internal object SubtitleFiles {
         )
         return HttpReply.Bytes(Http.OK, "text/vtt", cleaned.text.toByteArray(Charsets.UTF_8))
     }
+
+    /** For a TV that is given the whole film: nearly every one that reads a file beside it reads this kind. */
+    fun subRip(
+        config: CastSubtitleSource,
+        mediaId: String,
+        get: (String, String?) -> UpstreamReply,
+    ): HttpReply = when (val vtt = reply(config, mediaId, get)) {
+        is HttpReply.Bytes -> vtt.copy(type = SUB_RIP, body = subRipOf(vtt.body.toString(Charsets.UTF_8)).toByteArray())
+        is HttpReply.Stream -> vtt
+    }
+
+    fun subRipOf(vtt: String): String = vtt.replace("\r\n", "\n").split(BLANK_LINES).mapNotNull(::cueOf)
+        .mapIndexed { i, cue -> "${i + 1}\n$cue\n" }
+        .joinToString("\n")
+
+    private fun cueOf(block: String): String? {
+        val lines = block.lines()
+        val at = lines.indexOfFirst { "-->" in it }
+        if (at < 0) return null
+        val times = TIME.findAll(lines[at]).take(2).map { time ->
+            val (hours, minutes, rest, parts) = time.destructured
+            "${hours.ifEmpty { "00" }}:$minutes:$rest,$parts"
+        }.toList()
+        val text = lines.drop(at + 1).joinToString("\n") { it.replace(NOT_IN_SUB_RIP, "").plain() }.trim()
+        return if (times.size < 2 || text.isEmpty()) null else "${times[0]} --> ${times[1]}\n$text"
+    }
+
+    private fun String.plain(): String =
+        listOf("&lt;" to "<", "&gt;" to ">", "&nbsp;" to " ", "&lrm;" to "", "&rlm;" to "", "&amp;" to "&")
+            .fold(this) { text, (from, to) -> text.replace(from, to) }
+
+    const val SUB_RIP = "text/srt"
+    private val BLANK_LINES = Regex("\n{2,}")
+    private val TIME = Regex("(?:(\\d{2,}):)?(\\d{2}):(\\d{2})\\.(\\d{3})")
+    private val NOT_IN_SUB_RIP = Regex("</?(?![biu]>)[^>]*>")
 }
+
+/** The ones that are switched on. */
+internal val CastItem.subtitlesOn: CastSubtitleSource?
+    get() = HlsPlaylist.defaultSubtitleIndex(subtitles, defaultSubtitleLanguage)?.let(subtitles::get)

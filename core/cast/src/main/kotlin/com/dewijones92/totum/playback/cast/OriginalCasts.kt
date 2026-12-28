@@ -6,6 +6,7 @@ import com.dewijones92.totum.playback.cast.control.DlnaFile
 import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.SubtitlesBeside
 import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
@@ -18,7 +19,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 public sealed interface Original {
-    public class Given(public val url: String, public val type: String, public val file: FileFacts) : Original
+    public class Given(
+        public val url: String,
+        public val type: String,
+        public val file: FileFacts,
+        public val subtitles: SubtitlesBeside? = null,
+    ) : Original
 
     public class None(public val why: NoOriginal) : Original
 }
@@ -42,6 +48,7 @@ internal sealed interface Look {
         override val cutUp: Takes,
         val type: String,
         val unless: NoOriginal?,
+        val maySayWhereSubtitlesAre: Boolean = false,
     ) : Look
 }
 
@@ -51,6 +58,7 @@ internal class OriginalCasts(
     private val lookMs: Long,
     private val later: (Long, () -> Unit) -> Unit,
     private val now: () -> Long,
+    private val subtitlesFrom: (String, String?) -> UpstreamReply = upstream,
     private val fetched: (mediaId: String, soFar: Fetched) -> Unit,
 ) {
     private val entries = ConcurrentHashMap<String, Entry>()
@@ -85,7 +93,8 @@ internal class OriginalCasts(
                     noneOf(item, unless, kind, cutUp)
                 } else {
                     val type = (taken as? TakesFile.As)?.type ?: kind.type
-                    Look.Whole(item, base, address, file, kind, cutUp, type, unless)
+                    val beside = takes.readsSubtitlesBeside != null
+                    Look.Whole(item, base, address, file, kind, cutUp, type, unless, beside)
                 }
             }
         }
@@ -94,16 +103,20 @@ internal class OriginalCasts(
     fun give(look: Look.Whole, owner: String, token: String): Original.Given {
         val item = look.item
         val kind = look.kind
-        entries[token] = Entry(item, owner, look.file, look.type, kind.picture, meterOf(item, token))
+        val beside = item.subtitlesOn?.takeIf { look.maySayWhereSubtitlesAre && kind.picture }?.let { on ->
+            SubtitlesBeside("${look.base}/c/$token/$SUBTITLES", SubtitleFiles.SUB_RIP, on.language)
+        }
+        entries[token] = Entry(look, owner, meterOf(item, token), beside, subtitlesFrom)
         val url = "${look.base}/c/$token/$NAME${endingOf(kind.type)}"
         Diag.log(
             "cast",
             "dewidebug ${item.mediaId} -> $url: the original, $kind, ${look.file.bytes} bytes, " +
                 "${item.durationMs ?: "unknown"}ms, given to $owner as ${look.type}, " +
                 "from ${if (look.address.startsWith("http")) "the web" else "disk"}" +
-                look.unless?.let { ", although ${it.why}" }.orEmpty(),
+                look.unless?.let { ", although ${it.why}" }.orEmpty() +
+                beside?.let { ", with its ${it.language ?: "und"} subtitles beside it" }.orEmpty(),
         )
-        return Original.Given(url, look.type, FileFacts(kind, look.file.bytes, item.durationMs))
+        return Original.Given(url, look.type, FileFacts(kind, look.file.bytes, item.durationMs), beside)
     }
 
     private fun meterOf(item: CastItem, token: String) = FetchedMeter(later, now) { soFar ->
@@ -147,6 +160,10 @@ internal class OriginalCasts(
         val before = entries.filterValues { it.owner == owner }.keys
         if (before.isNotEmpty()) later(STILL_ASKED_FOR_MS) { before.forEach(entries::remove) }
     }
+
+    /** Whether a change of its subtitles reaches the device only when it is sent again. */
+    fun hasSubtitlesBeside(mediaId: String): Boolean =
+        entries.values.any { it.mediaId == mediaId && it.canHaveSubtitles }
 
     fun askedFor(request: HttpRequest): Entry? = entries[tokenIn(request.path)]
 
@@ -205,13 +222,17 @@ internal class OriginalCasts(
     }
 
     internal class Entry(
-        val item: CastItem,
+        look: Look.Whole,
         val owner: String,
-        private val file: WholeFile,
-        private val type: String,
-        val picture: Boolean,
         val meter: FetchedMeter,
+        private val beside: SubtitlesBeside?,
+        private val subtitlesFrom: (String, String?) -> UpstreamReply,
     ) {
+        val item = look.item
+        val picture = look.kind.picture
+        val canHaveSubtitles = look.maySayWhereSubtitlesAre && picture && item.subtitles.isNotEmpty()
+        private val file = look.file
+        private val type = look.type
         val mediaId: String get() = item.mediaId
         val address: String get() = item.wholeAddress().orEmpty()
 
@@ -220,6 +241,12 @@ internal class OriginalCasts(
         @Volatile
         var broke = false
             private set
+
+        /** Null when it is the film that is asked for. */
+        fun subtitles(request: HttpRequest): HttpReply? {
+            val on = item.subtitlesOn?.takeIf { request.path.substringBefore('?').endsWith("/$SUBTITLES") }
+            return on?.let { SubtitleFiles.subRip(it, mediaId, subtitlesFrom) }
+        }
 
         fun reply(request: HttpRequest): HttpReply {
             val range = request.header("range")
@@ -261,11 +288,13 @@ internal class OriginalCasts(
         private fun whatItSaysToDlna(request: HttpRequest): Map<String, String> = buildMap {
             put("transferMode.dlna.org", request.header("transferMode.dlna.org") ?: "Streaming")
             if (request.header("getcontentFeatures.dlna.org") == "1") put("contentFeatures.dlna.org", DlnaFile.FEATURES)
+            if (beside != null && request.header("getCaptionInfo.sec") == "1") put("CaptionInfo.sec", beside.url)
         }
     }
 
     private companion object {
         const val NAME = "original"
+        const val SUBTITLES = "subtitles.srt"
         const val VIDEO = "video/"
         const val AUDIO = "audio/"
         const val STILL_ASKED_FOR_MS = 30_000L

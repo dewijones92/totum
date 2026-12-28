@@ -8,6 +8,7 @@ import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.Sounds
+import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
@@ -399,5 +400,50 @@ class CastStreamServerOriginalTest {
 
     private class EndsAfter(private var left: Int) : InputStream() {
         override fun read(): Int = if (left-- > 0) 7 else -1
+    }
+
+    private class ReadsBeside(private val reads: Takes) : TakesFiles {
+        override fun takes(file: FileKind) = TakesFile.As(file.type)
+        override val readsSubtitlesBeside get() = reads
+    }
+
+    private fun withSubtitles(on: String?): CastItem {
+        val srt = File(dir, "film.cy.vtt").apply { writeText("WEBVTT\n\n00:01.000 --> 00:02.500\n<v Boat>Helo\n") }
+        return CastItem(
+            "a",
+            resource("avc-bframes-moov-faststart.mp4").path,
+            subtitles = listOf(CastSubtitleSource(srt.path, "cy", "Cymraeg")),
+            defaultSubtitleLanguage = on,
+        )
+    }
+
+    private fun sentTo(reads: Takes, item: CastItem): CastLoad =
+        checkNotNull(server.walk(WantedThere(item, "TV", CastFormat.HLS, ReadsBeside(reads))).load("Film", 0))
+
+    @Test
+    fun `with subtitles on, the original comes with them beside it, as SubRip`() {
+        val load = sentTo(Takes.YES, withSubtitles(on = "cy"))
+
+        val beside = checkNotNull(load.subtitles)
+        assertEquals("1\n00:00:01,000 --> 00:00:02,500\nHelo\n", String(get(beside.url).second))
+        assertEquals(beside.url, asked(load.url, "HEAD", "getCaptionInfo.sec" to "1").getHeaderField("CaptionInfo.sec"))
+        assertNull(asked(load.url, "HEAD").getHeaderField("CaptionInfo.sec"))
+        assertTrue(server.hasSubtitlesBeside("a"))
+    }
+
+    @Test
+    fun `with subtitles off the TV is told of none, and it is known that it can be sent again with them`() {
+        val load = sentTo(Takes.YES, withSubtitles(on = null))
+
+        assertNotNull(load.file)
+        assertNull(load.subtitles)
+        assertTrue(server.hasSubtitlesBeside("a"))
+    }
+
+    @Test
+    fun `a TV that reads no subtitle file gets the film in pieces that have them, but only while they are on`() {
+        assertNull(sentTo(Takes.NO, withSubtitles(on = "cy")).file)
+        assertNotNull(sentTo(Takes.NO, withSubtitles(on = null)).file)
+        assertNotNull(sentTo(Takes.NOT_SAID, withSubtitles(on = "cy")).subtitles)
     }
 }
