@@ -47,7 +47,7 @@ private fun QueueLayout.headingOf(groupId: String): Int? =
  * taken in the same frame that first draws the change.
  */
 @Stable
-internal class QueuePlace(val list: LazyListState) {
+internal class QueuePlace(val list: LazyListState, private val clock: () -> Long = SystemClock::uptimeMillis) {
     private var layout: QueueLayout? = null
     private var waiting: Waiting? = null
 
@@ -60,10 +60,14 @@ internal class QueuePlace(val list: LazyListState) {
         if (isOneOfThem(pinned.group.id)) waitFor(PlaceAfter.Heading(pinned.key, pinned.group.id), now)
     }
 
-    /** The group is moved or removed: what came after it takes its place, if the top of the list is inside it. */
-    fun leaving(groupId: String) {
-        val now = layout ?: return
-        if (now.isInGroup(firstRow, groupId)) waitFor(now.afterTheGroup(groupId, firstRow), now)
+    /**
+     * [change] moves or removes the group: what came after it takes its place, if the top of the list is inside it.
+     * A change that changed nothing (the group is at the top already) leaves no wish for the next one to pick up.
+     */
+    fun leaving(groupId: String, change: () -> Boolean) {
+        val now = layout
+        if (now != null && now.isInGroup(firstRow, groupId)) waitFor(now.afterTheGroup(groupId, firstRow), now)
+        if (!change()) waiting = null
     }
 
     fun drawn(now: QueueLayout) {
@@ -74,7 +78,7 @@ internal class QueuePlace(val list: LazyListState) {
         waiting = null
         val row = now.rowFor(asked.place)
         val moved = asked.firstRow != firstRow
-        val late = SystemClock.uptimeMillis() - asked.at > WAIT_MS
+        val late = clock() - asked.at > WAIT_MS
         Diag.log("queue", "dewidebug the list goes to row $row for ${asked.place} [scrolled since=$moved late=$late]")
         if (row == null || moved || late) return
         val under = if (now.pinnedHeading(row) == null) 0 else coveredAtTheTop(list.spansOnScreen())
@@ -82,7 +86,7 @@ internal class QueuePlace(val list: LazyListState) {
     }
 
     private fun waitFor(place: PlaceAfter, before: QueueLayout) {
-        waiting = Waiting(place, before, firstRow, SystemClock.uptimeMillis())
+        waiting = Waiting(place, before, firstRow, clock())
     }
 
     private class Waiting(val place: PlaceAfter, val before: QueueLayout, val firstRow: Int, val at: Long)

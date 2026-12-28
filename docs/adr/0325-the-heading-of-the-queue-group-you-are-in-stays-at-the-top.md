@@ -34,7 +34,7 @@ went to the top with it. If the group was folded or removed, the list kept only 
   - moved or removed while the top of the list is inside the group: **what came after the group takes its place**, with its heading.
     If nothing came after it, the end of the queue shows. The list never goes to the start of the queue with the group;
   - the same change made while the top of the list is in another group: the list does not move.
-  - The place is forgotten if you scroll first, or if the change takes more than five seconds.
+  - The place is forgotten if the change changed nothing, if you scroll first, or if the change takes more than five seconds.
 - **At most about a quarter of the list.** A taller heading is held in a short form of the same component: its whole name, the fold
   and the menu, without the lines of facts and the shuffle button. The name still wraps and is never cut, so a very long one can
   take more.

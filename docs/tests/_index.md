@@ -2690,5 +2690,5 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | The cap on a copy at home holds only where this device plays it: not on Google Cast, a nearby device, or one with no name | JVM unit | `:app` `WhereThisPhonesQueuePlaysTest` (5) |
 | A row names the nearby device that plays it, playing, starting or played earlier | JVM unit | `:app` `DeviceMarksTest` (3 new) |
 | The nearby device in use has a chip that says whose queue it plays, and the ones to pick from are counted | instrumented | `TargetChipsTest` (2 new) |
-| Which queue heading is held at the top, what is shown when a group goes, and which overlaps are a fault | JVM unit | `:app` `PinnedHeadingTest` (7) |
+| Which queue heading is held at the top, what is shown when a group goes, and which overlaps are a fault | JVM unit | `:app` `PinnedHeadingTest` (9) |
 | Deep in a group of 300 the heading stays, is pushed away by the next, and folds, moves and removes the group without losing the place; a row's menu opens the same menu; a row under it still drags; the jump ends below it; no tap goes through it; the largest letters; a device's queue (pictures) | instrumented | `QueueHeadingStaysTest` (10) |

@@ -74,7 +74,6 @@ private fun QueueAndItsHeader(container: AppContainer, surface: QueueSurface) {
     val shuffles = QueueShuffles(container, surface, changes, ask)
     val session = rememberQueueDragSession(changes)
     val actions = rememberQueueActions(container, surface, changes, session, groups, shuffles, selection, picks)
-        .keepingThePlace(place)
 
     Column(modifier = Modifier.fillMaxSize()) {
         QueueHeader(container, actions, shuffles, jump, listFilter, filters)

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.queue
 
+import androidx.compose.foundation.lazy.LazyListState
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -99,6 +100,32 @@ class PinnedHeadingTest {
         assertEquals(first, folded.keyAt(folded.rowFor(PlaceAfter.Heading(first, "B"))))
         assertEquals(first, folded.keyAt(folded.rowFor(PlaceAfter.Heading("group-5-B", "B"))))
         assertEquals("a hidden item is shown by its heading", first, folded.keyAt(folded.rowFor(PlaceAfter.Item("b4"))))
+    }
+
+    private fun placeInB() =
+        QueuePlace(LazyListState(firstVisibleItemIndex = ROWS_ABOVE_THE_QUEUE + 4), clock = { 0L }).also {
+            it.drawn(layout(queue))
+        }
+
+    @Test
+    fun `the list goes to what came after a group that left`() {
+        val place = placeInB()
+
+        place.leaving("B") { true }
+        place.drawn(layout(without("B")))
+
+        assertEquals("c", layout(without("B")).keyAt(place.firstRow))
+    }
+
+    @Test
+    fun `a move that changed nothing leaves the next change alone`() {
+        val place = placeInB()
+        val before = place.firstRow
+
+        place.leaving("B") { false }
+        place.drawn(layout(queue + entry("d3", "D")))
+
+        assertEquals(before, place.firstRow)
     }
 
     @Test

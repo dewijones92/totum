@@ -53,6 +53,9 @@ internal class GroupCollapse(private val folded: MutableState<Set<String>>, priv
         folded.value = if (collapsing) collapsedIds + id else collapsedIds - id
     }
 
+    /** [change] moves or removes the group, and says whether it changed anything. */
+    fun leaving(id: String, change: () -> Boolean) = place.leaving(id, change)
+
     fun toggleAll(ids: Set<String>) {
         place.folding { it in ids }
         folded.value = collapseAllLogged(ids, collapsedIds)
@@ -126,8 +129,8 @@ internal fun rememberQueueActions(
         forGroup = { id ->
             GroupHeaderActions(
                 onToggle = { groups.toggle(id) },
-                onRemove = { changes.make(QueueEdit.RemoveGroup(id)) },
-                onMove = { changes.make(QueueEdit.MoveGroupTo(id, it)) },
+                onRemove = { groups.leaving(id) { changes.make(QueueEdit.RemoveGroup(id))?.changed == true } },
+                onMove = { to -> groups.leaving(id) { changes.make(QueueEdit.MoveGroupTo(id, to))?.changed == true } },
                 onShuffle = shuffles.inside(id),
                 onShuffleAndPlay = shuffles.andPlay(id),
                 onSetDownload = phone?.takeIf { surface.snapshot.hasAudioOnlyFetchIn(id) }
@@ -149,23 +152,6 @@ internal fun rememberQueueActions(
         },
     )
 }
-
-/** The same actions, which leave the list where a person expects when the group they are in the middle of goes. */
-internal fun QueueActions.keepingThePlace(place: QueuePlace): QueueActions = copy(
-    forGroup = { id ->
-        val group = forGroup(id)
-        group.copy(
-            onRemove = {
-                place.leaving(id)
-                group.onRemove()
-            },
-            onMove = { to ->
-                place.leaving(id)
-                group.onMove(to)
-            },
-        )
-    },
-)
 
 private fun QueueSnapshot.hasAudioOnlyFetchIn(groupId: String) =
     entries.any { it.group?.id == groupId && it.item.hasAudioOnlyFetch }
