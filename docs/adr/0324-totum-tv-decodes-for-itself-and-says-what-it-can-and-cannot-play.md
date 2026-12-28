@@ -81,8 +81,8 @@ the app starts again, for a picture until the next film. A sound decoder that fa
 a damaged film, and without hardware every film after it would stutter. When none is left, that part has `stopped`.
 
 **A picture that never appears** counts as a decoder that gave up: not one frame after eight seconds, although there is a screen, it is
-meant to play, and there is something to show (`NeverAppears`). Cheap TV boxes are known for it. Nothing is said to be wrong then, and
-the player only waits.
+meant to play, and there is something to show (`NeverAppears`). Cheap TV boxes are known for it. The decoder
+itself reports nothing then, and the player would wait for ever.
 
 **When only one half plays:** a phone that did not say `anyway` is refused, with what is missing, so that it can convert that half. For
 other apps nobody converts, so what they send always counts as `anyway`: the half that plays is played, and the TV shows
@@ -129,8 +129,8 @@ VP9, AV1, MPEG-2 and Xvid, with twelve kinds of sound, in seven containers. On a
 heard at the right pitch, or the TV names exactly what is missing. That Android has no AV1, which is how the missing half is tried.
 
 **Only a real TV can show:** passing on to a soundbar, a smooth 1080p and 4K, HDR, the speed of our decoder on 32-bit ARM, and TVs that
-list a decoder they do not have. Nothing makes a decoder give up halfway, or never
-show a frame, in a test on the emulator; only the rules for that are tested.
+list a decoder they do not have. No test on the emulator makes a decoder give
+up halfway or never show a frame; only the rules for that are tested.
 
 **Left out by Media3 without a word:** DTS in a transport stream of the Blu-ray kind (stream type 0x82), on the phone as on the TV. American
 recordings use the same number for subtitles. A flag of Media3's reads both as DTS. What tells them apart is the name "HDMV" in the
