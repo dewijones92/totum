@@ -62,6 +62,7 @@ import com.dewijones92.totum.data.targets.markLabel
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbyDropdownItems
+import com.dewijones92.totum.ui.cast.rememberVpnSearchGuard
 
 internal fun Long.asColour(): Color = Color(toInt())
 
@@ -172,24 +173,34 @@ private fun MoreDevices(
     val nearbyDevices = nearby?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
     val nearbyConnected = nearby?.connectedDeviceName?.collectAsStateWithLifecycle()?.value
     val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
+    val vpnActive = nearby?.vpnActive?.collectAsStateWithLifecycle()?.value == true
     var picking by remember { mutableStateOf(false) }
+    val searchGuard = rememberVpnSearchGuard("target-chips-more", vpnActive) { picking = true }
     TargetChip(
         label = stringResource(R.string.target_chip_more),
         colour = Color.Gray,
         selected = false,
         role = Role.DropdownList,
-        onClick = { picking = true },
+        onClick = { searchGuard.requestOpen() },
         modifier = Modifier.heightIn(min = CHIP_ROW_HEIGHT),
     )
-    DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+    DropdownMenu(
+        expanded = picking,
+        onDismissRequest = {
+            picking = false
+            searchGuard.onClosed()
+        },
+    ) {
         val idleIds = idle.map { it.id }.toSet()
         PlayOnMenuItems(offered.filter { it.id in idleIds }, colours, selected, doing) {
             picking = false
+            searchGuard.onClosed()
             targets.choose(it)
         }
         address?.let {
             AddBrowserEntry({
                 picking = false
+                searchGuard.onClosed()
                 onAddBrowser()
             })
         }
@@ -201,6 +212,7 @@ private fun MoreDevices(
             vpnBlocking = vpnBlocking,
         ) { device ->
             picking = false
+            searchGuard.onClosed()
             nearby?.connect(device)
         }
     }
