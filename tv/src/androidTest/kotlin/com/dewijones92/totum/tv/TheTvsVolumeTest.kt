@@ -71,6 +71,21 @@ class TheTvsVolumeTest {
         eventually("the player is heard again") { heard(players[0]) == most.toFloat() }
     }
 
+    @Test
+    fun volumeUpEndsTheSilenceAlsoOnATvThatWasAtItsLoudest() {
+        turnAtTheTv(most)
+        onMain {
+            volume.applyTo(players[0])
+            volume.set(0)
+        }
+        assertEquals(0f, heard(players[0]), 0f)
+        assertEquals(0, volume.percent())
+
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+
+        eventually("the player is heard again") { heard(players[0]) > 0f }
+    }
+
     private companion object {
         const val WHOLE = 100
     }
