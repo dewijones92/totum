@@ -26,6 +26,20 @@ public enum class Act(public val movement: Movement) {
     COLOURS(Movement.DRAG),
     WASH(Movement.WIPE),
     STACK(Movement.DRAG),
+    PLAY(Movement.TOUCH),
+    STRUM(Movement.WIPE),
+    ECHO(Movement.LISTEN),
+    ALIKE(Movement.LISTEN),
+    FISH(Movement.DRAG),
+    TRACE(Movement.DRAW),
+    STEER(Movement.DRAG),
+    CONNECT(Movement.TOUCH),
+    SERVE(Movement.DRAG),
+    PATTERN(Movement.DRAG),
+    MIX(Movement.DRAG),
+    COMFORT(Movement.DRAG),
+    CLIMB(Movement.DRAG),
+    LIGHT(Movement.TOUCH),
 }
 
 public enum class Cue { NONE, GLOW, HAND }

@@ -9,6 +9,10 @@ public enum class Chapter {
     BIRTHDAY,
     VALLEY,
     HARBOUR,
+    MEADOW,
+    SEA,
+    MARKET,
+    FESTIVAL,
     ;
 
     public val stops: List<Stop> get() = Stop.entries.filter { it.chapter == this }
@@ -27,6 +31,20 @@ public enum class Stop(public val chapter: Chapter) {
     BOATS(Chapter.HARBOUR),
     WASH(Chapter.HARBOUR),
     TOWER(Chapter.HARBOUR),
+    PIANO(Chapter.MEADOW),
+    GUITAR(Chapter.MEADOW),
+    ECHO(Chapter.MEADOW),
+    SOUNDS(Chapter.MEADOW),
+    WHALES(Chapter.SEA),
+    TRACE(Chapter.SEA),
+    RINGS(Chapter.SEA),
+    STARS(Chapter.SEA),
+    STALL(Chapter.MARKET),
+    LANTERNS(Chapter.MARKET),
+    PAINTS(Chapter.MARKET),
+    FEELINGS(Chapter.MARKET),
+    RAINBOW(Chapter.FESTIVAL),
+    FIREWORKS(Chapter.FESTIVAL),
     ;
 
     public val next: Stop? get() = entries.getOrNull(ordinal + 1)
@@ -61,12 +79,19 @@ public data class Voyage(
     val told: Set<Chapter> = emptySet(),
     val patches: Int? = null,
     val placed: Boolean = false,
+    val melody: List<Int> = emptyList(),
 ) {
     public val patchesPlayed: Int
         get() = patches ?: if (train > Stop.PATCH && Stop.PATCH in stickers) ride + 1 else ride
 
     public val rainbow: List<Float>
         get() = List(COLOURS) { nth -> Chapter.entries.getOrNull(nth)?.let(::coloured) ?: 0f }
+
+    public val starred: List<Float>
+        get() = Chapter.entries.take(COLOURS).map { chapter ->
+            val stops = chapter.stops
+            if (ride == 0) 0f else stops.count { it < train } / stops.size.toFloat()
+        }
 
     public fun coloured(chapter: Chapter): Float {
         val made = chapter.stops.let { stops -> stops.count { it in stickers } / stops.size.toFloat() }

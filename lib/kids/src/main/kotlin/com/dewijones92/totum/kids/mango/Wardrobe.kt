@@ -13,7 +13,7 @@ public enum class Treasure(public val wears: Wears, public val from: Stop) {
     STRAW_HAT(Wears.ON_THE_HEAD, Stop.DIG),
     WOODEN_SPOON(Wears.IN_THE_HAND, Stop.FEED),
     SUNGLASSES(Wears.OVER_THE_EYES, Stop.BOATS),
-    TINY_GUITAR(Wears.IN_THE_HAND, Stop.TOWER),
+    TINY_GUITAR(Wears.IN_THE_HAND, Stop.GUITAR),
 }
 
 @Serializable
