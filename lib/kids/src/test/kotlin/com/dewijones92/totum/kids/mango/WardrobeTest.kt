@@ -1,5 +1,6 @@
 package com.dewijones92.totum.kids.mango
 
+import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Voyage
