@@ -46,7 +46,7 @@ screen. `tools/ci/real-apps/driver.py` plays these journeys, in the order a pers
   sound runs when none does, and a silent song would pass (`audiooutput.streamsilence`, seen on 28 December 2026).
 - **CastBay on pull requests, Kodi at night.** One round to CastBay runs on every pull request that changes what ships. Kodi takes much longer to start, so it
   plays every night, and a red night opens one issue. It is **not a required check** yet; that is Dewi's to switch. A change in the kids' games or the alarms
-  alone does not start it: neither can reach a cast. The nightly run plays them all the same.
+  alone does not start it: neither can reach a cast. A new version of a library does. The nightly run plays them all the same.
 - **A journey that is red without a cause of ours twice in 20 runs is repaired or taken out.**
 
 ## Consequences
