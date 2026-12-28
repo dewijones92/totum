@@ -2,7 +2,7 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.Rung
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -80,10 +80,10 @@ class SendingMemoryTest {
 
     @Test
     fun `the choice for the sound stays, and starts afresh with that device`() {
-        refusedAndThenPlayed().choose(TV, SoundChoice.ORIGINAL)
+        refusedAndThenPlayed().choose(TV, SoundSent.ORIGINAL)
         clock += 10 * SendingMemory.FORGOTTEN_AFTER_MS
 
-        assertEquals(SoundChoice.ORIGINAL, memory().choiceFor(TV))
+        assertEquals(SoundSent.ORIGINAL, memory().choiceFor(TV))
         assertNull(memory().choiceFor("Another TV"))
         assertEquals(emptySet<Rung>(), memory().refusedBy(TV, "its list", hevc))
     }

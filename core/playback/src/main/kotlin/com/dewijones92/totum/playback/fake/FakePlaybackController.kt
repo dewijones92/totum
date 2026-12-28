@@ -28,7 +28,7 @@ import com.dewijones92.totum.playback.StreamFailure
 import com.dewijones92.totum.playback.VideoRung
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -139,7 +139,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     public var nearbyDisconnects: Int = 0
     public val nearbyAbandons: MutableList<String> = CopyOnWriteArrayList()
     public val nearbyVolumes: MutableList<Int> = CopyOnWriteArrayList()
-    public val nearbySounds: MutableList<SoundChoice> = CopyOnWriteArrayList()
+    public val nearbySounds: MutableList<SoundSent> = CopyOnWriteArrayList()
 
     override fun connectNearby(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean) {
         nearbyConnects += Triple(device, credentials, requestItemIfIdle)
@@ -163,7 +163,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         nearbyVolumes += percent
     }
 
-    override fun chooseNearbySound(choice: SoundChoice) {
+    override fun chooseNearbySound(choice: SoundSent) {
         nearbySounds += choice
     }
 

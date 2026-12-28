@@ -44,7 +44,7 @@ import com.dewijones92.totum.domain.sending.Tried
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.WholeDrawing
@@ -272,13 +272,13 @@ class SendingCardTest {
 
         compose.onNodeWithText("The surround sound is lost.", substring = true).assertExists()
         compose.onNodeWithTag(SENDING_SOUND_TAG).performClick()
-        assertEquals(listOf(SoundChoice.ORIGINAL), control.nearbySounds)
+        assertEquals(listOf(SoundSent.ORIGINAL), control.nearbySounds)
         drawing.keep("the-card-converted-surround")
 
         sending = converted(SoundOffer.CONVERT_IT)
         compose.waitForIdle()
         compose.onNodeWithTag(SENDING_SOUND_TAG).performClick()
-        assertEquals(listOf(SoundChoice.ORIGINAL, SoundChoice.CONVERTED), control.nearbySounds)
+        assertEquals(listOf(SoundSent.ORIGINAL, SoundSent.CONVERTED), control.nearbySounds)
     }
 
     @Test

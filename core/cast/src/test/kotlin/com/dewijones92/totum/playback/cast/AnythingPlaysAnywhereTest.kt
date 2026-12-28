@@ -5,7 +5,7 @@ import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.Rung
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.Sounds
 import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
@@ -70,12 +70,12 @@ class AnythingPlaysAnywhereTest {
         val memory = SendingMemory()
         assertEquals(film.kind, sendTo(tv, film, memory).plays?.file)
 
-        memory.choose(tv.name, SoundChoice.CONVERTED)
+        memory.choose(tv.name, SoundSent.CONVERTED)
         val converted = sendTo(tv, film, memory)
         assertEquals(Sent(null, VideoCodecFamily.AVC), converted.plays)
         assertEquals(Reason.CHOSEN_BY_YOU, converted.ways.whyConverted)
 
-        memory.choose(tv.name, SoundChoice.ORIGINAL)
+        memory.choose(tv.name, SoundSent.ORIGINAL)
         val again = sendTo(tv, film, memory)
         assertEquals(film.kind, again.plays?.file)
         assertEquals(listOf(SoundOffer.CONVERT_IT), again.ways.offers)
@@ -88,7 +88,7 @@ class AnythingPlaysAnywhereTest {
         val memory = SendingMemory()
 
         assertEquals(film.kind, sendTo(tv, film, memory).plays?.file)
-        memory.choose(tv.name, SoundChoice.CONVERTED)
+        memory.choose(tv.name, SoundSent.CONVERTED)
 
         assertNull(sendTo(tv, film, memory).plays?.file)
     }
@@ -191,7 +191,7 @@ class AnythingPlaysAnywhereTest {
     }
 
     private fun memoryOf(dice: Random, there: There) = SendingMemory().apply {
-        SoundChoice.entries.randomOrNull(dice)?.takeIf { dice.nextBoolean() }?.let { choose(there.name, it) }
+        SoundSent.entries.randomOrNull(dice)?.takeIf { dice.nextBoolean() }?.let { choose(there.name, it) }
     }
 
     private companion object {

@@ -3,7 +3,7 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.Rung
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -30,7 +30,7 @@ public class SendingMemory(
     @Serializable
     private data class Kept(
         val refusals: List<Refusal> = emptyList(),
-        val choices: Map<String, SoundChoice> = emptyMap(),
+        val choices: Map<String, SoundSent> = emptyMap(),
     )
 
     private var kept = read()
@@ -72,10 +72,10 @@ public class SendingMemory(
     }
 
     @Synchronized
-    public fun choiceFor(receiver: String): SoundChoice? = kept.choices[receiver]
+    public fun choiceFor(receiver: String): SoundSent? = kept.choices[receiver]
 
     @Synchronized
-    public fun choose(receiver: String, choice: SoundChoice) {
+    public fun choose(receiver: String, choice: SoundSent) {
         Diag.log("cast", "dewidebug $receiver: the sound of a film goes as $choice from now on, as chosen")
         keep(
             Kept(

@@ -6,13 +6,13 @@ public enum class Rung { ORIGINAL, PIECES, OTHER_VERSION, SOUND_FILE, SOUND_ONLY
 
 public enum class Takes { YES, NO, NOT_SAID }
 
-public enum class SoundChoice { ORIGINAL, CONVERTED }
+public enum class SoundSent { ORIGINAL, CONVERTED }
 
 public data class SendingCase(
     public val noOriginal: NoOriginal? = null,
     public val sound: String? = null,
     public val hears: Takes = Takes.NOT_SAID,
-    public val choice: SoundChoice? = null,
+    public val choice: SoundSent? = null,
     public val pictureWanted: Boolean = true,
     public val picturePieces: Takes = Takes.NOT_SAID,
     public val hasOtherVersions: Boolean = false,
@@ -60,9 +60,9 @@ public object SendingLadder {
 
     public fun movesARung(reason: Reason?): Boolean = reason !in NO_REFUSAL
 
-    public fun isHeard(sound: String?, hears: Takes, choice: SoundChoice?): Boolean = when {
+    public fun isHeard(sound: String?, hears: Takes, choice: SoundSent?): Boolean = when {
         sound !in SURROUND -> hears != Takes.NO
-        choice != null -> choice == SoundChoice.ORIGINAL
+        choice != null -> choice == SoundSent.ORIGINAL
         hears != Takes.NOT_SAID -> hears == Takes.YES
         else -> sound !in OFTEN_SILENT
     }

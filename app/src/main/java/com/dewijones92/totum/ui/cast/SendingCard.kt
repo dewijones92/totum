@@ -36,7 +36,7 @@ import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.needsALook
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.ui.common.rememberCopier
 import kotlinx.coroutines.delay
 
@@ -71,7 +71,7 @@ internal fun SendingDetails(
     words: SendingWords,
     paused: Boolean,
     modifier: Modifier = Modifier,
-    onSound: ((SoundChoice) -> Unit)? = null,
+    onSound: ((SoundSent) -> Unit)? = null,
 ) {
     val parts = remember(sending, words) { words.parts(sending) }
     val copy = rememberCopier()
@@ -100,17 +100,17 @@ internal fun SendingDetails(
 
 /** The one choice about the sound of a film. It is remembered for the device. */
 @Composable
-private fun TheOtherSound(offer: SoundOffer, onSound: (SoundChoice) -> Unit) {
+private fun TheOtherSound(offer: SoundOffer, onSound: (SoundSent) -> Unit) {
     val (label, what, choice) = when (offer) {
         SoundOffer.SEND_THE_ORIGINAL -> Triple(
             R.string.sending_sound_send_original,
             R.string.sending_sound_send_original_what,
-            SoundChoice.ORIGINAL,
+            SoundSent.ORIGINAL,
         )
         SoundOffer.CONVERT_IT -> Triple(
             R.string.sending_sound_convert,
             R.string.sending_sound_convert_what,
-            SoundChoice.CONVERTED,
+            SoundSent.CONVERTED,
         )
     }
     Column {

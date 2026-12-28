@@ -22,7 +22,7 @@ import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
@@ -160,7 +160,7 @@ internal class CastStreams(
         }
     }
 
-    fun chooseSound(receiver: String, choice: SoundChoice) = server.chooseSound(receiver, choice)
+    fun chooseSound(receiver: String, choice: SoundSent) = server.chooseSound(receiver, choice)
 
     fun refusedThere(mediaId: String): String? = server.refusedThere(mediaId)
 

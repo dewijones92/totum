@@ -14,7 +14,7 @@ import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.dewijones92.totum.playback.cast.control.JdkUpnpHttp
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.UpnpHttp
 import com.dewijones92.totum.playback.cast.control.startedFromTheBeginning
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
@@ -181,7 +181,7 @@ internal class NearbyCastSession(
 
     private fun chooseSound(name: String?) {
         val device = activeDevice
-        val choice = SoundChoice.entries.firstOrNull { it.name == name }
+        val choice = SoundSent.entries.firstOrNull { it.name == name }
         if (device == null || choice == null) {
             Diag.warn(TAG, "dewidebug nearby sound choice $name ignored: ${device?.name ?: "no device"}")
             return

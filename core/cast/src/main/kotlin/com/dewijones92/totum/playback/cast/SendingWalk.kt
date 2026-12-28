@@ -13,7 +13,7 @@ import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.Rung
 import com.dewijones92.totum.playback.cast.control.SendingCase
 import com.dewijones92.totum.playback.cast.control.SendingLadder
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
@@ -153,7 +153,7 @@ public class SendingWalk internal constructor(
         val isCut = rung == Rung.PIECES || rung == Rung.OTHER_VERSION
         if (!isCut || opened.picture) return false
         val filmIsLeft = kind?.picture == true && Rung.ORIGINAL in left && Rung.ORIGINAL !in refusedBefore &&
-            choice != SoundChoice.CONVERTED
+            choice != SoundSent.CONVERTED
         if (filmIsLeft) {
             Diag.log("cast", "dewidebug ${item.mediaId}: in pieces it has no picture, so the original goes first")
         }
@@ -191,7 +191,7 @@ public class SendingWalk internal constructor(
 
     private fun whyConverted(): Reason? = when {
         !SendingLadder.canBeChosen(kind?.sound) -> null
-        choice == SoundChoice.CONVERTED -> Reason.CHOSEN_BY_YOU
+        choice == SoundSent.CONVERTED -> Reason.CHOSEN_BY_YOU
         !isHeard -> Reason.OFTEN_STAYS_SILENT
         else -> null
     }

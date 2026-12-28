@@ -769,6 +769,8 @@ internal class CastControlPlayer(
 
     fun fileGone(mediaId: String) = bridge.fileGone(mediaId)
 
+    fun sendAgain() = bridge.sendAgain()
+
     fun shutdown() = bridge.shutdown()
 
     override fun getState(): State {

@@ -3,11 +3,15 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastHttpServer
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.HttpRequest
+import com.dewijones92.totum.playback.cast.WantedThere
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
@@ -221,7 +225,9 @@ class StreamRelayTest {
         val upstream = youtube().replace("video%2Fmp4", "audio%2Fmp4")
         val tv = PiCastTv("LG TV") { null }
 
-        val manifest = s.urlFor(tv, CastItem("a", upstream, listening = true, durationMs = 5_000), SoundSettings())!!
+        val item = CastItem("a", upstream, listening = true, durationMs = 5_000)
+        val wanted = WantedThere(item, "LG TV", CastFormat.DASH, TakesFiles { TakesFile.As(it.type) })
+        val manifest = s.walk(tv, wanted, SoundSettings()).url!!
         fetch(manifest.replace("manifest.mpd", "audio/0.m4s"))
 
         val calls = log.readLines().map { it.split(' ') }

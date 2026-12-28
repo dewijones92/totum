@@ -14,7 +14,7 @@ import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.CastProblem
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import com.dewijones92.totum.playback.isExpiredStatus
@@ -328,7 +328,7 @@ public class CastStreamServer(
 
     public fun walk(wanted: WantedThere): SendingWalk = SendingWalk(wanted, ways, memory)
 
-    public fun chooseSound(receiver: String, choice: SoundChoice): Unit = memory.choose(receiver, choice)
+    public fun chooseSound(receiver: String, choice: SoundSent): Unit = memory.choose(receiver, choice)
 
     private val ways: Ways = object : Ways {
         override fun look(wanted: WantedThere, item: CastItem, anyway: Boolean): Look =

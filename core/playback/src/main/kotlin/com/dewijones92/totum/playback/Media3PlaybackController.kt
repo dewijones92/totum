@@ -55,7 +55,7 @@ import com.dewijones92.totum.playback.cast.NearbyCommandWire
 import com.dewijones92.totum.playback.cast.RisingCount
 import com.dewijones92.totum.playback.cast.SendingsHeard
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
-import com.dewijones92.totum.playback.cast.control.SoundChoice
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.nearbyConnection
 import com.dewijones92.totum.playback.cast.nearbyMiss
@@ -201,7 +201,7 @@ public class Media3PlaybackController(
     }
 
     @OptIn(markerClass = [UnstableApi::class])
-    override fun chooseNearbySound(choice: SoundChoice) {
+    override fun chooseNearbySound(choice: SoundSent) {
         Diag.log("nearby-cast", "dewidebug the sound goes as $choice, chosen on the card")
         withController {
             it.sendCustomCommand(
