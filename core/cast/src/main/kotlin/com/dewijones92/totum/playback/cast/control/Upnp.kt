@@ -22,6 +22,7 @@ public class JdkUpnpHttp(
     private val timeoutMs: Int = TIMEOUT_MS,
     private val connectMs: Int = timeoutMs,
     private val followsRedirects: Boolean = true,
+    private val openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) : UpnpHttp {
 
     override fun get(url: String): UpnpAnswer = exchange(url, "GET", emptyMap(), null)
@@ -30,7 +31,7 @@ public class JdkUpnpHttp(
         exchange(url, "POST", headers, body)
 
     private fun exchange(url: String, method: String, headers: Map<String, String>, body: String?): UpnpAnswer {
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val connection = openConnection(URL(url))
         try {
             connection.requestMethod = method
             connection.connectTimeout = connectMs

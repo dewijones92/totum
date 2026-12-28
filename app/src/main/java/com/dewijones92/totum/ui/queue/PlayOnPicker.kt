@@ -49,6 +49,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbyDropdownItems
+import com.dewijones92.totum.ui.cast.rememberVpnSearchGuard
 
 private data class PlayOnRowState(
     val targets: TargetsRepository,
@@ -150,17 +151,25 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
     val doing = doingLines(state.listed)
     val chipStates = stateLines(state.listed)
     var open by remember { mutableStateOf(false) }
+    val vpnActive = state.nearby?.vpnActive?.collectAsStateWithLifecycle()?.value == true
+    val searchGuard = rememberVpnSearchGuard("play-on-row", vpnActive) { open = true }
     Box {
         TargetChip(
             label = stringResource(R.string.play_on_current, chipLabel),
             colour = TargetColours.of(state.colours, current.id).asColour(),
             selected = true,
             role = Role.DropdownList,
-            onClick = { open = true },
+            onClick = { searchGuard.requestOpen() },
             connection = state.listed.firstOrNull { it.target.id == current.id }?.connection,
             doing = chipStates[current.id],
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = {
+                open = false
+                searchGuard.onClosed()
+            },
+        ) {
             PlayOnMenuItems(
                 options = state.options,
                 colours = state.colours,
@@ -168,12 +177,14 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
                 doing = doing,
             ) { option ->
                 open = false
+                searchGuard.onClosed()
                 if (option.isPhone && state.nearbyConnected != null) state.nearby?.disconnect()
                 state.targets.choose(option)
             }
             state.address?.let {
                 AddBrowserEntry({
                     open = false
+                    searchGuard.onClosed()
                     onAddBrowser()
                 })
             }
@@ -186,6 +197,7 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
                 vpnBlocking = vpnBlocking,
             ) { device ->
                 open = false
+                searchGuard.onClosed()
                 state.nearby?.connect(device)
             }
         }

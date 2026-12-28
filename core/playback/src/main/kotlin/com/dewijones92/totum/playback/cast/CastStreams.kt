@@ -128,9 +128,10 @@ internal class CastStreams(
         format: CastFormat,
         takes: TakesFiles = TakesFiles { TakesFile.As(it.type) },
         onlyFromThePhone: Boolean = false,
+        subtitleLanguage: String? = null,
     ): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
-        val castItem = item.toCastItem(uri)
+        val castItem = item.toCastItem(uri, subtitleLanguage)
         var given: Original.Given? = null
         val routed = publicRoute.takeUnless { onlyFromThePhone }.routedStream(
             item = castItem,
@@ -190,7 +191,7 @@ internal class CastStreams(
     }
 }
 
-private fun MediaItem.toCastItem(uri: String): CastItem {
+private fun MediaItem.toCastItem(uri: String, subtitleLanguage: String? = null): CastItem {
     val extras = requestMetadata.extras
     val listening = extras?.getBoolean(EXTRA_AUDIO_ONLY) == true
     return CastItem(
@@ -204,6 +205,7 @@ private fun MediaItem.toCastItem(uri: String): CastItem {
         subtitles = localConfiguration?.subtitleConfigurations.orEmpty()
             .filter { TvSubtitles.carries(it.mimeType) }
             .map { CastSubtitleSource(it.uri.toString(), it.language, it.label?.toString()) },
+        defaultSubtitleLanguage = subtitleLanguage,
     )
 }
 
