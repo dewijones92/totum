@@ -79,8 +79,10 @@ internal class SentOriginals(
             failures.failed(asked.mediaId, "the original", SourceGone.orSame(asked.address, e))
             throw e
         }
+        // A HEAD reads nothing from the file, so its answer does not say that the file is there.
+        if (request.method == "HEAD") return reply
         failures.worked(asked.mediaId)
-        if (request.method == "HEAD" || replyStatus(reply) >= Http.CLIENT_ERROR) return reply
+        if (replyStatus(reply) >= Http.CLIENT_ERROR) return reply
         tvs.sendings(asked.mediaId)?.fetches(asked)
         return asked.meter.counting(reply, request)
     }

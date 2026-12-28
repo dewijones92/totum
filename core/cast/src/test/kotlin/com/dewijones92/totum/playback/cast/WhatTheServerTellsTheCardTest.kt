@@ -71,7 +71,8 @@ class WhatTheServerTellsTheCardTest {
 
     private val song = CastItem("song", "https://example.com/talk.mp3", listening = true)
 
-    private fun get(url: String) = fetchFrom(url.replace("http://pi:$port", "http://127.0.0.1:$port"))
+    private fun get(url: String, method: String = "GET") =
+        fetchFrom(url.replace("http://pi:$port", "http://127.0.0.1:$port"), method = method)
 
     private fun startedOf(item: CastItem): String = server.urlFor(item)!!.also { get(it) }.substringBeforeLast('/')
 
@@ -160,6 +161,7 @@ class WhatTheServerTellsTheCardTest {
         assertTrue(File(item.uri).delete())
 
         assertEquals(502, get(given.url).first)
+        assertEquals("a question about it reads nothing", 200, get(given.url, "HEAD").first)
 
         assertEquals(Why(Reason.FILE_IS_GONE), (state(StepKind.FETCHES_SOUND) as StepState.Failed).why)
         assertNull("no other way brings it back", checkNotNull(load.ifRefused).invoke(0))
