@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
@@ -26,13 +28,20 @@ import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
+import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.targets.InMemoryTargetColours
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.cast.LocalNearbyDevices
+import com.dewijones92.totum.ui.common.LocalExpandPlayer
 import com.dewijones92.totum.ui.queue.ADD_BROWSER_HOW_TAG
 import com.dewijones92.totum.ui.queue.ADD_BROWSER_TAG
 import com.dewijones92.totum.ui.queue.CHIPS_MORE_TAG
 import com.dewijones92.totum.ui.queue.CHIP_DOT_TAG
+import com.dewijones92.totum.ui.queue.NEARBY_CHIP_TAG
 import com.dewijones92.totum.ui.queue.PLAY_ON_OPTION_PREFIX
 import com.dewijones92.totum.ui.queue.SWATCH_TAG_PREFIX
 import com.dewijones92.totum.ui.queue.TargetChips
@@ -226,6 +235,61 @@ class TargetChipsTest {
         Thread.sleep(SETTLE_MS)
 
         assertEquals(0, compose.onAllNodesWithText(text(R.string.target_chip_phone)).fetchSemanticsNodes().size)
+    }
+
+    private fun showWithNearby(repo: TargetsRepository, container: FakeAppContainer, openPlayer: () -> Unit = {}) {
+        compose.setContent {
+            TotumTheme {
+                CompositionLocalProvider(
+                    LocalNearbyDevices provides container.nearbyDevices,
+                    LocalExpandPlayer provides openPlayer,
+                ) { TargetChips(repo) }
+            }
+        }
+        compose.waitUntil(WAIT_MS) { repo.options.value.size > 1 }
+        compose.waitForIdle()
+    }
+
+    private fun nearby(name: String) = DiscoveredDevice(name, name, "tv.example", 1, DiscoveredProtocol.DLNA)
+
+    @Test
+    fun theNearbyDeviceInUseHasItsOwnChipThatSaysWhoseQueueItPlays() {
+        val container = FakeAppContainer()
+        val control = container.playbackController as FakePlaybackController
+        val repo = repository(tv, soundbar)
+        var opened = 0
+        showWithNearby(repo, container) { opened++ }
+        compose.onNodeWithTag(NEARBY_CHIP_TAG).assertDoesNotExist()
+
+        compose.runOnIdle { control.nearbyAnswers(nearby("A test TV")) }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("📺 A test TV").assertIsDisplayed()
+        compose.onNodeWithText("▶️ Plays ${DeviceWord.thisDevice}'s queue", substring = true).assertIsDisplayed()
+        TestShots.take("target-chips-nearby-in-use")
+        compose.onNodeWithTag(NEARBY_CHIP_TAG).performClick()
+        assertEquals("this phone's queue is shown, so the tap opens the player", 1, opened)
+
+        compose.onNodeWithText("📺 LG TV").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(NEARBY_CHIP_TAG).performClick()
+        compose.waitForIdle()
+        assertNull("from another device's queue it goes back to this one's", repo.selected.value)
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun nearbyDevicesAreCountedOnTheChipThatOffersThem() {
+        val container = FakeAppContainer()
+        showWithNearby(repository(tv, soundbar), container)
+        compose.onNodeWithText(text(R.string.target_chip_more)).assertIsDisplayed()
+
+        compose.runOnIdle { container.nearbyScanner.mutableDevices.value = listOf(nearby("One"), nearby("Two")) }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("➕ Play on… · 📡 2 nearby").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Two", substring = true).assertExists()
     }
 
     private companion object {

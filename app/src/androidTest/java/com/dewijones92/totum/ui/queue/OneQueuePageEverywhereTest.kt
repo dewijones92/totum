@@ -12,7 +12,6 @@ import androidx.compose.ui.test.moveBy
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,6 +42,8 @@ import com.dewijones92.totum.ui.common.HOLD_TO_CONFIRM_TAG
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RANDOM_STARTS_TAG
 import com.dewijones92.totum.ui.common.SHUFFLE_ASK_GO_TAG
+import com.dewijones92.totum.ui.common.SORT_AND_FILTER_TAG
+import com.dewijones92.totum.ui.pickInMore
 import com.dewijones92.totum.ui.scrollListTo
 import com.dewijones92.totum.ui.scrollListToText
 import com.dewijones92.totum.ui.typeInListFilter
@@ -311,8 +312,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     @Test
     fun aSortKeepsWhatIsPlayingAndGroupsAndIsTakenBackWithUndo() {
         show()
-        compose.onNodeWithContentDescription(text(R.string.sort_and_filter)).performClick()
-        compose.waitForIdle()
+        compose.pickInMore(SORT_AND_FILTER_TAG)
         compose.onNodeWithText(text(R.string.sort_title)).performClick()
         becomes("now", "alpha", "g1", "g2", "g3", "beta", "delta")
 
@@ -324,10 +324,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     @Test
     fun shufflingUpNextKeepsWhatIsPlayingFirst() {
         show()
-        compose.onNodeWithContentDescription(text(R.string.queue_shuffle_up_next)).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText(text(R.string.queue_shuffle_up_next)).performClick()
-        compose.waitForIdle()
+        compose.pickInMore(SHUFFLE_UP_NEXT_TAG)
         compose.onAllNodesWithTag(RANDOM_STARTS_TAG).assertCountEquals(if (onADevice) 0 else 1)
         compose.onNodeWithTag(SHUFFLE_ASK_GO_TAG).performClick()
         compose.waitForIdle()
@@ -341,7 +338,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     @Test
     fun clearAllEmptiesTheQueueAfterItIsHeld() {
         show()
-        compose.onNodeWithText(text(R.string.queue_clear_all)).performClick()
+        compose.pickInMore(CLEAR_ALL_TAG)
         holdToConfirm()
 
         becomes()
@@ -350,7 +347,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     @Test
     fun rowsNumberedInOrderPlayNextInThatOrder() {
         show()
-        compose.onNodeWithTag(PUT_IN_ORDER_TAG).performClick()
+        compose.pickInMore(PUT_IN_ORDER_TAG)
         listOf("beta", "alpha").forEach { id ->
             compose.scrollListToText("Item $id", hasTestTag(QUEUE_LIST_TAG))
             compose.onNodeWithText("Item $id").performClick()

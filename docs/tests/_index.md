@@ -2684,3 +2684,8 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | A copy at home that is too tall is not copied, and a film of one size is | JVM unit | `:core:data` `HomeCopyRespectsDeviceReachTest` (4) |
 | A copy at home that is too tall is streamed smaller, unless only its sound is wanted | JVM unit | `:core:domain` `PlayRouteTest` (1 new) |
 | A smaller copy and Listen are both offered, in the right order, each tapped once | JVM unit | `:app` `RefusalButtonsTest` (5), `WayOutTest` |
+| Three whole queue rows show at rest on a 411 × 914 dp phone, what left the title row is in More, and an update coming in is said in one place (pictures) | instrumented | `ThreeQueueRowsShowAtRestTest` (3) |
+| A fold stays as it was left and a screen reader can work it; More shows names, choices and why not, and a lone action keeps its icon | instrumented | `FoldsAndMoreTest` (6) |
+| The download summary, the modes, the update banner and the cast volume are one line until opened; a filter that is on stays in sight | instrumented, JVM unit | `OfflineSummaryTest`, `ActiveModesRowTest`, `OutOfDateBannerTest`, `CastVolumeRowTest`, `UpdateBannerSaysTest`, `UpdateFetcherTest` |
+| A row names the nearby device that plays it, playing, starting or played earlier | JVM unit | `:app` `DeviceMarksTest` (3 new) |
+| The nearby device in use has a chip that says whose queue it plays, and the ones to pick from are counted | instrumented | `TargetChipsTest` (2 new) |

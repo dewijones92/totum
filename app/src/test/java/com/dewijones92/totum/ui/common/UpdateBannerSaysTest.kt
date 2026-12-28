@@ -116,6 +116,29 @@ class UpdateBannerSaysTest {
     }
 
     @Test
+    fun `folded, the banner's one line goes with its first button`() {
+        fun brief(install: UpdateInstall) = says(install).let { it.brief.id to it.buttons.first() }
+
+        assertEquals(R.string.out_of_date_title to BannerButton.Download, brief(UpdateInstall.Idle))
+        assertEquals(
+            R.string.out_of_date_ready_brief to BannerButton.Install(newest.version),
+            brief(UpdateInstall.Ready(newest)),
+        )
+        assertEquals(
+            R.string.out_of_date_newer to BannerButton.Get(newest.version),
+            brief(UpdateInstall.Ready(older)),
+        )
+        assertEquals(
+            R.string.out_of_date_failed_brief to BannerButton.Retry,
+            brief(UpdateInstall.Failed(newest, "network error")),
+        )
+        assertEquals(
+            R.string.out_of_date_refused_brief to BannerButton.Retry,
+            brief(UpdateInstall.Refused(newest, "it is bad")),
+        )
+    }
+
+    @Test
     fun `with nothing started the newest is offered, or the old Update button where it cannot be fetched here`() {
         assertEquals(listOf(BannerButton.Download, BannerButton.Elsewhere), says(UpdateInstall.Idle).buttons)
         assertEquals(listOf(BannerButton.Update), says(UpdateInstall.Idle, canFetch = false).buttons)

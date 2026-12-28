@@ -84,6 +84,7 @@ private fun readySays(install: UpdateInstall.Ready, latest: Release?): UpdateBan
         },
         brief = when {
             install.allowAsked -> line(R.string.out_of_date_allow)
+            newer != null -> line(R.string.out_of_date_newer, newer)
             else -> line(R.string.out_of_date_ready_brief, here)
         },
     )

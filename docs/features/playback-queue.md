@@ -3,10 +3,14 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Playback queue
+
+> **What is where in the title row (28 Dec 2026).** The row has filter, jump to playing, search and **More**. Sort, both shuffles, Put in
+> order, Collapse all, Send to…, music ⇄ talk, Explore, Clear all and Ask are in **More**, by name ([ADR 312](../adr/0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md)).
+> Where this doc says "the header's button" for one of those, it is now an item of that menu.
 
 One up-next list for both pillars (`app/…/queue/PlaybackQueue.kt`), persisted and restored at
 launch. This doc started on 2026-09-26 with the row actions; the rest of the queue's behaviour is

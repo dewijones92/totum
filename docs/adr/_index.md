@@ -313,4 +313,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 305 | [A karaoke song is kept by its id, and looked up when it plays](0305-a-karaoke-song-is-kept-by-its-id-and-looked-up-when-it-plays.md) | Accepted |
 | 306 | [The kids' games remember on this device how it goes, and a visit can end with an evening](0306-the-kids-games-remember-on-this-device-how-it-goes.md) | Accepted |
 | 307 | [The kids' games climb six levels, answer clearly and put the child in the scene](0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md) | Accepted |
+| 312 | [Extras fold to one line, and a title row keeps few actions beside one More menu](0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md) | Accepted |
 | 313 | [What stays on this device is capped at what it decodes, and the Pi keeps the best](0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md) | Accepted |
