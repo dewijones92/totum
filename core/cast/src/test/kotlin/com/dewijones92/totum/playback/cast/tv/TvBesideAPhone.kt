@@ -4,11 +4,14 @@ import com.dewijones92.totum.playback.cast.CastHttpServer
 import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.ScreenLink
+import com.dewijones92.totum.playback.cast.control.CanPlay
 import java.net.InetAddress
 
 internal class TvBesideAPhone : AutoCloseable {
     private val memory = FakeMemory()
     val player = FakeTvPlayer()
+
+    @Volatile var canPlay: CanPlay? = null
 
     @Volatile var face: TvFace? = null
         private set
@@ -45,7 +48,7 @@ internal class TvBesideAPhone : AutoCloseable {
 
     private fun newReceiver() = TvReceiver(
         memory = memory,
-        facts = { TvFacts(TV_ID, "A test TV", "AVC:1080", 1080) },
+        facts = { TvFacts(TV_ID, "A test TV", "AVC:1080", 1080, canPlay) },
         player = player,
         timings = TvTimings(reportMs = 50, retryMs = 50, lostAfterMs = 60_000),
         newPin = { PIN },

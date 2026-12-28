@@ -140,7 +140,11 @@ public class TotumTvControl private constructor(
         while (System.nanoTime() < until) {
             val now = phone.link.screen(tvId)
             if (now != null && now.tab != before) {
-                Diag.log(TAG, "dewidebug \"${now.name}\" is here [codecs=${now.codecs} height=${now.height}]")
+                val plays = now.canPlay?.onTheWire() ?: "not said"
+                Diag.log(
+                    TAG,
+                    "dewidebug \"${now.name}\" is here [codecs=${now.codecs} height=${now.height} plays=$plays]",
+                )
                 return true
             }
             Thread.sleep(LOOK_AGAIN_MS)

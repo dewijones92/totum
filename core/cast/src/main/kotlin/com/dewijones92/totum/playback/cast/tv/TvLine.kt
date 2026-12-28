@@ -7,6 +7,7 @@ import com.dewijones92.totum.playback.cast.control.UpnpAnswer
 import com.dewijones92.totum.playback.cast.control.UpnpHttp
 import java.io.IOException
 import java.net.URI
+import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicInteger
 
 internal class TvLine(
@@ -25,7 +26,16 @@ internal class TvLine(
         "name" to facts.name,
         "codecs" to facts.codecs,
         "height" to facts.height?.toString().orEmpty(),
+        "plays" to whatItPlays(),
     )
+
+    private fun whatItPlays(): String {
+        val said = facts.canPlay?.onTheWire().orEmpty()
+        val chars = URLEncoder.encode(said, "UTF-8").length
+        if (chars <= MOST_CHARS) return said
+        Diag.warn(TAG, "dewidebug what this TV plays takes $chars characters, and a phone reads no such line; not said")
+        return ""
+    }
 
     fun poll(after: Long): UpnpAnswer? = attempt(polls, "poll", listOf("after" to after.toString()))
 
@@ -56,6 +66,7 @@ internal class TvLine(
     private companion object {
         const val TAG = "tv-receiver"
         const val LOG_EVERY = 20
+        const val MOST_CHARS = 12 * 1024
         val STREAM_PATHS = listOf("/c/", "/p/")
     }
 }

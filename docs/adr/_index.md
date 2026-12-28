@@ -314,3 +314,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 306 | [The kids' games remember on this device how it goes, and a visit can end with an evening](0306-the-kids-games-remember-on-this-device-how-it-goes.md) | Accepted |
 | 307 | [The kids' games climb six levels, answer clearly and put the child in the scene](0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md) | Accepted |
 | 315 | [Totum TV plays what other apps send over DLNA, once somebody at the TV allowed it](0315-totum-tv-plays-what-other-apps-send-over-dlna-once-somebody-allowed-it.md) | Accepted |
+| 324 | [Totum TV decodes for itself, and says what it can and cannot play](0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md) | Accepted, being built |

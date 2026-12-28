@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast.tv
 
+import com.dewijones92.totum.playback.cast.control.CannotPlay
+
 public data class TvLoad(
     val load: Long,
     val url: String,
@@ -9,6 +11,7 @@ public data class TvLoad(
     val title: String,
     val mime: String? = null,
     val anyAddress: Boolean = false,
+    val playWhatYouCan: Boolean = false,
 )
 
 public data class TvPlayerNow(
@@ -20,6 +23,7 @@ public data class TvPlayerNow(
     val ended: Boolean = false,
     val failure: TvFailure? = null,
     val volumePercent: Int? = null,
+    val cannot: List<CannotPlay> = emptyList(),
 )
 
 public interface TvPlayer {

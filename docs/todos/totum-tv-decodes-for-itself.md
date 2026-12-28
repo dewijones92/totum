@@ -3,8 +3,8 @@ title: Totum TV decodes for itself, and says what it can
 kind: todo
 area: cast
 priority: high
-status: open — after photos (ADR 297); the sizes are measured, no code yet
-updated: 2026-12-26
+status: open — being built (ADR 324); the words between phone and TV are there, the decoder is not
+updated: 2026-12-28
 ---
 
 # Totum TV decodes for itself, and says what it can
