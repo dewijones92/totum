@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.ask.state
 
 import com.dewijones92.totum.common.ReportRedactor
+import com.dewijones92.totum.domain.KaraokeIds
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -43,7 +44,9 @@ internal class StateScrubber(
     fun clean(element: JsonElement): JsonElement = when (element) {
         is JsonObject -> JsonObject(
             LinkedHashMap<String, JsonElement>(element.size * 2).also { kept ->
-                element.forEach { (key, value) -> if (keeps(key)) kept[freeName(key, kept)] = clean(value) }
+                val row = if (KaraokeRow.isOne(element)) KaraokeRow.unnamed(element) else element
+                if (row !== element) redactedValues++
+                row.forEach { (key, value) -> if (keeps(key)) kept[freeName(key, kept)] = clean(value) }
             },
         )
         is JsonArray -> JsonArray(element.map(::clean))
@@ -68,4 +71,35 @@ internal class StateScrubber(
         }
         return if (text == element.content) element else JsonPrimitive(text)
     }
+}
+
+/**
+ * A row about a karaoke song says how the song was played and not which song it is (ADR 305). It is known by its id,
+ * and keeps only the words that no song has of its own, so a field added later is left out too until it is listed here.
+ */
+private object KaraokeRow {
+    private const val ITEM_ID = "itemId"
+    private const val ID = "id"
+    private val names = setOf("title", "label")
+    private val ofNoSong = setOf(
+        "kind", "playback", "contentKind", "playbackType", "sourceId", "queueGroup", "state",
+        "durationText", "positionText", "addedAt", "publishedAt", "downloadedAt", "openedAt",
+    )
+
+    fun isOne(row: JsonObject): Boolean =
+        listOf(ITEM_ID, ID).any { key -> KaraokeIds.isOne((row[key] as? JsonPrimitive)?.content.orEmpty()) }
+
+    fun unnamed(row: JsonObject): JsonObject = JsonObject(
+        buildMap {
+            row.forEach { (key, value) ->
+                val said = (value as? JsonPrimitive)?.takeIf { it.isString }?.content
+                when {
+                    said == null || key in ofNoSong -> put(key, value)
+                    KaraokeIds.isOne(said) -> put(key, JsonPrimitive(KaraokeIds.UNNAMED_ID))
+                    key in names -> put(key, JsonPrimitive(KaraokeIds.UNNAMED))
+                    key == ID -> put(key, value)
+                }
+            }
+        },
+    )
 }
