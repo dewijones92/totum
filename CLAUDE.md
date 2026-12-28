@@ -156,7 +156,8 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
 - **Downloads**: ⬇️ asks through `DownloadChooser` (ADR 77); every delete goes through `LockingDownloadManager` (ADR 75);
   pillar routing only in `RoutedDownloadStrategy`.
 - **Lists**: the header is `SortAndFilterSheet` + `TitleAndActions` (ADR 66) and slides away with `Modifier.scrollsAway()`
-  (ADR 198); a page over a list uses `ListThenDetail` (ADR 88); every search box offers its recent searches (ADR 83).
+  (ADR 198); a page over a list uses `ListThenDetail` (ADR 88); every search box offers its recent searches (ADR 83);
+  an extra folds to one line with `FoldAway`, and the rest of a title row goes in `MoreAction` (ADR 312).
 - **Rows and item pages**: the follow mark from `FollowedSources` (ADR 22), facts from `itemFacts` (ADR 65), views and dates
   on every item (ADR 192).
 - **The player**: `SeekSteps` on every player (ADR 164); `KeepScreenOnForVideo` (ADR 161); Listen and Watch follow the
