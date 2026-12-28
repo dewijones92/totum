@@ -474,14 +474,16 @@ Test: `ABestDownloadIsTheBestThisDeviceDecodesTest`.
   decoder that reaches 2160p no longer makes 4K VP9 look playable.
 - A copy meant for the Pi has no height cap: it is for the TVs. It still avoids the codecs the asking device cannot decode.
 - A YouTube copy at home that is taller than this device decodes is not streamed here; a smaller one comes from YouTube.
-  Listening, casting, and anything that comes in one size are unchanged.
+  Listening, casting, and anything that comes in one size are unchanged. When the stream will not play (the video is gone, or
+  recovery gave up on it), the taller copy plays after all.
 
-Tests: `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`.
+Tests: `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`, `ATallerCopyAtHomeIsTheLastWayLeftTest`.
 
 ## A finished video remembers its height (2026-12-04, report #278, ADR 209)
 
 When `DefaultDownloadManager` records a finished video copy it asks one shared `VideoHeightProbe` (`:core:cast`, ffprobe on the
-first video stream) for the file's real height and stores it in `DownloadState.Downloaded.height`: the phone's Room column
+first video stream) for the file's real height (since 28 Dec 2026 its shorter side, so an upright 1080 × 1920 video is 1080p;
+heights stored earlier stay) and stores it in `DownloadState.Downloaded.height`: the phone's Room column
 `downloads.videoHeight` (schema 30, nullable), the Pi's JSON store, and the optional `HomeJob.height`. A sound-only copy never
 has one; a copy made before this change, or a file ffprobe could not read, says nothing about quality rather than guess (logged
 `dewidebug … height probe failed`). Rows and the About card show it (`📱 On this phone · Video · 720p · 412 MB`), and the item page can
