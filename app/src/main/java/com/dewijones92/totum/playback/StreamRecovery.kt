@@ -113,6 +113,14 @@ internal class StreamRecovery(
     private val playOverSabr: suspend (Long) -> Boolean = { false },
     /** Goes on from the film itself when its sound-only stream is what failed; false when that is not what plays. */
     private val playTheWholeFile: suspend (Long) -> Boolean = { false },
+    /**
+     * Plays the current item from a copy at home that was passed over: it is taller than this device decodes well.
+     *
+     * Asked twice, and it answers one of the two: with its picture, when this device decodes that height at all (above
+     * the sound alone), and as its sound only, when it does not (below the stream's own sound, which is lighter).
+     * False when there is no such copy or it was tried, so it cannot loop.
+     */
+    private val playTallerCopy: suspend (positionMs: Long, withPicture: Boolean) -> Boolean = { _, _ -> false },
     private val linkQuality: () -> LinkQuality = { LinkQuality.GOOD },
     private val playOneHeightLower: suspend (Long) -> Boolean = { false },
     private val noteTrouble: (LinkTrouble) -> Unit = {},
@@ -392,12 +400,18 @@ internal class StreamRecovery(
         // the disk rung was added for. The disk rung stays exempt from counting because it is the one
         // rung that cannot come back round: a local file is not re-fetched.
         if (rescues >= MAX_RESCUES) {
-            Diag.warn(
-                "playback",
-                "already rescued ${failure.itemId.value} $rescues time(s) at this stuck point and it " +
-                    "keeps failing; moving on rather than rescuing it again",
-            )
-            abandon()
+            // One way is still left when the copy at home was not tried: it answers once, so this cannot go round.
+            if (playTallerCopy(failure.positionMs, true) || playTallerCopy(failure.positionMs, false)) {
+                attempts = 0
+                rescues++
+            } else {
+                Diag.warn(
+                    "playback",
+                    "already rescued ${failure.itemId.value} $rescues time(s) at this stuck point and it " +
+                        "keeps failing; moving on rather than rescuing it again",
+                )
+                abandon()
+            }
             return
         }
         // The protocol YouTube is actually serving, before the picture is given up for good. Below
@@ -452,26 +466,35 @@ internal class StreamRecovery(
             rescues++
             return
         }
-        if (failure.reason == StreamFailure.Reason.Rejected && playTheWholeFile(failure.positionMs)) {
-            attempts = 0
-            rescues++
-            return
-        }
-        // The sound, if the picture is all that was refused. Tried AFTER the disk (a copy costs no
-        // data and cannot stall) and BEFORE moving on, because a video playing as audio is still
-        // the thing the person asked for.
-        if (playWithoutThePicture(failure.positionMs)) {
-            Diag.warn(
-                "playback",
-                "keeping the sound for ${failure.itemId.value} without its picture — the video " +
-                    "stream was refused and no copy is on disk",
-            )
+        if (rescuedBelowSabr(failure)) {
             attempts = 0
             rescues++
             return
         }
         Diag.warn("playback", "nothing on disk for ${failure.itemId.value} either; skipping it")
         abandon()
+    }
+
+    private suspend fun rescuedBelowSabr(failure: StreamFailure): Boolean {
+        val at = failure.positionMs
+        return (failure.reason == StreamFailure.Reason.Rejected && playTheWholeFile(at)) ||
+            playTallerCopy(at, true) ||
+            keptTheSound(failure) ||
+            playTallerCopy(at, false)
+    }
+
+    /**
+     * The sound, if the picture is all that was refused. Tried AFTER the disk (a copy costs no data and cannot stall)
+     * and BEFORE moving on, because a video playing as audio is still the thing the person asked for.
+     */
+    private suspend fun keptTheSound(failure: StreamFailure): Boolean {
+        if (!playWithoutThePicture(failure.positionMs)) return false
+        Diag.warn(
+            "playback",
+            "keeping the sound for ${failure.itemId.value} without its picture — the video " +
+                "stream was refused and no copy is on disk",
+        )
+        return true
     }
 
     /** Steps to the next item, saying so when there is nothing to step to — or when asked not to. */

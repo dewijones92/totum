@@ -35,10 +35,19 @@ The same cap also applied to downloads on the Pi, where the copy is for 4K TVs.
   cannot decode (ADR 127).
 - **So a copy at home can be taller than this device decodes**, and `routeNow` then streams a smaller one from YouTube. Not when
   only the sound is wanted, not while casting, and not for something that comes in one size.
-- **The taller copy is still a way left.** When the stream will not play, the copy at home plays after all. That covers a video
-  that is gone from YouTube (nothing resolves, so the player never starts and no recovery runs) and a stream that recovery gives
-  up on. From then on it is a copy at home like any other: replayed after a fault, then given up on, so it cannot loop. The next
-  time the person plays the item, the stream is asked for first again.
+- **The taller copy is still a way left**, and never takes the place of a better one.
+  - A video that is gone from YouTube resolves to nothing, so the player never starts and no recovery runs. Nothing else is left,
+    so the copy at home plays at once.
+  - When recovery gives up on a stream, the order is: the disk, one height lower on a weak link, SABR near the start, the whole
+    file, **the copy at home with its picture** if this device decodes that height at all (`decodesAtAll`, software included),
+    the stream's own sound, **the sound of the copy at home** if it does not, the next item. It counts as a rescue, and it is
+    also asked for once when the rescues are used up.
+  - From then on it is a copy at home like any other: replayed after a fault, then given up on, so it cannot loop.
+- **A copy this device cannot show plays as sound**, by the route 🎧 Listen takes, with a message that says so and offers a TV. The
+  codec of the copy is not known beforehand, so when the decoder is what fails (`CouldNotPlay`, which no recovery hears), the
+  sound of the same copy goes on from the same place. So the queue does not stop there. The picture then stays given up on for
+  this item until Watch is tapped, as after any rescue by sound. After a play with its picture, the next play asks for the
+  stream first again.
 - **What counts as the height is the shorter side**, so an upright 1080 × 1920 video is 1080p here too.
 - **A film or podcast that comes in one size is never capped**: there is no smaller copy to fetch.
 - **A failure can show two buttons.** A TV that is on, or a smaller copy, comes first and 🎧 Listen beside it. A sleeping TV
@@ -49,11 +58,11 @@ The same cap also applied to downloads on the Pi, where the copy is for 4K TVs.
 - A 4K file that is already on a tablet stays there until its "⬇️ Get a 1080p copy" is tapped.
 - "Best" for the Pi may now be a bigger file than before when a tablet asked for it.
 - When a video is gone from YouTube, the taller copy at home is still taken: a download with the notice that says so, a play with
-  the Pi named as where it comes from. If this device cannot show it, the message says so and offers what there is, a TV or
-  🎧 Listen.
+  the Pi named as where it comes from.
 - **Limit:** a height stored before this change stays as it is, on the Pi and on the phone, so an older upright 1080 × 1920 copy
   at home still counts as 1920. It is streamed instead, and played from home when the stream is refused.
-- The log says why: `its stream will not play, so the copy at home plays` when the taller one stands in, `effectiveCap=` on
+- The log says why: `the taller copy at home of … is asked for` with its height and whether it can be shown, `its stream will
+  not play, so the copy at home plays`, `this device cannot show the … copy at home, so its sound plays`, `effectiveCap=` on
   the selector line, `tooTall=` when a copy at home is offered, and both buttons of a refusal.
 
 Tests: `ABestDownloadIsTheBestThisDeviceDecodesTest`, `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`,

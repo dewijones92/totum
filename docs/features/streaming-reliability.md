@@ -118,10 +118,21 @@ both pillars, and the watching rule untouched while the stream is fine.
 Recovery asks for it *after* its budget is spent and *before* it moves on. Reaching that state with
 nothing on the disk is a new `Refusal.StreamWillNotPlay`, which is when moving on is right.
 
-Since 28 December 2026 a copy at home that was passed over as too tall for this device stands in too, after the disk and before
-SABR ([ADR 313](../adr/0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md)). A video that is
-gone from its site never reaches recovery, because it does not resolve and the player never starts, so `PlaybackQueue.route`
-takes that copy itself.
+Since 28 December 2026 a copy at home that was passed over as too tall for this device is a rung too
+([ADR 313](../adr/0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md)). The whole order:
+
+1. the copy on the disk
+2. one height lower, on a weak link
+3. SABR, near the start
+4. the whole file
+5. the taller copy at home with its picture, if this device decodes that height at all, software included
+6. the stream's sound without its picture
+7. the sound of the taller copy at home, if this device cannot show it
+8. the next item
+
+A video that is gone from its site never reaches recovery, because it does not resolve and the player never starts, so
+`PlaybackQueue.route` takes that copy itself. When the decoder is what fails on that copy, there is no `StreamFailure` but a
+`CouldNotPlay`: the queue then goes on with the sound of the same copy, at the same place.
 
 ### Only the newest play wins (2026-08-14)
 

@@ -475,7 +475,7 @@ Test: `ABestDownloadIsTheBestThisDeviceDecodesTest`.
 - A copy meant for the Pi has no height cap: it is for the TVs. It still avoids the codecs the asking device cannot decode.
 - A YouTube copy at home that is taller than this device decodes is not streamed here; a smaller one comes from YouTube.
   Listening, casting, and anything that comes in one size are unchanged. When the stream will not play (the video is gone, or
-  recovery gave up on it), the taller copy plays after all.
+  recovery gave up on it and no other picture is left), the taller copy plays after all, as sound only if this device cannot show it.
 
 Tests: `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`, `ATallerCopyAtHomeIsTheLastWayLeftTest`.
 
