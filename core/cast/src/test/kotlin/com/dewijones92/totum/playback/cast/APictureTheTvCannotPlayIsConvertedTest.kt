@@ -30,8 +30,15 @@ class APictureTheTvCannotPlayIsConvertedTest {
     private val pictures = FakePictures { FakePictureEngine(source, clock) { plan, atUs -> speed(plan, atUs) } }
     private val server = serverWith(pictures)
 
-    private fun serverWith(pictures: PictureEngines?) = CastStreamServer(
-        engines = { FakeAudioEngine(durationUs = 60_000_000) },
+    private val silent = object : AudioEngine by FakeAudioEngine() {
+        override fun probe(): AudioProbe = throw NoSoundInIt(60_000_000, "a film from before the talkies")
+    }
+
+    private fun serverWith(
+        pictures: PictureEngines?,
+        sound: () -> AudioEngine = { FakeAudioEngine(durationUs = 60_000_000) },
+    ) = CastStreamServer(
+        engines = { sound() },
         skipSilence = { false },
         host = FakeCastHost("http://pi:$port"),
         tvs = tv,
@@ -171,5 +178,33 @@ class APictureTheTvCannotPlayIsConvertedTest {
         assertEquals(15, String(get("$base/hls-video.m3u8").second).lines().count { it.startsWith("#EXTINF") })
         assertEquals("moof", String(get("$base/video/3.m4s").second, 4, 4))
         assertEquals(Reason.REFUSED, ((card.picture as Part.Sent).made as Made.Converted).why.reason)
+    }
+
+    @Test
+    fun `a film without any sound goes with silence as long as its picture, and the card says it has none`() {
+        server.stopAll()
+        val theatre = serverWith(pictures) { silent }
+        try {
+            val (base, manifest) = sent(film("hvc1-320x180.mp4"), theatre)
+
+            assertTrue(manifest, "avc1.42001F" in manifest && "mediaPresentationDuration=\"PT60" in manifest)
+            assertEquals("moof", String(get("$base/audio/14.m4s").second, 4, 4))
+            assertEquals(Part.NotThere, card.sound)
+        } finally {
+            theatre.stopAll()
+        }
+    }
+
+    @Test
+    fun `with neither a sound nor a picture that can go there is nothing to play, and it says so`() {
+        server.stopAll()
+        val pi = serverWith(null) { silent }
+        try {
+            val url = checkNotNull(pi.urlFor(film("hvc1-320x180.mp4")))
+
+            assertTrue(get(url).first >= 500)
+        } finally {
+            pi.stopAll()
+        }
     }
 }

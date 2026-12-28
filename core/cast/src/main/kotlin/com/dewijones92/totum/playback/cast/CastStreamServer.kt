@@ -423,11 +423,9 @@ public class CastStreamServer(
         )
 
         val cuts = videoUrl == null && (item.skipsSilence ?: skipSilence())
-        val audio = ProcessedAudio(
-            engines.open(AudioRequest(item.mediaId, audioSource, "${item.mediaId}/$token", cuts)),
-            "${item.mediaId}/$token",
-            cuts,
-        )
+        private val sound =
+            OrSilence(engines.open(AudioRequest(item.mediaId, audioSource, "${item.mediaId}/$token", cuts)))
+        val audio = ProcessedAudio(sound, "${item.mediaId}/$token", cuts)
         val subtitles = if (cuts) {
             emptyList()
         } else {
@@ -500,6 +498,7 @@ public class CastStreamServer(
             refuseIfUnreachable()
             mayConvert?.because?.let(::convert)
             mayConvert = null
+            sound.refuseUnless(hasAPicture)
             prepared = true
             ifLatest { facts.madeReady(item.mediaId, sentPicture(), sentSound()) }
             Diag.log(
@@ -535,7 +534,7 @@ public class CastStreamServer(
             }
         }
 
-        private fun sentSound(): Part = Part.Sent(
+        private fun sentSound(): Part = if (sound.isSilent) Part.NotThere else Part.Sent(
             Shape(codec = "AAC", container = Container.MP4.name, channels = audio.format.channels),
             Made.Converted(
                 from = Shape(codec = SendingFacts.nameOfSound(soundKind)),

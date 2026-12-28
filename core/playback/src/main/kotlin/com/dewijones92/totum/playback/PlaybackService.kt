@@ -147,6 +147,8 @@ public class PlaybackService : MediaSessionService() {
     @UnstableApi
     private val castStatus = CastStatus { controllers.tellTheApp(mediaSession, it) }
     private val castMain = Handler(Looper.getMainLooper())
+
+    private val whoSendsAgain = mutableListOf<Pair<Player, (mediaId: String) -> Unit>>()
     private var onCastRefusal: (why: String) -> Unit = {}
     private var onCastFault: (why: String) -> Unit = {}
     private val receiverWatch = CastReceiverWatch(
@@ -510,6 +512,9 @@ public class PlaybackService : MediaSessionService() {
             publicRoute = publicCastRoute(),
         )
         castStreams = streams
+        streams.onFallingBehind = { id ->
+            castMain.post { whoSendsAgain.firstOrNull { it.first === currentPlayer }?.second?.invoke(id) }
+        }
         WhyOnlySound.listen(castStatus::onlySound)
         val sessionHooks = ScreenSession(
             phone = localPlayer,
@@ -531,6 +536,7 @@ public class PlaybackService : MediaSessionService() {
                 lookAtTheSource = newAddressAfter(streams),
             )
             screen.addListener(watch)
+            whoSendsAgain += screen to watch::phoneFellBehind
             screens?.onRefused = watch::refused
             screens?.onBroke = watch::broke
             screen.addListener(SendingWatch(castStatus::sendings))
@@ -544,6 +550,7 @@ public class PlaybackService : MediaSessionService() {
         )
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
         nearbySession.player.addListener(SendingWatch(castStatus::sendings))
+        whoSendsAgain += nearbySession.player to nearbySession::phoneFellBehind
         screens?.observe(nearbySession.player)
         nearby = nearbySession
         setUpChromecast(streams, localPlayer)
@@ -604,6 +611,7 @@ public class PlaybackService : MediaSessionService() {
             anotherWay = anotherWayFrom(streams),
             lookAtTheSource = newAddressAfter(streams),
         )
+        whoSendsAgain += cast to castWatch::phoneFellBehind
         onCastRefusal = castWatch::refused
         onCastFault = castWatch::broke
         cast.addListener(castWatch)

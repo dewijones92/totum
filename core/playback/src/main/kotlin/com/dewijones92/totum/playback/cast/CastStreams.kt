@@ -85,6 +85,12 @@ internal class CastStreams(
             server.onTvNotStarting = value
         }
 
+    var onFallingBehind: ((mediaId: String) -> Unit)?
+        get() = server.onFallingBehind
+        set(value) {
+            server.onFallingBehind = value
+        }
+
     var screens: ScreenLink?
         get() = server.screens
         set(value) {

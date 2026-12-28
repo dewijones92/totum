@@ -190,6 +190,12 @@ internal class NearbyCastSession(
         controlPlayer.sendAgain()
     }
 
+    fun phoneFellBehind(mediaId: String) {
+        val now = player.currentMediaItem?.mediaId
+        Diag.log(TAG, "dewidebug $mediaId: this phone fell behind; sent again=${now == mediaId}")
+        if (now == mediaId) controlPlayer.sendAgain()
+    }
+
     fun handleCommand(action: String, args: Bundle): Boolean = when (action) {
         ACTION_NEARBY_CONNECT -> {
             val device = NearbyCommandWire.deviceFrom(args)

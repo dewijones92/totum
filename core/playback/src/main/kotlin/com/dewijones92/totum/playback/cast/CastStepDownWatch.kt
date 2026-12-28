@@ -134,11 +134,15 @@ internal class CastStepDownWatch(
 
     private fun stepDown(id: String) {
         val step = stepDownFor(id) ?: return
-        resend(id, step)
+        resend(id, step.inWords())
     }
 
     fun tvDidNotStart(id: String, step: CastStep) {
-        if (isStillOn(id, player.currentMediaItem, "the TV did not start it")) resend(id, step)
+        if (isStillOn(id, player.currentMediaItem, "the TV did not start it")) resend(id, step.inWords())
+    }
+
+    fun phoneFellBehind(id: String) {
+        if (isStillOn(id, player.currentMediaItem, "this phone fell behind")) resend(id, "less to convert")
     }
 
     private fun isStillOn(id: String, held: MediaItem?, what: String): Boolean {
@@ -191,7 +195,7 @@ internal class CastStepDownWatch(
         player.prepare()
     }
 
-    private fun resend(id: String, step: CastStep) {
+    private fun resend(id: String, what: String) {
         val index = player.currentMediaItemIndex
         val items = List(player.mediaItemCount) { at ->
             val held = player.getMediaItemAt(at)
@@ -201,7 +205,7 @@ internal class CastStepDownWatch(
         val playing = player.playWhenReady
         Diag.warn(
             "cast",
-            "$id: sending ${step.sentText()} instead of ${step.from.text}; re-sending ${items.size} item(s) from " +
+            "$id: sending $what; re-sending ${items.size} item(s) from " +
                 "index $index at ${position}ms (playWhenReady=$playing)",
         )
         judge.afterStepDown()
@@ -210,7 +214,8 @@ internal class CastStepDownWatch(
         player.prepare()
     }
 
-    private fun CastStep.sentText(): String = toCodec?.let { "$toText · ${it.name}" } ?: toText
+    private fun CastStep.inWords(): String =
+        (toCodec?.let { "$toText · ${it.name}" } ?: toText) + " instead of ${from.text}"
 
     private companion object {
         const val TICK_MS = 2_000L
