@@ -526,6 +526,7 @@ import com.dewijones92.totum.video.VideoCaptionOffers
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.video.WatchHistorySync
+import com.dewijones92.totum.video.bestHeight
 import com.dewijones92.totum.video.decodesTenBitHevc
 import com.dewijones92.totum.video.limitOn
 import com.dewijones92.totum.video.solvingChallenges
@@ -1648,6 +1649,7 @@ class DefaultAppContainer(
                     codecs = phoneCodecs,
                 ),
                 tellLarger = { tellLargerThanAsked(context, it) },
+                deviceBestHeight = { tallestHere },
             ),
             scope = applicationScope,
             onDownloaded = { item -> skipSegmentsOnDisk.refresh(item.item.id) },
@@ -1677,6 +1679,7 @@ class DefaultAppContainer(
     }
 
     private val phoneCodecs: PlatformVideoCodecSupport by lazy { PlatformVideoCodecSupport() }
+    private val tallestHere: Int? by lazy { phoneCodecs.bestHeight() }
 
     private fun pictureLimitOf(item: MediaItem): PictureLimit? =
         jellyfin?.videoOf(item.id)?.let { phoneCodecs.limitOn(it.codec, it.width, it.height) }
@@ -2257,6 +2260,7 @@ class DefaultAppContainer(
             // Asked per play, so an item downloaded after it was queued still plays from disk.
             localCopy = { id -> realCopyFor(id) },
             atHome = homeDownloads::atHome,
+            tallestHere = { tallestHere.takeIf { playbackController.castDevice.value == null } },
             lookUpKaraoke = karaoke::lookUp,
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.

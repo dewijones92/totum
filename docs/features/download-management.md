@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Managing downloads
@@ -459,6 +459,17 @@ reachable, so a Pixel is unchanged), and the yt-dlp selector takes the capped fo
 selector log carries `deviceBestHeight=`. The same code runs for "At home" through `PhoneCodecs`. A refused home
 download logs that nothing falls back to the phone by itself. [ADR 194](../adr/0194-best-means-the-best-this-device-decodes-and-a-failure-says-why-and-offers-a-way-out.md).
 Test: `ABestDownloadIsTheBestThisDeviceDecodesTest`.
+
+**Since 28 December 2026 ([ADR 313](../adr/0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md)):**
+
+- The cap is on every download kept on this device: a height picked by hand, the copy taken from home, and the signed-in
+  fallback route too. It counts hardware reach, and only the codecs YouTube publishes at that height, so an AVC or HEVC
+  decoder that reaches 2160p no longer makes 4K VP9 look playable.
+- A copy meant for the Pi has no height cap: it is for the TVs. It still avoids the codecs the asking device cannot decode.
+- A YouTube copy at home that is taller than this device decodes is not streamed here; a smaller one comes from YouTube.
+  Listening, casting, and anything that comes in one size are unchanged.
+
+Tests: `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`.
 
 ## A finished video remembers its height (2026-12-04, report #278, ADR 209)
 

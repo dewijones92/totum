@@ -17,7 +17,7 @@ internal sealed interface WayOut {
 }
 
 internal val WayOut.comesBeforeListen: Boolean
-    get() = this is WayOut.PlayOn && option.power == TargetPower.ON
+    get() = (this is WayOut.PlayOn && option.power == TargetPower.ON) || this is WayOut.FetchCopy
 
 internal data class WayOutFacts(
     val heldAtHome: Boolean,

@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Testing
@@ -2670,3 +2670,12 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 | The PC screen page a tablet serves says "tablet" | JVM and browser | `:core:cast` `ScreenOnThePiTest` (1 new); `tools/cast-bench/screen/queue-screen.sh`, whose relay path is a tablet |
 
 Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.
+
+## Three phone reports in one: what a device decodes, one line for the extras, the device named (28 Dec 2026)
+
+| What | Level | Test |
+|---|---|---|
+| A download kept here is capped at what this device decodes, a hand-picked height and the signed-in route included; one for the Pi is not | JVM unit | `:core:video` `ABestDownloadIsTheBestThisDeviceDecodesTest` (5 new) |
+| A copy at home that is too tall is not copied, and a film of one size is | JVM unit | `:core:data` `HomeCopyRespectsDeviceReachTest` (4) |
+| A copy at home that is too tall is streamed smaller, unless only its sound is wanted | JVM unit | `:core:domain` `PlayRouteTest` (1 new) |
+| A smaller copy and Listen are both offered, in the right order, each tapped once | JVM unit | `:app` `RefusalButtonsTest` (5), `WayOutTest` |

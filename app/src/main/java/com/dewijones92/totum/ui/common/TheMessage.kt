@@ -9,7 +9,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
@@ -110,7 +112,14 @@ internal fun MessageBar(teller: Teller, place: MessagePlace, modifier: Modifier 
         label = "message",
         modifier = modifier.padding(bottom = room).aboveTheKeyboard(),
     ) { shown ->
-        if (shown != null) TheMessage(shown.message, { teller.buttonTapped(shown) }, { teller.putAway(shown) })
+        if (shown != null) {
+            TheMessage(
+                shown.message,
+                onButton = { teller.buttonTapped(shown) },
+                onSecondaryButton = { teller.secondaryButtonTapped(shown) },
+                onAway = { teller.putAway(shown) },
+            )
+        }
     }
 }
 
@@ -120,7 +129,12 @@ internal fun MessageBar(teller: Teller, place: MessagePlace, modifier: Modifier 
  * our own, in Material's colours and shape.
  */
 @Composable
-private fun TheMessage(message: Message, onButton: () -> Unit, onAway: () -> Unit) {
+private fun TheMessage(
+    message: Message,
+    onButton: () -> Unit,
+    onSecondaryButton: () -> Unit,
+    onAway: () -> Unit,
+) {
     Surface(
         shape = SnackbarDefaults.shape,
         color = SnackbarDefaults.color,
@@ -141,10 +155,11 @@ private fun TheMessage(message: Message, onButton: () -> Unit, onAway: () -> Uni
             }
             .testTag(MESSAGE_TAG),
     ) {
-        if (LocalDensity.current.fontScale >= BUTTON_BELOW_FROM) {
+        val stackButtons = LocalDensity.current.fontScale >= BUTTON_BELOW_FROM || message.secondaryButton != null
+        if (stackButtons) {
             Column {
                 Words(message.words)
-                message.button?.let { ButtonOf(it, onButton, Modifier.align(Alignment.End).padding(bottom = 4.dp)) }
+                MessageButtons(message.button, message.secondaryButton, onButton, onSecondaryButton)
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -152,6 +167,23 @@ private fun TheMessage(message: Message, onButton: () -> Unit, onAway: () -> Uni
                 message.button?.let { ButtonOf(it, onButton) }
             }
         }
+    }
+}
+
+@Composable
+private fun MessageButtons(
+    primary: MessageButton?,
+    secondary: MessageButton?,
+    onPrimary: () -> Unit,
+    onSecondary: () -> Unit,
+) {
+    if (primary == null && secondary == null) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        primary?.let { ButtonOf(it, onPrimary) }
+        secondary?.let { ButtonOf(it, onSecondary) }
     }
 }
 
