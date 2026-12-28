@@ -2,7 +2,7 @@
 title: Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
 kind: adr
 status: accepted
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # 201. Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
@@ -303,3 +303,29 @@ the cast strip, on the Pi the notice of the device. It goes at the next jump.
 - **DLNA SSDP and UPnP HTTP bound to the active non-VPN Wi-Fi network.** On Android with a full-tunnel VPN (`0.0.0.0/0`), setting `MulticastSocket.networkInterface` alone was not enough: policy routing still sent unbound SSDP datagrams and UPnP HTTP requests into the VPN tunnel (`tun0`). `SsdpDiscovery` now takes a `bindSocket: (DatagramSocket) -> Unit` hook and `JdkUpnpHttp` takes an `openConnection: (URL) -> HttpURLConnection` hook (both with pure-JVM defaults). On Android, `WifiLanNetwork` binds SSDP sockets (`network.bindSocket`) and UPnP HTTP connections (`network.openConnection`) for both `AndroidNearbyScanner` and `NearbyCastSession`'s `DlnaControl` to the active `TRANSPORT_WIFI` + `NET_CAPABILITY_NOT_VPN` network, falling back cleanly when unavailable. `CastAddress.choose` also filters out VPN interface names (`tun`, `wg`, `ppp`, `tap`, `utun`, `ipsec`).
 - **VPN warning pop-up before searching for devices.** `CastVpnCheck.isVpnActive` / `NearbyScanner.vpnActive` reports any active VPN (`TRANSPORT_VPN` or VPN interface name). Opening any device search (`PlayOnRow`, `TargetChips` `+ More`, `PlayOnSheetAction`, or `CastButton`) while VPN is active opens `VpnDeviceSearchWarningDialog` (`⚠️ VPN is on`) with **Search anyway** and **VPN settings** actions, gated once per open search by `VpnSearchWarningGate` so scan ticks never re-open it.
 - **Subtitles carried on DLNA/AirPlay HLS streams.** `HlsPlaylist.master` emits `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",…` and `SUBTITLES="subs"` on `#EXT-X-STREAM-INF`, marking the chosen subtitle language `DEFAULT=YES,AUTOSELECT=YES` via `CaptionPick` (propagated from `CastControlPlayer` on the phone and `ChromecastPlayer` on the Pi through `CastItem.defaultSubtitleLanguage`). `CastStreamServer` serves `subtitles/N.m3u8` (single-segment VOD playlist shared with `HlsRelay`) and `subtitles/N.vtt` (via `SubtitleFiles`), and `PublicCasts` allows `subtitles/N.m3u8` on `/cast-out`. A file handed to a DLNA renderer as it is carries no separate subtitle file: the renderer shows only what is inside the file.
+
+## Amendment (28 Dec 2026): a file that is gone is not the device's fault
+
+**What happened.** The next song of a queue was deleted from the phone while the one before it played on a TV. The phone knew after 0.1 s. CastBay
+asked for it for about 21 s, and then the notice blamed the TV. Kodi gave up after 2 s and called that a normal stop, so the song was marked as
+played and nobody was told.
+
+**When the phone finds the file gone, it decides.** An item that has not begun is given up at once: the device is told to stop, the item is a
+refused one and not a played one, and what the device says of it afterwards counts no more. Whether the queue goes on is the rule above, unchanged:
+past the first refusal in a row, once something has played in this connection. The notice is "⏭️ … was passed over: its file is no longer on this
+phone" and does not name the TV (`QueueNotice.FileIsGone`).
+
+**An item that already plays goes on**, because the device has some of it and may have all. If it then stops short of its end, that is a refusal for
+the same reason. If it gets to its end, it was played.
+
+`CastStreamServer` tells it each time the file is asked for (`CastTvPort.fileGone`), of a converted stream and of an original alike, and only when the disk
+says that the file is not there. Such an original is not sent another way when the device refuses it: every way reads the same file.
+
+**Not covered:** a `content:` address, a Chromecast, the PC screen, and the Pi's own devices. There the device or its player gives up by itself, as before.
+
+## Amendment (28 Dec 2026): one missed search does not take a device out of the list
+
+A DLNA device that did not answer one search left the list at once, and a finger with it. Now it stays through two missed searches, in its place,
+and goes at the third in a row (`KeptThroughMisses`). Any answer sets the count back to nothing. Only a search that was really made counts, and on another
+network the old devices go at once. So a TV that is switched off stays for about 12 to 18 s longer. Listening for its goodbye is
+[a todo](../todos/a-tv-that-says-goodbye-stays-in-the-list-for-a-while.md).

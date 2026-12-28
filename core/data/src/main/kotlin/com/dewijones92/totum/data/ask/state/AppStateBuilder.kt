@@ -13,6 +13,7 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
+import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.canonicalItemId
 import com.dewijones92.totum.domain.episodeCodeOf
@@ -456,6 +457,9 @@ public object AppStateBuilder {
             inputs.trail.forEach(::add)
             val backed = inputs.backup.history + inputs.backup.playlists.flatMap { it.items }
             backed.mapNotNull { it.toPlayable() }.forEach(::add)
+            // Android can give a number to another file later. A short id that two items share finds neither.
+            val byShortId = keys.filter { it.startsWith(PhoneMediaIds.PREFIX) }.groupBy(PhoneMediaIds::withoutPath)
+            byShortId.forEach { (short, whole) -> whole.singleOrNull()?.let { putIfAbsent(short, getValue(it)) } }
         }
     }
 

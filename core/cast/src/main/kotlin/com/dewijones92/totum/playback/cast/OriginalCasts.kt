@@ -94,7 +94,7 @@ internal class OriginalCasts(
     fun give(look: Look.Whole, owner: String, token: String): Original.Given {
         val item = look.item
         val kind = look.kind
-        entries[token] = Entry(item, owner, look.file, look.type, kind.picture, meterOf(item, token))
+        entries[token] = Entry(item, look.address, owner, look.file, look.type, kind.picture, meterOf(item, token))
         val url = "${look.base}/c/$token/$NAME${endingOf(kind.type)}"
         Diag.log(
             "cast",
@@ -206,6 +206,7 @@ internal class OriginalCasts(
 
     internal class Entry(
         val item: CastItem,
+        val address: String,
         val owner: String,
         private val file: WholeFile,
         private val type: String,

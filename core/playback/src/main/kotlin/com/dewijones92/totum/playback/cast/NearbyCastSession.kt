@@ -76,6 +76,10 @@ internal class NearbyCastSession(
 
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(controlPlayer, streams::timelineFor)
 
+    init {
+        status.onFileGone = controlPlayer::fileGone
+    }
+
     fun connect(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean = true) {
         Diag.log(
             TAG,

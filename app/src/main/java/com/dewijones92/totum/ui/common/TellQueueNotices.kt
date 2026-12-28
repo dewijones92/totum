@@ -44,6 +44,7 @@ fun TellQueueNotices(queue: PlaybackQueue, teller: Teller, goBack: (QueueNotice.
 internal fun QueueNotice.asMessage(words: String, button: MessageButton? = null): Message = when (this) {
     is QueueNotice.SavePaused -> Message.Failure(words, "queue", button)
     is QueueNotice.WouldNotPlayThere -> Message.Failure(words, "queue", button, about = "would not play on $device")
+    is QueueNotice.FileIsGone -> Message.Failure(words, "queue", button)
     else -> Message.Plain(words, "queue", button)
 }
 
@@ -95,6 +96,7 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
         nameOfTv(notice.device),
         notice.reason,
     )
+    is QueueNotice.FileIsGone -> getString(R.string.notice_file_is_gone, ItemShields.titleOf(notice.item.item))
     is QueueNotice.StaysWithoutItsPicture -> staysAsSoundMessage(notice)
     is QueueNotice.NoScreenThere -> modeWords(listen = false, notice.on)
     is QueueNotice.SavePaused -> savePausedMessage(notice.reason)

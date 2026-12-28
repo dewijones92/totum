@@ -75,12 +75,13 @@ public object SsdpDiscovery {
         )
     }
 
+    /** Null when no search could be made, which is not the same as a search that nobody answered. */
     public fun scan(
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
         http: UpnpHttp = JdkUpnpHttp(),
         bindInterface: NetworkInterface? = null,
         bindSocket: (DatagramSocket) -> Unit = {},
-    ): List<DiscoveredDevice> = scanTarget(
+    ): List<DiscoveredDevice>? = scanTarget(
         target = InetSocketAddress(InetAddress.getByName(MULTICAST_HOST), MULTICAST_PORT),
         timeoutMs = timeoutMs,
         http = http,
@@ -95,7 +96,7 @@ public object SsdpDiscovery {
         mxSeconds: Int = DEFAULT_MX_SECONDS,
         bindInterface: NetworkInterface? = null,
         bindSocket: (DatagramSocket) -> Unit = {},
-    ): List<DiscoveredDevice> {
+    ): List<DiscoveredDevice>? {
         val locations = linkedMapOf<String, SsdpLocation>()
         Diag.log(
             TAG,
@@ -112,7 +113,8 @@ public object SsdpDiscovery {
                 collectReplies(socket, deadline, locations)
             }
         } catch (e: IOException) {
-            Diag.warn(TAG, "dewidebug SSDP scan socket error: ${e.message}", e)
+            Diag.warn(TAG, "dewidebug SSDP scan socket error after ${locations.size} location(s): ${e.message}", e)
+            if (locations.isEmpty()) return null
         }
         val devices = locations.values.mapNotNull { describeRenderer(it, http) }
         Diag.log(

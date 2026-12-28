@@ -94,7 +94,7 @@ class SsdpDiscoveryTest {
                     timeoutMs = 400L,
                     http = http,
                     mxSeconds = 1,
-                )
+                )!!
                 serverThread.join(1_000)
 
                 assertEquals(1, found.size)
@@ -149,13 +149,13 @@ class SsdpDiscoveryTest {
                     http = boundHttp,
                     mxSeconds = 1,
                     bindSocket = { socket -> boundSockets += socket },
-                )
+                )!!
                 val foundFallback = SsdpDiscovery.scanTarget(
                     target = InetSocketAddress("127.0.0.1", responder.localPort),
                     timeoutMs = 300L,
                     mxSeconds = 1,
                     bindSocket = { throw java.io.IOException("simulated bindSocket failure") },
-                )
+                )!!
                 running.set(false)
                 serverThread.join(1_000)
 
@@ -167,5 +167,20 @@ class SsdpDiscoveryTest {
                 assertEquals("Fake renderer", foundFallback.single().name)
             }
         }
+    }
+
+    @Test
+    fun `a search that could not be made is not one that nobody answered`() {
+        val nobodyThere = DatagramSocket(0, InetAddress.getByName("127.0.0.1")).use { silent ->
+            SsdpDiscovery.scanTarget(InetSocketAddress("127.0.0.1", silent.localPort), timeoutMs = 50L)
+        }
+        val notMade = SsdpDiscovery.scanTarget(
+            target = InetSocketAddress("127.0.0.1", 1900),
+            timeoutMs = 50L,
+            bindSocket = { socket -> socket.close() },
+        )
+
+        assertEquals(emptyList<DiscoveredDevice>(), nobodyThere)
+        assertNull(notMade)
     }
 }

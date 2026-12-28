@@ -22,6 +22,7 @@ import com.dewijones92.totum.playback.cast.WifiLanNetwork
 import com.dewijones92.totum.playback.cast.discovery.AirPlayFeatures
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.cast.discovery.KeptThroughMisses
 import com.dewijones92.totum.playback.cast.discovery.NearbyDeduplicator
 import com.dewijones92.totum.playback.cast.discovery.SsdpDiscovery
 import com.dewijones92.totum.playback.cast.tv.TvWire
@@ -116,7 +117,7 @@ class AndroidNearbyScanner(
     atHome: StateFlow<Boolean>,
     scope: CoroutineScope,
     searchWanted: Flow<Boolean> = flowOf(true),
-    private val ssdpScan: (NetworkInterface?) -> List<DiscoveredDevice> = { iface ->
+    private val ssdpScan: (NetworkInterface?) -> List<DiscoveredDevice>? = { iface ->
         val app = context.applicationContext
         val wifiNetwork = WifiLanNetwork.activeWifiNetwork(app)
         SsdpDiscovery.scan(
@@ -476,14 +477,15 @@ class AndroidNearbyScanner(
         }
         emit(emptyList())
         val wifi = appContext.getSystemService(WifiManager::class.java)
+        val kept = KeptThroughMisses()
         while (currentCoroutineContext().isActive) {
-            val found = scanDlnaWithLock(wifi)
-            emit(found)
+            val network = WifiLanNetwork.activeWifiNetwork(appContext)
+            emit(kept.after(scanDlnaWithLock(wifi), network))
             delay(SSDP_RESCAN_MS)
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun scanDlnaWithLock(wifi: WifiManager?): List<DiscoveredDevice> {
+    private fun scanDlnaWithLock(wifi: WifiManager?): List<DiscoveredDevice>? {
         val lock = runCatching {
             wifi?.createMulticastLock(MULTICAST_LOCK_TAG)?.apply {
                 setReferenceCounted(false)
@@ -496,7 +498,7 @@ class AndroidNearbyScanner(
         return try {
             runCatching { ssdpScan(wifiIface) }.onFailure { err ->
                 Diag.warn(TAG, "dewidebug nearby SSDP scan threw: ${err.message}", err)
-            }.getOrDefault(emptyList())
+            }.getOrNull()
         } finally {
             runCatching {
                 if (lock?.isHeld == true) lock.release()

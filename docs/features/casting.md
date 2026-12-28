@@ -535,6 +535,11 @@ When only the sound goes out although there is a picture, the card says why: mob
 could not be loaded, or only the sound saved and no internet. The reason is the queue's own (`WhyOnlySound`). While a device waits at an item that
 failed, the failure stays on the card, on a device of the Pi too.
 
+What the system says about a file, with its path, goes to the log only. The card says "Totum could not read the file" or "The file is no
+longer there" (`CastFailures.whyOf`; Claude's choice, 26 Dec 2026). A file that is gone is told at the first miss, because asking again does
+not bring it back; anything else after three failures in a minute. On a DLNA, AirPlay or Kodi device an item whose file is gone is then given up
+at once, and the queue's notice says "its file is no longer on this phone" (ADR 201, amended 28 Dec 2026).
+
 A failure that is over goes from the card, and its step is again what it was. The code that decides fills it through `SendingRecorder`; `SendingWords` puts it into words. A device that says nothing gets "not known".
 In the log: `dewidebug sending <item> to "<device>" over <way> …`, one line for each change. In a report: `cast.sending` and
 `targets.<id>.sending`, the same line. While a device is being connected to, the progress strip says so, with Cancel.
@@ -685,6 +690,10 @@ they accept is decoded: the picture moves, the sound is heard, both are as long 
 What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart is
 still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
 pieces do not have it, so they are the next step.
+
+The matrix plays from the Pi's code. The installed phone app itself is tried too (`.github/workflows/real-apps.yml`,
+[ADR 301](../adr/0301-the-installed-app-plays-to-the-installed-tv-app-on-pull-requests.md)): its buttons are pressed on an emulator, and
+CastBay, or at night Kodi, has to do what was asked.
 
 The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and
 the PC page are not in the matrix; `CastStreamServer*Test`, the player soak and "PC screen page (browser)" cover them. Checks for a

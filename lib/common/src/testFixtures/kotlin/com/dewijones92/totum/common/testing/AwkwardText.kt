@@ -61,6 +61,7 @@ public object AwkwardText {
         "2001:db8::7", "[2001:DB8::a:7]:443", "::ffff:192.0.2.9", "::1", "::", "a::b", "Queue::add",
         "password=\"p q\"", "\"api_key\": \"k\\\"1\"", "\\\"secret\\\":\\\"s1\\\"", "cookie='c1", "token=true",
         "token=\"\"",
+        "phone:audio:42.L21hZGUvdXA", "phone:video:g-7.", "phone", "home-file:audio:0a1b2c3d4e5f6071",
         "21:03:48.123",
         "key", "sig", "signature", "\u017Fig", "otp", "monkey", "S02E03", "12.5.2026", "<redacted>", "<secret>",
         "\$1", "\\",

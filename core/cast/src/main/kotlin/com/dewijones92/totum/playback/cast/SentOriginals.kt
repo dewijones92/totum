@@ -58,7 +58,7 @@ internal class SentOriginals(
             itsPicture = if (kind.picture) {
                 Part.Sent(SendingFacts.shapeOf(kind.codec, height = null).copy(container = container), Made.AsItIs)
             } else {
-                SendingFacts.noPicture(item.listening)
+                SendingFacts.noPicture(item)
             },
             itsSound = if (kind.picture) {
                 Part.Sent(Shape(codec = SendingFacts.nameOfSound(kind.sound)), Made.AsItIs)
@@ -81,7 +81,7 @@ internal class SentOriginals(
         val reply = try {
             asked.reply(request)
         } catch (e: IOException) {
-            failures.failed(asked.mediaId, "the original", e)
+            failures.failed(asked.mediaId, "the original", SourceGone.orSame(asked.address, e))
             throw e
         }
         failures.worked(asked.mediaId)

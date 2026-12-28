@@ -126,7 +126,12 @@ public class EveryRuleRedactor(
             """(?:(?<![A-Za-z0-9])|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2}))""" +
                 """sk-[A-Za-z0-9_-]{20}[A-Za-z0-9_-]*"""
 
+        private const val PHONE_FILE =
+            """(phone(?:-media\.totum\.invalid)?(?::|/|%3[Aa])(?:video|audio|photo)(?::|/|%3[Aa])[A-Za-z0-9_-]+)""" +
+                """\.[A-Za-z0-9_-]+"""
+
         private val SHARED_RULES: List<Rule> = listOf(
+            Rule(Regex(PHONE_FILE), "$1"),
             Rule(Regex("""(?i)(https?|ftp)://[^\s/@:"'<>]+:[^\s/@"'<>]+@"""), "$1://"),
             Rule(
                 Regex(
