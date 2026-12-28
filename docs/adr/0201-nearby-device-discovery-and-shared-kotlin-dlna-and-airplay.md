@@ -319,7 +319,7 @@ phone" and does not name the TV (`QueueNotice.FileIsGone`).
 the same reason. If it gets to its end, it was played.
 
 `CastStreamServer` tells it each time the file is asked for (`CastTvPort.fileGone`), of a converted stream and of an original alike, and only when the disk
-says that the file is not there.
+says that the file is not there. Such an original is not sent another way when the device refuses it: every way reads the same file.
 
 **Not covered:** a `content:` address, a Chromecast, the PC screen, and the Pi's own devices. There the device or its player gives up by itself, as before.
 

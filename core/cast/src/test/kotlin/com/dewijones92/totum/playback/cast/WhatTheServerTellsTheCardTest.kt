@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
+import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
@@ -171,15 +172,15 @@ class WhatTheServerTellsTheCardTest {
     fun `an original whose file was deleted is said to be gone, on the card and to the one who sends it`() {
         val item = soundFile()
         val given = originalOf(item)
-        val load = server.loadOf(given, "Song", startAtMs = 0) { null }
+        val load = server.loadOf(given, "Song", startAtMs = 0) { error("it is not sent another way") }
         assertTrue(File(item.uri).delete())
 
         assertEquals(502, get(given.url).first)
 
         assertEquals(listOf("song"), tv.filesGone)
         assertEquals(Why(Reason.FILE_IS_GONE), (state(StepKind.FETCHES_SOUND) as StepState.Failed).why)
-        checkNotNull(load.ifRefused).invoke(0)
-        assertEquals("no other way brings it back", Reason.FILE_IS_GONE, told.tried.single().why.reason)
+        assertNull("no other way brings it back", checkNotNull(load.ifRefused).invoke(0))
+        assertEquals("and the card keeps the reason", Reason.FILE_IS_GONE, told.failure?.reason)
     }
 
     @Test

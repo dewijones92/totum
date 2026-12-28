@@ -110,7 +110,8 @@ internal class SentOriginals(
         val reason = when (over.why) {
             OriginalRefusal.THE_DEVICE_WOULD_NOT -> Reason.REFUSED
             OriginalRefusal.ITS_SOURCE_BROKE -> Reason.CANNOT_BE_READ
-            OriginalRefusal.ITS_FILE_IS_GONE -> Reason.FILE_IS_GONE
+            // Any other way reads the same file, and by now the queue may be at the next item.
+            OriginalRefusal.ITS_FILE_IS_GONE -> return null
         }
         tvs.sendings(mediaId)?.run {
             tryAnotherWay(mediaId, Why(reason))
