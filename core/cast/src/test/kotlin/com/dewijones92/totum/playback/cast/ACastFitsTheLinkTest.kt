@@ -121,7 +121,8 @@ class ACastFitsTheLinkTest {
     fun `the page's manifest offers every picture with what it takes, and a stall sends nothing again`() {
         val manifest = manifest()
 
-        assertEquals(4, Regex("<Representation id=\"v\\d\"").findAll(manifest).count())
+        val heights = Regex("<Representation id=\"v\\d\"[^>]* height=\"(\\d+)\"").findAll(manifest)
+        assertEquals(listOf("2160", "1080", "720", "480"), heights.map { it.groupValues[1] }.toList())
         assertTrue(manifest, manifest.contains("bandwidth=\"3000000\" width=\"1920\" height=\"1080\""))
         assertNull(server.stepDown("yt"))
     }

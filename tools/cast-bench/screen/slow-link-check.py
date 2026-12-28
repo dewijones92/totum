@@ -27,7 +27,8 @@ from playwright.sync_api import sync_playwright
 
 page_path, shots = Path(sys.argv[1]), Path(sys.argv[2])
 FILM_S = 150
-RUNGS = [(360, 640, 1500), (240, 426, 600), (144, 256, 200)]
+PIECE_S = 5
+RUNGS = [(360, 640, 1500), (240, 426, 900), (144, 256, 80)]
 SETTINGS = "    player.configure(settings());\n"
 WATCH = """() => {
   const video = document.getElementById('video');
@@ -64,7 +65,9 @@ def make_film(folder):
     for at, (height, width, kbps) in enumerate(RUNGS):
         ffmpeg("-f", "lavfi", "-i", f"testsrc2=size={width}x{height}:rate=25:duration={FILM_S},noise=alls=12:allf=t",
                "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", "-pix_fmt", "yuv420p",
-               "-b:v", f"{kbps}k", "-minrate", f"{kbps}k", "-maxrate", f"{kbps}k", "-g", "125", "-keyint_min", "125",
+               "-b:v", f"{kbps}k", "-minrate", f"{kbps}k", "-maxrate", f"{kbps}k", "-bufsize", f"{kbps}k",
+               "-rc_init_occupancy", f"{kbps}k",
+               "-g", str(25 * PIECE_S), "-keyint_min", str(25 * PIECE_S),
                *whole, str(folder / f"r{at}.mp4"))
     ffmpeg("-f", "lavfi", "-i", f"sine=frequency=330:duration={FILM_S}", "-c:a", "libopus", "-b:a", "64k", "-ac", "2",
            "-movflags", "+empty_moov+default_base_moof+dash+global_sidx", "-frag_duration", "4000000", "-f", "mp4",
@@ -78,6 +81,22 @@ def spans(data):
         found[kind.decode()] = (at, at + size - 1)
         at += size
     return f"0-{found['moov'][1]}", "{}-{}".format(*found["sidx"])
+
+
+def pieces(data):
+    begin, last = map(int, spans(data)[1].split("-"))
+    box = data[begin:last + 1]
+    wide = box[8] == 1
+    timescale = struct.unpack(">I", box[16:20])[0]
+    at = 28 if not wide else 36
+    first = last + 1 + (struct.unpack(">Q", box[28:36])[0] if wide else struct.unpack(">I", box[24:28])[0])
+    count = struct.unpack(">H", box[at + 2:at + 4])[0]
+    found, ticks = [], 0
+    for number in range(count):
+        size, length = struct.unpack(">II", box[at + 4 + number * 12:at + 12 + number * 12])
+        found.append((first, size & 0x7FFFFFFF, ticks / timescale))
+        first, ticks = first + (size & 0x7FFFFFFF), ticks + length
+    return found
 
 
 def manifest_of(files, seconds, rungs):
@@ -133,7 +152,10 @@ class Phone:
         time.sleep(max(0, wait))
 
     def pictures_asked(self, since=0.0):
-        return [name for at, name in self.asked if at >= since and name.startswith("video/")]
+        return [name for at, name, _ in self.asked if at >= since and name.startswith("video/")]
+
+    def opened(self):
+        return len([name for _, name, _ in self.asked if name == "manifest.mpd"])
 
     def last(self):
         return self.reports[-1] if self.reports else {}
@@ -191,12 +213,12 @@ class Phone:
             def film(self, what):
                 if time.time() < phone.broken_until:
                     return self.reply(503, b"broken on purpose", "text/plain")
-                phone.asked.append((time.time(), what))
+                wanted = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+                phone.asked.append((time.time(), what, int(wanted[1]) if wanted else 0))
                 if what == "manifest.mpd":
                     return self.reply(200, phone.manifest, "application/dash+xml")
                 data = phone.files[what]
                 kind = "video/mp4" if what.startswith("video/") else "audio/mp4"
-                wanted = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
                 if not wanted:
                     return self.reply(200, data, kind)
                 first, last = int(wanted[1]), min(int(wanted[2] or len(data) - 1), len(data) - 1)
@@ -232,6 +254,23 @@ def wait_until(page, wanted, seconds):
             return True
         page.wait_for_timeout(200)
     return bool(wanted())
+
+
+def shown(page):
+    return page.evaluate("""() => new Promise((done) => {
+      const video = document.getElementById('video'), at = video.currentTime;
+      setTimeout(() => done({ height: video.videoHeight, moved: Math.round((video.currentTime - at) * 1000),
+        ready: video.readyState, words: document.getElementById('status').textContent }), 500);
+    })""")
+
+
+def takes(phone, height):
+    kbps = dict(rung.split(":") for rung in phone.last().get("rungs", "").split(","))
+    return int(kbps[str(height)]) * 4 / 3
+
+
+def told_kbps(phone):
+    return int(phone.last().get("kbps", 0))
 
 
 def open_page(browser, phone):
@@ -276,6 +315,34 @@ def a_link_that_fails(browser, phone_of):
     after.close()
 
 
+def a_fresh_sound(page, phone):
+    at = page.evaluate("document.getElementById('video').currentTime")
+    since, seen, before = time.time(), len(freezes(page)), {(name, first) for _, name, first in phone.asked}
+    phone.send({"do": "sound"})
+    page.wait_for_timeout(8_000)
+    again = [(name, first) for when, name, first in phone.asked if when >= since and (name, first) in before]
+    check("told that the sound is new, it fetches the sound again", any(name == "audio/sound.mp4" for name, _ in again))
+    begins = {first: second for first, _, second in pieces(phone.files["video/r2.mp4"])}
+    places = sorted(begins[first] for name, first in again if name == "video/r2.mp4" and first in begins)
+    check("the picture comes again with it, but on a slow link the next 20 s stay",
+          bool(places) and places[0] > at + 20 - PIECE_S, f"at {at:.1f} s, asked again from {places}")
+    check("and nothing freezes for it", len(freezes(page)) == seen, str(freezes(page)))
+
+
+def the_link_is_better(page, phone):
+    needed, before = takes(phone, 240), told_kbps(phone)
+    check("the link is too slow for the next picture up, and the page says so", 0 < before < needed,
+          f"{before} kbit/s, and 240p takes {needed:.0f}")
+    since = time.time()
+    phone.kbps = 8000
+    phone.send({"do": "seek", "pos": 5_000})
+    rose = wait_until(page, lambda: told_kbps(phone) > needed, 15)
+    small = set(phone.pictures_asked(since))
+    check("with nothing but small pieces it finds out that the link is better", rose and small == {"video/r2.mp4"},
+          f"{told_kbps(phone)} kbit/s after {time.time() - since:.1f} s, from {small}")
+    check("and it plays on from there", wait_until(page, lambda: shown(page)["moved"] > 300, 10), str(shown(page)))
+
+
 def a_link_too_slow(browser, phone_of):
     old, new = phone_of("before, a link too slow", 1100, old=True), phone_of("a link too slow", 1100)
     before, after = open_page(browser, old), open_page(browser, new)
@@ -292,17 +359,26 @@ def a_link_too_slow(browser, phone_of):
     check("told to go lower, it does", wait_until(after, lambda: new.last().get("height") == "144", 5), str(new.last()))
     said = wait_until(after, lambda: "The link is slow, so the picture is 144p" in after.text_content("#status"), 30)
     check("and says why in plain words", said, after.text_content("#status"))
+
+    def plays_lower(now):
+        return (now["height"] == 144 and now["moved"] > 300 and now["ready"] >= 3
+                and "The link is slow, so the picture is 144p" in now["words"] and new.last().get("buffering") == "0")
+
+    wait_until(after, lambda: plays_lower(shown(after)), 40)
+    now = shown(after)
+    check("the 144p picture is on the screen, it moves, and the page says why it is 144p", plays_lower(now), str(now))
     after.screenshot(path=str(shots / "slow-link.png"))
-    after.wait_for_timeout(10_000)
+    after.wait_for_timeout(5_000)
     since, seen = time.time(), len(freezes(after))
     after.wait_for_timeout(30_000)
     check("before: it froze again and again", len(freezes(before)) >= 3, str(freezes(before)))
     check("now: with the lower picture it freezes no more", len(freezes(after)) == seen, str(freezes(after)))
-    check("it did not start the film again to change the picture",
-          len([name for _, name in new.asked if name == "manifest.mpd"]) == 1)
+    check("it did not start the film again to change the picture", new.opened() == 1)
     asked = set(new.pictures_asked(since))
     check("only the lower picture is fetched now", asked == {"video/r2.mp4"}, str(asked))
-    new.kbps = 8000
+    a_fresh_sound(after, new)
+    the_link_is_better(after, new)
+    seen = len(freezes(after))
     new.send({"do": "quality", "height": 360, "why": "better"})
     check("told the link is better, it goes back up",
           wait_until(after, lambda: new.last().get("height") == "360", 5), str(new.last()))
@@ -322,7 +398,7 @@ def a_page_that_stands_still(page, phone):
       video.addEventListener('emptied', () => { delete video.currentTime; }, { once: true });
       return at;
     }""")
-    loads = len([name for _, name in phone.asked if name == "manifest.mpd"])
+    loads = phone.opened()
     told = wait_until(page, lambda: phone.last().get("stuck") == "1", 12)
     check("a page that stands still with media in hand says so, and not that the link is slow",
           told and phone.last().get("buffering") == "0", str(phone.last()))
@@ -330,7 +406,7 @@ def a_page_that_stands_still(page, phone):
     check("and says it to the person", "stood still" in words, words)
     page.screenshot(path=str(shots / "stood-still.png"))
     check("it tries to go on by itself", wait_until(page, lambda: page.evaluate("window.pauses") > 0, 8))
-    again = wait_until(page, lambda: len([n for _, n in phone.asked if n == "manifest.mpd"]) > loads, 30)
+    again = wait_until(page, lambda: phone.opened() > loads, 30)
     check("and when that does not help it opens the film again", again)
     since = len(phone.reports)
     moved = wait_until(page, lambda: page.evaluate("document.getElementById('video').currentTime") > at + 2, 20)
@@ -345,12 +421,17 @@ def main():
     shots.mkdir(parents=True, exist_ok=True)
     page_now = page_path.read_text(encoding="utf-8")
     assert page_now.count(SETTINGS) == 1, "the page no longer sets its buffer in the one line this check takes out"
+    judged = int(re.search(r"judgedBytes: (\d+)", page_now)[1])
     pages = {False: page_now.encode(), True: page_now.replace(SETTINGS, "").encode()}
     with tempfile.TemporaryDirectory() as folder:
         make_film(Path(folder))
         files = {f"video/r{at}.mp4": (Path(folder) / f"r{at}.mp4").read_bytes() for at in range(len(RUNGS))}
         files["audio/sound.mp4"] = (Path(folder) / "sound.mp4").read_bytes()
     say("film made: " + ", ".join(f"{name} {len(data) * 8 // FILM_S // 1000}kbit/s" for name, data in files.items()))
+    lowest = [size for _, size, _ in pieces(files["video/r2.mp4"])]
+    check("every piece of the lowest picture is too small to be judged alone, as a real 144p one is",
+          len(lowest) == FILM_S // PIECE_S and max(lowest) < judged,
+          f"{len(lowest)} pieces of {min(lowest)} to {max(lowest)} bytes, {judged} are judged")
 
     def phone_of(name, kbps, old=False):
         return Phone(name, pages[old], files, manifest_of(files, FILM_S, 1 if old else len(RUNGS)), kbps)
