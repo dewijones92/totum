@@ -2678,3 +2678,12 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 | YouTube comments UI with badges, collapsible long text, largest font size (`2x`), expanded replies, sort switching, clickable timestamp seeking, distinct error/disabled/empty states; pictures `comments-rich-list`, `comments-rich-list-largest-letters`, `comments-replies-expanded` | instrumented | `:app` `PlayerCommentsUpgradeTest` |
 
 Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.
+
+## DLNA Wi-Fi binding, VPN search warning, and HLS subtitles (27 Dec 2026)
+
+| What | Kind | Tests |
+|---|---|---|
+| SSDP socket binding hook, fallback when binding fails, UPnP HTTP `openConnection` seam, and LAN IP selection excluding VPN interface prefixes (`tun`, `wg`, `ppp`, `tap`, `utun`, `ipsec`) | JVM | `:core:cast` `SsdpDiscoveryTest` (+1), `UpnpTest` (+1), `CastAddressTest` (+1) |
+| VPN search warning gate (no dialog when VPN off, shows once when VPN on, no loop during open search, resets on close/dismiss) and `NearbyDeviceController.vpnActive` | JVM | `:app` `VpnSearchWarningGateTest` (5), `NearbyDeviceControllerTest` (+1) |
+| VPN warning dialog shown when opening device picker with VPN on (shot `vpn-device-search-warning`), dismissed on "Search anyway" without looping on scan ticks, absent when VPN off | instrumented | `:app` `VpnDeviceSearchWarningTest` (2) |
+| HLS master playlist `#EXT-X-MEDIA:TYPE=SUBTITLES` (`GROUP-ID="subs"`, chosen language `DEFAULT=YES,AUTOSELECT=YES`, clean omission with no subs), `CastStreamServer` serving `subtitles/N.m3u8` and cleaned/converted `subtitles/N.vtt` with CORS + 404 for unknown indices, `/cast-out` allowing `subtitles/N.m3u8`, optional DIDL-Lite `text/vtt` resource | JVM | `:core:cast` `HlsPlaylistTest` (+2), `CastStreamServerHlsPictureTest` (+2), `UpnpTest` (+1), `DlnaControlTest` (+1); `:cli` `PublicCastsTest` (+1 path) |

@@ -1391,6 +1391,9 @@
     <string name="cast_vpn_banner_nearby_body">Your VPN is routing your local network, so nearby TVs may not be able to reach this phone. Turn off the VPN or exclude Totum in your VPN app.</string>
     <string name="cast_vpn_open_settings">VPN settings</string>
     <string name="cast_vpn_settings_failed">⚠️ The VPN settings could not be opened</string>
+    <string name="cast_vpn_search_title">⚠️ VPN is on</string>
+    <string name="cast_vpn_search_body">Finding or playing on nearby TVs and speakers often misses devices or behaves badly while a VPN is on. Turning the VPN off usually fixes it.</string>
+    <string name="cast_vpn_search_continue">Search anyway</string>
     <string name="cast_strip_saving_data">📶 Sound only, to save mobile data</string>
     <string name="cast_strip_show_picture">Show the picture</string>
     <string name="library_starred">Starred</string>
