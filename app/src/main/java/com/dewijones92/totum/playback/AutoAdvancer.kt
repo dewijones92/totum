@@ -75,7 +75,7 @@ internal class AutoAdvancer(
                         }
                     }
                     is PlaybackEvent.CarriedOn -> Unit
-                    is PlaybackEvent.CouldNotPlay -> Unit
+                    is PlaybackEvent.CouldNotPlay, is PlaybackEvent.PictureLeftOut -> Unit
                     is PlaybackEvent.RefusedThere -> Unit
                     is PlaybackEvent.CrossedOver -> Diag.log(
                         "advance",

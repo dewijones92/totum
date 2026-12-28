@@ -93,10 +93,11 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
         playOneHeightLower = rung("one lower", queue::playCurrentOneHeightLower),
         playOverSabr = rung("SABR") { sabrServes },
         playTheWholeFile = rung("whole file", queue::playCurrentFromItsWholeFile),
-        playTallerCopy = { at, withPicture ->
-            val name = if (withPicture) "taller copy" else "taller copy's sound"
-            queue.playCurrentFromTallerCopy(at, withPicture).also { asked += "$name: $it" }
+        playTallerCopy = { at, beforeTheSound ->
+            val name = if (beforeTheSound) "taller copy" else "taller copy, after the sound"
+            queue.playCurrentFromTallerCopy(at, beforeTheSound).also { asked += "$name: $it" }
         },
+        playsTheTallerCopy = queue::playsTheTallerCopy,
         playWithoutThePicture = rung("sound", queue::playCurrentWithoutThePicture),
         linkQuality = { link },
         freshStarts = queue.freshStarts,
@@ -123,13 +124,16 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
         return controller.lastItem?.mediaUrl?.value to controller.played.size
     }
 
-    private suspend fun TestScope.fails(at: Long = PLACE): Pair<String?, Int> {
-        controller.failStream(StreamFailure(MediaItemId(ID), at, Reason.Rejected))
+    private suspend fun TestScope.fails(at: Long = PLACE, reason: Reason = Reason.Rejected): Pair<String?, Int> {
+        controller.failStream(StreamFailure(MediaItemId(ID), at, reason))
         return settled()
     }
 
-    private suspend fun TestScope.givenUpOnTheStream(at: Long = PLACE): Pair<String?, Int> {
-        queue().playNow(video())
+    private suspend fun TestScope.givenUpOnTheStream(
+        at: Long = PLACE,
+        queue: PlaybackQueue = queue(),
+    ): Pair<String?, Int> {
+        queue.playNow(video())
         assertEquals(STREAM to 1, settled())
         assertEquals("the stream gets its second chance", STREAM to 2, fails(at))
         return fails(at)
@@ -137,7 +141,7 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
 
     private fun assertItsSoundPlaysAndThatIsSaid(times: Int) {
         assertEquals("the picture is off", true, controller.lastAudioOnly)
-        assertEquals(List(times) { 2160 }, refused.map { it.soundOfHeight })
+        assertEquals(List(times) { homeHeight }, refused.map { it.soundOfHeight })
         assertTrue("a TV can be offered", refused.all { it.problem?.isPicture == true && it.item != null })
     }
 
@@ -155,13 +159,59 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
         }
 
     @Test
-    fun `gone from its site and not to be shown here, the copy at home plays as sound, and that is said`() = runTest {
+    fun `an upright copy whose longer side was kept as its height is still shown with its picture`() = runTest {
+        homeHeight = 1920
         decodesAtAll = false
 
         assertTrue(queue().playNow(video()))
 
         assertEquals(HOME to 1, settled())
+        assertEquals("with its picture", false, controller.lastAudioOnly)
+        assertEquals("and nobody is told that it would not", emptyList<RefusedTap>(), refused)
+    }
+
+    @Test
+    fun `a picture the player leaves out, with no error, is said too`() = runTest {
+        queue().playNow(video())
+        assertEquals(HOME to 1, settled())
+
+        controller.leaveThePictureOut(CANNOT_SHOW)
+
+        assertEquals(HOME to 2, settled())
         assertItsSoundPlaysAndThatIsSaid(times = 1)
+        controller.leaveThePictureOut(CANNOT_SHOW)
+        assertEquals("it does not go round", HOME to 2, settled())
+        assertItsSoundPlaysAndThatIsSaid(times = 1)
+    }
+
+    @Test
+    fun `a picture left out of anything else changes nothing`() = runTest {
+        onItsSite()
+        queue().playNow(video())
+        assertEquals(STREAM to 1, settled())
+
+        controller.leaveThePictureOut(CANNOT_SHOW)
+
+        assertEquals(STREAM to 1, settled())
+        assertEquals(emptyList<RefusedTap>(), refused)
+    }
+
+    @Test
+    fun `Watch tries the picture of the copy at home again after its sound`() = runTest {
+        val queue = queue()
+        queue.playNow(video())
+        settled()
+        controller.failToPlay(CANNOT_SHOW)
+        assertEquals(HOME to 2, settled())
+
+        queue.wantsThePictureAgain(MediaItemId(ID))
+        queue.replayCurrent(PLACE)
+
+        assertEquals(HOME to 3, settled())
+        assertEquals(false, controller.lastAudioOnly)
+        controller.failToPlay(CANNOT_SHOW)
+        assertEquals("and its sound follows again", HOME to 4, settled())
+        assertEquals(true, controller.lastAudioOnly)
     }
 
     @Test
@@ -182,20 +232,6 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
 
     @Test
     fun `by auto-play too the queue goes on, with the sound of a copy it cannot show`() = runTest {
-        decodesAtAll = false
-        goesThroughTheQueue {}
-    }
-
-    @Test
-    fun `by auto-play too the queue goes on, when only the decoder knows that it cannot show the copy`() = runTest {
-        goesThroughTheQueue {
-            assertEquals("with its picture first", false, controller.lastAudioOnly)
-            controller.failToPlay(CANNOT_SHOW)
-            settled()
-        }
-    }
-
-    private suspend fun TestScope.goesThroughTheQueue(untilItsSoundPlays: TestScope.() -> Unit) {
         onItsSite(BEFORE)
         onItsSite(AFTER)
         queue().playAll(listOf(video(BEFORE), video(), video(AFTER)))
@@ -203,7 +239,9 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
 
         controller.endCurrent()
         assertEquals(HOME, settled().first)
-        untilItsSoundPlays()
+        assertEquals("with its picture first", false, controller.lastAudioOnly)
+        controller.failToPlay(CANNOT_SHOW)
+        settled()
         assertItsSoundPlaysAndThatIsSaid(times = 1)
 
         controller.endCurrent()
@@ -236,20 +274,30 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
     }
 
     @Test
-    fun `it is given up on in its turn, and does not come back`() = runTest {
+    fun `it is given up on in its turn for the stream's own sound, and does not come back`() = runTest {
         onItsSite()
-        assertEquals(HOME to 3, givenUpOnTheStream())
+        val queue = queue()
+        assertEquals(HOME to 3, givenUpOnTheStream(queue = queue))
 
         assertEquals("one fault does not end it", HOME to 4, fails())
         asked.clear()
-        assertEquals("it was tried", HOME to 4, fails())
+        assertEquals("it was tried, so the sound of the stream is next", SOUND to 5, fails())
 
-        assertEquals(
-            listOf("disk: false", "whole file: false") +
-                listOf("taller copy: false", "sound: false", "taller copy's sound: false"),
-            asked,
-        )
+        assertEquals(listOf("disk: false", "whole file: false", "taller copy: false", "sound: true"), asked)
+        assertEquals(PLACE, controller.lastStartPositionMs)
+        assertEquals(MediaItemId(ID) to PlayedFrom.STREAM, queue.playedFrom.value)
+        assertEquals("the sound is replayed, not the copy at home", SOUND to 6, fails())
+        assertEquals("nothing goes round", SOUND to 6, fails())
         assertEquals(1, movedOn)
+    }
+
+    @Test
+    fun `a server at home that does not answer is not waited for again and again`() = runTest {
+        onItsSite()
+        assertEquals(HOME to 3, givenUpOnTheStream())
+
+        assertEquals(HOME to 4, fails(reason = Reason.Unreachable))
+        assertEquals(SOUND to 5, fails(reason = Reason.Unreachable))
     }
 
     @Test
@@ -266,7 +314,7 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
     }
 
     @Test
-    fun `with no sound of its own in the stream, the sound of a copy it cannot show is the last way`() = runTest {
+    fun `with no sound of its own in the stream, a copy it probably cannot show is tried last`() = runTest {
         onItsSite(withItsSoundAlone = false)
         decodesAtAll = false
 
@@ -274,19 +322,26 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
 
         assertEquals(
             listOf("disk: false", "whole file: false") +
-                listOf("taller copy: false", "sound: false", "taller copy's sound: true"),
+                listOf("taller copy: false", "sound: false", "taller copy, after the sound: true"),
             asked,
         )
         assertEquals(PLACE, controller.lastStartPositionMs)
+        assertEquals("with its picture", false, controller.lastAudioOnly)
+
+        controller.failToPlay(CANNOT_SHOW)
+        assertEquals(HOME to 4, settled())
         assertItsSoundPlaysAndThatIsSaid(times = 1)
 
-        assertEquals(HOME to 4, fails())
-        assertEquals("then the queue moves on", HOME to 4, fails())
+        assertEquals(HOME to 5, fails())
+        assertEquals("the stream is asked once more, without its picture", STREAM to 6, fails())
+        assertEquals(true, controller.lastAudioOnly)
+        assertEquals(STREAM to 7, fails())
+        assertEquals("then the queue moves on", STREAM to 7, fails())
         assertEquals(1, movedOn)
     }
 
     @Test
-    fun `when rescues that start and fail are used up, a copy that was not tried still is, once`() = runTest {
+    fun `when rescues that start and fail are used up, what was not tried still is, each once`() = runTest {
         onItsSite()
         sabrServes = true
         givenUpOnTheStream(NEAR_THE_START)
@@ -296,7 +351,13 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
 
         assertEquals(HOME to 5, fails(NEAR_THE_START))
 
-        assertEquals(listOf("disk: false", "taller copy: true"), asked)
+        assertEquals(listOf("disk: false", "whole file: false", "taller copy: true"), asked)
+        assertEquals(HOME to 6, fails(NEAR_THE_START))
+        assertEquals("then the sound", SOUND to 7, fails(NEAR_THE_START))
+        assertEquals(SOUND to 8, fails(NEAR_THE_START))
+        assertEquals(0, movedOn)
+        assertEquals("then the queue moves on", SOUND to 8, fails(NEAR_THE_START))
+        assertEquals(1, movedOn)
     }
 
     @Test

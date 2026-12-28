@@ -566,6 +566,9 @@ class VideoPlaybackLauncher(
         }
     }
 
+    /** Whether the stream looked up last is that of [id], so that its other qualities and its sound are at hand. */
+    fun holds(id: MediaItemId): Boolean = current?.item?.id == id
+
     /**
      * Switches the current video to audio-only ("Listen") — replays the same
      * item with just the audio stream, so there's no video track (the player
