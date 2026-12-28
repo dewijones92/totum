@@ -21,7 +21,7 @@ import com.dewijones92.totum.ui.common.LocalItemShield
 val LocalTrail = staticCompositionLocalOf<TrailNavigation?> { null }
 
 @Composable
-internal fun TrailTiles() {
+internal fun TrailTiles(modifier: Modifier = Modifier) {
     val trail = LocalTrail.current ?: return
     val around by trail.around.collectAsStateWithLifecycle()
     val shield = LocalItemShield.current
@@ -38,7 +38,7 @@ internal fun TrailTiles() {
             onLongClick = { listing = true },
             longClickLabel = holdLabel,
             description = stringResource(R.string.trail_back_description),
-            modifier = Modifier.testTag(TRAIL_BACK_TAG),
+            modifier = modifier.testTag(TRAIL_BACK_TAG),
         )
     }
     around.forward?.let { forward ->
@@ -51,7 +51,7 @@ internal fun TrailTiles() {
             onLongClick = { listing = true },
             longClickLabel = holdLabel,
             description = stringResource(R.string.trail_forward_description),
-            modifier = Modifier.testTag(TRAIL_FORWARD_TAG),
+            modifier = modifier.testTag(TRAIL_FORWARD_TAG),
         )
     }
 }

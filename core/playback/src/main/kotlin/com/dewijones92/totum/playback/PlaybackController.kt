@@ -161,6 +161,8 @@ public interface PlaybackController {
     /** Seeks the current item to [positionMs] (clamped to [0, duration]). */
     public fun seekTo(positionMs: Long)
 
+    public fun resetToStart(itemId: MediaItemId) {}
+
     /** Jumps back by the configured increment (10s). */
     public fun seekBackward()
 

@@ -7,6 +7,8 @@ public data class TvLoad(
     val play: Boolean,
     val rate: Float,
     val title: String,
+    val mime: String? = null,
+    val anyAddress: Boolean = false,
 )
 
 public data class TvPlayerNow(

@@ -1,7 +1,7 @@
 ---
 title: Architecture — unified seams & modules
 kind: reference
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 > **Status correction (2026-12-12).** The module table and notes below had not listed `:lib:sabr` or `:lib:ytdlp-process`, though
@@ -40,7 +40,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:lib:dailyalarms` | pure JVM | Daily alarms (ADR 18): `DailyAlarm` and the per-day state machine. Android half in `app/…/dailyalarms/`. |
 | `:lib:stats` | pure JVM | The stats log's events and every aggregation (ADR 44). |
 | `server/` | the Pi | What the app talks to on the home Pi, one compose project each (ADR 85). See `server/README.md`. |
-| `:tv` | Android/Compose | Totum TV, the receiver app: `TvActivity`, `TvScreen`, `ExoTvPlayer`, `TvAnnouncer`. Its brain (`TvReceiver`, `TvPairing`, `TvPort`, `TvCalls`) is in `:core:cast`, package `…playback.cast.tv`, beside the phone's half (`TotumTvControl`, `PairedTvs`, `TvGuests`) (ADR 297). |
+| `:tv` | Android/Compose | Totum TV, the receiver app: `TvActivity`, `TvScreen`, `ExoTvPlayer`, `TvAnnouncer`. Its brain (`TvReceiver`, `TvPairing`, `TvPort`, `TvCalls`) is in `:core:cast`, package `…playback.cast.tv`, beside the phone's half (`TotumTvControl`, `PairedTvs`, `TvGuests`) (ADR 297). What other apps send comes in through `…tv.dlna`: `TvRenderer` (the DLNA renderer, found through `SsdpPresence`) and `OtherApps`, the one owner of who may play and what is on (ADR 315). |
 | `:app` | Android/Compose | UI (`AppShell`, screens), ViewModels, manual DI (`AppContainer`), SharedPrefs impls, video resolve/launch, queue, notifications. |
 
 ## The one-seam-per-capability map

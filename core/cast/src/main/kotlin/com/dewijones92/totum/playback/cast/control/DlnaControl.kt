@@ -276,7 +276,7 @@ public class DlnaControl(
         private const val SINK_LOGGED = 240
         private const val MAX_PERCENT = 100
         private val HTTP_OK = 200..299
-        private val HLS_MIMES = setOf(
+        public val HLS_MIMES: Set<String> = setOf(
             "application/vnd.apple.mpegurl",
             "application/x-mpegurl",
             "audio/mpegurl",
