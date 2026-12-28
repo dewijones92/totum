@@ -474,6 +474,10 @@ ALLOWED_MAXLINES = {
         ["maxLines = if (expanded) Int.MAX_VALUE else DESCRIPTION_COLLAPSED_LINES"],
         "the description collapses behind an explicit 'Show more', and clips rather than dotting",
     ),
+    "app/src/main/java/com/dewijones92/totum/ui/player/CommentCard.kt": (
+        ["maxLines = if (expanded) Int.MAX_VALUE else COMMENT_COLLAPSED_LINES"],
+        "a long comment collapses behind an explicit 'Show more', and clips rather than dotting",
+    ),
 }
 MAXLINES = re.compile(r"\bmaxLines\s*=\s*[^,\n]+")
 # Every spelling of an ellipsis overflow, not just the one in use. `StartEllipsis` and

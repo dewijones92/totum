@@ -220,7 +220,11 @@ internal class ChromecastPlayer(
         if (request.still) return@synchronized playStill(request)
         val wanted = request.cast ?: CastItem(request.title, request.url, listening = !request.picture)
         liveNow = LocalManifests.isLive(wanted.uri)
-        val named = wanted.copy(mediaId = "$label|${wanted.mediaId}", skipsSilence = request.sound.skipSilence)
+        val named = wanted.copy(
+            mediaId = "$label|${wanted.mediaId}",
+            skipsSilence = request.sound.skipSilence,
+            defaultSubtitleLanguage = wantedCaptions,
+        )
         val item = if (control.showsPictures && request.picture) named else named.soundOnly()
         val whole = theOriginal(request, item)
         val load = whole ?: processed(request, item, request.startAtMs)

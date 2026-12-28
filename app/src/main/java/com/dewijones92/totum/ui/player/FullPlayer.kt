@@ -68,6 +68,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.innertube.actions.VideoRating
 import com.dewijones92.totum.innertube.comments.Comment
+import com.dewijones92.totum.innertube.comments.CommentSort
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.isLoading
@@ -477,15 +478,17 @@ data class WatchActions(
     }
 }
 
-/** Reply-thread interactions for the comments list — expand/collapse and paging. */
 data class CommentReplies(
     val threads: Map<String, RepliesState>,
     val onToggle: (Comment) -> Unit,
     val onLoadMore: (String) -> Unit,
     val onWanted: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onSelectSort: (CommentSort) -> Unit = {},
+    val onLoadMoreComments: () -> Unit = {},
+    val onRetryReplies: (Comment) -> Unit = {},
 ) {
     companion object {
-        /** Replies disabled (previews / no interactions). */
         val None: CommentReplies = CommentReplies(emptyMap(), {}, {})
     }
 }

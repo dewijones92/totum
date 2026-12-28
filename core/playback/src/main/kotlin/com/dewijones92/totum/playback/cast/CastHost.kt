@@ -13,6 +13,9 @@ import java.io.File
 import java.net.Inet4Address
 
 public object CastVpnCheck {
+    public fun isVpnActive(context: Context): Boolean =
+        CastAddress.isVpnActive(snapshotNetworks(context))
+
     public fun isVpnBlockingLan(context: Context): Boolean {
         val networks = snapshotNetworks(context)
         val address = CastAddress.choose(networks) ?: return false
@@ -26,15 +29,17 @@ public object CastVpnCheck {
         @Suppress("DEPRECATION")
         return cm.allNetworks.map { network ->
             val caps = cm.getNetworkCapabilities(network)
+            val link = cm.getLinkProperties(network)
             CastNetwork(
                 wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
                 ethernet = caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true,
                 vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true,
-                ipv4 = cm.getLinkProperties(network)?.linkAddresses.orEmpty().map { it.address }
+                ipv4 = link?.linkAddresses.orEmpty().map { it.address }
                     .filter { it is Inet4Address && !it.isLoopbackAddress }.mapNotNull { it.hostAddress },
-                routes = cm.getLinkProperties(network)?.routes.orEmpty()
+                routes = link?.routes.orEmpty()
                     .filter { it.type == android.net.RouteInfo.RTN_UNICAST && it.destination.address is Inet4Address }
                     .map { it.destination.toString() },
+                interfaceName = link?.interfaceName,
             )
         }
     }
