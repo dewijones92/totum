@@ -69,8 +69,8 @@ public class EngineDownloadStrategy(
             Diag.log(
                 "download",
                 "dewidebug ${item.item.id.value} yt-dlp selector $selector [audioOnly=$audioOnly " +
-                    "maxHeight=$maxHeight deviceBestHeight=${deviceBest ?: "uncapped"} effectiveCap=${effectiveCap ?: "uncapped"} " +
-                    "heldFromBefore=${work.sizeOfTree()}B]",
+                    "maxHeight=$maxHeight deviceBestHeight=${deviceBest ?: "uncapped"} " +
+                    "effectiveCap=${effectiveCap ?: "uncapped"} heldFromBefore=${work.sizeOfTree()}B]",
             )
             val request = DownloadRequest(
                 url = url,
