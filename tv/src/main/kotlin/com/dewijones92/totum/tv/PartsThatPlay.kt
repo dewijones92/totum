@@ -55,8 +55,10 @@ internal class PartsThatPlay(private val avoided: AvoidedDecoders) {
         return found.failure
     }
 
-    fun goOnAfter(error: PlaybackException, exo: ExoPlayer): Boolean {
-        val trouble = error.decoderTrouble() ?: return false
+    fun goOnAfter(error: PlaybackException, exo: ExoPlayer): Boolean =
+        error.decoderTrouble()?.let { goOnAfter(it, exo, error) } == true
+
+    fun goOnAfter(trouble: DecoderTrouble, exo: ExoPlayer, error: PlaybackException? = null): Boolean {
         if (trouble.tooMuch) tooMuch += trouble.part
         val isNew = trouble.decoders.map { (kind, decoder) -> avoided.avoid(kind, decoder) }.any { it }
         val known = tracks.takeUnless { it.isEmpty } ?: exo.currentTracks
@@ -64,12 +66,13 @@ internal class PartsThatPlay(private val avoided: AvoidedDecoders) {
         Diag.warn(
             TAG,
             "dewidebug load ${load?.load}: the ${trouble.part} stopped at ${exo.currentPosition}ms " +
-                "(${error.errorCodeName}, ${trouble.format.words()}, decoders=${trouble.decoders}); " +
+                "(${error?.errorCodeName ?: "no picture"}, ${trouble.format.words()}, decoders=${trouble.decoders}); " +
                 if (isNew) "the next decoder tries" else if (goesOn) "the rest goes on" else "nothing is left to try",
             error,
         )
         if (goesOn) {
             exo.playOnly(Part.PICTURE to (Part.PICTURE !in givenUp), Part.SOUND to (Part.SOUND !in givenUp))
+            if (error == null) exo.stop()
             exo.prepare()
         }
         return goesOn

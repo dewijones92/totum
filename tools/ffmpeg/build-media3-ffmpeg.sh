@@ -2,6 +2,7 @@
 # Builds libffmpegJNI.so, the sound decoder of Totum TV, for the ABIs named (armeabi-v7a, arm64-v8a, x86), into the folder that
 # lib/media3-ffmpeg packs. With its options below, this is what LGPL FFmpeg asks for: anybody can build it again, or another one.
 # usage: build-media3-ffmpeg.sh <abi>...
+#        build-media3-ffmpeg.sh --made-of   (one line that changes with what it is built from, the key of the release's cache)
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -13,6 +14,10 @@ DECODERS="aac ac3 alac amrnb amrwb dca eac3 flac mlp mp3 opus pcm_alaw pcm_mulaw
 # The lowest Android of the TV app, tvMinSdk in gradle/libs.versions.toml.
 API=$(sed -n 's/^tvMinSdk = "\([0-9]*\)"$/\1/p' "$root/gradle/libs.versions.toml")
 
+if [ "${1:-}" = --made-of ]; then
+  { cat "$0" "$root/lib/media3-ffmpeg/src/main/jni/ffmpeg_jni.cc"; echo "$VERSION $SHA256 $API"; } | sha256sum | cut -d ' ' -f 1
+  exit 0
+fi
 [ "$#" -gt 0 ] || { echo "usage: build-media3-ffmpeg.sh <abi>..." >&2; exit 2; }
 ndk="${FFMPEG_NDK:-${ANDROID_NDK_HOME:?the Android NDK folder}}"
 bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"

@@ -80,6 +80,10 @@ too slow for it as well, and it would make the app several times as large. What 
 the app starts again, for a picture until the next film. A sound decoder that fails is broken on that TV. A picture decoder may have met
 a damaged film, and without hardware every film after it would stutter. When none is left, that part has `stopped`.
 
+**A picture that never appears** counts as a decoder that gave up: not one frame after eight seconds, although there is a screen, it is
+meant to play, and there is something to show (`NeverAppears`). Cheap TV boxes are known for it. Nothing is said to be wrong then, and
+the player only waits.
+
 **When only one half plays:** a phone that did not say `anyway` is refused, with what is missing, so that it can convert that half. For
 other apps nobody converts, so what they send always counts as `anyway`: the half that plays is played, and the TV shows
 "🔇 No sound: this TV cannot play …" or "🙈 No picture: …". Protected media is still refused as protected.
@@ -98,7 +102,9 @@ Media3's own FFmpeg module, `:lib:media3-ffmpeg`: AC-3, E-AC-3, DTS, TrueHD, ALA
   `--enable-gpl` and no `--enable-nonfree`.
 - **For 32-bit and 64-bit ARM**, about 1.4 MB together by Jellyfin's build of the same module. For the emulator x86 is built instead. CI is
   red when the app is over 4 MB or has no decoder in it.
-- **It never holds up the phone's release.** If its build fails, the phone's release goes out, and the TV app stays the last one.
+- **It never holds up the phone's release.** If its build fails, the phone's release goes out, and the TV app stays the last one. It is
+  built before the signing key is there, so before the phone's app, and then kept: only the first release after a change to it
+  waits.
 - **Not NextLib**, which the phone uses: 11.6 MB, because its picture decoders cannot be left out, and GPL.
 
 ## Decision: the TV is given the original
@@ -123,7 +129,9 @@ VP9, AV1, MPEG-2 and Xvid, with twelve kinds of sound, in seven containers. On a
 heard at the right pitch, or the TV names exactly what is missing. That Android has no AV1, which is how the missing half is tried.
 
 **Only a real TV can show:** passing on to a soundbar, a smooth 1080p and 4K, HDR, the speed of our decoder on 32-bit ARM, and TVs that
-list a decoder they do not have. Nothing makes a decoder give up halfway in a test; only the rule for what comes next is tested.
+list a decoder they do not have. Nothing makes a decoder give up halfway, or never
+show a frame, in a test on the emulator; only the rules for that are tested.
 
-**Left out by Media3 without a word:** DTS in a transport stream of the Blu-ray kind (stream type 0x82), on the phone as on the TV. A flag of
-Media3's turns it on, and makes the subtitles of some American recordings look like DTS.
+**Left out by Media3 without a word:** DTS in a transport stream of the Blu-ray kind (stream type 0x82), on the phone as on the TV. American
+recordings use the same number for subtitles. A flag of Media3's reads both as DTS. What tells them apart is the name "HDMV" in the
+description of the whole programme, and Media3's `TsExtractor` skips that part before anybody can look at it. So the flag stays off.

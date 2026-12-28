@@ -20,6 +20,7 @@ import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.control.CanPlay
+import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvLoad
 import com.dewijones92.totum.playback.cast.tv.TvPlayer
@@ -41,10 +42,20 @@ internal class ExoTvPlayer(
     private val decoders = DecodersInOrder(context, avoided, listeners)
     private val parts = PartsThatPlay(avoided)
     private val whoDecodes = WhoDecodes()
-    private val picture = WatchesThePicture(main) { format ->
-        parts.tooSlow(format)
-        look()
-    }
+    private val picture = WatchesThePicture(
+        main = main,
+        onTooSlow = { format ->
+            parts.tooSlow(format)
+            look()
+        },
+        onNeverAppears = { format ->
+            val gaveUp = listOfNotNull(whoDecodes.picture?.let { format.sampleMimeType.orEmpty() to it })
+            val trouble = DecoderTrouble(CannotPlay.Part.PICTURE, format, tooMuch = false, decoders = gaveUp)
+            if (exo?.let { parts.goOnAfter(trouble, it) } != true) {
+                fail(TvFailure(TvFailure.Kind.DECODER, format.words()))
+            }
+        },
+    )
 
     @Volatile private var phone: String? = null
 

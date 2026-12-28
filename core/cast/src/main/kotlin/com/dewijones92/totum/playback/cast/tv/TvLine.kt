@@ -20,6 +20,7 @@ internal class TvLine(
 ) {
     private val tab = TvPairing.randomId()
     private val unanswered = AtomicInteger()
+    private var toldItIsLong = false
 
     val phone: String get() = invitation.phone.name
 
@@ -35,7 +36,10 @@ internal class TvLine(
         val said = canPlay()?.onTheWire().orEmpty()
         val chars = URLEncoder.encode(said, "UTF-8").length
         if (chars <= MOST_CHARS) return said
-        Diag.warn(TAG, "dewidebug what this TV plays takes $chars characters, and a phone reads no such line; not said")
+        if (!toldItIsLong) {
+            toldItIsLong = true
+            Diag.warn(TAG, "dewidebug what this TV plays takes $chars characters, too many for a phone; not said")
+        }
         return ""
     }
 

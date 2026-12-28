@@ -23,6 +23,7 @@ Written on 28 Dec 2026: how and why is in [ADR 324](../adr/0324-totum-tv-decodes
 
 - [ ] **"Who does the hard work? Automatic · The TV · This phone"**, for each TV, on the phone. Only once something can convert (ADR 323).
 - [ ] **The phone's own sound decoder.** NextLib could make way for the same module there: about 5 MB less, a step of its own with a soak.
-- [ ] **DTS in a transport stream of the Blu-ray kind** has no sound, on the phone and on the TV, and nobody is told. Media3 has a flag for it
-      (`FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS`), one line in `totumExtractors()`. It changes the phone too, so it is Dewi's to decide.
-- [ ] **A picture that never appears** though a decoder took it: the TV waits. It could be treated as one that stopped.
+- [ ] **DTS in a transport stream of the Blu-ray kind** (stream type 0x82) has no sound, on the phone and on the TV, and nobody is told. The
+      same number means subtitles in American recordings, so Media3's flag for it (`FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS`) stays off: it would
+      take those for sound. Only the name "HDMV" in the description of the programme tells them apart, and Media3's `TsExtractor`
+      skips it. To do it, `totumExtractors()` would have to read that table itself, or Media3 to offer it.

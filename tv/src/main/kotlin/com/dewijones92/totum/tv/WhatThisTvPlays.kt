@@ -34,7 +34,11 @@ internal class WhatThisTvPlays(private val context: Context) {
 
     val kinds: Set<String> get() = kindsOfThisTv + ours
 
+    @Volatile private var logged: CanPlay? = null
+
     fun now(): CanPlay = CanPlay(pictures, sounds(), hdr()).also {
+        if (it == logged) return@also
+        logged = it
         Diag.log(TAG, "dewidebug this TV says it plays ${it.onTheWire()} [own decoder=${FfmpegLibrary.getVersion()}]")
     }
 

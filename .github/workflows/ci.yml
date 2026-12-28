@@ -404,7 +404,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Reads the caches of the other jobs and writes none: together they are over the 10 GB the repository may keep.
+      # Reads the caches of the other jobs and writes none of its own but the TV app's sound decoder, which is about 2 MB:
+      # together they are over the 10 GB the repository may keep.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
@@ -425,13 +426,36 @@ jobs:
           echo "build=${build}" >> "$GITHUB_OUTPUT"
 
       # The sounds a TV cannot decode by itself (ADR 324). Before the key is unpacked, because it runs a source from outside,
-      # checked against its SHA-256. Without it the TV keeps the app it has.
+      # checked against its SHA-256. Kept from one release to the next, so that only the first one after a change to it waits.
+      # Without it the TV keeps the app it has.
+      - name: What is the TV app's own sound decoder made of?
+        id: tv-sound-made-of
+        if: ${{ steps.tv.outputs.build != 'false' }}
+        run: echo "key=tv-sound-arm-$(tools/ffmpeg/build-media3-ffmpeg.sh --made-of)" >> "$GITHUB_OUTPUT"
+
+      - name: Is it there already?
+        id: tv-sound-kept
+        if: ${{ steps.tv.outputs.build != 'false' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: lib/media3-ffmpeg/build/ffmpeg/jniLibs
+          key: ${{ steps.tv-sound-made-of.outputs.key }}
+
       - name: Build the TV app's own sound decoder
         id: tv-sound
-        if: ${{ steps.tv.outputs.build != 'false' }}
+        if: ${{ steps.tv.outputs.build != 'false' && steps.tv-sound-kept.outputs.cache-hit != 'true' }}
         continue-on-error: true
         timeout-minutes: 8
         run: tools/ffmpeg/build-media3-ffmpeg.sh armeabi-v7a arm64-v8a
+
+      - name: Keep it for the next release
+        if: ${{ steps.tv-sound.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: lib/media3-ffmpeg/build/ffmpeg/jniLibs
+          key: ${{ steps.tv-sound-made-of.outputs.key }}
 
       # Only this step and the build's are given the key. A part of it that is missing stops the job here, so that nothing
       # is ever built with another key instead: no installed Totum would accept that APK as an update.
@@ -464,13 +488,13 @@ jobs:
           TOTUM_PHOTOS_CLIENT_ID: ${{ secrets.TOTUM_PHOTOS_CLIENT_ID }}
           TOTUM_PHOTOS_CLIENT_SECRET: ${{ secrets.TOTUM_PHOTOS_CLIENT_SECRET }}
           BUILD_TV: ${{ steps.tv.outputs.build }}
-          TV_SOUND: ${{ steps.tv-sound.outcome }}
+          TV_SOUND: ${{ steps.tv-sound-kept.outputs.cache-hit == 'true' && 'kept' || steps.tv-sound.outcome }}
         run: |
           version="-PversionCode=$((100 + GITHUB_RUN_NUMBER)) -PversionName=0.1.${GITHUB_RUN_NUMBER} -PgitSha=${GITHUB_SHA:0:7}"
           ./gradlew :app:assembleRelease --no-daemon ${version}
           # The TV app comes second, in at most eight minutes, and whatever goes wrong with it is a warning: the phone
           # app's APK is made by then and its release goes on without the TV app's (ADR 297).
-          if [ "${BUILD_TV}" != false ] && [ "${TV_SOUND}" != success ]; then
+          if [ "${BUILD_TV}" != false ] && [ "${TV_SOUND}" != success ] && [ "${TV_SOUND}" != kept ]; then
             echo "::warning::the TV app's sound decoder was not built (${TV_SOUND}), so the TV keeps the version it has"
           elif [ "${BUILD_TV}" != false ]; then
             began=$SECONDS

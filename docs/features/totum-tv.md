@@ -88,7 +88,7 @@ Totum TV gets the original file and plays it itself ([ADR 324](../adr/0324-totum
 | **Sound** | passed on to a soundbar that takes it, the TV's own decoder, Totum TV's own (Dolby Digital and Digital Plus, TrueHD, DTS, ALAC, FLAC, Opus and more) |
 | **Picture** | the TV's hardware, Android's software. Totum TV brings none of its own |
 
-- **A decoder that gives up** is followed by the next one, from the same place.
+- **A decoder that gives up**, or shows no picture for eight seconds, is followed by the next one, from the same place.
 - **What the TV cannot play** it tells the phone exactly, so that the phone can send it another way.
 - **Too slow:** when a third of the frames are missed for six seconds, the TV says so to the phone and on the screen, and plays on.
 - YouTube comes as before: picture and sound apart, packed by the phone.
