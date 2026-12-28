@@ -207,7 +207,7 @@ class FullscreenControlsParityTest {
         composeTestRule.onNodeWithTag(FULLSCREEN_CONTROLS_BUTTON_TAG).performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(FULLSCREEN_CONTROLS_SHEET_TAG).assertIsDisplayed()
-        TestShots.take("fullscreen-controls-sheet")
+        TestShots.take("fullscreen-controls-sheet", withoutToasts = true)
 
         listOf(
             R.string.playback_speed,
@@ -238,7 +238,7 @@ class FullscreenControlsParityTest {
         composeTestRule.waitForIdle()
         assertTrue("skip silences did not turn on", playback.skipSilence)
         assertEquals(listOf(true), skipSilenceCalls)
-        TestShots.take("fullscreen-skip-silence-on")
+        TestShots.take("fullscreen-skip-silence-on", withoutToasts = true)
 
         sheetControl(R.string.skip_silence).performClick()
         composeTestRule.waitForIdle()
@@ -295,9 +295,9 @@ class FullscreenControlsParityTest {
 
         composeTestRule.onNodeWithTag(FULLSCREEN_CONTROLS_BUTTON_TAG).performClick()
         composeTestRule.waitForIdle()
-        TestShots.take("fullscreen-controls-sheet-large-font")
+        TestShots.take("fullscreen-controls-sheet-large-font", withoutToasts = true)
         sheetControl(R.string.queue_menu).performScrollTo().assertIsDisplayed()
-        TestShots.take("fullscreen-controls-sheet-large-font-end")
+        TestShots.take("fullscreen-controls-sheet-large-font-end", withoutToasts = true)
 
         sheetControl(R.string.queue_menu).performClick()
         composeTestRule.waitForIdle()

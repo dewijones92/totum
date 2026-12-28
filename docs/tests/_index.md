@@ -35,7 +35,7 @@ before the testing stretch, 87.5% after
 | YouTube is told 0 for an item started here even when its copy is old, never for one never started, and one waiting report is replaced | `:app` `PlayedByHandReporterTest` (4 new) |
 | Our own old place turning up late on the account, or while the reset waits offline, does not come back, nor while the account is slow to answer the reset; a further one does | `:app` `AResetStaysResetTest` (4 new) |
 | Jellyfin is told 0 with the length, and an older place there does not come back while the reset waits | `:app` `JellyfinResumeStoreTest` (2 new) |
-| The Pi's deck resets the current item, and only the start place of one that waits | `:cli` `TargetDeckRestartPlaceTest` (3 new) |
+| The Pi's deck resets the current item, and only the start place of one that waits, which then starts at 0 | `:cli` `TargetDeckRestartPlaceTest` (3 new) |
 | The menu offers it for started and played items, in sight without scrolling and saying 0:00; several chosen items and a book's started chapters go back together (pictures `half-watched-item-menu`, `half-watched-items-chosen`) | instrumented `:app` `MarkUnplayedMenuTest` (7) |
 | A book knows its own chapters | `:core:data` `ArchiveBooksTest` (1 new) |
 

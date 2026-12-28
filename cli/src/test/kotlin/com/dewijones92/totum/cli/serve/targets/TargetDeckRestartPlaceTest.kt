@@ -174,5 +174,10 @@ class TargetDeckRestartPlaceTest {
         assertEquals(emptyList<Long>(), player.seeks)
         assertEquals(600_000L, deck.state().positionMs)
         assertEquals(mapOf("third" to 800_000L), deck.state().startsAt)
+
+        player.requests.clear()
+        deck.control(TargetControl(TargetAction.NEXT))
+        deck.control(TargetControl(TargetAction.NEXT))
+        assertEquals("where the second and the third start", listOf(0L, 800_000L), player.requests.map { it.startAtMs })
     }
 }
