@@ -52,7 +52,8 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   🗑️ Delete all recordings asks first. The recordings stay on this phone and are not in a backup.
 - **Whose voice it is** stands once under the language buttons, and beside a word only where it is another one.
   Nobody who speaks these languages has listened to the app's voices yet; the page says that nobody has.
-  Three clips have a 🤔 note, because the computers that checked them were not sure: English *ear*, Welsh *mefusen* and 外公.
+  Nine clips have a 🤔 note, because the computers that checked them were not sure: English *ear* and *soap*, Welsh *mefusen*, *pont*, *deilen*,
+  *porffor*, *llusern* and *cragen*, and 外公.
 - **Who drives the train**: a name, a face (a photo or an animal) and a "Hello, …" in a grown-up's own voice, all optional. Through the one `TheDriver.kt` seam, the face rides in the engine's cab window (in the games and moving along the map), flies in the front aeroplane window beside Mango, drives the tractor in the pumpkin patch, peeks in the bakery window, and dances at the birthday party; the name is on the engine's side and on the first screen, and the hello is said as the games open. They stay on this phone ([ADR 290](../adr/0290-the-driver-of-the-train-stays-on-this-phone.md), [ADR 307](../adr/0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md)); one tap deletes them.
 - **Start** pauses what plays on the phone, in Totum and in other apps, asks Android to pin the app and shows a map to touch. To leave: unpin
   the app; when Android did not pin it, hold the small pale 🔓 for 3 seconds. It comes with a touch anywhere, top left on a phone held upright and under 🏠 sideways, and goes again 10 seconds after the last touch ([ADR 298](../adr/0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md)). Not pinned after 30 seconds, it says so once, as over a video: the only
