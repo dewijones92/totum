@@ -17,6 +17,7 @@ import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_NIGHT_SKY_TAG
 import com.dewijones92.totum.ui.kids.KIDS_POT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SCENE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_SHOW_AGAIN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SOUND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STAR_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
@@ -114,6 +115,21 @@ class FartherWorldsTest {
         stops.music.echoes(beats = 1)
         val pattern = stops.music.heardBeats(beats = 2)
         games.touch("$KIDS_DRUM_TAG${1 - pattern.first()}")
+        assertEquals("the same pattern comes again", pattern, stops.music.heardBeats(beats = 2))
+        pattern.forEach { games.touch("$KIDS_DRUM_TAG$it") }
+        stops.music.echoes(beats = 3)
+        games.pass(ENDS_MS)
+        assertDone(Stop.ECHO)
+    }
+
+    @Test
+    fun whoeverAsksHalfwayHearsThePatternAgainAndBeginsItAgain() {
+        games.showTheVoyage(stops.at(Stop.ECHO))
+        stops.open(Stop.ECHO)
+        stops.music.echoes(beats = 1)
+        val pattern = stops.music.heardBeats(beats = 2)
+        games.touch("$KIDS_DRUM_TAG${pattern.first()}")
+        games.touch(KIDS_SHOW_AGAIN_TAG)
         assertEquals("the same pattern comes again", pattern, stops.music.heardBeats(beats = 2))
         pattern.forEach { games.touch("$KIDS_DRUM_TAG$it") }
         stops.music.echoes(beats = 3)

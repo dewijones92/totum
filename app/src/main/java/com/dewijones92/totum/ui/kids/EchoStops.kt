@@ -57,6 +57,8 @@ internal fun EchoStop(travels: Travels, look: Look) {
     val frog = rememberLively()
     LaunchedEffect(echo.nth, echo.slips, practice.asked) {
         mine = false
+        played = null
+        echo = echo.again()
         delay(if (echo.nth == 0 && echo.slips == 0) AFTER_THE_WORD_MS else AFTER_A_BEAT_MS)
         echo.pattern.forEach { pad ->
             played = pad

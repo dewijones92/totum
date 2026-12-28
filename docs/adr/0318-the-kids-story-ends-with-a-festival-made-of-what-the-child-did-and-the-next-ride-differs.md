@@ -40,7 +40,7 @@ Each rule is small and in `lib/kids`. What they share on the screen is shared in
 ### Nothing here can be done too late or wrongly
 
 - A ring and a whale wait. No stop measures time.
-- Every key and every drum sounds, also one that was not asked for: it is music, not a mistake. Another beat plays the pattern again from its start, and nothing that was done is lost.
+- Every key and every drum sounds, also one that was not asked for: it is music, not a mistake. Another beat plays the pattern again from its start, and nothing that was done is lost. Whoever asks to hear it again begins it again too, and that is no slip.
 - Another instrument lets itself be heard, and then the hidden one comes again, so the two can be compared.
 
 ### Music that is made is kept, and the tune is silent there

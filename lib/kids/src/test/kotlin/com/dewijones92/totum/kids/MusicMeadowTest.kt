@@ -53,6 +53,18 @@ class MusicMeadowTest {
     }
 
     @Test
+    fun `whoever asks to hear the pattern again begins it again, and that is no slip`() {
+        val halfway = Echo(listOf(listOf(1, 0), listOf(0, 0, 1)), slips = 1).beat(1)
+        val again = halfway.again()
+        assertEquals(1, again.asked)
+        assertEquals(halfway.slips, again.slips)
+        val next = again.beat(1).beat(0)
+        assertEquals(1, next.nth)
+        assertEquals(1, next.slips)
+        assertEquals("what is done stays done", next, next.again())
+    }
+
+    @Test
     fun `the first pattern is one beat, and they grow`() {
         val first = MusicMeadow.echo(Step.FIRST, Random(1))
         assertEquals(listOf(1, 2, 3), first.patterns.map(List<Int>::size))

@@ -32,6 +32,8 @@ public data class Echo(val patterns: List<List<Int>>, val nth: Int = 0, val play
         played + 1 == pattern.size -> copy(nth = nth + 1, played = 0)
         else -> copy(played = played + 1)
     }
+
+    public fun again(): Echo = copy(played = 0)
 }
 
 public data class Alike(val sounds: Instrument, val among: List<Instrument>)
