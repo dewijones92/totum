@@ -3,7 +3,7 @@ title: Streaming reliability — chunked fetch, codec choice, expired-URL recove
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-24
+updated: 2026-12-28
 ---
 
 # Making video actually play
@@ -615,3 +615,12 @@ streams, fetches) a picture nobody sees.
 are asked. `prefetch` kept whatever `resolve` returned, so a look-ahead that fell back to SABR broke that rule. Every ordinary
 route (extraction, the player response, the stored lookup) already keeps its own answer, so `prefetch` no longer keeps
 anything itself. The cost: a video only SABR can serve is looked up again when it is played. Test: `ARescueIsNotCachedTest`.
+
+## The picture fits the link (2026-12-28, [ADR 314](../adr/0314-the-picture-follows-what-the-link-carries.md))
+
+A phone that YouTube had slowed down was given YouTube's HLS list with 1080p60 pinned, on a link that carried a fraction of it.
+Now the opening picture is lowered when the link is slower than the picture, or when playback stalled in the last 10 minutes and
+the picture needs more than three quarters of the measured speed. After repeated stalls with nothing in hand the picture steps
+down, with a message. A quality picked by hand is left alone. `LinkCeilings` decides at the start, `LinkStallStepper` after
+stalls, and both ask `LinkCarries`. Logs: `… starts at …p or lower, not …: the link measured …kbps`, `linkCeiling=` in the line
+that says why a quality was chosen, and `stays as it is though …: …p was picked by hand`.

@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Casting
@@ -90,6 +90,10 @@ best the target can show (per-codec limits in `CastScreen`; a PC screen reports 
 capabilities, so Edge gets AV1 and 4K). After two stalls in 90 s Totum re-sends the item one height lower, at the same
 place, and the card says what is sent now, what was tried before and why it was dropped (ADR 303). Logs: `the TV gets … only [… ceiling=…]`, `the TV stalled at …ms after playing`, `stepping
 down from … to …p`, `sending …p instead of …`.
+
+**On a slow link (2026-12-28, [ADR 314](../adr/0314-the-picture-follows-what-the-link-carries.md)):** the step down goes to the
+tallest picture that the relay's measured speed carries, so it restarts once and not height by height. The PC screen page is
+different: see below.
 
 ## The TV's volume (2026-11-06)
 
@@ -247,6 +251,16 @@ the start asked … ms ago is still in flight …, so this one is ignored / star
 rows for "…" (…): asked from=… count=…; sent #…..#… of … (current=…, version=…)`, and the first use
 `SCREEN_PAGE_COMMAND`. Checked end to end only against a stand-in phone in a headless Chromium, by CI on every change
 (`tools/cast-bench/screen/queue-screen.sh`, the job "PC screen page (browser)"); not yet with a real phone.
+
+**On a slow link (2026-12-28, [ADR 314](../adr/0314-the-picture-follows-what-the-link-carries.md)):** the page keeps up to a minute
+of picture and sound ahead (50 MB at most, 20 s at least), tells the phone when it waits, how much it has and how fast the link
+is, and has up to five lower pictures in its manifest. The phone tells it to go down after stalls, or before one when the link
+does not carry the picture and the buffer runs dry, and up again after a calm minute. Nothing starts again for that. The page
+says "⏳ Waiting for more of it to arrive: the link gives … Mbit/s now", and "🐢 The link is slow, so the picture is …p" for as
+long as it is lowered. When it stands still with film in hand (a PC that slept, for example) it says 😴 and starts itself again
+at the same place. Logs: `[screen] screen … flow: …` every 30 s, `… the picture goes down/up from … to … because …`, `… plays
+again after waiting …ms`, `… has media in hand but stands still`. Checked in CI by `tools/cast-bench/screen/slow-link-check.py`;
+not yet seen over the real relay.
 
 ## On the home VPN (2026-10-31)
 
