@@ -101,7 +101,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         fromTheVeryStart: Boolean = false,
     ) {
         voyage = if (fromTheVeryStart) from else from.pastTheLessons()
-        travels = Travels(voyage, settings, voice, recorded = emptySet()) { voyage = it }
+        travels = Travels(voyage, settings, voice, recorded = emptySet(), { progress }) { voyage = it }
         show(first = null, widthDp, heightDp, letters, dark, driver = driver, settings = settings)
     }
 

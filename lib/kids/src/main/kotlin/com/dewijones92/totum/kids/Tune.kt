@@ -33,6 +33,20 @@ public enum class Tune(private val halfBeatMs: Int, private val sung: String, pr
             "F2 - A3 - C4 - | Bb2 - F3 - D3 - | C3 - G3 - E3 - | F2 - C3 - A3 - | " +
             "Bb2 - F3 - D3 - | F2 - C3 - A3 - | C3 - G3 - E3 - | F2 - C3 - - -",
     ),
+    VALLEY(
+        halfBeatMs = 310,
+        sung = "D4 - F4 - A4 - F4 - | G4 - F4 - D4 - - - | D4 - F4 - A4 - C5 - | A4 - G4 - A4 - - - | " +
+            "C5 - A4 - G4 - F4 - | G4 - A4 - F4 - - - | D4 F4 G4 - F4 - E4 - | D4 - - - - - - -",
+        below = "D2 - D2 - A2 - D3 - | G2 - G2 - D3 - B2 - | D2 - D2 - A2 - D3 - | A2 - E3 - A2 - - - | " +
+            "F2 - C3 - F2 - C3 - | G2 - D3 - Bb2 - F3 - | G2 - D3 - A2 - A2 - | D2 - A2 - D3 - - -",
+    ),
+    HARBOUR(
+        halfBeatMs = 230,
+        sung = "G4 - C5 C5 D5 - | E5 - C5 G4 - - | A4 - C5 F5 - E5 | D5 - - - - - | " +
+            "G4 - C5 C5 D5 - | E5 - G5 E5 - C5 | D5 - B4 G4 - B4 | C5 - - - - -",
+        below = "C3 - G3 E3 - G3 | C3 - G3 E3 - G3 | F2 - C3 A2 - C3 | G2 - D3 B2 - D3 | " +
+            "C3 - G3 E3 - G3 | A2 - E3 C3 - E3 | G2 - D3 G2 - D3 | C3 - G3 C3 - -",
+    ),
     PARTY(
         halfBeatMs = 260,
         sung = "D5 E5 G5 E5 D5 - B4 - | A4 B4 D5 B4 A4 - G4 - | D5 E5 G5 A5 B5 - A5 - | G5 - E5 - D5 - - - | " +

@@ -28,7 +28,7 @@ class SortingTest {
     fun `everything that is dealt can be done, three things or more, in slots of their own`() {
         everyDeal.forEach { (what, deal) ->
             assertTrue("$what $deal", deal.solved().done && !deal.done)
-            assertTrue("$what $deal", deal.pieces.size in 3..8)
+            assertTrue("$what $deal", deal.pieces.size in 3..6)
             assertEquals("$what", deal.pieces.indices.toSet(), deal.slots.toSet())
             assertNotEquals("the right place lies under each", deal.pieces.indices.toList(), deal.slots)
         }

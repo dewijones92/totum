@@ -22,8 +22,8 @@ public object Harbour {
     }
 
     public fun boats(step: Step, random: Random): Sorting {
-        val colours = if (step == Step.FIRST) 3 else BOATS.size
         val each = if (step < Step.FOURTH) 1 else 2
+        val colours = if (step == Step.FIRST || each > 1) 3 else BOATS.size
         val boats = BOATS.indices.take(colours).flatMap { colour -> List(each) { Piece(colour) } }
         return Sorting(boats.shuffled(random)).mixed(random)
     }

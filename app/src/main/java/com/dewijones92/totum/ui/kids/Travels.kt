@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.KidsVoice
@@ -13,6 +15,8 @@ import com.dewijones92.totum.kids.Lesson
 import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.Progress
+import com.dewijones92.totum.kids.Step
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Tune
 import com.dewijones92.totum.kids.Voyage
@@ -27,6 +31,7 @@ internal class Travels(
     settings: KidsSettings,
     everything: KidsVoice,
     recorded: Set<Clip>,
+    private val progress: () -> Progress = { Progress() },
     private val keep: (Voyage) -> Unit,
 ) {
     val voice: KidsVoice = OnlyWhatSounds(everything) { settings.sounds(it, recorded) }
@@ -35,6 +40,8 @@ internal class Travels(
     var stop: Stop? by mutableStateOf(null)
         private set
     var at: Stop? by mutableStateOf(first.train.previous)
+        private set
+    var world: Chapter by mutableStateOf(first.train.chapter)
         private set
     var playground by mutableStateOf(false)
         private set
@@ -59,6 +66,14 @@ internal class Travels(
         }
 
     val others: List<Language> get() = spoken.filter { it > language } + spoken.filter { it < language }
+
+    fun step(game: Game): Step = progress().step(game, language)
+
+    fun turnTo(chapter: Chapter) {
+        Diag.log(KidsCorner.TAG, "the map turns to ${chapter.name.lowercase()}")
+        at = null
+        world = chapter
+    }
 
     fun clip(word: String): Clip = (words[WordId(word)] ?: Words[WordId(word)]).clip(language)
 
@@ -96,7 +111,10 @@ internal class Travels(
         if (aside != story) return
         voice.stop()
         aside = null
-        if (story is Aside.Opens) voyage = voyage.toldOf(story.chapter).also(keep)
+        when (story) {
+            is Aside.Opens -> voyage = voyage.toldOf(story.chapter).also(keep)
+            is Aside.Closes -> turnTo(voyage.train.chapter)
+        }
     }
 
     fun play() {

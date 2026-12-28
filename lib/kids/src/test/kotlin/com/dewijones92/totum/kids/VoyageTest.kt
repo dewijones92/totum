@@ -47,11 +47,12 @@ class VoyageTest {
     }
 
     @Test
-    fun `whoever had the birthday before there was more goes on to the new chapter, unless a grown-up said otherwise`() {
-        val old = Voyage.decode("""{"ride":2,"train":"PATCH","stickers":["PATCH","BAKERY","FLIGHT","PARTY"]}""")
+    fun `whoever had the birthday before there was more goes on to the next chapter, unless a grown-up chose`() {
+        val played = """"ride":2,"stickers":["PATCH","BAKERY","FLIGHT","PARTY"]"""
+        val old = Voyage.decode("""{"train":"PATCH",$played}""")
         assertEquals(Stop.DIG, old.train)
         assertEquals("the animals of both rides were met", 2, old.patchesPlayed)
-        val inTheMiddle = Voyage.decode("""{"ride":2,"train":"BAKERY","stickers":["PATCH","BAKERY","FLIGHT","PARTY"]}""")
+        val inTheMiddle = Voyage.decode("""{"train":"BAKERY",$played}""")
         assertEquals("a birthday that has begun is finished first", Stop.BAKERY, inTheMiddle.train)
         val byHand = Voyage.decode(Voyage.encode(old.openedAt(Stop.PATCH)))
         assertEquals(Stop.PATCH, byHand.train)
@@ -109,7 +110,7 @@ class VoyageTest {
 
     @Test
     fun `a cake made ahead of the train waits for it, and the pumpkin patch brings only the friends`() {
-        val nextRide = after(*story).copy(luggage = Luggage())
+        val nextRide = after(*story)
         val ahead = nextRide.finished(Stop.BAKERY, Luggage(cake = cake))
         assertEquals("the train itself does not move", Stop.PATCH, ahead.train)
         assertEquals(1, ahead.ride)
@@ -122,7 +123,7 @@ class VoyageTest {
     @Test
     fun `a half painted cake ahead of the train is kept too, and brings no friends`() {
         val half = cake.copy(candles = 0)
-        val nextRide = after(*story).copy(luggage = Luggage())
+        val nextRide = after(*story)
         val ahead = nextRide.keeping(Stop.BAKERY, packed.copy(cake = half))
         assertEquals(Luggage(cake = half), ahead.luggage)
     }

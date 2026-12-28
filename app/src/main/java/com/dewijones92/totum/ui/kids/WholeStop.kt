@@ -1,0 +1,44 @@
+package com.dewijones92.totum.ui.kids
+
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun WholeStop(
+    travels: Travels,
+    look: Look,
+    asked: String,
+    done: Boolean,
+    ends: suspend () -> Unit = {},
+    ground: @Composable () -> Unit,
+    content: @Composable BoxScope.(Board) -> Unit,
+) {
+    LaunchedEffect(Unit) { travels.say(asked) }
+    LaunchedEffect(done) {
+        if (!done) return@LaunchedEffect
+        delay(STANDS_MS * 2)
+        ends()
+        delay(STANDS_MS)
+        travels.finish(travels.voyage.luggage)
+    }
+    ground()
+    StopScreen(travels, look, travels.voice, asked) { OnABoard(content = content) }
+    if (done) Petals()
+}
+
+@Composable
+internal fun GroundAt(place: Place, look: Look) =
+    Scenery(place, Air(night = false), look.clock, Modifier.fillMaxSize())
+
+@Composable
+internal fun Hopping(drawn: String, side: Dp, now: Boolean, look: Look, modifier: Modifier = Modifier) {
+    val lively = rememberLively()
+    LaunchedEffect(now) { if (now) lively.touch() }
+    val pose = Modifier.sparkling(lively).posed { poseOf(Manner.HOP, lively.at, look.clock.floatValue, seed = 0) }
+    Drawn(drawn, side, modifier.then(pose))
+}

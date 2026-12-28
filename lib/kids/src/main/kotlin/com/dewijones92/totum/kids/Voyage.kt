@@ -82,14 +82,14 @@ public data class Voyage(
     public fun toldOf(chapter: Chapter): Voyage = copy(told = told + chapter)
 
     public fun openedAt(stop: Stop): Voyage =
-        copy(train = stop, told = told - stop.chapter, lesson = null, placed = true)
+        copy(train = stop, told = told - stop.chapter, lesson = null, patches = patchesPlayed, placed = true)
 
     public fun reached(chapter: Chapter): Boolean = chapter.stops.any(::open)
 
     internal fun goingOn(): Voyage {
         val next = Chapter.entries.firstOrNull { coloured(it) < 1f } ?: return this
         val waits = train.beginsItsChapter && coloured(train.chapter) == 1f
-        return if (waits && !placed) copy(train = next.stops.first()) else this
+        return if (waits && !placed) copy(train = next.stops.first(), patches = patchesPlayed) else this
     }
 
     public fun open(stop: Stop): Boolean = stop <= train || stop in stickers
@@ -113,6 +113,7 @@ public data class Voyage(
     private fun nextRide(random: Random) = copy(
         ride = ride + 1,
         train = Stop.entries.first(),
+        luggage = Luggage(),
         told = emptySet(),
         patches = patchesPlayed,
         candles = CANDLES.filter { it != candles }.random(random),
