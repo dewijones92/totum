@@ -55,7 +55,7 @@ first level, up to five or six. They do not move a level themselves: a stop has 
 
 ### Old journeys
 
-A train that waited at the start of a second birthday ride goes on to the valley, because its first world is done. A train that a grown-up put somewhere stays there (`placed`). A ride is now the round through all worlds; how often the
+A train that waited at the start of a second birthday ride goes on to the valley, because its first world is done. A train that a grown-up put somewhere stays there (`placed`). A ride is now the round through all worlds. A journey that counted birthdays begins at the first round again, so its new worlds come without snow and gold stars at first; how often the
 pumpkins were fetched is counted for itself (`patches`), so the visitors still change.
 
 The four treasures that used to come with a second birthday now come from dig, feed, boats and tower. Whoever has them keeps them.

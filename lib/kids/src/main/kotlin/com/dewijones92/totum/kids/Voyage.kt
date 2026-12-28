@@ -113,7 +113,13 @@ public data class Voyage(
 
     public fun reached(chapter: Chapter): Boolean = chapter.stops.any(::open)
 
-    internal fun goingOn(): Voyage {
+    internal fun goingOn(): Voyage = if (ride > 0 && Stop.entries.last() !in stickers) {
+        copy(ride = 0, patches = patchesPlayed).toTheNextWorld()
+    } else {
+        toTheNextWorld()
+    }
+
+    private fun toTheNextWorld(): Voyage {
         val next = Chapter.entries.firstOrNull { coloured(it) < 1f } ?: return this
         val waits = train.beginsItsChapter && coloured(train.chapter) == 1f
         return if (waits && !placed) copy(train = next.stops.first(), patches = patchesPlayed) else this

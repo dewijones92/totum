@@ -1,5 +1,7 @@
 package com.dewijones92.totum.kids
 
+import com.dewijones92.totum.kids.mango.Treasure
+import com.dewijones92.totum.kids.mango.Wardrobe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,9 +56,37 @@ class VoyageTest {
         assertEquals("the animals of both rides were met", 2, old.patchesPlayed)
         val inTheMiddle = Voyage.decode("""{"train":"BAKERY",$played}""")
         assertEquals("a birthday that has begun is finished first", Stop.BAKERY, inTheMiddle.train)
+        assertEquals("the animals of all three rides were met", 3, inTheMiddle.patchesPlayed)
+        listOf(old, inTheMiddle).forEach { voyage ->
+            assertEquals("a birthday is not a round through all worlds", 0, voyage.ride)
+            assertEquals("gold stars before the first round is over", List(Voyage.COLOURS) { 0f }, voyage.starred)
+            assertEquals(birthday.toSet(), voyage.stickers)
+        }
         val byHand = Voyage.decode(Voyage.encode(old.openedAt(Stop.PATCH)))
         assertEquals(Stop.PATCH, byHand.train)
         assertEquals(Stop.BAKERY, byHand.finished(Stop.PATCH, packed).train)
+    }
+
+    @Test
+    fun `an older journey keeps all it has, and only the number of rounds begins anew`() {
+        val box = """"wardrobe":{"box":["DRIVERS_CAP","STRAW_HAT"],"worn":["STRAW_HAT"]}"""
+        val had = """{"ride":3,"train":"FLIGHT","patches":7,"stickers":["PATCH","BAKERY","FLIGHT","PARTY"],$box}"""
+        val voyage = Voyage.decode(had)
+        val straw = Treasure.STRAW_HAT
+        assertEquals(Wardrobe(setOf(Treasure.DRIVERS_CAP, straw), setOf(straw)), voyage.wardrobe)
+        assertEquals(7, voyage.patchesPlayed)
+        assertEquals(birthday.toSet(), voyage.stickers)
+        assertEquals(Stop.FLIGHT, voyage.train)
+        assertEquals("opened again nothing changes", voyage, Voyage.decode(Voyage.encode(voyage)))
+    }
+
+    @Test
+    fun `a round that was really made stays one, also when a grown-up left out worlds on the way`() {
+        val whole = after(*story)
+        assertEquals(whole, Voyage.decode(Voyage.encode(whole)))
+        val shorter = after(*birthday).openedAt(Stop.FIREWORKS).finished(Stop.FIREWORKS, packed)
+        assertEquals(1, shorter.ride)
+        assertEquals("the gold stars are taken away again", 1, Voyage.decode(Voyage.encode(shorter)).ride)
     }
 
     @Test

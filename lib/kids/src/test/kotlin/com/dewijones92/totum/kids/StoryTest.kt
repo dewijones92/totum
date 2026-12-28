@@ -27,7 +27,8 @@ class StoryTest {
         val old = """{"ride":2,"train":"FLIGHT","stickers":["PATCH","BAKERY","FLIGHT","PARTY"],"candles":4}"""
         val voyage = Voyage.decode(old)
         assertEquals(Lesson.FLOWERS, voyage.lesson)
-        assertEquals(2, voyage.ride)
+        assertEquals("the first round through all worlds", 0, voyage.ride)
+        assertEquals("other animals wait there now", 3, voyage.patchesPlayed)
         assertEquals(1f, voyage.coloured(birthday))
         assertEquals("nothing that was met is lost", Album.page(birthday).toSet(), Album.met(voyage, birthday))
         assertEquals(emptySet<Keepsake>(), Album.met(voyage, Chapter.VALLEY))
