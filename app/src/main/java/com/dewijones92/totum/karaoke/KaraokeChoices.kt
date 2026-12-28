@@ -30,8 +30,9 @@ data class KaraokeSettings(
 private fun KaraokeSettings.movedTo(typed: String) =
     copy(address = typed.trim(), onceSeen = onceSeen + KaraokeAddress.secretsIn(address))
 
+/** A name that the first versions kept among the ids, and that could be an address, is known as a name from here on. */
 private fun KaraokeSettings.havingSeen(ids: Set<String>, names: Set<String>) =
-    copy(onceSeen = onceSeen + ids, names = this.names + names)
+    copy(onceSeen = onceSeen - names + ids, names = this.names + names)
 
 interface KaraokeChoices {
     val settings: StateFlow<KaraokeSettings>
@@ -48,7 +49,10 @@ class PrefsKaraokeChoices(context: Context, name: String = "totum_karaoke") : Ka
     private val _settings = MutableStateFlow(read())
     override val settings: StateFlow<KaraokeSettings> = _settings.asStateFlow()
 
-    /** The first versions kept the names in [ONCE_SEEN] too. What can be an id or an address stays there. */
+    /**
+     * The first versions kept the names in [ONCE_SEEN] too. What can be an id or an address stays there
+     * until the page says that it is a name.
+     */
     private fun read(): KaraokeSettings {
         val (known, olderNames) = prefs.getStringSet(ONCE_SEEN, null).orEmpty()
             .partition { said -> KaraokeIds.isOne(said) || said.any { it in IN_AN_ADDRESS } }
@@ -76,7 +80,7 @@ class PrefsKaraokeChoices(context: Context, name: String = "totum_karaoke") : Ka
 
     override fun remember(ids: Set<String>, names: Set<String>) {
         val before = settings.value
-        if (before.onceSeen.containsAll(ids) && before.names.containsAll(names)) return
+        if (before.havingSeen(ids, names) == before) return
         val now = _settings.updateAndGet { it.havingSeen(ids, names) }
         prefs.edit { putNames(now) }
     }

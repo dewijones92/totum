@@ -30,7 +30,7 @@ private suspend fun PlaybackQueue.findAndPlay(direction: Int, keepTo: Listening?
     val finished = mutableListOf<String>()
     while (index in state.value.entries.indices) {
         val entry = state.value.entries[index]
-        val title = entry.item.item.title.take(STEP_TITLE_CHARS)
+        val title = entry.item.item.toldTitle.take(STEP_TITLE_CHARS)
         // Never advance onto the thing already playing. Belt and braces alongside the index
         // fix above: it also covers a duplicate that predates the de-duplication work.
         if (entry.item.item.id == playingId) {

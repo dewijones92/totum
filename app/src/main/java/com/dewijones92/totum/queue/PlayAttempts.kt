@@ -2,6 +2,7 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.ItemShield
+import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.NoShield
@@ -42,7 +43,7 @@ internal class PlayAttempts(
         last = null
         val attempt = Starting(item.id, shield.titleOf(item), now())
         startingNow.value = attempt
-        Diag.log("queue", "starting \"${item.title.take(TITLE_CHARS)}\": shown as ⏳ until it plays or fails")
+        Diag.log("queue", "starting \"${told(item.id, item.title)}\": shown as ⏳ until it plays or fails")
         return attempt
     }
 
@@ -50,7 +51,7 @@ internal class PlayAttempts(
         if (startingNow.compareAndSet(attempt, null)) {
             Diag.log(
                 "queue",
-                "\"${attempt.title.take(TITLE_CHARS)}\" ${if (played) "started" else "did not start"} " +
+                "\"${told(attempt.id, attempt.title)}\" ${if (played) "started" else "did not start"} " +
                     "${now() - attempt.sinceMs}ms after the tap",
             )
         }
@@ -62,7 +63,7 @@ internal class PlayAttempts(
         if (startingNow.compareAndSet(waiting, null)) {
             Diag.log(
                 "queue",
-                "\"${waiting.title.take(TITLE_CHARS)}\" no longer shown as starting: ${id.value} took over"
+                "\"${told(waiting.id, waiting.title)}\" no longer shown as starting: ${id.value} took over"
             )
         }
     }
@@ -73,7 +74,7 @@ internal class PlayAttempts(
 
     fun announce(item: MediaItem) {
         val why = last ?: "it resolved to nothing"
-        Diag.warn("queue", "told the user \"${item.title.take(TITLE_CHARS)}\" would not play ($why)")
+        Diag.warn("queue", "told the user \"${told(item.id, item.title)}\" would not play ($why)")
         emitted.tryEmit(RefusedTap(shield.titleOf(item), last, videoIdOf(item.id)))
     }
 
@@ -89,18 +90,21 @@ internal class PlayAttempts(
         if (sinceLast != null && sinceLast < DUPLICATE_PROBLEM_MS) {
             Diag.warn(
                 "queue",
-                "dewidebug not telling the user again that \"${title.take(TITLE_CHARS)}\" could not play: " +
+                "dewidebug not telling the user again that \"${told(id, title)}\" could not play: " +
                     "the same item said so ${sinceLast}ms ago ($problem)",
             )
             return
         }
         Diag.warn(
             "queue",
-            "told the user \"${title.take(TITLE_CHARS)}\" could not play ($problem), " +
+            "told the user \"${told(id, title)}\" could not play ($problem), " +
                 if (listen != null) "offering 🎧 Listen" else "no Listen offered",
         )
         emitted.tryEmit(RefusedTap(title, null, videoIdOf(id), problem, listen, item))
     }
+
+    /** A title that is cut would not be known to the redactor as the name of a karaoke song. */
+    private fun told(id: MediaItemId, title: String) = KaraokeIds.toldName(id.value, title).take(TITLE_CHARS)
 
     private var lastProblem: Pair<MediaItemId, Long>? = null
 

@@ -46,7 +46,7 @@ public object KaraokeIds {
 
 public val MediaItem.karaokeSong: KaraokeSongId? get() = KaraokeIds.parse(id)
 
-/** The title for a line of the log that is not in quotes, and for a report. */
+/** The title for a line of the log that has it without quotes or cut short, and for a report. */
 public val MediaItem.toldTitle: String get() = KaraokeIds.toldName(id.value, title)
 
 /** Its words are in its picture, so the picture is wanted without being asked for, unlike other music's. */

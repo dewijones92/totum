@@ -29,9 +29,10 @@ never the address, because a picture of the page can be in a report.
 
 **A report, a state dump and Ask read "🎤 a karaoke song" (28 December 2026).** A title can be too short, or too ordinary, to be taken out of text
 wherever it stands. So a row about a karaoke song is known by its id where the state is built (`StateScrub`, `ListenRow`), and keeps only how the
-song was played. Lines of the log say the same neutral name. In free text the titles and credits go as `names` of the shared redactor: a long one
-anywhere, one of fewer than 6 characters only alone in quotes or as `title=`. Ask's lists get no names to look for, so a band that also has an
-ordinary video keeps its name there. What stays readable: a short title that a line of the log writes without quotes and without an id.
+song was played. Lines of the log that write a title without quotes, or cut it short, say the same neutral name. In free text the titles and
+credits go as `names` of the shared redactor: a long one anywhere, one of fewer than 6 characters only alone in quotes or as `title=`. Ask's
+lists get no names to look for, so a band that also has an ordinary video keeps its name there. What stays readable: a short title that a line
+of the log writes without quotes and without an id.
 
 **A song is its id: `PlayHandle.Karaoke(song)`.** The queue, the history and a shared playlist hold that and no address. An address that
 looks real and leads nowhere would be a trap for every place that reads one. A new case of the sealed type makes each of those places decide:

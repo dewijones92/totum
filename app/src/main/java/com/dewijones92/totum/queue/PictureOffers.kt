@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.pictureForSwitching
+import com.dewijones92.totum.domain.toldTitle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,7 +37,7 @@ class PictureOffers internal constructor(
             Diag.log(TAG, "$how $id: no picture offered ($refused)")
             return
         }
-        Diag.log(TAG, "$how $id: listening, so offering its picture: \"${item.item.title.take(TITLE_CHARS)}\"")
+        Diag.log(TAG, "$how $id: listening, so offering its picture: \"${item.item.toldTitle.take(TITLE_CHARS)}\"")
         _offer.value = PictureOffer(item, clock())
     }
 

@@ -50,6 +50,20 @@ class WhatWasOncePrivateIsKeptTest {
         assertEquals(setOf("Tin", "無名 · Nobody"), read.names)
     }
 
+    /** "Dr. Nobody" could be an address by its look, so only the page can tell that it is a name. */
+    @Test
+    fun aNameThatLooksLikeAnAddressIsANameOnceThePageIsReadAgain() {
+        val ids = setOf("karaoke:tin-boat", "/tin-boat")
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putStringSet("once_seen", ids + "Dr. Nobody").putStringSet("names_once_seen", setOf("Dr. Nobody")).commit()
+
+        PrefsKaraokeChoices(context, FILE).remember(ids = ids, names = setOf("Dr. Nobody"))
+
+        val read = PrefsKaraokeChoices(context, FILE).settings.value
+        assertEquals(ids, read.onceSeen)
+        assertEquals(setOf("Dr. Nobody"), read.names)
+    }
+
     private companion object {
         const val FILE = "karaoke_test_only"
     }
