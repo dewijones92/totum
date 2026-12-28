@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.rss.RssParseResult
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchOutcome
 import com.dewijones92.totum.data.search.SearchQuery
+import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -120,6 +121,15 @@ class ArchiveBooksTest {
             feed.episodes.first().enclosureUrl,
         )
         assertEquals((13 * 60 + 52).seconds, feed.episodes.first().duration)
+    }
+
+    @Test
+    fun `a book knows its own chapters, and not those of a book whose name begins the same`() {
+        val chapter = MediaItemId("https://archive.org/download/a_book/part%201.mp3")
+
+        assertTrue(ArchiveBooks.isChapterOf("a_book", chapter))
+        assertTrue(!ArchiveBooks.isChapterOf("a", chapter))
+        assertTrue(!ArchiveBooks.isChapterOf("a_book", MediaItemId("https://archive.org/download/a_book_two/1.mp3")))
     }
 
     @Test

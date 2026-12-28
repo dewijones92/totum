@@ -176,6 +176,33 @@ class ReportRedactorTest {
     }
 
     @Test
+    fun `the id of a file on the phone keeps its kind and number, wherever it stands`() {
+        val path = "L21hZGUvdXAvVGluIGJvYXQubTRh"
+        val expected = mapOf(
+            "phone:audio:42.$path failed, then phone:video:7.$path." to "phone:audio:42 failed, then phone:video:7.",
+            """{"itemId":"phone:photo:g-9.$path","n":1}""" to """{"itemId":"phone:photo:g-9","n":1}""",
+            """{\"log\":\"a\nphone:audio:42.$path\"}""" to """{\"log\":\"a\nphone:audio:42\"}""",
+            "id=phone%3Aaudio%3A42.$path" to "id=phone%3Aaudio%3A42",
+        )
+        val alone = listOf(
+            "phone:audio:42",
+            "it was phone:audio:42. Then",
+            "home-file:audio:0a1b2c3d4e5f6071",
+            "abcDEF12345",
+            "jellyfin:0a1b2c3d",
+            "torrent:0123456789abcdef0123456789abcdef01234567:12",
+            "my phone.is here",
+        )
+        val picture = "https://phone-media.totum.invalid/audio/42"
+
+        listOf(redactor, ReportRedactor(keepIdentifiers = true)).forEach { either ->
+            expected.forEach { (given, clean) -> assertEquals(clean, either.redact(given)) }
+            alone.forEach { assertEquals(it, either.redact(it)) }
+        }
+        assertEquals(picture, ReportRedactor(keepIdentifiers = true).redact("$picture.$path"))
+    }
+
+    @Test
     fun `shapes of secrets and the names of secret keys are recognised`() {
         assertTrue(ReportRedactor.looksSecret("here: ya29.a0AfH6SMBxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"))
         assertTrue(ReportRedactor.looksSecret("hash 0123456789abcdef0123456789abcdef01234567 here"))
@@ -255,6 +282,31 @@ class ReportRedactorTest {
 
             assertEquals(emptyList<String>(), left)
         }
+    }
+
+    @Test
+    fun `a short name goes where it is told as a name, and the same word stays anywhere else`() {
+        val named = ReportRedactor(names = listOf("Wren", "錫船", "Tin boat"))
+
+        mapOf(
+            "playing \"Wren\" by \"錫船\"" to "playing \"<secret>\" by \"<secret>\"",
+            """{"said":"now \"Wren\"","title":"錫船"}""" to """{"said":"now \"<secret>\"","title":"<secret>"}""",
+            "Media(title=Wren, id=3) then title=錫船" to "Media(title=<secret>, id=3) then title=<secret>",
+            "context: (nextTitle=Wren, live=NO)" to "context: (nextTitle=<secret>, live=NO)",
+            "a long one goes anywhere: Tin boat" to "a long one goes anywhere: <secret>",
+        ).forEach { (given, expected) -> assertEquals(expected, named.redact(given)) }
+        listOf(
+            "A Wren sat in the garden, and Wren is a surname",
+            "\"Wrens\" and \"A Wren\" and 'Wren' and title=Wrens, subtitle: Wren",
+        ).forEach { assertEquals(it, named.redact(it)) }
+    }
+
+    @Test
+    fun `without names a short word in quotes stays, and a short secret still changes nothing`() {
+        val text = "playing \"Wren\", title=Wren, and Wren"
+
+        assertEquals(text, redactor.redact(text))
+        assertEquals(text, ReportRedactor(secrets = listOf("Wren")).redact(text))
     }
 
     @Test

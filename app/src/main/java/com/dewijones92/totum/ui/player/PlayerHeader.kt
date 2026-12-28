@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -31,13 +30,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.playback.PlaybackState
-import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.ui.cast.CastButton
 import com.dewijones92.totum.ui.cast.ScreenButton
 import com.dewijones92.totum.ui.common.DeviceMarkBadge
 import com.dewijones92.totum.ui.common.LiveBadge
 import com.dewijones92.totum.ui.common.LocalNow
-import com.dewijones92.totum.ui.common.MomentTile
 import com.dewijones92.totum.ui.common.PillarBadge
 import com.dewijones92.totum.ui.common.PlayGoesOnLine
 import com.dewijones92.totum.ui.common.PlayedFromLine
@@ -47,7 +44,6 @@ import com.dewijones92.totum.ui.common.mediaDateText
 import com.dewijones92.totum.ui.common.mediaFacts
 import com.dewijones92.totum.ui.common.shownAs
 import com.dewijones92.totum.ui.common.wrappingAs
-import kotlin.time.Duration
 
 /**
  * The header and the control strip — the two pieces the 2026-08-07 redesign is really about.
@@ -120,12 +116,8 @@ internal fun PlayerTopActions(onMore: (() -> Unit)?, onDark: Boolean = false) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SecondaryControls(toggles: PlaybackToggles) {
-    val tiles = buildList<Pair<String, @Composable (Modifier) -> Unit>> {
-        add("autoplay" to { m -> AutoPlayNextTile(toggles.autoPlayNext, toggles.onSetAutoPlayNext, m) })
-        add("repeat" to { m -> RepeatTile(toggles.repeatMode, toggles.onSetRepeatMode, m, toggles.repeatOptions) })
-        add("fast-start" to { m -> FastStartTile(toggles.sabrPlayback, toggles.onSetSabrPlayback, m) })
-        toggles.onKidLock?.let { lock -> add("kid-lock" to { m -> KidLockTile(lock, m) }) }
-    }
+    val availability = PlayerControlAvailability(hasKidLock = toggles.onKidLock != null)
+    val controls = WindowedSecondaryControls.filter { it.isAvailable(availability) }
     // Wrapping, not scrolling: every control stays visible and reachable at any text size,
     // where a horizontal scroller would hide some of them off the right-hand edge with nothing
     // to say they were there.
@@ -135,37 +127,27 @@ internal fun SecondaryControls(toggles: PlaybackToggles) {
         verticalArrangement = Arrangement.spacedBy(TILE_GAP),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        tiles.forEach { (name, tile) -> key(name) { tile(Modifier.weight(1f).fillMaxRowHeight()) } }
-        if (tiles.size % TILES_PER_ROW != 0) Spacer(Modifier.weight(1f))
+        controls.forEach { control ->
+            key(control.name) {
+                RenderSecondaryToolTile(control, toggles, Modifier.weight(1f).fillMaxRowHeight())
+            }
+        }
+        if (controls.size % TILES_PER_ROW != 0) Spacer(Modifier.weight(1f))
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PlayerQuickStrip(
-    state: PlaybackState,
-    quality: QualityControl,
-    sleepTimer: State<SleepTimerState>,
-    toggles: PlaybackToggles,
-    onStartSleep: (Duration) -> Unit,
-    onStopSleepAfterItem: () -> Unit,
-    onCancelSleep: () -> Unit,
-    onSetSpeed: (Float) -> Unit,
-) {
+internal fun PlayerQuickStrip(controls: PlayerSurfaceControls) {
     CompositionLocalProvider(LocalCompactTiles provides true) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(STRIP_GAP),
             verticalArrangement = Arrangement.spacedBy(STRIP_GAP),
             modifier = Modifier.fillMaxWidth().testTag(PLAYER_QUICK_STRIP_TAG),
         ) {
-            TrailTiles()
-            ListenWatchToggle(quality, state.hasVideo, hasPictureTrack = state.hasPictureTrack)
-            toggles.singer?.let { SingerTile(it) }
-            SpeedTile(state.speed, onSetSpeed)
-            BoostTile(state.volumeBoost, toggles.onSetVolumeBoost)
-            SkipSilenceTile(state.skipSilence, toggles.onSetSkipSilence)
-            SleepTimerControl(sleepTimer.value, onStartSleep, onStopSleepAfterItem, onCancelSleep)
-            MomentTile(state.itemId)
+            WindowedQuickStripControls.forEach { control ->
+                RenderPlayerControl(control, controls)
+            }
         }
     }
 }

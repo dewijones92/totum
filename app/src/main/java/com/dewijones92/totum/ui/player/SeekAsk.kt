@@ -13,6 +13,7 @@ internal enum class SeekSource(val words: String) {
     DIGEST_CHAPTER("a chapter of the transcript digest"),
     ASK_MOMENT("a moment in an Ask answer"),
     TIME_LINK("a time link in the description"),
+    COMMENT_TIME_LINK("a time link in a comment"),
     TRANSCRIPT_LINE("a transcript line"),
     OTHER_PLACE("the other place on the item's page"),
 }

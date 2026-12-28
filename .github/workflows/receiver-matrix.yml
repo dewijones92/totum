@@ -147,7 +147,7 @@ jobs:
   weekly:
     name: Say what the newest receivers no longer do
     needs: [android, kodi]
-    if: ${{ always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure') }}
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

@@ -307,10 +307,14 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 298 | [An icon unlocks a locked screen, and at rest nothing lies over the picture](0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md) | Accepted |
 | 299 | [Every casting change is played to real receivers](0299-every-casting-change-is-played-to-real-receivers.md) | Accepted |
 | 300 | [Mango the otter is the mascot of the kids' corner, alive and everywhere in it](0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) | Accepted |
+| 301 | [The installed app plays to the installed TV app on pull requests](0301-the-installed-app-plays-to-the-installed-tv-app-on-pull-requests.md) | Accepted |
 | 302 | [A screen gets the picture, a speaker the sound, and one rule decides](0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md) | Accepted |
 | 303 | [One card says what is happening while something is sent to a TV or speaker, and why](0303-one-card-says-what-is-happening-while-something-is-sent.md) | Accepted |
 | 304 | [A TV that plays files is given the original](0304-a-tv-that-plays-files-is-given-the-original.md) | Accepted |
 | 305 | [A karaoke song is kept by its id, and looked up when it plays](0305-a-karaoke-song-is-kept-by-its-id-and-looked-up-when-it-plays.md) | Accepted |
 | 306 | [The kids' games remember on this device how it goes, and a visit can end with an evening](0306-the-kids-games-remember-on-this-device-how-it-goes.md) | Accepted |
 | 307 | [The kids' games climb six levels, answer clearly and put the child in the scene](0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md) | Accepted |
+| 309 | [YouTube comments support sorting, pagination, rich badges, clickable timestamps and a per-video cache](0309-youtube-comments-support-sorting-pagination-badges-timestamps-and-per-video-cache.md) | Accepted |
+| 310 | [Marking an item unplayed resets play progress to zero everywhere](0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md) | Accepted |
+| 311 | [Every player control declares its fullscreen placement and shares one controls seam](0311-every-player-control-declares-its-fullscreen-placement-and-shares-one-controls-seam.md) | Accepted |
 | 314 | [The picture follows what the link carries, on the phone, on a cast and on the PC screen page](0314-the-picture-follows-what-the-link-carries.md) | Accepted |

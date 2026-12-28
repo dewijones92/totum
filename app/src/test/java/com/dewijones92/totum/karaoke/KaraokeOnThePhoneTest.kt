@@ -1,11 +1,13 @@
 package com.dewijones92.totum.karaoke
 
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.diagnostics.reportRedactorFor
+import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.KaraokeSongId
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -208,7 +210,8 @@ class KaraokeOnThePhoneTest {
             "https://karaoke.totum.invalid/tin-boat " +
             "https://songs.example/sing/songs/r7/tin-boat.json " +
             "https://songs.example/sing/songs/r7/tin-boat.jpg " +
-            "https://songs.example/sing/songs/r7/tin-boat/with.mp4"
+            "https://songs.example/sing/songs/r7/tin-boat/with.mp4 " +
+            "title=錫船 · Tin boat, \"無名 · Nobody\""
 
         listOf(false, true).forEach { keepIdentifiers ->
             val redactor = reportRedactorFor(
@@ -217,7 +220,7 @@ class KaraokeOnThePhoneTest {
                 "",
                 builtInBase = "",
                 keepIdentifiers = keepIdentifiers,
-                karaoke = rig.karaoke.settings.value.secrets,
+                karaoke = rig.karaoke.settings.value,
             )
 
             val said = redactor.redact(sample)
@@ -320,7 +323,7 @@ class KaraokeOnThePhoneTest {
         rig.songs()
         rig.karaoke.setAddress("https://new.example")
         rig.karaoke.setAddress("")
-        val redactor = reportRedactorFor("", "", "", builtInBase = "", karaoke = rig.karaoke.settings.value.secrets)
+        val redactor = reportRedactorFor("", "", "", builtInBase = "", karaoke = rig.karaoke.settings.value)
 
         val said = redactor.redact(
             "karaoke:tin-boat 錫船 · Tin boat, songs.example/sing, karaoke:wool-lamp, new.example",
@@ -328,6 +331,29 @@ class KaraokeOnThePhoneTest {
 
         listOf("tin-boat", "Tin boat", "songs.example", "wool-lamp", "new.example")
             .forEach { assertFalse("$it in: $said", it in said) }
+    }
+
+    @Test
+    fun `a line of the log that cuts a long title does not bring its first words into a report`() = rig { rig ->
+        val title = "Wool lamps on a made-up river at night, the second version, sung more slowly"
+        val song = rig.songs().first().let { it.copy(item = it.item.copy(title = title)) }
+        Breadcrumbs.clear()
+
+        rig.queue.playAll(listOf(tune, song, otherTune))
+        runCurrent()
+        rig.queue.playNextInQueue()
+        rig.nowMs += 60_000
+        rig.queue.playInsteadOfCurrent(rig.queue.state.value.entries.last())
+        rig.pageAnswers = false
+        rig.playLater(song)
+        runCurrent()
+
+        val log = Breadcrumbs.snapshot().joinToString("\n") { it.message }
+        val knows = rig.karaoke.settings.value.run { copy(names = names + title) }
+        val said = reportRedactorFor("", "", "", builtInBase = "", karaoke = knows).redact(log)
+        assertTrue(said, "starting \"${KaraokeIds.UNNAMED}\"" in said)
+        assertTrue(said, "told the user \"${KaraokeIds.UNNAMED}\"" in said)
+        assertFalse(said, "Wool lamps" in said)
     }
 
     @Test

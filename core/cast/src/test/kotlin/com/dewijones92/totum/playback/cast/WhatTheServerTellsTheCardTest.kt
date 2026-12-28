@@ -15,6 +15,7 @@ import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
+import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
@@ -70,7 +71,8 @@ class WhatTheServerTellsTheCardTest {
 
     private val song = CastItem("song", "https://example.com/talk.mp3", listening = true)
 
-    private fun get(url: String) = fetchFrom(url.replace("http://pi:$port", "http://127.0.0.1:$port"))
+    private fun get(url: String, method: String = "GET") =
+        fetchFrom(url.replace("http://pi:$port", "http://127.0.0.1:$port"), method = method)
 
     private fun startedOf(item: CastItem): String = server.urlFor(item)!!.also { get(it) }.substringBeforeLast('/')
 
@@ -149,6 +151,21 @@ class WhatTheServerTellsTheCardTest {
         skips = true
         startedOf(song)
         assertEquals(Reason.SILENCE_SKIPPING_IS_ON, why())
+    }
+
+    @Test
+    fun `an original whose file was deleted is said to be gone at the first miss, and is not sent another way`() {
+        val item = soundFile()
+        val given = originalOf(item)
+        val load = server.loadOf(given, "Song", startAtMs = 0) { error("it is not sent another way") }
+        assertTrue(File(item.uri).delete())
+
+        assertEquals(502, get(given.url).first)
+        assertEquals("a question about it reads nothing", 200, get(given.url, "HEAD").first)
+
+        assertEquals(Why(Reason.FILE_IS_GONE), (state(StepKind.FETCHES_SOUND) as StepState.Failed).why)
+        assertNull("no other way brings it back", checkNotNull(load.ifRefused).invoke(0))
+        assertEquals("and the card keeps the reason", Reason.FILE_IS_GONE, told.failure?.reason)
     }
 
     @Test

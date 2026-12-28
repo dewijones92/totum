@@ -60,7 +60,7 @@ internal fun ItemActionSheet(
         onMoveToBottom = queued?.onMoveToBottom,
         onPlayingAfterThis = queued?.onPlayingAfterThis,
         onSetPlayed = { played -> actions.setPlayed(item.id, played) },
-        played = playStateOf(item.id).isPlayed,
+        playedActions = PlayedSheetActions.forState(playStateOf(item.id)),
         onDismiss = onDismiss,
         extras = sheetExtrasFor(
             item,

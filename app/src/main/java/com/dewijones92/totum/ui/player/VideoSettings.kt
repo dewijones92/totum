@@ -94,7 +94,12 @@ internal fun SubtitleMenu(settings: VideoSettings) {
             contentDescription = stringResource(R.string.subtitles),
         )
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    SubtitleChoices(settings, expanded = open, onDismiss = { open = false })
+}
+
+@Composable
+internal fun SubtitleChoices(settings: VideoSettings, expanded: Boolean, onDismiss: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         settings.castDeviceName?.let { device ->
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.subtitles_on_cast_device, device)) },
@@ -105,16 +110,16 @@ internal fun SubtitleMenu(settings: VideoSettings) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.subtitles_off)) },
             onClick = {
-                open = false
+                onDismiss()
                 settings.onSetSubtitleLanguage(null)
             },
-            trailingIcon = { SelectedMark(!on) },
+            trailingIcon = { SelectedMark(settings.subtitleLanguage == null) },
         )
         settings.subtitles.forEach { track ->
             DropdownMenuItem(
                 text = { Text(track.label) },
                 onClick = {
-                    open = false
+                    onDismiss()
                     settings.onSetSubtitleLanguage(track.languageCode)
                 },
                 trailingIcon = { SelectedMark(track.languageCode == settings.subtitleLanguage) },

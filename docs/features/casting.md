@@ -549,6 +549,11 @@ When only the sound goes out although there is a picture, the card says why: mob
 could not be loaded, or only the sound saved and no internet. The reason is the queue's own (`WhyOnlySound`). While a device waits at an item that
 failed, the failure stays on the card, on a device of the Pi too.
 
+What the system says about a file, with its path, goes to the log only. The card says "Totum could not read the file" or "The file is no
+longer there" (`CastFailures.whyOf`; Claude's choice, 26 Dec 2026). A file that is gone is told at the first miss, because asking again does
+not bring it back; anything else after three failures in a minute. The notice that the queue gives when it goes on does not say so yet
+([todo](../todos/a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md)).
+
 A failure that is over goes from the card, and its step is again what it was. The code that decides fills it through `SendingRecorder`; `SendingWords` puts it into words. A device that says nothing gets "not known".
 In the log: `dewidebug sending <item> to "<device>" over <way> …`, one line for each change. In a report: `cast.sending` and
 `targets.<id>.sending`, the same line. While a device is being connected to, the progress strip says so, with Cancel.
@@ -678,9 +683,21 @@ What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-i
 still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
 pieces do not have it, so they are the next step.
 
+The matrix plays from the Pi's code. The installed phone app itself is tried too (`.github/workflows/real-apps.yml`,
+[ADR 301](../adr/0301-the-installed-app-plays-to-the-installed-tv-app-on-pull-requests.md)): its buttons are pressed on an emulator, and
+CastBay, or at night Kodi, has to do what was asked.
+
 The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and
 the PC page are not in the matrix; `CastStreamServer*Test`, the player soak and "PC screen page (browser)" cover them. Checks for a
 person: [eight checks in front of a real TV](../how-to/check-a-real-tv.md).
 
 A relayed picture is called `video/r0.mp4` or `video.mp4`, because FFmpeg 6.1 and later refuse a piece of a list without a file ending.
 The matrix found that on its first day: Ubuntu's Kodi played such a video as sound alone.
+
+## DLNA over Wi-Fi while a VPN is on, VPN search warning, and HLS subtitles (2026-12-27, [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) amended)
+
+- **DLNA discovery and UPnP HTTP stay on Wi-Fi when a VPN is active.** On Android with a full-tunnel VPN (`0.0.0.0/0`), unbound SSDP sockets and UPnP HTTP calls were routed into the tunnel (`tun0`), missing or failing to reach local DLNA renderers. `WifiLanNetwork` in `:core:playback` resolves the active non-VPN Wi-Fi `Network` (`TRANSPORT_WIFI` + `NET_CAPABILITY_NOT_VPN`, excluding VPN interface names) and binds both SSDP sockets (`SsdpDiscovery.scan(bindSocket = …)`) and UPnP HTTP (`JdkUpnpHttp(openConnection = …)` for discovery and `DlnaControl`), with clean fallback when no Wi-Fi `Network` exists. `CastAddress.choose` also excludes VPN interface prefixes (`tun`, `wg`, `ppp`, `tap`, `utun`, `ipsec`) when picking the LAN IP handed to TVs.
+- **VPN warning pop-up when searching for nearby devices.** When a VPN is active (`CastVpnCheck.isVpnActive` / `NearbyScanner.vpnActive`) and the user opens any device search (`PlayOnRow`, `TargetChips` `+ More`, `PlayOnSheetAction`, or `CastButton`), `VpnDeviceSearchWarningDialog` warns in plain English that finding or playing on nearby TVs and speakers often misses devices or behaves badly while a VPN is on, offering **Search anyway** and **VPN settings**. `VpnSearchWarningGate` ensures it never loops on scan ticks during the same open picker and never appears when VPN is off.
+- **Subtitles on DLNA and AirPlay HLS casts.** `HlsPlaylist.master` now emits `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",…` and `SUBTITLES="subs"` on `#EXT-X-STREAM-INF` whenever subtitle tracks exist (marking the user's selected language `DEFAULT=YES,AUTOSELECT=YES` via `CaptionPick`, and omitting subtitles cleanly when none exist). `CastStreamServer` serves each track's VOD media playlist (`subtitles/N.m3u8`, also permitted through `/cast-out`) and cleaned WebVTT bytes (`subtitles/N.vtt` via `SubtitleFiles`, with CORS headers), sharing the exact same builder with `HlsRelay`. `Didl.item` and `CastLoad` support an optional standard `<res protocolInfo="http-get:*:text/vtt:*">` subtitle resource, intentionally left unset on HLS loads so DLNA renderers that only inspect one `<res>` (such as CastBay or Kodi) are never confused while HLS carries the full track group.
+
+Not yet verified on a physical phone over a live full-tunnel VPN or on a real TV; covered by JVM unit tests and the Android Compose test (`VpnDeviceSearchWarningTest`, shot `vpn-device-search-warning`).

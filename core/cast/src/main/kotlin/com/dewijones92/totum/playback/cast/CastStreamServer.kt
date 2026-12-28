@@ -39,6 +39,7 @@ public data class CastItem(
     public val ladder: List<CastRung> = emptyList(),
     public val durationMs: Long? = null,
     public val subtitles: List<CastSubtitleSource> = emptyList(),
+    public val defaultSubtitleLanguage: String? = null,
 )
 
 public fun CastItem.soundOnly(): CastItem = copy(listening = true, ladder = emptyList())
@@ -468,8 +469,9 @@ public class CastStreamServer(
                 "; sound only"
             }
             Diag.warn("cast", "${item.mediaId}: $what$why", e)
-            val reason = if (cannotConnect != null) Reason.SOURCE_NOT_REACHED else Reason.CANNOT_BE_READ
-            ifLatest { facts.picture(item.mediaId, Part.LeftOut(Why(reason, e.message.orEmpty()))) }
+            val left = cannotConnect?.let { Why(Reason.SOURCE_NOT_REACHED, it.reason) }
+                ?: CastFailures.whyOf(SourceGone.orSame(url, e))
+            ifLatest { facts.picture(item.mediaId, Part.LeftOut(left)) }
         }
 
         private fun chooseRung(url: String): Boolean {
@@ -659,7 +661,7 @@ public class CastStreamServer(
             segmentSamples = audio.segmentSamples,
         )
 
-        private fun durationMs(): Long =
+        fun durationMs(): Long =
             audio.durationUs.takeIf { it != UNKNOWN_US }?.div(Http.MILLIS) ?: item.durationMs ?: 0L
 
         @Synchronized
@@ -726,30 +728,43 @@ public class CastStreamServer(
 
         fun sendsPicture(): Boolean = hlsPicture() != null
 
+        private fun defaultSubtitleIndex(): Int? =
+            HlsPlaylist.defaultSubtitleIndex(subtitles, item.defaultSubtitleLanguage)
+
         fun hls(what: String): String? {
             val picture = hlsPicture()
             val text = when {
                 picture == null && what == CastFormat.HLS_VIDEO -> null
                 picture == null -> soundPlaylist().also { logPlaylist(it, "sound only") }
-                what == CastFormat.HLS.file -> HlsPlaylist.master(
-                    picture,
-                    processedSound(),
-                    CastFormat.HLS_VIDEO,
-                    CastFormat.HLS_SOUND,
-                ).also { logMaster(picture) }
+                what == CastFormat.HLS.file -> {
+                    val defaultSub = defaultSubtitleIndex()
+                    HlsPlaylist.master(
+                        picture,
+                        processedSound(),
+                        CastFormat.HLS_VIDEO,
+                        CastFormat.HLS_SOUND,
+                        subtitles = subtitles,
+                        defaultSubtitleIndex = defaultSub,
+                    ).also { logMaster(picture, defaultSub) }
+                }
                 what == CastFormat.HLS_VIDEO -> picture.playlist
                 else -> soundPlaylist().also { logPlaylist(it, "its sound") }
             }
             return text
         }
 
-        private fun logMaster(picture: HlsPicture) {
-            val dropped = subtitles.size
-            val left = if (dropped > 0) "; $dropped subtitle track(s) are not carried by HLS" else ""
+        private fun logMaster(picture: HlsPicture, defaultSub: Int?) {
+            val subsNote = if (subtitles.isNotEmpty()) {
+                val langs = subtitles.joinToString { it.language ?: "und" }
+                val picked = defaultSub?.let { subtitles[it].language ?: "#$it" } ?: "none"
+                "; ${subtitles.size} subtitle track(s) [$langs] (default=$picked)"
+            } else {
+                ""
+            }
             Diag.log(
                 "cast",
                 "${item.mediaId}: HLS master with a picture (${picture.codecs} ${picture.width}x${picture.height}, " +
-                    "${picture.bandwidth / KBPS}kbps) and the processed sound$left",
+                    "${picture.bandwidth / KBPS}kbps) and the processed sound$subsNote",
             )
         }
 
@@ -997,7 +1012,7 @@ public class CastStreamServer(
         val status = replyStatus(reply)
         when {
             status >= Http.CLIENT_ERROR -> {
-                failures.failed(mediaId, what, IOException("the source answered $status for $what"))
+                failures.failed(mediaId, what, SourceSaidNo(status))
                 return reply
             }
             what == HlsRelay.ENTRY -> {
@@ -1171,12 +1186,27 @@ public class CastStreamServer(
         val unreachable = SourceReach.inChain(cause)
         when {
             unreachable != null -> failures.unreachable(session.item.mediaId, what, unreachable)
-            SoundDecoders.missing(cause) == null -> failures.failed(session.item.mediaId, what, cause)
+            SoundDecoders.missing(cause) == null ->
+                failures.failed(session.item.mediaId, what, SourceGone.orSame(session.audioSource, cause))
         }
     }
 
     private fun subtitle(session: Session, what: String): HttpReply {
-        val index = what.removePrefix("subtitles/").removeSuffix(".vtt").toIntOrNull()
+        val name = what.removePrefix("subtitles/")
+        if (name.endsWith(".m3u8")) {
+            val index = name.removeSuffix(".m3u8").toIntOrNull()
+            val config = index?.let(session.subtitles::getOrNull) ?: return notFound()
+            val known = session.durationMs().takeIf { it > 0 }
+            val playlist = HlsPlaylist.subtitleMedia("$index.vtt", known)
+            Diag.log(
+                "cast",
+                "dewidebug ${session.item.mediaId}: HLS subtitle playlist $index " +
+                    "(${config.language ?: "no language"}) durationMs=${known ?: "unknown"}",
+            )
+            return HttpReply.Bytes(Http.OK, CastFormat.HLS_MIME, playlist.toByteArray(Charsets.UTF_8))
+        }
+        if (!name.endsWith(".vtt")) return notFound()
+        val index = name.removeSuffix(".vtt").toIntOrNull()
         val config = index?.let(session.subtitles::getOrNull) ?: return notFound()
         return SubtitleFiles.reply(config, session.item.mediaId, subtitlesFrom ?: Upstream::get)
     }
