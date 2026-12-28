@@ -712,6 +712,7 @@ internal class CastControlPlayer(
     onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     endsAtMs: (mediaId: String) -> Long? = { null },
     sendings: (mediaId: String) -> SendingRecorder? = { null },
+    private val onSubtitleLanguageChanged: (String?) -> Unit = {},
     now: () -> Long = System::currentTimeMillis,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
@@ -820,6 +821,7 @@ internal class CastControlPlayer(
         trackSelectionParameters: TrackSelectionParameters,
     ): ListenableFuture<*> {
         tracks = trackSelectionParameters
+        onSubtitleLanguageChanged(captionsWanted(trackSelectionParameters))
         return Futures.immediateVoidFuture()
     }
 

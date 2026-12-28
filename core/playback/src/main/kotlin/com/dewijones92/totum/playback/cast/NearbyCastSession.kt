@@ -11,7 +11,9 @@ import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.control.JdkUpnpHttp
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
+import com.dewijones92.totum.playback.cast.control.UpnpHttp
 import com.dewijones92.totum.playback.cast.control.startedFromTheBeginning
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
@@ -32,6 +34,9 @@ internal class NearbyCastSession(
     private val status: CastStatus,
     private val session: ScreenSession,
     private val totumTv: (DiscoveredDevice) -> CastControl? = { null },
+    private val upnpHttp: (timeoutMs: Int?) -> UpnpHttp = { ms ->
+        if (ms == null) JdkUpnpHttp() else JdkUpnpHttp(ms)
+    },
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -39,12 +44,22 @@ internal class NearbyCastSession(
     @Volatile
     private var activeDevice: DiscoveredDevice? = null
 
+    @Volatile
+    private var preferredSubtitleLanguage: String? = null
+
     private val attempts = ConnectAttempts(ioScope) { action -> main.post(action) }
 
     private val controlPlayer = CastControlPlayer(
         urlFor = { item, control ->
             val model = control.model ?: activeDevice?.model
-            streams.urlForNearby(item, model, control.format, control, control.playsOnlyFromThePhone)
+            streams.urlForNearby(
+                item = item,
+                model = model,
+                format = control.format,
+                takes = control,
+                onlyFromThePhone = control.playsOnlyFromThePhone,
+                subtitleLanguage = preferredSubtitleLanguage,
+            )
         },
         onLost = { reason -> handleConnectionLost(reason) },
         onVolumeChanged = { percent -> status.nearbyVolume(percent) },
@@ -53,6 +68,7 @@ internal class NearbyCastSession(
         onStartMissed = { mediaId, wantedMs -> status.nearbyProblem(startMissed(mediaId, wantedMs)) },
         sendings = status::sendings,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
+        onSubtitleLanguageChanged = { preferredSubtitleLanguage = it },
     )
 
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(controlPlayer, streams::timelineFor)
@@ -70,7 +86,7 @@ internal class NearbyCastSession(
         )
         attempts.abandon("\"${device.name}\" was chosen")
         status.nearbyProblem(null)
-        val control = defaultControlFor(device, credentials, totumTv)?.let { OriginalFirst(device.name, it) }
+        val control = defaultControlFor(device, credentials, upnpHttp, totumTv)?.let { OriginalFirst(device.name, it) }
         if (control == null) {
             val problem = "❌ ${device.name}: unsupported or incomplete ${device.protocol.name} target"
             Diag.warn(TAG, "dewidebug nearby connect aborted: $problem")
@@ -227,13 +243,21 @@ internal class NearbyCastSession(
         internal fun defaultControlFor(
             device: DiscoveredDevice,
             credentials: HapCredentials?,
+            upnpHttp: (timeoutMs: Int?) -> UpnpHttp = { ms ->
+                if (ms == null) JdkUpnpHttp() else JdkUpnpHttp(ms)
+            },
             totumTv: (DiscoveredDevice) -> CastControl? = { null },
         ): CastControl? =
             when (device.protocol) {
                 DiscoveredProtocol.TOTUM_TV -> totumTv(device)
                 DiscoveredProtocol.DLNA -> {
                     val descUrl = device.descriptionUrl?.takeIf { it.isNotBlank() } ?: return null
-                    DlnaControl(descriptionUrl = descUrl, label = device.name)
+                    DlnaControl(
+                        descriptionUrl = descUrl,
+                        label = device.name,
+                        http = upnpHttp(null),
+                        loadHttp = upnpHttp(DlnaControl.LOAD_TIMEOUT_MS),
+                    )
                 }
                 DiscoveredProtocol.AIRPLAY -> {
                     AirPlayControl(
