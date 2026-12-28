@@ -112,17 +112,17 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
 
     private fun many(times: Int, tag: String) {
         repeat(times) { games.touch(tag) }
-        games.pass(ENDS_MS)
+        games.untilItEnds()
     }
 
     private fun put(tag: String, things: Int = EASIEST) {
         repeat(things) { games.touch("$tag$it") }
-        games.pass(ENDS_MS)
+        games.untilItEnds()
     }
 
     private fun rubbed(tag: String, times: Int = EASIEST) {
         repeat(times) { rubOne(tag) }
-        games.pass(ENDS_MS)
+        games.untilItEnds()
     }
 
     private fun thePatch() {

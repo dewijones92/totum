@@ -56,7 +56,7 @@ internal fun Offering(
         travels.tells(if (taken) Happening.InPlace else Happening.SomethingElse)
     }
     fun near(there: Dot) = (board.spot(asks.to) - board.spot(there)).getDistance() < look.reach * board.side
-    val side = maxOf(board.share(Bench.SHARE), 64.dp)
+    val side = maxOf(board.share(bench.share), 64.dp)
     repeat(many) { nth ->
         key(nth) {
             Carried(
@@ -71,7 +71,7 @@ internal fun Offering(
         }
     }
     val offer = asks.offer ?: return
-    Helping(asks.step, board, board.middleOf(bench.waits(offer), Bench.SHARE), asks.to, look.act) { give(offer) }
+    Helping(asks.step, board, board.middleOf(bench.waits(offer), bench.share), asks.to, look.act) { give(offer) }
 }
 
 internal class ServeLook(

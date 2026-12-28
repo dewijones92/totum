@@ -29,7 +29,7 @@ class NoFlagLiesOverAPlaceTest {
                 if (name in PICTURES) TestShots.take("kids-map-$name")
                 games.assertBigEnough(count = 5, games.stops())
                 games.assertBigEnough(count = 4, games.flags())
-                games.flagsOverPlaces().map { "$name: $it" }
+                (games.flagsOverPlaces() + games.signsOnPlaces()).map { "$name: $it" }
             }
         }
         assertEquals(emptyList<String>(), covered)

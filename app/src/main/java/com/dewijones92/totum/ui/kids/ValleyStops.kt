@@ -35,8 +35,8 @@ import com.dewijones92.totum.theme.KidsFlame
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsSeasideSand
 import com.dewijones92.totum.theme.KidsShade
-import com.dewijones92.totum.theme.KidsStarDim
 import com.dewijones92.totum.theme.KidsTrunk
+import com.dewijones92.totum.theme.KidsTunnel
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -98,7 +98,7 @@ internal fun BonesStop(travels: Travels, look: Look) {
                 val side = board.share(body.share(part))
                 val place = Modifier.standing(board, side) { body.foot(part) }
                 if (part.ordinal in missing) {
-                    Silhouette(part.drawn, side, KidsStarDim, place, alpha = 0.75f)
+                    Silhouette(part.drawn, side, KidsTunnel, place, alpha = 0.45f)
                 } else {
                     Drawn(part.drawn, side, place)
                 }

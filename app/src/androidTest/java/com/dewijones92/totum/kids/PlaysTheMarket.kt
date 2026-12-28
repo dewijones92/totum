@@ -8,7 +8,7 @@ internal class PlaysTheMarket(private val games: KidsGamesShown) {
 
     fun theStall() {
         (1..CUSTOMERS).forEach(::serve)
-        games.pass(ENDS_MS)
+        games.untilItEnds()
     }
 
     fun serve(count: Int) {
@@ -20,12 +20,12 @@ internal class PlaysTheMarket(private val games: KidsGamesShown) {
         val row = games.voice.said.last().map { it.word }
         val colours = Mixed.entries.map { it.word }.filter { it in row }
         row.distinct().forEach { games.touch("$KIDS_LANTERN_TAG${colours.indexOf(it)}") }
-        games.pass(ENDS_MS)
+        games.untilItEnds()
     }
 
     fun thePaints() {
         repeat(Mixed.entries.size) { mix() }
-        games.pass(ENDS_MS)
+        games.untilItEnds()
     }
 
     fun mix() = wanted().from.forEach { games.touch("$KIDS_POT_TAG${it.ordinal}") }

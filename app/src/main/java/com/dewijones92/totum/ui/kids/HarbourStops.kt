@@ -270,7 +270,7 @@ private fun DrawScope.foam(at: Offset, round: Float, share: Float, seconds: Floa
 internal fun TowerStop(travels: Travels, look: Look) {
     var tower by remember { mutableStateOf(Harbour.tower(travels.step(Game.COUNT), Random)) }
     WholeStop(travels, look, "castle", tower.done, ground = { GroundAt(Place.SEASIDE, look) }) { board ->
-        val bench = remember(board) { Bench(board, tower.pieces.size) }
+        val bench = remember(board) { Bench(board, tower.pieces.size, pairs = true) }
         val walls = remember(board) { WallsIn(board, bench.room, tower.pieces.size) }
         tower.placed.forEach { nth ->
             Block(nth, walls.wide(nth), walls.tall, walls.corner(nth), Modifier.testTag("$KIDS_WALL_TAG$nth"))

@@ -113,6 +113,7 @@ class WorldsTest {
         compose.waitForIdle()
         TestShots.take("kids-boats-hard")
         games.touch(KIDS_HOME_TAG)
+        games.touch("${KIDS_WORLD_TAG}valley")
         stops.open(Stop.FEED)
         TestShots.take("kids-feed-hard")
     }

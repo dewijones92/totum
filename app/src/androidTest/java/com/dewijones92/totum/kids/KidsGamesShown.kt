@@ -38,8 +38,10 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
+import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_THING_TAG
+import com.dewijones92.totum.ui.kids.KIDS_TO_THE_ALBUM_TAG
 import com.dewijones92.totum.ui.kids.KIDS_WORLD_TAG
 import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.LocalDriver
@@ -195,6 +197,16 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         compose.waitForIdle()
     }
 
+    fun stillThere(tag: String): Boolean = shown(tag).isNotEmpty()
+
+    fun untilItEnds() {
+        var passed = 0L
+        while (passed < ENDS_MS && stillThere(KIDS_HOME_TAG)) {
+            pass(A_WHILE_MS)
+            passed += A_WHILE_MS
+        }
+    }
+
     fun moods(): List<String> = Breadcrumbs.snapshot()
         .filter { it.tag == KidsCorner.TAG && it.message.startsWith(MANGO) }
         .map { it.message.removePrefix(MANGO) }
@@ -217,6 +229,17 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
                 fun told(node: SemanticsNode) = "${node.config[SemanticsProperties.TestTag]} ${node.boundsInRoot}"
                 "${told(flag)} lies over ${told(it)}"
             }
+        }
+    }
+
+    fun signsOnPlaces(): List<String> {
+        val places = shown(KIDS_STOP_TAG)
+        return (shown(KIDS_WORLD_TAG) + shown(KIDS_TO_THE_ALBUM_TAG)).flatMap { sign ->
+            val at = sign.boundsInRoot
+            places.filter {
+                val place = it.boundsInRoot
+                (at.center - place.center).getDistance() < at.width / 2 + place.width / 4
+            }.map { "${sign.config[SemanticsProperties.TestTag]} lies on ${it.config[SemanticsProperties.TestTag]}" }
         }
     }
 
@@ -255,6 +278,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         const val ROUND_ENDS_MS = 9_000L
         private const val MANGO = "Mango: "
         private const val TOUCHED_DP = 64f
+        private const val A_WHILE_MS = 300L
         private const val SMALLEST_DP = 63.5f
         private const val A_PIXEL = 1.01f
         private const val SETTINGS_WITHIN_MS = 5_000L

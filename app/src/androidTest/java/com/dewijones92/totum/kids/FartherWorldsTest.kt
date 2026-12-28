@@ -158,7 +158,8 @@ class FartherWorldsTest {
     fun aFingerSteersThePlaneThroughEveryRing() {
         games.showTheVoyage(stops.at(Stop.RINGS), widthDp = 1280, heightDp = 800)
         stops.open(Stop.RINGS)
-        repeat(4) {
+        repeat(6) {
+            if (!games.stillThere(KIDS_HEIGHT_TAG)) return@repeat
             compose.onNodeWithTag(KIDS_HEIGHT_TAG).performTouchInput {
                 down(Offset(center.x, height * 0.1f))
                 repeat(17) { moveBy(Offset(0f, height * 0.05f)) }

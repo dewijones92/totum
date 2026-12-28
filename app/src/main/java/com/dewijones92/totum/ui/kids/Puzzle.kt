@@ -21,33 +21,34 @@ import com.dewijones92.totum.kids.Sorting
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.kids.mango.Happening
 
-internal class Bench(private val board: Board, private val many: Int) {
+internal class Bench(private val board: Board, private val many: Int, pairs: Boolean = false) {
     val aside = board.wide > board.high * 1.2f
-    private val across = if (aside) 2 else 3
+    private val across = if (aside && (pairs || many in EVEN)) 2 else 3
+    val share: Float = if (aside && across == 3 && board.wide < board.high * 1.7f) 0.19f else 0.25f
+    private val step = (share + 0.02f) * board.side
     private val rows = (many + across - 1) / across
     val room: Rect
         get() = if (aside) {
-            Rect(0f, 0f, board.wide - TAKES * 2 * board.side, board.high)
+            Rect(0f, 0f, board.wide - step * across, board.high)
         } else {
-            Rect(0f, 0f, board.wide, board.high - (TAKES * rows + 0.03f) * board.side)
+            Rect(0f, 0f, board.wide, board.high - step * rows - 0.03f * board.side)
         }
 
     fun waits(slot: Int): Dot {
-        val step = TAKES * board.side
         val row = slot / across
+        val inRow = minOf(across, many - row * across)
         val low = board.high * 0.98f
         val at = if (aside) {
-            Offset(board.wide - step * (1.5f - slot % 2), low - row * minOf(step * 1.1f, board.high / rows))
+            val middle = board.wide - step * across / 2f
+            Offset(middle + (slot % across - (inRow - 1) / 2f) * step, low - row * minOf(step * 1.1f, board.high / rows))
         } else {
-            val inRow = minOf(across, many - row * across)
             Offset(board.wide * (slot % across + 0.5f) / inRow, low - row * step)
         }
         return Dot(at.x / board.wide, at.y / board.high)
     }
 
-    companion object {
-        const val SHARE = 0.25f
-        private const val TAKES = 0.27f
+    private companion object {
+        val EVEN = setOf(1, 2, 4)
     }
 }
 
@@ -87,7 +88,7 @@ internal fun Puzzling(
         if (next.done) practice.done(look.act)
         return fits
     }
-    val side = maxOf(board.share(Bench.SHARE), 64.dp)
+    val side = maxOf(board.share(bench.share), 64.dp)
     sorting.pieces.indices.filter { it !in sorting.placed }.forEach { nth ->
         key(nth) {
             Carried(
@@ -103,7 +104,7 @@ internal fun Puzzling(
     }
     val asked = sorting.asked ?: return
     val place = checkNotNull(sorting.pieces[asked].goesTo)
-    val from = board.middleOf(bench.waits(sorting.slots[asked]), Bench.SHARE)
+    val from = board.middleOf(bench.waits(sorting.slots[asked]), bench.share)
     Helping(sorting.placed, board, from, look.goes(place), look.act) { put(asked, place) }
 }
 

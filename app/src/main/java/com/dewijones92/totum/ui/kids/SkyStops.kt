@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Game
@@ -166,7 +168,7 @@ internal fun StarsStop(travels: Travels, look: Look) {
 
 private class SkyIn(board: Board) {
     private val high = board.high * 0.7f
-    private val wide = minOf(board.wide * 0.8f, high * 1.3f)
+    private val wide = minOf(board.wide * 0.8f, high * 1.8f)
     private val room = Rect(Offset((board.wide - wide) / 2, board.high * 0.1f), Size(wide, high))
 
     fun spot(at: Dot): Offset = room.topLeft + Offset(at.x * room.width, at.y * room.height)
@@ -176,9 +178,8 @@ private class SkyIn(board: Board) {
 
 @Composable
 private fun Star(board: Board, at: Dot, nth: Int, lit: Boolean, look: Look, onTouch: () -> Unit) {
-    val share = 0.2f
-    val side = board.share(share)
-    val foot = Dot(at.x, at.y + board.side * share / 2 / board.high)
+    val side = maxOf(board.share(0.2f), 64.dp)
+    val foot = Dot(at.x, at.y + with(LocalDensity.current) { side.toPx() } / 2 / board.high)
     val shape = remember { starPath() }
     Struck(numbered(nth + 1), "$KIDS_STAR_TAG$nth", onTouch, Modifier.standing(board, side) { foot }) { lively ->
         Spacer(

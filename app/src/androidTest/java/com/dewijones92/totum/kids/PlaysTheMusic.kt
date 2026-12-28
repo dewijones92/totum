@@ -14,12 +14,12 @@ internal class PlaysTheMusic(private val games: KidsGamesShown) {
     fun thePiano() {
         theSong()
         repeat(MusicMeadow.OWN_NOTES) { key(it) }
-        games.pass(ENDS_MS)
+        games.untilItEnds()
     }
 
     fun theEcho() {
         (1..ROUNDS).forEach(::echoes)
-        games.pass(ENDS_MS)
+        games.untilItEnds()
     }
 
     fun echoes(beats: Int) = heardBeats(beats).forEach { games.touch("$KIDS_DRUM_TAG$it") }
@@ -33,7 +33,7 @@ internal class PlaysTheMusic(private val games: KidsGamesShown) {
 
     fun theSounds() {
         repeat(ROUNDS) { sounds(heard()) }
-        games.pass(ENDS_MS)
+        games.untilItEnds()
     }
 
     fun sounds(one: Instrument) = games.touch("$KIDS_SOUND_TAG${one.name.lowercase()}")
