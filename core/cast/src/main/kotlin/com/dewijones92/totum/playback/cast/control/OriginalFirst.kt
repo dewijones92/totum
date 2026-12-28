@@ -122,7 +122,8 @@ public class OriginalFirst(
         Diag.warn(
             "cast-target",
             "dewidebug $label: would not play \"${from.what.title}\" as " +
-                "${from.what.file?.kind ?: from.what.contentType} (${why?.inFull ?: "it does not say why"}); looking for the next way from ${atMs}ms",
+                "${from.what.file?.kind ?: from.what.contentType} (${why?.inFull ?: "it does not say why"}); " +
+                "looking for the next way from ${atMs}ms",
         )
         val answer = from.what.ifRefused?.invoke(atMs)
         val next = (answer as? NextWay.Go)?.let { Playing(it.what, from.paused) }

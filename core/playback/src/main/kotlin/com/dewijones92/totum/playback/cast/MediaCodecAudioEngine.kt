@@ -56,7 +56,7 @@ internal class MediaCodecAudioEngine(
                 "audio $label source: ${f.getString(MediaFormat.KEY_MIME)} ${rate}Hz ${channels}ch",
             )
             kept = true
-            return AudioProbe(rate, channels, durationUs)
+            return AudioProbe(CastRate.forSource(rate), channels, durationUs)
         } finally {
             if (kept) keepSpare(extractor) else extractor.release()
         }
