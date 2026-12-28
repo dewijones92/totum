@@ -142,6 +142,7 @@ class ABestDownloadIsTheBestThisDeviceDecodesTest {
                 PhoneDecoder("avc", 2160, hardware = true),
                 PhoneDecoder("hevc", 2160, hardware = true),
                 PhoneDecoder("vp9", 1080, hardware = true),
+                PhoneDecoder("vp8", 1080, hardware = true),
                 PhoneDecoder("av1", 2160, hardware = false),
             ),
         )
