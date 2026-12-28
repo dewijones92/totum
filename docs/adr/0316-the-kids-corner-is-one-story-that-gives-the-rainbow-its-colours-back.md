@@ -18,7 +18,7 @@ updated: 2026-12-28
 
 The corner had four games, a map and one birthday journey. A child who opened it for the first time saw a map with five places and was told nothing. Each stop showed its
 movement in its own way, or only after eight seconds. The journey ended and began again with no reason to go on, and nothing stayed of what had been made except the last cake.
-There was no music. The child is about three and does not read.
+There was no music. The corner is for young children, about three, who do not read.
 
 ## Decision
 
@@ -102,7 +102,7 @@ As in ADRs 295 and 306: no losing, no clock, no wait, nothing taken away, nobody
 
 ## Alternatives not taken
 
-- **A bar, stars or a percentage for how far the story is.** A child of three does not read them. A colour that comes back needs no explaining.
+- **A bar, stars or a percentage for how far the story is.** Young children do not read them. A colour that comes back needs no explaining.
 - **Locks on the later places.** A locked thing invites and refuses. A place that is not open yet is pale and says its word.
 - **Lessons as a film to watch.** A child learns a movement by making it. Each lesson is playable and at most one thing is shown before the child's turn.
 - **Recorded music.** Several megabytes, a licence for each piece, and somebody to choose it. Notes in code can be changed in a review.
