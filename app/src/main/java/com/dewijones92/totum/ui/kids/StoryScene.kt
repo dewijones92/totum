@@ -37,6 +37,7 @@ import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.theme.KidsLight
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -45,7 +46,7 @@ import kotlin.math.sin
 @Composable
 internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
     val opens = story is Aside.Opens
-    val tells = story.chapter.look.let { if (opens) it.opens else it.closes }
+    val tells = story.chapter.look.scenes.let { if (opens) it.opens else it.closes }
     val title = stringResource(story.chapter.look.title)
     val spoken = stringResource(if (opens) R.string.kids_scene_opens else R.string.kids_scene_closes, title)
     var at by remember(story) { mutableIntStateOf(0) }
@@ -69,9 +70,9 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { over() },
     ) {
         Scenery(Place.MEADOW, Air(night = false), look.clock, Modifier.fillMaxSize())
-        ColourComes(story.chapter, travels.voyage.rainbow, comes = !opens, look)
+        ColourComes(story, travels.voyage, look)
         OnABoard(Modifier.safeDrawingPadding()) { board ->
-            if (opens) Thinks(board, tells[at], look, lively) else Friends(board, travels, look)
+            if (opens) Thinks(board, tells[at], look, lively) else Friends(board, story.chapter, travels, look)
             TellingMango(board, look)
         }
         if (!opens) Petals()
@@ -79,17 +80,23 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
 }
 
 @Composable
-private fun ColourComes(chapter: Chapter, colours: List<Float>, comes: Boolean, look: Look) {
-    val grown = remember { Animatable(if (comes) 1f - 1f / chapter.stops.size else 0f) }
-    LaunchedEffect(Unit) { if (comes) grown.animateTo(1f, tween(COMES_MS, delayMillis = 500)) }
+private fun ColourComes(story: Aside.Story, voyage: Voyage, look: Look) {
+    val closes = story is Aside.Closes
+    val again = story is Aside.Closes && story.again
+    val nth = story.chapter.ordinal
+    val grown = remember { Animatable(if (again) 0f else 1f - 1f / story.chapter.stops.size) }
+    LaunchedEffect(Unit) { if (closes) grown.animateTo(1f, tween(COMES_MS, delayMillis = 500)) }
     Spacer(
         Modifier.fillMaxSize().safeDrawingPadding().drawBehind {
-            val now = grown.value
-            val shares = colours.mapIndexed { nth, share -> if (comes && nth == chapter.ordinal) now else share }
-            rainbow(overTheSky(size), shares, look.clock.floatValue)
+            val sky = overTheSky(size)
+            val colours = voyage.rainbow
+            rainbow(sky, if (closes && !again) colours.having(nth, grown.value) else colours, look.clock.floatValue)
+            if (again && nth < Voyage.COLOURS) glint(sky, nth, grown.value)
         },
     )
 }
+
+private fun List<Float>.having(nth: Int, now: Float) = mapIndexed { at, share -> if (at == nth) now else share }
 
 @Composable
 private fun TellingMango(board: Board, look: Look) {
@@ -130,14 +137,15 @@ private fun DrawScope.thought(board: Board, foot: Dot, side: Float) {
 }
 
 @Composable
-private fun Friends(board: Board, travels: Travels, look: Look) {
+private fun Friends(board: Board, chapter: Chapter, travels: Travels, look: Look) {
     val aside = board.wide > board.high
-    val cake = travels.voyage.lastCake
+    val scenes = chapter.look.scenes
+    val cake = travels.voyage.lastCake.takeIf { chapter in CAKES }
     val side = board.share(0.34f)
     val middle = if (aside) 0.56f else 0.7f
-    if (cake != null) CakeOnAPlate(cake, Modifier.standing(board, side) { Dot(middle, 0.97f) })
-    val friends = listOf("👵", "👴")
-    friends.forEachIndexed { nth, drawn ->
+    val made = Modifier.standing(board, side) { Dot(middle, 0.97f) }
+    if (cake != null) CakeOnAPlate(cake, made) else Drawn(scenes.made, side, made)
+    scenes.guests.forEachIndexed { nth, drawn ->
         val at = if (aside) Dot(0.74f + 0.15f * nth, 0.96f) else Dot(0.56f + 0.28f * nth, 0.72f)
         val small = board.share(0.24f)
         Drawn(
@@ -151,5 +159,6 @@ private fun Friends(board: Board, travels: Travels, look: Look) {
 }
 
 internal const val KIDS_SCENE_TAG = "kids-scene"
+private val CAKES = setOf(Chapter.BIRTHDAY)
 private const val EACH_MS = 1_300L
 private const val COMES_MS = 2_200

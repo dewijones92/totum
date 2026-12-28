@@ -2518,6 +2518,7 @@ The JVM tests were run by GitHub before the first push. With the old behaviour p
 | ✋ When a sign comes: at once the first time, later as the child knows how, at once after two misses or when asked; the hand never gives an answer away too early; what a child knows is kept and is in no report and no log | JVM unit | `:lib:kids` `GuideTest`, `:app` `KidsCornerTest` (3 new) |
 | 🎵 The tunes: every bar is full, no click where it begins again, quieter than every word; silent for an alarm or another app and back afterwards, under the words, off with the switch | JVM unit | `:lib:kids` `TuneTest`, `:app` `VoiceOfTheGamesTest` (3 new). How soft it is beside a voice was worked out, not listened to |
 | 🎬 The whole story in one go, from the very first start through the four first steps, the opening scene, all four places, the closing scene, the map with its colour and the album; the signs in a game; pictures `kids-lesson-*`, `kids-story-*`, `kids-album*`, `kids-shown-again-tablet`, `kids-first-find` | instrumented | `:app` `TheStoryTest` |
+| 🎵 A tune that could not start is tried again, and one that plays is left alone, with the player of the phone (28 Dec 2026) | instrumented | `:app` `ATuneThatFailedIsTriedAgainTest` |
 | 🌈 A grown-up opens any place, shows the first steps again and switches the music off; picture `kids-page-story` | instrumented | `:app` `HowItIsGoingOnThePageTest` (1 new) |
 
 ## A grown-up's own voice in the kids' corner (25 Dec 2026, ADR 288)

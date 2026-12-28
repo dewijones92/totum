@@ -26,6 +26,7 @@ object NoKidsMusic : KidsMusic {
 class KidsMusicMadeHere(
     private val scope: CoroutineScope,
     private val makes: CoroutineDispatcher = Dispatchers.Default,
+    private val players: () -> MediaPlayer = ::MediaPlayer,
 ) : KidsMusic {
     private val made = mutableMapOf<Tune, ByteArray>()
     private var now: Tune? = null
@@ -40,6 +41,7 @@ class KidsMusicMadeHere(
         coming = scope.launch {
             val wav = made[tune] ?: withContext(makes) { tune.wav() }.also { made[tune] = it }
             player = begun(wav, tune)
+            if (player == null) now = null
         }
     }
 
@@ -59,7 +61,7 @@ class KidsMusicMadeHere(
     private fun MediaPlayer.loud() = (if (underWords) UNDER_THE_WORDS else 1f).let { setVolume(it, it) }
 
     private fun begun(wav: ByteArray, tune: Tune): MediaPlayer? {
-        val begins = MediaPlayer()
+        val begins = players()
         return runCatching {
             begins.apply {
                 setAudioAttributes(MUSIC)

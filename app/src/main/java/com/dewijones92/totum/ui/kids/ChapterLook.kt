@@ -10,8 +10,14 @@ internal class ChapterLook(
     val drawn: String,
     val title: Int,
     val tune: Tune,
+    val scenes: Scenes,
+)
+
+internal class Scenes(
     val opens: List<Passenger.Ours>,
     val closes: List<Passenger.Ours>,
+    val made: String,
+    val guests: List<String>,
 )
 
 internal val Chapter.look: ChapterLook
@@ -27,12 +33,16 @@ private val birthday = ChapterLook(
     drawn = "🎂",
     title = R.string.kids_chapter_birthday,
     tune = Tune.BIRTHDAY,
-    opens = shown(
-        "pumpkin" to "pumpkin",
-        "🍰" to "cake",
-        "plane" to "aeroplane",
-        "👵" to "grandma",
-        "🎂" to "happy-birthday",
+    scenes = Scenes(
+        opens = shown(
+            "pumpkin" to "pumpkin",
+            "🍰" to "cake",
+            "plane" to "aeroplane",
+            "👵" to "grandma",
+            "🎂" to "happy-birthday",
+        ),
+        closes = shown("🔴" to "red", "🎂" to "happy-birthday"),
+        made = "🎂",
+        guests = listOf("👵", "👴"),
     ),
-    closes = shown("🔴" to "red", "🎂" to "happy-birthday"),
 )

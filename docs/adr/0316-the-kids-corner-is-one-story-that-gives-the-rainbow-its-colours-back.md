@@ -25,7 +25,8 @@ There was no music. The corner is for young children, about three, who do not re
 ### One goal, seen all the time
 
 **The rainbow over the map has lost its colours, and the child and Mango bring them back.** Each part of the story, a chapter, gives back one colour. A colour grows along its
-own band as the stops of its chapter are done, so the map says at a glance how far the story is, without a number, a bar or a word. A colour that has come back is never lost.
+own band as the stops of its chapter are done, so the map says at a glance how far the story is, without a number, a bar or a word. A colour that has come back is never lost: when its chapter closes once
+more, it stays full and a light runs along it.
 
 | | Chapter | Colour | What is done there |
 |---|---|---|---|
