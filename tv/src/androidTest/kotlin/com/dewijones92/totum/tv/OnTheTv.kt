@@ -1,8 +1,11 @@
 package com.dewijones92.totum.tv
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.dewijones92.totum.playback.cast.tv.eventually
 import java.io.File
 import java.io.FileInputStream
@@ -49,12 +52,20 @@ internal fun withTheLargestLetters(look: () -> Unit) {
 
 private fun letters(scale: String) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
+    fun isSo() = onMain { instrumentation.targetContext.resources.configuration.fontScale } == scale.toFloat()
+    if (isSo()) return
+    val before = screens()
     instrumentation.uiAutomation.executeShellCommand("settings put system font_scale $scale").use { answer ->
         FileInputStream(answer.fileDescriptor).use { it.readBytes() }
     }
-    eventually("Android has the size", SLOW_MS) {
-        onMain { instrumentation.targetContext.resources.configuration.fontScale } == scale.toFloat()
+    eventually("Android has the size, and has made the screen anew with it", SLOW_MS) {
+        val now = screens()
+        isSo() && now.none { it in before } && now.isEmpty() == before.isEmpty()
     }
+}
+
+private fun screens(): List<Activity> = onMain {
+    ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).toList()
 }
 
 private const val LARGEST = "1.3"
