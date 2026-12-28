@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.LinkCarries
+
 public sealed interface CastAudio {
     public data class Passthrough(val layout: StreamLayout, val url: String) : CastAudio
 
@@ -88,25 +90,9 @@ ${reps.joinToString("\n")}
 </AdaptationSet>"""
     }
 
-    public fun bandwidthFor(url: String, height: Int?): Int {
-        val query = url.substringAfter('?', "").split('&').mapNotNull { part ->
-            part.split('=', limit = 2).takeIf { it.size == 2 }?.let { (k, v) -> k to v }
-        }.toMap()
-        val bytes = query["clen"]?.toLongOrNull()
-        val seconds = query["dur"]?.toDoubleOrNull()
-        val measured = if (bytes != null && seconds != null && seconds > 0) bytes * BITS_PER_BYTE / seconds else null
-        return measured?.toInt() ?: bandwidthFor(height)
-    }
+    public fun bandwidthFor(url: String, height: Int?): Int = LinkCarries.kbpsOf(url, height) * BITS_PER_KBIT
 
-    public fun bandwidthFor(height: Int?): Int = when {
-        height == null -> VIDEO_BANDWIDTH
-        height >= UHD -> UHD_BANDWIDTH
-        height >= QHD -> QHD_BANDWIDTH
-        height >= FULL_HD -> VIDEO_BANDWIDTH
-        height >= HD -> HD_BANDWIDTH
-        height >= SD -> SD_BANDWIDTH
-        else -> LOW_BANDWIDTH
-    }
+    public fun bandwidthFor(height: Int?): Int = LinkCarries.usualKbps(height) * BITS_PER_KBIT
 
     private fun audioSet(audio: CastAudio): String = when (audio) {
         is CastAudio.Passthrough -> {
@@ -147,17 +133,7 @@ $template
     private const val CHANNEL_SCHEME = "urn:mpeg:dash:23003:3:audio_channel_configuration:2011"
     private const val TEXT_SET_BASE = 10
     private const val VIDEO_BANDWIDTH = 4_000_000
-    private const val UHD = 2160
-    private const val QHD = 1440
-    private const val FULL_HD = 1080
-    private const val HD = 720
-    private const val SD = 480
-    private const val UHD_BANDWIDTH = 16_000_000
-    private const val QHD_BANDWIDTH = 9_000_000
-    private const val HD_BANDWIDTH = 2_500_000
-    private const val SD_BANDWIDTH = 1_200_000
-    private const val LOW_BANDWIDTH = 700_000
     internal const val AUDIO_BANDWIDTH = 160_000
-    private const val BITS_PER_BYTE = 8
+    private const val BITS_PER_KBIT = 1_000
     private const val DEFAULT_RATE = 48_000
 }

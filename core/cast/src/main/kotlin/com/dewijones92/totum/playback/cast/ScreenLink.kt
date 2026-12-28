@@ -43,6 +43,7 @@ public data class Screen(
     val height: Int? = null,
     val tab: String = "",
     val byeAtMs: Long = 0,
+    val switchesPicture: Boolean = false,
 )
 
 public enum class ScreenHost(public val word: String) {
@@ -66,6 +67,7 @@ public class ScreenLink(
     private val sent = mutableMapOf<String, MutableList<Pair<Long, String>>>()
     private val random = SecureRandom()
     private var numbered = 0L
+    private val pictures = ScreenPictures(clock)
 
     /** For what the page says to a person: a tablet is called a tablet. [ScreenHost.word] is part of the protocol. */
     private val hostInWords: String get() = if (host == ScreenHost.PHONE) DeviceWord.word else host.word
@@ -102,6 +104,7 @@ public class ScreenLink(
             screens.remove(id)
             sent.remove(id)
         }
+        pictures.forget(gone)
         if (gone.isNotEmpty()) Diag.log(TAG, "screens not heard from for ${afterMs / MS_PER_S}s forgotten: $gone")
         gone
     }
@@ -208,7 +211,7 @@ public class ScreenLink(
         val codecs = query["codecs"].orEmpty()
         val height = query["height"]?.toDoubleOrNull()?.toInt()
         val after = lock.withLock { sent[id]?.lastOrNull()?.first ?: 0L }
-        screens[id] = Screen(id, name, clock(), codecs, height, tab)
+        screens[id] = Screen(id, name, clock(), codecs, height, tab, switchesPicture = query["switches"] == "1")
         noteHello(before, screens.getValue(id), from)
         if (before == null || before.name != name) onScreensChanged(present())
         val can = """{"queue":${queue() != null},"control":${onCommand != null}}"""
@@ -229,7 +232,7 @@ public class ScreenLink(
             before == null -> Diag.log(
                 TAG,
                 "screen \"${now.name}\" (${now.id}) from $from said hello to the ${host.word} " +
-                    "[codecs=${now.codecs} height=${now.height}]",
+                    "[codecs=${now.codecs} height=${now.height} switches=${now.switchesPicture}]",
             )
             before.byeAtMs != 0L -> Diag.log(TAG, "screen ${now.id} said hello again after saying goodbye")
             before.name != now.name ->
@@ -281,6 +284,7 @@ public class ScreenLink(
         )
         report.error?.let { Diag.warn(TAG, "screen $id reports an error: $it") }
         onReport(id, report)
+        pictures.heard(id, query)?.let { send(id, it) }
         val queue = queue()
         val coming = queue?.nextIsComing() == true
         val version = queue?.version() ?: "null"
@@ -543,6 +547,7 @@ public fun screenProfile(screen: Screen?): CastScreen {
     val height = (screen?.height ?: DEFAULT_SCREEN_HEIGHT).coerceIn(MIN_SCREEN_HEIGHT, MAX_SCREEN_HEIGHT)
     val perCodec = reported.mapNotNull { (family, cap) -> cap?.let { family to it } }.toMap()
     return CastScreen(screen?.name ?: "a PC", families, height, known = false, codecHeights = perCodec)
+        .copy(switchesPicture = screen?.switchesPicture == true)
 }
 
 private const val DEFAULT_SCREEN_HEIGHT = 1080
