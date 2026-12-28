@@ -288,7 +288,7 @@ public class CastStreamServer(
             return null
         }
         awaiting("the look at the versions of $mediaId", lookMs, letItFinish = true) { session.ready() }
-        val step = stepDownCodec(mediaId, session, tell) ?: lowerPicture(mediaId, "the TV refused it", tell)
+        val step = stepDownCodec(mediaId, session, tell) ?: lowerPicture(mediaId, "the TV refused it", tell = tell)
         return step?.also { versions[mediaId] = tried + 1 }
     }
 
