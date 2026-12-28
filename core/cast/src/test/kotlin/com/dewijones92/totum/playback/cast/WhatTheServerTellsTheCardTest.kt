@@ -169,7 +169,7 @@ class WhatTheServerTellsTheCardTest {
     }
 
     @Test
-    fun `an original whose file was deleted is said to be gone, on the card and to the one who sends it`() {
+    fun `an original whose file was deleted is said to be gone at the first miss, and is not sent another way`() {
         val item = soundFile()
         val given = originalOf(item)
         val load = server.loadOf(given, "Song", startAtMs = 0) { error("it is not sent another way") }
