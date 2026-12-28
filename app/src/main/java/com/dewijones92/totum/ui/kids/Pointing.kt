@@ -53,6 +53,7 @@ internal fun Helping(
     movement: Movement = act?.movement ?: Movement.TOUCH,
     glow: Dot = from,
     soon: Boolean = false,
+    onlyAsked: Boolean = false,
     help: (() -> Unit)?,
 ) {
     val mango = LocalMango.current
@@ -62,7 +63,7 @@ internal fun Helping(
     DisposableEffect(mango, step, company.touches, company.here) {
         onDispose { mango?.feels(Happening.ShownEnough) }
     }
-    val cue = rememberCue(step, act, Help(soon, help)) {
+    val cue = rememberCue(step, act, Help(soon, onlyAsked, help)) {
         share.snapTo(0f)
         mango?.shows(board.spot(to), high = (to.y - MANGO_AT) * 2f)
         share.animateTo(1f, tween(SHOWS_MS, easing = FastOutSlowInEasing))

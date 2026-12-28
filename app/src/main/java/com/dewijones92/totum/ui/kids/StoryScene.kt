@@ -81,16 +81,18 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
 
 @Composable
 private fun ColourComes(story: Aside.Story, voyage: Voyage, look: Look) {
-    val closes = story is Aside.Closes
-    val again = story is Aside.Closes && story.again
+    val was = (story as? Aside.Closes)?.was
+    val again = was == 1f
+    val comes = was != null && !again
     val nth = story.chapter.ordinal
-    val grown = remember { Animatable(if (again) 0f else 1f - 1f / story.chapter.stops.size) }
-    LaunchedEffect(Unit) { if (closes) grown.animateTo(1f, tween(COMES_MS, delayMillis = 500)) }
+    val now = if (again) 1f else voyage.coloured(story.chapter)
+    val grown = remember { Animatable(if (again) 0f else was ?: now) }
+    LaunchedEffect(Unit) { if (was != null) grown.animateTo(now, tween(COMES_MS, delayMillis = 500)) }
     Spacer(
         Modifier.fillMaxSize().safeDrawingPadding().drawBehind {
             val sky = overTheSky(size)
             val colours = voyage.rainbow
-            rainbow(sky, if (closes && !again) colours.having(nth, grown.value) else colours, look.clock.floatValue)
+            rainbow(sky, if (comes) colours.having(nth, grown.value) else colours, look.clock.floatValue)
             if (again && nth < Voyage.COLOURS) glint(sky, nth, grown.value)
         },
     )

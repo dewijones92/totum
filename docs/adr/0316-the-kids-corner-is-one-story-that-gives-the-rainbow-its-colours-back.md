@@ -26,7 +26,7 @@ There was no music. The corner is for young children, about three, who do not re
 
 **The rainbow over the map has lost its colours, and the child and Mango bring them back.** Each part of the story, a chapter, gives back one colour. A colour grows along its
 own band as the stops of its chapter are done, so the map says at a glance how far the story is, without a number, a bar or a word. A colour that has come back is never lost: when its chapter closes once
-more, it stays full and a light runs along it.
+more, it stays full and a light runs along it. A closing scene shows as much of the colour as there really is, also when a grown-up opened the last place by hand.
 
 | | Chapter | Colour | What is done there |
 |---|---|---|---|
@@ -73,14 +73,16 @@ Only one thing asks at a time. How early the signs come is one rule, `Guide`, fr
 | three times or more | after 4 s | after 8 s | twice | it does itself |
 | two misses, or "show me again" | at once | at once | | |
 
+While a child paints the icing, puts on fruit or greets the whales there is nothing more to learn, so the hand stays away until "show me again" asks for it. Where nothing can be shown, as in the album, ✋ is not there.
+
 What was only shown, and done by itself, does not count as known. The counts are kept with `Progress`: on this device, in no backup, no report and no log.
 
-In *Where is…?* the hand would give the answer away. It shows the right card only for the very first question a child ever meets, after two misses, or when "show me again" is touched twice for the same question.
+In *Where is…?* the hand would give the answer away. It shows the right card only for the very first question a child ever meets, after two misses, or when "show me again" is touched twice for the same question. In *Pairs* the same goes for the partner of a card, pair by pair.
 
 ### The album
 
 A book on the map with a page for each chapter: twelve things of the birthday, from the animals of three rides to grandma and grandad. A thing not met yet is a pale shape. A thing that was met moves and
-says its word at a touch; the cake is the one the child painted. What is in it is worked out from the journey, so a journey from before this version fills it at once and nothing new has to be kept.
+says its word at a touch; the cake is the one the child painted. What is in it is worked out from the journey, so a journey from before this version fills it at once. How often the patch was played is kept beside it, so a grown-up who moves the train takes nobody out and adds nobody.
 
 ### Tunes
 

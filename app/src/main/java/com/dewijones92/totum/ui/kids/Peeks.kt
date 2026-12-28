@@ -12,11 +12,15 @@ import androidx.compose.ui.unit.dp
 internal fun MangoStandsBy(look: Look, modifier: Modifier = Modifier, small: Boolean = false) {
     val mascot = LocalMango.current ?: return
     val practice = LocalPractice.current
-    if (LocalMangoIsElsewhere.current) return Box(modifier) { ShowMeAgain(SIGN) { practice.showAgain() } }
+    if (LocalMangoIsElsewhere.current) {
+        return Box(modifier) { if (practice.canShow) ShowMeAgain(SIGN) { practice.showAgain() } }
+    }
     val high = if (small) SMALL_MANGO else look.room.teller * WITH_ROOM_TO_JUMP
     Box(modifier) {
         MangoHere(mascot, look.clock, Modifier.height(high)) { practice.showAgain() }
-        ShowMeAgain(signBeside(high), Modifier.align(Alignment.BottomEnd)) { practice.showAgain() }
+        if (practice.canShow) {
+            ShowMeAgain(signBeside(high), Modifier.align(Alignment.BottomEnd)) { practice.showAgain() }
+        }
     }
 }
 

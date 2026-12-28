@@ -78,10 +78,12 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
     var going by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val wobbles = rememberLively()
+    val practice = LocalPractice.current
     fun enter(stop: Stop?) = if (stop == null) travels.play() else travels.arrive(stop, visit.chosen)
     fun go(stop: Stop?) {
         if (stop != null && !travels.voyage.open(stop)) return wobbles.touch()
         if (going) return enter(stop)
+        if (stop == travels.voyage.train) practice.done(Act.MAP)
         going = true
         travels.sounds(Noise.TOOT)
         scope.launch {

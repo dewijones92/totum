@@ -49,7 +49,11 @@ public data class Voyage(
     val wardrobe: Wardrobe = Wardrobe(),
     val lesson: Lesson? = Lesson.FLOWERS,
     val told: Set<Chapter> = emptySet(),
+    val patches: Int? = null,
 ) {
+    public val patchesPlayed: Int
+        get() = patches ?: if (train > Stop.PATCH && Stop.PATCH in stickers) ride + 1 else ride
+
     public val rainbow: List<Float>
         get() = List(COLOURS) { nth -> Chapter.entries.getOrNull(nth)?.let(::coloured) ?: 0f }
 
@@ -66,7 +70,8 @@ public data class Voyage(
 
     public fun toldOf(chapter: Chapter): Voyage = copy(told = told + chapter)
 
-    public fun openedAt(stop: Stop): Voyage = copy(train = stop, told = told - stop.chapter, lesson = null)
+    public fun openedAt(stop: Stop): Voyage =
+        copy(train = stop, told = told - stop.chapter, lesson = null, patches = patchesPlayed)
 
     public fun open(stop: Stop): Boolean = stop <= train || stop in stickers
 
@@ -77,7 +82,8 @@ public data class Voyage(
     }
 
     public fun finished(stop: Stop, luggage: Luggage, random: Random = Random): Voyage {
-        val kept = keeping(stop, luggage)
+        val played = if (stop == Stop.PATCH) copy(patches = patchesPlayed + 1) else this
+        val kept = played.keeping(stop, luggage)
         val next = stop.next
         return when {
             stop != train -> kept
@@ -94,6 +100,7 @@ public data class Voyage(
         wardrobe = wardrobe.after(Stop.PARTY, ride),
         candles = CANDLES.filter { it != candles }.random(random),
         lesson = lesson,
+        patches = patchesPlayed,
     )
 
     public fun without(gone: Passenger.Own): Voyage = copy(

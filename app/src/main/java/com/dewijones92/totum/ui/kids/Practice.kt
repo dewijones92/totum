@@ -29,6 +29,8 @@ internal class Practice(
 ) {
     private val met = mutableSetOf<Act>()
     private var helped = false
+    private var helpers by mutableIntStateOf(0)
+    val canShow: Boolean get() = helpers > 0
     var asked by mutableIntStateOf(0)
         private set
     var misses by mutableIntStateOf(0)
@@ -38,6 +40,14 @@ internal class Practice(
 
     fun showAgain() {
         asked++
+    }
+
+    fun helperComes() {
+        helpers++
+    }
+
+    fun helperGoes() {
+        helpers--
     }
 
     fun missed() {
@@ -68,7 +78,7 @@ internal class Practice(
     internal class Since(val times: Int, var asked: Int, var misses: Int)
 }
 
-internal class Help(val soon: Boolean = false, val does: (() -> Unit)? = null)
+internal class Help(val soon: Boolean = false, val onlyAsked: Boolean = false, val does: (() -> Unit)? = null)
 
 @Composable
 internal fun rememberCue(step: Any, act: Act?, help: Help = Help(), show: suspend () -> Unit): Cue {
@@ -78,9 +88,18 @@ internal fun rememberCue(step: Any, act: Act?, help: Help = Help(), show: suspen
     var cue by remember(step) { mutableStateOf(Cue.NONE) }
     val helps by rememberUpdatedState(help)
     val shows by rememberUpdatedState(show)
+    DisposableEffect(practice) {
+        practice.helperComes()
+        onDispose { practice.helperGoes() }
+    }
     DisposableEffect(step) { onDispose { practice.leaves(act) } }
-    LaunchedEffect(step, practice.asked, practice.misses, company.touches, company.held, company.here) {
+    val waits = practice.asked to help.onlyAsked
+    LaunchedEffect(step, waits, practice.misses, company.touches, company.held, company.here) {
         val guide = practice.guide(since)
+        if (help.onlyAsked && guide.asked == 0) {
+            cue = Cue.NONE
+            return@LaunchedEffect
+        }
         cue = if (guide.glowsAfterMs == 0L) Cue.GLOW else Cue.NONE
         if (company.held || !company.here) return@LaunchedEffect
         delay(guide.glowsAfterMs)
@@ -90,7 +109,7 @@ internal fun rememberCue(step: Any, act: Act?, help: Help = Help(), show: suspen
             if (nth > 0) delay(guide.againAfterMs)
             cue = Cue.HAND
             shows()
-            cue = Cue.GLOW
+            cue = if (help.onlyAsked) Cue.NONE else Cue.GLOW
             since.asked = practice.asked
             since.misses = practice.misses
         }

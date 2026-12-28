@@ -72,7 +72,7 @@ class TravelsTest {
         travels.arrive(Stop.PATCH, chosen = null)
         val opens = Aside.Opens(Chapter.BIRTHDAY)
         assertEquals(opens, travels.aside)
-        travels.told(Aside.Closes(Chapter.BIRTHDAY))
+        travels.told(Aside.Closes(Chapter.BIRTHDAY, was = 0f))
         assertEquals("only the scene that is shown can end", opens, travels.aside)
         travels.told(opens)
         assertNull(travels.aside)
@@ -85,18 +85,20 @@ class TravelsTest {
             assertNull("a scene in the middle of a chapter", travels.aside)
             travels.finish(Luggage())
         }
-        assertEquals(Aside.Closes(Chapter.BIRTHDAY), travels.aside)
+        assertEquals(Aside.Closes(Chapter.BIRTHDAY, was = 0.75f), travels.aside)
         assertEquals("the ending is kept before it is told", 1, kept?.ride)
     }
 
     @Test
-    fun `a world that closes once more knows its colour was there already`() {
+    fun `a world that closes knows how much of its colour was there before`() {
         val all = Stop.entries.toSet()
-        listOf(all - Stop.PARTY to false, all to true).forEach { (stickers, again) ->
-            val travels = from(Voyage(lesson = null, train = Stop.PARTY, stickers = stickers))
+        val byHand = Voyage().openedAt(Stop.PARTY)
+        val nearly = byHand.copy(stickers = all - Stop.PARTY)
+        listOf(byHand to 0.2f, nearly to 0.75f, byHand.copy(stickers = all) to 1f).forEach { (voyage, was) ->
+            val travels = from(voyage)
             travels.arrive(Stop.PARTY, chosen = null)
             travels.finish(Luggage())
-            assertEquals(Aside.Closes(Chapter.BIRTHDAY, again), travels.aside)
+            assertEquals(Aside.Closes(Chapter.BIRTHDAY, was), travels.aside)
         }
     }
 

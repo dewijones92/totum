@@ -20,8 +20,8 @@ public object Album {
         Keepsake(drawn, WordId(word)) { stop in it.stickers }
 
     private val birthday: List<Keepsake> by lazy {
-        val friends = (0 until PumpkinField.DIFFERENT_RIDES).flatMap { ride ->
-            PumpkinField.visitors(ride).map { friend -> Keepsake(friend.drawn, friend.word) { it.hasMet(ride) } }
+        val friends = (0 until PumpkinField.DIFFERENT_RIDES).flatMap { nth ->
+            PumpkinField.visitors(nth).map { friend -> Keepsake(friend.drawn, friend.word) { it.patchesPlayed > nth } }
         }
         friends + listOf(
             at(Stop.PATCH, "pumpkin"),
@@ -31,10 +31,5 @@ public object Album {
             at(Stop.PARTY, "👵", word = "grandma"),
             at(Stop.PARTY, "👴", word = "grandad"),
         )
-    }
-
-    private fun Voyage.hasMet(visitorsOf: Int): Boolean {
-        val rides = if (train > Stop.PATCH && Stop.PATCH in stickers) ride + 1 else ride
-        return rides > visitorsOf
     }
 }
