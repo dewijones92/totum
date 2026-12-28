@@ -72,6 +72,11 @@ class CastManifestFailureTest {
 
         assertEquals(listOf<Pair<String, String?>>("a" to "the file is no longer there"), tv.failures)
         assertEquals(Why(Reason.FILE_IS_GONE), whyNotMadeReady())
+        assertEquals(listOf("a"), tv.filesGone)
+
+        get(url)
+        assertEquals("told each time, so a second try is given up too", listOf("a", "a"), tv.filesGone)
+        assertEquals("and the notice comes once", 1, tv.failures.size)
     }
 
     @Test
@@ -83,6 +88,7 @@ class CastManifestFailureTest {
         repeat(3) { get(url) }
 
         assertEquals(Why(Reason.CANNOT_BE_READ), whyNotMadeReady())
+        assertEquals(emptyList<String>(), tv.filesGone)
     }
 
     private fun whyNotMadeReady(): Why? = tv.told.lastOrNull()?.steps
