@@ -104,7 +104,7 @@ Media3's own FFmpeg module, `:lib:media3-ffmpeg`: AC-3, E-AC-3, DTS, TrueHD, ALA
   red when the app is over 4 MB or has no decoder in it.
 - **It never holds up the phone's release.** If its build fails, the phone's release goes out, and the TV app stays the last one. It is
   built before the signing key is there, so before the phone's app, and then kept: only the first release after a change to it
-  waits.
+  waits, for about one minute (62 seconds, measured on GitHub on 28 Dec 2026).
 - **Not NextLib**, which the phone uses: 11.6 MB, because its picture decoders cannot be left out, and GPL.
 
 ## Decision: the TV is given the original
