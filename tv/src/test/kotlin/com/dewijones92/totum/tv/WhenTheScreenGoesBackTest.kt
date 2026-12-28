@@ -4,6 +4,7 @@ import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvPairingShown
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
+import com.dewijones92.totum.playback.cast.tv.dlna.Sender
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -27,6 +28,11 @@ class WhenTheScreenGoesBackTest {
     fun `not while the phone is still choosing or looking up the next one`() {
         assertEquals(null, restsAfterMs(playing(TvPlayerNow(ended = true), coming = true)))
         assertEquals(null, restsAfterMs(TvFace.Ready("A phone", coming = true)))
+    }
+
+    @Test
+    fun `not while the TV asks whether a device may play here`() {
+        assertEquals(null, restsAfterMs(TvFace.Asking(Sender("10.0.0.5", "A laptop"))))
     }
 
     @Test

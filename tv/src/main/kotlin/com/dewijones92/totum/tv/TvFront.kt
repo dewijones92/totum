@@ -99,7 +99,7 @@ internal fun restsAfterMs(face: TvFace): Long? = when (face) {
     is TvFace.Waiting -> 0L
     is TvFace.Ready -> RESTS_MS.takeUnless { face.coming }
     is TvFace.Playing -> RESTS_MS.takeIf { !face.coming && (face.now.ended || face.now.failure != null) }
-    is TvFace.Pairing -> null
+    is TvFace.Pairing, is TvFace.Asking -> null
 }
 
 private const val RESTS_MS = 30_000L

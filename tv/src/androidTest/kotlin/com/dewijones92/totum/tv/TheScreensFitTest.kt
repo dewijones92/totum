@@ -2,16 +2,17 @@ package com.dewijones92.totum.tv
 
 import android.graphics.Rect
 import android.view.KeyEvent
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
+import com.dewijones92.totum.playback.cast.tv.dlna.Sender
 import com.dewijones92.totum.playback.cast.tv.eventually
 import com.dewijones92.totum.theme.TotumTheme
 import org.junit.Assert.assertEquals
@@ -23,21 +24,9 @@ import org.junit.runner.RunWith
 class TheScreensFitTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    private fun AccessibilityNodeInfo.all(): List<AccessibilityNodeInfo> =
-        listOf(this) + (0 until childCount).mapNotNull { getChild(it) }.flatMap { it.all() }
-
-    private fun everything(): List<AccessibilityNodeInfo> =
-        instrumentation.uiAutomation.rootInActiveWindow?.all().orEmpty()
-
     private fun whereIs(words: String): Rect? = everything()
         .firstOrNull { it.isVisibleToUser && it.text?.contains(words) == true }
         ?.let { node -> Rect().also(node::getBoundsInScreen) }
-
-    private fun chosen(): List<String> = everything()
-        .filter { it.isFocused && it.isClickable }
-        .map { button -> button.all().mapNotNull { it.text }.joinToString(" ") }
-
-    private fun isChosen(button: String) = chosen().singleOrNull()?.contains(button) == true
 
     private fun theRemoteMoves(name: String, buttons: List<String>) {
         if (buttons.isEmpty()) return assertEquals("nothing to choose on $name", emptyList<String>(), chosen())
@@ -53,11 +42,11 @@ class TheScreensFitTest {
         name: String,
         words: List<String>,
         buttons: List<String> = emptyList(),
-        content: @Composable (TvReady) -> Unit,
+        content: @Composable (TvHome) -> Unit,
     ) {
         onActivity { activity ->
-            val ready = (activity.application as TvApp).home.ready
-            activity.setContent { TotumTheme(darkTheme = true) { key(name) { content(ready) } } }
+            val home = (activity.application as TvApp).home
+            activity.setContent { TotumTheme(darkTheme = true) { key(name) { content(home) } } }
         }
         shot(name)
         val screen = instrumentation.targetContext.resources.displayMetrics.heightPixels
@@ -70,13 +59,37 @@ class TheScreensFitTest {
     }
 
     private fun ActivityScenario<TvActivity>.waits(name: String, face: TvFace.Waiting, network: TvNetwork) =
-        shows(name, WAITING + WAITING_BUTTONS, WAITING_BUTTONS) { TvScreen(face, null, network, 0L, 0L, it, {}, {}) }
+        shows(name, WAITING + SETTINGS, listOf(SETTINGS)) { Screen(it, face, network) }
 
-    private fun ActivityScenario<TvActivity>.fails(name: String, why: TvFailure, words: String) =
-        shows(name, listOf(words, "From $LONG_PHONE")) {
-            val face = TvFace.Playing(LONG_PHONE, "A film made for this test", "Totum", TvPlayerNow(failure = why))
-            TvScreen(face, null, TvNetwork.THERE, 0L, 0L, it, {}, {})
+    @Composable
+    private fun Screen(home: TvHome, face: TvFace, network: TvNetwork = TvNetwork.THERE) =
+        TvScreen(face, null, network, 0L, 0L, home.ready, home.others, {}, {}, {}, { _, _ -> })
+
+    private fun ActivityScenario<TvActivity>.fails(
+        name: String,
+        why: TvFailure,
+        words: String,
+        another: Boolean = false,
+    ) = shows(name, listOf(words, "From $LONG_PHONE")) {
+        val now = TvPlayerNow(failure = why)
+        val title = "A film made for this test"
+        Screen(it, TvFace.Playing(LONG_PHONE, title, "Totum", now, fromAnotherApp = another))
+    }
+
+    private fun ActivityScenario<TvActivity>.settings(name: String) {
+        val others = (instrumentation.targetContext.applicationContext as TvApp).home.others
+        val senders = listOf(Sender("10.0.0.5", "A laptop"), Sender("10.0.0.6", LONG_PHONE))
+        try {
+            senders.forEach(others::allow)
+            val switches = listOf("Always ready", "Other apps may send")
+            val buttons = switches + listOf("Forget the 2 phones", "A laptop", LONG_PHONE, "Back")
+            shows(name, switches + SETTINGS, buttons) {
+                Settings(2, it.ready, it.others, {}, {}, {})
+            }
+        } finally {
+            senders.forEach { others.forget(it.address) }
         }
+    }
 
     private fun everyScreen(size: String) = ActivityScenario.launch(TvActivity::class.java).use { tv ->
         tv.waits("tv-waiting-always-ready$size", TvFace.Waiting("Living room", 2), TvNetwork.THERE)
@@ -86,16 +99,24 @@ class TheScreensFitTest {
         tv.waits("tv-waiting-not-heard$size", TvFace.Waiting(LONG, 2), TvNetwork.NOT_HEARD)
         val answers = listOf("Open that page", "Not now")
         tv.shows("tv-ask$size", answers + "May Totum TV open by itself", answers) {
-            Ask(TvAsk.OPEN_THE_PAGE, it)
+            Ask(TvAsk.OPEN_THE_PAGE, it.ready)
         }
         val seen = listOf("All right")
         val noPage = seen + "does not let apps open by themselves"
         tv.shows("tv-ask-no-page$size", noPage, seen) {
-            Ask(TvAsk.THERE_IS_NO_PAGE, it)
+            Ask(TvAsk.THERE_IS_NO_PAGE, it.ready)
+        }
+        tv.settings("tv-settings$size")
+        val asked = listOf("Not now", "Allow")
+        tv.shows("tv-asks$size", asked + "$LONG_PHONE wants to play on this TV" + "10.0.0.5", asked) {
+            Screen(it, TvFace.Asking(Sender("10.0.0.5", LONG_PHONE)))
         }
         val picture = TvFailure(TvFailure.Kind.PICTURE, "HEVC 10-bit 2160p")
         tv.fails("tv-cannot-show$size", picture, "It has no decoder for HEVC 10-bit 2160p")
         tv.fails("tv-cannot-reach$size", TvFailure(TvFailure.Kind.NOT_REACHED), "The phone did not answer")
+        val photo = TvFailure(TvFailure.Kind.NOT_TAKEN, "a photo")
+        tv.fails("tv-cannot-take$size", photo, "only films and sound", another = true)
+        tv.fails("tv-protected$size", TvFailure(TvFailure.Kind.PROTECTED), "It is protected", another = true)
     }
 
     @Test
@@ -109,8 +130,8 @@ class TheScreensFitTest {
         val ready = (instrumentation.targetContext.applicationContext as TvApp).home.ready
         fun ok() = instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
         onMain { if (!ready.wanted) ready.turn() }
-        tv.shows("tv-switch-on", WAITING, listOf("phone: on")) {
-            TvScreen(TvFace.Waiting("Living room", 2), null, TvNetwork.THERE, 0L, 0L, it, {}, {})
+        tv.shows("tv-switch-on", listOf(SETTINGS), listOf("ready: on")) {
+            Settings(2, it.ready, it.others, {}, {}, {})
         }
 
         ok()
@@ -119,14 +140,38 @@ class TheScreensFitTest {
         shot("tv-switch-sure")
 
         ok()
-        eventually("the second switches it off") { !ready.wanted && isChosen("phone: off") }
+        eventually("the second switches it off") { !ready.wanted && isChosen("ready: off") }
         ok()
-        eventually("and one press switches it on") { ready.wanted && isChosen("phone: on") }
+        eventually("and one press switches it on") { ready.wanted && isChosen("ready: on") }
+    }
+
+    @Test
+    fun aQuestionAboutAnotherDeviceStartsAtNotNowAgain() = ActivityScenario.launch(TvActivity::class.java).use { tv ->
+        val asked = mutableStateOf(Sender("10.0.0.5", "A laptop"))
+        tv.shows("tv-asks-one", listOf("A laptop wants to play"), listOf("Not now", "Allow")) {
+            Screen(it, TvFace.Asking(asked.value))
+        }
+
+        onMain { asked.value = Sender("10.0.0.6", "A tablet") }
+
+        eventually("the other device is asked about") { whereIs("A tablet wants to play") != null }
+        eventually("\"Not now\" is chosen again") { isChosen("Not now") }
+    }
+
+    @Test
+    fun theRemoteOpensTheSettingsAndBackLeavesThem() = ActivityScenario.launch(TvActivity::class.java).use { tv ->
+        tv.waits("tv-settings-closed", TvFace.Waiting("Living room", 0), TvNetwork.THERE)
+
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        eventually("the settings are open") { isChosen("Always ready") }
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+
+        eventually("they are closed") { isChosen(SETTINGS) }
     }
 
     private companion object {
         val WAITING = listOf("Ready for your phone")
-        val WAITING_BUTTONS = listOf("Always ready", "Forget the 2 phones")
+        const val SETTINGS = "Settings"
         const val LONG = "The big television in the living room upstairs, beside the window"
         const val LONG_PHONE = "The telephone with the longest name of all"
         const val CHINESE = "樓上客廳窗戶旁邊那台最大的電視機樓上客廳窗戶旁邊那台最大的電視機"
