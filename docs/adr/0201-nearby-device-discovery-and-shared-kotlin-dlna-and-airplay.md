@@ -329,3 +329,18 @@ A DLNA device that did not answer one search left the list at once, and a finger
 and goes at the third in a row (`KeptThroughMisses`). Any answer sets the count back to nothing. Only a search that was really made counts, and on another
 network the old devices go at once. So a TV that is switched off stays for about 12 to 18 s longer. Listening for its goodbye is
 [a todo](../todos/a-tv-that-says-goodbye-stays-in-the-list-for-a-while.md).
+
+## Amendment (28 Dec 2026): place 0 at the end of an item is not its place
+
+**What happened.** In a trial of the real-app tests a film ended on Kodi and "Back to phone" was pressed less than a second later. The phone played
+the film from its beginning. While Kodi closes an item it says "playing" at place 0 for about half a second. The same answer just before the end was
+told would have made the end look like a stop far from it, and the queue would have waited there (read in the code, not seen).
+
+**When the last place was within 10 s of the item's end and the device says 0, the last place stays**, for three answers at most (`NearbyPlace`). As soon
+as the device says any other place, it is believed. After three answers of 0 it is believed too, so the old place never sticks. A jump to 0 made in Totum,
+"Mark as unplayed" and an item sent again count at once, because they set the place themselves. So does a jump made on the device earlier in the item.
+An item without a known length is as before.
+
+**What it costs.** Somebody who starts the item again on the device in its last 10 s sees the end for a second or two first.
+
+**Not covered:** the Pi's own devices.
