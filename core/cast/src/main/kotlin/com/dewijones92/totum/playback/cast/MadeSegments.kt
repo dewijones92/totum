@@ -3,7 +3,7 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.common.Diag
 import java.util.BitSet
 
-internal class MadeSegments(private val label: String, private val keep: SegmentKeep?) {
+internal class MadeSegments(private val name: String, private val keep: SegmentKeep?) {
     private val window = HashMap<Int, ByteArray>()
     private val kept = BitSet()
     private var full = false
@@ -30,7 +30,7 @@ internal class MadeSegments(private val label: String, private val keep: Segment
             kept.clear(segment)
             Diag.warn(
                 "cast",
-                "dewidebug audio $label: segment $segment was kept but could not be read back; making it again",
+                "dewidebug $name: segment $segment was kept but could not be read back; making it again",
             )
         }
         return bytes
@@ -46,7 +46,7 @@ internal class MadeSegments(private val label: String, private val keep: Segment
             full = true
             Diag.warn(
                 "cast",
-                "dewidebug audio $label: the keep refused segment $segment ($keptCount kept); " +
+                "dewidebug $name: the keep refused segment $segment ($keptCount kept); " +
                     "going back to a short window made on demand",
             )
         }
