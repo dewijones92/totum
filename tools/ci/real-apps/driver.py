@@ -23,9 +23,9 @@ TOTUM = "com.dewijones92.totum"
 PORT = 8971
 LOOK_S = 0.2
 GONE = "Song that is gone was passed over: its file is no longer on this phone"
-CELLS = 8
+CELLS = 9
 HEADER_PX = 380
-FILM_S = 63
+FILM_S = 120
 HANDED_OVER = "Back to phone$"
 
 
@@ -467,7 +467,7 @@ class Bench:
         if found != {self.address}:
             raise Red(f"the receiver was given {sorted(found)}, but other devices reach this phone at {self.address}")
 
-    def film_runs(self, at_least=0, at_most=62):
+    def film_runs(self, at_least=0, at_most=FILM_S - 1):
         """A DLNA player starts a film at its beginning and jumps then, so its first picture says nothing of the place.
         A film that only ran on from there until it was far enough has not jumped."""
         seen = []
