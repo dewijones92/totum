@@ -76,11 +76,13 @@ internal class SentOriginals(
         val reply = try {
             asked.reply(request)
         } catch (e: IOException) {
-            failures.failed(asked.mediaId, "the original", e)
+            failures.failed(asked.mediaId, "the original", SourceGone.orSame(asked.address, e))
             throw e
         }
+        // A HEAD reads nothing from the file, so its answer does not say that the file is there.
+        if (request.method == "HEAD") return reply
         failures.worked(asked.mediaId)
-        if (request.method == "HEAD" || replyStatus(reply) >= Http.CLIENT_ERROR) return reply
+        if (replyStatus(reply) >= Http.CLIENT_ERROR) return reply
         tvs.sendings(asked.mediaId)?.fetches(asked)
         return asked.meter.counting(reply, request)
     }
@@ -110,6 +112,8 @@ internal class SentOriginals(
         val reason = when (over.why) {
             OriginalRefusal.THE_DEVICE_WOULD_NOT -> Reason.REFUSED
             OriginalRefusal.ITS_SOURCE_BROKE -> Reason.CANNOT_BE_READ
+            // Any other way reads the same file, and by now the queue may be at the next item.
+            OriginalRefusal.ITS_FILE_IS_GONE -> return null
         }
         tvs.sendings(mediaId)?.run {
             tryAnotherWay(mediaId, Why(reason))
