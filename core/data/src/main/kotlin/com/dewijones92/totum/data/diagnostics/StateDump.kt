@@ -82,7 +82,7 @@ public object StateDump {
         val inputs = given.copy(secrets = given.secrets + credentials)
         watch.stage("rows")
         val gathered = AppStateBuilder.gather(inputs, watch::everyRow)
-        val redactor = ReportRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true)
+        val redactor = ReportRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true, names = inputs.names)
         val once = StateScrubber(redactor)
         val ofBackup = StateScrubber(redactor, first = BackupCodec::withoutLegacyToken)
         val ofState = StateScrubber(redactor, times = 2)

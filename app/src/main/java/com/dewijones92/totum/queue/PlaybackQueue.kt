@@ -49,6 +49,7 @@ import com.dewijones92.totum.domain.pictureForSwitching
 import com.dewijones92.totum.domain.playedFrom
 import com.dewijones92.totum.domain.routeNow
 import com.dewijones92.totum.domain.titleOf
+import com.dewijones92.totum.domain.toldTitle
 import com.dewijones92.totum.domain.wentOnByItself
 import com.dewijones92.totum.music.labelledForPlay
 import com.dewijones92.totum.operations.Operations
@@ -392,7 +393,7 @@ class PlaybackQueue(
         val opened = openExternally(item, external.url)
         Diag.log(
             "playback",
-            "dewidebug external $why: \"${item.item.title.take(TITLE_CHARS)}\" ${external.url} -> " +
+            "dewidebug external $why: \"${item.item.toldTitle.take(TITLE_CHARS)}\" ${external.url} -> " +
                 if (opened) {
                     "handed to the other app, marked played"
                 } else {
@@ -473,7 +474,7 @@ class PlaybackQueue(
             val index = _state.value.entries.indexOfFirst { it.item.item.id == start.item.id }
             Diag.log(
                 "queue",
-                "dewidebug place-all ${placement.diagName}: starting \"${start.item.title.take(TITLE_CHARS)}\" " +
+                "dewidebug place-all ${placement.diagName}: starting \"${start.item.toldTitle.take(TITLE_CHARS)}\" " +
                     "at #${index + 1} of ${_state.value.entries.size} because nothing was playing",
             )
             scope.launch {
@@ -671,7 +672,8 @@ class PlaybackQueue(
             return byYou && openInTheirOwnApp(item, "play now")
         }
         repeatTaps.repeatMs(item.item.id)?.let { sinceLast ->
-            Diag.warn("queue", "play-now REPEAT ${sinceLast}ms apart — ignored: ${item.item.title.take(TITLE_CHARS)}")
+            val title = item.item.toldTitle.take(TITLE_CHARS)
+            Diag.warn("queue", "play-now REPEAT ${sinceLast}ms apart — ignored: $title")
             return true
         }
         return withWaitingAttempt(item.item, quiet) { waiting ->
@@ -848,8 +850,8 @@ class PlaybackQueue(
                 Diag.log(
                     "queue",
                     "dewidebug refused peek of ${item.item.id.value}: it would not play, so " +
-                        "\"${playingBefore?.item?.title?.take(TITLE_CHARS) ?: "nothing"}\" stays the playing item " +
-                        "(cursor back to $cursorBefore, remembered place ${anchorBefore?.value ?: "none"})",
+                        "\"${playingBefore?.item?.toldTitle?.take(TITLE_CHARS) ?: "nothing"}\" stays the playing " +
+                        "item (cursor back to $cursorBefore, remembered place ${anchorBefore?.value ?: "none"})",
                 )
                 putBack("refused-peek-rolled-back", cursorBefore, anchorBefore, playingBefore)
             }
@@ -941,7 +943,7 @@ class PlaybackQueue(
     suspend fun playInsteadOfCurrent(entry: QueueEntry): Boolean = withWaitingAttempt(entry.item.item) { waiting ->
         loadGuard.awaitLoad("play-instead ${entry.item.item.id.value}")
         val id = entry.item.item.id
-        val title = entry.item.item.title.take(TITLE_CHARS)
+        val title = entry.item.item.toldTitle.take(TITLE_CHARS)
         val snapshot = _state.value
         val chosenAt = snapshot.entries.indexOfFirst { it.item.item.id == id }
         if (chosenAt < 0) {
@@ -981,9 +983,9 @@ class PlaybackQueue(
         existingAttempt: Starting? = null,
     ): Boolean {
         val id = chosen.item.id
-        val title = chosen.item.title.take(TITLE_CHARS)
+        val title = chosen.item.toldTitle.take(TITLE_CHARS)
         val playingId = playing.item.id
-        val playingTitle = playing.item.title.take(TITLE_CHARS)
+        val playingTitle = playing.item.toldTitle.take(TITLE_CHARS)
         val cursorBefore = _state.value.currentIndex
         mutate("play-instead") { now -> now.movingBefore(id, playingId) }
         val index = _state.value.entries.indexOfFirst { it.item.item.id == id }
@@ -1223,7 +1225,7 @@ class PlaybackQueue(
                 "queue",
                 "index $index would not play — putting the cursor back to $cursorBefore " +
                     "(remembered place ${anchorBefore?.value ?: "none"}) and " +
-                    "\"${playingBefore?.item?.title?.take(TITLE_CHARS) ?: "nothing"}\" back as playing",
+                    "\"${playingBefore?.item?.toldTitle?.take(TITLE_CHARS) ?: "nothing"}\" back as playing",
             )
             putBack("play-at-$index-rolled-back", cursorBefore, anchorBefore, playingBefore)
         }
@@ -1309,7 +1311,7 @@ class PlaybackQueue(
         Diag.log(
             "queue",
             "$why: size=${now.entries.size} current=${now.currentIndex} " +
-                "playing=${now.current?.item?.item?.title ?: "-"}",
+                "playing=${now.current?.item?.item?.toldTitle ?: "-"}",
         )
         if (loadGuard.canPersist) {
             saver.ask(now)

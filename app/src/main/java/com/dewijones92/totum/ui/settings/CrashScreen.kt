@@ -47,7 +47,7 @@ import java.time.format.FormatStyle
 internal fun CrashScreen(record: CrashRecord, container: AppContainer, onContinue: () -> Unit) {
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
     var reporting by rememberSaveable { mutableStateOf(false) }
-    val karaoke = remember { container.karaoke.settings.value.secrets }
+    val karaoke = remember { container.karaoke.settings.value }
     val redactor = remember(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey) {
         reportRedactorFor(
             settings.homeServerBase,
