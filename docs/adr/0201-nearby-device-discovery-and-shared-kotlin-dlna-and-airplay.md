@@ -316,3 +316,10 @@ the same reason. If it gets to its end, it was played.
 says that the file is not there.
 
 **Not covered:** a `content:` address, a Chromecast, the PC screen, and the Pi's own devices. There the device or its player gives up by itself, as before.
+
+## Amendment (28 Dec 2026): one missed search does not take a device out of the list
+
+A DLNA device that did not answer one search left the list at once, and a finger with it. Now it stays through two missed searches, in its place,
+and goes at the third in a row (`KeptThroughMisses`). Any answer sets the count back to nothing. Only a search that was really made counts, and on another
+network the old devices go at once. So a TV that is switched off stays for about 12 to 18 s longer. Listening for its goodbye is
+[a todo](../todos/a-tv-that-says-goodbye-stays-in-the-list-for-a-while.md).
