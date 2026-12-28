@@ -314,3 +314,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 306 | [The kids' games remember on this device how it goes, and a visit can end with an evening](0306-the-kids-games-remember-on-this-device-how-it-goes.md) | Accepted |
 | 307 | [The kids' games climb six levels, answer clearly and put the child in the scene](0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md) | Accepted |
 | 316 | [The kids' corner is one story that gives the rainbow its colours back](0316-the-kids-corner-is-one-story-that-gives-the-rainbow-its-colours-back.md) | Accepted |
+| 317 | [Each chapter of the kids' story is a world with its own map, and most new things to do are a sorting or a rubbing](0317-each-chapter-of-the-kids-story-is-a-world-with-its-own-map.md) | Accepted |

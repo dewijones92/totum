@@ -2,7 +2,7 @@
 title: 🧸 Kids' corner
 kind: feature
 area: kids
-status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300), levels and the evening 2026-12-26 (ADR 306), six levels, clear feedback, streak rewards and the child's face across the journey 2026-12-27 (ADR 307), the story, the first steps, one language of signs, the album and the tunes 2026-12-28 (ADR 316); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
+status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300), levels and the evening 2026-12-26 (ADR 306), six levels, clear feedback, streak rewards and the child's face across the journey 2026-12-27 (ADR 307), the story, the first steps, one language of signs, the album and the tunes 2026-12-28 (ADR 316), the dinosaur valley and the harbour 2026-12-28 (ADR 317); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
 updated: 2026-12-28
 ---
 
@@ -17,16 +17,19 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 [ADR 300](../adr/0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) for Mango,
 [ADR 306](../adr/0306-the-kids-games-remember-on-this-device-how-it-goes.md) for the levels, the grown-up's page and the evening, and
 [ADR 307](../adr/0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md) for six educational levels, clear right/wrong indicators, streak rewards and the child's face across the journey, and
-[ADR 316](../adr/0316-the-kids-corner-is-one-story-that-gives-the-rainbow-its-colours-back.md) for the story, the first steps, the signs, the album and the tunes.
+[ADR 316](../adr/0316-the-kids-corner-is-one-story-that-gives-the-rainbow-its-colours-back.md) for the story, the first steps, the signs, the album and the tunes, and
+[ADR 317](../adr/0317-each-chapter-of-the-kids-story-is-a-world-with-its-own-map.md) for the worlds and what is done there.
 
 ## What a person sees
 
-- **🌈 The story**: the rainbow over the map has lost its colours. Each chapter gives one back, and the colour grows with every place that is done. The birthday is the first chapter (red); others follow.
+- **🌈 The story**: the rainbow over the map has lost its colours. Each chapter gives one back, and the colour grows with every place that is done. The birthday (red), the dinosaur valley (orange) and the castle by the harbour (yellow) are there; others follow.
+- **🦕 The valley**: dig bones out of the sand, put a dinosaur together, give each dinosaur the food that is said, stroke the eggs until they hatch.
+- **🏰 The harbour**: shapes into a bridge and the train goes across, each boat to the buoy of its colour, wash the train, a castle from big to small.
   It opens with a short scene in which Mango thinks of what is to come, and closes with one in which the colour comes back. A touch goes past a scene.
 - **🌱 The first steps**: the very first visit begins with four small lessons without text: touch the buds, wipe the clouds away, bring two drops of red to the rainbow, touch the one that is said. Mango does the first of each, then it is the child's turn. 🏠 leaves them for the next visit.
 - **One language of signs, everywhere**: a warm ring glows round what can be touched, a hand makes the movement with footsteps on its way, an arrow on the map shows the next place, ✓ stands on what is done, and ✋ beside Mango, always bottom left, shows it again.
   They come at once the first time, and later and later as the child knows how; two misses bring them back.
-- **📖 The album** (on the map): twelve things of the birthday. A thing that was met moves and says its word; one not met yet is a pale shape. The cake is the one the child painted.
+- **📖 The album** (on the map): a page for each world, twelve things of the birthday and eight of every other. A thing that was met moves and says its word; one not met yet is a pale shape. The cake is the one the child painted.
 - **🎵 Soft tunes**: one for each chapter, the map, the games and the dance. Always under the words, silent for an alarm, a call or another app, and with a switch on the grown-up's page.
 - **Library → 🧸 Kids' corner** (below Stats, Downloads and the other everyday tiles) opens the grown-up's page: **🚂 Start and lock the phone to the games**, who drives, and seven groups that open at a touch:
   how it is going, the story and the music, games, languages with **Check the voices** (play each one, 🔇 leave out what sounds wrong), how long a visit lasts, start again, and whose voices and pictures they are.
@@ -52,7 +55,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   dances, juggles its pebble, yawns and sleeps, and giggles differently when its tummy, nose, ears or tail is touched. It is never sad and never waits for anybody.
 - **The dressing-up box** (top right on the map, once there is something in it): each stop gives one thing to wear or hold. A touch puts it on or takes it off. The box fills over two rides; nothing is ever taken away.
 - **Things have a sound**: the train toots, eggs crack, the oven rings, fruit and pumpkins pop, candles are puffed out, a whale splashes. All soft, and never under a word. The oven rings once for each cake.
-- **The map** has five places. One is the four games below; 🏠 and the small castle lead back to it. The others are the birthday journey: the train goes from one to the next, and the next one glows.
+- **The map** has five places. One is the four games below; 🏠 and the small castle lead back to it. The others are one chapter: the train goes from one to the next, and the next one glows. A round sign with its picture leads to the next or the earlier world.
 - **🎃 The pumpkin patch**: drive the tractor to the pumpkin and two animals, then load three pumpkins onto wagons of their size.
 - **🎂 The bakery**: eggs, stirring, the oven, icing painted with a finger, fruit, candles. A cake made before the train is there waits for it.
 - **✈️ The plane** flies by itself to the island; touch a whale to hear its word.
@@ -82,7 +85,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   The first screen, the grown-up's page and the tests read that list.
 - `lib/kids/`: `Round`, `Rounds` (what comes next), `Words`, `Clips`, `Instead` (a family's own word for grandma or grandad), `KidsSettings`, `Zhuyin` (ㄅㄆㄇ out of pinyin), `Voyage` with its `Luggage` and `Cake`, `PumpkinField`, `Baking` and `Stirring` (the rules of the stops); tables in `resources/kids/`.
 - `lib/kids/`, how it goes: `Ladder` (the one six-level table), `Effort` (what happened in a round), `Streak` (`RoundStreak`, `Reward`, `Rewards`), `Progress` (what follows from it, and what starting again takes away), `MovingOn` (when a level goes up or down). `KidsCorner` keeps it, `HowItIsGoing`, `WordsCard`, `StartAgainChoices` and `PageGroups` show it, `Feedback` draws right/wrong marks, hint halos and streak stars, `Garland` hangs the pennants, `Evening` ends a visit.
-- `lib/kids/`, the story: `Voyage` (`Chapter`, `Stop`, the rainbow, which scene was told), `FirstSteps` (`Lesson`), `Guide` (`Act`, `Movement`, `Cue`: when a sign comes), `Album`, `Tune` (the notes and the sound made of them).
+- `lib/kids/`, the story: `Voyage` (`Chapter`, `Stop`, the rainbow, which scene was told), `FirstSteps` (`Lesson`), `Guide` (`Act`, `Movement`, `Cue`: when a sign comes), `Album`, `Tune` (the notes and the sound made of them), `Sorting` and `Rubbing` (the two rules of most stops), `Valley` and `Harbour` (what is in them).
   A chapter is one line in `Chapter`, its `Stop`s, a page in `Album` and a `ChapterLook`; a stop is a `StopLook` (its picture, ground, tile and what is played there).
 - `lib/kids/…/mango/`: `Mango` (the one place that decides), `Heart` (moods), `Rig` and `Aims` (springs and poses), `Bones`, `Pen` and the `Mango…` drawings, `Wardrobe`, `Squeak`. `Noise` beside them has the sounds of things.
 - `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice`, `KidsMusic` (the tunes), `VoiceOfTheGames` (who may sound), `KidsStore`.

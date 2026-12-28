@@ -40,6 +40,7 @@ import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_THING_TAG
+import com.dewijones92.totum.ui.kids.KIDS_WORLD_TAG
 import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.LocalDriver
 import com.dewijones92.totum.ui.kids.Practice
@@ -209,7 +210,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     fun flags(): List<Float> = sidesOf(KIDS_FLAG_TAG)
 
     fun flagsOverPlaces(): List<String> {
-        val places = shown(KIDS_STOP_TAG)
+        val places = shown(KIDS_STOP_TAG) + shown(KIDS_WORLD_TAG)
         return shown(KIDS_FLAG_TAG).flatMap { flag ->
             val at = flag.boundsInRoot.deflate(A_PIXEL)
             places.filter { at.overlaps(it.boundsInRoot) }.map {

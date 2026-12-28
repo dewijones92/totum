@@ -1,0 +1,106 @@
+package com.dewijones92.totum.kids
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import com.dewijones92.totum.ui.kids.KIDS_BLOCK_TAG
+import com.dewijones92.totum.ui.kids.KIDS_BOAT_TAG
+import com.dewijones92.totum.ui.kids.KIDS_BONE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
+import com.dewijones92.totum.ui.kids.KIDS_CANDLES_TAG
+import com.dewijones92.totum.ui.kids.KIDS_CANDLE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_EGG_TAG
+import com.dewijones92.totum.ui.kids.KIDS_FIELD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_FOOD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_GO_ON_TAG
+import com.dewijones92.totum.ui.kids.KIDS_MUD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_NEST_TAG
+import com.dewijones92.totum.ui.kids.KIDS_PUMPKIN_TAG
+import com.dewijones92.totum.ui.kids.KIDS_SAND_TAG
+import com.dewijones92.totum.ui.kids.KIDS_SHAPE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_TRAY_TAG
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+internal class PlaysTheStops(private val compose: ComposeContentTestRule, private val games: KidsGamesShown) {
+
+    fun play(stop: Stop) = when (stop) {
+        Stop.PATCH -> thePatch()
+        Stop.BAKERY -> theBakery()
+        Stop.FLIGHT -> games.touch(KIDS_GO_ON_TAG)
+        Stop.PARTY -> theParty()
+        Stop.DIG -> rubbed(KIDS_SAND_TAG)
+        Stop.BONES -> put(KIDS_BONE_TAG)
+        Stop.FEED -> put(KIDS_FOOD_TAG)
+        Stop.EGG -> rubbed(KIDS_NEST_TAG)
+        Stop.BRIDGE -> put(KIDS_SHAPE_TAG)
+        Stop.BOATS -> put(KIDS_BOAT_TAG)
+        Stop.WASH -> rubbed(KIDS_MUD_TAG)
+        Stop.TOWER -> put(KIDS_BLOCK_TAG)
+    }
+
+    fun most(tag: String) {
+        repeat(EASIEST - 1) { games.touch("$tag$it") }
+    }
+
+    fun rubOne(tag: String) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    private fun put(tag: String) {
+        repeat(EASIEST) { games.touch("$tag$it") }
+        games.pass(ENDS_MS)
+    }
+
+    private fun rubbed(tag: String) {
+        repeat(EASIEST) { rubOne(tag) }
+        games.pass(ENDS_MS)
+    }
+
+    private fun thePatch() {
+        PumpkinField.of(games.voyage.patchesPlayed).finds.forEach { find ->
+            compose.onNodeWithTag(KIDS_FIELD_TAG).performTouchInput {
+                click(Offset(width * find.at.x, height * find.at.y))
+            }
+            games.pass(ms = 3_000)
+        }
+        PumpkinSize.entries.forEach { games.touch("$KIDS_PUMPKIN_TAG${it.name}") }
+        games.pass(ms = 2_000)
+    }
+
+    private fun theBakery() {
+        repeat(Baking.MOST_EGGS) { games.touch("$KIDS_EGG_TAG$it") }
+        compose.onNodeWithTag(KIDS_BOWL_TAG).performTouchInput {
+            val middle = Offset(center.x, center.y * 0.9f)
+            fun at(turn: Float) = (turn * 2 * PI.toFloat()).let { middle + Offset(cos(it), sin(it)) * (width * 0.3f) }
+            down(at(0f))
+            (1..60).forEach { moveTo(at(it / 15f)) }
+            up()
+        }
+        compose.waitForIdle()
+        games.touch(KIDS_TRAY_TAG)
+        games.pass(ms = 3_000)
+        repeat(2) { games.touch(KIDS_GO_ON_TAG) }
+        repeat(games.voyage.candles) { games.touch("$KIDS_CANDLE_TAG$it") }
+        games.pass(ms = 3_000)
+    }
+
+    private fun theParty() {
+        repeat(games.voyage.luggage.cake.candles) {
+            compose.onNodeWithTag(KIDS_CANDLES_TAG).performTouchInput { click(center) }
+            compose.waitForIdle()
+        }
+        games.touch(KIDS_GO_ON_TAG)
+    }
+
+    private companion object {
+        const val EASIEST = 3
+        const val ENDS_MS = 5_600L
+    }
+}

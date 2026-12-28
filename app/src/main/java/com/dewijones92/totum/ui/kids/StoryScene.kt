@@ -45,7 +45,7 @@ import kotlin.math.sin
 @Composable
 internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
     val opens = story is Aside.Opens
-    val tells = story.chapter.look.let { if (opens) it.opens else it.closes }
+    val tells = story.chapter.look.scenes.let { if (opens) it.opens else it.closes }
     val title = stringResource(story.chapter.look.title)
     val spoken = stringResource(if (opens) R.string.kids_scene_opens else R.string.kids_scene_closes, title)
     var at by remember(story) { mutableIntStateOf(0) }
@@ -68,10 +68,10 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { over() },
     ) {
-        Scenery(Place.MEADOW, Air(night = false), look.clock, Modifier.fillMaxSize())
+        Scenery(story.chapter.look.land.place, Air(night = false), look.clock, Modifier.fillMaxSize())
         ColourComes(story.chapter, travels.voyage.rainbow, comes = !opens, look)
         OnABoard(Modifier.safeDrawingPadding()) { board ->
-            if (opens) Thinks(board, tells[at], look, lively) else Friends(board, travels, look)
+            if (opens) Thinks(board, tells[at], look, lively) else Friends(board, story.chapter, travels, look)
             TellingMango(board, look)
         }
         if (!opens) Petals()
@@ -130,14 +130,15 @@ private fun DrawScope.thought(board: Board, foot: Dot, side: Float) {
 }
 
 @Composable
-private fun Friends(board: Board, travels: Travels, look: Look) {
+private fun Friends(board: Board, chapter: Chapter, travels: Travels, look: Look) {
     val aside = board.wide > board.high
-    val cake = travels.voyage.lastCake
+    val scenes = chapter.look.scenes
+    val cake = travels.voyage.lastCake.takeIf { chapter == Chapter.BIRTHDAY }
     val side = board.share(0.34f)
     val middle = if (aside) 0.56f else 0.7f
-    if (cake != null) CakeOnAPlate(cake, Modifier.standing(board, side) { Dot(middle, 0.97f) })
-    val friends = listOf("👵", "👴")
-    friends.forEachIndexed { nth, drawn ->
+    val made = Modifier.standing(board, side) { Dot(middle, 0.97f) }
+    if (cake != null) CakeOnAPlate(cake, made) else Drawn(scenes.made, side, made)
+    scenes.guests.forEachIndexed { nth, drawn ->
         val at = if (aside) Dot(0.74f + 0.15f * nth, 0.96f) else Dot(0.56f + 0.28f * nth, 0.72f)
         val small = board.share(0.24f)
         Drawn(

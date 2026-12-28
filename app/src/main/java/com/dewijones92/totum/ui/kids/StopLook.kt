@@ -26,8 +26,8 @@ import com.dewijones92.totum.theme.KidsMeadowNear
 import com.dewijones92.totum.theme.KidsMeadowSky
 
 internal abstract class StopLook(
-    val drawn: String,
     val title: Int,
+    val skill: Int,
     val sky: Color,
     val ground: Color,
     val mangoPlaysAPart: Boolean = false,
@@ -45,10 +45,18 @@ internal val Stop.look: StopLook
         Stop.BAKERY -> BakeryLook
         Stop.FLIGHT -> FlightLook
         Stop.PARTY -> PartyLook
+        Stop.DIG -> digLook
+        Stop.BONES -> bonesLook
+        Stop.FEED -> feedLook
+        Stop.EGG -> eggLook
+        Stop.BRIDGE -> bridgeLook
+        Stop.BOATS -> boatsLook
+        Stop.WASH -> washLook
+        Stop.TOWER -> towerLook
     }
 
 private object PatchLook :
-    StopLook("pumpkin", R.string.kids_map_patch, KidsMeadowSky[1], KidsMeadowNear.first()) {
+    StopLook(R.string.kids_map_patch, R.string.kids_skill_patch, KidsMeadowSky[1], KidsMeadowNear.first()) {
     @Composable
     override fun BoxScope.Tile(side: Dp, voyage: Voyage) {
         Drawn("barn", side * 0.56f, Modifier.align(BiasAlignment(-0.1f, -0.45f)))
@@ -61,7 +69,7 @@ private object PatchLook :
 }
 
 private object BakeryLook :
-    StopLook("🍰", R.string.kids_map_bakery, KidsKitchen.last(), KidsCounter.first()) {
+    StopLook(R.string.kids_map_bakery, R.string.kids_skill_bakery, KidsKitchen.last(), KidsCounter.first()) {
     @Composable
     override fun BoxScope.Tile(side: Dp, voyage: Voyage) {
         val cake = voyage.luggage.cake.takeIf(Cake::baked) ?: voyage.lastCake ?: SAMPLE
@@ -73,7 +81,13 @@ private object BakeryLook :
 }
 
 private object FlightLook :
-    StopLook("plane", R.string.kids_map_flight, KidsMeadowSky[1], KidsMapSea, mangoPlaysAPart = true) {
+    StopLook(
+        R.string.kids_map_flight,
+        R.string.kids_skill_flight,
+        KidsMeadowSky[1],
+        KidsMapSea,
+        mangoPlaysAPart = true,
+    ) {
     @Composable
     override fun BoxScope.Tile(side: Dp, voyage: Voyage) {
         Drawn("plane", side * 0.84f, Modifier.align(Alignment.Center))
@@ -87,7 +101,13 @@ private object FlightLook :
 }
 
 private object PartyLook :
-    StopLook("🎈", R.string.kids_map_party, KidsMapSand, KidsLanterns[1], mangoPlaysAPart = true) {
+    StopLook(
+        R.string.kids_map_party,
+        R.string.kids_skill_party,
+        KidsMapSand,
+        KidsLanterns[1],
+        mangoPlaysAPart = true,
+    ) {
     @Composable
     override fun BoxScope.Tile(side: Dp, voyage: Voyage) {
         Drawn("🎈", side * 0.32f, Modifier.align(BiasAlignment(-0.7f, -0.45f)))

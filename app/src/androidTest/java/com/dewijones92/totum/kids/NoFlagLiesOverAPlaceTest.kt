@@ -2,6 +2,7 @@ package com.dewijones92.totum.kids
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.kids.KIDS_WORLD_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -17,7 +18,8 @@ class NoFlagLiesOverAPlaceTest {
 
     private fun nothingIsCovered(vararg all: Held) {
         games.barsDp = 0
-        games.showTheVoyage(Voyage(train = Stop.BAKERY), all.first().wide, all.first().high)
+        games.showTheVoyage(Voyage(train = Stop.BRIDGE), all.first().wide, all.first().high)
+        games.touch("${KIDS_WORLD_TAG}valley")
         val covered = all.flatMap { held ->
             held.bars.flatMap { bars ->
                 games.barsDp = bars

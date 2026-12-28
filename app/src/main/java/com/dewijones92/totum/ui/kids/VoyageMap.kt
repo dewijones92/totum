@@ -2,16 +2,15 @@
 
 package com.dewijones92.totum.ui.kids
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -51,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Cake
+import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Stop
@@ -65,17 +65,22 @@ import kotlin.math.sin
 
 @Composable
 internal fun VoyageMap(travels: Travels, visit: Visit, look: Look, night: Boolean) =
-    OnABoard(Modifier.testTag(KIDS_MAP_TAG)) { board -> TheMap(board, travels, visit, look, night) }
+    OnABoard(Modifier.testTag(KIDS_MAP_TAG)) { board ->
+        Crossfade(travels.world, Modifier.fillMaxSize(), label = "the map turns") { world ->
+            TheMap(board, world, travels, visit, look, night)
+        }
+    }
 
 @Composable
-private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, night: Boolean) {
+private fun TheMap(board: Board, world: Chapter, travels: Travels, visit: Visit, look: Look, night: Boolean) {
     val upright = board.high > board.wide
-    val map = remember(board) {
-        (if (upright) MapPlan.UPRIGHT else MapPlan.SIDEWAYS).on(Size(board.wide, board.high))
+    val map = remember(board, world) {
+        (if (upright) MapPlan.UPRIGHT else MapPlan.SIDEWAYS).on(Size(board.wide, board.high), world)
     }
     val rolls = remember(map) { Animatable(map.parked(travels.at)) }
     val flies = remember { Animatable(0f) }
     var going by remember { mutableStateOf(false) }
+    var sign by remember(board) { mutableStateOf<Dot?>(null) }
     val scope = rememberCoroutineScope()
     val wobbles = rememberLively()
     fun enter(stop: Stop?) = if (stop == null) travels.play() else travels.arrive(stop, visit.chosen)
@@ -86,38 +91,27 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
         travels.sounds(Noise.TOOT)
         scope.launch {
             rolls.animateTo(map.parked(stop), tween(ROLLS_MS))
-            if (stop == Stop.PARTY) flies.animateTo(1f, tween(FLIES_MS))
+            if (map.flies(stop)) flies.animateTo(1f, tween(FLIES_MS))
             enter(stop)
         }
     }
     Ground(map, night, travels.voyage.rainbow, look.clock)
-    map.places().forEach { stop ->
+    (listOf(null) + world.stops).forEach { stop ->
         key(stop) { OnTheMap(stop, map, travels, look.clock, wobbles) { go(stop) } }
     }
     if (!going) TheWayOn(map, travels, look.clock)
     Engine(map, look.clock) { rolls.value }
     if (going) Flying(map) { flies.value }
-    TheBookAndTheBox(travels, look, upright)
+    AroundTheMap(travels, world, look, board, onCall = { sign = it }) { if (!going) travels.turnTo(it) }
     FlagsOnTheMap(visit, look, upright)
     val next = travels.voyage.train
-    val at = map.middle(next).let { Dot(it.x / board.wide, it.y / board.high + 0.04f) }
-    if (!going) Helping(next, board, at, at, Act.MAP, help = null)
-}
-
-@Composable
-private fun TheBookAndTheBox(travels: Travels, look: Look, upright: Boolean) =
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        val (away, side) = if (look.room.low) 8.dp to 64.dp else EDGE to CORNER
-        if (upright) {
-            Column(Modifier.align(Alignment.TopEnd).padding(away), Arrangement.spacedBy(8.dp)) {
-                ToTheAlbum(travels, Modifier.size(side))
-                ToTheBox(travels, Modifier.size(side))
-            }
-        } else {
-            ToTheAlbum(travels, Modifier.align(Alignment.TopStart).padding(away).size(side))
-            ToTheBox(travels, Modifier.align(Alignment.TopEnd).padding(away).size(side))
-        }
+    val at = if (next.chapter != world) {
+        sign
+    } else {
+        map.middle(next).let { Dot(it.x / board.wide, it.y / board.high + 0.04f) }
     }
+    if (!going && at != null) Helping(next, board, at, at, Act.MAP, help = null)
+}
 
 @Composable
 private fun FlagsOnTheMap(visit: Visit, look: Look, upright: Boolean) =
@@ -134,8 +128,6 @@ private fun FlagsOnTheMap(visit: Visit, look: Look, upright: Boolean) =
         val above = if (upright && flags) FLAGS_HIGH else if (look.room.low) 4.dp else EDGE
         MangoStandsBy(look, Modifier.align(Alignment.BottomStart).padding(start = EDGE, bottom = above), upright)
     }
-
-private fun MapPlan.MapOn.places(): List<Stop?> = listOf(null) + Stop.entries
 
 @Composable
 private fun Engine(map: MapPlan.MapOn, clock: FloatState, along: () -> Float) {

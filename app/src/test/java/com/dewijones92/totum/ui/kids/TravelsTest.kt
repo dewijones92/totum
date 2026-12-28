@@ -80,13 +80,32 @@ class TravelsTest {
         travels.toTheMap()
         travels.arrive(Stop.PATCH, chosen = null)
         assertNull("it is told twice", travels.aside)
-        Stop.entries.forEach { stop ->
+        Chapter.BIRTHDAY.stops.forEach { stop ->
             travels.arrive(stop, chosen = null)
             assertNull("a scene in the middle of a chapter", travels.aside)
             travels.finish(Luggage())
         }
         assertEquals(Aside.Closes(Chapter.BIRTHDAY), travels.aside)
-        assertEquals("the ending is kept before it is told", 1, kept?.ride)
+        assertEquals("the ending is kept before it is told", Stop.DIG, kept?.train)
+        assertEquals("the map turns too soon", Chapter.BIRTHDAY, travels.world)
+        travels.told(Aside.Closes(Chapter.BIRTHDAY))
+        assertEquals(Chapter.VALLEY, travels.world)
+    }
+
+    @Test
+    fun `every world opens and closes, and after the last one the map is back at the first`() {
+        val travels = from(Voyage(lesson = null))
+        Stop.entries.forEach { stop ->
+            travels.arrive(stop, chosen = null)
+            assertEquals(stop.beginsItsChapter, travels.aside != null)
+            (travels.aside as? Aside.Story)?.let(travels::told)
+            travels.finish(Luggage())
+            assertEquals(stop.endsItsChapter, travels.aside == Aside.Closes(stop.chapter))
+            (travels.aside as? Aside.Story)?.let(travels::told)
+        }
+        assertEquals(1, kept?.ride)
+        assertEquals(Chapter.entries.first(), travels.world)
+        assertEquals(Chapter.entries.toSet(), Chapter.entries.filter { travels.voyage.coloured(it) == 1f }.toSet())
     }
 
     @Test

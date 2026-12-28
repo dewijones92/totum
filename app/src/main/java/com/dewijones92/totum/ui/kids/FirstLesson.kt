@@ -5,9 +5,6 @@ package com.dewijones92.totum.ui.kids
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,7 +29,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -175,11 +171,6 @@ private fun BoxScope.Clouds(board: Board, steps: FirstSteps, onTouch: (Int) -> U
     val done by rememberUpdatedState(steps.done)
     val touch by rememberUpdatedState(onTouch)
     val round = minOf(board.wide * 0.19f, board.high * 0.3f)
-    fun wipe(at: Offset, by: Float) = CLOUDS.indices.filter { it !in done }.forEach { nth ->
-        if ((board.spot(CLOUDS[nth]) - at).getDistance() > round * 1.2f) return@forEach
-        wiped[nth] += by
-        if (wiped[nth] > round * ENOUGH) touch(nth)
-    }
     Spacer(Modifier.matchParentSize().drawBehind { rainbow(overTheSky(size), NO_COLOURS) })
     CLOUDS.forEachIndexed { nth, at ->
         val gone by animateFloatAsState(if (nth in steps.done) 1f else 0f, tween(OPENS_MS), label = "a cloud goes")
@@ -203,19 +194,11 @@ private fun BoxScope.Clouds(board: Board, steps: FirstSteps, onTouch: (Int) -> U
                 .drawBehind { placed(shape, center - Offset(size.width * 0.2f, 0f), size.width * 0.5f, KidsCloud) },
         )
     }
-    Box(
-        Modifier.matchParentSize().testTag(KIDS_SKY_TAG).pointerInput(board) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                var last = down.position
-                wipe(last, round * A_TOUCH)
-                drag(down.id) { finger ->
-                    wipe(finger.position, (finger.position - last).getDistance())
-                    last = finger.position
-                }
-            }
-        },
-    )
+    Wiped(board, CLOUDS, reach = round * 1.2f, KIDS_SKY_TAG) { nth, by ->
+        if (nth in done) return@Wiped
+        wiped[nth] += by
+        if (wiped[nth] > ENOUGH) touch(nth)
+    }
     val next = steps.asked ?: return
     val at = CLOUDS[next]
     Helping(
@@ -310,6 +293,5 @@ internal const val KIDS_LESSON_TAG = "kids-lesson-"
 internal const val KIDS_SKY_TAG = "kids-lesson-sky"
 private const val PETALS = 6
 private const val OPENS_MS = 700
-private const val ENOUGH = 1.5f
-private const val A_TOUCH = 0.55f
+private const val ENOUGH = 1.25f
 private const val A_DROP = 0.1f

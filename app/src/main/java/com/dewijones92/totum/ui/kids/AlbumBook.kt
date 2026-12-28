@@ -2,12 +2,12 @@
 
 package com.dewijones92.totum.ui.kids
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,8 +20,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -29,7 +34,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,9 +43,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Album
 import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Keepsake
+import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsLight
@@ -50,11 +56,12 @@ import com.dewijones92.totum.theme.KidsStarDim
 import com.dewijones92.totum.theme.KidsToy
 
 @Composable
-internal fun AlbumBook(travels: Travels, look: Look, chapter: Chapter = travels.voyage.train.chapter) {
+internal fun AlbumBook(travels: Travels, look: Look) {
+    var chapter by remember { mutableStateOf(travels.world) }
     val kept = Album.met(travels.voyage, chapter)
     val spoken = stringResource(R.string.kids_album)
     LaunchedEffect(Unit) { travels.sounds(Noise.CHIME) }
-    Scenery(Place.MEADOW, Air(night = false), look.clock, Modifier.fillMaxSize())
+    Scenery(chapter.look.land.place, Air(night = false), look.clock, Modifier.fillMaxSize())
     Box(Modifier.fillMaxSize().testTag(KIDS_ALBUM_TAG).semantics { contentDescription = spoken }.safeDrawingPadding()) {
         val wide = look.room.wide
         val beside = look.room.teller + EDGE * 2
@@ -72,16 +79,28 @@ internal fun AlbumBook(travels: Travels, look: Look, chapter: Chapter = travels.
                 .padding(EDGE),
         ) {
             Headline(chapter, travels, if (look.room.low) 40.dp else 64.dp)
-            Grid(Album.page(chapter).size, tallest = 1f, Modifier.weight(1f)) { nth, size ->
-                val side = minOf(size.width, size.height)
-                val thing = Album.page(chapter)[nth]
-                Box(Modifier.size(size), Alignment.Center) {
-                    if (thing in kept) Kept(thing, side, travels, look, nth) else NotYet(thing, side, nth)
+            key(chapter) {
+                Grid(Album.page(chapter).size, tallest = 1f, Modifier.weight(1f)) { nth, size ->
+                    val side = minOf(size.width, size.height)
+                    val thing = Album.page(chapter)[nth]
+                    Box(Modifier.size(size), Alignment.Center) {
+                        if (thing in kept) Kept(thing, side, travels, look, nth) else NotYet(thing, side, nth)
+                    }
                 }
             }
         }
         MangoStandsBy(look, Modifier.align(Alignment.BottomStart).padding(EDGE))
         Box(Modifier.align(Alignment.TopEnd).padding(EDGE)) { HomeButton(travels::toTheMap) }
+        fun turnTo(page: Chapter) {
+            Diag.log(KidsCorner.TAG, "the album turns to ${page.name.lowercase()}")
+            travels.sounds(Noise.POP)
+            chapter = page
+        }
+        val before = Modifier.align(if (wide) BiasAlignment(-1f, 0.2f) else Alignment.BottomCenter)
+        val after = Modifier.align(if (wide) BiasAlignment(1f, 0.2f) else Alignment.BottomEnd)
+        val away = PaddingValues(horizontal = if (wide) 8.dp else EDGE, vertical = 12.dp)
+        chapter.before()?.let { WorldSign(it, forward = false, SIGN, before.padding(away)) { turnTo(it) } }
+        chapter.afterIn(travels.voyage)?.let { WorldSign(it, forward = true, SIGN, after.padding(away)) { turnTo(it) } }
     }
 }
 
@@ -117,13 +136,13 @@ private fun Kept(thing: Keepsake, side: Dp, travels: Travels, look: Look, nth: I
 @Composable
 private fun NotYet(thing: Keepsake, side: Dp, nth: Int) {
     val spoken = stringResource(R.string.kids_thing_not_yet)
-    val picture = rememberPicture(if (thing.drawn == Album.THE_CAKE) "🍰" else thing.drawn) ?: return
-    Image(
-        bitmap = picture,
-        contentDescription = spoken,
-        colorFilter = ColorFilter.tint(KidsStarDim),
+    Silhouette(
+        drawn = if (thing.drawn == Album.THE_CAKE) "🍰" else thing.drawn,
+        side = side,
+        colour = KidsStarDim,
+        modifier = Modifier.testTag("$KIDS_NOT_YET_TAG$nth"),
         alpha = 0.55f,
-        modifier = Modifier.size(side).testTag("$KIDS_NOT_YET_TAG$nth"),
+        spoken = spoken,
     )
 }
 

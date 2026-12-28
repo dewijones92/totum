@@ -111,11 +111,18 @@ private fun Sorting.nearest(there: Dot, board: Board, look: PuzzleLook): Int? {
 }
 
 @Composable
-internal fun Silhouette(drawn: String, side: Dp, colour: Color, modifier: Modifier = Modifier, alpha: Float = 1f) {
+internal fun Silhouette(
+    drawn: String,
+    side: Dp,
+    colour: Color,
+    modifier: Modifier = Modifier,
+    alpha: Float = 1f,
+    spoken: String? = null,
+) {
     val picture = rememberPicture(drawn) ?: return
     Image(
         bitmap = picture,
-        contentDescription = null,
+        contentDescription = spoken,
         colorFilter = ColorFilter.tint(colour),
         alpha = alpha,
         modifier = modifier.size(side),

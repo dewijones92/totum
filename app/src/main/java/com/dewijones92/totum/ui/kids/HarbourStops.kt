@@ -174,8 +174,10 @@ private class QuayIn(private val board: Board, private val room: Rect, private v
 
     fun buoy(nth: Int): Dot = board.dot(Offset(across(nth), room.top + side * 0.35f))
 
-    fun boat(nth: Int, second: Boolean): Dot =
-        board.dot(Offset(across(nth) + if (second) side * 0.16f else 0f, room.top + side * if (second) 1.75f else 1.35f))
+    fun boat(nth: Int, second: Boolean): Dot {
+        val (aside, below) = if (second) 0.16f to 1.75f else 0f to 1.35f
+        return board.dot(Offset(across(nth) + side * aside, room.top + side * below))
+    }
 
     fun middle(nth: Int): Dot = board.dot(Offset(across(nth), room.top + side * 0.85f))
 }
