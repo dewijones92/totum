@@ -166,6 +166,22 @@ class TvRendererByTheBookTest {
         assertEquals("0" to 40, friend.rendering("GetMute")["CurrentMute"] to tv.player.state.volumePercent)
     }
 
+    @Test
+    fun `turned up at the TV itself, it is muted no more, and can be muted again`() {
+        friend.rendering("SetMute", "DesiredMute" to "1")
+        assertEquals("1", friend.rendering("GetMute")["CurrentMute"])
+
+        tv.player.volume(50)
+        assertEquals("0", friend.rendering("GetMute")["CurrentMute"])
+        friend.rendering("SetMute", "DesiredMute" to "0")
+        assertEquals("the volume of before does not come back", 50, tv.player.state.volumePercent)
+
+        friend.rendering("SetMute", "DesiredMute" to "1")
+        assertEquals(0, tv.player.state.volumePercent)
+        friend.rendering("SetMute", "DesiredMute" to "0")
+        assertEquals(50, tv.player.state.volumePercent)
+    }
+
     private companion object {
         const val FRIEND = "127.0.0.2"
         val REQUIRED = mapOf(
