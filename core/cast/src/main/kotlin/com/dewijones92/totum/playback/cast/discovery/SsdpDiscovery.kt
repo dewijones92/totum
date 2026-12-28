@@ -79,11 +79,13 @@ public object SsdpDiscovery {
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
         http: UpnpHttp = JdkUpnpHttp(),
         bindInterface: NetworkInterface? = null,
+        bindSocket: (DatagramSocket) -> Unit = {},
     ): List<DiscoveredDevice> = scanTarget(
         target = InetSocketAddress(InetAddress.getByName(MULTICAST_HOST), MULTICAST_PORT),
         timeoutMs = timeoutMs,
         http = http,
         bindInterface = bindInterface,
+        bindSocket = bindSocket,
     )
 
     internal fun scanTarget(
@@ -92,6 +94,7 @@ public object SsdpDiscovery {
         http: UpnpHttp = JdkUpnpHttp(),
         mxSeconds: Int = DEFAULT_MX_SECONDS,
         bindInterface: NetworkInterface? = null,
+        bindSocket: (DatagramSocket) -> Unit = {},
     ): List<DiscoveredDevice> {
         val locations = linkedMapOf<String, SsdpLocation>()
         Diag.log(
@@ -100,7 +103,7 @@ public object SsdpDiscovery {
                 "iface=${bindInterface?.name ?: "default"} timeoutMs=$timeoutMs",
         )
         try {
-            openSocket(bindInterface).use { socket ->
+            openSocket(bindInterface, bindSocket).use { socket ->
                 for (st in SEARCH_TARGETS) {
                     val payload = buildSearchPacket(mxSeconds, searchTarget = st)
                     socket.send(DatagramPacket(payload, payload.size, target))
@@ -119,16 +122,26 @@ public object SsdpDiscovery {
         return devices
     }
 
-    private fun openSocket(bindInterface: NetworkInterface?): DatagramSocket {
-        if (bindInterface == null) return DatagramSocket()
-        return runCatching {
-            MulticastSocket().apply {
-                networkInterface = bindInterface
-                timeToLive = MULTICAST_TTL
-            }
-        }.onFailure { err ->
-            Diag.warn(TAG, "dewidebug SSDP failed to bind multicast to ${bindInterface.name}: ${err.message}")
-        }.getOrElse { DatagramSocket() }
+    private fun openSocket(
+        bindInterface: NetworkInterface?,
+        bindSocket: (DatagramSocket) -> Unit,
+    ): DatagramSocket {
+        val socket = if (bindInterface == null) {
+            DatagramSocket()
+        } else {
+            runCatching {
+                MulticastSocket().apply {
+                    networkInterface = bindInterface
+                    timeToLive = MULTICAST_TTL
+                }
+            }.onFailure { err ->
+                Diag.warn(TAG, "dewidebug SSDP failed to bind multicast to ${bindInterface.name}: ${err.message}")
+            }.getOrElse { DatagramSocket() }
+        }
+        runCatching { bindSocket(socket) }.onFailure { err ->
+            Diag.warn(TAG, "dewidebug SSDP bindSocket hook failed: ${err.message}")
+        }
+        return socket
     }
 
     private fun collectReplies(
