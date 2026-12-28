@@ -2,10 +2,12 @@
 title: One sort and filter menu everywhere; a queue sort changes the play order
 kind: adr
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-28
 ---
 
 # 66. One sort and filter menu everywhere; a queue sort changes the play order
+
+> Amended by [ADR 312](0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md): where it is shown, not what it does.
 
 - Status: Accepted
 - Date: 2026-10-16

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -28,7 +29,10 @@ import com.dewijones92.totum.data.search.TorrentPicks
 import com.dewijones92.totum.data.torrent.TorrentProgress
 import com.dewijones92.totum.data.torrent.extraIds
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.ui.common.Fold
+import com.dewijones92.totum.ui.common.FoldAway
 import com.dewijones92.totum.ui.common.LocalPlayStates
+import com.dewijones92.totum.ui.common.lettersAreLarge
 
 @Stable
 internal class TorrentShelf {
@@ -76,33 +80,63 @@ internal fun TorrentControls(all: List<SearchHit.Torrent>, shelf: TorrentShelf, 
                 )
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // At large letters the chips take four lines, and what acts on the list would leave no room for it (ADR 326).
+        if (lettersAreLarge()) {
+            FoldAway(
+                Fold.TORRENT_FILTERS,
+                line = { place ->
+                    Text(filtersInOneLine(all, shelf), style = MaterialTheme.typography.labelLarge, modifier = place)
+                },
+            ) { TorrentFilterChips(all, shelf) }
+        } else {
+            TorrentFilterChips(all, shelf)
+        }
+    }
+}
+
+@Composable
+private fun filtersInOneLine(all: List<SearchHit.Torrent>, shelf: TorrentShelf): String {
+    val quality = shelf.resolution?.let { qualityLabel(it, all) }
+    val trusted = trustedLabel(all).takeIf { shelf.trustedOnly }
+    val none = stringResource(R.string.torrent_filter_all, all.size)
+    val chosen = listOfNotNull(quality, trusted).joinToString(" · ").ifEmpty { none }
+    return stringResource(R.string.torrent_filters_folded, chosen)
+}
+
+private fun qualityLabel(resolution: String, all: List<SearchHit.Torrent>): String =
+    "$resolution (${all.count { it.resolution == resolution }})"
+
+@Composable
+private fun trustedLabel(all: List<SearchHit.Torrent>): String =
+    stringResource(R.string.torrent_filter_trusted, all.count { it.trusted })
+
+@Composable
+private fun TorrentFilterChips(all: List<SearchHit.Torrent>, shelf: TorrentShelf) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterChip(
+            selected = shelf.resolution == null,
+            onClick = { shelf.resolution = null },
+            label = { Text(stringResource(R.string.torrent_filter_all, all.size)) },
+        )
+        val offered = TorrentPicks.RESOLUTIONS.filter { resolution -> all.any { it.resolution == resolution } }
+        offered.forEach { resolution ->
+            val label = qualityLabel(resolution, all)
             FilterChip(
-                selected = shelf.resolution == null,
-                onClick = { shelf.resolution = null },
-                label = { Text(stringResource(R.string.torrent_filter_all, all.size)) },
-            )
-            TorrentPicks.RESOLUTIONS.forEach { resolution ->
-                val count = all.count { it.resolution == resolution }
-                if (count > 0) {
-                    FilterChip(
-                        selected = shelf.resolution == resolution,
-                        onClick = {
-                            Diag.log("search", "torrents filtered to $resolution ($count)")
-                            shelf.resolution = resolution.takeUnless { shelf.resolution == it }
-                        },
-                        label = { Text("$resolution ($count)") },
-                        modifier = Modifier.testTag("$TORRENT_FILTER_TAG-$resolution"),
-                    )
-                }
-            }
-            FilterChip(
-                selected = shelf.trustedOnly,
-                onClick = { shelf.trustedOnly = !shelf.trustedOnly },
-                label = { Text(stringResource(R.string.torrent_filter_trusted, all.count { it.trusted })) },
-                modifier = Modifier.testTag(TORRENT_TRUSTED_TAG),
+                selected = shelf.resolution == resolution,
+                onClick = {
+                    Diag.log("search", "torrents filtered to $label")
+                    shelf.resolution = resolution.takeUnless { shelf.resolution == it }
+                },
+                label = { Text(label) },
+                modifier = Modifier.testTag("$TORRENT_FILTER_TAG-$resolution"),
             )
         }
+        FilterChip(
+            selected = shelf.trustedOnly,
+            onClick = { shelf.trustedOnly = !shelf.trustedOnly },
+            label = { Text(trustedLabel(all)) },
+            modifier = Modifier.testTag(TORRENT_TRUSTED_TAG),
+        )
     }
 }
 

@@ -10,5 +10,11 @@ public fun phoneDownloadRoutes(
     tee: StreamTee,
     onItsOwn: DownloadStrategy,
     tellLarger: (LargerThanAsked) -> Unit = {},
-): DownloadStrategy =
-    HomeCopyFirst(atHome, http, next = TeeDownloadStrategy(fallback = onItsOwn, tee = tee), tellLarger)
+    deviceBestHeight: () -> Int? = { null },
+): DownloadStrategy = HomeCopyFirst(
+    atHome,
+    http,
+    next = TeeDownloadStrategy(fallback = onItsOwn, tee = tee),
+    tellLarger = tellLarger,
+    deviceBestHeight = deviceBestHeight,
+)

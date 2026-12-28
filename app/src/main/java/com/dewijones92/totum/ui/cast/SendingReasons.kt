@@ -15,6 +15,7 @@ internal fun Reason.wording(): Int = when (this) {
     Reason.PLAYS_SOUND_ONLY -> R.string.sending_why_no_picture
     Reason.THIS_WAY_CANNOT_CARRY_IT -> R.string.sending_why_carry
     Reason.CANNOT_BE_READ -> R.string.sending_why_unreadable
+    Reason.FILE_IS_GONE -> R.string.sending_why_gone
     Reason.BOOST_IS_ON -> R.string.sending_why_boost
     Reason.SILENCE_SKIPPING_IS_ON -> R.string.sending_why_silence
     Reason.ONLY_SOUND_WAS_ASKED_FOR -> R.string.sending_why_sound_asked
@@ -44,6 +45,7 @@ internal fun Reason.wording(): Int = when (this) {
 @Suppress("CyclomaticComplexMethod")
 internal fun Reason.advice(): Int? = when (this) {
     Reason.CANNOT_PLAY_THIS_FORMAT, Reason.CANNOT_BE_READ -> R.string.sending_try_another_copy
+    Reason.FILE_IS_GONE -> R.string.sending_try_download_again
     Reason.CANNOT_PLAY_THIS_SIZE -> R.string.sending_try_lower_picture
     Reason.THIS_WAY_CANNOT_CARRY_IT -> R.string.sending_try_another_way
     Reason.ONLY_SOUND_WAS_ASKED_FOR -> R.string.sending_try_watch

@@ -95,3 +95,6 @@ or unicast to one host).
 - `targets-e2e.py --target <id> --video-url <address the Pi can read> --duration-ms <n>` queues a video instead of the tone and
   runs the same play, pause, play, seek, stop drive.
 
+`python3 screen/slow-link-check.py <screen.html> <shots dir>` plays a film made by ffmpeg on the real page over a link that is too slow, that
+stops and that fails (ADR 314), beside the page as it was before, which must freeze. It needs ffmpeg and Playwright's Chromium, and runs in CI
+in the job "PC screen page (browser)".

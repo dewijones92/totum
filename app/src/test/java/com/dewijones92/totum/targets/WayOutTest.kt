@@ -123,10 +123,10 @@ class WayOutTest {
     }
 
     @Test
-    fun `only a TV that is on comes before Listen`() {
+    fun `an awake TV and a smaller copy both come before Listen`() {
         assertTrue(WayOut.PlayOn(lounge).comesBeforeListen)
         assertFalse(WayOut.PlayOn(asleep).comesBeforeListen)
-        assertFalse(WayOut.FetchCopy(1080).comesBeforeListen)
+        assertTrue(WayOut.FetchCopy(1080).comesBeforeListen)
     }
 
     @Test

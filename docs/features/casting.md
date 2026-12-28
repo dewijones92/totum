@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Casting
@@ -37,6 +37,10 @@ plays a stream the phone serves, so Totum's queue, autoplay, boost and position 
 - **Formats for the TV:** 4K VP9 and HEVC on the LG (H.264 only to 1080p, never AV1), 1080p on the Chromecast Ultra
   (measured); starting or stopping a cast switches the current video to the right stream. The TV is sent only the best
   picture it can show (ADR 122).
+- **Everything names the device that plays (28 Dec 2026):** while this device's queue plays on a nearby one, by Google Cast, AirPlay, DLNA or
+  Totum TV, a row says "▶️ Playing on <device>" and not "on this phone" (`PhoneNow.castTo`), the Queue tab has a chip "📺 <device>, plays this
+  phone's queue", and "➕ Play on…" counts the nearby devices. The history says "Played on <device>" for what began while casting; an item that
+  was sent there halfway still says this phone.
 - **You can see you are casting:** "📺 Casting to <device>" across the mini player and the full player, with the Cast
   button in it.
 - **Sound only, said out loud:** a video the TV cannot show gets Totum's processed sound, and the strip
@@ -90,6 +94,10 @@ best the target can show (per-codec limits in `CastScreen`; a PC screen reports 
 capabilities, so Edge gets AV1 and 4K). After two stalls in 90 s Totum re-sends the item one height lower, at the same
 place, and the card says what is sent now, what was tried before and why it was dropped (ADR 303). Logs: `the TV gets … only [… ceiling=…]`, `the TV stalled at …ms after playing`, `stepping
 down from … to …p`, `sending …p instead of …`.
+
+**On a slow link (2026-12-28, [ADR 314](../adr/0314-the-picture-follows-what-the-link-carries.md)):** the step down goes to the
+tallest picture that the relay's measured speed carries, so it restarts once and not height by height. The PC screen page is
+different: see below.
 
 ## The TV's volume (2026-11-06)
 
@@ -247,6 +255,16 @@ the start asked … ms ago is still in flight …, so this one is ignored / star
 rows for "…" (…): asked from=… count=…; sent #…..#… of … (current=…, version=…)`, and the first use
 `SCREEN_PAGE_COMMAND`. Checked end to end only against a stand-in phone in a headless Chromium, by CI on every change
 (`tools/cast-bench/screen/queue-screen.sh`, the job "PC screen page (browser)"); not yet with a real phone.
+
+**On a slow link (2026-12-28, [ADR 314](../adr/0314-the-picture-follows-what-the-link-carries.md)):** the page keeps up to a minute
+of picture and sound ahead (50 MB at most, 20 s at least), tells the phone when it waits, how much it has and how fast the link
+is, and has up to five lower pictures in its manifest. The phone tells it to go down after stalls, or before one when the link
+does not carry the picture and the buffer runs dry, and up again after a calm minute. Nothing starts again for that. The page
+says "⏳ Waiting for more of it to arrive: the link gives … Mbit/s now", and "🐢 The link is slow, so the picture is …p" for as
+long as it is lowered. When it stands still with film in hand (a PC that slept, for example) it says 😴 and starts itself again
+at the same place. Logs: `[screen] screen … flow: …` every 30 s, `… the picture goes down/up from … to … because …`, `… plays
+again after waiting …ms`, `… has media in hand but stands still`. Checked in CI by `tools/cast-bench/screen/slow-link-check.py`;
+not yet seen over the real relay.
 
 ## On the home VPN (2026-10-31)
 
@@ -535,6 +553,11 @@ When only the sound goes out although there is a picture, the card says why: mob
 could not be loaded, or only the sound saved and no internet. The reason is the queue's own (`WhyOnlySound`). While a device waits at an item that
 failed, the failure stays on the card, on a device of the Pi too.
 
+What the system says about a file, with its path, goes to the log only. The card says "Totum could not read the file" or "The file is no
+longer there" (`CastFailures.whyOf`; Claude's choice, 26 Dec 2026). A file that is gone is told at the first miss, because asking again does
+not bring it back; anything else after three failures in a minute. On a DLNA, AirPlay or Kodi device an item whose file is gone is then given up
+at once, and the queue's notice says "its file is no longer on this phone" (ADR 201, amended 28 Dec 2026).
+
 A failure that is over goes from the card, and its step is again what it was. The code that decides fills it through `SendingRecorder`; `SendingWords` puts it into words. A device that says nothing gets "not known".
 In the log: `dewidebug sending <item> to "<device>" over <way> …`, one line for each change. In a report: `cast.sending` and
 `targets.<id>.sending`, the same line. While a device is being connected to, the progress strip says so, with Cancel.
@@ -663,6 +686,10 @@ worse than on main.
 What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart is
 still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
 pieces do not have it, so they are the next step.
+
+The matrix plays from the Pi's code. The installed phone app itself is tried too (`.github/workflows/real-apps.yml`,
+[ADR 301](../adr/0301-the-installed-app-plays-to-the-installed-tv-app-on-pull-requests.md)): its buttons are pressed on an emulator, and
+CastBay, or at night Kodi, has to do what was asked.
 
 The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and
 the PC page are not in the matrix; `CastStreamServer*Test`, the player soak and "PC screen page (browser)" cover them. Checks for a

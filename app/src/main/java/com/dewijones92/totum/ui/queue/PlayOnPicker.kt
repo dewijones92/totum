@@ -63,6 +63,7 @@ private data class PlayOnRowState(
     val nearbyDevices: List<DiscoveredDevice>,
     val nearbyConnected: String?,
     val nearbyProblem: String?,
+    val castingTo: String?,
 )
 
 @Composable
@@ -71,7 +72,8 @@ fun PlayOnRow(targets: TargetsRepository, padStatusBar: Boolean, modifier: Modif
     val nearbyDevices = nearby?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
     val nearbyConnected = nearby?.connectedDeviceName?.collectAsStateWithLifecycle()?.value
     val nearbyProblem = nearby?.problem?.collectAsStateWithLifecycle()?.value
-    val hasNearby = nearbyDevices.isNotEmpty() || nearbyConnected != null
+    val castingTo = castingToNow()
+    val hasNearby = nearbyDevices.isNotEmpty() || castingTo != null
     if (!targets.available && !hasNearby) return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val selected by targets.selected.collectAsStateWithLifecycle()
@@ -101,13 +103,14 @@ fun PlayOnRow(targets: TargetsRepository, padStatusBar: Boolean, modifier: Modif
         nearbyDevices = nearbyDevices,
         nearbyConnected = nearbyConnected,
         nearbyProblem = nearbyProblem,
+        castingTo = castingTo,
     )
     PlayOnRowContent(state = state, padStatusBar = padStatusBar, modifier = modifier)
 }
 
 @Composable
 private fun PlayOnRowContent(state: PlayOnRowState, padStatusBar: Boolean, modifier: Modifier) {
-    val hasNearby = state.nearbyDevices.isNotEmpty() || state.nearbyConnected != null
+    val hasNearby = state.nearbyDevices.isNotEmpty() || state.castingTo != null
     var adding by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
@@ -143,8 +146,8 @@ private fun PlayOnRowContent(state: PlayOnRowState, padStatusBar: Boolean, modif
 @Composable
 private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) {
     val current = PlayOn.resolve(state.selected, state.options)
-    val chipLabel = if (state.selected == null && state.nearbyConnected != null) {
-        stringResource(R.string.nearby_device_label, state.nearbyConnected)
+    val chipLabel = if (state.selected == null && state.castingTo != null) {
+        stringResource(R.string.nearby_device_label, state.castingTo)
     } else {
         current.target.chipLabel(current.power)
     }
@@ -173,7 +176,7 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
             PlayOnMenuItems(
                 options = state.options,
                 colours = state.colours,
-                currentId = if (state.nearbyConnected == null) current.id else null,
+                currentId = current.id.takeIf { state.castingTo == null || state.selected != null },
                 doing = doing,
             ) { option ->
                 open = false

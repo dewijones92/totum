@@ -49,22 +49,53 @@ internal fun TellRefusedTaps(queue: PlaybackQueue, signedIn: Boolean, ways: Refu
             val rows = actions
             val item = tap.item
             val listen = tap.listen?.takeIf { rows?.audioMode == false }
-            val listenFirst = wayOut?.comesBeforeListen != true || item == null
-            val button = when {
-                listen != null && listenFirst -> MessageButton(listenLabel, LONG_OFFER_MS) {
-                    Diag.log("listen", "🎧 Listen tapped on the failure of ${listen.item.id.value}")
-                    rows?.switchMode(listen.item)
+            val listenButton = listen?.let { found ->
+                MessageButton(listenLabel, LONG_OFFER_MS) {
+                    Diag.log("listen", "🎧 Listen tapped on the failure of ${found.item.id.value}")
+                    rows?.switchMode(found.item)
                 }
-                wayOut != null && item != null -> MessageButton(context.wayOutLabel(wayOut), LONG_OFFER_MS) {
+            }
+            val wayOutButton = if (wayOut != null && item != null) {
+                MessageButton(context.wayOutLabel(wayOut), LONG_OFFER_MS) {
                     Diag.log("ui", "way out taken for ${item.item.id.value}: $wayOut")
                     ways.take(wayOut, item)
                 }
-                else -> null
+            } else {
+                null
             }
-            Diag.log("ui", "refused play, told with ${button?.label ?: "no button"} (way out $wayOut): $message")
-            teller.tell(Message.Failure(message, Teller.PLAY_TAG, button))
+            val buttons = chooseRefusalButtons(wayOut, wayOutButton, listenButton)
+            Diag.log(
+                "ui",
+                "dewidebug refused play, told with primary=${buttons.primary?.label ?: "none"} " +
+                    "secondary=${buttons.secondary?.label ?: "none"} (way out $wayOut): $message",
+            )
+            teller.tell(
+                Message.Failure(
+                    words = message,
+                    tag = Teller.PLAY_TAG,
+                    button = buttons.primary,
+                    secondaryButton = buttons.secondary,
+                ),
+            )
         }
     }
+}
+
+internal data class RefusalActionChoice(val primary: MessageButton?, val secondary: MessageButton?)
+
+internal fun chooseRefusalButtons(
+    wayOut: WayOut?,
+    wayOutButton: MessageButton?,
+    listenButton: MessageButton?,
+): RefusalActionChoice = when {
+    wayOutButton != null && listenButton != null -> if (wayOut?.comesBeforeListen == true) {
+        RefusalActionChoice(primary = wayOutButton, secondary = listenButton)
+    } else {
+        RefusalActionChoice(primary = listenButton, secondary = wayOutButton)
+    }
+    wayOutButton != null -> RefusalActionChoice(primary = wayOutButton, secondary = null)
+    listenButton != null -> RefusalActionChoice(primary = listenButton, secondary = null)
+    else -> RefusalActionChoice(primary = null, secondary = null)
 }
 
 private fun Context.withNoSmallerCopy(refusal: String, none: Boolean): String =

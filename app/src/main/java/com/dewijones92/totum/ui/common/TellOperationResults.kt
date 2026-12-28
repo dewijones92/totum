@@ -72,7 +72,8 @@ private fun stoppedText(kind: OperationKind, playing: Boolean): Int = when (kind
 
 @Suppress("CyclomaticComplexMethod")
 private fun doneText(kind: OperationKind, partial: Boolean): Int = when (kind) {
-    OperationKind.SHUFFLE_ARTIST, OperationKind.SHUFFLE_SOURCES, OperationKind.OPEN_PAGE, OperationKind.TASK ->
+    OperationKind.SHUFFLE_ARTIST, OperationKind.SHUFFLE_SOURCES, OperationKind.OPEN_PAGE, OperationKind.TASK,
+    OperationKind.UPDATE ->
         if (partial) R.plurals.ops_done_partial else R.plurals.ops_done
     OperationKind.DISCOVER -> R.plurals.ops_discover_done
     OperationKind.PREPARE_TORRENT -> R.plurals.ops_torrent_ready

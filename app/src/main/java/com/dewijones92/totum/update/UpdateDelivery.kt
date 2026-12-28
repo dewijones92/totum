@@ -65,8 +65,9 @@ internal class UpdateDelivery(
     private suspend fun download(downloading: UpdateInstall.Downloading, item: PlayableItem): String? {
         val release = downloading.release
         var failure: String? = null
-        val end = operations.track(KEY, OperationKind.TASK, item.item.title) { progress ->
+        val end = operations.track(KEY, OperationKind.UPDATE, item.item.title) { progress ->
             progress.report(step = 0, steps = PERCENT)
+            progress.detail(news.why(downloading.reason))
             var lastPercent = -1
             strategy.download(item, files.apkOf(release), audioOnly = false).collect { step ->
                 when (step) {

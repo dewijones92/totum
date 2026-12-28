@@ -2,11 +2,20 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.LinkCarries
+import com.dewijones92.totum.domain.LinkRung
 import com.dewijones92.totum.domain.PictureCeiling
 import com.dewijones92.totum.domain.PictureLadder
 import com.dewijones92.totum.domain.QualityLabel
+import com.dewijones92.totum.domain.VideoCodecFamily
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 private const val MAX_PROBES = 6
+private const val MAX_LOWER = 5
+private const val LOWER_WAIT_MS = 4_000L
 
 public class CastRungs(
     private val mediaId: String,
@@ -45,16 +54,43 @@ public class CastRungs(
             compareByDescending<Pair<CastRung, StreamLayout>> { it.first.height }
                 .thenBy { screen?.preference(it.first.codec) ?: CastScreen.rank(it.first.codec) },
         ).firstOrNull()
-        rungs = listOfNotNull(best)
+        val lower = if (best != null && screen?.switchesPicture == true) lowerThan(best, screen, probe) else emptyList()
+        rungs = listOfNotNull(best) + lower
         val flowing = offered.firstOrNull { it.url == current }?.label ?: "not in the offered list"
         Diag.log(
             "cast",
-            "$mediaId: the TV gets ${best?.first?.label ?: "no picture from the offered ones"} only " +
+            "$mediaId: the TV gets ${best?.first?.label ?: "no picture from the offered ones"} " +
+                (if (lower.isEmpty()) "only " else "and may go down to ${lower.joinToString { it.first.label }} ") +
                 "[phone's stream $flowing, offered ${offered.size}, showable ${showable.size}, probed $probes in " +
                 "${System.currentTimeMillis() - started}ms, ceiling=${ceiling?.text ?: "none"}]",
         )
         best?.first?.quality?.let(onSent)
         return best != null
+    }
+
+    private fun lowerThan(
+        best: Pair<CastRung, StreamLayout>,
+        screen: CastScreen,
+        probe: (CastRung) -> StreamLayout,
+    ): List<Pair<CastRung, StreamLayout>> {
+        val family = VideoCodecFamily.of(best.first.codec)
+        val wanted = showable
+            .filter { it.height < best.first.height && VideoCodecFamily.of(it.codec) == family }
+            .distinctBy { it.height }
+            .take(MAX_LOWER)
+        val started = System.currentTimeMillis()
+        val looks = wanted.map { rung -> Callable { probeOne(rung, screen, probe) } }
+        val found = PROBERS.invokeAll(looks, LOWER_WAIT_MS, TimeUnit.MILLISECONDS)
+        val late = found.count { it.isCancelled }
+        Diag.log(
+            "cast",
+            "$mediaId: ${wanted.size} lower picture(s) read side by side before the start in " +
+                "${System.currentTimeMillis() - started}ms; $late not read in ${LOWER_WAIT_MS}ms and left out",
+        )
+        return found.filterNot { it.isCancelled }.mapNotNull { it.get() }
+            .filter { (rung, layout) -> layout.container == best.second.container && rung.height < best.first.height }
+            .distinctBy { it.first.height }
+            .sortedByDescending { it.first.height }
     }
 
     private fun probeOne(
@@ -73,9 +109,15 @@ public class CastRungs(
         return real to layout
     }
 
-    public fun nextCeiling(): PictureCeiling? {
+    public val switches: Boolean get() = rungs.size > 1
+
+    public fun nextCeiling(measuredKbps: Int? = null): PictureCeiling? {
         val sent = rungs.firstOrNull()?.first ?: return null
-        return PictureLadder.stepDown(showable.map { it.rung }, sent.rung, held)
+        val next = PictureLadder.stepDown(showable.map { it.rung }, sent.rung, held)
+        if (next == null || measuredKbps == null) return next
+        val under = next.admits(showable) { it.rung }.map { LinkRung(it.rung, LinkCarries.kbpsOf(it.url, it.height)) }
+        val carried = LinkCarries.best(under, measuredKbps) ?: return next
+        return PictureCeiling(carried.rung.height, next.fps)
     }
 
     public fun showableSummary(): String =
@@ -92,5 +134,11 @@ public class CastRungs(
         fetching = index
         Diag.log("cast", "$mediaId: the TV is fetching ${now.label}${before?.let { " (was ${it.label})" } ?: ""}")
         onFetching(now.height)
+    }
+
+    private companion object {
+        val PROBERS: ExecutorService = Executors.newCachedThreadPool { work ->
+            Thread(work, "cast-rungs").apply { isDaemon = true }
+        }
     }
 }

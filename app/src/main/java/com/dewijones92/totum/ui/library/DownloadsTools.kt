@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.library
 
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -26,7 +25,6 @@ import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.SectionHeaderWithSortOptions
 import com.dewijones92.totum.ui.common.filter
-import com.dewijones92.totum.ui.common.filterField
 import com.dewijones92.totum.ui.common.rememberListFilter
 
 internal val DownloadSortSaver = Saver<MutableState<DownloadSort?>, Int>(
@@ -110,12 +108,6 @@ internal fun DownloadsListHeader(
 @Composable
 internal fun DownloadsListHeader(title: String, tools: DownloadsTools, total: Int) =
     DownloadsListHeader(title, tools.filter, total, tools.sorts, tools.current, tools::select)
-
-internal fun LazyListScope.sectionTools(view: SectionView) {
-    if (view.total == 0) return
-    item(key = "tools-${view.title}") { DownloadsListHeader(view.title, view.tools, view.total) }
-    filterField(view.tools.filter, view.shown, view.total, hosted = true)
-}
 
 internal fun HomeJob.mediaItem(): MediaItem = item.toPlayable()?.item ?: MediaItem(
     id = MediaItemId(id),

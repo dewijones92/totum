@@ -196,6 +196,7 @@ private fun titleOf(operation: Operation): String = when (operation.kind) {
     OperationKind.TREAT -> stringResource(R.string.ops_treat, operation.subject)
     OperationKind.HOLD_PLACE -> stringResource(R.string.ops_hold_place, operation.subject)
     OperationKind.TUNE_RADIO -> stringResource(R.string.ops_tune_radio, operation.subject)
+    OperationKind.UPDATE -> stringResource(R.string.ops_update, operation.subject)
 }
 
 @Composable
@@ -221,7 +222,7 @@ private fun detailOf(operation: Operation): List<String> = buildList {
         when (operation.kind) {
             OperationKind.SHUFFLE_ARTIST -> add(pluralStringResource(R.plurals.ops_step_albums, steps, step, steps))
             OperationKind.DOWNLOAD_BATCH -> add(pluralStringResource(R.plurals.ops_step_downloads, steps, step, steps))
-            OperationKind.HOME_DOWNLOAD, OperationKind.HOME_UPLOAD -> add(
+            OperationKind.HOME_DOWNLOAD, OperationKind.HOME_UPLOAD, OperationKind.UPDATE -> add(
                 stringResource(R.string.ops_home_percent, step)
             )
             else -> Unit

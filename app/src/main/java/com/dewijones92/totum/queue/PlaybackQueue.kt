@@ -44,6 +44,7 @@ import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.fillingSilenceFrom
 import com.dewijones92.totum.domain.fromItsWholeFile
+import com.dewijones92.totum.domain.isTooTallAtHome
 import com.dewijones92.totum.domain.listening
 import com.dewijones92.totum.domain.pictureForSwitching
 import com.dewijones92.totum.domain.playedFrom
@@ -136,6 +137,7 @@ class PlaybackQueue(
      */
     private val localCopy: suspend (MediaItemId) -> LocalCopy? = { null },
     private val atHome: (PlayableItem) -> HomeCopy? = { null },
+    private val tallestHere: () -> Int? = { null },
     private val lookUpKaraoke: suspend (PlayRoute.KaraokeStream) -> PlayRoute.AudioStream? = { null },
     /**
      * Whether there is no usable network right now.
@@ -1809,6 +1811,7 @@ class PlaybackQueue(
         }
         val audioNow = asked.isSound
         val home = atHome(queued).takeIf { onDisk == null }
+        val tallest = if (home == null) null else tallestHere()
         val offered = if (queued.item.id in soundOnlyGivenUpOn) queued.fromItsWholeFile() else queued
         val route = offered.routeNow(
             onDisk,
@@ -1816,8 +1819,16 @@ class PlaybackQueue(
             audioPreferred = audioNow,
             streamRefused = streamRefused,
             atHome = home,
+            tallestHere = tallest,
         )
-        if (home != null) Diag.log("queue", "${queued.item.id.value}: a finished copy at home is offered (${home.url})")
+        if (home != null) {
+            Diag.log(
+                "queue",
+                "dewidebug ${queued.item.id.value}: a finished copy at home is offered (${home.url}) " +
+                    "[height=${home.height ?: "not known"} tallestHere=${tallest ?: "any"} audio=$audioNow " +
+                    "tooTall=${offered.isTooTallAtHome(home, tallest)}]",
+            )
+        }
         val sound = if (!asked.isSound && offlineNow && (route as? PlayRoute.File)?.audioOnly == true) {
             SoundOrPicture.Sound(SoundWhy.ONLY_THE_SOUND_IS_SAVED)
         } else {

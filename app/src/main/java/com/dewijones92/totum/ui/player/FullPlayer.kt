@@ -63,6 +63,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
@@ -443,6 +444,9 @@ internal fun NotesChaptersAndSponsors(
     }
 }
 
+/** The menu of the group that a row of Up next is in: which group, whether it is open, and what closes it. */
+typealias GroupMenuSlot = @Composable (group: QueueGroup, open: Boolean, onClose: () -> Unit) -> Unit
+
 /** The up-next queue and its interactions, for the full player's queue list. */
 data class QueueControls(
     val upNext: List<QueueEntry>,
@@ -452,6 +456,7 @@ data class QueueControls(
     val onPlayInstead: ((Int) -> Unit)? = null,
     val onPlayingAfterThis: ((Int) -> Unit)? = null,
     val skips: Map<MediaItemId, SkipWhy> = emptyMap(),
+    val groupMenu: GroupMenuSlot? = null,
 ) {
     companion object {
         /** No queue (previews). */

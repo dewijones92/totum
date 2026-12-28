@@ -9,12 +9,12 @@ import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.domain.DecodeCandidate
 import com.dewijones92.totum.domain.DecodeLimits
+import com.dewijones92.totum.domain.LinkRung
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PictureCeiling
-import com.dewijones92.totum.domain.PictureLadder
 import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayRoute
@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Collections
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -86,7 +85,10 @@ class VideoPlaybackLauncher(
     private val onDecodeLimitsLearned: (DecodeLimits) -> Unit = {},
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val onPictureChosen: (itemId: String, played: Int?, remembered: Int?) -> Unit = { _, _, _ -> },
+    link: () -> LinkNow? = { null },
 ) {
+    private val ceilings = PictureCeilings(choices, preferredMaxHeight, ::deviceCeiling, link, clockMs)
+
     /** The current video's quality options and which one is playing. */
     data class QualityState(
         val options: List<VideoQuality> = emptyList(),
@@ -109,13 +111,6 @@ class VideoPlaybackLauncher(
 
     /** Its watch URL, which is what the resolver is keyed by — needed to re-pick audio tracks. */
     private var currentWatchUrl: HttpUrl? = null
-
-    private val pictureCeilings: MutableMap<String, PictureCeiling> = Collections.synchronizedMap(
-        object : LinkedHashMap<String, PictureCeiling>() {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PictureCeiling>): Boolean =
-                size > MAX_REMEMBERED_CEILINGS
-        },
-    )
 
     /**
      * Which play request is the current one. Only the newest may actually start playback.
@@ -297,13 +292,14 @@ class VideoPlaybackLauncher(
             return false
         }
         val resolved = extracted.copy(item = listing.withStreamFrom(extracted.item))
+        val chosen = ceilings.starts(resolved)
         val (url, audioUrl) = resolved.audioOnlyUrl?.takeIf { audioOnly }?.let { it to null }
-            ?: streamsThatWouldPlay(resolved)
+            ?: streamsThatWouldPlay(resolved, chosen)
             ?: run {
                 Diag.log("gapless", "not arming ${listing.id.value}: nothing playable in its resolution")
                 return false
             }
-        Diag.log("gapless", "dewidebug ${listing.id.value} armed ${armedPick(resolved, url, audioOnly)}")
+        Diag.log("gapless", "dewidebug ${listing.id.value} armed ${armedPick(resolved, url, chosen, audioOnly)}")
         val wantsPicture = !audioOnly && !audioPreferred(listing)
         playback.armNext(
             resolved.item.copy(mediaUrl = url),
@@ -311,18 +307,23 @@ class VideoPlaybackLauncher(
             audioUrl = audioUrl,
             subtitles = captionsFor(resolved, url),
             audioOnly = !wantsPicture,
-            pinnedPicture = chosenQuality(resolved)?.pinnedPicture.takeIf { wantsPicture },
+            pinnedPicture = chosen?.pinnedPicture.takeIf { wantsPicture },
         )
         return true
     }
 
-    private fun armedPick(resolved: VideoResolver.Resolved, url: HttpUrl, pictureRefused: Boolean): String {
+    private fun armedPick(
+        resolved: VideoResolver.Resolved,
+        url: HttpUrl,
+        chosen: VideoQuality?,
+        pictureRefused: Boolean,
+    ): String {
         if (url == resolved.audioOnlyUrl) {
             val listening = audioPreferred(resolved.item)
             return "as sound only (picture refused earlier=$pictureRefused, listening mode=$listening) " +
                 whyThisQuality(resolved)
         }
-        return "as ${pictureLine(resolved, chosenQuality(resolved))}"
+        return "as ${pictureLine(resolved, chosen)}"
     }
 
     private fun pictureLine(resolved: VideoResolver.Resolved, chosen: VideoQuality?): String =
@@ -427,13 +428,7 @@ class VideoPlaybackLauncher(
      * what [playVideoQuality] does.
      */
     private fun chosenQuality(resolved: VideoResolver.Resolved): VideoQuality? =
-        choices.qualityFrom(resolved.qualities, preferredMaxHeight(), ceilingFor(resolved))
-
-    private fun ceilingFor(resolved: VideoResolver.Resolved): PictureCeiling? {
-        val video = pictureCeilings[resolved.item.id.value]
-        val device = deviceCeiling(resolved) ?: return video
-        return video?.tighter(device) ?: device
-    }
+        ceilings.wouldStart(resolved)
 
     private fun deviceCeiling(resolved: VideoResolver.Resolved): PictureCeiling? {
         val cap = preferredMaxHeight()
@@ -443,7 +438,7 @@ class VideoPlaybackLauncher(
         return decodeLimits.ceilingFor(offered, playbackSpeed(), clockMs())
     }
 
-    fun pictureCeilingOf(mediaId: String): PictureCeiling? = pictureCeilings[mediaId]
+    fun pictureCeilingOf(mediaId: String): PictureCeiling? = ceilings.ofTheJudge(mediaId)
 
     fun decodeLimitsExplained(): String = decodeLimits.explain(playbackSpeed(), clockMs())
 
@@ -453,11 +448,12 @@ class VideoPlaybackLauncher(
         }
         val cap = preferredMaxHeight().takeIf { it != Int.MAX_VALUE }?.let { "${it}p" } ?: "none"
         val remembered = choices.height?.let { "${it}p" } ?: "none"
-        val ceiling = pictureCeilings[resolved.item.id.value]?.text ?: "none"
+        val ceiling = ceilings.ofTheJudge(resolved.item.id.value)?.text ?: "none"
+        val link = ceilings.ofTheLink(resolved.item.id.value)?.text ?: "none"
         val speed = playbackSpeed()
         val device = decodeLimits.explain(speed, clockMs())
         return "[offered=${offered.ifEmpty { "none" }} networkCap=$cap remembered=$remembered " +
-            "pictureCeiling=$ceiling speed=${speed}x deviceLimits=$device]"
+            "pictureCeiling=$ceiling linkCeiling=$link speed=${speed}x deviceLimits=$device]"
     }
 
     private fun liveChoice(resolved: VideoResolver.Resolved, chosen: VideoQuality?): String {
@@ -465,12 +461,13 @@ class VideoPlaybackLauncher(
         val limits = listOfNotNull(
             choices.height?.let { "remembered=${it}p" },
             preferredMaxHeight().takeIf { it != Int.MAX_VALUE }?.let { "networkCap=${it}p" },
-            pictureCeilings[resolved.item.id.value]?.let { "pictureCeiling=${it.text}" },
+            ceilings.ofTheJudge(resolved.item.id.value)?.let { "pictureCeiling=${it.text}" },
             deviceCeiling(resolved)?.let { "deviceLimits=${it.text}" },
+            ceilings.ofTheLink(resolved.item.id.value)?.let { "link=${it.text}" },
         )
         val because = limits.joinToString(" ").ifEmpty { "nothing limits it, so the tallest offered" }
         return " [live manifest: chose=${pinned.text} because $because; pinned in the player's track selection " +
-            "(it steps down only through the picture judge); a TV, if cast, is handed the whole manifest " +
+            "(it steps down through the picture judge or the link's); a TV, if cast, is handed the whole manifest " +
             "and picks its own]"
     }
 
@@ -491,13 +488,19 @@ class VideoPlaybackLauncher(
     fun captionsFor(resolved: VideoResolver.Resolved, url: HttpUrl): List<SubtitleTrack> =
         if (url == resolved.audioOnlyUrl) emptyList() else resolved.subtitles
 
-    fun streamsThatWouldPlay(resolved: VideoResolver.Resolved): Pair<HttpUrl, HttpUrl?>? {
+    fun streamsThatWouldPlay(resolved: VideoResolver.Resolved): Pair<HttpUrl, HttpUrl?>? =
+        streamsThatWouldPlay(resolved, chosenQuality(resolved))
+
+    private fun streamsThatWouldPlay(
+        resolved: VideoResolver.Resolved,
+        chosen: VideoQuality?,
+    ): Pair<HttpUrl, HttpUrl?>? {
         val audioOnly = resolved.audioOnlyUrl
         return when {
             // The cheap stream when listening: an audio-only track is a fraction of the video's size,
             // and holding the picture for a mode that will not show it spends the data twice over.
             audioPreferred(resolved.item) && audioOnly != null -> audioOnly to null
-            else -> chosenQuality(resolved)?.let { it.videoUrl to it.audioUrl }
+            else -> chosen?.let { it.videoUrl to it.audioUrl }
                 ?: resolved.item.mediaUrl?.let { it to null }
         }
     }
@@ -512,7 +515,7 @@ class VideoPlaybackLauncher(
         // supersede a resolve still in flight just as a fresh tap does.
         beginPlay()
         // Falls back to the reliable muxed default when nothing qualifies (or there are no ladders).
-        val chosen = chosenQuality(resolved)
+        val chosen = ceilings.starts(resolved)
         onPictureChosen(resolved.item.id.value, chosen?.height, choices.height)
         val selected = chosen?.id ?: resolved.qualities.firstOrNull { it.videoUrl == resolved.item.mediaUrl }?.id
         _quality.value = QualityState(
@@ -739,7 +742,7 @@ class VideoPlaybackLauncher(
         val quality = resolved.qualities.firstOrNull { it.id == id } ?: return
         // Remembered, so the next video in the queue opens at the height you asked for.
         choices.chooseHeight(quality.height)
-        val dropped = pictureCeilings.remove(resolved.item.id.value)
+        val dropped = ceilings.forget(resolved.item.id.value)
         Diag.log(
             "playback",
             "${resolved.item.id.value} quality picked by hand: ${quality.rung.text} " +
@@ -765,17 +768,35 @@ class VideoPlaybackLauncher(
      * you chose by hand and the network cap are left exactly as they were.
      */
     fun stepPictureDown(mediaId: String, idleMs: Long, why: String, decoderSpeed: Float? = null): PictureRung? =
-        stepDown(mediaId, "idle=${idleMs}ms judge said: $why", heightOnly = false, fromMs = null, decoderSpeed)
+        stepDown(mediaId, "idle=${idleMs}ms judge said: $why", fromMs = null, decoderSpeed) { offered, playing ->
+            ceilings.lowerForTheJudge(mediaId, offered, playing, heightOnly = false)
+        }
 
     fun stepOneHeightDown(mediaId: String, fromMs: Long, why: String): PictureRung? =
-        stepDown(mediaId, "from=${fromMs}ms $why", heightOnly = true, fromMs = fromMs, decoderSpeed = null)
+        stepDown(mediaId, "from=${fromMs}ms $why", fromMs = fromMs, decoderSpeed = null) { offered, playing ->
+            ceilings.lowerForTheJudge(mediaId, offered, playing, heightOnly = true)
+        }
+
+    fun stepDownForLink(mediaId: String, kbps: Int?, why: String): PictureRung? {
+        choices.height?.let { chosen ->
+            Diag.log("playback", "$mediaId stays as it is though $why: ${chosen}p was picked by hand")
+            return null
+        }
+        val measured = kbps?.let { "${it}kbps" } ?: "not measured"
+        return stepDown(mediaId, "link $measured: $why", fromMs = null, decoderSpeed = null) { offered, playing ->
+            ceilings.lowerForTheLink(mediaId, offered, playing, kbps)
+        }
+    }
+
+    fun playingOnTheLink(mediaId: String): LinkRung? =
+        current?.takeIf { whyNotToStep(it, mediaId) == null }?.let(::playingQuality)?.onTheLink
 
     private fun stepDown(
         mediaId: String,
         detail: String,
-        heightOnly: Boolean,
         fromMs: Long?,
         decoderSpeed: Float?,
+        lower: (offered: List<LinkRung>, playing: PictureRung) -> PictureCeiling?,
     ): PictureRung? {
         val resolved = current
         val refusal = whyNotToStep(resolved, mediaId)
@@ -783,15 +804,13 @@ class VideoPlaybackLauncher(
             Diag.log("playback", "dewidebug picture stall on $mediaId not stepped: $refusal")
             return null
         }
-        val cap = preferredMaxHeight()
-        val offered = resolved.qualities.filter { it.height <= cap }.flatMap { it.frameRateRungs }.map { it.rung }
-        val held = pictureCeilings[mediaId]
+        val held = ceilings.held(mediaId)
         val playingNow = playingQuality(resolved)
         val playing = playingNow?.rung
         if (playing != null && decoderSpeed != null) {
             learnDecodeLimit(playingNow.decodedAs, playing, decoderSpeed, mediaId)
         }
-        val next = playing?.let { PictureLadder.stepDown(offered, it, held, heightOnly) }
+        val next = playing?.let { lower(ceilings.offered(resolved), it) }
         if (playing == null || next == null) {
             Diag.log(
                 "playback",
@@ -800,8 +819,7 @@ class VideoPlaybackLauncher(
             )
             return null
         }
-        pictureCeilings[mediaId] = next
-        val quality = chosenQuality(resolved) ?: return null
+        val quality = ceilings.playsUnderWhatIsHeld(resolved) ?: return null
         Diag.log(
             "playback",
             "dewidebug picture stall on $mediaId stepped down ${playing.text} -> ${quality.rung.text} " +
@@ -834,9 +852,9 @@ class VideoPlaybackLauncher(
 
     private fun playingQuality(resolved: VideoResolver.Resolved): VideoQuality? {
         val picked = resolved.qualities.firstOrNull { it.id == _quality.value.selectedId }
-        val ceiling = pictureCeilings[resolved.item.id.value]
+        val ceiling = ceilings.held(resolved.item.id.value)
         return when {
-            picked == null -> chosenQuality(resolved)
+            picked == null -> ceilings.playsUnderWhatIsHeld(resolved)
             ceiling == null -> picked
             else -> picked.under(ceiling) ?: picked
         }
@@ -852,9 +870,5 @@ class VideoPlaybackLauncher(
             videoLadder = resolved.castLadder(),
             pinnedPicture = quality.pinnedPicture,
         )
-    }
-
-    private companion object {
-        const val MAX_REMEMBERED_CEILINGS = 200
     }
 }

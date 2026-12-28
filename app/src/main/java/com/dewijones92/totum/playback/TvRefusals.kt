@@ -32,7 +32,13 @@ internal class TvRefusals(
                 if (moved) "the queue goes on" else "it waits here: ${why ?: "nothing else in the queue would play"}",
         )
         if (moved && item != null) {
-            queue.announce(QueueNotice.WouldNotPlayThere(item, refused.device, refused.reason))
+            queue.announce(
+                if (refused.fileIsGone) {
+                    QueueNotice.FileIsGone(item)
+                } else {
+                    QueueNotice.WouldNotPlayThere(item, refused.device, refused.reason)
+                },
+            )
         }
     }
 

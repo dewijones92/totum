@@ -16,8 +16,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -36,6 +39,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.kids.Act
+import com.dewijones92.totum.kids.Cue
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Face
 import com.dewijones92.totum.kids.KidsVoice
@@ -72,7 +77,7 @@ internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
         travels.finish(luggage)
     }
     Below { flown.value }
-    Whales(travels, look.clock) { flown.value }
+    Whales(travels) { flown.value }
     StopScreen(travels, look, voice, "aeroplane", onDone = { travels.finish(luggage) }) {
         OnABoard { board ->
             val side = board.share(0.86f)
@@ -229,22 +234,37 @@ private fun DrawScope.waves(at: Float) = repeat(WAVES) { nth ->
 }
 
 @Composable
-private fun Whales(travels: Travels, clock: FloatState, flown: () -> Float) = OnABoard { board ->
+private fun Whales(travels: Travels, flown: () -> Float) = OnABoard { board ->
     val spoken = Words.written(travels.clip("whale"))
     val side = maxOf(board.share(0.26f), 72.dp)
-    WHALES.forEachIndexed { nth, met ->
+    val practice = LocalPractice.current
+    var met by remember { mutableStateOf(emptySet<Int>()) }
+    val cue = rememberCue(met.isEmpty(), Act.WHALES, Help(onlyAsked = met.isNotEmpty())) { delay(SHOWS_MS + STAYS_MS) }
+    val clock = LocalClock.current
+    fun touched(nth: Int) {
+        if (met.isEmpty()) practice.done(Act.WHALES)
+        met = met + nth
+        travels.say("whale", after = Noise.SPLASH)
+    }
+    WHALES.forEachIndexed { nth, meets ->
         key(nth) {
+            val place = Modifier.standing(board, side) { Dot(0.5f + (meets - flown()) * AWAY, 0.97f) }
+            if (cue != Cue.NONE) {
+                Spacer(place.drawBehind { glowing(center, size.width * 0.6f, clock.floatValue) })
+            }
             Greeting(
                 drawn = "🐳",
                 side = side,
                 spoken = spoken,
                 tag = "$KIDS_WHALE_TAG$nth",
                 clock = clock,
-                onTouch = { travels.say("whale", after = Noise.SPLASH) },
-                modifier = Modifier
-                    .standing(board, side) { Dot(0.5f + (met - flown()) * AWAY, 0.97f) },
+                onTouch = { touched(nth) },
+                modifier = place,
                 seed = nth,
             )
+            if (cue == Cue.HAND) {
+                Box(place, Alignment.BottomEnd) { Drawn("✋", side * 0.5f, Modifier.testTag(KIDS_HAND_TAG)) }
+            }
         }
     }
 }

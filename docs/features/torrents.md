@@ -3,7 +3,7 @@ title: Torrents (public-domain film & TV)
 kind: feature
 status: shipped
 area: torrent
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Torrents (public-domain film & TV)
@@ -98,7 +98,8 @@ The section asks for 40 results, shows 8 at a time ("⬇️ Show N more"), and o
 "▶️ Play the best copy: 1080p · 💚 trusted · 210 seeding" over chips All · 4K · 1080p · 720p · SD and
 💚 Trusted only. The best copy is never flagged and has seeders, and prefers 1080p, a trusted uploader,
 then seeders (`TorrentPicks`). When the chips hide every result they stay, with "🔍 Nothing matches this filter" under them
-(2026-12-25). ADR 101.
+(2026-12-25). ADR 101. At large letters (1.5 times and up) the chips fold to one line that says which filter is on, for example
+"🎚️ Filters: 1080p (38)"; a tap opens them (2026-12-28, ADR 326).
 
 ## Posters (2026-10-31)
 

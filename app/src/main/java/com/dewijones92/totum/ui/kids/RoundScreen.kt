@@ -51,10 +51,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.kids.Cue
 import com.dewijones92.totum.kids.FindRound
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.PairsRound
+import com.dewijones92.totum.kids.Pick
 import com.dewijones92.totum.kids.Round
+import com.dewijones92.totum.kids.act
+import com.dewijones92.totum.kids.shownSpot
 import com.dewijones92.totum.theme.KidsInk
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.ui.common.rememberOneSizeForAll
@@ -95,13 +100,18 @@ private fun RoundAt(round: Round, visit: Visit, look: Look, voice: KidsVoice, mo
     voice = voice,
     onHome = visit::leave,
     modifier = modifier,
+    below = look.room.teller + EDGE,
 ) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (round.game != Game.LISTEN) {
             StreakStars(visit.streak, look.clock, Modifier.padding(vertical = 2.dp))
         }
         Box(Modifier.weight(1f)) {
-            ChangingBoard(round, visit, look.clock, visit::tap)
+            val practice = LocalPractice.current
+            ChangingBoard(round, visit, look.clock) { spot ->
+                visit.tap(spot)
+                if (round is FindRound && visit.feedback?.pick == Pick.SOMETHING_ELSE) practice.missed()
+            }
         }
     }
 }
@@ -208,14 +218,31 @@ private fun ChangingBoard(round: Round, visit: Visit, clock: FloatState, onTap: 
     },
     label = "the next question",
 ) { shown ->
-    val hint = (round as? FindRound)?.takeIf { it.page == shown.page && it.hintReady }?.targetSpot
+    val hint = if (round.page == shown.page) hintFor(round) else NO_HINT
     CompositionLocalProvider(
         LocalAsked provides round.question,
         LocalFeedback provides visit.feedback,
-        LocalHintSpot provides hint,
+        LocalHint provides hint,
     ) {
         shown.game.look.Board(shown, clock) { spot -> if (!transition.isRunning) onTap(spot) }
     }
+}
+
+@Composable
+private fun hintFor(round: Round): Hint {
+    val practice = LocalPractice.current
+    val act = round.game.act
+    val times = remember { practice.times(act) }
+    val asked = remember(round.page, round.friends.size) { practice.asked }
+    val cue = rememberCue(stepOf(round), act) { delay(SHOWS_MS + STAYS_MS) }
+    val spot = round.shownSpot(times, practice.asked - asked)
+    val now = cue != Cue.NONE || round is FindRound && round.hintReady
+    return Hint(spot.takeIf { now && !round.finished }, hand = cue == Cue.HAND)
+}
+
+private fun stepOf(round: Round): Any = when (round) {
+    is PairsRound -> round.friends.size to round.turned.size
+    else -> round.friends.size
 }
 
 internal const val KIDS_LANGUAGE_TAG = "kids-language"

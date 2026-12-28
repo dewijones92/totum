@@ -28,6 +28,7 @@ import com.dewijones92.totum.ui.common.HOLD_TO_CONFIRM_TAG
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
 import com.dewijones92.totum.ui.library.LibraryHub
+import com.dewijones92.totum.ui.queue.CLEAR_ALL_TAG
 import com.dewijones92.totum.ui.queue.QueueScreen
 import com.dewijones92.totum.ui.videos.VideosContent
 import com.dewijones92.totum.ui.videos.VideosViewModel
@@ -148,7 +149,7 @@ class ScreensKeepEveryControlTest {
         }
         composeTestRule.waitForIdle()
 
-        tap(context.getString(R.string.queue_clear_all))
+        composeTestRule.pickInMore(CLEAR_ALL_TAG)
         composeTestRule.waitForIdle()
         assertEquals("a tap alone must not clear it", 2, container.playbackQueue.state.value.entries.size)
 

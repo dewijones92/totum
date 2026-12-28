@@ -5,6 +5,7 @@ package com.dewijones92.totum.ui.kids
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,16 +47,28 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
     val again = stringResource(R.string.kids_say_again)
     val side = look.room.teller
     val elsewhere = LocalMangoIsElsewhere.current
+    val practice = LocalPractice.current
+    fun again() {
+        voice.say(listOf(asked))
+        practice.showAgain()
+    }
     val touched = modifier
         .testTag(KIDS_AGAIN_TAG)
         .semantics { contentDescription = again }
         .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
-            voice.say(listOf(asked))
+            again()
         }
     val mango = @Composable {
-        LocalMango.current?.takeUnless { elsewhere }?.let { mascot ->
-            val stands = Modifier.whereItFits(SMALLEST_MANGO).height(side * WITH_ROOM_TO_JUMP)
-            MangoHere(mascot, look.clock, stands) { voice.say(listOf(asked)) }
+        val high = side * WITH_ROOM_TO_JUMP
+        LocalMango.current?.let { mascot ->
+            if (elsewhere) {
+                ShowMeAgain(SIGN, onTouch = ::again)
+            } else {
+                Box(Modifier.whereItFits(SMALLEST_MANGO)) {
+                    MangoHere(mascot, look.clock, Modifier.height(high), onTouch = ::again)
+                    ShowMeAgain(signBeside(high), Modifier.align(Alignment.BottomEnd), ::again)
+                }
+            }
         }
     }
     val high = LocalWritten.current.high(asked.language)

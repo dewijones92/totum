@@ -29,6 +29,7 @@ internal fun ItemActionSheet(
     onDismiss: () -> Unit,
     pillar: MediaKind = item.pillar,
     queued: QueuedRowActions? = null,
+    inGroup: RowGroup? = null,
 ) {
     val actions = LocalItemActions.current ?: return
     val readyAhead = LocalReadyAhead.current
@@ -68,7 +69,7 @@ internal fun ItemActionSheet(
                 ?.let { start -> { start(item) } },
             onStartDiscover = LocalStartDiscover.current?.takeIf { item.discoverSeed() != null }
                 ?.let { start -> { start(item) } },
-        ),
+        ).copy(group = inGroup),
     )
 }
 

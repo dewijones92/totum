@@ -31,6 +31,7 @@ import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
@@ -225,6 +226,7 @@ internal class HomeDownloads(
             resolver = resolverFor(decodersOf[item.item.id.value].orEmpty()),
             transferClient = if (atHome) client else client.outsideOnly(mayReach),
             sabr = SabrRoute.NONE,
+            capToDeviceReach = false,
         )
         return if (torrent && atHome) ResetsTorrentsOnFailure(routes, torrServer::reset) else routes
     }
@@ -400,6 +402,7 @@ internal class HomeDownloads(
                 .map { CastRung(rewrite(it.videoUrl.value), it.height, it.codec, it.fps) },
             durationMs = item.item.duration?.inWholeMilliseconds,
             subtitles = subtitles,
+            picture = Picture.YES,
         )
     }
 
