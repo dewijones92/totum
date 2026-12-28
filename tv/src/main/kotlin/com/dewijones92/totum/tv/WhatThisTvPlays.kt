@@ -88,6 +88,7 @@ internal class WhatThisTvPlays(private val context: Context) {
         val CHANNELS = listOf(8, 6, 2)
         val ATTRIBUTES: AudioAttributes =
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+
         @SuppressLint("InlinedApi")
         val HDR = mapOf(
             Display.HdrCapabilities.HDR_TYPE_HDR10 to Hdr.HDR10,
