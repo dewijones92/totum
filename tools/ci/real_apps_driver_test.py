@@ -40,10 +40,14 @@ class WhereTheReceiverReachedThePhoneTest(unittest.TestCase):
     def test_the_address_is_the_one_that_was_given(self):
         self.assertEqual("10.0.2.15", driver.asked_for_at(gave(self.ONE, "10.0.2.15") + asked(self.ONE)))
 
-    def test_a_converted_item_counts_too(self):
-        stream = f"{HEAD}{self.ONE} -> http://10.0.2.16:8765/c/0a1b/hls.m3u8 (video=none, audio=as it is)\n"
+    def test_a_refused_original_and_then_a_converted_stream(self):
+        fetching = f"{HEAD}{self.ONE}: the TV (10.0.2.16) is fetching from the phone\n"
+        refused = gave(self.ONE) + fetching + asked(self.ONE)
+        stream = (f"{HEAD}{self.ONE} -> http://10.0.2.16:8765/c/2c3d/hls.m3u8 (video=none, picture because it has none, "
+                  "audio=processed from disk, listening=true, silences kept)\n")
+        self.assertIsNone(driver.asked_for_at(refused + stream))
         self.assertEqual("10.0.2.16", driver.asked_for_at(
-            stream + f"{HEAD}{self.ONE}: the TV (10.0.2.16) is fetching from the phone\n"))
+            refused + stream + fetching + f"{HEAD}10.0.2.16 GET hls.m3u8 in 12ms\n"))
 
 
 if __name__ == "__main__":
