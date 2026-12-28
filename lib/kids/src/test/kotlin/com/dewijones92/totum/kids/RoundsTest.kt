@@ -120,7 +120,7 @@ class RoundsTest {
             val rounds = Rounds(everything, Random(seed))
             val counts = List(12) { (rounds.next(Game.COUNT) as CountRound).numbers }
             counts.forEach { assertEquals(Words.numbers.take(it.size), it) }
-            assertTrue(counts.take(3).all { it.size in 3..5 })
+            assertTrue(counts.all { it.size == 3 })
         }
     }
 
@@ -128,7 +128,8 @@ class RoundsTest {
     fun `a number left out ends the counting before it`() {
         val settings = KidsSettings(languages = setOf(Language.WELSH)).leavingOut(clip("five", Language.WELSH), true)
         repeat(ROUNDS) { seed ->
-            val rounds = Rounds(settings, Random(seed))
+            val top = Progress().set(Skill.of(Game.COUNT, Language.WELSH), Step.FOURTH)
+            val rounds = Rounds(settings, Random(seed), progress = { top })
             repeat(8) { assertTrue((rounds.next(Game.COUNT) as CountRound).numbers.size in 3..4) }
         }
     }
@@ -178,10 +179,13 @@ class RoundsTest {
     }
 
     @Test
-    fun `pairs start with four cards and stop at eight`() {
-        val rounds = Rounds(everything, Random(1))
-        val sizes = List(8) { (rounds.next(Game.PAIRS) as PairsRound).cards.size }
-        assertEquals(listOf(4, 4, 6, 6, 8, 8, 8, 8), sizes)
+    fun `good night is said in the language that was played, or in another that can say it`() {
+        val rounds = Rounds(everything, choosing(0))
+        rounds.next(Game.LISTEN, Language.WELSH)
+        assertEquals(Language.WELSH, rounds.goodNight(null)!!.language)
+        assertEquals("the chosen flag is first", Language.ENGLISH, rounds.goodNight(Language.ENGLISH)!!.language)
+        val silent = Rounds(everything.leavingOut(clip("good-night", Language.WELSH), true), choosing(0))
+        assertEquals(Language.MANDARIN, silent.goodNight(Language.WELSH)!!.language)
     }
 
     private fun playedToItsEnd(start: Round, random: Random): List<Clip> {

@@ -51,6 +51,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.kids.FindRound
+import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.theme.KidsInk
@@ -93,7 +95,16 @@ private fun RoundAt(round: Round, visit: Visit, look: Look, voice: KidsVoice, mo
     voice = voice,
     onHome = visit::leave,
     modifier = modifier,
-) { ChangingBoard(round, look.clock, visit::tap) }
+) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (round.game != Game.LISTEN) {
+            StreakStars(visit.streak, look.clock, Modifier.padding(vertical = 2.dp))
+        }
+        Box(Modifier.weight(1f)) {
+            ChangingBoard(round, visit, look.clock, visit::tap)
+        }
+    }
+}
 
 @Composable
 internal fun LanguageSign(sign: Sign, room: Room) = BoxWithConstraints(
@@ -188,7 +199,7 @@ internal fun HomeButton(onOver: () -> Unit) {
 }
 
 @Composable
-private fun ChangingBoard(round: Round, clock: FloatState, onTap: (Int) -> Unit) = AnimatedContent(
+private fun ChangingBoard(round: Round, visit: Visit, clock: FloatState, onTap: (Int) -> Unit) = AnimatedContent(
     targetState = round,
     contentKey = Round::page,
     transitionSpec = {
@@ -197,7 +208,12 @@ private fun ChangingBoard(round: Round, clock: FloatState, onTap: (Int) -> Unit)
     },
     label = "the next question",
 ) { shown ->
-    CompositionLocalProvider(LocalAsked provides round.question) {
+    val hint = (round as? FindRound)?.takeIf { it.page == shown.page && it.hintReady }?.targetSpot
+    CompositionLocalProvider(
+        LocalAsked provides round.question,
+        LocalFeedback provides visit.feedback,
+        LocalHintSpot provides hint,
+    ) {
         shown.game.look.Board(shown, clock) { spot -> if (!transition.isRunning) onTap(spot) }
     }
 }

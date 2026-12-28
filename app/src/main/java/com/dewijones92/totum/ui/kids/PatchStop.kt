@@ -126,8 +126,15 @@ private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, onMove
         val way = if (right) 1f else -1f
         val hitch = Offset(way * board.side * 0.27f, 0f)
         Hitched(field.aboard, side, Modifier.standing(board, side) { board.dot(at.value - hitch) }, way)
-        val turned = Modifier.standing(board, side) { board.dot(at.value) }.graphicsLayer { scaleX = -way }
-        Drawn("🚜", side, turned)
+        val turned = Modifier.standing(board, side) { board.dot(at.value) }
+        Box(turned) {
+            Drawn("🚜", side, Modifier.graphicsLayer { scaleX = -way })
+            DriverInWindow(
+                side = side * 0.36f,
+                tag = KIDS_TRACTOR_DRIVER_TAG,
+                modifier = Modifier.align(BiasAlignment(-way * 0.28f, -0.42f)),
+            )
+        }
         field.asked?.let { asked ->
             Helping(field.aboard.size, board, field.tractor, asked.at) { drive(board.spot(asked.at)) }
         }

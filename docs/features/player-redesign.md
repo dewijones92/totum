@@ -3,7 +3,7 @@ title: The player screen — tinted by what is playing
 kind: feature
 status: shipped
 area: player
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # The player screen
@@ -98,8 +98,8 @@ either, which is a decent argument for writing one.
 
 | Level | What it holds |
 |---|---|
-| JVM unit | `ArtworkColourTest` (10) — a small vivid area beats a large dull one; letterboxing and white logos ignored; similar images do not collapse to one colour; transparent pixels excluded; null when nothing is usable; always opaque |
-| Instrumented | `PlayerKeepsEveryControlTest` (2) — every control on the video player and on the audio player, still reachable |
+| JVM unit | `ArtworkColourTest` (10) — a small vivid area beats a large dull one; letterboxing and white logos ignored; similar images do not collapse to one colour; transparent pixels excluded; null when nothing is usable; always opaque; `QualityControlTest` (5) — Listen ⇄ Watch stays visible while casting a video to a TV and hidden for plain audio |
+| Instrumented | `PlayerKeepsEveryControlTest` — every control on the video player, on the audio player, and Listen while casting a video to a TV, still reachable |
 
 ## The screen stays on (2026-11-13, ADR 161)
 

@@ -73,7 +73,7 @@ public sealed interface Happening {
 
     public data object MusicEnds : Happening
 
-    public data object Wonder : Happening
+    public data object Bedtime : Happening
 
     public data object InPlace : Happening
 

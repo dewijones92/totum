@@ -146,5 +146,6 @@ internal fun placeOf(set: WordSet): Place = when (set) {
     WordSet.VEHICLES, WordSet.COLOURS -> Place.SEASIDE
     WordSet.ANIMALS, WordSet.NUMBERS, WordSet.FOOD, WordSet.FAMILY, WordSet.BODY, WordSet.GREETING,
     WordSet.JOURNEY,
+    WordSet.EVENING,
     -> Place.MEADOW
 }

@@ -2,7 +2,7 @@
 title: A screen gets the picture, a speaker the sound, and one rule decides
 kind: adr
 status: accepted
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # 302. A screen gets the picture, a speaker the sound, and one rule decides
@@ -48,8 +48,13 @@ Shorts all ask it; no cast code decides it again.
 ## Consequences
 
 - The card "What is happening" gives the same reason ([ADR 303](0303-one-card-says-what-is-happening-while-something-is-sent.md)); `SoundWhy` is where it comes from.
-- The Pi already answers the same for its own devices (`TargetState.showsPicture`, `TargetDeck.wantsPicture`): a kind with a picture gets the
-  picture whatever the item is. It knows no mobile data, being on the home network, and offers no Listen for a TV.
+- The Pi answers the same for its own devices (`TargetState.showsPicture`, `TargetDeck.wantsPicture`): a kind with a picture gets the
+  picture whatever the item is, and since 2026-12-27 offers Listen ⇄ Watch on a TV target through `SoundSettings.audioOnly` (`TargetAction.SOUND`),
+  which also unlocks skip silence while listening there. It knows no mobile data, being on the home network.
+- Since 2026-12-27, the full player's Listen ⇄ Watch toggle is offered whenever `canListen || hasVideo || hasPictureTrack`, so **🎧 Listen**
+  stays visible while casting a video to a TV (`hasVideo = false`, `hasPictureTrack = false` on the phone) and stays hidden for plain audio.
+  Videos without a separate audio-only URL still offer Listen by switching the picture track off (`audioOnly = true`, matching ADR 70),
+  and `VideoPlaybackLauncher.listen` passes `audioOnly = true` so cast streams, captions and row menus agree on the active TV listen state.
 - The kid lock and the bedtime rules are not touched. While kids' TV runs, the rule gives a TV its picture as for anyone else.
 - On mobile data at a friend's house a TV now starts with sound where Watch mode is not on. That is on purpose, and one tap changes it.
 - A saved sound-only copy of an item that came as a podcast still plays: for that pillar such a copy has always been enough.

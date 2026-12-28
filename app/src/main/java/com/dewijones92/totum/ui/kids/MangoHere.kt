@@ -63,6 +63,8 @@ internal class Mascot(private val clock: FloatState, private val squeaks: (Mood)
     var redrawn by mutableIntStateOf(0)
     var cheers = false
         private set
+    var curious = false
+        private set
     var still: Boolean by mango::still
 
     private fun nowMs(): Long =
@@ -98,8 +100,9 @@ internal class Mascot(private val clock: FloatState, private val squeaks: (Mood)
         val mood = mango.mood(now)
         if (mood == before) return
         cheers = mood == Mood.Cheers
+        curious = mood == Mood.Curious
         felt++
-        if (mood != Mood.Cheers && mood != Mood.Curious) Diag.log(KidsCorner.TAG, "Mango: $mood")
+        if (!mood.tellsHowAChildPlays) Diag.log(KidsCorner.TAG, "Mango: $mood")
         squeaks(mood)
     }
 
@@ -178,6 +181,9 @@ private fun Offset.onMango(frame: Size): Dot {
     val scale = frame.width / Bones.WIDE
     return Dot((x - frame.width * FOOT_X) / scale, (y - frame.height * FOOT_Y) / scale)
 }
+
+private val Mood.tellsHowAChildPlays: Boolean
+    get() = this == Mood.Cheers || this == Mood.Curious || this is Mood.Tickled
 
 internal const val WITH_ROOM_TO_JUMP = 1.12f
 internal const val KIDS_MANGO_TAG = "kids-mango"

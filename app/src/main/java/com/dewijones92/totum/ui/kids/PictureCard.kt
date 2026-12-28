@@ -42,10 +42,14 @@ import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.theme.KidsCardBack
 import com.dewijones92.totum.theme.KidsLight
+import com.dewijones92.totum.theme.KidsRight
 import com.dewijones92.totum.theme.KidsShade
 import com.dewijones92.totum.theme.KidsSun
+import com.dewijones92.totum.theme.KidsTryAgain
 import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWindows
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 internal fun PictureCard(
@@ -62,8 +66,12 @@ internal fun PictureCard(
     number: Int? = null,
     faceDown: Boolean = false,
     asked: Clip? = null,
+    mark: CardMark = CardMark.NONE,
+    hinted: Boolean = false,
+    wobbleToken: Int = 0,
 ) {
     val lively = rememberLively()
+    val wobble = rememberWobble(wobbleToken)
     val side = size.height
     val plan = CardPlan(LocalWritten.current.high(language))
     Box(
@@ -75,9 +83,21 @@ internal fun PictureCard(
                 lively.touch()
                 onTap()
             }
+            .graphicsLayer {
+                if (wobble < 1f) {
+                    translationX = sin(wobble * 4f * PI.toFloat()) * (1f - wobble) * size.width.toPx() * 0.08f
+                }
+                alpha = when (mark) {
+                    CardMark.DIMMED -> 0.56f
+                    CardMark.TRY_AGAIN -> 0.78f
+                    else -> 1f
+                }
+            }
             .sparkling(lively),
     ) {
-        CardFace(spot, side, drawn, clock, lively, window, faceDown, plan = plan)
+        if (hinted) HintHalo(spot, side, clock)
+        CardFace(spot, side, drawn, clock, lively, window, faceDown, plan = plan, mark = mark)
+        CardIndicator(spot, mark, side)
         number?.let { Number(it, side) }
         if (plan.tag > 0f) WordOnACard(word, DpSize(size.width * 0.9f, side * plan.tag), lights = word != asked)
     }
@@ -94,10 +114,18 @@ internal fun CardFace(
     faceDown: Boolean,
     modifier: Modifier = Modifier,
     plan: CardPlan = CardPlan(tag = 0f),
+    mark: CardMark = CardMark.NONE,
 ) {
     val turned by animateFloatAsState(if (faceDown) 180f else 0f, tween(TURNS_MS), label = "the card turns")
     val shape = RoundedCornerShape(side * 0.24f)
     val back = turned > 90f
+    val borderColour = when (mark) {
+        CardMark.RIGHT -> KidsRight
+        CardMark.TRY_AGAIN -> KidsTryAgain
+        CardMark.DIMMED -> KidsTryAgain.copy(alpha = 0.65f)
+        CardMark.NONE -> KidsLight.copy(alpha = 0.8f)
+    }
+    val borderWidth = if (mark == CardMark.NONE) side * 0.022f else side * 0.036f
     Box(
         modifier
             .fillMaxSize()
@@ -112,7 +140,7 @@ internal fun CardFace(
             .clip(shape)
             .background(Brush.verticalGradient(if (back) KidsCardBack else window))
             .drawBehind { if (back) starry(lively.star) else stage(plan) }
-            .border(side * 0.022f, KidsLight.copy(alpha = 0.8f), shape),
+            .border(borderWidth, borderColour, shape),
     ) {
         if (!back) {
             val manner = remember(drawn) { mannerOf(drawn) }
