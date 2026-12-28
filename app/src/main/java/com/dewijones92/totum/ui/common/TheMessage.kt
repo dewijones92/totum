@@ -155,7 +155,7 @@ private fun TheMessage(
             }
             .testTag(MESSAGE_TAG),
     ) {
-        val stackButtons = LocalDensity.current.fontScale >= BUTTON_BELOW_FROM || message.secondaryButton != null
+        val stackButtons = lettersAreLarge() || message.secondaryButton != null
         if (stackButtons) {
             Column {
                 Words(message.words)
@@ -247,7 +247,6 @@ private fun Modifier.aboveTheKeyboard(): Modifier {
         .offset { IntOffset(0, -(keyboard.getBottom(this) - below).coerceAtLeast(0)) }
 }
 
-private const val BUTTON_BELOW_FROM = 1.5f
 private const val FAR = 0.35f
 private val WIDEST = 600.dp
 private val LOWEST = 48.dp

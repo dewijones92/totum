@@ -241,6 +241,7 @@
     <string name="torrent_best_trusted">💚 trusted</string>
     <string name="torrent_filter_all">All (%1$d)</string>
     <string name="torrent_filter_trusted">💚 Trusted only (%1$d)</string>
+    <string name="torrent_filters_folded">🎚️ Filters: %1$s</string>
     <plurals name="torrent_show_more">
         <item quantity="one">⬇️ Show %1$d more</item>
         <item quantity="other">⬇️ Show %1$d more</item>

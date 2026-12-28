@@ -41,6 +41,7 @@ enum class Fold(internal val key: String) {
     QUEUE_DOWNLOADS("queue-downloads"),
     MODES("modes"),
     CAST_VOLUME("cast-volume"),
+    TORRENT_FILTERS("torrent-filters"),
 }
 
 /** Which folds are open. Each starts closed, and whoever opens one finds it open the next time. */

@@ -26,7 +26,8 @@ Each of them is wanted by somebody. None is wanted all the time.
 One rule for every tab: **an extra is one short line; a tap opens it, and it stays as it was left.**
 
 - **`FoldAway` is the one way to fold.** `Fold` lists what folds: the sending card, the update banner, the queue's download summary,
-  the mini player's modes, and its cast volume. `Folds` remembers, on this device, which are open. Each starts closed.
+  the mini player's modes, its cast volume, and at large letters the torrent filters (ADR 326). `Folds`
+  remembers, on this device, which are open. Each starts closed.
 - **What is acted on, or hides something, stays in sight while folded**: the update banner keeps its first button, and a filter that
   is on keeps its chip.
 - **A title row keeps its most used actions; the rest are in one menu that says "More"** (`MoreAction`, given a list of `MoreItem`s).

@@ -2534,6 +2534,7 @@ All with made-up tones, never a voice.
 | What | Kind | Test |
 |---|---|---|
 | A torrent filter that hides every result keeps its chips and says so, and undoing it brings them back; with a picture | Instrumented | `:app` `TorrentControlsTest` (1 new) |
+| At large letters the torrent filters fold to one line that names the one that is on, which stays on while folded; with a picture | Instrumented | `:app` `TorrentControlsTest` (1 new) |
 | Back up, Restore and Export go on when their page is left and say how they ended; a restore that fails says why; an import file that cannot be read says so; a file written over a longer one is whole | Instrumented | `:app` `APickedFileIsSeenThroughTest` (5) |
 | A silenced group is still silenced where a restore makes it anew; an older file still silences the groups of the phone that wrote it | JVM unit | `:app` `BackupServiceTest` (2 new) |
 | A restored history goes under what this phone played, in its old order, and never pushes any of it out | JVM unit | `:app` `BackupServiceTest` (2 new) |

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,6 +22,9 @@ import com.dewijones92.totum.data.search.SearchSection
 import com.dewijones92.totum.data.torrent.TorrentLink
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.common.Folds
+import com.dewijones92.totum.ui.common.LocalFolds
+import com.dewijones92.totum.ui.common.OnASmallScreenWithLargeLetters
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -60,6 +64,34 @@ class TorrentControlsTest {
 
         assertEquals(listOf("Public Domain Film 1968 1080p", "Public Domain Film 1968 720p"), played)
         assertEquals("720p", shelf.resolution)
+    }
+
+    @Test
+    fun atTheLargestLettersTheFiltersFoldToOneLineThatSaysWhichIsOn() {
+        val shelf = TorrentShelf()
+        val folds = Folds()
+        val hits = listOf(
+            hit("Public Domain Film 1968 1080p", 60, "1080p", trusted = true),
+            hit("Public Domain Film 1968 720p", 300, "720p", trusted = false),
+        )
+        composeTestRule.setContent {
+            OnASmallScreenWithLargeLetters {
+                TotumTheme {
+                    CompositionLocalProvider(LocalFolds provides folds) { TorrentControls(hits, shelf) {} }
+                }
+            }
+        }
+        composeTestRule.onNodeWithTag(TORRENT_BEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(TORRENT_TRUSTED_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithText("🎚️ Filters: All (2)").performClick()
+        composeTestRule.onNodeWithTag("$TORRENT_FILTER_TAG-1080p").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag(TORRENT_TRUSTED_TAG).assertIsDisplayed().performClick()
+        TestShots.take("torrent-filters-open-largest-letters")
+
+        composeTestRule.onNodeWithText("🎚️ Filters: 1080p (1) · 💚 Trusted only (1)").assertIsDisplayed().performClick()
+
+        composeTestRule.onNodeWithTag(TORRENT_TRUSTED_TAG).assertDoesNotExist()
+        assertEquals("the filter stays on while folded", "1080p", shelf.resolution)
     }
 
     @Test
