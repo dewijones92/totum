@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.canonicalItemId
+import com.dewijones92.totum.homeserver.DeviceLabelsBackup
 import com.dewijones92.totum.stats.StatEvent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -103,7 +104,7 @@ class AskStateSource(
         reading("stats")
         val usage = UsageFacts()
         ports.stats(usage::take)
-        val backup = ports.backup(reading)
+        val backup = ports.backup(reading).let { it.copy(settings = it.settings - DeviceLabelsBackup.KEY) }
         reading("queue")
         val queue = ports.queue()
         reading("downloads")

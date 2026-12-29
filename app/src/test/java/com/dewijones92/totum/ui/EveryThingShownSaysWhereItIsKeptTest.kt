@@ -27,6 +27,7 @@ class EveryThingShownSaysWhereItIsKeptTest {
         "PhotoGrid.kt" to "every photo in it is on the phone, as its title says",
         "PhotoViewer.kt" to "opened from the grid of the phone's photos",
         "PhoneAlbums.kt" to "gives its row the count to say",
+        "RefineOrderPage.kt" to "its rows are small to show many at once, and the queue under it says it for each",
     )
 
     private val silent = File("src/main/java/com/dewijones92/totum/ui").walkTopDown()

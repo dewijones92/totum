@@ -32,7 +32,7 @@ kept, travels in the backup and comes back with a restore
 | Playing a pin | `pins/PinPlayer.kt` (the tile menu's Shuffle and song-seed go through `PinTileActions`, which also records the pin reason) |
 | Home-screen and app-icon shortcuts (one dynamic Recently shortcut; the static ones, see [the recorder doc](totum-recorder.md), keep the other launcher slots) | `pins/HomeScreenShortcuts.kt`, `xml/shortcuts.xml`, `MainActivity.handlePinIntent` |
 | What a card says, where it is kept, and how much of a collection is | `ui/common/ItemCard.kt`, `ui/common/KeptLines.kt`, `pins/PinHoldings.kt` |
-| Rearranging | `ui/common/PinRearrange.kt`, `ui/common/DragGrip.kt` (shared with the queue), `PinStore.move` |
+| Rearranging | `ui/common/PinRearrange.kt`, `PinStore.move`; the list is `ui/common/RearrangeList.kt`, shared with the queue's Refine page, and `ui/common/DragGrip.kt` is shared with the queue too |
 | Menu entries, the row, the page toggles | `ui/common/Pins.kt`, `ui/common/PinnedRow.kt`, `MediaItemSheet.kt` |
 
 ## Tests

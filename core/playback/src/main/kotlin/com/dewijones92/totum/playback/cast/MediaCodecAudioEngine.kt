@@ -11,10 +11,8 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.inspector.MediaExtractorCompat
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.extractors.totumExtractors
-import com.dewijones92.totum.playback.BoostingAudioProcessor
 import com.dewijones92.totum.playback.ChunkedDataSource
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
-import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.TrackSummary
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.homeServerAware
@@ -28,8 +26,6 @@ internal class MediaCodecAudioEngine(
     private val label: String,
     private val boost: () -> VolumeBoost,
     private val cutter: (() -> SilenceCuttingAudioProcessor)?,
-    private val newBooster: () -> BoostingAudioProcessor = { BoostingAudioProcessor() },
-    private val gate: () -> SpeechGate = { SpeechGate.OFF },
 ) : AudioEngine {
     private val lock = Object()
     private var closed = false
@@ -102,8 +98,6 @@ internal class MediaCodecAudioEngine(
             boost,
             sink,
             cutter?.invoke(),
-            newBooster(),
-            gate,
         ).run()
     }
 

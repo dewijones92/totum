@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PublishedAge
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.asAShortIfItIsOne
 import com.dewijones92.totum.innertube.channel.ChannelVideos
 import com.dewijones92.totum.innertube.feeds.FeedVideo
 import com.dewijones92.totum.music.toMediaItem
@@ -45,7 +46,7 @@ fun FeedVideo.toMediaItem(sourceId: SourceId, observedAt: Instant = Instant.now(
         FeedVideo.Kind.SHORT -> MediaContentKind.SHORT
     },
     sourceUrl = channelId?.let { youTubeChannelUrl(it) },
-)
+).asAShortIfItIsOne()
 
 /**
  * Maps a video search hit to a [MediaItem].
@@ -73,7 +74,7 @@ fun SearchHit.Video.toMediaItem(sourceId: SourceId, observedAt: Instant = Instan
     membersOnly = membersOnly,
     sourceUrl = channelUrl,
     contentKind = kind,
-)
+).asAShortIfItIsOne()
 
 fun SearchHit.Song.toMediaItem(sourceId: SourceId): MediaItem = song.toMediaItem(sourceId)
 

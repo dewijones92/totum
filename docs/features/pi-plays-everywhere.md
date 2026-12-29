@@ -427,7 +427,7 @@ this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). The playin
 ## Not built (see the todo)
 
 A name typed into the browser page (a stored name is read, none is written); the browser page away from home; Home Assistant's brown noise and jazz through Totum (the Totum side is built; the dot-files adapter is in `tools/handoff/hermes-audio/`, not deployed); the mini-player pill; "Play on…" as a long press on every play button; skip silences on a picture (the phone does
-not either); playback speed on a target; the phone's silence mode and speech gate on a target; TV volume in the strip.
+not either); playback speed on a target; the phone's silence mode on a target; TV volume in the strip.
 Not seen on a real TV or speaker yet: the manifest, the relayed picture, the Pi's segments, live on a TV and on mpv.
 
 ## Tests
