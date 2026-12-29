@@ -4,13 +4,6 @@ import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.MediaItemId
-import kotlinx.serialization.Serializable
-
-/** The owner's karaoke page, told to the Pi with a song. The Pi holds it in memory only and tells nobody (ADR 330). */
-@Serializable
-public data class KaraokePageAsk(val address: String, val singer: Boolean = true) {
-    override fun toString(): String = "a karaoke page, singer=$singer"
-}
 
 public val BackupItem.isKaraoke: Boolean get() = KaraokeIds.isOne(itemId)
 

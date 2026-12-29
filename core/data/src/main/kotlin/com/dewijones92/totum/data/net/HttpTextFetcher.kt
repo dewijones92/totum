@@ -28,6 +28,7 @@ public fun interface HttpTextFetcher {
 
 public sealed interface FetchResult {
     public data class Success(val body: String) : FetchResult
+
     /** [kind] is the exception's class. Unlike [detail] it never names the host. */
     public data class Failure(
         val detail: String,

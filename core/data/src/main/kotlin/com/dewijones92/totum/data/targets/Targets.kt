@@ -219,12 +219,14 @@ public data class TargetState(
     val current: TargetEntry? get() = entries.getOrNull(at)
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class TargetsAnswer(
     val targets: List<TargetState>,
     val browserAddress: String? = null,
     val queueEdits: Int = 0,
     /** Whether the Pi can look a karaoke song up; one of an older version cannot (ADR 330). */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val karaoke: Boolean = false,
 )
 
