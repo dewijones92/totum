@@ -32,6 +32,7 @@ public enum class Happened {
     DOOR_SHUT_OTHER,
     DOORSTEP_FAILED,
     DOORSTEP_LEFT,
+    DOORSTEP_PASSED_AFTER_MS,
 }
 
 public object BrowserLog {

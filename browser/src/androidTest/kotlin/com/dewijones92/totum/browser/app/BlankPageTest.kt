@@ -2,6 +2,8 @@ package com.dewijones92.totum.browser.app
 
 import android.content.Context
 import android.os.SystemClock
+import com.dewijones92.totum.browser.BrowserLog
+import com.dewijones92.totum.browser.Happened
 import com.dewijones92.totum.browser.TabKind
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
@@ -52,6 +54,7 @@ internal class BlankPageTest(withUBlock: Boolean) : BrowserTest(withUBlock) {
 
     @Test
     fun howMuchLaterTheFirstPageOpens() {
+        val before = BrowserLog.count(Happened.DOORSTEP_PASSED_AFTER_MS)
         val times = (1..ROUNDS).map { round ->
             listOf("over the blank page", "straight").associateWith { way ->
                 val path = "/$round-${way.first()}"
@@ -65,7 +68,8 @@ internal class BlankPageTest(withUBlock: Boolean) : BrowserTest(withUBlock) {
         times.first().keys.forEach { way ->
             println("dewidebug the first page of a new tab $way took ${times.map { it.getValue(way) }.sorted()} ms")
         }
-        assertEquals(ROUNDS, times.size)
+        val passed = BrowserLog.count(Happened.DOORSTEP_PASSED_AFTER_MS) - before
+        assertEquals("only what is not typed goes over the blank page, and its time is logged", ROUNDS, passed)
     }
 
     companion object {
