@@ -56,5 +56,6 @@ app that made it, and refuses the same intent from anybody else.
 
 ## Consequences
 
-The wide tiles of the clock, the alarms, trip mode, long ones, karaoke and "On this phone" are gone, with their callbacks. The app icon's
-own long-press menu is unchanged. A key can never change once it is released, since icons on home screens hold it.
+Every coloured tile that was only a way in is gone from the Library, with its callback, and is an icon in the grid: stats, starred, alarms,
+playlists, subscriptions, history, account, the clock, "On this phone", Jellyfin, trip mode, long ones, new from my devices and karaoke. The
+app icon's own long-press menu is unchanged. A key can never change once it is released, since icons on home screens hold it.
