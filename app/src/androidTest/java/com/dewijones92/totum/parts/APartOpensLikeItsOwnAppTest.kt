@@ -13,14 +13,17 @@ import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.clock.ClockActivity
+import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.recorder.RecorderActivity
 import com.dewijones92.totum.support.ActivityWatch
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.FILTER_FIELD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_STAGE_TAG
 import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -152,8 +155,28 @@ class APartOpensLikeItsOwnAppTest {
     }
 
     @Test
+    fun theLockedIconOfTheKidsCornerStartsTheGamesLocked() {
+        assertFalse("locked before the icon was tapped", container.kidLock.locked.value)
+        tapTheIconOf(TotumPart.KIDS_CORNER, locked = true)
+        try {
+            assertTrue("the icon did not lock", PhoneInHand.eventually(OPENS_IN_MS) { container.kidLock.locked.value })
+            assertEquals(LockedOver.GAMES, container.kidLock.over.value)
+            assertTrue("the games are not shown: ${PhoneInHand.inFront()}", isShown(KIDS_STAGE_TAG))
+        } finally {
+            unlockAndLeaveNoQuestionAboutThePin()
+        }
+    }
+
+    private fun unlockAndLeaveNoQuestionAboutThePin() {
+        container.kidLock.unlock("the test is over")
+        PhoneInHand.leaveThePin()
+        PhoneInHand.sleep()
+        PhoneInHand.wake()
+    }
+
+    @Test
     fun aKeyOfALaterTotumOpensTotumAndSaysSo() {
-        context.startActivity(MainActivity.intent(context, openPlayer = false))
+        follow("totum://part/time-machine")
         assertTrue("Totum did not open", PhoneInHand.eventually(OPENS_IN_MS) { mainPages.inFront })
         follow("totum://part/time-machine")
         val words = context.getString(R.string.part_unknown)

@@ -44,6 +44,7 @@ import com.dewijones92.totum.ui.library.KIDS_CORNER_TILE_TAG
 import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
 import com.dewijones92.totum.ui.library.PARTS_GRID_TAG
 import com.dewijones92.totum.ui.library.partTag
+import com.dewijones92.totum.ui.openMore
 import com.dewijones92.totum.ui.report.ReportPlace
 import com.dewijones92.totum.ui.settings.SETTINGS_RESULT_TAG
 import com.dewijones92.totum.ui.settings.SettingsRow
@@ -101,12 +102,20 @@ class EveryPartOpensTest {
     fun everyPageOfAPartOpensFromItsKeyAndOffersItsIcon() {
         show()
         assertTrue("only ${pages.size} pages are here", pages.size >= MANY)
-        pages.forEach { part ->
+        (pages - TotumPart.KIDS_CORNER).forEach { part ->
             assertTrue(part.key, ask(part, PartWay.LINK))
-            val itsOwn = if (part == TotumPart.KIDS_CORNER) KIDS_PAGE_TAG else partHomeTag(part)
-            compose.waitUntil(LOADS_IN_MS) { compose.onAllNodesWithTag(itsOwn).fetchSemanticsNodes().size == 1 }
+            waitFor(partHomeTag(part))
         }
+        assertTrue(ask(TotumPart.KIDS_CORNER, PartWay.LINK))
+        waitFor(KIDS_PAGE_TAG)
+        compose.openMore()
+        compose.onNodeWithTag(partHomeTag(TotumPart.KIDS_CORNER)).assertIsDisplayed()
+        compose.onNodeWithTag(PART_HOME_LOCKED_TAG).assertIsDisplayed()
+        TestShots.take("parts-kids-corner-offers")
     }
+
+    private fun waitFor(tag: String) =
+        compose.waitUntil(LOADS_IN_MS) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size == 1 }
 
     @Test
     fun askOpensFromItsKeyAndClosesTheChannelPageThatWouldCoverIt() {
@@ -264,6 +273,14 @@ class EveryPartOpensTest {
     }
 
     @Test
+    fun theGridOnTheSmallestScreen() {
+        show(SMALLEST)
+        toTheGrid()
+        compose.onNodeWithTag(partTag(TotumPart.STARRED)).performScrollTo()
+        TestShots.take("parts-grid-smallest")
+    }
+
+    @Test
     fun theGridOnATabletOnItsSide() {
         show(TABLET_SIDEWAYS)
         toTheGrid()
@@ -283,6 +300,7 @@ class EveryPartOpensTest {
         const val LOADS_IN_MS = 10_000L
         const val LARGEST = 2f
         val PHONE = DpSize(411.dp, 880.dp)
+        val SMALLEST = DpSize(320.dp, 640.dp)
         val TABLET_SIDEWAYS = DpSize(1280.dp, 800.dp)
     }
 }
