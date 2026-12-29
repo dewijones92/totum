@@ -142,6 +142,7 @@ public class PlaybackService : MediaSessionService() {
     private var nearby: NearbyCastSession? = null
 
     private var heardAtOnce: HeardAtOnce? = null
+    private val silencesChosen = SilencesChosen()
 
     @UnstableApi
     private val castStatus = CastStatus { controllers.tellTheApp(mediaSession, it) }
@@ -432,7 +433,11 @@ public class PlaybackService : MediaSessionService() {
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             if (customCommand.customAction == ACTION_SILENCE_MODE) {
-                silenceCutter.mode = SilenceMode.fromStoredName(args.getString(EXTRA_SILENCE_MODE))
+                val mode = SilenceMode.fromStoredName(args.getString(EXTRA_SILENCE_MODE))
+                if (mode != silenceCutter.mode) {
+                    silenceCutter.mode = mode
+                    heardAtOnce?.changed("silences are cut the ${mode.name} way now")
+                }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             if (customCommand.customAction == ACTION_REWIND_TO) {
@@ -448,6 +453,9 @@ public class PlaybackService : MediaSessionService() {
                 skipSilenceEnabled = enabled
                 player?.skipSilenceEnabled = enabled
                 Diag.log("playback", "skip-silence -> $enabled (player now ${player?.skipSilenceEnabled})")
+                if (silencesChosen.choose(args.getString(EXTRA_SKIP_SILENCE_ITEM), enabled)) {
+                    heardAtOnce?.changed("skip-silence is ${if (enabled) "on" else "off"} for it now")
+                }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             return super.onCustomCommand(session, controller, customCommand, args)
@@ -507,6 +515,8 @@ public class PlaybackService : MediaSessionService() {
             },
             newBooster = { BoostingAudioProcessor { BundledSpeechModel.get() } },
             gate = { booster.speechGate },
+            silenceMode = { silenceCutter.mode },
+            silences = silencesChosen,
             host = host,
             tvs = castStatus,
             refusals = CodecRefusals(PrefsRefusalStore(this)),
@@ -1100,6 +1110,7 @@ internal const val EXTRA_SPEECH_GATE: String = "speech_gate"
 internal const val ACTION_USER_SPEED: String = "com.dewijones92.totum.USER_SPEED"
 internal const val EXTRA_USER_SPEED: String = "user_speed"
 internal const val EXTRA_SKIP_SILENCE_ENABLED: String = "enabled"
+internal const val EXTRA_SKIP_SILENCE_ITEM: String = "item_id"
 
 /**
  * Wraps the default source factory: when a [MediaItem] carries a separate audio

@@ -666,11 +666,13 @@ asked for. The device sees one address of ours, good for that item only.
   `boost=… now; its sound goes as it is=…` and `the boost button is on … and says …`.
 - In a report: `the original, <kind>, <bytes>` with who it was given to, and `not given as its original: <why>`.
 
-## A new boost while a TV plays (2026-12-29, [ADR 351](../adr/0351-a-new-choice-for-the-sound-is-heard-on-the-tv-at-once.md))
+## A new boost or Skip silences while a TV plays (2026-12-29, [ADR 351](../adr/0351-a-new-choice-for-the-sound-is-heard-on-the-tv-at-once.md))
 
 Press the volume boost, or the setting that lifts only speech, while a device plays the sound that the phone works on, and it is heard there in
 the same item. About a second after your last tap the item is sent again from its place, and the button says `⏳ On its way to <TV>` until the
 device plays the new sound. The PC page plays on and fetches the sound anew.
+
+Skip silences, and the way they are cut, do the same where only the sound is sent. With a picture no silences are cut on a TV.
 
 - Paused: `⏸️ <TV> gets this when you press play`. In the last seconds: `⏭️ This one is nearly over, so <TV> gets it with the next`.
 - A device that has not asked for the new sound after 45 s: `🔇 <TV> did not take the new sound yet`. It goes on with the old one.

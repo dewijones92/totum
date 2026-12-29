@@ -99,6 +99,7 @@ class TheBoostIsHeardOnTheTvAtOnceTest {
     fun letGo() {
         controller.disconnectNearby()
         controller.setVolumeBoost(VolumeBoost.OFF)
+        controller.setSkipSilence(false)
         instrumentation.runOnMainSync {
             controller.player?.stop()
             controller.player?.clearMediaItems()
@@ -153,6 +154,32 @@ class TheBoostIsHeardOnTheTvAtOnceTest {
         assertTrue("from ${again.positionMs}ms", again.positionMs in 19_000L..24_000L)
         assertTrue("it plays on", again.play)
         assertTrue("the old sound does not play on first: ${tv.told}", "play" !in tv.told)
+    }
+
+    @Test
+    fun skipSilencesSwitchedInTheMiddleIsHeardThereAndKeepsThePlace() {
+        tone.writeBytes(GappedWav.bytes(bursts = 30, toneMs = 1_000, gapMs = 1_000))
+        runBlocking(Dispatchers.Main) { container.playbackQueue.playNow(theTone()) }
+        eventually("the TV is sent the tone with gaps", SLOW_MS) { loads == 2 }
+        val withGaps = loudnessOf(tvPlaysAt(20_000), pieceNumber = 7)
+
+        controller.setSkipSilence(true)
+
+        eventually("it is sent again without gaps", 10_000) { loads == 3 }
+        val cut = tv.lastLoad!!
+        assertTrue("from ${cut.positionMs}ms", cut.positionMs in 19_000L..24_000L)
+        listOf(5, 6).forEach { fetch(cut, "audio/$it.m4s") }
+        val withoutGaps = loudnessOf(cut, pieceNumber = 7)
+        assertTrue("$withGaps with gaps and $withoutGaps without", withoutGaps > withGaps * 1.15)
+
+        tvPlaysAt(28_000)
+        val place = controller.state.value!!.positionMs
+        assertTrue("more than 2 s were cut by then: $place", place > 30_000)
+        controller.setSkipSilence(false)
+
+        eventually("it is sent again with its gaps", 10_000) { loads == 4 }
+        val back = tv.lastLoad!!.positionMs
+        assertTrue("it was at ${place}ms and starts at ${back}ms", back in place - 1_000..place + 3_000)
     }
 
     /** As a TV does: it holds pieces from there on before it says that it plays. */

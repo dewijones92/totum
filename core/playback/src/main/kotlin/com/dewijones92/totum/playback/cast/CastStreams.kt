@@ -20,6 +20,7 @@ import com.dewijones92.totum.playback.EXTRA_VIDEO_LADDER
 import com.dewijones92.totum.playback.PhoneFolders
 import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
+import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
@@ -41,6 +42,8 @@ internal class CastStreams(
     newCutter: () -> SilenceCuttingAudioProcessor,
     newBooster: () -> BoostingAudioProcessor = { BoostingAudioProcessor() },
     gate: () -> SpeechGate = { SpeechGate.OFF },
+    silenceMode: () -> SilenceMode = { SilenceMode.DEFAULT },
+    private val silences: SilencesChosen = SilencesChosen(),
     host: CastHost,
     tvs: CastTvPort,
     refusals: CodecRefusals = CodecRefusals(),
@@ -83,8 +86,9 @@ internal class CastStreams(
         pictures = PhonePictureEngines(context),
     )
 
-    val sounds: SoundsHeld = SoundsHeld(server) { SoundMade(SoundSettings(boost = boostNow()), gateNow()) }
-        .also { server.firstSound = it }
+    val sounds: SoundsHeld =
+        SoundsHeld(server, silences) { SoundMade(SoundSettings(boost = boostNow()), gateNow(), silenceMode()) }
+            .also { server.firstSound = it }
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?
         get() = server.onTvNotStarting
@@ -226,13 +230,17 @@ internal class CastStreams(
         publicRoute?.endAll()
     }
 
+    /** The item has the choice for silences of the moment it was made. What was switched since then counts more. */
+    private fun MediaItem.toCastItem(uri: String, subtitleLanguage: String? = null): CastItem =
+        asCastItem(uri, subtitleLanguage).let { it.copy(skipsSilence = silences.of(mediaId) ?: it.skipsSilence) }
+
     companion object {
         const val PORT: Int = CastStreamServer.DEFAULT_PORT
         private const val NEARBY = "the nearby device"
     }
 }
 
-private fun MediaItem.toCastItem(uri: String, subtitleLanguage: String? = null): CastItem {
+private fun MediaItem.asCastItem(uri: String, subtitleLanguage: String?): CastItem {
     val extras = requestMetadata.extras
     val listening = extras?.getBoolean(EXTRA_AUDIO_ONLY) == true
     return CastItem(

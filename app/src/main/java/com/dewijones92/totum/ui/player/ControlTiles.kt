@@ -182,6 +182,10 @@ private fun CompactTile(
 }
 
 @Composable
+internal fun onOrOff(isOn: Boolean): String = stringResource(if (isOn) R.string.control_on else R.string.control_off)
+
+/** [note] stands where the state does, and says it too. */
+@Composable
 internal fun ToggleTile(
     icon: ImageVector,
     label: String,
@@ -191,12 +195,13 @@ internal fun ToggleTile(
     detail: String? = null,
     shortLabel: String? = null,
     disabledReason: String? = null,
+    note: String? = null,
 ) {
-    val state = stringResource(if (checked) R.string.control_on else R.string.control_off)
+    val state = onOrOff(checked)
     ControlTile(
         icon = icon,
         label = label,
-        value = detail?.let { "$state · $it" } ?: state,
+        value = note ?: detail?.let { "$state · $it" } ?: state,
         active = checked,
         onToggle = onCheckedChange,
         modifier = modifier,

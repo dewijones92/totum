@@ -20,7 +20,10 @@ internal data class PlaysThere(
 /** That device, and how it comes to a sound that was changed after it had its pieces. */
 internal class SoundGoesThere(
     val plays: PlaysThere,
-    /** It keeps the item and fetches the sound of it anew. Null for one that goes on with the pieces it has. */
+    /**
+     * It keeps the item and fetches the sound of it anew. Null for one that goes on with the pieces it has. With other
+     * silences cut every place on its clock moves, so for those it is sent again all the same.
+     */
     val fetchAgain: ((why: String) -> Unit)?,
     /** The item is sent again from its place, and plays as before unless told otherwise. */
     val sendAgain: (plays: Boolean?) -> Unit,
@@ -121,9 +124,9 @@ internal class HeardAtOnce(
             is SoundHeld.MadeAtHome -> has.made
             SoundHeld.AsItIs -> null
         }
-        val change = made?.changedTo(held.wantedNow()) ?: return null
+        val change = made?.changedTo(held.wantedNow(plays.mediaId)) ?: return null
         return when {
-            has is SoundHeld.MadeHere && device.fetchAgain != null -> Next.FetchedAgain(change)
+            device.fetchAgain != null && has is SoundHeld.MadeHere && !change.silences -> Next.FetchedAgain(change)
             plays.leftMs != null && plays.leftMs < NEAR_ITS_END_MS -> Next.WithTheNextItem(change)
             !plays.wantsToPlay -> Next.WhenItPlaysOn(change)
             else -> Next.SentAgain(change)
@@ -149,7 +152,7 @@ internal class HeardAtOnce(
 
     private fun send(device: SoundGoesThere, change: SoundChange, why: String, plays: Boolean?) {
         val id = device.plays.mediaId
-        Diag.log("cast", "dewidebug $id: sent again for its sound, because $why [$change wanted=${held.wantedNow()}]")
+        Diag.log("cast", "dewidebug $id: sent again for its sound, because $why [$change wanted=${held.wantedNow(id)}]")
         startWaiting(id, change)
         if (held.of(id) is SoundHeld.MadeHere) held.sameAgain(id)
         device.sendAgain(plays)
@@ -199,7 +202,7 @@ internal class HeardAtOnce(
 
     private fun say(id: String, comes: Comes?, change: SoundChange? = null) {
         said = comes?.let { id to it }
-        val news = comes?.let { NewSound(it, boost = change?.boost == true) }
+        val news = comes?.let { NewSound(it, change?.boost == true, change?.silences == true) }
         sendings(id)?.about(id) { copy(newSound = news) }
     }
 

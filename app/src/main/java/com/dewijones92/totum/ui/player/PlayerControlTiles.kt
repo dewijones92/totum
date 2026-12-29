@@ -49,7 +49,12 @@ private fun RenderSoundSpeedControl(
     when (control) {
         SoundSpeedControl.SPEED -> SpeedTile(controls.state.speed, controls.onSetSpeed, modifier)
         SoundSpeedControl.SKIP_SILENCE ->
-            SkipSilenceTile(controls.state.skipSilence, controls.toggles.onSetSkipSilence, modifier)
+            SkipSilenceTile(
+                controls.state.skipSilence,
+                controls.toggles.onSetSkipSilence,
+                modifier,
+                there = controls.state.silencesThere(),
+            )
         SoundSpeedControl.VOLUME_BOOST ->
             BoostTile(
                 controls.state.volumeBoost,

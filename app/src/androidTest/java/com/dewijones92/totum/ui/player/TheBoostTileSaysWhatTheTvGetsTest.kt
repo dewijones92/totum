@@ -91,10 +91,10 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         show()
 
         val words = mapOf(
-            Comes.ON_ITS_WAY to R.string.boost_on_its_way,
-            Comes.WHEN_IT_PLAYS_ON to R.string.boost_when_it_plays_on,
-            Comes.WITH_THE_NEXT_ITEM to R.string.boost_with_the_next_item,
-            Comes.NOT_TAKEN to R.string.boost_not_taken,
+            Comes.ON_ITS_WAY to R.string.sound_on_its_way,
+            Comes.WHEN_IT_PLAYS_ON to R.string.sound_when_it_plays_on,
+            Comes.WITH_THE_NEXT_ITEM to R.string.sound_with_the_next_item,
+            Comes.NOT_TAKEN to R.string.sound_not_taken,
         )
         words.forEach { (comes, says) ->
             state = state.copy(sending = Sending(to = tv, newSound = NewSound(comes, boost = true)))
@@ -104,6 +104,22 @@ class TheBoostTileSaysWhatTheTvGetsTest {
 
         state = state.copy(sending = Sending(to = tv, newSound = NewSound(Comes.ON_ITS_WAY)))
         says(text(R.string.boost_even_out))
+    }
+
+    @Test
+    fun skipSilencesSaysItTooAndOnlyForItself() {
+        val onItsWay = NewSound(Comes.ON_ITS_WAY, silences = true)
+        state = state.copy(castDeviceName = "Plain TV", skipSilence = true, sending = Sending(tv, newSound = onItsWay))
+        compose.setContent {
+            SkipSilenceTile(state.skipSilence, { state = state.copy(skipSilence = it) }, there = state.silencesThere())
+        }
+
+        says(text(R.string.sound_on_its_way, "Plain TV", text(R.string.control_on)))
+        compose.onNodeWithText(text(R.string.skip_silence)).performClick()
+        says(text(R.string.sound_on_its_way, "Plain TV", text(R.string.control_off)))
+
+        state = state.copy(sending = Sending(tv, newSound = NewSound(Comes.ON_ITS_WAY, boost = true)))
+        says(text(R.string.control_off))
     }
 
     @Test

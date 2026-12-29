@@ -43,11 +43,16 @@ public data class CastItem(
     public val defaultSubtitleLanguage: String? = null,
     /** Whether the item has one at all, also when only its sound is wanted. */
     public val picture: Picture = Picture.UNKNOWN,
+    /** Its sound stands in for a picture that is refused, so it keeps the length of the film. */
+    public val neverCut: Boolean = false,
 )
 
 public fun CastItem.soundOnly(): CastItem = copy(listening = true, ladder = emptyList())
 
 public class OpenedCast(public val token: String, public val file: String)
+
+/** The sound that is made here for a device. [cuts] is null where silences are never cut, as beside a picture. */
+public data class SoundGiven(public val isAskedFor: Boolean, public val cuts: Boolean?)
 
 /** Hears of the first piece of sound a device asks for in what it was sent last. Called on the server's threads. */
 public interface FirstSound {
@@ -162,8 +167,9 @@ public class CastStreamServer(
         return sourceMs
     }
 
-    /** Whether a device asked for a piece of its sound since it was sent or renewed. Null when none is made here. */
-    public fun gaveSoundOf(mediaId: String): Boolean? = latest[mediaId]?.soundAsked?.get()
+    /** What a device has of its sound since it was sent or renewed. Null when none is made here. */
+    public fun soundOf(mediaId: String): SoundGiven? =
+        latest[mediaId]?.let { SoundGiven(it.soundAsked.get(), if (it.mayCut) it.cuts else null) }
 
     /** For a device that is told to fetch the sound again: from now on it gets none that was made before. */
     public fun renewSound(mediaId: String) {
@@ -459,7 +465,8 @@ public class CastStreamServer(
             },
         )
 
-        val cuts = videoUrl == null && (item.skipsSilence ?: skipSilence())
+        val mayCut = videoUrl == null && !item.neverCut
+        val cuts = mayCut && (item.skipsSilence ?: skipSilence())
         private val sound = OrSilence(
             engines.open(AudioRequest(item.mediaId, audioSource, "${item.mediaId}/$token", cuts)),
             lastsUs = if (item.isStill) TimeUnit.MILLISECONDS.toMicros(Stills.LASTS_MS) else null,

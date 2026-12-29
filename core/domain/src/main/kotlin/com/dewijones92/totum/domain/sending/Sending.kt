@@ -32,7 +32,11 @@ public data class Sending(
 
 /** Says of each choice whether it is among the changed ones. */
 @Serializable
-public data class NewSound(val comes: Comes = Comes.UNKNOWN, val boost: Boolean = false)
+public data class NewSound(
+    val comes: Comes = Comes.UNKNOWN,
+    val boost: Boolean = false,
+    val silences: Boolean = false,
+)
 
 @Serializable
 public enum class Comes {

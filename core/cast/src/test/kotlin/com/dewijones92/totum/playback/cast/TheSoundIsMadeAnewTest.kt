@@ -102,14 +102,14 @@ class TheSoundIsMadeAnewTest {
     @Test
     fun `the first piece a device asks for is told, and again after the sound was made anew or sent again`() {
         val first = server.urlFor(talk)!!
-        assertEquals(false, server.gaveSoundOf("talk"))
+        assertEquals(SoundGiven(isAskedFor = false, cuts = true), server.soundOf("talk"))
         soundOf(first, 0)
         soundOf(first, 1)
         assertEquals(listOf("asked talk", "given talk"), asked)
-        assertEquals(true, server.gaveSoundOf("talk"))
+        assertEquals(SoundGiven(isAskedFor = true, cuts = true), server.soundOf("talk"))
 
         server.renewSound("talk")
-        assertEquals(false, server.gaveSoundOf("talk"))
+        assertEquals(SoundGiven(isAskedFor = false, cuts = true), server.soundOf("talk"))
         soundOf(first, 2)
         assertEquals(4, asked.size)
 
@@ -118,7 +118,16 @@ class TheSoundIsMadeAnewTest {
         assertEquals("what is left over of the first sending says nothing", 4, asked.size)
         soundOf(second, 3)
         assertEquals(6, asked.size)
-        assertNull("nothing of it is made here", server.gaveSoundOf("another-talk"))
+        assertNull("nothing of it is made here", server.soundOf("another-talk"))
+    }
+
+    @Test
+    fun `it says whether silences are cut, and that they never are where a picture was meant`() {
+        server.urlFor(talk.copy(skipsSilence = false))
+        assertEquals(false, server.soundOf("talk")?.cuts)
+
+        server.urlFor(talk.copy(neverCut = true))
+        assertEquals(SoundGiven(isAskedFor = false, cuts = null), server.soundOf("talk"))
     }
 
     @Test

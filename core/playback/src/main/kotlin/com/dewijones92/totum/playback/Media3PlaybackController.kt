@@ -649,7 +649,7 @@ public class Media3PlaybackController(
     ) {
         tuning = tuned
         applyUserSpeed(controller, tuned.speed)
-        sendSkipSilence(controller, tuned.skipSilence)
+        sendSkipSilence(controller, tuned.skipSilence, itemId)
         val tailEnds = silentTailEnds.value && tuned.silentTailEnds
         controller.sendCustomCommand(
             SessionCommand(ACTION_SILENT_TAIL, Bundle.EMPTY),
@@ -1407,15 +1407,15 @@ public class Media3PlaybackController(
     private fun applySkipSilence(enabled: Boolean) {
         tuning = tuning.copy(skipSilence = enabled)
         withController {
-            sendSkipSilence(it, enabled)
+            sendSkipSilence(it, enabled, itemContext.id)
             _state.value = it.currentPlaybackState()
         }
     }
 
-    private fun sendSkipSilence(controller: MediaController, enabled: Boolean) {
+    private fun sendSkipSilence(controller: MediaController, enabled: Boolean, itemId: String?) {
         controller.sendCustomCommand(
             SessionCommand(ACTION_SKIP_SILENCE, Bundle.EMPTY),
-            bundleOf(EXTRA_SKIP_SILENCE_ENABLED to enabled),
+            bundleOf(EXTRA_SKIP_SILENCE_ENABLED to enabled, EXTRA_SKIP_SILENCE_ITEM to itemId),
         )
     }
 

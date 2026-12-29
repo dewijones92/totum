@@ -218,7 +218,7 @@ public class SendingWalk internal constructor(
         Rung.SOUND_ONLY -> when {
             soundWentAlone -> null
             look.cutUp == Takes.NO -> pieces(item)
-            else -> pieces(item.soundOnly().copy(skipsSilence = false))
+            else -> pieces(item.soundOnly().copy(neverCut = true))
         }
     }
 
