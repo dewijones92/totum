@@ -55,6 +55,7 @@ internal class Seen(val shows: Shows, val title: String?, val positionMs: Long?)
 internal interface Receiver {
     val name: String
     val gaps: List<Gap>
+    val decoder: DecoderWatch
     fun control(): CastControl = DlnaControl(wanted("TOTUM_RECEIVER_DESCRIPTION"), name)
     fun seen(): Seen
     fun screenshot(to: File)
@@ -63,8 +64,8 @@ internal interface Receiver {
 internal fun receiverNamed(name: String): Receiver = when (name) {
     "castbay" -> CastBay()
     "castbay-airplay" -> CastBayOverAirPlay()
-    "kodi-android" -> Kodi("Kodi for Android", ::androidScreen, KODI_GAPS + ANDROID_KODI_GAPS)
-    "kodi-ubuntu" -> Kodi("Kodi from Ubuntu", ::virtualScreen, KODI_GAPS)
+    "kodi-android" -> Kodi("Kodi for Android", ::androidScreen, KODI_GAPS + ANDROID_KODI_GAPS, EmulatorDecoder())
+    "kodi-ubuntu" -> Kodi("Kodi from Ubuntu", ::virtualScreen, KODI_GAPS, NoEmulator)
     else -> error("no receiver is called $name")
 }
 
@@ -85,6 +86,7 @@ private val KODI_GAPS = listOf(PHOTO_GAP)
 internal class CastBay : Receiver {
     override val name = "CastBay"
     override val gaps = listOf(PHOTO_GAP)
+    override val decoder = EmulatorDecoder()
 
     override fun seen(): Seen {
         val loaded = said("adb", "logcat", "-d", "-s", "AirPlayManager:I").lines()
@@ -103,6 +105,7 @@ internal class CastBay : Receiver {
 internal class CastBayOverAirPlay : Receiver {
     override val name = "CastBay over AirPlay"
     override val gaps = listOf(Gap(setOf(Kind.PHOTO), Step.entries.toSet(), "Totum sends no photo over AirPlay yet"))
+    override val decoder = EmulatorDecoder()
 
     override fun control() = AirPlayControl("127.0.0.1", name, wanted("TOTUM_AIRPLAY_PORT").toInt())
 

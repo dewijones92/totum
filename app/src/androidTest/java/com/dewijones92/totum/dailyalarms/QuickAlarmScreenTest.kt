@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
+import com.dewijones92.totum.support.KeyboardOnTheScreen
 import com.dewijones92.totum.support.TypedTime
 import com.dewijones92.totum.theme.TotumTheme
 import org.junit.Assert.assertEquals
@@ -33,6 +34,9 @@ import java.time.ZonedDateTime
 
 class QuickAlarmScreenTest {
 
+    @get:Rule(order = KeyboardOnTheScreen.BEFORE_THE_PAGE)
+    val keyboard = KeyboardOnTheScreen()
+
     @get:Rule
     val composeTestRule = createComposeRule()
 
@@ -40,7 +44,7 @@ class QuickAlarmScreenTest {
     private val monday = LocalDate.of(2026, 10, 5)
     private val set = mutableListOf<Pair<String, LocalTime>>()
     private val rotation = StateRestorationTester(composeTestRule)
-    private val typed = TypedTime(composeTestRule)
+    private val typed = TypedTime(composeTestRule, keyboard)
     private val button get() = composeTestRule.onNodeWithTag(QUICK_SET_TAG).performScrollTo()
 
     private lateinit var instant: Instant
@@ -103,7 +107,7 @@ class QuickAlarmScreenTest {
 
         composeTestRule.onNodeWithTag(QUICK_ADD_PRESET_TAG).performClick()
         composeTestRule.onNodeWithTag(QUICK_PRESET_NAME_TAG).performTextInput("💧 Drink water")
-        composeTestRule.onNodeWithTag(QUICK_PRESET_SAVE_TAG).performClick()
+        saveThePreset()
         composeTestRule.onNodeWithTag(QUICK_SET_TAG).performScrollTo().performClick()
 
         assertEquals("💧 Drink water", alarms.view.value.oneOffs.single().label)
@@ -116,12 +120,18 @@ class QuickAlarmScreenTest {
 
         composeTestRule.onNodeWithTag(quickPresetTag(QuickPresets.STAIRS)).performTouchInput { longClick() }
         composeTestRule.onNodeWithTag(QUICK_PRESET_NAME_TAG).performTextReplacement("🏃 Stairs ×10")
-        composeTestRule.onNodeWithTag(QUICK_PRESET_SAVE_TAG).performClick()
+        saveThePreset()
         assertEquals(listOf("🏃 Stairs ×10"), alarms.view.value.presets)
 
         composeTestRule.onNodeWithTag(quickPresetTag("🏃 Stairs ×10")).performTouchInput { longClick() }
         composeTestRule.onNodeWithTag(QUICK_PRESET_DELETE_TAG).performClick()
         assertEquals(emptyList<String>(), alarms.view.value.presets)
+    }
+
+    private fun saveThePreset() {
+        keyboard.waitUntilUp(composeTestRule)
+        composeTestRule.onNodeWithTag(QUICK_PRESET_SAVE_TAG).performClick()
+        keyboard.waitUntilGone(composeTestRule)
     }
 
     @Test
@@ -177,6 +187,7 @@ class QuickAlarmScreenTest {
 
         typed.typeHours("17")
 
+        keyboard.assertItLeavesFree(composeTestRule, button)
         button.assertIsEnabled().assertTextContains("17:26", substring = true).performClick()
         assertEquals(listOf(LocalTime.of(17, 26)), set.map { it.second })
     }

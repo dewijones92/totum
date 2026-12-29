@@ -178,4 +178,5 @@ internal data class NearbyRefusal(
     val atMs: Long,
     val mayMoveOn: Boolean,
     val fileIsGone: Boolean = false,
+    val wantsANewAddress: Boolean = false,
 )

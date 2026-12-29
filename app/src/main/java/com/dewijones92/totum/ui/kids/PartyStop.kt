@@ -59,7 +59,6 @@ import com.dewijones92.totum.theme.KidsMoon
 import com.dewijones92.totum.theme.KidsMountainNight
 import com.dewijones92.totum.theme.KidsPartyGrass
 import com.dewijones92.totum.theme.KidsPartySky
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
@@ -84,7 +83,7 @@ internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
         travels.dances = dances
         if (dances) practice.done(Act.BLOW)
         if (dances) travels.tells(Happening.Music(Tune.PARTY.beatMs.toLong()))
-        if (dances) delay(STANDS_MS)
+        if (dances) travels.settles(STANDS_MS)
         travels.say("happy-birthday")
     }
     Evening()

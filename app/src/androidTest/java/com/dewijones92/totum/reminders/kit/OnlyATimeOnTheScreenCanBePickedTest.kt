@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
+import com.dewijones92.totum.support.KeyboardOnTheScreen
 import com.dewijones92.totum.support.TypedTime
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
@@ -20,10 +21,13 @@ import java.time.LocalTime
 /** Since Material3 1.5 a typed 25 stays in the field, in red, while the picker still holds another hour. */
 class OnlyATimeOnTheScreenCanBePickedTest {
 
+    @get:Rule(order = KeyboardOnTheScreen.BEFORE_THE_PAGE)
+    val keyboard = KeyboardOnTheScreen()
+
     @get:Rule
     val compose = createComposeRule()
 
-    private val typed = TypedTime(compose)
+    private val typed = TypedTime(compose, keyboard)
     private val ok get() = compose.onNodeWithTag("time-picker-ok")
     private val words = InstrumentationRegistry.getInstrumentation().targetContext
     private val justOk = words.getString(R.string.ok)

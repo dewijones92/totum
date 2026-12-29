@@ -127,6 +127,7 @@ class Phone:
         self.name, self.page, self.files, self.manifest, self.kbps = name, page, files, manifest, kbps
         self.commands, self.reports, self.asked = [], [], []
         self.lock, self.free_at, self.open_again_at, self.broken_until = threading.Lock(), 0.0, 0.0, 0.0
+        self.manifest_after = 0.0
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self.handler())
         self.server.daemon_threads = True
         self.base = f"http://127.0.0.1:{self.server.server_port}"
@@ -216,6 +217,7 @@ class Phone:
                 wanted = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
                 phone.asked.append((time.time(), what, int(wanted[1]) if wanted else 0))
                 if what == "manifest.mpd":
+                    time.sleep(phone.manifest_after)
                     return self.reply(200, phone.manifest, "application/dash+xml")
                 data = phone.files[what]
                 kind = "video/mp4" if what.startswith("video/") else "audio/mp4"
@@ -299,6 +301,21 @@ def a_link_that_stops(browser, phone_of):
     check("the page holds close to a minute ahead", 45_000 <= ahead <= 80_000, f"{ahead} ms")
     say(f"before: the browser said it had data in {before.evaluate('window.seen.readyWhileFrozen')} looks at a frozen picture")
     return before, after
+
+
+def a_film_that_takes_long_to_open(browser, phone_of):
+    phone = phone_of("a film that takes long to open", 8000)
+    phone.manifest_after = 4.0
+    page = open_page(browser, phone)
+    asked_at = next(at for at, name, _ in phone.asked if name == "manifest.mpd")
+    opening = [r for r in phone.reports if r.get("load") == "1" and asked_at < r["heard"] < asked_at + 3.8]
+    said = [(r["playing"], r["buffering"]) for r in opening]
+    check("while a film still opens, every report says that it waits", len(said) >= 2 and set(said) == {("1", "1")},
+          str(said))
+    check("and once it plays the reports say that it does not",
+          wait_until(page, lambda: (phone.last().get("playing"), phone.last().get("buffering")) == ("1", "0"), 10),
+          str(phone.last()))
+    page.close()
 
 
 def a_link_that_fails(browser, phone_of):
@@ -440,6 +457,7 @@ def main():
         browser = p.chromium.launch(headless=True, args=["--autoplay-policy=no-user-gesture-required"])
         for page in a_link_that_stops(browser, phone_of):
             page.close()
+        a_film_that_takes_long_to_open(browser, phone_of)
         a_link_that_fails(browser, phone_of)
         a_page_that_stands_still(*a_link_too_slow(browser, phone_of))
         browser.close()

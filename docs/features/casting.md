@@ -657,12 +657,36 @@ asked for. The device sees one address of ours, good for that item only.
 - A film in pieces inside (fMP4, as some recorders write it) goes as it is too, with an index or without one.
   Without an index a long one starts slowly on Kodi for Android: about 20 s for 10 minutes on GitHub's emulator, and more the longer the film
   is. If its pieces of sound and picture do not line up, both Kodis fall back 3 to 5 s at a kept place and at a jump.
-- What comes apart (YouTube with its picture), a live stream and only the sound of a film go as before, and so does every Chromecast and every Totum TV.
-- A device that does not list that kind of file is not offered it. One that refuses it is given what it got before, once, from the same
-  place, and is not offered that kind again until it is let go.
+- What comes apart (YouTube with its picture) and only the sound of a film go as before, and so does every Chromecast.
+- A Totum TV is given the original when it says what it can play. An older one gets our pieces as before.
+- What happens when the device refuses it, and which films are converted first, is in the next section.
 - The volume boost and Skip silences do not change a file that is sent as it is. The card says so, for whichever of them is switched on.
-- In a report: `the original, <kind>, <bytes>` with who it was given to, `not given as its original: <why>`, and
-  `would not play the original of …; trying the other way once`.
+- In a report: `the original, <kind>, <bytes>` with who it was given to, and `not given as its original: <why>`.
+
+## The next way when a device refuses (2026-12-28, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md))
+
+Totum tries the ways it has one after the other, each once, from the same place: the original, our own pieces with the sound as AAC, another
+version the source has, the sound alone. Only then it says that it does not play, and why. It is the same for a Chromecast, a DLNA TV, AirPlay,
+Kodi, a PC page and a Totum TV. An item that no way plays is never marked as played.
+
+- A network that breaks, a device that is gone, a file that is gone and a source that does not answer are no refusals. They end it with that
+  reason.
+- **An address that ran out** (403 or 410, some hours after it was given) is looked up again once and the item goes on from its place, from
+  the phone and from the Pi. In a report: `its address ran out`, `so it was asked for anew`; on the Pi `the address of … had run out at …`.
+- **A film with DTS or TrueHD gets converted stereo sound** unless the device lists that sound, because many TVs play it silently. The picture
+  is not touched. The card says the surround sound is lost and has **🔊 Send the original sound**. With AC-3 or E-AC-3 the film goes as it is and
+  the card has **🔇 No sound? Convert it**. The choice holds for that device.
+- **A Totum TV says itself which sounds it decodes.** Those go as they are, and every other one is converted at once. When every way was
+  refused, it is asked to play what it can: the picture without the sound, or the sound without the picture. The card says which is missing.
+- An AVI with DTS goes as the original all the same: converted, it would have no picture.
+- What worked and what was refused is remembered per device and kind of file, for 14 days or until the device lists something else. It
+  changes the order only.
+- Any sound the phone plays can be converted, also DTS, TrueHD, 96 kHz and 24 bits.
+- A live stream reaches a DLNA TV, AirPlay and Kodi as HLS, a few seconds behind.
+- **Not yet:** converting a picture, a converted file for a device that reads no HLS, more than two channels, and the choice about the sound for
+  a device the Pi plays to ([what is left](../todos/anything-plays-anywhere-what-is-left.md)).
+- In a report: `the ways to <device> are …` with every fact that decided, `refused by <device>; now …, then …`, `… is no refusal`,
+  `<way> plays on <device>`, and for the sound `is decoded by …` and `…Hz becomes …Hz`.
 
 ## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
 
@@ -683,6 +707,10 @@ worse than on main.
 | a YouTube video, a song that has a video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
 | a live stream | ✅ | ✅ | ✅ | ✅ |
 | a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
+
+Beside them, five stand-ins that each take only what a device of their kind takes are played seventeen kinds of file, on the way a real one
+goes: a TV for H.264 and AAC only, one for pieces only, an old TV that reads no pieces, a speaker, and a box that plays everything. What
+they accept is decoded: the picture moves, the sound is heard, both are as long as the file.
 
 What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart is
 still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS

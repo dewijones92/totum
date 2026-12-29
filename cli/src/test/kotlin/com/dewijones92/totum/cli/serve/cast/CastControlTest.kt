@@ -4,9 +4,12 @@ import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.cast.CastFormat
+import com.dewijones92.totum.playback.cast.control.NoOriginal
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -22,6 +25,12 @@ class CastControlTest {
     private fun helper(body: String): File = File(dir, "helper.sh").also { it.writeText(body) }
 
     private fun control(script: File) = PyCastControl("tv.local", "LG TV", python = "/bin/sh", helper = script.path)
+
+    @Test
+    fun `a Chromecast is sent our pieces and no file, and AirPlay by the same helper takes a file`() {
+        assertEquals(NoOriginal.THIS_WAY_CANNOT_CARRY_IT, PyCastControl("tv.local", "LG TV").takesNone)
+        assertNull(PyCastControl("tv.local", "LG TV", format = CastFormat.HLS).takesNone)
+    }
 
     @Test
     fun `a Chromecast that failed to answer once is tried again, not given up on for ever`() = runBlocking {

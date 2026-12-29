@@ -1,12 +1,14 @@
 package com.dewijones92.totum.playback.cast
 
 import androidx.media3.common.Player
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
-import com.dewijones92.totum.playback.cast.control.InsteadOfIt
+import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,6 +27,8 @@ class AFileThatIsGoneTest {
         player.playsFromTheApp("one")
         listOf(1_000L, 30_000L).forEach { tv.hears(player, it) }
     }
+
+    private val gone = WhyItFailed(SourceGone.WORDS, reason = Reason.FILE_IS_GONE)
 
     private val state: Int get() = player.snapshot().playbackState
 
@@ -144,12 +148,20 @@ class AFileThatIsGoneTest {
     }
 
     /** [otherWay] is what the server answers when the device would not play the original. */
-    private fun originals(io: Executor, otherWay: (String) -> InsteadOfIt?): CastControlBridge<FakeItem> {
+    private fun originals(io: Executor, otherWay: (String) -> NextWay): CastControlBridge<FakeItem> {
         val urlFor = { item: FakeItem, _: CastControl ->
             val url = "http://192.0.2.5/c/${item.id}/original.mp3"
             val file = FileFacts(FileKind("audio/mpeg", codec = null), bytes = 9)
             NearbyStream(url, direct = false, picture = false) { title, startAtMs ->
-                CastLoad(url, "audio/mpeg", title, startAtMs, picture = false, file = file) { otherWay(item.id) }
+                CastLoad(
+                    url,
+                    "audio/mpeg",
+                    title,
+                    startAtMs,
+                    picture = false,
+                    file = file,
+                    ifRefused = { otherWay(item.id) },
+                )
             }
         }
         return bridge(urlFor = urlFor, io = io, onRefused = { refusals += it })
@@ -160,7 +172,7 @@ class AFileThatIsGoneTest {
     fun `an original that was given up is not sent another way when the device's error comes late`() {
         val player = originals(io = { work -> work.run() }) { id ->
             val converted = "http://192.0.2.5/c/$id/hls.m3u8"
-            InsteadOfIt(CastLoad(converted, CastFormat.HLS_MIME, id, 0L, picture = false), theDeviceWouldNot = false)
+            NextWay.Go(CastLoad(converted, CastFormat.HLS_MIME, id, 0L, picture = false))
         }
         player.playsFromTheApp("one")
         listOf(1_000L, 30_000L).forEach { tv.hears(player, it) }
@@ -178,7 +190,7 @@ class AFileThatIsGoneTest {
     fun `nor when the device refuses it before it could be told to stop, and the next item is loaded once`() {
         val waiting = ArrayDeque<Runnable>()
         val runAll = { while (waiting.isNotEmpty()) waiting.removeFirst().run() }
-        val player = originals(io = { work -> waiting += work }) { null }
+        val player = originals(io = { work -> waiting += work }) { NextWay.Over(gone) }
         player.playsFromTheApp("one")
         runAll()
         listOf(1_000L, 30_000L).forEach { tv.hears(player, it) }

@@ -1060,7 +1060,7 @@
     <string name="refused_way_fetch_copy">⬇️ Get a %1$dp copy</string>
     <string name="refused_player_error">playback failed (%1$s)</string>
     <string name="refused_no_track_list">this file\'s track list is at its end, so this phone can\'t read it</string>
-    <string name="sound_of_the_taller_copy">🎧 Only the sound plays: this device can\'t show the copy at home (%2$s). “%1$s”</string>
+    <string name="only_the_sound_plays">🎧 Only the sound plays: %2$s. “%1$s”</string>
     <string name="sound_no_decoder_silent">🔇 “%1$s” plays without sound: no decoder for %2$s on this phone</string>
     <string name="sound_no_decoder_another_track">🔇 No decoder for %2$s on this phone, so “%1$s” plays its %3$s sound track instead</string>
     <string name="sound_no_decoder_strip">🔇 No sound: no decoder for %1$s on this phone</string>
@@ -1902,6 +1902,10 @@
     <string name="sending_failed_play">❌ It does not play on %1$s</string>
     <string name="sending_show">Show what is happening</string>
     <string name="sending_hide">Hide what is happening</string>
+    <string name="sending_sound_send_original">🔊 Send the original sound</string>
+    <string name="sending_sound_send_original_what">Films come with their own surround sound from now on. If this device then stays silent, choose the converted sound here again.</string>
+    <string name="sending_sound_convert">🔇 No sound? Convert it</string>
+    <string name="sending_sound_convert_what">The surround sound of films is made into stereo for this device from now on.</string>
     <string name="sending_copy">📋 Copy these details</string>
     <string name="sending_copied_what">details</string>
 
@@ -2019,10 +2023,14 @@
     <string name="sending_why_no_address">This phone has no Wi-Fi address, so nothing reaches %1$s.</string>
     <string name="sending_why_vpn">A VPN on this phone carries your home network, so this phone cannot be reached by %1$s.</string>
     <string name="sending_why_source">The place this comes from could not be reached.</string>
+    <string name="sending_why_ran_out">Its web address was good for some hours only, and those are over.</string>
     <string name="sending_why_sound_format">This phone cannot read the kind of sound in it.</string>
     <string name="sending_why_not_started">It was sent, but it was not started by %1$s.</string>
     <string name="sending_why_error">It stopped with an error on %1$s.</string>
     <string name="sending_why_nearly_every">Totum sends this kind of sound, because nearly every device plays it.</string>
+    <string name="sending_why_often_silent">Many devices play nothing when they get this sound, so Totum converted it to stereo. The surround sound is lost.</string>
+    <string name="sending_why_chosen">You chose to convert it for %1$s, so the surround sound is lost.</string>
+    <string name="sending_why_every_way">Every way Totum has to send it was refused by %1$s.</string>
     <string name="sending_why_unknown">Totum does not know why.</string>
     <string name="sending_try_another_copy">👉 Another copy of it may work.</string>
     <string name="sending_try_download_again">👉 If it was a download, download it again.</string>
@@ -2038,6 +2046,7 @@
     <string name="sending_try_connect_again">👉 Tap the cast button to connect again.</string>
     <string name="sending_try_join_wifi">👉 Connect this phone to the same Wi-Fi as the device.</string>
     <string name="sending_try_vpn_off">👉 Turn the VPN off, or leave Totum out in the VPN app. Then cast again.</string>
+    <string name="sending_try_play_again">👉 Play it again. Totum then asks for a new address.</string>
     <string name="sending_try_internet">👉 Look whether this phone is on the internet. Then play it again.</string>
     <string name="sending_try_other_sound">👉 Choose another copy of it, one with AAC or MP3 sound.</string>
     <string name="sending_try_again">👉 Play it again. If that does not help, tap the cast button and choose another way.</string>

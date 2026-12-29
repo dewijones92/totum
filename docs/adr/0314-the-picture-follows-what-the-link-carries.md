@@ -83,6 +83,9 @@ the page and the phone now use it too.
 ADR 122's step down stays. It now goes to the picture the relay's own measured speed carries, not always one height lower, so a
 slow link costs one restart and not three.
 
+**Small pieces count nothing there yet.** What the phone relays is still judged piece by piece (`RelayLog`), so a TV that fetches only
+pieces too small to judge has no measured speed, and a stall takes it one picture down instead of to the one that fits.
+
 ### The phone's player
 
 - **At the start** the opening picture is lowered only when playback stalled in the last 10 minutes **and** the picture does not

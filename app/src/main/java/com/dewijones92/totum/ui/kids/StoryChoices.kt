@@ -55,6 +55,8 @@ private fun ChapterCard(chapter: Chapter, voyage: Voyage, corner: KidsCorner) =
         )
         val played = chapter.stops.count { it in voyage.stickers }
         Note(stringResource(R.string.kids_chapter_played, played, chapter.stops.size, voyage.ride + 1))
+        val skills = chapter.stops.map { stringResource(it.look.skill) }
+        Note(stringResource(R.string.kids_chapter_skills, skills.joinToString("; ")))
         Note(stringResource(R.string.kids_chapter_open))
         FlowRow(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
             chapter.stops.forEach { stop ->

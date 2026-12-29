@@ -25,6 +25,7 @@ LOOK_S = 0.2
 GONE = "Song that is gone was passed over: its file is no longer on this phone"
 CELLS = 9
 HEADER_PX = 380
+SWIPE_AGAIN_S = 2.0
 FILM_S = 120
 HANDED_OVER = "Back to phone$"
 
@@ -188,6 +189,17 @@ def asked_for_at(log):
     return reached
 
 
+def crash_in(log, mark):
+    """What a red journey's sentence must add of the emulator's own video decoder, which crashes now and then. While the
+    journey's mark is still in Android's log, no line after it can have been lost."""
+    since = log.rpartition(mark)
+    if not since[1]:
+        return "; whether the emulator's video decoder crashed is unknown, because its log no longer reaches back that far"
+    if re.search(r'Codec2 component "c2\.goldfish\.\S+" died', since[2]):
+        return "; the emulator's own video decoder crashed during this journey"
+    return ""
+
+
 class CastBay:
     """Android tells no reader what is on the second screen, so CastBay's own log says which page it shows, and of what."""
     name = "CastBay"
@@ -321,13 +333,30 @@ class Bench:
             self.out_of_the_header()
 
     def out_of_the_header(self):
-        """The window of the second screen starts over the phone's list of devices, and takes every touch there."""
-        left, top, right, bottom = wait_for("the second screen has no window", self.second_window)
-        x, y = (left + right) // 2, (top + bottom) // 2
-        shell(f"input -d 0 swipe {x} {y} {x + 200} {y + 700} 600")
-        moved = wait_for(lambda: f"the second screen's window lies over the phone's header, at {self.second_window()}",
-                         lambda: (self.second_window() or (0, 0))[1] > HEADER_PX and self.second_window())
-        self.note(f"the second screen's window went from {(left, top, right, bottom)} to {moved}")
+        """The window of the second screen starts over the phone's list of devices, and takes every touch there.
+
+        Just after it came it may take none yet. A swipe then goes through it and pulls down the phone's notifications,
+        so it is swiped again, from where it lies by then, and the notifications are shut."""
+        start = wait_for("the second screen has no window", self.second_window)
+        swipes, again_at = 0, 0.0
+
+        def moved():
+            nonlocal swipes, again_at
+            window = self.second_window()
+            if not window or window[1] > HEADER_PX:
+                return window
+            if time.monotonic() >= again_at:
+                left, top, right, bottom = window
+                x, y = (left + right) // 2, (top + bottom) // 2
+                shell(f"input -d 0 swipe {x} {y} {x + 200} {y + 700} 600")
+                swipes += 1
+                again_at = time.monotonic() + SWIPE_AGAIN_S
+            return None
+        end = wait_for(lambda: f"the second screen's window lies over the phone's header, at {self.second_window()}, "
+                               f"after {swipes} swipes", moved)
+        if swipes > 1:
+            shell("cmd statusbar collapse")
+        self.note(f"the second screen's window went from {start} to {end}; swipes: {swipes}")
 
     @staticmethod
     def second_window():
@@ -651,6 +680,8 @@ class Bench:
                 self.note(f"round {number}, {name}: ➖ not tried, because \"{before.__name__.replace('_', ' ')}\" was red")
                 continue
             try:
+                mark = f"round {number} of {name} begins"
+                shell(f"log -t totum-bench '{mark}'")
                 if journey == journeys[0] and number > 1:
                     self.new_phone()
                 journey()
@@ -664,6 +695,7 @@ class Bench:
             except (Red, subprocess.SubprocessError, OSError, AttributeError, KeyError) as why:
                 self.keep(f"red {name}")
                 missing = f"on {self.receiver.name}: {why if isinstance(why, Red) else repr(why)}"
+                missing += crash_in(shell("logcat -d -s totum-bench:I CCodec:E"), mark)
                 gap = self.receiver.gaps.get(journey.__name__)
                 red += not gap
                 result = f"🟡 a known gap, {gap}; {missing}" if gap else f"❌ {missing}"

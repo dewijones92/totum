@@ -24,5 +24,6 @@ internal fun Bundle.newRefusalThere(counted: RisingCount): PlaybackEvent.Refused
         reason = getString(CastStatus.EXTRA_NEARBY_REFUSED_REASON).orEmpty(),
         mayMoveOn = getBoolean(CastStatus.EXTRA_NEARBY_REFUSED_MOVES_ON),
         fileIsGone = getBoolean(CastStatus.EXTRA_NEARBY_REFUSED_FILE_GONE),
+        wantsANewAddress = getBoolean(CastStatus.EXTRA_NEARBY_REFUSED_RAN_OUT),
     )
 }

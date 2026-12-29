@@ -14,6 +14,7 @@ import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.Says
 import com.dewijones92.totum.playback.cast.control.ScreenControl
+import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.util.concurrent.Executors
@@ -98,6 +99,16 @@ public class TotumTvControl private constructor(
         val said = picture?.let { canPlay?.picture(it) }
         return if (said == Says.No) TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) else TakesFile.As(file.type)
     }
+
+    override fun hears(sound: String): Takes = when (canPlay?.sound(sound)) {
+        is Says.Yes -> Takes.YES
+        Says.No -> Takes.NO
+        Says.Nothing, null -> Takes.NOT_SAID
+    }
+
+    override val saysItTakes: String? get() = canPlay?.onTheWire()
+
+    override val playsWhatItCan: Boolean get() = canPlay != null
 
     override suspend fun reachable(): Boolean {
         val refusal = come()

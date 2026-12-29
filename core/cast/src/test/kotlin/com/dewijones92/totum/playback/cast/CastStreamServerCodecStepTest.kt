@@ -41,9 +41,9 @@ class CastStreamServerCodecStepTest {
     ).also { it.onTvNotStarting = { id, step -> steps += id to step } }
 
     private class MemoryRefusals : RefusalStore {
-        var saved: Map<String, Set<VideoCodecFamily>> = emptyMap()
+        var saved: Map<String, Map<VideoCodecFamily, Long>> = emptyMap()
         override fun load() = saved
-        override fun save(refusals: Map<String, Set<VideoCodecFamily>>) {
+        override fun save(refusals: Map<String, Map<VideoCodecFamily, Long>>) {
             saved = refusals
         }
     }
@@ -144,7 +144,7 @@ class CastStreamServerCodecStepTest {
 
         get("${second.substringBeforeLast('/')}/audio/init.mp4")
 
-        assertEquals(mapOf("odd tv" to setOf(VideoCodecFamily.VP9)), store.saved)
+        assertEquals(mapOf("odd tv" to setOf(VideoCodecFamily.VP9)), store.saved.mapValues { it.value.keys })
         val later = CodecRefusals(store)
         assertEquals(setOf(VideoCodecFamily.VP9), later.refusedFor("Odd TV"))
     }

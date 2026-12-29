@@ -108,6 +108,7 @@ internal fun rememberCue(step: Any, act: Act?, help: Help = Help(), show: suspen
         repeat(if (help.soon) 1 else guide.shownTimes) { nth ->
             if (nth > 0) delay(guide.againAfterMs)
             cue = Cue.HAND
+            if (help.onlyAsked) since.asked = practice.asked
             shows()
             cue = if (help.onlyAsked) Cue.NONE else Cue.GLOW
             since.asked = practice.asked

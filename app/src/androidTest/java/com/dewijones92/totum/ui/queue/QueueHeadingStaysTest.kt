@@ -37,6 +37,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.common.BelowTheStatusBar
 import com.dewijones92.totum.ui.common.HOLD_TO_CONFIRM_TAG
 import com.dewijones92.totum.ui.common.OnASmallScreenWithLargeLetters
 import com.dewijones92.totum.ui.common.ProvidePlayStates
@@ -89,7 +90,11 @@ class QueueHeadingStaysTest {
         around: @Composable (@Composable () -> Unit) -> Unit = { it() },
     ) {
         compose.setContent {
-            around { TotumTheme { ProvidePlayStates(on, onOpenSource = {}) { QueueScreen(on) } } }
+            around {
+                TotumTheme {
+                    BelowTheStatusBar { ProvidePlayStates(on, onOpenSource = {}) { QueueScreen(on) } }
+                }
+            }
         }
         compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(QUEUE_LIST_TAG).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()

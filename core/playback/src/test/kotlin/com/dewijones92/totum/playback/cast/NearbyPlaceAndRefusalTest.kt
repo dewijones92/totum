@@ -1,7 +1,9 @@
 package com.dewijones92.totum.playback.cast
 
 import androidx.media3.common.Player
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -317,6 +319,43 @@ class NearbyPlaceAndRefusalTest {
         control.onEnded(true)
 
         assertEquals(listOf("two" to false), refusals.map { it.mediaId to it.mayMoveOn })
+    }
+
+    @Test
+    fun `an address that ran out is asked for anew once from its place, and after that it is a failure`() {
+        val refusals = mutableListOf<NearbyRefusal>()
+        val control = FakeCastControl(whyFailed = WhyItFailed("it ran out", reason = Reason.ADDRESS_RAN_OUT))
+        val player = bridge(onRefused = { refusals += it })
+        player.attach(control)
+        player.playsFromTheApp("one")
+        control.hears(player, positionMs = 30_000L)
+
+        control.onEnded(true)
+        player.playsFromTheApp("one", startAtMs = 30_000L)
+        control.onEnded(true)
+
+        val asksAnew = NearbyRefusal("one", "it ran out", 30_000L, mayMoveOn = false, wantsANewAddress = true)
+        val failed = NearbyRefusal("one", "it ran out", 30_000L, mayMoveOn = true)
+        assertEquals(listOf(asksAnew, failed), refusals)
+        assertFalse("it is not finished", player.snapshot().playbackState == Player.STATE_ENDED)
+    }
+
+    @Test
+    fun `nothing is asked for while it is paused`() {
+        val refusals = mutableListOf<NearbyRefusal>()
+        val control = FakeCastControl(whyFailed = WhyItFailed("it ran out", reason = Reason.ADDRESS_RAN_OUT))
+        val player = bridge(onRefused = { refusals += it })
+        player.attach(control)
+        player.playsFromTheApp("one")
+        control.hears(player, positionMs = 30_000L)
+        player.setPlayWhenReady(false)
+
+        control.onEnded(true)
+        assertEquals(listOf(false), refusals.map { it.wantsANewAddress })
+        player.setPlayWhenReady(true)
+        control.onEnded(true)
+
+        assertEquals(listOf(false, true), refusals.map { it.wantsANewAddress })
     }
 
     @Test

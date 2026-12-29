@@ -114,7 +114,7 @@ public class CastFailures(
 
         /** For a person. What the system said can hold a path, and goes to the log only. */
         public fun reasonOf(cause: Throwable): String = when {
-            cause.has<SourceGone>() -> "the file is no longer there"
+            cause.has<SourceGone>() -> SourceGone.WORDS
             else -> ownWordsFor(cause) ?: "it could not be read"
         }
 

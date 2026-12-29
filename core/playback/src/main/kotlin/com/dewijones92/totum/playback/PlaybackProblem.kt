@@ -30,7 +30,7 @@ public sealed interface PlaybackProblem {
     }
 
     public data class NoDecoderForSound(public val format: String, public val instead: String?) : PlaybackProblem {
-        override val errorName: String get() = "NO_SOUND_DECODER"
+        override val errorName: String get() = NO_SOUND_DECODER
     }
 
     public val isPicture: Boolean get() = this is CannotDecode && track == TrackKind.VIDEO
@@ -89,3 +89,5 @@ public fun problemOf(errorName: String, format: ErroredFormat?): PlaybackProblem
 }
 
 private const val DECODER_ERRORS = "ERROR_CODE_DECOD"
+
+internal const val NO_SOUND_DECODER = "NO_SOUND_DECODER"

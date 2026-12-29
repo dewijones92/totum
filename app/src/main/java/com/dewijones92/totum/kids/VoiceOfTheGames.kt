@@ -31,6 +31,7 @@ class VoiceOfTheGames(
     private var sound = Sound.NOT_ASKED
     private var tune: Tune? = null
     override val saying: StateFlow<Clip?> = voice.saying
+    override val sounding: StateFlow<Boolean> = voice.sounding
 
     fun open() {
         maySpeak()

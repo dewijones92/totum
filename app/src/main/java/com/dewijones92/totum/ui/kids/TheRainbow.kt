@@ -5,8 +5,10 @@ package com.dewijones92.totum.ui.kids
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.dewijones92.totum.theme.KidsGold
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsRainbow
 import kotlin.math.PI
@@ -23,7 +25,9 @@ internal fun DrawScope.rainbow(within: Rect, shares: List<Float>, seconds: Float
         val arc = within.deflate(band * (nth + 0.5f))
         val colour = KidsRainbow[nth]
         val line = Stroke(band * 0.98f)
-        drawArc(colour, 180f, 180f, useCenter = false, arc.topLeft, arc.size, alpha = PALE, style = line)
+        if (share < 1f) {
+            drawArc(colour, 180f, 180f, useCenter = false, arc.topLeft, arc.size, alpha = PALE, style = line)
+        }
         if (share > 0f) {
             drawArc(colour, 180f, 180f * share, useCenter = false, arc.topLeft, arc.size, style = line)
         }
@@ -33,6 +37,18 @@ internal fun DrawScope.rainbow(within: Rect, shares: List<Float>, seconds: Float
     val tip = tipOf(within.deflate(band * (now + 0.5f)), shares[now])
     drawCircle(KidsLight, band * (0.95f + 0.16f * sin(seconds * 3f)), tip)
     drawCircle(KidsRainbow[now], band * 0.66f, tip)
+}
+
+internal fun DrawScope.starsOn(within: Rect, shares: List<Float>, star: Path) {
+    val band = within.height * BAND
+    shares.forEachIndexed { nth, share ->
+        val arc = within.deflate(band * (nth + 0.5f))
+        repeat((share * STARS).toInt()) { at ->
+            val middle = tipOf(arc, (at + 0.5f) / STARS)
+            placed(star, middle, band * 0.62f, KidsLight)
+            placed(star, middle, band * 0.46f, KidsGold)
+        }
+    }
 }
 
 internal fun DrawScope.glint(within: Rect, nth: Int, along: Float) {
@@ -57,5 +73,6 @@ internal fun overTheSky(size: Size): Rect {
 
 internal val NO_COLOURS = List(KidsRainbow.size) { 0f }
 private const val BAND = 0.036f
+private const val STARS = 12
 private const val PALE = 0.24f
 private const val GLINT = 16f

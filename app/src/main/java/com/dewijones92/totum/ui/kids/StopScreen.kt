@@ -36,7 +36,7 @@ internal fun VoyageScreen(
     visit: Visit,
     look: Look,
     night: Boolean,
-) {
+) = CompositionLocalProvider(LocalRideWeather provides weatherOf(travels.voyage.ride)) {
     val stop = travels.stop
     val lesson = travels.lesson
     when (val beside = travels.aside) {

@@ -3,6 +3,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.cast.control.Sounds
 import java.io.IOException
 
 internal class Mp4Video private constructor(
@@ -15,6 +16,7 @@ internal class Mp4Video private constructor(
     private val frameMs: Long,
     override val durationMs: Long,
     private val clock: FrameClock,
+    override val sound: String?,
 ) : RemuxedVideo {
 
     class Samples(
@@ -53,6 +55,7 @@ internal class Mp4Video private constructor(
 
     private fun startMs(range: IntRange): Long = range.minOf { samples.ptsMs[it] }
 
+    @Suppress("TooManyFunctions")
     companion object {
         private const val MIN_SEGMENT_MS = 2_000L
         private const val MAX_TOP_BOXES = 64
@@ -119,6 +122,7 @@ internal class Mp4Video private constructor(
                 frameMs = frameMs,
                 durationMs = durationMs,
                 clock = clock,
+                sound = soundIn(moov, root),
             )
         }
 
@@ -164,6 +168,17 @@ internal class Mp4Video private constructor(
         private fun pictureIn(bytes: ByteArray, moov: Mp4Layout.Box): Mp4Layout.Box? =
             Mp4Layout.boxes(bytes, moov.dataStart, moov.end).filter { it.type == "trak" }
                 .firstOrNull { handler(bytes, it) == "vide" }
+
+        fun soundOf(head: ByteArray): String? =
+            Mp4Layout.boxes(head, 0, head.size).firstOrNull { it.type == "moov" }?.let { soundIn(head, it) }
+
+        private fun soundIn(bytes: ByteArray, moov: Mp4Layout.Box): String? {
+            val trak = Mp4Layout.boxes(bytes, moov.dataStart, moov.end)
+                .firstOrNull { it.type == "trak" && handler(bytes, it) == "soun" } ?: return null
+            val stsd = Mp4Layout.child(bytes, trak, "mdia", "minf", "stbl", "stsd") ?: return null
+            return Mp4Layout.boxes(bytes, stsd.dataStart + Mp4Layout.STSD_HEADER, stsd.end).firstOrNull()
+                ?.let { Sounds.ofMp4(it.type) }
+        }
 
         private fun handler(moov: ByteArray, trak: Mp4Layout.Box): String? =
             Mp4Layout.child(moov, trak, "mdia", "hdlr")?.let { Mp4Layout.type(moov, it.dataStart + 8) }

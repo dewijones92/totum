@@ -1927,6 +1927,8 @@ class DefaultAppContainer(
             sleepsAfter = sleepTimer::firesAfter,
             explore = { ended -> KidRules.explores(kidLock.playsForKids.value) && exploreMode.afterEnded(ended) },
             otherKindLeft = playbackQueue::onlyOtherKindAhead,
+            nothingLeftOf = playbackQueue.nothingLeftOf,
+            isStillPlaying = { failed -> playbackQueue.nowPlaying.value?.item?.id == failed },
         )
     }
 
@@ -2042,7 +2044,6 @@ class DefaultAppContainer(
             playbackController,
             videoResolver,
             networkStatus,
-            autoPlayNextEnabled,
             prefetchOne,
             applicationScope,
             dropUnreadableCopy = downloadManager::markUnreadable,
@@ -2318,6 +2319,7 @@ class DefaultAppContainer(
             liveRadioGroup = { musicRadio.activeGroupId },
             limitOf = ::pictureLimitOf,
             pictureIsElsewhere = ::playsOnAScreen,
+            youTubeAsksToWait = { polite.asksToWait },
             repeatOneOffForRun = RepeatOneRule(
                 chosen = { appPreferences.settings.value.repeatMode },
                 kidLocked = { kidLock.playsForKids.value },

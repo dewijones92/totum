@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -35,11 +36,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.kids.KIDS_BOX_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
+import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_THING_TAG
+import com.dewijones92.totum.ui.kids.KIDS_TO_THE_ALBUM_TAG
+import com.dewijones92.totum.ui.kids.KIDS_WORLD_TAG
 import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.LocalDriver
 import com.dewijones92.totum.ui.kids.Practice
@@ -56,6 +61,8 @@ internal fun KidsCorner.pastTheLessons() = keep(voyage().pastTheLessons())
 
 internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     val voice = SilentKidsVoice()
+    var timed: TimedKidsVoice? = null
+    private val spoken: KidsVoice get() = timed ?: voice
     var view: View? = null
         private set
     private var pxPerDp = 1f
@@ -67,6 +74,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     var notPinned = false
     var progress = Progress()
     var known = Guide.KNOWN
+    var pressedInstead: ((String) -> Unit)? = null
     val did = mutableListOf<Act>()
     var endsInMs: Long? = null
     var barsDp by mutableStateOf<Int?>(null)
@@ -101,7 +109,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         fromTheVeryStart: Boolean = false,
     ) {
         voyage = if (fromTheVeryStart) from else from.pastTheLessons()
-        travels = Travels(voyage, settings, voice, recorded = emptySet()) { voyage = it }
+        travels = Travels(voyage, settings, spoken, recorded = emptySet(), { progress }) { voyage = it }
         show(first = null, widthDp, heightDp, letters, dark, driver = driver, settings = settings)
     }
 
@@ -165,9 +173,10 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         Surface(Modifier.size(size)) {
             val games = @Composable {
                 val rounds = Rounds(settings, Random(1), progress = { progress })
+                timed?.let { voice -> LaunchedEffect(voice) { voice.speaks() } }
                 KidsGames(
                     rounds,
-                    voice,
+                    spoken,
                     first,
                     weather,
                     firstToPass = 0,
@@ -185,6 +194,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     }
 
     fun touch(tag: String) {
+        untilItIsQuiet()
+        pressedInstead?.let { return it(tag) }
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
     }
@@ -192,6 +203,26 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     fun pass(ms: Long) {
         compose.mainClock.advanceTimeBy(ms)
         compose.waitForIdle()
+    }
+
+    fun stillThere(tag: String): Boolean = shown(tag).isNotEmpty()
+
+    fun untilItEnds() = until { !stillThere(KIDS_HOME_TAG) }
+
+    fun untilItIsQuiet() = until { !voice.sounding.value }
+
+    fun assertSays(word: String) {
+        fun last() = voice.said.lastOrNull().orEmpty().map { it.word.value }
+        until(SAYS_WITHIN_MS) { last() == listOf(word) }
+        assertEquals(listOf(word), last())
+    }
+
+    fun until(atMostMs: Long = AT_MOST_MS, so: () -> Boolean) {
+        var passed = 0L
+        while (passed < atMostMs && !so()) {
+            pass(A_WHILE_MS)
+            passed += A_WHILE_MS
+        }
     }
 
     fun moods(): List<String> = Breadcrumbs.snapshot()
@@ -209,13 +240,24 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     fun flags(): List<Float> = sidesOf(KIDS_FLAG_TAG)
 
     fun flagsOverPlaces(): List<String> {
-        val places = shown(KIDS_STOP_TAG)
+        val places = shown(KIDS_STOP_TAG) + shown(KIDS_WORLD_TAG)
         return shown(KIDS_FLAG_TAG).flatMap { flag ->
             val at = flag.boundsInRoot.deflate(A_PIXEL)
             places.filter { at.overlaps(it.boundsInRoot) }.map {
                 fun told(node: SemanticsNode) = "${node.config[SemanticsProperties.TestTag]} ${node.boundsInRoot}"
                 "${told(flag)} lies over ${told(it)}"
             }
+        }
+    }
+
+    fun signsOnPlaces(): List<String> {
+        val places = shown(KIDS_STOP_TAG)
+        return (shown(KIDS_WORLD_TAG) + shown(KIDS_TO_THE_ALBUM_TAG) + shown(KIDS_BOX_TAG)).flatMap { sign ->
+            val at = sign.boundsInRoot
+            places.filter {
+                val place = it.boundsInRoot
+                (at.center - place.center).getDistance() < at.width / 2 + place.width / 4
+            }.map { "${sign.config[SemanticsProperties.TestTag]} lies on ${it.config[SemanticsProperties.TestTag]}" }
         }
     }
 
@@ -254,6 +296,9 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         const val ROUND_ENDS_MS = 9_000L
         private const val MANGO = "Mango: "
         private const val TOUCHED_DP = 64f
+        private const val A_WHILE_MS = 300L
+        private const val AT_MOST_MS = 30_000L
+        private const val SAYS_WITHIN_MS = 1_500L
         private const val SMALLEST_DP = 63.5f
         private const val A_PIXEL = 1.01f
         private const val SETTINGS_WITHIN_MS = 5_000L

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
+import com.dewijones92.totum.support.KeyboardOnTheScreen
 import com.dewijones92.totum.support.TypedTime
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
@@ -23,6 +24,9 @@ import java.time.ZonedDateTime
 
 class TodayFollowsThePageTest {
 
+    @get:Rule(order = KeyboardOnTheScreen.BEFORE_THE_PAGE)
+    val keyboard = KeyboardOnTheScreen()
+
     @get:Rule
     val composeTestRule = createComposeRule()
 
@@ -30,7 +34,7 @@ class TodayFollowsThePageTest {
     private val monday = LocalDate.of(2026, 10, 5)
     private val halfFive = LocalTime.of(17, 30)
     private val pickup = DailyAlarm("pickup", enabled = true)
-    private val typed = TypedTime(composeTestRule)
+    private val typed = TypedTime(composeTestRule, keyboard)
     private val app = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var alarms: DailyAlarmController
 
@@ -140,8 +144,7 @@ class TodayFollowsThePageTest {
         typed.typeHours(hours)
         typed.otherField()
         typed.typeMinutes(minutes)
-        composeTestRule.onNodeWithTag("time-picker-ok").performClick()
-        composeTestRule.waitForIdle()
+        typed.take()
     }
 
     @Test
@@ -164,7 +167,7 @@ class TodayFollowsThePageTest {
         tap("oneoff-time-Deploy")
         typed.typeInstead()
         typed.typeHours("11")
-        composeTestRule.onNodeWithTag("time-picker-ok").performClick()
+        typed.take()
 
         assertToday(DayState.Set(monday, LocalTime.of(11, 59)), "once-1")
         assertTheCardSays(R.string.oneoff_row_set, app.getString(R.string.dailyalarm_board_today))
