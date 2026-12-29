@@ -1,7 +1,7 @@
 ---
 title: Features
 kind: index
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Features
@@ -139,6 +139,7 @@ alone until they need more.
 | The queue tidies itself weekly (played talk older than 14 days, failed downloads, and played downloads no longer queued) | queue | built 2026-11-06 (tests written 2026-11-07); frees played downloads from 2026-12-12 (JVM tests green; not seen on a phone) | [queue-tidy-up.md](queue-tidy-up.md) |
 | Backups are test-read weekly ("✅ Backup checked 2 days ago") | backup | built 2026-11-06; tests written (`DriveBackupCheckTest` reads every outcome, the row text since 2026-12-24); a real Drive location not checked | [backup-checked.md](backup-checked.md) |
 | A daily mobile-data limit (video plays as sound only past it; 📶 chip) | playback | built 2026-11-06 (tests owed; counter not yet seen on a phone) | [mobile-data-budget.md](mobile-data-budget.md) |
+| 📱 My devices: who is signed in to the home server, what each told about itself, a label and a note for each, signing one or all the others out, and the truth about the YouTube sign-in | settings | built 2026-12-29 (ADR 341; tests on GitHub; not yet tried against the home server) | [my-devices.md](my-devices.md) |
 | Search in Settings (fuzzy, jumps to the row or opens its page) | settings | built 2026-11-06 | [settings-search.md](settings-search.md) |
 | Share and copy link on every item menu; a group shares its list of titles | app | built 2026-11-06 (tests written 2026-11-07; ADR 134) | [share-link.md](share-link.md) |
 | The queue says how many items play with no signal (✈️ chip) and filters to them | queue | built 2026-11-06 (tests written 2026-11-07; ADR 136) | [offline-playable-chip.md](offline-playable-chip.md) |
