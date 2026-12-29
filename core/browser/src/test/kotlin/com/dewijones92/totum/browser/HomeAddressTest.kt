@@ -33,10 +33,8 @@ class HomeAddressTest {
 
     @Test
     fun `what a name turned out to be is judged like an address that is written out`() {
-        val found = mapOf(
-            "192.168.1.1" to true, "127.0.0.1" to true, "::1" to true, "fd00::1" to true, "64:ff9b::a00:1" to true,
-            "8.8.8.8" to false, "2606:4700::1111" to false, "64:ff9b::808:808" to false,
-        )
-        assertEquals(found, found.mapValues { (address, _) -> HomeAddress.isHome(InetAddress.getByName(address)) })
+        val home = listOf("192.168.1.1", "127.0.0.1", "::1", "fd00::1", "64:ff9b::a00:1")
+        val away = listOf("8.8.8.8", "2606:4700::1111", "64:ff9b::808:808")
+        assertEquals(home, (home + away).filter { HomeAddress.isHome(InetAddress.getByName(it)) })
     }
 }

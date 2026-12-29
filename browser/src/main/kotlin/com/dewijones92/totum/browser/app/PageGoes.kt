@@ -73,7 +73,7 @@ internal class PageGoes(
         { answer(isOnTheInternet(to, emptyArray())) },
     )
 
-    private fun isOnTheInternet(to: PageAddress, found: Array<InetAddress>): Boolean {
+    private fun isOnTheInternet(to: PageAddress, found: Array<out InetAddress>): Boolean {
         val isHome = found.any(HomeAddress::isHome)
         if (isHome) BrowserLog.happened(Happened.WALL_HOME_NETWORK)
         if (page.lastAsked != to) return false

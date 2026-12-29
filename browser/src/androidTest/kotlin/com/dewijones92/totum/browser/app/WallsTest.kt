@@ -1,7 +1,6 @@
 package com.dewijones92.totum.browser.app
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.lifecycle.Lifecycle
 import com.dewijones92.totum.browser.BrowserLog

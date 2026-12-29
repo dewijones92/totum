@@ -56,8 +56,9 @@ internal class BlankPageTest(withUBlock: Boolean) : BrowserTest(withUBlock) {
             listOf("over the blank page", "straight").associateWith { way ->
                 val path = "/$round-${way.first()}"
                 val start = SystemClock.elapsedRealtime()
+                val end = start + PAGE_MS
                 if (way == "straight") onMain { browser.open(news.at(path)) } else open(news.at(path))
-                while (onMain { title } != path && SystemClock.elapsedRealtime() < start + PAGE_MS) Thread.sleep(LOOK_MS)
+                while (onMain { title } != path && SystemClock.elapsedRealtime() < end) Thread.sleep(LOOK_MS)
                 (SystemClock.elapsedRealtime() - start).also { onMain { browser.shelf.closeAll(TabKind.ORDINARY) } }
             }
         }
