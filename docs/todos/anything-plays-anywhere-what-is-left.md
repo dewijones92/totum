@@ -34,9 +34,11 @@ updated: 2026-12-29
     (`AudioChain.kt`), the same waiting at a cut silence as `SilenceCutPauseVideoRenderer`, `PlatformVideoCodecSupport` that counts it, so a film is
     not turned away before, and a look at the battery and at a slow phone. It does not take the combs out of an interlaced picture.
 13. **Combs in H.264 from a TV broadcast.** Only MPEG-2 is looked at.
-14. **Tell Media3 that `MediaExtractorCompat` never ends an `.mpg`.** `PsExtractor.read` calls `endOfInputReached` each time it is at the end, and
-    `H262Reader` gives its last picture again for each. Seen in 1.11.1, not found on their tracker (29 Dec 2026). Dewi sees the issue before it
-    is posted. `StaysAtItsEnd` can go once it is mended.
+14. **Take `StaysAtItsEnd` out when Totum moves to Media3 1.12.** 1.11.1 and 1.11.2 give the last picture of an MPEG-2 film again each time its reader
+    is asked at the end. 1.12.0-rc01 and rc02 do not: `H262Reader.endOfInputReached` forgets the picture once it is given, so nothing has to be reported.
+    That is the only picture reader an `.mpg` has, and its sound readers (MP2, AC-3) do nothing at the end; a `.ts` with MPEG-2 uses the same class (all
+    read in their source, 29 Dec 2026; 1.12 was not run). `AnMpeg2FilmEndsOnceTest` tells: its `aKnownDifference...` turns red with the update. Then take
+    the class out; the other two stay, and are red if an end still does not come.
 
 **On a real device, not tried:** which error a Chromecast gives for a sound or a container it does not take, and whether its next load comes
 through after one.

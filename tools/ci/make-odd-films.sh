@@ -43,6 +43,9 @@ setparams=range=tv:color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020n
   make odd-mpeg2.mpg $sound -filter_complex "$(colours 320 180),format=yuv420p[v]" -map '[v]' -map 0:a \
     -c:v mpeg2video -bf 2 -q:v 4 -c:a mp2 -f vob
   "$(dirname "$0")/three-two.py" "${to}/odd-mpeg2.mpg" "${to}/odd-three-two.mpg"
+  # The same picture as a TV broadcast is recorded, smaller because only its end is looked at.
+  make odd-mpeg2.ts $sound -filter_complex "$(colours 160 90),format=yuv420p[v]" -map '[v]' -map 0:a \
+    -c:v mpeg2video -bf 2 -q:v 12 -c:a mp2 -b:a 64k -f mpegts
   # Taken in two halves: every other line is of another moment, here a dark one.
   make odd-halves.mpg $sound -filter_complex "$(colours 352 288),format=yuv420p,\
 geq=lum='if(mod(Y,2),16,lum(X,Y))':cb='cb(X,Y)':cr='cr(X,Y)',setfield=tff[v]" -map '[v]' -map 0:a \

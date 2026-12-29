@@ -83,8 +83,9 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
   A film DVD of a country with 60 Hz holds 24 pictures a second, and every other one says that it stays up half a step longer; that is read too, also
   where a recording changes between the two. A written time is always believed: where the count was too early the film
   jumps to it, and where it was too late the next steps are a fifth shorter until it is right again, never out of order.
-- *An old film has to end.* Media3 1.11.1 hands out the last picture of an `.mpg` again each time its reader is asked at the end, so a converter never
-  saw one. `StaysAtItsEnd` in `:lib:extractors` reads the end once. Whatever a source does, the converter also stops where the sound ends.
+- *An old film has to end.* Media3 1.11.1 hands out the last picture of an MPEG-2 film (`.mpg`, or `.ts` from a TV broadcast) again each time its reader
+  is asked at the end, so a converter never saw one. `StaysAtItsEnd` in `:lib:extractors` reads the end once, and can go with Media3 1.12, which has it
+  mended ([before a Media3 bump](../how-to/media3-bump.md)). Whatever a source does, the converter also stops where the sound ends.
 - *Nothing stands still in silence.* When neither the reader, the decoder nor the encoder moves for ten seconds, that counts as a decoder that broke
   down, and the log says how far each had come.
 - *The Pi never does it.* It has no such converter, and says so.

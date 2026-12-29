@@ -19,6 +19,7 @@ import androidx.media3.extractor.avi.AviExtractor
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.PsExtractor
+import androidx.media3.extractor.ts.TsExtractor
 import com.dewijones92.totum.common.Diag
 import java.io.EOFException
 
@@ -49,7 +50,7 @@ internal class AviMp3Framing(private val delegate: ExtractorsFactory) : Extracto
         when (extractor.underlyingImplementation) {
             is AviExtractor -> FramedAvi(extractor)
             is MatroskaExtractor -> TracksFromTheSeekHead(extractor)
-            is PsExtractor -> StaysAtItsEnd(extractor)
+            is PsExtractor, is TsExtractor -> StaysAtItsEnd(extractor)
             else -> extractor
         },
     )
