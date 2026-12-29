@@ -1,6 +1,9 @@
 package com.dewijones92.totum.ytdlp.process
 
+import com.dewijones92.totum.common.Carries
+import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.OfferedFormats
 import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.DownloadRequest
 import com.dewijones92.totum.ytdlp.ExtractionResult
@@ -113,6 +116,24 @@ class ProcessYtDlpEngineTest {
         assertEquals(listOf("download", URL, "/d", "bv*+ba/b", "", ""), lines.single())
         assertEquals(DownloadEvent.Progress(100, 1000, 9), events[1])
         assertEquals(DownloadEvent.Completed(File("/d/x.mkv")), events.last())
+    }
+
+    @Test
+    fun `what was picked is told before its bytes`() = runTest {
+        val e = ProcessYtDlpEngine(
+            object : CommandRunner {
+                override suspend fun run(args: List<String>) = error("not used")
+                override fun lines(args: List<String>) = flowOf(
+                    """CHOSEN {"id": "251", "carries": "sound", "offered": {"sound": 2, "film": 1, "picture": 9}}""",
+                    "PROGRESS [100, 1000, 9]",
+                    """{"ok": true, "filepath": "/d/x.webm"}""",
+                )
+            },
+        )
+        val events = e.download(DownloadRequest(HttpUrl.of(URL), File("/d"), formatId = "ba")).toList()
+
+        val chosen = DownloadEvent.Chosen(FetchedFormat(Carries.SOUND, "251"), OfferedFormats(2, 1, 9))
+        assertEquals(listOf(chosen, DownloadEvent.Progress(100, 1000, 9)), events.subList(1, 3))
     }
 
     @Test

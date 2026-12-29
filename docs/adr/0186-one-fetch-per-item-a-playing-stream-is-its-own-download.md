@@ -2,7 +2,7 @@
 title: One fetch per item, a playing stream is its own download, and nothing swaps a healthy stream for a file
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # 186. One fetch per item: a playing stream is its own download, and nothing swaps a healthy stream for a file
@@ -302,7 +302,7 @@ code and the test, and has not been seen on a phone.
   is now kept for 12 hours in a report, because the wait can outlast the ordinary half hour.
 - **What the copy fetched is counted at the network**, for its own reads only. The completion line tells it apart from what was already there from the player.
 
-**The row says why it creeps** (added later the same day; the words are the coordinator's choice, Dewi was away):
+**The row says why it creeps** (added later the same day; the words are the coordinator's choice):
 `⬇️ Web → 📱 Phone · 43% · 🎧 saved as you play it`.
 
 - It is a kind of download state beside "Waiting for Wi-Fi" (`DownloadPhase.BehindThePlayer`), so the one function for these words
@@ -318,3 +318,16 @@ code and the test, and has not been seen on a phone.
 
 **Not built:** letting the download run ahead of the player. It changes how the player reads, so it waits for Dewi:
 [the todo](../todos/a-playing-items-download-waits-for-its-end.md).
+
+
+## Amended 2026-12-29: no phone could make this copy since 27 Nov, and the player never waits either
+
+[ADR 345](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) found it. The amendment of 27 Nov says the player keeps a source of its own
+with `FLAG_BLOCK_ON_CACHE`. The code of that day did something else: the player's `playbackSources` and the cast relay call the same
+`cachedHttpFactory`, and that function was given the relay's source. So from that day the player did not wait for a locked part, and nothing told the
+copy where the cache is: every copy ended with `the playback cache is not open`. The tests built the other source themselves and passed.
+
+- **One source for both**, `PlaybackCache.factory`, without the flag: what every phone has had since 27 Nov. Playback is unchanged.
+- **Only the copy waits**, through a source of its own (`TeeFill`) that comes with every offer.
+- **What that costs:** when the player jumps into a part the copy is fetching at that moment, it fetches that part itself, once more.
+- **Tested with the player's real sources** (`ThePlayersOwnSourcesMakeADownloadTest`, instrumented). Not yet seen on a phone.

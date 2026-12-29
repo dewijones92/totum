@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Managing downloads
@@ -502,3 +502,16 @@ of the size and version it was cut from; a rest that does not match is not joine
 on the Pi, a finished download whose row could not be written is written again until it is, and one deleted while its recovery
 waits for room stays deleted. On the phone a full disk is Room's own error, not an `IOException`, so there the row still waits
 for `recoverStranded()`.
+
+## Sound only is never a film by itself (2026-12-29, [ADR 345](../adr/0345-a-sound-only-download-never-fetches-a-film-by-itself.md))
+
+- **Where the sound is looked for:** the copy at home or the bytes of the playing stream, then yt-dlp's sound by itself, then the app's own signed-in
+  route, and only when none has it the smallest film that has sound. A site with one file per video still gives that file.
+- **A file far too big to be only the sound** of that length is noticed as soon as its size is known. What the app fetches by itself is stopped in its
+  first bytes and deleted. What you tapped goes on, and a message says how big it is, once.
+- **Under Failed** such a row says `🎬 Only a film of 1.05 GB was to be had, and its sound weighs … at most, so it is not fetched by itself`, with
+  **🎬 Fetch it anyway**. 🔁 Try all again, and a group tried again, look for the sound once more and fetch no film, whatever the row failed of
+  before. On the Pi's list the same words and the same rule.
+- **The log says once per file what comes**: `dewidebug <id> fetches 🎧 sound by itself, format 251, webm, … by yt-dlp [asked for its sound; offered …;
+  passed over: …]`. Not on any screen yet.
+- Not tried on a phone. Tests: [the list](../tests/_index.md).

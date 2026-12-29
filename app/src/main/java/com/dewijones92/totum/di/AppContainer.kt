@@ -251,6 +251,7 @@ import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.downloads.home.PrefsKeptAtHome
 import com.dewijones92.totum.downloads.home.chosenForHome
 import com.dewijones92.totum.downloads.home.sendHome
+import com.dewijones92.totum.downloads.home.tellBigForItsSound
 import com.dewijones92.totum.downloads.home.tellLargerThanAsked
 import com.dewijones92.totum.downloads.observeStandings
 import com.dewijones92.totum.durations.LengthBackfill
@@ -1703,6 +1704,7 @@ class DefaultAppContainer(
             automaticMayUse = { signal -> autoDownloadAllowedOn(metered = signal.metered) },
             health = networkHealth,
             captions = downloadedCaptions,
+            tellTooBig = { tellBigForItsSound(context, it) },
         )
     }
 
