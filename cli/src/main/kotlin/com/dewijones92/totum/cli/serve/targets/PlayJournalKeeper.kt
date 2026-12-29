@@ -73,7 +73,7 @@ internal class PlayJournalKeeper private constructor(
         private const val QUIET_LOG_EVERY = 30
 
         fun open(file: File, clock: () -> Long = System::currentTimeMillis): PlayJournalKeeper {
-            val log = EpochLog(file, TargetPlayEntry.serializer(), "plays journal")
+            val log = EpochLog(file, TargetPlayEntry.serializer(), "plays journal", ownerOnly = true)
             val loaded = log.open()
             val journal = TargetPlayJournal(
                 loaded.epoch,

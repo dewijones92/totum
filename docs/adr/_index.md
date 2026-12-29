@@ -131,7 +131,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 112 | [The boost is at full loudness at once, not after it has caught up](0112-the-boost-is-at-full-loudness-at-once.md) | Accepted |
 | 113 | [An AI service on the Pi, and health the Pi judges](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) | Accepted, amended 2026-12-25 (`ai-serve` has a log; neither service logs what was asked or answered) |
 | 114 | [Back and forward through what played](0114-back-and-forward-through-what-played.md) | Accepted |
-| 115 | [The boost can listen for speech, two ways, each with feedback](0115-the-boost-can-listen-for-speech.md) | Accepted |
+| 115 | [The boost can listen for speech, two ways, each with feedback](0115-the-boost-can-listen-for-speech.md) | Superseded by 335 |
 | 116 | [A speaker's queue plays on the Pi, on the shared queue model](0116-speaker-queues-play-on-the-pi.md) | Accepted |
 | 117 | [A restarted clock can run for its own length, for that sitting only](0117-a-restarted-clock-can-run-for-its-own-length.md) | Accepted |
 | 118 | [Every new-content notification can be switched off, per group and per kind](0118-every-new-content-notification-can-be-switched-off.md) | Accepted |
@@ -333,7 +333,9 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 326 | [The actions of a whole list come back with a small scroll up](0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md) | Accepted |
 | 327 | [A picture that fails here never stops the queue](0327-a-picture-that-fails-here-never-stops-the-queue.md) | Accepted |
 | 328 | [Gradle asks Google's copy of Maven Central first, and goes on when it fails](0328-gradle-asks-googles-copy-of-maven-central-first.md) | Accepted |
+| 330 | [The Pi plays karaoke songs, and keeps neither their names nor the page](0330-the-pi-plays-karaoke-songs-and-keeps-neither-their-names-nor-the-page.md) | Accepted |
 | 331 | [A jump made during a rescue is kept](0331-a-jump-made-during-a-rescue-is-kept.md) | Accepted |
+| 335 | [The speech-aware settings go, and Even out stays as it is](0335-the-speech-aware-settings-go-and-even-out-stays.md) | Accepted |
 | 336 | [A device that goes away by itself leaves the item paused on the phone](0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md) | Accepted |
 | 337 | [A clock that can be read across a table](0337-a-clock-that-can-be-read-across-a-table.md) | Accepted |
 | 343 | [A label says who talks and what is a clip, and who says so](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) | Accepted |

@@ -48,6 +48,18 @@ class GlobalVolumeBoostTest {
     }
 
     @Test
+    fun `a boost that was speech-aware becomes evening out, and one that was off stays off`() {
+        for (way in listOf("MEASURE", "LIFT")) {
+            assertEquals(VolumeBoost.EVEN_OUT, VolumeBoost.AUTO.afterSpeechAware(way))
+            assertEquals(VolumeBoost.EVEN_OUT, VolumeBoost.EVEN_OUT.afterSpeechAware(way))
+            assertEquals(VolumeBoost.OFF, VolumeBoost.OFF.afterSpeechAware(way))
+        }
+        for (way in listOf(null, "OFF", "SHOUT")) {
+            for (boost in VolumeBoost.entries) assertEquals(boost, boost.afterSpeechAware(way))
+        }
+    }
+
+    @Test
     fun `the no-op store always reports off`() = runTest {
         NoOpVolumeBoostStore.save(VolumeBoost.AUTO)
 

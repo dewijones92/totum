@@ -1,13 +1,13 @@
 ---
 title: The boost can listen for speech, two ways, each with feedback
 kind: adr
-status: accepted
-updated: 2026-11-01
+status: superseded by 0335
+updated: 2026-12-29
 ---
 
 # 115. The boost can listen for speech, two ways, each with feedback
 
-- Status: Accepted (an experiment: the way Dewi does not like will be removed)
+- Status: Superseded by 335 (both settings are gone; Dewi said yes on 2026-12-29)
 - Date: 2026-11-01
 
 ## Context
