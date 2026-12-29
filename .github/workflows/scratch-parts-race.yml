@@ -1,0 +1,151 @@
+name: Parts race
+
+on:
+  push:
+    branches: [scratch/parts-race]
+
+concurrency:
+  group: parts-race
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+
+jobs:
+  pictures:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: small
+            profile: ""
+            classes: com.dewijones92.totum.ui.common.ADialogActivityHasOneWindowTest,com.dewijones92.totum.recorder.TheRecorderKeepsWhatWasSwitchedOffTest,com.dewijones92.totum.ui.ReportDialogTest,com.dewijones92.totum.reminders.TheStoresOnThePhoneKeepWhatWasChosenTest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          script: |
+            tools/ci/emulator-ready.py
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} -Pandroid.testInstrumentationRunnerArguments.shots=no-heads-ups || { adb logcat -d -b all > logcat.txt; exit 1; }
+      - name: Contact sheets
+        if: always()
+        run: |
+          tools/ci/apt-install.sh imagemagick
+          mkdir -p sheets/wide sheets/high
+          find . -path '*connected_android_test_additional_output*' -name '*.png' | sort | while read -r shot; do
+            name=$(basename "$shot" .png)
+            case "$name" in
+              *tablet*|*sideways*|*800x360*|*-wide*) convert "$shot" -gravity north -crop 100%x29%+0+0 +repage -resize 760x "sheets/wide/$name.png" ;;
+              *) convert "$shot" -resize 340x "sheets/high/$name.png" ;;
+            esac
+          done
+          montage -label '%t' sheets/wide/*.png -tile 2x5 -geometry +6+6 sheets/sheet-wide-%02d.png || true
+          montage -label '%t' sheets/high/*.png -tile 5x2 -geometry +6+6 sheets/sheet-high-%02d.png || true
+          rm -r sheets/wide sheets/high
+          ls sheets
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sheets-${{ matrix.part }}
+          path: sheets
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-${{ matrix.part }}
+          path: |
+            **/build/outputs/connected_android_test_additional_output/**
+            **/build/outputs/androidTest-results/**/*.xml
+            logcat.txt
+
+  race:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        load: [calm, busy]
+        half: [a, b]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: python3 scratch.py
+      - run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          script: |
+            tools/ci/emulator-ready.py
+            ./gradlew --no-daemon :app:installDebug :app:installDebugAndroidTest
+            bash scratch/race4.sh ${{ matrix.load }} ${{ matrix.half }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: race-${{ matrix.load }}-${{ matrix.half }}
+          path: race
+
+  style:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: ./gradlew --no-daemon --continue detekt cpdCheck :app:compileDebugAndroidTestKotlin
+      - if: ${{ !cancelled() }}
+        run: git diff > detekt.patch; wc -l detekt.patch
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: detekt
+          path: detekt.patch
+      - if: ${{ !cancelled() }}
+        run: git fetch -q --depth=1 origin main && pip install -q pyyaml==6.0.3 $(python3 tools/ci/ytdlp_pins.py) -r server/totum-cli/requirements.txt && server/totum-cli/patches/apply.sh python3 && python3 tools/ci/preflight.py
+
