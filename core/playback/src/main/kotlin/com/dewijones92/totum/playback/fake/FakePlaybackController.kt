@@ -21,6 +21,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
 import com.dewijones92.totum.playback.PlaybackProblem
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.PlayerLoudness
 import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.ScreenTargets
 import com.dewijones92.totum.playback.SeekSteps
@@ -478,7 +479,17 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     override fun setFadeLevel(level: Float) {
         fadeLevels += level
+        loudness.fadeTo(level)
     }
+
+    public val heardLevels: MutableList<Float> = CopyOnWriteArrayList()
+    private val loudness: PlayerLoudness = PlayerLoudness(::hearLoudness)
+
+    private fun hearLoudness() {
+        heardLevels += loudness.level
+    }
+
+    override fun lowerForASound(): AutoCloseable = loudness.lower()
 
     public var castVolumeAsked: Float? = null
 
