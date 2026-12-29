@@ -29,6 +29,15 @@ WRITTEN_OUT = {
     "ear": ("ˈɪə", "ˈiːə", "ˈɪːə"),
     "Mango": ("mˈaŋɡɔ", "mˈaŋɡɡɔ", "mˈaŋɡoː"),
     "mefusen": ("mɛvˈiːsɛn", "mɛvvˈiːsɛn", "mɛˈviːssɛn", "mɛvˈɪːsɛnn"),
+    "triongl": ("trrɪˈɔŋl", "trriˈɔŋɡl", "tərɪˈɔŋl"),
+    "pont": ("ppˈɔntt", "pˈɔnntt", "ppˈɔnt"),
+    "deilen": ("ddˈeɪlɛn", "dˈeɪllɛn", "ddˈeɪllɛnn"),
+    "baner": ("bbˈanɛr", "bˈannɛr", "bbˈannɛrr"),
+    "gitâr": ("ɡɪtˈaːr", "ɡitˈaːrr", "ɡɡɪttˈaːr"),
+    "porffor": ("ppˈɔrfɔr", "ppˈɔrrfɔr", "ppˈɔrffɔrr"),
+    "llusern": ("ɬɬˈiːsɛrn", "ɬˈiːssɛrn", "ɬɬˈɪsɛrrn"),
+    "llwglyd": ("ɬɬˈʊɡlɪd", "ɬˈuːɡlɪd", "ɬɬˈuːɡlɪd"),
+    "cragen": ("krrˈaːɡɛn", "kərˈaːɡɛn", "krrˈaːɡɡɛn"),
 }
 WRITTEN_OUT_WAYS = list(itertools.product((0.4, 0.667), (0.3, 0.6), (1.1, 1.3)))
 KOKORO_VOICES = ("zf_001", "zf_002", "zf_003", "zf_017")

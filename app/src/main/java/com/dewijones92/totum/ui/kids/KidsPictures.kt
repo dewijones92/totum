@@ -44,6 +44,19 @@ internal object KidsPictures {
         "oven" to R.drawable.kids_oven,
         "oven hot" to R.drawable.kids_oven_hot,
         "shell" to R.drawable.kids_shell,
+        "circle" to R.drawable.kids_circle,
+        "square" to R.drawable.kids_square,
+        "triangle" to R.drawable.kids_triangle,
+        "bridge" to R.drawable.kids_bridge,
+        "skull" to R.drawable.kids_skull,
+        "neck" to R.drawable.kids_neck,
+        "ribs" to R.drawable.kids_ribs,
+        "tail" to R.drawable.kids_tail,
+        "legs" to R.drawable.kids_legs,
+        "boat red" to R.drawable.kids_boat_red,
+        "boat yellow" to R.drawable.kids_boat_yellow,
+        "boat green" to R.drawable.kids_boat_green,
+        "boat blue" to R.drawable.kids_boat_blue,
     )
     private val held = LruCache<String, ImageBitmap>(HELD)
 

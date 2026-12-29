@@ -57,7 +57,7 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
             at = nth
             lively.touch()
             travels.say(thing.word.value, after = Noise.CHIME.takeIf { nth == 0 })
-            delay(EACH_MS)
+            travels.settles(EACH_MS)
         }
         delay(if (opens) STANDS_MS else STANDS_MS * 4)
         over()
@@ -69,7 +69,7 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { over() },
     ) {
-        Scenery(Place.MEADOW, Air(night = false), look.clock, Modifier.fillMaxSize())
+        story.chapter.look.land.let { GroundAt(it.place, look, it.night) }
         ColourComes(story, travels.voyage, look)
         OnABoard(Modifier.safeDrawingPadding()) { board ->
             if (opens) Thinks(board, tells[at], look, lively) else Friends(board, story.chapter, travels, look)
@@ -83,17 +83,22 @@ internal fun StoryScene(story: Aside.Story, travels: Travels, look: Look) {
 private fun ColourComes(story: Aside.Story, voyage: Voyage, look: Look) {
     val was = (story as? Aside.Closes)?.was
     val again = was == 1f
-    val comes = was != null && !again
     val nth = story.chapter.ordinal
-    val now = if (again) 1f else voyage.coloured(story.chapter)
-    val grown = remember { Animatable(if (again) 0f else was ?: now) }
-    LaunchedEffect(Unit) { if (was != null) grown.animateTo(now, tween(COMES_MS, delayMillis = 500)) }
+    val before = 1f - 1f / story.chapter.stops.size
+    val now = voyage.coloured(story.chapter)
+    val star = remember { starPath() }
+    val comes = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { if (was != null) comes.animateTo(1f, tween(COMES_MS, delayMillis = 500)) }
     Spacer(
         Modifier.fillMaxSize().safeDrawingPadding().drawBehind {
             val sky = overTheSky(size)
             val colours = voyage.rainbow
-            rainbow(sky, if (comes) colours.having(nth, grown.value) else colours, look.clock.floatValue)
-            if (again && nth < Voyage.COLOURS) glint(sky, nth, grown.value)
+            val share = if (was == null) now else was + (now - was) * comes.value
+            rainbow(sky, colours.having(nth, share), look.clock.floatValue)
+            val stars = if (again && story.chapter == Chapter.FESTIVAL) ALL_THE_STARS else voyage.starred
+            val lit = before + (1f - before) * comes.value
+            starsOn(sky, if (was != null && voyage.ride > 0) stars.having(nth, lit) else stars, star)
+            if (again && nth < Voyage.COLOURS) glint(sky, nth, comes.value)
         },
     )
 }
@@ -161,6 +166,7 @@ private fun Friends(board: Board, chapter: Chapter, travels: Travels, look: Look
 }
 
 internal const val KIDS_SCENE_TAG = "kids-scene"
-private val CAKES = setOf(Chapter.BIRTHDAY)
+private val ALL_THE_STARS = List(Voyage.COLOURS) { 1f }
+private val CAKES = setOf(Chapter.BIRTHDAY, Chapter.FESTIVAL)
 private const val EACH_MS = 1_300L
 private const val COMES_MS = 2_200

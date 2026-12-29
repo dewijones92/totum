@@ -52,7 +52,6 @@ import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWheel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -66,10 +65,10 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
     LaunchedEffect(loading.done) {
         if (!loading.done) return@LaunchedEffect
         practice.done(Act.LOAD)
-        delay(STANDS_MS)
+        travels.settles(STANDS_MS)
         travels.finish(travels.voyage.luggage.copy(friends = field.aboard - PumpkinField.PUMPKIN))
     }
-    Scenery(Place.MEADOW, Air(night = false), look.clock, Modifier.fillMaxSize())
+    GroundAt(Place.MEADOW, look)
     StopScreen(travels, look, voice, asked) {
         OnABoard { board ->
             Farm(board)
@@ -83,7 +82,8 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
                     fits
                 }
             } else {
-                Tractor(board, field, look.clock) { at ->
+                val spoken = Words.written(travels.clip(checkNotNull(field.asked).what.word))
+                Tractor(board, field, look.clock, spoken) { at ->
                     val next = field.drive(at)
                     val met = next.aboard - field.aboard.toSet()
                     if (next.done && !field.done) practice.done(Act.DRIVE)
@@ -107,7 +107,7 @@ private fun Farm(board: Board) {
 }
 
 @Composable
-private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, onMove: (Dot) -> Unit) {
+private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, spoken: String, onMove: (Dot) -> Unit) {
     val at = remember { Animatable(board.spot(field.tractor), Offset.VectorConverter) }
     var right by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
@@ -116,8 +116,9 @@ private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, onMove
         if (abs(to.x - at.value.x) > board.side * 0.02f) right = to.x > at.value.x
         scope.launch { at.animateTo(to, ROLLS) { move(board.dot(value)) } }
     }
+    val onward by rememberUpdatedState { field.asked?.let { drive(board.spot(it.at)) } }
     Box(
-        Modifier.fillMaxSize().testTag(KIDS_FIELD_TAG).pointerInput(board) {
+        Modifier.fillMaxSize().testTag(KIDS_FIELD_TAG).spokenButton(spoken) { onward() }.pointerInput(board) {
             awaitEachGesture {
                 val down = awaitFirstDown()
                 drive(down.position)
@@ -148,7 +149,7 @@ private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, onMove
                 to = asked.at,
                 act = Act.DRIVE,
                 glow = board.middleOf(tractor, 0.3f),
-            ) { drive(board.spot(asked.at)) }
+            ) { onward() }
         }
     }
 }
