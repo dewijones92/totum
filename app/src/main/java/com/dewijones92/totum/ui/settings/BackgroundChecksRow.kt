@@ -7,16 +7,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.jobs.BackgroundCheck
 import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.lastLookLine
 import com.dewijones92.totum.ui.common.LocalNow
+
+@Composable
+internal fun BackgroundChecksRow(container: AppContainer) {
+    val metered = remember(container, LocalNow.current) { container.networkHealth.now().metered }
+    BackgroundChecksRow(container.lastRuns, metered)
+}
 
 @Composable
 internal fun BackgroundChecksRow(lastRuns: LastRuns, metered: Boolean) {
