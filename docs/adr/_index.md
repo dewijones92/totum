@@ -328,3 +328,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 324 | [Totum TV decodes for itself, and says what it can and cannot play](0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md) | Accepted |
 | 325 | [The heading of the queue group you are in stays at the top](0325-the-heading-of-the-queue-group-you-are-in-stays-at-the-top.md) | Accepted |
 | 326 | [The actions of a whole list come back with a small scroll up](0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md) | Accepted |
+| 330 | [The Pi plays karaoke songs, and keeps neither their names nor the page](0330-the-pi-plays-karaoke-songs-and-keeps-neither-their-names-nor-the-page.md) | Accepted |

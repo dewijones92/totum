@@ -2,7 +2,7 @@
 title: A karaoke song is kept by its id, and looked up when it plays
 kind: adr
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 305. A karaoke song is kept by its id, and looked up when it plays
@@ -43,7 +43,7 @@ looks real and leads nowhere would be a trap for every place that reads one. A n
 | History | the id is written, whatever address the player held |
 | Share | the title alone |
 | Saving on the phone | not offered yet |
-| The Pi's devices | refused with a sentence, and the song plays on the phone; the Pi cannot look a song up yet |
+| The Pi's devices | the Pi looks the song up itself ([ADR 330](0330-the-pi-plays-karaoke-songs-and-keeps-neither-their-names-nor-the-page.md)); an older Pi is not asked, and the song plays on the phone with a sentence |
 | An older version of Totum | finds nothing to play, not a file called after the song |
 
 **`:core:karaoke` reads the page's format.** A file with a higher `format` is refused with "update Totum". A song, a file or a field that this
@@ -73,4 +73,4 @@ does not put the song in line. A list that comes after the address was changed i
   found through the list of songs when it is drawn. A list read in the last five minutes is used again. When
   the page did not answer, it is not asked again for a picture for 30 seconds; **Try again** asks at once.
 - The report's text loses a word that happens to be the title of a song on the page. That is the safe side.
-- Not done: slow films and other keys, the words as text in the player, saving a song, the Pi.
+- Not done: slow films and other keys, the words as text in the player, saving a song.

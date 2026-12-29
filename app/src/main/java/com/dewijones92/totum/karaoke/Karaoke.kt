@@ -4,15 +4,19 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
+import com.dewijones92.totum.data.targets.KaraokePageAsk
 import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.KaraokeSongId
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayRoute
+import com.dewijones92.totum.domain.PlayableItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 
 /** The owner's karaoke page, as the phone uses it (ADR 305). */
 class Karaoke(
@@ -25,6 +29,7 @@ class Karaoke(
 
     @Volatile
     private var last: LastRead? = null
+    private val seen = ConcurrentHashMap<KaraokeSongId, KaraokeSong>()
 
     val settings: StateFlow<KaraokeSettings> = choices.settings
 
@@ -85,16 +90,26 @@ class Karaoke(
         return PlayRoute.AudioStream(route.playable.copy(item = item), viaAudioOnlyUrl = route.soundOnly)
     }
 
+    /** What the Pi needs to find the songs, or null while there is no page. */
+    fun page(): KaraokePageAsk? =
+        settings.value.takeIf { it.isOn }?.let { KaraokePageAsk(it.address, it.singer == Singer.ON) }
+
+    /** A song read since the app started, with its name. */
+    fun known(id: MediaItemId): PlayableItem? = KaraokeIds.parse(id)?.let(seen::get)?.toPlayable()
+
     private fun keep(address: String, songs: List<KaraokeSong>?) {
         if (songs == null && last?.takeIf(::isGood)?.songs != null) return
         last = LastRead(address, clock(), songs)
         remember(songs.orEmpty())
     }
 
-    private fun remember(songs: List<KaraokeSong>) = choices.remember(
-        ids = songs.flatMapTo(mutableSetOf()) { listOf(KaraokeIds.id(it.id).value, "/${it.id.value}") },
-        names = songs.flatMapTo(mutableSetOf()) { listOf(it.title.both, it.credit.both) },
-    )
+    private fun remember(songs: List<KaraokeSong>) {
+        songs.forEach { seen[it.id] = it }
+        choices.remember(
+            ids = songs.flatMapTo(mutableSetOf()) { listOf(KaraokeIds.id(it.id).value, "/${it.id.value}") },
+            names = songs.flatMapTo(mutableSetOf()) { listOf(it.title.both, it.credit.both) },
+        )
+    }
 
     private fun isGood(read: LastRead): Boolean {
         val goodFor = if (read.songs == null) NO_ANSWER_GOOD_FOR_MS else LIST_GOOD_FOR_MS
@@ -112,13 +127,8 @@ class Karaoke(
 
 private fun FetchResult.asAnswer(): KaraokeAnswer<String> = when (this) {
     is FetchResult.Success -> KaraokeAnswer.Ok(body)
-    is FetchResult.Failure -> KaraokeAnswer.No(
-        if (httpStatus in NOT_THERE) KaraokeProblem.NOT_THERE else KaraokeProblem.NO_ANSWER,
-    )
+    is FetchResult.Failure -> KaraokeAnswer.No(KaraokeProblem.ofNoFile(httpStatus))
 }
-
-/** Not found, and gone. Anything else is trouble at the page, which says nothing about its address. */
-private val NOT_THERE = setOf(404, 410)
 
 private fun <T> KaraokeAnswer<T>.inWords(ok: (T) -> String): String = when (this) {
     is KaraokeAnswer.Ok -> ok(value)
