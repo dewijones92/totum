@@ -2831,5 +2831,6 @@ chain, from the download manager down, over a site that has only films.
 | The disc stands out from the dial, and its colours differ without red and green | JVM unit | `:app` `TheDiscCanBeSeenTest` |
 | Which view a key, a shortcut or a locked clock shows, also when what it showed is gone; when the digits change | JVM unit | `:app` `WhatTheBigViewShowsTest` |
 | The padlock keeps each change once | JVM unit | `:app` `PadlockTest` |
+| Back leaves the locked big clock open, on the real clock page, and closes it once it is unlocked | instrumented | `:app` `BackLeavesTheLockedClockOpenTest`, `TheBigClockTest.whileLockedNoTapChangesAnythingAndTheScreenStaysOn` |
 | The big view in each phase, upright, sideways, on a tablet and with the largest letters; one big Start; the end and a tap that stops the sound; locked, 25 taps and back change nothing and a 3-second hold unlocks; 💡 and 🌙 are remembered; the number shown is the length that starts; a timer too many says so and keeps what was typed; the page; pictures `big-*`, `page-*` | instrumented | `:app` `TheBigClockTest` |
 | With the real app and the screen off a timer ends on time, sounds as an alarm, turns the screen on, opens itself and goes quiet by itself; a paused one does not; picture `end-after-screen-off` | instrumented | `:app` `ATimerEndsWithTheScreenOffTest` |
