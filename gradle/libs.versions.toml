@@ -1,6 +1,6 @@
 [versions]
 reorderable = "3.1.0"
-compileSdk = "37.1"
+compileSdk = "37.2"
 minSdk = "33"
 tvMinSdk = "24"
 targetSdk = "37"
