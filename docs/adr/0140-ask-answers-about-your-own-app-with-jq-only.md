@@ -2,7 +2,7 @@
 title: Ask answers about your own app with jq only, and keeps the data away from the web
 kind: adr
 status: accepted
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # 140. Ask answers about your own app with jq only, and keeps the data away from the web
@@ -204,7 +204,8 @@ The last two prompt changes (always `both` when a web part exists; "my podcast /
 to web) were made after round 4 and re-run on the five cases that prompted them, not on the whole spread.
 
 Cost and time on the laptop: the router is 3 to 8 s and about $0.0004; an app call is 14 to 36 s, 1 to 8 jq calls and
-$0.002 to $0.007; a question is therefore 20 to 45 s end to end. The Pi's Haiku effort is medium as before.
+$0.002 to $0.007; a question is therefore 20 to 45 s end to end. The Pi's Haiku effort was medium for these runs; since
+2026-12-29 it is low, always ([ADR 113](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md)).
 
 ## Consequences
 

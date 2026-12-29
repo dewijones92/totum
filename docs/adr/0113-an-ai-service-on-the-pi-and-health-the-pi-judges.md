@@ -2,7 +2,7 @@
 title: An AI service on the Pi, and health the Pi judges
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # 113. An AI service on the Pi, and health the Pi judges
@@ -52,8 +52,11 @@ Pi; Matrix and a phone banner when something breaks.
   `requestId` (Totum sends one per attempt) and free-form `meta` (Totum sends the attempt number); all of it is logged
   and kept with the usage record, and `/usage` lists the last 20 calls with it.
 
-- **Medium effort, always** (2026-11-01, Dewi: *"make sure … the AI service is locked to medium reasoning"*): every
-  call runs `claude -p --model haiku --effort medium`; `/health` says `"effort":"medium"`.
+- **Low effort, always** (2026-12-29, Dewi: *"Haiku should never run on anything above low reasoning effort"*): every
+  call runs `claude -p --model haiku --effort low`; `/health` says `"effort":"low"`. It is one constant on the server
+  (`EFFORT`), and no caller and no request can ask for more. Where an answer gets worse, the cure is a clearer prompt or a
+  check in code. Until then it was medium, always (2026-11-01, Dewi: *"make sure … the AI service is locked to medium
+  reasoning"*). The service on the Pi is updated by hand and stays at medium until that is done.
 
 ## Consequences
 

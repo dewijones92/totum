@@ -221,4 +221,5 @@ internal class ClaudeCodeCompleter(
     }
 }
 
-internal const val EFFORT = "medium"
+/** The one place for it: no caller and no request can ask for more (ADR 113). */
+internal const val EFFORT = "low"
