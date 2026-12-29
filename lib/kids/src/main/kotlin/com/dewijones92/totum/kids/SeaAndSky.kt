@@ -38,7 +38,7 @@ public data class Rings(val heights: List<Float>, val through: Int = 0) {
     }
 }
 
-public data class Joining(val stars: List<Dot>, val joined: Int = 0) {
+public data class Joining(val stars: List<Dot>, val shows: Passenger.Ours, val joined: Int = 0) {
     public val asked: Int? get() = joined.takeIf { it < stars.size }
     public val done: Boolean get() = asked == null
 
@@ -52,12 +52,27 @@ public object SeaAndSky {
         { Dot(it, 0.86f - 0.68f * sin(it * PI.toFloat())) },
         { Dot(it, 0.24f + 0.52f * abs((it * 4f).mod(2f) - 1f)) },
         { at -> turning(at) },
+        { Dot(it, 0.8f - 0.56f * abs(sin(it * 2 * PI.toFloat()))) },
+        { Dot(it, 0.2f + 0.6f * it + 0.12f * sin(it * 4 * PI.toFloat())) },
+        { Dot(it, 0.16f + 0.66f * sin(it * PI.toFloat())) },
+        { Dot(it, 0.5f + 0.34f * it * sin(it * 4 * PI.toFloat())) },
     )
     private val PICTURES = listOf(
-        listOf(0.06f to 0.5f, 0.3f to 0.24f, 0.62f to 0.28f, 0.95f to 0.12f, 0.8f to 0.62f, 0.4f to 0.8f),
-        listOf(0.5f to 0.06f, 0.8f to 0.42f, 0.55f to 0.55f, 0.95f to 0.72f, 0.72f to 0.92f, 0.24f to 0.9f),
-        listOf(0.5f to 0.3f, 0.76f to 0.1f, 0.95f to 0.36f, 0.5f to 0.92f, 0.06f to 0.36f, 0.24f to 0.1f),
-    ).map { stars -> stars.map { (x, y) -> Dot(x, y) } }
+        ("🐟" to "fish") to
+            listOf(0.06f to 0.5f, 0.3f to 0.24f, 0.62f to 0.28f, 0.95f to 0.12f, 0.8f to 0.62f, 0.4f to 0.8f),
+        ("⛵" to "boat") to
+            listOf(0.5f to 0.06f, 0.8f to 0.42f, 0.55f to 0.55f, 0.95f to 0.72f, 0.72f to 0.92f, 0.24f to 0.9f),
+        ("❤️" to "heart") to
+            listOf(0.5f to 0.3f, 0.76f to 0.1f, 0.95f to 0.36f, 0.5f to 0.92f, 0.06f to 0.36f, 0.24f to 0.1f),
+        ("🚀" to "rocket") to
+            listOf(0.95f to 0.06f, 0.8f to 0.55f, 0.55f to 0.94f, 0.4f to 0.62f, 0.05f to 0.5f, 0.5f to 0.2f),
+        ("🔔" to "bell") to
+            listOf(0.5f to 0.05f, 0.8f to 0.34f, 0.96f to 0.82f, 0.5f to 0.95f, 0.04f to 0.82f, 0.2f to 0.34f),
+        ("🍃" to "leaf") to
+            listOf(0.05f to 0.94f, 0.18f to 0.48f, 0.52f to 0.14f, 0.95f to 0.06f, 0.86f to 0.52f, 0.5f to 0.82f),
+    ).map { (shows, stars) ->
+        Joining(stars.map { (x, y) -> Dot(x, y) }, Passenger.Ours(shows.first, WordId(shows.second)))
+    }
     private val HEIGHTS = listOf(0.25f, 0.5f, 0.78f)
 
     private fun turning(at: Float): Dot {
@@ -84,5 +99,5 @@ public object SeaAndSky {
     }
 
     public fun stars(step: Step, ride: Int): Joining =
-        Joining(PICTURES[ride.mod(PICTURES.size)].let { it.take((4 + step.ordinal / 2).coerceAtMost(it.size)) })
+        PICTURES[ride.mod(PICTURES.size)].let { it.copy(stars = it.stars.take(4 + step.ordinal / 2)) }
 }

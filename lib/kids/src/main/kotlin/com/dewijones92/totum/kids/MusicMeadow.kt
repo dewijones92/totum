@@ -52,6 +52,9 @@ public object MusicMeadow {
         listOf(2, 3, 4, 3, 2, 1, 0, 0),
         listOf(0, 1, 2, 2, 3, 2, 1, 0),
         listOf(4, 3, 2, 3, 4, 4, 2, 0),
+        listOf(0, 2, 1, 3, 2, 4, 1, 0),
+        listOf(3, 3, 4, 2, 1, 2, 1, 0),
+        listOf(1, 2, 0, 1, 3, 4, 2, 0),
     )
 
     public fun song(step: Step, ride: Int): Song =

@@ -43,7 +43,7 @@ class NoStarLiesOnAnotherTest(private val wide: Int, private val high: Int, priv
         private const val ALL_STARS = 6
         private const val BARS = 24
         private val SCREENS = listOf(1280 to 800, 360 to 800, 800 to 360)
-        private val RIDES = 0..2
+        private val RIDES = 0..5
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}x{1} picture {2}")

@@ -23,8 +23,8 @@ class MusicMeadowTest {
     fun `songs grow with the child, stay on the keys and change with the round`() {
         val long = Step.entries.map { MusicMeadow.song(it, ride = 0).notes.size }
         assertEquals(listOf(3, 4, 5, 6, 7, 8), long)
-        val songs = (0..2).map { MusicMeadow.song(Step.SIXTH, it).notes }
-        assertEquals(3, songs.toSet().size)
+        val songs = (0..5).map { MusicMeadow.song(Step.SIXTH, it).notes }
+        assertEquals(6, songs.toSet().size)
         assertTrue(songs.flatten().all { it in 0 until Instrument.PIANO.notes })
     }
 

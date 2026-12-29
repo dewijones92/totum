@@ -125,10 +125,9 @@ private fun Ring(board: Board, high: Float, nth: Int, passed: Boolean) {
 
 @Composable
 internal fun StarsStop(travels: Travels, look: Look) {
-    val ride = travels.voyage.ride
-    var joining by remember { mutableStateOf(SeaAndSky.stars(travels.size, ride)) }
+    var joining by remember { mutableStateOf(SeaAndSky.stars(travels.size, travels.voyage.ride)) }
     val practice = LocalPractice.current
-    val shows = SHOWN[ride.mod(SHOWN.size)]
+    val shows = joining.shows
     fun touch(star: Int) {
         val next = joining.touch(star)
         if (next == joining) {
@@ -136,12 +135,12 @@ internal fun StarsStop(travels: Travels, look: Look) {
             practice.missed()
             return
         }
-        travels.say(listOfNotNull(numbered(star + 1), shows.second.takeIf { next.done }), after = Noise.CHIME)
+        travels.say(listOfNotNull(numbered(star + 1), shows.word.value.takeIf { next.done }), after = Noise.CHIME)
         travels.tells(Happening.InPlace)
         if (next.done) practice.done(Act.CONNECT)
         joining = next
     }
-    val asked = if (joining.done) shows.second else "star"
+    val asked = if (joining.done) shows.word.value else "star"
     WholeStop(
         travels = travels,
         look = look,
@@ -158,7 +157,7 @@ internal fun StarsStop(travels: Travels, look: Look) {
         )
         if (joining.done) {
             val side = board.share(0.5f)
-            Hopping(shows.first, side, now = true, look, Modifier.standing(board, side) { sky.middle(board) })
+            Hopping(shows.drawn, side, now = true, look, Modifier.standing(board, side) { sky.middle(board) })
         }
         joining.stars.forEachIndexed { nth, at ->
             key(nth) { Star(board, board.dot(sky.spot(at)), nth, lit = nth < joining.joined, look) { touch(nth) } }
@@ -205,7 +204,6 @@ private fun DrawScope.joined(stars: List<Offset>, whole: Boolean, side: Float) {
     }
 }
 
-private val SHOWN = listOf("🐟" to "fish", "⛵" to "boat", "❤️" to "heart")
 internal const val KIDS_HEIGHT_TAG = "kids-height"
 internal const val KIDS_STAR_TAG = "kids-star-"
 private const val PLANE_AT = 0.27f
