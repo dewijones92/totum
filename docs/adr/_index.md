@@ -339,4 +339,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 336 | [A device that goes away by itself leaves the item paused on the phone](0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md) | Accepted |
 | 337 | [A clock that can be read across a table](0337-a-clock-that-can-be-read-across-a-table.md) | Accepted |
 | 341 | [My devices: who is signed in, and a way to end it](0341-my-devices-who-is-signed-in-and-a-way-to-end-it.md) | Accepted |
+| 343 | [A label says who talks and what is a clip, and who says so](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) | Accepted |
 | 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |

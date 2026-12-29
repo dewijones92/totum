@@ -1,5 +1,6 @@
 package com.dewijones92.totum.video
 
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.JellyfinApi
@@ -36,12 +37,14 @@ class JellyfinResumeStoreTest {
         var reportHang: CompletableDeferred<Unit>? = null
         var refusal: HomeAnswer.No? = null
         val reports = mutableListOf<JellyfinProgress>()
+        var reads = 0
 
         override suspend fun browse(parent: String?, start: Int): HomeAnswer<JellyfinListing> = HomeAnswer.No("x")
 
         override fun streamUrl(item: JellyfinItem): HttpUrl = HttpUrl.of("https://x/s")
 
         override suspend fun progress(ids: List<String>): HomeAnswer<JellyfinProgressList> {
+            reads++
             hang?.await()
             return answer ?: HomeAnswer.Ok(JellyfinProgressList(listOfNotNull(held)))
         }
@@ -64,6 +67,8 @@ class JellyfinResumeStoreTest {
     private var offline = false
     private var now = 100_000L
     private var disk = "{}"
+    private var token = "first sign-in"
+    private val nobody = HomeAnswer.No("ℹ️ no Jellyfin user is set up", 503, notSetUp = true)
 
     private fun TestScope.store() = JellyfinResumeStore(
         inner = local,
@@ -74,6 +79,7 @@ class JellyfinResumeStoreTest {
             load = { UnsentPositions.decode(disk) },
             keep = { disk = UnsentPositions.encode(it) },
         ),
+        signIn = { token },
         clock = { now },
         readTimeoutMs = 1_500,
         pushEveryMs = 30_000,
@@ -241,6 +247,82 @@ class JellyfinResumeStoreTest {
         runCurrent()
         assertEquals(listOf(jid, "a", "b"), pi.reports.map { it.id })
         assertTrue(UnsentPositions.decode(disk).isEmpty())
+    }
+
+    @Test
+    fun `a home server with nobody to keep places for is asked once in a play, and says so once`() = runTest {
+        Breadcrumbs.clear()
+        pi.answer = nobody
+        pi.refusal = nobody
+        val store = store()
+        memory.save(film, 60_000, 7_200_000, Chosen.NO)
+
+        assertEquals(60_000L, store.resumePositionMs(film))
+        repeat(10) { push ->
+            store.save(film, 70_000L + push, 7_200_000, Chosen.NO)
+            advanceTimeBy(30_001)
+        }
+        store.save(film, 90_000, 7_200_000, Chosen.BY_SEEKING)
+        store.sendUnsent("the network is back")
+        store.resumePositionMs(film)
+        runCurrent()
+
+        assertEquals("asked at the start and never again", 1, pi.reads)
+        assertEquals(emptyList<JellyfinProgress>(), pi.reports)
+        assertEquals("the newest place waits", listOf(90_000L), UnsentPositions.decode(disk).map { it.positionMs })
+        assertEquals(1, Breadcrumbs.snapshot().count { "keeps no places" in it.message })
+    }
+
+    @Test
+    fun `a play that asked nothing at its start is refused once and not every thirty seconds`() = runTest {
+        pi.refusal = nobody
+        val store = store()
+        repeat(10) { push ->
+            store.save(film, 70_000L + push, 7_200_000, Chosen.NO)
+            advanceTimeBy(30_001)
+        }
+        assertEquals(1, pi.reports.size)
+    }
+
+    @Test
+    fun `another item asks again, and once there is a user everything that waited goes`() = runTest {
+        val other = "cccccccccccccccccccccccccccccccc"
+        pi.answer = nobody
+        pi.refusal = nobody
+        val store = store()
+        store.resumePositionMs(film)
+        store.save(film, 40_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+
+        pi.answer = null
+        pi.refusal = null
+        store.resumePositionMs(MediaItemId("jellyfin:$other"))
+        store.save(MediaItemId("jellyfin:$other"), 5_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+
+        assertEquals(2, pi.reads)
+        assertEquals(listOf(other to 5_000L, jid to 40_000L), pi.reports.map { it.id to it.positionMs })
+        assertTrue(UnsentPositions.decode(disk).isEmpty())
+    }
+
+    @Test
+    fun `a new sign-in asks again, and so does an app start`() = runTest {
+        pi.refusal = nobody
+        val store = store()
+        store.save(film, 40_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        store.save(film, 50_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        assertEquals(1, pi.reports.size)
+
+        token = "second sign-in"
+        store.save(film, 60_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        assertEquals("the new sign-in", listOf(40_000L, 60_000L), pi.reports.map { it.positionMs })
+
+        pi.refusal = null
+        store().sendUnsent("the app started")
+        assertEquals("the app start", listOf(40_000L, 60_000L, 60_000L), pi.reports.map { it.positionMs })
     }
 
     @Test

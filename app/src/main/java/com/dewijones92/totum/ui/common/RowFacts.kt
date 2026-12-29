@@ -23,5 +23,5 @@ fun rowFacts(item: MediaItem, pillar: MediaKind): List<String> {
     } else {
         null
     }
-    return mediaItemFacts(item, pillar, LocalNow.current, albumYear = year)
+    return mediaItemFacts(item, pillar, LocalNow.current, albumYear = year) + listOfNotNull(labelLine(item))
 }

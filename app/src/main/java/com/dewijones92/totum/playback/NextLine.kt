@@ -22,6 +22,11 @@ internal sealed interface NextLine {
         override val diagName: String get() = "explore-picks"
     }
 
+    /** Something follows, and what it is is only known when the next round is shuffled. */
+    data class Reshuffles(val why: String) : NextLine {
+        override val diagName: String get() = "none:$why"
+    }
+
     data class Unknown(val why: String) : NextLine {
         override val diagName: String get() = "none:$why"
     }
@@ -67,14 +72,14 @@ private fun repeatGroupNext(
         ?: return nextAfterThePlace(inputs.snapshot, playing.id, playing.listening, passOver)
             ?.let { NextLine.Queued(titleOf(it.item)) }
             ?: NextLine.Unknown("nothing is queued after it")
-    if (inputs.repeat.reshuffles) return NextLine.Unknown("the group reshuffles for its next round")
+    if (inputs.repeat.reshuffles) return NextLine.Reshuffles("the group reshuffles for its next round")
     return NextLine.Queued(titleOf(inputs.snapshot.entries[restart].item.item))
 }
 
 private fun afterTheQueue(inputs: NextLineInputs, keepTo: Listening, titleOf: (MediaItem) -> String): NextLine {
     if (!inputs.repeat.repeatsQueue) return NextLine.Unknown("nothing is queued after it")
-    if (inputs.repeat.reshuffles) return NextLine.Unknown("the queue reshuffles for its next round")
     val first = inputs.snapshot.entries.firstOrNull { keepTo.admits(it.item) }
         ?: return NextLine.Unknown("nothing of its kind to repeat")
+    if (inputs.repeat.reshuffles) return NextLine.Reshuffles("the queue reshuffles for its next round")
     return NextLine.Queued(titleOf(first.item.item))
 }

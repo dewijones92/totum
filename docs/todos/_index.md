@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Backlog
@@ -23,6 +23,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
 | [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | done 2026-12-28 (ADRs 201 and 303 amended; not seen on a real TV) |
 | [A DLNA TV that says goodbye stays in the list for a while](a-tv-that-says-goodbye-stays-in-the-list-for-a-while.md) | casting | low | open 2026-12-28 (needs a socket that listens) |
+| [Ask can look at some of several equal rows](ask-looks-at-some-of-several-equal-rows.md) | ask | low | open 2026-12-29 |
+| [The labels of items long gone stay in the database](labels-of-items-long-gone-stay-in-the-database.md) | labels | low | open 2026-12-29 |
 | [A karaoke song cannot be saved on the phone](a-karaoke-song-cannot-be-saved-on-the-phone.md) | karaoke/downloads | medium | open 2026-12-26 |
 | [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | ✅ done 2026-12-28 (ADR 305) |
 | [Karaoke on the Pi's devices](karaoke-on-the-pis-devices.md) | karaoke/pi | medium | done 2026-12-29 (ADR 330; not tried on the real Pi) |
@@ -353,6 +355,7 @@ command).
 | [Does HDR content cast properly?](hdr-casting.md) | casting | medium | open — raised 2026-10-31 to discuss; no facts gathered yet |
 | [Boost by speech: measure (and maybe lift) only detected speech](speech-gated-boost.md) | playback | medium | done 2026-12-29: tried and taken out (ADR 335) |
 | [A model subscription of Dewi's own for the Pi, and a weekly value check](pi-model-subscription.md) | pi/infra | medium | to discuss 2026-11-01 |
+| [The place is told late after some cut pauses](the-place-is-told-late-after-a-cut-pause.md) | playback | medium | open 2026-12-29 (cause found by reading, not proven by a test; no change yet) |
 | [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [What the next library batch should take along](next-library-batch.md) | ci | low | open 2026-12-25: two CI runners, both Aerarium's, still on Ubuntu 24.04 |
 | [A TV that drops out during the hand-over loses the chosen item without a word](a-tv-that-drops-out-during-the-hand-over-loses-the-item.md) | casting | low | open 2026-12-26 |

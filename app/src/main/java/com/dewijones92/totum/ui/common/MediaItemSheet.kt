@@ -140,6 +140,7 @@ internal fun ActionSheet(
             SheetAction(extras.onStartDiscover, Icons.Outlined.TravelExplore, R.string.music_start_discover, onDismiss)
             StarAction(extras.item, onDismiss)
             SpoilerShieldActions(extras.item, sourcePillar, onDismiss)
+            extras.item?.let { SetLabelsSection(it) }
             StarListAction(extras.starList, title, onDismiss)
             SheetAction(notForMeActionOf(extras), Icons.Outlined.ThumbDown, R.string.not_for_me, onDismiss)
             ShareSheetActions(extras.item, extras.onShareList, onDismiss)

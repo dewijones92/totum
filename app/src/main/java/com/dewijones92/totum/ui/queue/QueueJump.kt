@@ -23,6 +23,7 @@ import com.dewijones92.totum.ui.common.coveredAtTheTop
 import com.dewijones92.totum.ui.common.spansOnScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal fun playingRowIndex(entries: List<QueueEntry>, target: Int, collapsed: Set<String>): Int {
     val row = queueRows(entries, collapsed, dragging = false, playing = target)
@@ -76,7 +77,13 @@ internal fun rememberJumpToPlaying(
     onCollapsedChange: (Set<String>) -> Unit,
 ): () -> Unit {
     val latest by rememberUpdatedState(surface.snapshot to collapsed)
-    return rememberJumpToPlayingRow(listState, surface.queue.name, jumpWhenOpened = true, ready = surface.jumpsOnOpen) {
+    return rememberJumpToPlayingRow(
+        listState,
+        surface.queue.name,
+        jumpWhenOpened = true,
+        ready = surface.jumpsOnOpen,
+        playing = { latest.first.current?.item?.item?.id },
+    ) {
         val (snapshot, hidden) = latest
         val entry = snapshot.current
         if (entry == null) {
@@ -98,21 +105,24 @@ internal fun rememberJumpToPlayingRow(
     queue: String,
     jumpWhenOpened: Boolean,
     ready: Boolean = true,
+    playing: () -> Any?,
     locate: () -> PlayingSpot?,
 ): () -> Unit {
     val scope = rememberCoroutineScope()
     val latestLocate by rememberUpdatedState(locate)
+    val latestPlaying by rememberUpdatedState(playing)
     val latestQueue by rememberUpdatedState(queue)
-    fun go(why: String, onlyIfHidden: Boolean) {
+    suspend fun go(why: String, onlyIfHidden: Boolean) {
         val spot = latestLocate()
         if (spot == null) {
             Diag.log("queue", "no playing item to jump to on $latestQueue ($why)")
             return
         }
-        scope.launch {
-            withFrameNanos { }
-            listState.jumpTo(latestQueue, spot.row, spot.key, why, onlyIfHidden)
-        }
+        withFrameNanos { }
+        listState.jumpTo(latestQueue, spot.row, spot.key, why, onlyIfHidden)
+    }
+    fun pressed() {
+        scope.launch { go("the jump button", onlyIfHidden = false) }
     }
     if (jumpWhenOpened) {
         LaunchedEffect(queue, ready) {
@@ -121,11 +131,28 @@ internal fun rememberJumpToPlayingRow(
                 return@LaunchedEffect
             }
             snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+            val before = latestPlaying()
             go("the queue opened", onlyIfHidden = true)
+            val opened = listState.place()
+            val another = withTimeoutOrNull(JUST_OPENED_MS) { snapshotFlow { latestPlaying() }.first { it != before } }
+            if (another == null) return@LaunchedEffect
+            if (listState.place() == opened) {
+                go("another item started just after the queue opened", onlyIfHidden = true)
+            } else {
+                Diag.log("queue", "another item started just after $queue opened; the list was moved, so it stays")
+            }
         }
     }
-    return remember { { go("the jump button", onlyIfHidden = false) } }
+    return remember { { pressed() } }
 }
+
+private fun LazyListState.place() = firstVisibleItemIndex to firstVisibleItemScrollOffset
+
+/**
+ * An item that was asked for on another tab can become the playing one a moment after the queue is shown. Later than
+ * this the page does not follow by itself: it would move, or unfold a group, under somebody who is reading it.
+ */
+internal const val JUST_OPENED_MS = 5_000L
 
 @Composable
 internal fun JumpToPlayingButton(onClick: () -> Unit) {

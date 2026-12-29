@@ -118,6 +118,20 @@ class HomePiCallTest {
     }
 
     @Test
+    fun `not set up is the home server's own word where a 503 means that, and nowhere else`() {
+        val jellyfin = HomePiCall(OkHttpClient(), { "device" }, "test", misses, unavailableIsNotSetUp = true)
+        fun askedOf(code: Int, body: String, pi: HomePiCall = jellyfin): HomeAnswer.No {
+            server.enqueue(MockResponse.Builder().code(code).body(body).build())
+            return runBlocking { pi.call("GET /x", get("/x")) { it } } as HomeAnswer.No
+        }
+
+        assertTrue(askedOf(503, """{"error":"ℹ️ no user is set up"}""").notSetUp)
+        assertFalse(askedOf(503, "<html>Service Temporarily Unavailable</html>").notSetUp)
+        assertFalse(askedOf(502, """{"error":"❌ Jellyfin did not answer"}""").notSetUp)
+        assertFalse(askedOf(503, """{"error":"the server's background work has stopped"}""", pi()).notSetUp)
+    }
+
+    @Test
     fun `an answer is reached, and forgetting the missed routes empties the record`() {
         server.enqueue(MockResponse.Builder().code(200).body("""{"ok":true}""").build())
         val ok = runBlocking { pi().call("GET /x", get("/x")) { it } }

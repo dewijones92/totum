@@ -125,7 +125,7 @@ class JellyfinClientTest {
         server.enqueue(MockResponse.Builder().code(502).body("""{"error":"❌ Jellyfin did not answer"}""").build())
 
         assertEquals(
-            HomeAnswer.No("ℹ️ Jellyfin isn't set up on the home server", 503),
+            HomeAnswer.No("ℹ️ Jellyfin isn't set up on the home server", 503, notSetUp = true),
             client().browse(null),
         )
         assertEquals(HomeAnswer.No("❌ Jellyfin did not answer", 502), client().browse(null))

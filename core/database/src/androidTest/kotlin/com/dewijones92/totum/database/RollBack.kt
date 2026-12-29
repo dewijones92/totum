@@ -26,6 +26,7 @@ private val TABLES_ADDED_AT: Map<Int, List<String>> = mapOf(
         "shared_playlist_waiting",
         "shared_playlist_state",
     ),
+    34 to listOf("item_labels"),
 )
 
 internal fun SupportSQLiteDatabase.rollBackTo(version: Int) {

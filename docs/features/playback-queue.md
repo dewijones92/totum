@@ -320,6 +320,12 @@ has groups. Jumping expands the playing item's group if it is collapsed, scrolls
 (`playingRowIndex`, taken from `queueRows` itself), then settles on the row by its key. The collapsed set now lives
 above the header, so the toggle and the list share it. Logged: `jumped to the playing item on this phone (…): row N key=…, found at M`.
 
+**Just after the page opens it looks once more (29 Dec 2026; the choice is Claude's).** An item asked for on another tab, or by back and
+forward, reaches the queue a moment later, so a page opened at once jumped for the old item and stayed there. When another item becomes
+the playing one within 5 seconds of opening and the list has not been moved, it jumps to that one too, if its row is not on the screen.
+Later than that, or once the list was moved, it stays: it would move under somebody who is reading it. Logged: `another item
+started just after the queue opened`, or `another item started just after <queue> opened; the list was moved, so it stays`. Tests: `JumpToPlayingLandsOnItTest`.
+
 **A device's queue has the same button (2026-12-02, [ADR 180](../adr/0180-the-selected-device-owns-the-dock-bar-and-the-remote-page-is-a-card-over-its-list.md), amended).**
 Dewi: *"the Target icon that skips to the current playing item within the queue? Yeah that's not within other cues and it should
 be."* The remote page of a Pi target (speaker, TV, Chromecast, DLNA, AirPlay, Kodi, Jellyfin app, browser: they all share it) shows
@@ -381,8 +387,9 @@ every 2 hours on Wi-Fi, on opening, or by ⋮ → 🔄 Pull new uploads. See [AD
   playing item is tinted (since 24 Dec 2026 down to its last row, ADR 268), titled "▶️ <group>", and says "🔊 Playing now" or "⏸️ Paused here" ([ADR 63](../adr/0063-the-queue-says-whose-each-run-is.md)).
 - Auto-play and gapless arming stay in music or in talk; the other kind is passed over and stays queued; with only the
   other kind left, Explore takes over if on, else the queue stops ([ADR 64](../adr/0064-auto-play-stays-in-music-or-talk.md)).
-- With auto-play next off the queue stays at the end of an item. The player, the small player and the card of the TV then say so,
-  with a button that turns it on and goes on (29 Dec 2026, [ADR 336](../adr/0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)). Tests: `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest`.
+- With auto-play next off the queue stays at the end of an item, unless repeat one plays it again. When that setting is the only reason
+  and something would follow, the player, the small player and the card of the TV say so, with a button that turns it on and goes on
+  (29 Dec 2026, [ADR 336](../adr/0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)). Tests: `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest`.
 - The header's sort sheet sorts every group within itself; a group's ⋮ sorts that group. Both change the play order
   after the playing item, with Undo; its filters only hide rows ([sort-and-filter.md](sort-and-filter.md)).
 - The header's buttons wrap under the title; the title used to be squeezed to one letter at phone width.

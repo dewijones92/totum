@@ -39,7 +39,7 @@ public class JellyfinClient(
     private val base: String,
     token: () -> String,
 ) : JellyfinApi {
-    private val pi = HomePiCall(client, token, "jellyfin")
+    private val pi = HomePiCall(client, token, "jellyfin", unavailableIsNotSetUp = true)
     private val videos = ConcurrentHashMap<String, JellyfinVideo>()
 
     override suspend fun browse(parent: String?, start: Int): HomeAnswer<JellyfinListing> {
