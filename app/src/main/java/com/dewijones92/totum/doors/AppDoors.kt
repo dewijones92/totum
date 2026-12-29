@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.update
 
 data class Asker(val app: String, val name: String?)
 
-data class KnockNote(val atMs: Long, val door: AppDoor, val asker: Asker?, val answered: Boolean)
+data class KnockNote(val atMs: Long, val door: AppDoor, val asker: Asker?, val refusal: Refusal?) {
+    val answered: Boolean get() = refusal == null
+}
 
 class AppDoors(
     private val container: AppContainer,
@@ -29,7 +31,7 @@ class AppDoors(
         get() = mapOf(
             "doors.switches" to switches.choices.value.toString(),
             "doors.lately" to notes.value.joinToString(" | ") {
-                "${it.door} by ${it.asker?.app ?: "an app without a name"} answered=${it.answered} at ${it.atMs}"
+                "${it.door} by ${it.asker?.app ?: "an app without a name"} refused=${it.refusal} at ${it.atMs}"
             }.ifEmpty { "none in this run" },
             "doors.dropped" to keeper.droppedSoFar.toString(),
         )
@@ -42,7 +44,7 @@ class AppDoors(
             container.kidLock.locked.value,
             switches.choices.value,
         )
-        if (away == TurnedAway.TOO_MANY) return
+        if (away == TurnedAway.DROPPED) return
         val asker = whoAsks()
         if (door == null) {
             Diag.warn(DoorKeeper.TAG, "dewidebug a knock on no door at all, from ${asker?.app}; ignored")
@@ -53,7 +55,7 @@ class AppDoors(
         } else {
             refuse(context, away)
         }
-        notes.update { (listOf(KnockNote(nowMs(), door, asker, answered = answer.done)) + it).take(KEPT) }
+        notes.update { (listOf(KnockNote(nowMs(), door, asker, answer.refusal)) + it).take(KEPT) }
         Diag.log(
             DoorKeeper.TAG,
             "dewidebug knock on $door (${door.level}) by ${asker?.app ?: "an app without a name"}: ${answer.note}",
@@ -62,7 +64,7 @@ class AppDoors(
 
     private fun refuse(context: Context, why: TurnedAway): Answer {
         why.words?.let { container.teller.failed(context.getString(it), DoorKeeper.TAG) }
-        return Answer(done = false, "refused, ${why.note}")
+        return Answer("refused, ${why.note}", why)
     }
 
     private fun understand(context: Context, door: AppDoor, letter: Letter, asker: Asker?): Answer =
@@ -70,9 +72,9 @@ class AppDoors(
             is Read.Understood -> DoorActs(context, container, switches, asker).act(read.knock)
             is Read.NotUnderstood -> {
                 container.teller.failed(context.getString(read.wrong.words), DoorKeeper.TAG)
-                Answer(done = false, "refused, its ${read.wrong} is wrong")
+                Answer("refused, its ${read.wrong} is wrong", read.wrong)
             }
-            Read.Elsewhere -> Answer(done = false, "not answered here")
+            Read.Elsewhere -> Answer("not answered here", TurnedAway.WRONG_ENTRANCE)
         }
 
     private companion object {
@@ -80,6 +82,6 @@ class AppDoors(
     }
 }
 
-data class Answer(val done: Boolean, val note: String)
+data class Answer(val note: String, val refusal: Refusal? = null)
 
 internal fun Context.nameOf(asker: Asker?): String = asker?.name ?: getString(R.string.door_some_app)

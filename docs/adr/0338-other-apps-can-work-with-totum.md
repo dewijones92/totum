@@ -50,9 +50,9 @@ name of the alias it came through is checked, so that sending "pause" straight t
 
 **6. Every value is read once, by its type, with a range**, before anything is done, and the names are cut to one line. At most 10 knocks a
 minute of a kind and 30 in all. A knock on no door, or at the wrong entrance, has a limit of 3 a minute of its own: it neither uses up the
-turns of right knocks nor fills the log. What is dropped is counted, with one line a minute at most. Every other knock is logged with who
-asked, its door and the answer, never the words. Totum says on the screen which app did something; what was put in the queue can be taken
-out with Undo.
+turns of right knocks nor fills the log. What is dropped is counted, with one line in the log and one under "Lately" a minute at most.
+Every other knock is logged with who asked, its door and the answer, never the words. "Lately" says why a knock was refused. Totum says on
+the screen which app did something; what was put in the queue can be taken out with Undo.
 
 While the clock is locked no knock starts, fills in or quiets a timer. On the screen the sound of a locked clock stops only for somebody who
 holds the padlock, so an app does not get around that either.

@@ -26,6 +26,7 @@ import com.dewijones92.totum.doors.DoorChoices
 import com.dewijones92.totum.doors.DoorLevel
 import com.dewijones92.totum.doors.KnockNote
 import com.dewijones92.totum.doors.nameOf
+import com.dewijones92.totum.doors.reasonFor
 import com.dewijones92.totum.ui.common.BackHeader
 
 @Composable
@@ -71,16 +72,25 @@ private fun DoorSwitchRows(choices: DoorChoices, choose: (DoorChoices) -> Unit) 
 @Composable
 private fun LatelyLine(note: KnockNote) {
     val context = LocalContext.current
-    Text(
-        stringResource(
-            if (note.answered) R.string.doors_lately_answered else R.string.doors_lately_refused,
-            context.atTime(note.atMs),
-            context.nameOf(note.asker),
-            stringResource(note.door.help),
-        ),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    )
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(
+            stringResource(
+                if (note.answered) R.string.doors_lately_answered else R.string.doors_lately_refused,
+                context.atTime(note.atMs),
+                context.nameOf(note.asker),
+                stringResource(note.door.help),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        note.refusal?.let {
+            Text(
+                stringResource(it.reasonFor(note.door)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 24.dp),
+            )
+        }
+    }
 }
 
 @Composable

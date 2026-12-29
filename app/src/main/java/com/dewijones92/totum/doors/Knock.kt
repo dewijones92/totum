@@ -40,7 +40,7 @@ sealed interface Knock {
     data class Download(val video: HttpUrl) : Knock
 }
 
-enum class Wrong(@StringRes val words: Int) {
+enum class Wrong(@StringRes val words: Int) : Refusal {
     LENGTH(R.string.door_wrong_length),
     TIME(R.string.door_wrong_time),
     MINUTES(R.string.door_wrong_minutes),

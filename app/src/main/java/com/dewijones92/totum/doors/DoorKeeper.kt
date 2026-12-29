@@ -5,12 +5,13 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import kotlinx.serialization.Serializable
 
-enum class TurnedAway(val note: String, @StringRes val words: Int?) {
+enum class TurnedAway(val note: String, @StringRes val words: Int?) : Refusal {
     NO_DOOR("there is no such door", null),
     WRONG_ENTRANCE("it came by an entrance that is not this door's", null),
     KID_LOCK("the kid lock is on", R.string.door_kid_lock),
     SWITCHED_OFF("its switch in Settings is off", R.string.door_switched_off),
     TOO_MANY("too many in a minute", null),
+    DROPPED("too many in a minute, which was told already", null),
 }
 
 class DoorKeeper(private val nowMs: () -> Long) {
@@ -24,40 +25,38 @@ class DoorKeeper(private val nowMs: () -> Long) {
     fun turnsAway(door: AppDoor?, entrance: String?, kidLocked: Boolean, choices: DoorChoices): TurnedAway? = when {
         door == null -> strayed(TurnedAway.NO_DOOR)
         entrance?.substringAfterLast('.') != door.entrance.entry -> strayed(TurnedAway.WRONG_ENTRANCE)
-        isOneTooMany(door) -> TurnedAway.TOO_MANY
-        kidLocked -> TurnedAway.KID_LOCK
-        !choices.allow(door) -> TurnedAway.SWITCHED_OFF
-        else -> null
+        else -> tooOften(door) ?: when {
+            kidLocked -> TurnedAway.KID_LOCK
+            !choices.allow(door) -> TurnedAway.SWITCHED_OFF
+            else -> null
+        }
     }
 
     private fun strayed(why: TurnedAway): TurnedAway = synchronized(this) {
         val now = nowMs()
         strays.removeAll { now - it >= MINUTE_MS }
-        if (strays.size >= MOST_STRAYS) {
-            drop(now, why.note)
-            return TurnedAway.TOO_MANY
-        }
+        if (strays.size >= MOST_STRAYS) return drop(now, why.note)
         strays.addLast(now)
         why
     }
 
-    private fun drop(now: Long, last: String) {
+    private fun drop(now: Long, last: String): TurnedAway {
         dropped++
-        if (toldAtMs?.let { now - it < MINUTE_MS } == true) return
+        if (toldAtMs?.let { now - it < MINUTE_MS } == true) return TurnedAway.DROPPED
         toldAtMs = now
         Diag.warn(TAG, "dewidebug knocks dropped so far: $dropped, the last one: $last")
+        return TurnedAway.TOO_MANY
     }
 
-    private fun isOneTooMany(door: AppDoor): Boolean = synchronized(this) {
+    private fun tooOften(door: AppDoor): TurnedAway? = synchronized(this) {
         val now = nowMs()
         answered.values.forEach { times -> times.removeAll { now - it >= MINUTE_MS } }
         val mine = answered.getValue(door)
         if (mine.size >= MOST_FOR_A_DOOR || answered.values.sumOf { it.size } >= MOST_FOR_ALL) {
-            drop(now, "on $door")
-            return true
+            return drop(now, "on $door")
         }
         mine.addLast(now)
-        false
+        null
     }
 
     companion object {

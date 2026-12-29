@@ -122,8 +122,8 @@ class WhatAKnockDoesTest {
             repeat(500) { wrong.forEach { knock -> doors.answer(context, knock) { null } } }
         }
         val lines = Breadcrumbs.snapshot().count { it.tag == DoorKeeper.TAG }
-        assertTrue("$lines lines", lines in 1..DoorKeeper.MOST_STRAYS + 1)
-        assertTrue("${doors.lately.value.size} notes", doors.lately.value.size <= DoorKeeper.MOST_STRAYS)
+        assertTrue("$lines lines", lines in 1..DoorKeeper.MOST_STRAYS + 2)
+        assertTrue("${doors.lately.value.size} notes", doors.lately.value.size <= DoorKeeper.MOST_STRAYS + 1)
         knock(AppDoor.SHOW_TIMERS)
         assertTrue(answered)
     }

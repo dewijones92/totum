@@ -61,7 +61,7 @@ class DoorKeeperTest {
         assertEquals(TurnedAway.TOO_MANY, knock(AppDoor.PLAY))
         assertNull(knock(AppDoor.PAUSE))
         now = 59_999
-        assertEquals(TurnedAway.TOO_MANY, knock(AppDoor.PLAY))
+        assertEquals(TurnedAway.DROPPED, knock(AppDoor.PLAY))
         now = 60_000
         assertNull(knock(AppDoor.PLAY))
         assertEquals(2, keeper.droppedSoFar)
@@ -80,7 +80,8 @@ class DoorKeeperTest {
         val wrong = List(500) {
             listOf(knock(AppDoor.PLAY, entrance = open), keeper.turnsAway(null, open, kidLocked = false, allOn))
         }.flatten()
-        assertEquals(DoorKeeper.MOST_STRAYS, wrong.count { it != TurnedAway.TOO_MANY })
+        assertEquals(TurnedAway.TOO_MANY, wrong[DoorKeeper.MOST_STRAYS])
+        assertEquals(1_000 - DoorKeeper.MOST_STRAYS - 1, wrong.count { it == TurnedAway.DROPPED })
         assertEquals(1_000 - DoorKeeper.MOST_STRAYS, keeper.droppedSoFar)
         repeat(DoorKeeper.MOST_FOR_A_DOOR) { assertNull(knock(AppDoor.PLAY)) }
         now = 60_000

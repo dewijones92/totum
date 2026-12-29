@@ -28,6 +28,20 @@
     <string name="door_kid_lock">🔒 Another app asked for something, but the kid lock is on.</string>
     <string name="door_switched_off">🔌 Another app asked for something that is switched off in Settings, “For other apps”.</string>
 
+    <string name="door_why_steering_off">🔌 “Let other apps steer Totum” is switched off</string>
+    <string name="door_why_timers_off">🔌 “Let other apps start timers” is switched off</string>
+    <string name="door_why_kid_lock">🔒 The kid lock was on</string>
+    <string name="door_why_clock_locked">🔒 The clock was locked</string>
+    <string name="door_why_too_often">✋ Asked too often in one minute. More like it are only counted.</string>
+    <string name="door_why_wrong_place">🚪 It was sent to the wrong place in Totum</string>
+    <string name="door_why_unknown">❓ Totum does not know this request</string>
+    <string name="door_why_length">📏 The length was not from 1 second to 24 hours</string>
+    <string name="door_why_time">📏 There is no such time of day</string>
+    <string name="door_why_minutes">📏 It was not 1 to 240 minutes</string>
+    <string name="door_why_link">🔗 It had no link to a video</string>
+    <string name="door_why_timers_full">⏳ There were too many timers already</string>
+    <string name="door_why_nothing_rings">🔕 No timer was ringing</string>
+
     <string name="door_some_app">Another app</string>
     <string name="door_timer_started">⏳ %1$s started a timer of %2$s</string>
     <string name="door_nothing_rings">🔕 No timer is ringing</string>

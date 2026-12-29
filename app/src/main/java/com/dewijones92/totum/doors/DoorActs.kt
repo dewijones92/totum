@@ -49,7 +49,7 @@ internal class DoorActs(
 
     private fun opened(what: String, open: () -> Unit): Answer {
         open()
-        return Answer(done = true, "opened $what")
+        return Answer("opened $what")
     }
 
     private fun startTimer(knock: Knock.StartTimer): Answer {
@@ -58,7 +58,7 @@ internal class DoorActs(
         if (id == null) {
             val words = context.getString(R.string.clock_not_started, ClockMachine.MOST_TIMERS)
             container.teller.failed(words, DoorKeeper.TAG)
-            return Answer(done = false, "refused by the clock")
+            return Answer("refused by the clock", ClockSays.TOO_MANY_TIMERS)
         }
         val length = context.resources.lengthWords(knock.lengthMs)
         container.teller.wentWell(context.getString(R.string.door_timer_started, who, length), DoorKeeper.TAG)
@@ -66,7 +66,6 @@ internal class DoorActs(
         val quietly = knock.quietly && seenAnyway
         if (!quietly) context.startActivity(ClockActivity.intent(context, BigOf.Timer(id)))
         return Answer(
-            done = true,
             "started timer $id of ${knock.lengthMs}ms, asked to stay quiet=${knock.quietly}, page opened=${!quietly}",
         )
     }
@@ -84,12 +83,15 @@ internal class DoorActs(
         if (quieted == 0) {
             container.teller.wentWell(context.getString(R.string.door_nothing_rings), DoorKeeper.TAG)
         }
-        return Answer(done = quieted > 0, "quieted $quieted of ${sounding.size} ended timers")
+        return Answer(
+            "quieted $quieted of ${sounding.size} ended timers",
+            ClockSays.NOTHING_RINGS.takeIf { quieted == 0 },
+        )
     }
 
     private fun clockIsLocked(): Answer {
         container.teller.failed(context.getString(R.string.door_clock_locked), DoorKeeper.TAG)
-        return Answer(done = false, "refused, the clock's padlock is on")
+        return Answer("refused, the clock's padlock is on", ClockSays.LOCKED)
     }
 
     private fun playFromSearch(words: String): Answer {
@@ -105,7 +107,7 @@ internal class DoorActs(
                 MessageButton(context.getString(R.string.doors_steering), LONG_OFFER_MS, ::letThemSteer),
             ),
         )
-        return Answer(done = true, "opened the search with ${words.length} characters; steering is off")
+        return Answer("opened the search with ${words.length} characters; steering is off")
     }
 
     private fun letThemSteer() {

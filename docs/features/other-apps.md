@@ -14,7 +14,7 @@ Decision: [ADR 338](../adr/0338-other-apps-can-work-with-totum.md). What can be 
 ## What it does
 
 - **Settings → 🔌 For other apps**: three switches (start timers: on at first; steer Totum: off; tell others about timers: off), which app
-  asked for what lately, and the list of everything that can be asked.
+  asked for what lately, with the reason under a call that was refused, and the list of everything that can be asked.
 - An assistant or an automation app starts a timer; it says "🔌 Asked for by …" in the notification and on the clock's page.
 - Links open a page or fill it in. They never start anything.
 - A request that is refused says why on the screen, unless it came by a wrong way or too often. Those are only logged.

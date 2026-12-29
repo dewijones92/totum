@@ -60,7 +60,7 @@ internal class DoorSteering(
     private fun onTheDevice(action: TargetAction, here: () -> Unit): Answer {
         val there = device
         if (there == null) here() else container.targets.act(there, TargetControl(action))
-        return Answer(done = true, "$action on ${there ?: "this phone"}")
+        return Answer("$action on ${there ?: "this phone"}")
     }
 
     fun sleepIn(minutes: Int): Answer {
@@ -72,7 +72,7 @@ internal class DoorSteering(
         }
         val words = context.resources.getQuantityString(R.plurals.door_sleep_set, minutes, who, minutes)
         container.teller.wentWell(words, DoorKeeper.TAG)
-        return Answer(done = true, "sleep timer of $minutes minutes on ${there ?: "this phone"}")
+        return Answer("sleep timer of $minutes minutes on ${there ?: "this phone"}")
     }
 
     fun addToQueue(video: HttpUrl): Answer = lookedUp(video, "the queue") { item ->
@@ -99,11 +99,11 @@ internal class DoorSteering(
     }
 
     private fun lookedUp(video: HttpUrl, goesTo: String, use: (MediaItem) -> Unit): Answer {
-        val placeholder = placeholderFor(video, SOURCE) ?: return Answer(done = false, "refused, no video in the link")
+        val placeholder = placeholderFor(video, SOURCE) ?: return Answer("refused, no video in the link", Wrong.LINK)
         SharesInFlight.launch(container.applicationScope) {
             use(container.videoPlaybackLauncher.describe(video, SOURCE) ?: placeholder)
         }
-        return Answer(done = true, "looking a video up for $goesTo")
+        return Answer("looking a video up for $goesTo")
     }
 
     fun playTheFirstFound(words: String): Answer {
@@ -125,7 +125,7 @@ internal class DoorSteering(
                 if (plays) container.teller.wentWell(told, DoorKeeper.TAG)
             }
         }
-        return Answer(done = true, "looking for ${words.length} characters, to play the first video found")
+        return Answer("looking for ${words.length} characters, to play the first video found")
     }
 
     private companion object {
