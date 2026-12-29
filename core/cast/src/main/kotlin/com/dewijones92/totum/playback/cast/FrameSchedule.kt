@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import kotlin.math.abs
+
 /**
  * When a picture goes out. A film can begin late, stand still for minutes or end before its sound does. A TV that finds
  * a piece without a picture stops there, so what is up is shown again until something else comes.
@@ -44,23 +46,52 @@ public class FrameSchedule(private val startUs: Long, private val endUs: Long, m
 }
 
 /**
- * Some old files write down the time of only a few pictures, and what is reckoned for those between can run backwards
- * once they are decoded. A picture whose time does so comes one step after the one before it.
+ * Pictures come out in order, each once, also where a file says otherwise.
+ *
+ * An MPEG-2 file writes down the time of only a few pictures. Media3 counts on from those in the order in which the
+ * pictures are stored, which is not the order in which they are shown. So with [isCountedOn] only a time that the file
+ * wrote is believed, and every other picture comes one step after the one shown before it. A counted time is known by
+ * being exactly a step after the one stored before it.
  */
-public class PictureOrder {
-    private var lastUs: Long? = null
-    private var stepUs = USUAL_STEP_US
+public class PictureOrder(private val isCountedOn: Boolean = false) {
+    private var storedUs: Long? = null
+    private var shownUs: Long? = null
+    private var stepUs: Long? = null
+    private var lateUs = 0L
 
-    public fun placeOf(saidUs: Long): Long {
-        val last = lastUs
-        val atUs = if (last == null || saidUs > last) saidUs else last + stepUs
-        if (last != null && atUs - last in 1..LONGEST_STEP_US) stepUs = atUs - last
-        lastUs = atUs
-        return atUs
+    /** For each picture as it is stored. What this gives goes through the decoder as its time, to [placeOf]. */
+    public fun marked(saidUs: Long): Long {
+        val sinceUs = storedUs?.let { saidUs - it }
+        val known = stepUs
+        val isAStep = sinceUs != null && sinceUs in 1..LONGEST_STEP_US
+        val isCounted = isCountedOn && isAStep && (known == null || abs(checkNotNull(sinceUs) - known) < NEARLY_US)
+        if (isAStep) stepUs = sinceUs
+        storedUs = saidUs
+        return if (isCounted) saidUs and WRITTEN.inv() else saidUs or WRITTEN
+    }
+
+    /** For each picture as it is shown. One that lags behind the times in the file catches up a little at each step. */
+    public fun placeOf(markedUs: Long): Long = (shownUs?.let { after(it, markedUs) } ?: markedUs).also { shownUs = it }
+
+    private fun after(last: Long, markedUs: Long): Long {
+        val step = stepUs ?: USUAL_STEP_US
+        val next = last + step
+        if (markedUs and WRITTEN != 0L) {
+            val soonest = if (lateUs == 0L) last + 1 else next
+            lateUs = if (markedUs >= soonest) 0 else next - markedUs
+            if (lateUs == 0L) return markedUs
+        }
+        val sooner = minOf(lateUs, step / CATCHES_UP)
+        lateUs -= sooner
+        return next - sooner
     }
 
     private companion object {
+        /** The last bit of a time, a millionth of a second, says whether the file wrote it. */
+        const val WRITTEN = 1L
+        const val NEARLY_US = 1_000L
         const val USUAL_STEP_US = 40_000L
         const val LONGEST_STEP_US = 50_000L
+        const val CATCHES_UP = 5
     }
 }

@@ -18,7 +18,7 @@ internal class PictureTranscode(
 ) {
     private val source = extractor.getTrackFormat(track)
     private val isMpeg2 = source.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_VIDEO_MPEG2
-    private val order = PictureOrder()
+    private val order = PictureOrder(isCountedOn = isMpeg2)
     private val schedule = FrameSchedule(plan.startUs, plan.endUs, plan.shape.mostFps)
     private val encoder = PictureEncoder(plan.shape, sink)
     private val canvas = orUndo(encoder::close) {
@@ -76,7 +76,7 @@ internal class PictureTranscode(
         } else {
             lastFedUs = extractor.sampleTime
             if (!inHalves && isMpeg2 && Mpeg2Fields.areIn(room, bytes)) takeOneHalf()
-            asked { queue(bytes, lastFedUs) }
+            asked { queue(bytes, order.marked(lastFedUs)) }
             extractor.advance()
         }
         return 1

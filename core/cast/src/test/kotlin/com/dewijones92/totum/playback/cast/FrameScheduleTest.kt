@@ -59,23 +59,66 @@ class FrameScheduleTest {
         }
     }
 
-    private fun places(vararg saidMs: Long) = PictureOrder().run { saidMs.map { placeOf(it * 1_000) / 1_000 } }
+    /**
+     * Each picture as it is stored: when it is meant to be shown, and what the reader says. A decoder holds some
+     * back, so it has read three more when it gives one.
+     */
+    private fun places(isCountedOn: Boolean, stored: List<Pair<Long, Long>>): List<Long> {
+        val order = PictureOrder(isCountedOn)
+        val marked = mutableListOf<Long>()
+        fun read(upTo: Int) = stored.take(upTo).drop(marked.size).forEach { marked += order.marked(it.second * 1_000) }
+        return stored.indices.sortedBy { stored[it].first }.mapIndexed { shown, at ->
+            read(upTo = shown + 4)
+            order.placeOf(marked[at]) / 1_000
+        }
+    }
+
+    /** Two pictures out of three are stored after the one that is shown after them. */
+    private fun anOldFilm(pictures: Int, isWritten: (Int) -> Boolean): List<Pair<Long, Long>> {
+        val meant = listOf(0L) + (0 until pictures / 3).flatMap { listOf(it * 3 + 3L, it * 3 + 1L, it * 3 + 2L) }
+        var said = 0L
+        return meant.mapIndexed { stored, shown ->
+            said = if (isWritten(stored)) shown * 40 else said + 40
+            shown * 40 to said
+        }
+    }
 
     @Test
-    fun `times that run forwards stay as they are`() =
-        assertEquals(listOf(0L, 40, 80, 3_000, 3_017), places(0, 40, 80, 3_000, 3_017))
+    fun `times that are all written down stay as they are`() {
+        val film = listOf(0L, 133, 33, 67, 3_000, 3_017, 3_034, 3_084, 3_117)
+
+        assertEquals(film.sorted(), places(isCountedOn = false, stored = film.map { it to it }))
+    }
 
     @Test
-    fun `a time that runs backwards comes one step after the one before it`() =
-        assertEquals(listOf(0L, 40, 80, 120, 160, 200, 1_000), places(0, 40, 80, 20, 160, 120, 1_000))
+    fun `where few times are written down every picture is at its place`() {
+        val ways = mapOf<String, (Int) -> Boolean>(
+            "the first" to { it == 0 },
+            "one in twelve" to { it % 12 == 0 },
+            "one in seven" to { it % 7 == 0 },
+            "all but those stored late" to { it == 0 || it % 3 == 1 },
+        )
+        ways.forEach { (which, isWritten) ->
+            val places = places(isCountedOn = true, stored = anOldFilm(300, isWritten))
+            assertEquals(which, (0L..300).map { it * 40 }, places)
+        }
+    }
 
     @Test
-    fun `no picture is lost where only every third time is written down`() {
-        val reckoned = (0L until 3_000 step 120).flatMap { listOf(it + 80, it + 120, it + 40) }
-        val places = PictureOrder().run { reckoned.map { placeOf(it * 1_000) / 1_000 } }
+    fun `without a word about it, times that run backwards still lose no picture`() {
+        val places = places(isCountedOn = false, stored = anOldFilm(300) { it % 7 == 0 })
 
         assertEquals(places.sorted().distinct(), places)
-        assertTrue("$places", places.zipWithNext().all { (a, b) -> b - a in 1..80 })
-        assertTrue("$places", places.zip(reckoned.sorted()).all { (now, meant) -> now - meant in 0..80 })
+        assertTrue("$places", places.zip((0L..300).map { it * 40 }).all { (now, meant) -> now - meant in -10..120 })
+    }
+
+    @Test
+    fun `a film that began too late catches up without a picture out of order`() {
+        val late = listOf(0L to 120L) + (1L..40).map { it * 40 to it * 40 }
+        val places = places(isCountedOn = false, stored = late)
+
+        assertEquals(places.sorted().distinct(), places)
+        assertTrue("$places", places.zipWithNext().all { (a, b) -> b - a in 30..45 })
+        assertEquals(1_600L, places.last())
     }
 }

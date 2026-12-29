@@ -67,8 +67,9 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
   (DVD, old recordings) and H.264, HEVC, VP9 and AV1, also in 10 bits. It works on the processor alone, so it never goes first, and the
   log says why it was taken. A phone that is too slow for it gets fewer lines, like any other.
 - *An MPEG-2 picture taken in two halves* (interlaced) loses every other line, so that nothing has the edge of a comb.
-- *Times that run backwards.* Old files write down the time of only some pictures. One whose time runs back comes a step after the one before it.
-  So once in such a film a picture stays up to 0.16 s instead of 0.04 s, and picture and sound can be up to 0.12 s apart.
+- *Times the file does not have.* An MPEG-2 file writes down the time of only some pictures (our test film: 19 of 150). Media3 counts on from those in
+  the order the pictures are stored, not shown, and so puts some up to 0.12 s too late. `PictureOrder` believes only what the file wrote, and
+  every other picture comes a step after the one shown before it. A counted time is known by being exactly a step after the one stored before.
 - *An old film has to end.* Media3 1.11.1 hands out the last picture of an `.mpg` again each time its reader is asked at the end, so a converter never
   saw one. `StaysAtItsEnd` in `:lib:extractors` reads the end once. Whatever a source does, the converter also stops where the sound ends.
 - *Nothing stands still in silence.* When neither the reader, the decoder nor the encoder moves for ten seconds, that counts as a decoder that broke
