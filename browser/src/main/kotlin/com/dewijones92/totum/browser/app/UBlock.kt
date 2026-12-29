@@ -23,6 +23,7 @@ internal class UBlock(
     private val tooLate = Runnable { settle(AdBlockerState.FAILED) }
     private var extension: WebExtension? = null
     private var everywhere: WebExtension.Action? = null
+    private var port: WebExtension.Port? = null
     private val buttons = mutableStateMapOf<GeckoSession, WebExtension.Action>()
 
     var state by mutableStateOf(AdBlockerState.STARTING)
@@ -66,21 +67,32 @@ internal class UBlock(
         }
     }
 
+    private val talk = object : WebExtension.PortDelegate {
+        override fun onPortMessage(message: Any, from: WebExtension.Port) {
+            if (from !== port) return
+            val ready = (message as? JSONObject)?.optBoolean("ready") == true
+            settle(if (ready) AdBlockerState.READY else AdBlockerState.FAILED)
+        }
+
+        override fun onDisconnect(from: WebExtension.Port) {
+            if (from !== port) return
+            port = null
+            Diag.warn("browser", "dewidebug uBlock Origin stopped, so new pages wait for it")
+            waitForIt()
+        }
+    }
+
     private val bridge = object : WebExtension.MessageDelegate {
-        override fun onConnect(port: WebExtension.Port) {
-            port.setDelegate(object : WebExtension.PortDelegate {
-                override fun onPortMessage(message: Any, from: WebExtension.Port) {
-                    val ready = (message as? JSONObject)?.optBoolean("ready") == true
-                    settle(if (ready) AdBlockerState.READY else AdBlockerState.FAILED)
-                }
-            })
-            port.postMessage(JSONObject().put("n", 1).put("what", "ready"))
+        override fun onConnect(connected: WebExtension.Port) {
+            port = connected
+            connected.setDelegate(talk)
+            connected.askWhetherReady()
         }
     }
 
     fun start() {
-        settle(AdBlockerState.STARTING)
-        main.postDelayed(tooLate, LONGEST_START_MS)
+        waitForIt()
+        port?.askWhetherReady()
         val controller = runtime.webExtensionController
         controller.ensureBuiltIn(PLACE, ID).whenDone(
             { found ->
@@ -142,6 +154,11 @@ internal class UBlock(
         settle(AdBlockerState.FAILED)
     }
 
+    private fun waitForIt() {
+        settle(AdBlockerState.STARTING)
+        main.postDelayed(tooLate, LONGEST_START_MS)
+    }
+
     private fun settle(next: AdBlockerState) {
         main.removeCallbacks(tooLate)
         state = next
@@ -154,3 +171,5 @@ internal class UBlock(
         private const val LONGEST_START_MS = 90_000L
     }
 }
+
+private fun WebExtension.Port.askWhetherReady() = postMessage(JSONObject().put("n", 1).put("what", "ready"))

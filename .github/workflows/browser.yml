@@ -140,7 +140,7 @@ jobs:
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            sh -c './gradlew -Ptotum.browser :browser:connectedX64DebugAndroidTest --no-daemon; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
+            sh -c 'mkdir -p build/ci-logs; adb logcat -G 16M || true; adb logcat > build/ci-logs/logcat.txt 2>/dev/null & timeout 1500 ./gradlew -Ptotum.browser :browser:connectedX64DebugAndroidTest --no-daemon'
 
       - name: Summarise
         if: always()

@@ -27,8 +27,9 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
                 const open = indexedDB.open('kept-$word');
                 open.onupgradeneeded = () => open.result.createObjectStore('kept');
                 const stored = new Promise(done => { open.onsuccess = open.onerror = done; });
+                const asked = fetch('/me/again-$word');
                 const cached = caches.open('kept-$word').then(c => c.put('/kept-$word', new Response('kept-$word')));
-                Promise.allSettled([stored, cached]).then(() => { document.title = 'signed in $word'; });
+                Promise.allSettled([stored, asked, cached]).then(() => { document.title = 'signed in $word'; });
                 </script>""",
                 "Set-Cookie" to "signed-in=cookie-$word; Max-Age=86400",
                 "Cache-Control" to "max-age=86400",
@@ -45,7 +46,8 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
         shot("a-private-tab-ublock-$withUBlock")
         Thread.sleep(WRITTEN_MS)
         assertEquals("while it is open", emptyList<String>(), filesWith(secret))
-        assertTrue("it is signed in", cookieOf(TabKind.PRIVATE).contains(secret))
+        val again = cookieOf(TabKind.PRIVATE)
+        assertTrue("it is signed in, and the site was asked ${whatTheSiteSaw()}", again.contains(secret))
         assertFalse("an ordinary tab knows of it", cookieOf(TabKind.ORDINARY).contains(secret))
         onMain { browser.shelf.closeAll(TabKind.PRIVATE) }
         Thread.sleep(WRITTEN_MS)
@@ -53,7 +55,8 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
         assertFalse("the next private tab knows of it", cookieOf(TabKind.PRIVATE).contains(secret))
 
         val ordinary = signIn(TabKind.ORDINARY)
-        assertTrue(cookieOf(TabKind.ORDINARY).contains(ordinary))
+        val ordinaryAgain = cookieOf(TabKind.ORDINARY)
+        assertTrue("an ordinary tab is signed in ${whatTheSiteSaw()}", ordinaryAgain.contains(ordinary))
         val end = System.nanoTime() + LONGEST_WRITE_NS
         while (filesWith("cookie-$ordinary").isEmpty() && System.nanoTime() < end) Thread.sleep(WRITTEN_MS / 10)
         assertTrue("the same search finds an ordinary tab's cookie", filesWith("cookie-$ordinary").isNotEmpty())
@@ -82,6 +85,8 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
         titleIs("signed in $word")
         return word
     }
+
+    private fun whatTheSiteSaw() = news.asked.joinToString("\n", "\n") { "${it.target} ${it.headers.toMultimap()}" }
 
     private fun cookieOf(kind: TabKind): String {
         val path = "/me/" + UUID.randomUUID()

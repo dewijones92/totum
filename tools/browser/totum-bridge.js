@@ -2,8 +2,11 @@ import µb from './background.js';
 
 const answers = {
     ready: async ( ) => {
+        while ( µb.readyToFilter !== true ) {
+            await new Promise(done => setTimeout(done, 100));
+        }
         await µb.isReadyPromise;
-        return { ready: µb.readyToFilter === true };
+        return { ready: true };
     },
 };
 

@@ -35,4 +35,14 @@ class WaitsForTheAdBlockerTest {
         assertEquals(0, gate.waits)
         assertTrue(gate.goesOnWithout)
     }
+
+    @Test
+    fun `going on without it ends when it is there, so a page waits again when it stops later`() {
+        gate.goOnWithout()
+        gate.now(AdBlockerState.READY)
+        gate.now(AdBlockerState.STARTING)
+        gate.ask(TabId(1), news)
+        assertTrue(opened.isEmpty())
+        assertEquals(1, gate.waits)
+    }
 }

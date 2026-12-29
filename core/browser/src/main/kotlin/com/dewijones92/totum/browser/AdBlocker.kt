@@ -25,6 +25,7 @@ public class WaitsForTheAdBlocker(private val open: (TabId, PageAddress) -> Unit
 
     public fun now(next: AdBlockerState) {
         state = next
+        if (next == AdBlockerState.READY) goesOnWithout = false
         letThemOpen()
     }
 

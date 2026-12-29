@@ -50,8 +50,8 @@ internal class Guard(
 
     fun goOnWithout() {
         BrowserLog.happened(Happened.WENT_ON_WITHOUT_AD_BLOCKER)
-        goesOnWithout = true
         gate.goOnWithout()
+        goesOnWithout = gate.goesOnWithout
     }
 
     private fun blockerIs(next: AdBlockerState) {
@@ -70,5 +70,6 @@ internal class Guard(
     private fun settle(next: AdBlockerState) {
         state = if (next == AdBlockerState.READY && !wayHomeIsShut) AdBlockerState.STARTING else next
         gate.now(state)
+        goesOnWithout = gate.goesOnWithout
     }
 }

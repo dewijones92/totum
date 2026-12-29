@@ -6,6 +6,7 @@ import com.dewijones92.totum.browser.PageAddress
 import com.dewijones92.totum.browser.TabKind
 import mockwebserver3.MockResponse
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.mozilla.geckoview.GeckoPreferenceController
 import org.mozilla.geckoview.WebExtensionController
@@ -23,7 +24,10 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
     @Before
     fun openTheBrowser() {
         screen = ActivityScenario.launch(BrowserActivity::class.java)
+        assumeTrue("an earlier test found that uBlock Origin does not start", uBlockStarts)
+        uBlockStarts = false
         until("uBlock Origin is ready", SLOW_MS) { browser.guard.state == AdBlockerState.READY }
+        uBlockStarts = true
         prefer("network.dns.localDomains", FakeWeb.NAMES.joinToString(","))
         prefer("network.lna.address_space.public.override", "127.0.0.1:${news.port}")
         prefer("dom.securecontext.allowlist", FakeWeb.NEWS)
@@ -55,6 +59,8 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
         if (found.metaData.enabled == on) return
         val source = WebExtensionController.EnableSource.APP
         await { if (on) controller.enable(found, source) else controller.disable(found, source) }
+        until("uBlock Origin is on: $on", SLOW_MS) { (browser.guard.state == AdBlockerState.READY) == on }
+        if (!on) onMain { browser.guard.goOnWithout() }
     }
 
     private fun prefer(name: String, value: String) {
@@ -63,5 +69,9 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
 
     private fun prefer(name: String, value: Boolean) {
         await { GeckoPreferenceController.setGeckoPref(name, value, GeckoPreferenceController.PREF_BRANCH_USER) }
+    }
+
+    private companion object {
+        var uBlockStarts = true
     }
 }
