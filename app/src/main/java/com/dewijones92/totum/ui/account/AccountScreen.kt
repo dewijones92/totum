@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.account
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -37,6 +38,8 @@ import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.CopyableText
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.LinkText
+import com.dewijones92.totum.ui.common.ListThenDetail
+import com.dewijones92.totum.ui.devices.MyDevicesScreen
 import com.dewijones92.totum.ui.settings.SettingsScreen
 
 /**
@@ -49,21 +52,30 @@ import com.dewijones92.totum.ui.settings.SettingsScreen
 fun AccountScreen(container: AppContainer, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     val viewModel: AccountViewModel = viewModel(factory = AccountViewModel.factory(container))
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf<AccountSubPage?>(null) }
+    val close = { open = null }
 
-    if (showSettings) {
-        SettingsScreen(container, onBack = { showSettings = false }, modifier = modifier)
-    } else {
+    ListThenDetail(open, listKey = "account", onBack = close, list = {
         AccountContent(
             state = state,
             onSignIn = viewModel::signIn,
             onCancel = viewModel::cancel,
             onSignOut = viewModel::signOut,
-            onOpenSettings = { showSettings = true },
+            onOpen = { open = it },
             onBack = onBack,
             modifier = modifier,
         )
+    }) { page ->
+        when (page) {
+            AccountSubPage.SETTINGS -> SettingsScreen(container, onBack = close, modifier = modifier)
+            AccountSubPage.MY_DEVICES -> MyDevicesScreen(container, onBack = close, modifier = modifier)
+        }
     }
+}
+
+internal enum class AccountSubPage(@StringRes val label: Int) {
+    MY_DEVICES(R.string.devices_title),
+    SETTINGS(R.string.settings),
 }
 
 @Composable
@@ -72,7 +84,7 @@ internal fun AccountContent(
     onSignIn: () -> Unit,
     onCancel: () -> Unit,
     onSignOut: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpen: (AccountSubPage) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
@@ -86,12 +98,14 @@ internal fun AccountContent(
             UiState.SignedIn -> SignedIn(onSignOut)
             is UiState.Failed -> Failed(state.reason, onSignIn)
         }
-        TextButton(
-            onClick = onOpenSettings,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(bottom = 24.dp),
-        ) { Text(stringResource(R.string.settings)) }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 24.dp),
+        ) {
+            AccountSubPage.entries.forEach { page ->
+                TextButton(onClick = { onOpen(page) }) { Text(stringResource(page.label)) }
+            }
+        }
     }
 }
 

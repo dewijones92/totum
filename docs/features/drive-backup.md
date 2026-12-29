@@ -3,7 +3,7 @@ title: Google Drive backup
 kind: feature
 status: built 2026-10-15 — verified on the emulator against a local folder, the fresh-phone restore included (2026-12-17); not yet seen with Google Drive on the phone
 area: backup
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # Google Drive backup
@@ -32,9 +32,9 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
   place (`downloadPlace`: ask, phone or home), the feed filter (`mediaFilter`) and the home server's address
   (`homeServerBase`). They are optional keys, so an older backup restores and leaves these at the phone's own values.
   **The home server's token is not carried:** sign in to the home server again on the new phone. A restored address
-  keeps the new phone's own Prowlarr key, a blank address is never restored, and an address equal to the phone's own is
-  not rewritten (that would pin the release's built-in host). Until you sign in, a restored "home" download place sends
-  downloads home without asking and the home server refuses them; the restore logs a warning when that is the case.
+  keeps the new phone's own Prowlarr key and drops a sign-in at another address, a blank address is never restored,
+  and an address equal to the phone's own is not rewritten (that would pin the release's built-in host). Until you sign
+  in, a restored "home" download place sends downloads home without asking and the home server refuses them; the restore logs a warning when that is the case.
 - **Also (2026-12-25):** the playback speed, skip silence and the volume boost, as `player-choices.v1`. A phone that has chosen its own
   keeps it; the restore only fills in what was never chosen there ([ADR 53](../adr/0053-google-drive-backup.md), last amendment).
 - **Not in a backup, by decision (2026-12-17, Dewi):** the home server's token (`homeServerToken`) and the Prowlarr API

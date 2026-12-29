@@ -42,6 +42,7 @@ private val SETTINGS = listOf(
     Setting("sabrPlayback", { it.sabrPlayback }) { _, found -> setSabrPlayback(found.sabrPlayback) },
     Setting("homeServer", { it.homeServerBase to it.prowlarrApiKey }) { _, found ->
         setHomeServer(found.homeServerBase, found.prowlarrApiKey)
+        setHomeServerToken(found.homeServerToken)
     },
     Setting("homeServerToken", { it.homeServerToken }) { _, found -> setHomeServerToken(found.homeServerToken) },
     Setting(
@@ -71,7 +72,6 @@ private val SETTINGS = listOf(
         setFeedHiddenUntilAsked(found.feedHiddenUntilAsked)
     },
     Setting("gaplessQueue", { it.gaplessQueue }) { _, found -> setGaplessQueue(found.gaplessQueue) },
-    Setting("speechGate", { it.speechGate }) { _, found -> setSpeechGate(found.speechGate) },
     Setting("exploreByDefault", { it.exploreByDefault }) { _, found -> setExploreByDefault(found.exploreByDefault) },
     Setting("exploreCap", { it.exploreCap }) { _, found -> setExploreCap(found.exploreCap) },
     Setting("rewindOnResume", { it.rewindOnResume }) { _, found -> setRewindOnResume(found.rewindOnResume) },

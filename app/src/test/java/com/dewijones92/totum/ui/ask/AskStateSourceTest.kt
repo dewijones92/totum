@@ -1,10 +1,13 @@
 package com.dewijones92.totum.ui.ask
 
+import com.dewijones92.totum.backup.asBackupSettings
 import com.dewijones92.totum.data.ask.state.AppState
 import com.dewijones92.totum.data.ask.state.AskStateWire
 import com.dewijones92.totum.data.ask.state.StateJson
 import com.dewijones92.totum.data.backup.Backup
 import com.dewijones92.totum.data.backup.BackupSubscription
+import com.dewijones92.totum.data.home.DeviceMark
+import com.dewijones92.totum.data.home.SignedInDevice
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.MediaItem
@@ -14,6 +17,9 @@ import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.homeserver.DeviceLabelStore
+import com.dewijones92.totum.homeserver.withDeviceLabels
+import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.stats.ListenKind
 import com.dewijones92.totum.stats.StatEvent
 import com.dewijones92.totum.stats.UseKind
@@ -133,6 +139,18 @@ class AskStateSourceTest {
         assertFalse(text, text.contains("com.whatsapp"))
         assertEquals(listOf("phone-unlock"), state.otherStats.map { it.type })
         assertEquals(5_000L, state.otherStats.single().atMs)
+    }
+
+    @Test
+    fun `the labels of the devices are in the backup, and in no state`() = runTest(dispatcher) {
+        val labels = DeviceLabelStore()
+        labels.change { it.put(SignedInDevice("a1", "Acme (a3f9)"), DeviceMark("Playroom", "🧒", "On the shelf")) }
+        val settings = InMemoryAppPreferences().asBackupSettings().withDeviceLabels(labels).export()
+        assertTrue(settings.values.any { "Playroom" in it })
+
+        val state = AskStateWire.unpack(source(Backup(settings = settings)).snapshot().packed).state.toString()
+
+        listOf("Playroom", "shelf", "device-labels").forEach { assertFalse(it, it in state) }
     }
 
     @Test

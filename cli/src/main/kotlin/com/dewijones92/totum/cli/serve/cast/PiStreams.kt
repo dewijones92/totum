@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.cast
 
+import com.dewijones92.totum.cli.serve.KaraokeHidden
 import com.dewijones92.totum.cli.serve.relay.SoundCut
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.common.Diag
@@ -145,6 +146,7 @@ internal class PiStreams(
     }
 
     fun locally(label: String, url: String): String {
+        if (KaraokeHidden.isFile(url)) return forSpeaker(label, url)
         if (LocalManifests.servesManifest(url)) {
             val videoId = url.substringAfter("/live/").substringBefore('?').removeSuffix(".mpd")
             liveHls?.urlFor(videoId)?.let { hls ->
@@ -163,7 +165,7 @@ internal class PiStreams(
     }
 
     fun forSpeaker(label: String, url: String): String =
-        if (LocalManifests.isLive(url) || !relay.carriesSound(url)) {
+        if (!KaraokeHidden.isFile(url) && (LocalManifests.isLive(url) || !relay.carriesSound(url))) {
             locally(label, url)
         } else {
             "http://127.0.0.1:${server.start()}${relay.offerSound(label, url, mayAskYouTubeAgain)}"
