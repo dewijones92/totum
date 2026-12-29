@@ -47,16 +47,17 @@ class AJumpDuringARescueIsKeptTest {
         ),
         scope = CoroutineScope(dispatcher),
         refresh = { delay(RESCUE_MS) },
+        playsTheOtherFile = { true },
     )
 
-    private fun episode(id: String = "ep:1") = PlayableItem(
+    private fun episode(id: String = "ep:1", file: String = "https://feed.test/ep.mp3") = PlayableItem(
         item = MediaItem(
             id = MediaItemId(id),
             sourceId = SourceId("feed"),
             title = "An episode",
             publishedAt = null,
             duration = null,
-            mediaUrl = HttpUrl.of("https://feed.test/ep.mp3"),
+            mediaUrl = HttpUrl.of(file),
         ),
         handle = PlayHandle.Podcast(audioUrl = HttpUrl.of("https://feed.test/ep.mp3")),
     )
@@ -69,8 +70,8 @@ class AJumpDuringARescueIsKeptTest {
         advanceUntilIdle()
     }
 
-    private fun TestScope.playing(): PlaybackQueue = queue().also {
-        launch { it.playAll(listOf(episode())) }
+    private fun TestScope.playing(item: PlayableItem = episode()): PlaybackQueue = queue().also {
+        launch { it.playAll(listOf(item)) }
         advanceUntilIdle()
     }
 
@@ -288,6 +289,20 @@ class AJumpDuringARescueIsKeptTest {
                 assertTrue("the switch did not play", queue.switchCurrentMode(MediaItemId("ep:1")))
                 assertStartedAt(0, jumpedDuring = null)
             }
+        }
+
+    @Test
+    fun `a rescue goes on where the item moved to another device, and not back to its own older place`() =
+        runTest(dispatcher) {
+            val queue = playing(episode(file = "https://feed.test/film.mp4"))
+            rescued(queue) {
+                controller.emitState(controller.state.value!!.copy(positionMs = PLACE + 15_000))
+                assertTrue("it was not started for the device", queue.followTheDevice("a TV"))
+                assertEquals("the item and the device", 2, controller.played.size)
+            }
+
+            assertEquals("and then the rescue", 3, controller.played.size)
+            assertStartedAt(PLACE + 15_000, jumpedDuring = "switch (the device changed)")
         }
 
     /** The switch starts the item at once, and the rescue starts it again when it is ready. */

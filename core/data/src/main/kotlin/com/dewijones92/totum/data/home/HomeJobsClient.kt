@@ -24,6 +24,8 @@ public sealed interface HomeAnswer<out T> {
         val httpCode: Int? = null,
         val unreachable: Boolean = false,
         val piTooOld: Boolean = false,
+        /** This part of the home server was never set up, in its own clear word: [NotSetUpAnswer]. */
+        val notSetUp: Boolean = false,
     ) : HomeAnswer<Nothing>
 }
 

@@ -34,7 +34,8 @@ internal class PagePlace(
     fun heard(report: ScreenReport) {
         if (report.atMs < countsFromMs) return
         latest = report
-        leftAtMs = null
+        // One that was on its way when the page said goodbye is not the word of a page that is back.
+        if (goodbyeAtMs() == null) leftAtMs = null
     }
 
     fun saidGoodbye(atMs: Long) {

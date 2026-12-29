@@ -30,14 +30,22 @@ of them has ended, nothing is left behind.
   [ADR 310](0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md)), and the same from the notification, a headset or a watch. The app hears of
   those last ones from the session (`OutsideJumps`), because only the session knows who asked. The page a browser plays on moves the
   player itself, so it says so (`OutsideJumps.jumpedOnAPage`).
+- **A jump that the player refuses** because nothing of the item has loaded yet counts too, and that place is shown at once
+  (`JumpsWhileItOpens`). No rescue need be about: the item may only be slow to open. When it opens it goes there, once; when its start fails,
+  the next one goes there. Another item in the player ends it, so it never gets that jump. A jump that is refused for another reason, in something
+  that cannot be jumped in, does not count.
 - **What is not.** Playing on, and Totum's own moves: past a segment, past silence, to a start that waited for the length, or to where
   another device had got to.
 - **A jump to 0 is a place.** A start at 0 means "look up the saved place", so the jump is handed over as a jump and not as a number.
 - **A tap on the item lets go of the jump**, as it does of a pause, and so does "repeat one", which starts at the beginning. A live stream still starts at its edge.
 - **A switch between Listen and Watch is no such tap.** The last jump survives it. Without a jump, a rescue that was already on its way goes on
   where the switch did, and not back to the place it took before. The line of that start then names the switch. Only an item that had ended
-  begins again.
+  begins again. An item that is started again for another device (its other file, or with its picture) gives its place in the same way.
+- **A start that never comes ends its turn too.** When the saved speed or place cannot be read, the play stops there; it would else have left
+  the memory open, and the next rescue would have gone back to an old jump (`untilTheStart`).
 - **Recovery cannot be built without the memory.** `StreamRecovery` asks for it, so wiring that leaves it out does not compile.
+- **A change of device reads the place last.** `followTheDevice` first looks on the disk and at home for what to play there, and only then
+  reads where the item is. It used to read it before, so what was played or jumped to during that look-up was played again.
 - **The log** has it in the line of the start: `<item> starts at 87000ms: jumped there during its sound-only rescue, which had taken the place 8ms`.
 
 ## Not chosen
@@ -57,6 +65,6 @@ of them has ended, nothing is left behind.
 
 ## How it is tested
 
-`JumpsDuringRestartsTest`, `AJumpDuringARescueIsKeptTest` and `AJumpWhileAStreamRecoversIsKeptTest` on the JVM; `AJumpDuringARestartIsKeptTest`
-with the real player and session, and `APictureNoDecoderTakesGoesOnAsSoundTest`, which jumps right after the message.
+`JumpsDuringRestartsTest`, `JumpsWhileItOpensTest`, `AJumpDuringARescueIsKeptTest` and `AJumpWhileAStreamRecoversIsKeptTest` on the JVM; `AJumpDuringARestartIsKeptTest`
+with the real player and session, also with a server that is slow to answer, and `APictureNoDecoderTakesGoesOnAsSoundTest`, which jumps right after the message.
 A jump by media key was tried on a device while the phone plays, and not while casting.

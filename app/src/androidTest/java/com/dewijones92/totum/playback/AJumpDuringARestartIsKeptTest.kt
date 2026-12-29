@@ -1,10 +1,12 @@
 package com.dewijones92.totum.playback
 
+import androidx.media3.common.Player
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Breadcrumbs
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
@@ -12,6 +14,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.support.PlaybackWaits
+import com.dewijones92.totum.support.RangedMediaServer
 import com.dewijones92.totum.support.SilentWav
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -27,6 +30,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.CountDownLatch
 
 /** The real player and its session: a jump that comes after a start was asked for and before the player has it. */
 class AJumpDuringARestartIsKeptTest {
@@ -107,6 +111,81 @@ class AJumpDuringARestartIsKeptTest {
         }
     }
 
+    /** The player refuses a jump in an item that it has not opened, so only the memory can keep it. */
+    @Test
+    fun aJumpAfterAStartThatLoadedNothingIsKept(): Unit = runBlocking<Unit>(Dispatchers.Main) {
+        val nothing = File(context.cacheDir, "not-there.wav").absolutePath
+        controller.play(item, MediaKind.PODCAST, localPath = nothing, startPositionMs = PLACE_MS)
+        awaitThat("it did not fail") { controller.player?.playerError != null }
+
+        controller.seekTo(JUMP_MS)
+        controller.seekBackward()
+        val wanted = JUMP_MS - SeekSteps.BACK_MS
+        assertEquals("the jump is not kept. ${trail()}", wanted, controller.jumps.of(item.id)?.toMs)
+        assertEquals("the place that is shown. ${trail()}", wanted, controller.state.value?.positionMs)
+
+        start(at = PLACE_MS)
+        assertPlaysFrom(wanted)
+    }
+
+    /** Nothing failed here: the server only takes its time, as on a slow connection. */
+    @Test
+    fun aJumpWhileAnItemOpensIsWhereItPlays(): Unit = runBlocking<Unit>(Dispatchers.Main) {
+        whileItOpens { slow, opens ->
+            controller.seekTo(PLACE_MS)
+            controller.seekForward()
+            val wanted = PLACE_MS + SeekSteps.FORWARD_MS
+            assertEquals("the place that is shown. ${trail()}", wanted, controller.state.value?.positionMs)
+
+            opens.countDown()
+
+            assertPlaysFrom(wanted, slow.id)
+            assertNull("it is over once the item went there", controller.jumps.of(slow.id))
+        }
+    }
+
+    @Test
+    fun anotherItemDoesNotGetThatJump(): Unit = runBlocking<Unit>(Dispatchers.Main) {
+        whileItOpens { slow, opens ->
+            controller.seekTo(JUMP_MS)
+            container.playbackProgressStore.save(item.id, 0, SECONDS * 1_000L)
+
+            start(at = 0)
+            assertPlaysFrom(0)
+            opens.countDown()
+            delay(SETTLE_MS)
+
+            assertTrue("it went there. ${trail()}", (controller.state.value?.positionMs ?: JUMP_MS) < PLACE_MS)
+            assertNull("the first one's jump is still kept", controller.jumps.of(slow.id))
+        }
+    }
+
+    private suspend fun whileItOpens(check: suspend (slow: MediaItem, opens: CountDownLatch) -> Unit) {
+        val opens = CountDownLatch(1)
+        RangedMediaServer(file.readBytes(), opens = opens).use { server ->
+            val slow = item.copy(id = MediaItemId("slow"), title = "slow", mediaUrl = HttpUrl.of(server.url()))
+            controller.play(slow, MediaKind.PODCAST)
+            awaitThat("the player did not turn to it, or takes jumps before it has opened") {
+                val player = controller.player!!
+                player.currentMediaItem?.mediaId == slow.id.value &&
+                    !player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+            }
+            try {
+                check(slow, opens)
+            } finally {
+                opens.countDown()
+            }
+        }
+    }
+
+    private suspend fun awaitThat(otherwise: String, isSo: () -> Boolean) {
+        val came = withTimeoutOrNull(TIMEOUT_MS) {
+            while (!isSo()) delay(PlaybackWaits.POLL_MS)
+            true
+        }
+        assertNotNull("$otherwise. ${trail()}", came)
+    }
+
     private fun start(at: Long) =
         controller.play(item, MediaKind.PODCAST, localPath = file.absolutePath, startPositionMs = at)
 
@@ -119,9 +198,9 @@ class AJumpDuringARestartIsKeptTest {
         assertEquals("no line \"$line\". ${trail()}", true, said)
     }
 
-    private suspend fun assertPlaysFrom(positionMs: Long) = assertNotNull(
-        "it does not play from ${positionMs}ms. ${trail()}",
-        PlaybackWaits.awaitStateOf(controller, item.id, TIMEOUT_MS) { it.isPlaying && it.positionMs >= positionMs },
+    private suspend fun assertPlaysFrom(positionMs: Long, id: MediaItemId = item.id) = assertNotNull(
+        "$id does not play from ${positionMs}ms. ${trail()}",
+        PlaybackWaits.awaitStateOf(controller, id, TIMEOUT_MS) { it.isPlaying && it.positionMs >= positionMs },
     )
 
     private fun trail() = "state=${controller.state.value} trail=" +

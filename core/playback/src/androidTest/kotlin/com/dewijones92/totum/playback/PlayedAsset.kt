@@ -27,11 +27,12 @@ internal class PlayedAsset(
     val sound: Sound,
     val framesShown: Int,
 ) {
-    class Sound(val format: String?, val decoder: String?, val buffers: Int)
+    /** [unreadable] is what the decoder was given and could make nothing of. */
+    class Sound(val format: String?, val decoder: String?, val buffers: Int, val unreadable: Int)
 
     override fun toString(): String =
         "error=$error ended=$ended positionMs=$positionMs sound=${sound.format} decoder=${sound.decoder} " +
-            "soundBuffers=${sound.buffers} framesShown=$framesShown"
+            "soundBuffers=${sound.buffers} unreadable=${sound.unreadable} framesShown=$framesShown"
 
     companion object {
         private const val WATCH_MS = 25_000L
@@ -126,6 +127,7 @@ internal class PlayedAsset(
                 format = audioFormat?.sampleMimeType,
                 decoder = decoder,
                 buffers = audioDecoderCounters?.also { it.ensureUpdated() }?.renderedOutputBufferCount ?: 0,
+                unreadable = audioDecoderCounters?.skippedOutputBufferCount ?: 0,
             ),
             framesShown = videoDecoderCounters?.also { it.ensureUpdated() }?.renderedOutputBufferCount ?: 0,
         )

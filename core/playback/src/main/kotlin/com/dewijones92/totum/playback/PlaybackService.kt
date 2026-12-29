@@ -39,11 +39,11 @@ import com.dewijones92.totum.playback.cast.CastReceiverWatch
 import com.dewijones92.totum.playback.cast.CastSessions
 import com.dewijones92.totum.playback.cast.CastStandIn
 import com.dewijones92.totum.playback.cast.CastStatus
-import com.dewijones92.totum.playback.cast.CastStepDownWatch
 import com.dewijones92.totum.playback.cast.CastStreams
 import com.dewijones92.totum.playback.cast.CodecRefusals
 import com.dewijones92.totum.playback.cast.GoneDevice
 import com.dewijones92.totum.playback.cast.NearbyCastSession
+import com.dewijones92.totum.playback.cast.OnlyWaitsHere
 import com.dewijones92.totum.playback.cast.PcScreens
 import com.dewijones92.totum.playback.cast.PlayServices
 import com.dewijones92.totum.playback.cast.PrefsMemoryStore
@@ -54,6 +54,7 @@ import com.dewijones92.totum.playback.cast.ScreenSession
 import com.dewijones92.totum.playback.cast.SendingMemory
 import com.dewijones92.totum.playback.cast.SendingWatch
 import com.dewijones92.totum.playback.cast.SourceQuestions
+import com.dewijones92.totum.playback.cast.StepDownWatches
 import com.dewijones92.totum.playback.cast.TimeMappedCastPlayer
 import com.dewijones92.totum.playback.cast.TotumCastConverter
 import com.dewijones92.totum.playback.cast.TotumCastTrackSelector
@@ -154,10 +155,11 @@ public class PlaybackService : MediaSessionService() {
         isElsewhere = { currentPlayer === screens?.player || currentPlayer === nearby?.player },
         there = { has ->
             val goesOn = true.takeIf { has?.isPlaying == true }
-            castPlayer?.let { switchTo(it, goesOn, atMs = it.placeOf(has, currentPlayer)) }
+            castPlayer?.let { switchTo(it, goesOn, atMs = it.placeOf(has, onlyWaits.itemId)) }
         },
         gone = { lost -> if (lost == null) backHere() else wentAway(lost, heard = null) },
     )
+    private val onlyWaits = OnlyWaitsHere()
     private var currentPlayer: Player? = null
 
     @UnstableApi
@@ -202,6 +204,7 @@ public class PlaybackService : MediaSessionService() {
         player.addAnalyticsListener(SeekLoadTrail())
         player.addListener(UnaskedRewindGuard { player })
         player.addListener(outsideJumps)
+        player.addListener(onlyWaits)
         silentTail.start()
         currentPlayer = player
         player.addListener(
@@ -473,7 +476,9 @@ public class PlaybackService : MediaSessionService() {
     private fun applyVolumeBoost(boost: VolumeBoost) {
         val changed = booster.level != boost
         booster.level = boost
-        if (changed) screens?.freshSound("the boost is ${boost.name} now")
+        if (!changed) return
+        screens?.freshSound("the boost is ${boost.name} now")
+        currentPlayer?.currentMediaItem?.let { castStreams?.boostSwitched(it.mediaId) }
     }
 
     /**
@@ -513,6 +518,7 @@ public class PlaybackService : MediaSessionService() {
         castStreams = streams
         WhyOnlySound.listen(castStatus::onlySound)
         val source = SourceQuestions(streams, castStatus, castMain)
+        val watches = StepDownWatches(streams, source, castMain) { currentPlayer }
         val sessionHooks = ScreenSession(
             phone = localPlayer,
             switchTo = ::switchTo,
@@ -528,13 +534,7 @@ public class PlaybackService : MediaSessionService() {
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen ->
-            val watch = CastStepDownWatch(
-                screen,
-                streams::stepDown,
-                anotherWay = source::anotherWay,
-                lookAtTheSource = source::look,
-            )
-            screen.addListener(watch)
+            val watch = watches.on(screen)
             screens?.onRefused = watch::refused
             screens?.onBroke = watch::broke
             screen.addListener(SendingWatch(castStatus::sendings))
@@ -549,14 +549,15 @@ public class PlaybackService : MediaSessionService() {
         )
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
         nearbySession.player.addListener(SendingWatch(castStatus::sendings))
+        watches.whenTooSlow(nearbySession.player, nearbySession::phoneFellBehind)
         nearbySession.player.addListener(outsideJumps)
         screens?.observe(nearbySession.player)
         nearby = nearbySession
-        setUpChromecast(streams, source)
+        setUpChromecast(streams, watches)
     }
 
     @UnstableApi
-    private fun setUpChromecast(streams: CastStreams, source: SourceQuestions) {
+    private fun setUpChromecast(streams: CastStreams, watches: StepDownWatches) {
         val castContext = runCatching { CastContext.getSharedInstance(this) }.getOrElse { failure ->
             Diag.warn(
                 "cast",
@@ -579,16 +580,9 @@ public class PlaybackService : MediaSessionService() {
         val end = RemoteEnd(standIn = { handoff.item?.mediaId })
         end.onEnded = { if (currentPlayer === cast) handoff.over(it.itemId.value) }
         cast.addListener(end)
-        val castWatch = CastStepDownWatch(
-            cast,
-            streams::stepDown,
-            sentItem = { handoff.item },
-            anotherWay = source::anotherWay,
-            lookAtTheSource = source::look,
-        )
+        val castWatch = watches.on(cast, sentItem = { handoff.item })
         onCastRefusal = castWatch::refused
         onCastFault = castWatch::broke
-        cast.addListener(castWatch)
         cast.addListener(outsideJumps)
         cast.addListener(SendingWatch(castStatus::sendings, sentItem = { handoff.item }))
         streams.onTvNotStarting = { id, step -> castMain.post { castWatch.tvDidNotStart(id, step) } }
@@ -642,6 +636,7 @@ public class PlaybackService : MediaSessionService() {
     @UnstableApi
     private fun screenCommand(action: String, args: Bundle): Boolean {
         val pc = screens
+        if (nearby?.photos?.handles(action, args) == true) return true
         when (action) {
             ACTION_SCREEN_REFRESH -> pc?.refreshPage()
             ACTION_PLAY_ON_SCREEN -> {
@@ -690,7 +685,10 @@ public class PlaybackService : MediaSessionService() {
         val item = handoff.itemFor(from?.currentMediaItem)
         val wasOver = handoff.isOver || from?.playbackState == Player.STATE_ENDED
         val played = from?.goesOnElsewhere
-        if (from !== phone) switchTo(phone, goesOn = false)
+        if (from !== phone) {
+            switchTo(phone, goesOn = false)
+            onlyWaits.since(phone.currentMediaItem?.mediaId)
+        }
         val gone = item?.takeUnless { from === phone }
             ?.let { GoneDevice(device, it.mediaId, phone.currentPosition, wasOver) }
         Diag.warn(
@@ -708,6 +706,7 @@ public class PlaybackService : MediaSessionService() {
     private fun switchTo(target: Player, goesOn: Boolean? = null, atMs: Long? = null) {
         val previous = currentPlayer ?: return
         if (previous === target) return
+        onlyWaits.since(null)
         hiddenPicture.handOver(targetKind(target))
         // On disconnect the CastPlayer has already torn its queue down, so its
         // currentMediaItem is null — fall back to the item/position kept current while casting,
