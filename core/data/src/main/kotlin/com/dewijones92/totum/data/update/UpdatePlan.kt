@@ -39,7 +39,7 @@ internal fun planFor(installed: ApkContents, wanted: ApkContents, worthAStop: Lo
             if (lastOrNull()?.last()?.end == one.at) last().add(one) else add(mutableListOf(one))
         }
     }.filter { stretch -> stretch.sumOf { it.bytes } >= worthAStop }
-    val steps = buildList {
+    val steps = buildList<UpdatePlan.Step> {
         var at = 0L
         for (one in stretches.flatten()) {
             if (one.at > at) add(UpdatePlan.Step.Fetch(at, one.at - at))

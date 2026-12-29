@@ -58,12 +58,11 @@ internal class UpdateDelivery(
         val downloading = UpdateInstall.Downloading(release, null, choice.reason, inHand)
         state.value = downloading
         val failure = download(downloading, item)
-        if (failure == null) {
-            settle(release, inHand)
-            return true
+        when {
+            failure == null -> settle(release, inHand)
+            choice.reason == FetchReason.FINISHING && saysTheFileIsGone(failure) -> return false
+            else -> fail(release, failure, inHand)
         }
-        if (choice.reason == FetchReason.FINISHING && saysTheFileIsGone(failure)) return false
-        fail(release, failure, inHand)
         return true
     }
 

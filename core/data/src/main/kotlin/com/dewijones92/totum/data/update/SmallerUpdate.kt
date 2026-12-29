@@ -105,11 +105,9 @@ public class SmallerUpdate(
         } catch (e: NotInPieces) {
             Looked(release, null, e.message)
         }
-        Diag.log(
-            TAG,
-            now.plan?.let { "dewidebug v${release.version}: ${it.toFetch}B of ${it.size}B are new, in ${it.requests} requests" }
-                ?: "dewidebug v${release.version} cannot come in pieces: ${now.whyWhole}",
-        )
+        val found = now.plan?.let { ": ${it.toFetch}B of ${it.size}B are new, in ${it.requests} requests" }
+            ?: " cannot come in pieces: ${now.whyWhole}"
+        Diag.log(TAG, "dewidebug v${release.version}$found")
         return now.also { looked = it }
     }
 

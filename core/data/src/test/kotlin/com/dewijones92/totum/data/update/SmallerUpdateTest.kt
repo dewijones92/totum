@@ -260,21 +260,21 @@ class SmallerUpdateTest {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
             for ((name, bytes) in files) {
-                val entry = ZipEntry(name).apply {
-                    time = 1_000_000_000_000
-                    if (name !in packed) {
-                        method = ZipEntry.STORED
-                        size = bytes.size.toLong()
-                        crc = CRC32().apply { update(bytes) }.value
-                        if (pad > 0) extra = byteArrayOf(122, 122, (pad - 4).toByte()) + ByteArray(pad - 3)
-                    }
-                }
-                zip.putNextEntry(entry)
+                val isPacked = name in packed
+                zip.putNextEntry(if (isPacked) ZipEntry(name).apply { time = MADE_AT } else stored(name, bytes, pad))
                 zip.write(bytes)
                 zip.closeEntry()
             }
         }
         return signed(out.toByteArray())
+    }
+
+    private fun stored(name: String, bytes: ByteArray, pad: Int) = ZipEntry(name).apply {
+        time = MADE_AT
+        method = ZipEntry.STORED
+        size = bytes.size.toLong()
+        crc = CRC32().apply { update(bytes) }.value
+        if (pad > 0) extra = byteArrayOf(122, 122, (pad - 4).toByte()) + ByteArray(pad - 3)
     }
 
     private fun signed(zip: ByteArray): ByteArray {
@@ -287,5 +287,9 @@ class SmallerUpdateTest {
         val moved = zip.copyOfRange(listFrom, zip.size)
         ByteBuffer.wrap(moved).order(ByteOrder.LITTLE_ENDIAN).putInt(moved.size - 6, listFrom + block.capacity())
         return zip.copyOf(listFrom) + block.array() + moved
+    }
+
+    private companion object {
+        const val MADE_AT = 1_000_000_000_000
     }
 }
