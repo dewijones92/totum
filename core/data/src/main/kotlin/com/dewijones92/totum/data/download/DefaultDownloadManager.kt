@@ -658,14 +658,19 @@ public class DefaultDownloadManager(
         // wrote its next progress update straight back, so the row reappeared seconds later and the
         // bytes kept arriving — a deletion that undid itself.
         job?.cancelAndJoin()
-        (store.get(id) as? DownloadState.Downloaded)?.let { files.deleteIfOurs(id, File(it.localPath)) }
+        val at = (store.get(id) as? DownloadState.Downloaded)?.localPath
+        if (at != null) files.deleteIfOurs(id, File(at))
         // Also whatever a cancelled-mid-flight download left behind, which has no record naming it —
         // including the part-fetched file, which would otherwise be resumed by a later download of
         // the same item long after this one was deleted.
         upgrades.ended(id)
         files.leftoversOf(id).forEach { it.scrub() }
         captions.forget(id)
-        store.remove(id)
+        val last = (store.remove(id) as? DownloadState.Downloaded)?.localPath
+        if (last != null && last != at) {
+            Diag.log("download", "dewidebug ${id.value} was moved from $at to $last while being deleted")
+            files.deleteIfOurs(id, File(last))
+        }
         notes.forget(id)
         cancelledMemory.value = notes.cancelledIds()
     }

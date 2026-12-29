@@ -139,6 +139,30 @@ class AFilmFiledWhereAnOlderOneWasTest {
     }
 
     @Test
+    fun `a film deleted while it was being moved is not left behind`() = runBlocking {
+        val store = JsonDownloadStore(list)
+        store.holds(NEWER, at = fetched)
+        write(filed, "the newer film")
+        store.remove(MediaItemId(NEWER))
+
+        FiledPlaces(store, notes).save(setOf(MediaItemId(NEWER)), fetched, filed, "a film", scope)
+
+        assertTrue("the film stayed with no record of it", !filed.exists())
+        assertEquals(emptyMap<String, String>(), saved())
+    }
+
+    @Test
+    fun `a film that is fetched again while it is being moved is not deleted`() = runBlocking {
+        val store = JsonDownloadStore(list)
+        write(filed, "the newer film")
+        store.put(item(NEWER), DownloadState.Downloading(1, 2), audioOnly = false)
+
+        FiledPlaces(store, notes).save(setOf(MediaItemId(NEWER)), fetched, filed, "a film", scope)
+
+        assertEquals("the newer film", filed.readText())
+    }
+
+    @Test
     fun `a Jellyfin item at that path and a record at another path are left alone`() = runBlocking {
         val elsewhere = File(movies, "Another Film (2025)/Another Film (2025).mkv")
         val store = JsonDownloadStore(list)

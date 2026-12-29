@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.fillingSilenceFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -31,6 +32,8 @@ import java.time.Instant
  * A change of state, path, item or request is on the disk before it is published. Bytes moving on in a
  * download that is already running are not worth that: a restart asks again from the part file and never
  * reads them, so they are published at once and written with the next real change, or every 30 seconds.
+ *
+ * Whoever reads waits for a change in hand: between the disk and the memory the two say different things.
  */
 @Suppress("TooManyFunctions")
 public class JsonDownloadStore(
@@ -68,6 +71,7 @@ public class JsonDownloadStore(
     private var writes = 0L
     private var progressHeld = 0L
     private val rows = MutableStateFlow(load())
+    private val settledRows: Flow<List<Row>> = rows.onStart { settled() }
 
     override suspend fun learnFacts(resolved: MediaItem): Unit = change { all ->
         all.map { row ->
@@ -79,9 +83,9 @@ public class JsonDownloadStore(
     }
 
     override fun observeAll(): Flow<Map<MediaItemId, DownloadState>> =
-        rows.map { all -> all.mapNotNull { row -> row.playable()?.let { it.item.id to row.state() } }.toMap() }
+        settledRows.map { all -> all.mapNotNull { row -> row.playable()?.let { it.item.id to row.state() } }.toMap() }
 
-    override fun observeDownloaded(): Flow<List<DownloadedMedia>> = rows.map { all ->
+    override fun observeDownloaded(): Flow<List<DownloadedMedia>> = settledRows.map { all ->
         all.mapNotNull { row ->
             val playable = row.playable() ?: return@mapNotNull null
             val done = row.state() as? DownloadState.Downloaded ?: return@mapNotNull null
@@ -97,7 +101,7 @@ public class JsonDownloadStore(
     }
 
     override fun observeRecords(): Flow<List<DownloadRecord>> =
-        rows.map { all ->
+        settledRows.map { all ->
             all.mapNotNull { row ->
                 row.playable()?.let {
                     DownloadRecord(
@@ -155,15 +159,26 @@ public class JsonDownloadStore(
     private fun Row.isProgressOf(earlier: Row): Boolean = state == DOWNLOADING &&
         copy(bytes = earlier.bytes, totalBytes = earlier.totalBytes) == earlier
 
-    override suspend fun get(id: MediaItemId): DownloadState =
-        rows.value.firstOrNull { it.item.itemId == id.value }?.state() ?: DownloadState.NotDownloaded
+    private suspend fun settled(): List<Row> = lock.withLock { rows.value }
+
+    override suspend fun get(id: MediaItemId): DownloadState = settled().stateOf(id)
+
+    private fun List<Row>.stateOf(id: MediaItemId): DownloadState =
+        firstOrNull { it.item.itemId == id.value }?.state() ?: DownloadState.NotDownloaded
 
     override suspend fun request(id: MediaItemId): DownloadRequest? =
-        rows.value.firstOrNull { it.item.itemId == id.value }?.let { row ->
+        settled().firstOrNull { it.item.itemId == id.value }?.let { row ->
             row.playable()?.let { DownloadRequest(it, row.audioOnly) }
         }
 
-    override suspend fun remove(id: MediaItemId): Unit = change { all -> all.filterNot { it.item.itemId == id.value } }
+    override suspend fun remove(id: MediaItemId): DownloadState {
+        var was: DownloadState = DownloadState.NotDownloaded
+        change { all ->
+            was = all.stateOf(id)
+            all.filterNot { it.item.itemId == id.value }
+        }
+        return was
+    }
 
     override suspend fun noteOpened(id: MediaItemId): Boolean {
         var found = false
