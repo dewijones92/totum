@@ -85,7 +85,7 @@ hides, brings back and survives its own update inside an app of ours, and that t
 - **uBlock Origin would write down the last address it checked**, also one from a private tab. It saves its filters as an image of its memory, and the
   front of that memory holds the address it looked at last. The file that Totum adds blanks that part in every image before it is saved. uBlock does not
   count that part in its own check of the image and overwrites it at the next address, so blocking and the quick start stay as they are. The
-  build stops when a new uBlock keeps the address elsewhere.
+  build stops when a new uBlock keeps the address elsewhere. uBlock's makers were told: [uBlock-issues 4285](https://github.com/uBlockOrigin/uBlock-issues/issues/4285).
 - **Nothing is kept of where somebody went.** There is no history and there are no saved passwords. The ordinary tabs that are open come back
   asleep after a restart, and load when they are opened.
 - **The log has counts only**, never an address, a title or a typed word.
