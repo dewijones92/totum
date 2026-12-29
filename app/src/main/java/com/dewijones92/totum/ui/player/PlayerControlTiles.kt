@@ -51,7 +51,12 @@ private fun RenderSoundSpeedControl(
         SoundSpeedControl.SKIP_SILENCE ->
             SkipSilenceTile(controls.state.skipSilence, controls.toggles.onSetSkipSilence, modifier)
         SoundSpeedControl.VOLUME_BOOST ->
-            BoostTile(controls.state.volumeBoost, controls.toggles.onSetVolumeBoost, modifier)
+            BoostTile(
+                controls.state.volumeBoost,
+                controls.toggles.onSetVolumeBoost,
+                modifier,
+                notHeardOn = controls.state.boostNotHeardOn(),
+            )
         SoundSpeedControl.AUDIO_TRACK -> AudioTrackTile(controls.quality, modifier)
         SoundSpeedControl.LISTEN_WATCH -> {
             val wrapped = controls.quality.copy(

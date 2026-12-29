@@ -88,7 +88,7 @@ public class CastStreamServer(
     @Volatile
     private var linkKbps: Int? = null
     private val videos = TvVideos(tvs)
-    private val facts = SendingFacts(tvs)
+    private val facts = SendingFacts(tvs, boosts)
     private val inTheFilm = FilmSubtitles(tools)
     private val source = TheSource(atTheSource, lookMs)
 
@@ -1052,6 +1052,8 @@ public class CastStreamServer(
         }
         return given
     }
+
+    public fun boostSwitched(mediaId: String): Unit = facts.boostSwitched(mediaId)
 
     /** The device has a whole file, so it hears of other subtitles only when that is sent again. */
     public fun hasSubtitlesBeside(mediaId: String): Boolean = originals.hasSubtitlesBeside(mediaId)

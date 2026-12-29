@@ -468,7 +468,9 @@ public class PlaybackService : MediaSessionService() {
     private fun applyVolumeBoost(boost: VolumeBoost) {
         val changed = booster.level != boost
         booster.level = boost
-        if (changed) screens?.freshSound("the boost is ${boost.name} now")
+        if (!changed) return
+        screens?.freshSound("the boost is ${boost.name} now")
+        currentPlayer?.currentMediaItem?.let { castStreams?.boostSwitched(it.mediaId) }
     }
 
     /**

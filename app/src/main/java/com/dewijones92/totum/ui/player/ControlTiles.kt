@@ -217,13 +217,14 @@ internal fun <T> PickerTile(
     modifier: Modifier = Modifier,
     shortLabel: String? = null,
     disabledReason: String? = null,
+    note: String? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         ControlTile(
             icon = icon,
             label = label,
-            value = optionLabel(current),
+            value = note ?: optionLabel(current),
             active = active,
             onClick = { open = true },
             iconDescription = label,

@@ -319,6 +319,33 @@ class WhatTheServerTellsTheCardTest {
         assertEquals("the silences of a film are never cut", withoutTheOriginal(Extra.BOOST), told.without)
     }
 
+    @Test
+    fun `the boost switched while the original plays is told at once, though the TV asks for nothing new`() {
+        originalOf(film("avc-bframes-moov-end.mp4"))
+
+        boosted = true
+        server.boostSwitched("film")
+        assertEquals(withoutTheOriginal(Extra.BOOST), told.without)
+
+        server.boostSwitched("film")
+        assertEquals("said once", withoutTheOriginal(Extra.BOOST), told.without)
+
+        boosted = false
+        server.boostSwitched("film")
+        assertEquals(emptyList<Without>(), told.without)
+    }
+
+    @Test
+    fun `the boost switched while Totum makes the sound leaves nothing out`() {
+        val item = soundFile()
+        get(checkNotNull(server.urlFor(item, CastFormat.HLS)))
+
+        boosted = true
+        server.boostSwitched(item.mediaId)
+
+        assertEquals(emptyList<Without>(), told.without)
+    }
+
     private fun loaded(item: CastItem): CastLoad {
         val wanted = WantedThere(item, "TV", CastFormat.HLS, TakesFiles { TakesFile.As(it.type) })
         return checkNotNull(server.walk(wanted).load(item.mediaId, startAtMs = 0))

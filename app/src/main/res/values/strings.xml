@@ -420,6 +420,8 @@
     <string name="boost_off">⚪ Off</string>
     <string name="boost_auto">🔊 Auto</string>
     <string name="boost_even_out">🎚️ Even out</string>
+    <string name="boost_not_heard_there">🔇 Not on %1$s: it gets the original. On this phone: %2$s</string>
+    <string name="boost_not_heard_on_player">🔇 Not on %1$s: it gets the original. Set to: %2$s</string>
     <string name="settings_downloads_section">Downloads</string>
     <string name="settings_diagnostics_section">Diagnostics</string>
     <string name="settings_check_content">Check for new content now</string>

@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Casting
@@ -661,6 +661,9 @@ asked for. The device sees one address of ours, good for that item only.
 - A Totum TV is given the original when it says what it can play. An older one gets our pieces as before.
 - What happens when the device refuses it, and which films are converted first, is in the next section.
 - The volume boost and Skip silences do not change a file that is sent as it is. The card says so, for whichever of them is switched on.
+- The boost button is not lit then. It says `🔇 Not on <TV>: it gets the original. On this phone: <the setting>`, also when it is switched on in
+  the middle of a film. It can still be pressed: that changes the setting of this phone, or of the player of the Pi that is shown. In a report:
+  `boost=… now; its sound goes as it is=…` and `boost …: <TV> gets the sound without it`.
 - In a report: `the original, <kind>, <bytes>` with who it was given to, and `not given as its original: <why>`.
 
 ## The next way when a device refuses (2026-12-28, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md))
