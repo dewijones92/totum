@@ -3,7 +3,7 @@ title: Quiet podcasts made audible, automatically
 kind: feature
 area: playback
 status: shipped
-updated: 2026-11-01
+updated: 2026-12-29
 ---
 
 # Quiet podcasts made audible, automatically
@@ -24,8 +24,9 @@ This doc covers all four versions, because the mistakes are the interesting part
 caused by fixing the previous one too literally.
 
 
-**Speech-aware (Nov 2026, trying out, ADR 115):** Settings → 🗣️ Speech-aware boost chooses 🔊 As before, 📏 Measure
-speech only, or 🗣️ Lift speech only, each with a 💬 Feedback box that sends a report.
+**Speech-aware is gone (29 Dec 2026, [ADR 335](../adr/0335-the-speech-aware-settings-go-and-even-out-stays.md)):** Measure speech only and Lift speech
+only were tried from Nov 2026 on. A phone that had one of them on with Auto has Even out now; Off stayed Off. The ADR also says what was
+tried to make Even out better, and why it is not here.
 
 ## The four versions, and why each was wrong
 

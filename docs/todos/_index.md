@@ -37,7 +37,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [📡 A new home-server address reaches everything only after a restart](a-new-home-server-address-reaches-everything-only-after-a-restart.md) | home-server | medium | open 2026-12-25 (read in the code; waits for January) |
 | [📺 A long MP4 with many runs of chunks is slow to get ready for a TV](a-long-mp4-with-many-runs-is-slow-to-get-ready-for-a-tv.md) | casting | low | open 2026-12-25 (read in the code, not measured; waits for January) |
 | [📺 A start delay written in an MP4 may not be kept on a TV](a-start-delay-in-an-mp4-is-not-kept-on-a-tv.md) | casting | low | open 2026-12-25 (not certain: try a file first; waits for January) |
-| [💬 Feedback on the speech boost from a phone that is not signed in](feedback-on-the-speech-boost-from-a-signed-out-phone.md) | diagnostics | low | open 2026-12-25 (a choice for Dewi) |
+| [Noise taken out of quiet talk](noise-taken-out-of-quiet-talk.md) | playback | low | open 2026-12-29 (left out of ADR 335 on purpose) |
+| [💬 Feedback on the speech boost from a phone that is not signed in](feedback-on-the-speech-boost-from-a-signed-out-phone.md) | diagnostics | low | closed 2026-12-29: the settings are gone (ADR 335) |
 | [🎧 Listening to a long torrent film breaks when the room for its sound is full](listening-to-a-long-torrent-film-breaks-when-its-room-is-full.md) | torrents/playback | medium | half done 2026-12-25 (ADR 287: it stops in time, and the phone goes on from the film; the whole film as sound only waits for January) |
 | [⏩ Going on with a long torrent film, past the sound that the Pi has made](going-on-with-a-long-torrent-film-past-what-the-pi-has-made.md) | torrents/playback | medium | open 2026-12-25 (read in the code, not tried; touches the rescue of a stuck play, waits for Dewi) |
 | [🗑️ Before a torrent's film plays as sound only, a piece of the whole film is fetched and never used](a-preload-of-a-torrent-film-in-listen-mode-is-thrown-away.md) | playback/performance | low | open 2026-12-25 (seen on the emulator; on Wi-Fi only) |
@@ -349,7 +350,7 @@ command).
 | [In Listen mode, offer the picture](listen-mode-offers-the-picture.md) | playback | high | done 2026-10-23 (ADR 84) |
 | [Everything Totum runs on the Pi lives in this repo](totum-backend-in-this-repo.md) | pi/infra | medium | done 2026-10-23 (ADR 85) |
 | [Does HDR content cast properly?](hdr-casting.md) | casting | medium | open — raised 2026-10-31 to discuss; no facts gathered yet |
-| [Boost by speech: measure (and maybe lift) only detected speech](speech-gated-boost.md) | playback | medium | building 2026-11-01: both variants in Settings with feedback |
+| [Boost by speech: measure (and maybe lift) only detected speech](speech-gated-boost.md) | playback | medium | done 2026-12-29: tried and taken out (ADR 335) |
 | [A model subscription of Dewi's own for the Pi, and a weekly value check](pi-model-subscription.md) | pi/infra | medium | to discuss 2026-11-01 |
 | [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [What the next library batch should take along](next-library-batch.md) | ci | low | open 2026-12-25: two CI runners, both Aerarium's, still on Ubuntu 24.04 |
