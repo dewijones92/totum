@@ -242,7 +242,7 @@ class VoicesAskerTest {
     }
 
     @Test
-    fun `while YouTube says to slow down nobody is asked, and not when not signed in or switched off either`() = runTest {
+    fun `nobody is asked while YouTube says to slow down, nor when not signed in or switched off`() = runTest {
         val asking = Asking(this)
         outside.refuses = true
         asking.asker.round(items(2))

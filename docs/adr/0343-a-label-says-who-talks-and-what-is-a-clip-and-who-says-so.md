@@ -202,20 +202,20 @@ question that is under way. All its calls are on the background lane of the one 
 
 **What.** The watch page of each video from the place in the queue on, once: for its description, and for a date and views that the row lacks. The channel
 with the most left to read goes first, and in it what comes next. A page that was read for another reason counts. One that failed is asked again after a day.
-A video with "#shorts" in its title and no length gets its length asked for, because only that can tell ([the rule](../features/shorts-in-the-feed.md)). Nothing is
-ever taken out of the queue. Transcripts go on as by day, with 100 instead of 30.
+A video with "#shorts" in its title and no length gets its length asked for, because only that can tell
+([the rule](../features/shorts-in-the-feed.md)). Nothing is ever taken out of the queue. Transcripts go on as by day, with 100 instead of 30.
 
 **How much.** 200 questions a night for pages and lengths, one every 20 seconds, and 100 transcripts a day; the 100 pieces a day for the AI at home stay. A
 night goes from noon to noon, so midnight does not double it. What a night did not use is gone: after ten days without a charger there are 200 and not 2,000.
 
-**A refusal** ("slow down" or "not a bot"), whoever ran into it, ends it for 24 hours, for descriptions and transcripts, by night and by day. That time, the
-count of the night and which pages were read are in one file, so a new start of the app changes nothing. The file has ids, times and counts, and no words. It is in
+**A refusal** ("slow down" or "not a bot") that is in force when Totum looks, before each question, ends it for 24 hours, for descriptions and
+transcripts, by night and by day, also when something else ran into it. That time, the count of the night and which pages were read are in one file, so a new start of the app changes nothing. The file has ids, times and counts, and no words. It is in
 neither the backup nor a state dump.
 
-**It shows in Settings and nowhere else**: how many descriptions are read, why it is not going on right now, and what the last night brought. The rule is that work
-shows in the progress strip, and in a notification when it outlives the screen. This job is an exception, recorded here: it never runs while Totum is on the screen, so
-the strip has nothing to show, and a notification every hour of the night would tell nobody anything that they could act on. The other jobs in the background (new
-uploads, group news, saved pictures) do the same, but no decision said so until now.
+**It shows in Settings and nowhere else**: how many descriptions are read, why it is not going on right now, and what the last night brought. The rule
+is that work shows in the progress strip, and in a notification when it outlives the screen. Checks in the background are a recorded exception
+([ADR 108](0108-consistent-everywhere-and-its-recorded-exceptions.md)): this one never runs while Totum is on the screen, so the strip has nothing to show,
+and a notification every hour of the night would tell nobody anything that they could act on.
 
 ## Considered
 
