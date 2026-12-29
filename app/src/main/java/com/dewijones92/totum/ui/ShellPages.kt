@@ -40,6 +40,10 @@ internal class ShellPages {
 
 internal fun ShellPages.show(page: SharedPage, tabs: TabNavigation) = when (page) {
     is SharedPage.OfChannel -> openSource(page.source)
+    is SharedPage.OfAlbum -> {
+        clear()
+        tabs.open(page.album)
+    }
     is SharedPage.OfPlaylist -> {
         clear()
         if (page.music) tabs.open(MusicPage.Playlist(page.playlist)) else openPlaylist(page.playlist)

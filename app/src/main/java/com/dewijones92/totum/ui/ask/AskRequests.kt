@@ -33,11 +33,12 @@ object AskRequests {
 }
 
 @Composable
-internal fun AnswerAskRequests(consume: Boolean, open: (String) -> Unit) {
+fun AnswerAskRequests(ask: (String) -> Unit) {
     val asked by AskRequests.requested.collectAsState()
     LaunchedEffect(asked) {
-        val from = asked ?: return@LaunchedEffect
-        open(from)
-        if (consume) AskRequests.consumed()
+        asked?.let {
+            ask(it)
+            AskRequests.consumed()
+        }
     }
 }

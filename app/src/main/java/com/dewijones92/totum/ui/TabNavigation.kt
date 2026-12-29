@@ -24,7 +24,6 @@ import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.parts.PartOnScreen
 import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.parts.rememberWayOut
-import com.dewijones92.totum.ui.ask.AnswerAskRequests
 import com.dewijones92.totum.ui.ask.AskScreen
 import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.MusicPage
@@ -154,7 +153,6 @@ internal fun rememberTabNavigation(): TabNavigation = rememberSaveable(saver = T
 
 @Composable
 internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
-    AnswerAskRequests(consume = true, tabs::openAsk)
     val searchRequested by SearchRequests.requested.collectAsState()
     LaunchedEffect(searchRequested) {
         searchRequested?.let { request ->
@@ -163,7 +161,10 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
         }
     }
     val outOfAsk = rememberWayOut(TotumPart.ASK, tabs::closeAsk)
-    BackHandler(enabled = tabs.showAsk && !tabs.showSearch && tabs.pages.isEmpty()) { outOfAsk() }
+    // Keyed, so that each is the newest once it opens: Back goes to it before it goes to anything in the tab under it.
+    key(tabs.showAsk) {
+        BackHandler(enabled = tabs.showAsk && !tabs.showSearch && tabs.pages.isEmpty()) { outOfAsk() }
+    }
     if (tabs.showAsk) {
         Surface(Modifier.fillMaxSize()) {
             HeaderScrollHost("ask") {
@@ -171,7 +172,9 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
             }
         }
     }
-    BackHandler(enabled = tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeSearch() }
+    key(tabs.showSearch) {
+        BackHandler(enabled = tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeSearch() }
+    }
     if (tabs.showSearch) {
         Surface(Modifier.fillMaxSize()) {
             HeaderScrollHost("search") {
@@ -184,7 +187,7 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
             }
         }
     }
-    BackHandler(enabled = tabs.pages.isNotEmpty()) { tabs.back() }
+    key(tabs.pages.isNotEmpty()) { BackHandler(enabled = tabs.pages.isNotEmpty()) { tabs.back() } }
     val pageStates = rememberSaveableStateHolder()
     tabs.pages.lastOrNull()?.let { page ->
         key(page) {

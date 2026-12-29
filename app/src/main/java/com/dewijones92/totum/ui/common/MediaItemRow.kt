@@ -176,13 +176,15 @@ fun MediaItemRow(
     inGroup: RowGroup? = null,
     /** Drawn over the artwork, for a state that belongs to the row (the queue's order number). */
     thumbnailOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    /** What a tap does instead of playing. It works on a row that cannot play here too. */
+    onTapInstead: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
     onLongPressLabel: String? = null,
 ) {
     var showSheet by remember { mutableStateOf(false) }
     val external = item.opensExternally
     val notHere = external || fileElsewhere(item.id) != null
-    val opens = playsOnATap(item)
+    val tap = onTapInstead ?: onPlay.takeIf { playsOnATap(item) }
     val playNext = onPlayNext.takeUnless { notHere }
     val addToQueue = onAddToQueue.takeUnless { notHere }
     val peek = onPeek.takeUnless { notHere }
@@ -208,8 +210,8 @@ fun MediaItemRow(
             .rowCard(tint.orSelected(id), MaterialTheme.shapes.large, cardInset)
             .selectableClicks(
                 id = id,
-                enabled = opens || hasMenu || onLongPress != null,
-                onClick = { if (opens) onPlay() },
+                enabled = tap != null || hasMenu || onLongPress != null,
+                onClick = { tap?.invoke() },
                 onLongClick = onLongPress ?: if (hasMenu) ({ showSheet = true }) else null,
                 onLongClickLabel = onLongPressLabel.takeIf { onLongPress != null },
             )

@@ -79,4 +79,4 @@ internal fun PlaybackQueue.putBackUnlessChanged(summary: String, before: QueueSn
     return true
 }
 
-private const val PHONE_QUEUE = "this phone"
+internal const val PHONE_QUEUE = "this phone"

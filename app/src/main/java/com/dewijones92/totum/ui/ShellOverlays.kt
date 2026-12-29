@@ -26,6 +26,7 @@ import com.dewijones92.totum.ui.inbox.PhoneSendAsk
 import com.dewijones92.totum.ui.library.AddedFilesAsk
 import com.dewijones92.totum.ui.playlist.PlaylistScreen
 import com.dewijones92.totum.ui.podcasts.PodcastFeedScreen
+import com.dewijones92.totum.ui.queue.RefineOrderOverlay
 
 /**
  * The shell's full-screen overlays — a channel reached from a row ("go to channel"), and a playlist
@@ -59,6 +60,7 @@ internal fun ShellOverlays(
         container.downloadChooser::qualityFor,
     )
     CollectionDownloadAsk(container.collectionDownloads)
+    RefineOrderOverlay(container)
     key(source) { BackHandler(enabled = source != null) { pages.closeSource() } }
     source?.let { open -> HeaderScrollHost("page ${open.title}") { SourcePage(container, open, pages) } }
     // A playlist opened from that channel overlay, on top of it. Same shape, same reason.

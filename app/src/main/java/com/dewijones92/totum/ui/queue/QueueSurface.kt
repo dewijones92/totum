@@ -22,6 +22,8 @@ internal class QueueSurface(
     val rowNotes: @Composable (MediaItemId) -> List<String> = { emptyList() },
     val onPlayNext: ((QueueEntry) -> Unit)? = null,
     val phone: PhoneQueueTools? = null,
+    /** False while a device has not said yet what is in its queue: then no rows does not mean an empty queue. */
+    val known: Boolean = true,
 ) {
     val plays: Boolean get() = snapshot.currentIndex in snapshot.entries.indices
 }
