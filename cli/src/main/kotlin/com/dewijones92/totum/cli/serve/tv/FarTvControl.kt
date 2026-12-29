@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.tv
 
+import com.dewijones92.totum.cli.serve.targets.CannotBeSent
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
@@ -52,7 +53,7 @@ internal class FarTvControl private constructor(
         load(CastLoad(url, contentType, title, startAtMs, picture))
 
     override fun load(what: CastLoad) {
-        val path = checkNotNull(tvs.give(tv, what.url)) { NOT_FROM_THE_PI }
+        val path = tvs.give(tv, what.url) ?: throw CannotBeSent(NOT_FROM_THE_PI)
         there.load(
             CastLoad(
                 path,

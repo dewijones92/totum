@@ -133,10 +133,11 @@ What the TV says when it is back counts, also an end that came meanwhile.
 **Sound only, and it says so.** A film plays its sound, with "📶 Only the sound for now: films straight from home come later".
 
 **It is told a path** (`/c/<session>/…`), never an address of the home network or of a feed. What the Pi cannot give it that way is not sent: the
-queue says that the TV cannot fetch it.
+queue says that the TV cannot fetch it, and goes on with the next item, since no phone may be there to do that.
 
 **A guess is shown and never kept.** While a TV is silent, the place on the phone runs on, up to the end of the item. What goes to the
-YouTube account, to the phones and to the disk is the place where the TV was last heard, to within 15 seconds.
+YouTube account, to the phones and to the disk is the place where the TV was last heard, to within 15 seconds. An item that is sent again meanwhile, for another sound, starts from
+that place too.
 
 **A queue belongs to one stay.** `far-tvs.json` holds, for each TV, the mark of its present token and what its queue is kept under: the TV's id and
 the mark of the stay that began it. A new stay has another name, so no timer, late answer or restart of the Pi can bring the

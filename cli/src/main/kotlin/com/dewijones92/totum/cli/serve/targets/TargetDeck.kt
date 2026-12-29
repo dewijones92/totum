@@ -1709,7 +1709,7 @@ internal class TargetDeck(
     private suspend fun changeSound(wanted: SoundSettings) {
         if (wanted == sound) return
         val pictureChanged = wanted.audioOnly != sound.audioOnly
-        val where = positionNow()
+        val where = if (player.outOfTouch) keptPlace() else positionNow()
         sound = wanted
         Diag.log(
             "targets",
@@ -1876,6 +1876,26 @@ internal class TargetDeck(
     }
 
     private suspend fun startAt(index: Int, asked: StartAsk) {
+        var at: Int? = index
+        var place = asked
+        while (at != null) {
+            at = startOrPassOver(at, place)
+            place = place.forTheNextItem()
+        }
+    }
+
+    /** Answers where to go on when the player cannot give the device an item, and null when all is settled. */
+    private suspend fun startOrPassOver(index: Int, asked: StartAsk): Int? = try {
+        startTheFirstWithAStream(index, asked)
+        null
+    } catch (e: CannotBeSent) {
+        val passed = attemptedIndex ?: index
+        val item = queue.entries[passed].item
+        passOverForNoStream(item, wantsPicture(item), e.message)
+        passed + 1
+    }
+
+    private suspend fun startTheFirstWithAStream(index: Int, asked: StartAsk) {
         var at = index
         var place = asked
         while (at in queue.entries.indices) {

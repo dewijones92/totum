@@ -4,6 +4,9 @@ import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.targets.DevicePlacesAsk
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
+import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.data.targets.TargetAction
+import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsJson
@@ -101,6 +104,22 @@ class TargetDeckOutOfTouchTest {
         deck.lost("not heard from for 5 minutes")
 
         assertEquals(HEARD_MS, deck.state().positionMs)
+        assertEquals(listOf(HEARD_MS), reported.distinct())
+        assertEquals(HEARD_MS, savedPlace())
+    }
+
+    @Test
+    fun `another sound during the silence goes on from where it was last heard`() = runBlocking {
+        plays(youtubeItem("aaaaaaaaaaa"))
+        isSilentUntil(LENGTH_MS)
+
+        deck.control(TargetControl(TargetAction.SOUND, sound = SoundSettings(skipSilence = true)))
+        player.outOfTouch = false
+        player.positionMs = null
+        deck.tick()
+
+        assertEquals(HEARD_MS, player.requests.last().startAtMs)
+        assertEquals(2, player.requests.size)
         assertEquals(listOf(HEARD_MS), reported.distinct())
         assertEquals(HEARD_MS, savedPlace())
     }
