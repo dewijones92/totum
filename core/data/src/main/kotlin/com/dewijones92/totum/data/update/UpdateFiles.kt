@@ -28,9 +28,17 @@ public class UpdateFiles(
         .mapNotNull { release ->
             val apk = apkOf(release)
             val whole = apk.isFile
-            val bytes = if (whole) apk.length() else apk.partialDownload().length()
-            HeldUpdate(release, bytes, whole).takeIf { bytes > 0 }
+            val fetched = if (whole) apk.length() else apk.partialDownload().length()
+            val bytes = if (whole) fetched else maxOf(fetched, apk.inPieces().length())
+            HeldUpdate(release, bytes, whole, fetched).takeIf { bytes > 0 }
         }
+
+    /** How many bytes too few are free to fetch [release]. Zero when there is room, or when nobody knows its size. */
+    public fun missingRoomFor(release: Release): Long {
+        val size = release.apk?.sizeBytes ?: return 0
+        val here = held().firstOrNull { it.release.version == release.version }?.bytes ?: 0
+        return (size - here - folder().usableSpace).coerceAtLeast(0)
+    }
 
     public fun keepOnly(kept: List<Release>) {
         val names = kept.map(::nameOf)
