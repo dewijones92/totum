@@ -45,8 +45,8 @@ and it too could be given pieces made before. The players of the Pi did it right
   the device to play too, and that play is only a play: with the Wi-Fi gone it would be sent again for ever.
 - **In the last 8 s nothing is sent**: a TV needs some seconds to begin again. The next item has the new sound.
 - **An original file, a live stream and a stream that is passed on stay as they are** for a choice about the sound. Our work on the sound is not
-  in them, so sending them again would change nothing, and a live stream would lose its place. For the original the button says so
-  ([ADR 304](0304-a-tv-that-plays-files-is-given-the-original.md)).
+  in them, so sending them again would change nothing, and a live stream would lose its place. For all three the button
+  says so ([ADR 304](0304-a-tv-that-plays-files-is-given-the-original.md)), also for a next item that the TV was given before the boost was switched.
 - **A device that refuses the new sending** gets the next way, from the same place, as after any refusal
   ([ADR 323](0323-nothing-is-refused-while-a-way-is-left.md)). A sending that fails for another reason waits at its place; the queue does not go on, and
   [nothing tries it once more](../todos/a-tv-that-lost-the-item-over-a-new-choice-is-not-tried-again.md).

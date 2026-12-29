@@ -336,6 +336,23 @@ class WhatTheServerTellsTheCardTest {
     }
 
     @Test
+    fun `the boost switched while one plays is told of the next one too, which the TV was given already`() {
+        originalOf(film("avc-bframes-moov-end.mp4"))
+        val next = CastItem("next", "https://r1.googlevideo.com/videoplayback/a.m3u8")
+        checkNotNull(server.urlFor(next, CastFormat.HLS))
+        val without = { tv.told.associate { it.itemId to it.without } }
+
+        boosted = true
+        server.boostSwitched("film")
+        val left = withoutTheOriginal(Extra.BOOST)
+        assertEquals(mapOf("film" to left, "next" to left), without())
+
+        boosted = false
+        server.boostSwitched("film")
+        assertEquals(mapOf("film" to emptyList<Without>(), "next" to emptyList()), without())
+    }
+
+    @Test
     fun `the boost is told to be left out of a live stream, which is only passed on`() {
         boosted = true
         val live = CastItem("live", LocalManifests.publish("live", "<MPD/>").value)

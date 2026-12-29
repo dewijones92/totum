@@ -174,6 +174,11 @@ public fun SendingRecorder.cannotBeSent(itemId: String, why: Why): Unit = synchr
     if (items.getValue(itemId).failure == null) failed(StepKind.MADE_READY, why, itemId)
 }
 
+/** The same for all that are kept: the one that plays, the next one, and what went before. */
+internal fun SendingRecorder.aboutEach(facts: Sending.(itemId: String) -> Sending): Unit = synchronized(this) {
+    items.keys.toList().forEach { id -> about(id) { facts(id) } }
+}
+
 /** What failed because of [why] is over: the step is again what it was. A failure for another reason stays. */
 internal fun SendingRecorder.takeBack(why: Why, itemId: String) = StepKind.OF_AN_ITEM.forEach { kind ->
     move(kind, itemId) { state ->
