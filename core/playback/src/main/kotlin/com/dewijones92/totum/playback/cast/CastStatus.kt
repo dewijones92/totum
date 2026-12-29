@@ -31,16 +31,22 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
     private var nearbyVolume: Int? = null
     private var nearbyRefusal: NearbyRefusal? = null
     private var nearbyRefusals = 0
+    private var gone: GoneDevice? = null
+    private var goneCount = 0
     private var pictureParked = false
     private var sending: List<Sending> = emptyList()
     private val sendings = PhoneSendings(onMain = { main.post(it) }) { all ->
         sending = all
+        all.forEach { one -> one.itemId?.let { id -> one.fetched?.let { onFetched(id, it.bytes) } } }
         publish()
     }
 
     /** What sends to a nearby device gives the item up; the card says why by itself. */
     @Volatile
     var onFileGone: (mediaId: String) -> Unit = {}
+
+    /** How much of an item was fetched here so far, whoever fetched it. */
+    var onFetched: (mediaId: String, bytes: Long) -> Unit = { _, _ -> }
 
     override fun current(): CastTv? = tv
 
@@ -123,8 +129,16 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         }
     }
 
+    /** Null for a device that had nothing of ours. Whoever connects next ends it. */
+    fun wentAway(gone: GoneDevice?) {
+        this.gone = gone
+        if (gone != null) goneCount++
+        connected(null)
+    }
+
     fun connected(now: CastTv?, to: Receiver? = null) {
         tv = now
+        if (now != null) gone = null
         if (now == null) sendings.ended() else sendings.connected(to ?: Receiver(now.name))
         if (now == null) {
             refusals = emptyMap()
@@ -147,6 +161,13 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
             putBundle(EXTRA_SCREENS, Bundle().apply { screens.forEach { putString(it.id, it.name) } })
             screenPage?.let { putString(EXTRA_SCREEN_PAGE, it) }
             putNearby()
+            putInt(EXTRA_GONE_COUNT, goneCount)
+            gone?.let {
+                putString(EXTRA_GONE_DEVICE, it.name)
+                putString(EXTRA_GONE_ITEM, it.itemId)
+                putLong(EXTRA_GONE_AT, it.atMs)
+                putBoolean(EXTRA_GONE_OVER, it.wasOver)
+            }
             putStringArrayList(EXTRA_SENDINGS, ArrayList(sending.map(SendingText::write)))
             putBoolean(EXTRA_PICTURE_PARKED, pictureParked)
         }
@@ -198,6 +219,11 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         const val EXTRA_NEARBY_REFUSED_MOVES_ON: String = "nearby_refused_moves_on"
         const val EXTRA_NEARBY_REFUSED_FILE_GONE: String = "nearby_refused_file_gone"
         const val EXTRA_NEARBY_REFUSED_RAN_OUT: String = "nearby_refused_ran_out"
+        const val EXTRA_GONE_COUNT: String = "gone_count"
+        const val EXTRA_GONE_DEVICE: String = "gone_device"
+        const val EXTRA_GONE_ITEM: String = "gone_item"
+        const val EXTRA_GONE_AT: String = "gone_at"
+        const val EXTRA_GONE_OVER: String = "gone_over"
         const val EXTRA_PICTURE_PARKED: String = "picture_parked"
     }
 }

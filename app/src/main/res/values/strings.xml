@@ -1434,6 +1434,7 @@
     <string name="cast_start_failed">⚠️ Nothing was sent. Couldn\'t connect to %1$s</string>
     <string name="cast_start_failed_again">⚠️ Unplug the TV, plug it in, wait 2 min. Still can\'t connect to %1$s</string>
     <string name="cast_start_lost">⚠️ Lost the TV. Couldn\'t reconnect to %1$s</string>
+    <string name="cast_went_away">⏸️ Paused here. Disconnected: %1$s</string>
     <string name="cast_start_retry">Try again</string>
     <string name="cast_strip_volume">🔊 Volume %1$d%% on %2$s</string>
     <string name="cast_strip_muted">🔇 %1$s is muted</string>
@@ -1447,6 +1448,8 @@
     <string name="cast_vpn_search_continue">Search anyway</string>
     <string name="cast_strip_saving_data">📶 Sound only, to save mobile data</string>
     <string name="cast_strip_show_picture">Show the picture</string>
+    <string name="queue_stays">⏹️ Auto-play next is off, so the queue stays here</string>
+    <string name="queue_stays_go_on">Turn on and go on</string>
     <string name="library_starred">Starred</string>
     <string name="star">Star</string>
     <string name="unstar">Unstar</string>

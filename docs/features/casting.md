@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Casting
@@ -266,6 +266,19 @@ long as it is lowered. When it stands still with film in hand (a PC that slept, 
 at the same place. Logs: `[screen] screen … flow: …` every 30 s, `… the picture goes down/up from … to … because …`, `… plays
 again after waiting …ms`, `… has media in hand but stands still`. Checked in CI by `tools/cast-bench/screen/slow-link-check.py`;
 not yet seen over the real relay.
+
+## When a device goes away by itself (2026-12-29)
+
+The item waits on the phone, paused, at the last place that was really heard, and Totum says "⏸️ Paused here. Disconnected: …"
+([ADR 336](../adr/0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)). That is so for a page that is closed
+or silent, a laptop that sleeps, a TV or a Totum TV that is switched off, and a cast that is ended on the TV. Choosing the phone in Totum still plays on.
+A page that is only fetched again plays on, if it is back within 6 s; a silent page is given up after 30 s. Coming back, it offers
+"▶️ Watch here". "⏏️ Disconnect" on the page's bar does the same at once. Logs: `[cast] dewidebug … went away by itself: …; … waits here, paused, at …ms` and `[playback] saving … at …ms: … went away
+by itself`. Not yet seen with a real Chromecast.
+
+An item that is over on a nearby device and is asked for again (play, a jump, ⏮) is sent anew, from the place that was asked for, so the phone
+follows it again: its place, a pause on the device, its next end. Logs: `nearby: a jump to …ms sends the item anew`. A device that goes on
+fetching and is not heard for 20 s is written down: `nearby: the device fetched … bytes more and nothing was heard from it`.
 
 ## On the home VPN (2026-10-31)
 

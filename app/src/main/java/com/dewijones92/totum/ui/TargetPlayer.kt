@@ -41,6 +41,7 @@ import com.dewijones92.totum.ui.common.LocalMoments
 import com.dewijones92.totum.ui.common.LocalOtherPlaces
 import com.dewijones92.totum.ui.common.LocalPictureOffer
 import com.dewijones92.totum.ui.common.LocalQueueSkip
+import com.dewijones92.totum.ui.common.LocalQueueStays
 import com.dewijones92.totum.ui.common.QueueSkip
 import com.dewijones92.totum.ui.common.face
 import com.dewijones92.totum.ui.common.steady
@@ -193,6 +194,7 @@ internal fun ProvideTargetPlayer(player: TargetPlayer, content: @Composable () -
         LocalLivePosition provides player.live,
         LocalQueueSkip provides skip,
         LocalActiveModes provides player.modes,
+        LocalQueueStays provides null,
         LocalListeningSwitch provides null,
         LocalPictureOffer provides null,
         LocalTrail provides null,

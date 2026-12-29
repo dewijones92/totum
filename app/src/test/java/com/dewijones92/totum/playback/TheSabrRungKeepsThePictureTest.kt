@@ -59,7 +59,7 @@ class TheSabrRungKeepsThePictureTest {
     private var soundAvailable = false
 
     private fun TestScope.recovery(): StreamRecovery = StreamRecovery(
-        failures = failures,
+        broken = BrokenStreams(failures, JumpsDuringRestarts()),
         onSabrStalled = {},
         replay = { true },
         nothingIsLeft = { movedOn++ },

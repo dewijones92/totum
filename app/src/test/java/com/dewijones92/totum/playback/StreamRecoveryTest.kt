@@ -62,7 +62,7 @@ class StreamRecoveryTest {
 
     private fun TestScope.recovery(maxAttempts: Int = 3, backoffMs: Long = 0): StreamRecovery =
         StreamRecovery(
-            failures = failures,
+            broken = BrokenStreams(failures, JumpsDuringRestarts()),
             replay = { at ->
                 replayedFrom += at
                 stalledWhenReplayed += sabrStalled.toList()
