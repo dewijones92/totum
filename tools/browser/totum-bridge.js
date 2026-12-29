@@ -12,6 +12,13 @@ const saveWithoutTheLastAddress = (container, bytes) => {
 saveWithoutTheLastAddress(BidiTrieContainer, 8192);
 saveWithoutTheLastAddress(HNTrieContainer, 256);
 
+const IMAGE = 'cache/selfie/staticNetFilteringEngine';
+
+const isKept = async ( ) => {
+    const { [IMAGE]: kept } = await browser.storage.local.get(IMAGE);
+    return { saved: kept instanceof Map && kept.get(IMAGE)?.bidiTrie instanceof Object };
+};
+
 const answers = {
     ready: async ( ) => {
         while ( µb.readyToFilter !== true ) {
@@ -22,8 +29,9 @@ const answers = {
     },
     save: async ( ) => {
         await µb.selfieManager.create();
-        return { saved: µb.selfieIsInvalid === false };
+        return isKept();
     },
+    kept: isKept,
 };
 
 const connect = ( ) => {

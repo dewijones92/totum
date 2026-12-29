@@ -65,7 +65,7 @@ internal class UBlockTest : BrowserTest(withUBlock = true) {
 
     @Test
     fun itStartsAgainFromTheFiltersItSavedAndStillBlocks() {
-        uBlockSavesItsFilters()
+        whileUBlockKeepsItsFilters { Thread.sleep(BETWEEN_LISTS_MS) }
         uBlock(on = false, goesOn = false)
         uBlock(on = true)
         assertTrue(onMain { browser.guard.ublock.startedFromItsImage })
@@ -80,5 +80,9 @@ internal class UBlockTest : BrowserTest(withUBlock = true) {
         titleIs("next")
         onMain { browser.guard.ublock.closesTabs.onCloseTab(null, page.session) }
         until("the tab is closed") { browser.shelf.tabs.all.isEmpty() }
+    }
+
+    private companion object {
+        const val BETWEEN_LISTS_MS = 3_000L
     }
 }

@@ -148,9 +148,13 @@ internal class UBlock(
         extension?.let(tabs::onOpenOptionsPage)
     }
 
-    fun saveItsFilters(onSaved: (Boolean) -> Unit) {
+    fun saveItsFilters(onSaved: (Boolean) -> Unit) = askAboutItsImage("save", onSaved)
+
+    fun keepsItsFilters(onSaved: (Boolean) -> Unit) = askAboutItsImage("kept", onSaved)
+
+    private fun askAboutItsImage(what: String, onSaved: (Boolean) -> Unit) {
         this.onSaved = onSaved
-        port?.ask(SAVES, "save") ?: onSaved(false)
+        port?.ask(SAVES, what) ?: onSaved(false)
     }
 
     fun closePopup() {

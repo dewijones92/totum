@@ -50,16 +50,12 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
     fun aPrivateTabLeavesNothingOnTheTabletAndAnOrdinaryOneDoes() {
         val secret = signIn(TabKind.PRIVATE)
         shot("a-private-tab-ublock-$withUBlock")
-        uBlockSavesItsFilters()
-        Thread.sleep(WRITTEN_MS)
-        assertEquals("while it is open", emptyList<String>(), filesWith(secret))
+        assertEquals("while it is open", emptyList<String>(), filesLeftWith(secret))
         val again = cookieOf(TabKind.PRIVATE)
         assertTrue("it is signed in, and the site was asked ${whatTheSiteSaw()}", again.contains(secret))
         assertFalse("an ordinary tab knows of it", cookieOf(TabKind.ORDINARY).contains(secret))
         onMain { browser.shelf.closeAll(TabKind.PRIVATE) }
-        uBlockSavesItsFilters()
-        Thread.sleep(WRITTEN_MS)
-        assertEquals("after it is closed", emptyList<String>(), filesWith(secret))
+        assertEquals("after it is closed", emptyList<String>(), filesLeftWith(secret))
         assertFalse("the next private tab knows of it", cookieOf(TabKind.PRIVATE).contains(secret))
 
         val ordinary = signIn(TabKind.ORDINARY)
@@ -76,9 +72,7 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
         assertEquals("when it says that everything is cleared", emptyList<String>(), filesWith(ordinary))
         onMain { browser.clearing = BrowserHome.Clearing.NOT_ASKED }
         assertFalse("it is signed out", cookieOf(TabKind.ORDINARY).contains(ordinary))
-        uBlockSavesItsFilters()
-        Thread.sleep(WRITTEN_MS)
-        assertEquals("after everything was cleared", emptyList<String>(), filesWith(ordinary))
+        assertEquals("after everything was cleared", emptyList<String>(), filesLeftWith(ordinary))
     }
 
     @Test
@@ -101,6 +95,15 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
             val adverts = news.paths().filter { it.startsWith("/js/flyad") }
             assertEquals("adverts asked for in a tab that is $kind", if (withUBlock) 0 else 1, adverts.size)
         }
+    }
+
+    private fun filesLeftWith(words: String): List<String> {
+        val found = mutableSetOf<String>()
+        whileUBlockKeepsItsFilters {
+            Thread.sleep(WRITTEN_MS)
+            found += filesWith(words)
+        }
+        return found.toList()
     }
 
     private fun signIn(kind: TabKind): String {

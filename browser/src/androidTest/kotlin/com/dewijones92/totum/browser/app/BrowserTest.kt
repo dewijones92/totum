@@ -1,12 +1,12 @@
 package com.dewijones92.totum.browser.app
 
+import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import com.dewijones92.totum.browser.AdBlockerState
 import com.dewijones92.totum.browser.PageAddress
 import com.dewijones92.totum.browser.TabKind
 import mockwebserver3.MockResponse
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.mozilla.geckoview.GeckoPreferenceController
@@ -73,12 +73,24 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
         if (!on && goesOn) onMain { browser.guard.goOnWithout() }
     }
 
-    protected fun uBlockSavesItsFilters() {
-        if (!withUBlock) return
-        var saved: Boolean? = null
-        onMain { browser.guard.ublock.saveItsFilters { saved = it } }
-        until("uBlock Origin answered") { saved != null }
-        assertEquals(true, saved)
+    protected fun whileUBlockKeepsItsFilters(look: () -> Unit) {
+        if (!withUBlock) return look()
+        val end = SystemClock.elapsedRealtime() + LISTS_MS
+        while (SystemClock.elapsedRealtime() < end) {
+            if (uBlockSays(browser.guard.ublock::saveItsFilters)) {
+                look()
+                if (uBlockSays(browser.guard.ublock::keepsItsFilters)) return
+            }
+            Thread.sleep(LIST_MS)
+        }
+        throw AssertionError("uBlock Origin kept no image of its filters for $LISTS_MS ms")
+    }
+
+    private fun uBlockSays(ask: ((Boolean) -> Unit) -> Unit): Boolean {
+        var said: Boolean? = null
+        onMain { ask { said = it } }
+        until("uBlock Origin answered", SLOW_MS) { said != null }
+        return said == true
     }
 
     private fun prefer(name: String, value: String) {
@@ -90,6 +102,8 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
     }
 
     private companion object {
+        const val LIST_MS = 1_000L
+        const val LISTS_MS = 240_000L
         var uBlockStarts = true
     }
 }
