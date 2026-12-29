@@ -28,6 +28,7 @@ kept, travels in the backup and comes back with a restore
 |---|---|
 | The pin model and its codec | `app/…/pins/Pin.kt` |
 | Storage, backup | `pins/PinStore.kt`, `pins/PinBackup.kt` |
+| An icon that opens a page instead of playing (a [timer](clock.md)) | `pins/HomeScreenDoor.kt`, asked for and kept up to date by the same `HomeScreenShortcuts.requestPin` and `refresh` |
 | Playing a pin | `pins/PinPlayer.kt` (the tile menu's Shuffle and song-seed go through `PinTileActions`, which also records the pin reason) |
 | Home-screen and app-icon shortcuts (one dynamic Recently shortcut; the static ones, see [the recorder doc](totum-recorder.md), keep the other launcher slots) | `pins/HomeScreenShortcuts.kt`, `xml/shortcuts.xml`, `MainActivity.handlePinIntent` |
 | What a card says, where it is kept, and how much of a collection is | `ui/common/ItemCard.kt`, `ui/common/KeptLines.kt`, `pins/PinHoldings.kt` |

@@ -381,6 +381,8 @@ every 2 hours on Wi-Fi, on opening, or by ⋮ → 🔄 Pull new uploads. See [AD
   playing item is tinted (since 24 Dec 2026 down to its last row, ADR 268), titled "▶️ <group>", and says "🔊 Playing now" or "⏸️ Paused here" ([ADR 63](../adr/0063-the-queue-says-whose-each-run-is.md)).
 - Auto-play and gapless arming stay in music or in talk; the other kind is passed over and stays queued; with only the
   other kind left, Explore takes over if on, else the queue stops ([ADR 64](../adr/0064-auto-play-stays-in-music-or-talk.md)).
+- With auto-play next off the queue stays at the end of an item. The player, the small player and the card of the TV then say so,
+  with a button that turns it on and goes on (29 Dec 2026, [ADR 336](../adr/0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)). Tests: `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest`.
 - The header's sort sheet sorts every group within itself; a group's ⋮ sorts that group. Both change the play order
   after the playing item, with Undo; its filters only hide rows ([sort-and-filter.md](sort-and-filter.md)).
 - The header's buttons wrap under the title; the title used to be squeezed to one letter at phone width.

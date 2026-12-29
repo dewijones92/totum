@@ -55,6 +55,13 @@ val Laurel40 = Color(0xFF8C6A00)
 val Laurel30 = Color(0xFF6A4F00)
 val Laurel20 = Color(0xFF3F2E00)
 
+val ClockDial = Sand20
+val ClockDialDots = Sand90
+val ClockPlenty = Color(0xFF22A7D0)
+val ClockUnderHalf = Lemon80
+val ClockNearlyOver = Tangerine40
+val ClockSun = Lemon80
+
 val Red80 = Color(0xFFFFB4AB)
 val Red40 = Color(0xFFBA1A1A)
 val Red20 = Color(0xFF690005)

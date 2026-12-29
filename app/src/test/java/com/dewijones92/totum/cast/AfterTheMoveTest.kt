@@ -6,6 +6,7 @@ import com.dewijones92.totum.cast.AfterTheMove.REPLAY_UNLESS_RIGHT
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.WentAway
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -38,5 +39,17 @@ class AfterTheMoveTest {
         assertEquals(listOf(NOTHING, NOTHING, NOTHING), answers(video.copy(hasEnded = true)))
         assertEquals(listOf(NOTHING, NOTHING, NOTHING), answers(sound.copy(hasEnded = true)))
         assertEquals(NOTHING, afterTheMove(video.copy(live = true), onTv = true, otherFile = false))
+    }
+
+    @Test
+    fun `what a TV had when it went away by itself is replayed paused, at the place that was heard`() {
+        val gone = WentAway("A test TV", video.itemId, atMs = 4_000, wasOver = false, count = 1)
+
+        val waits = asItWaits(video, gone)
+        assertEquals(listOf(false, false, 4_000L), listOf(waits?.wantsToPlay, waits?.isPlaying, waits?.positionMs))
+        assertEquals("one that was over does not start here", waits, asItWaits(video, gone.copy(wasOver = true)))
+        assertEquals("the phone was chosen", video, asItWaits(video, gone = null))
+        assertEquals("another item went away", video, asItWaits(video, gone.copy(itemId = MediaItemId("two"))))
+        assertEquals(null, asItWaits(null, gone))
     }
 }

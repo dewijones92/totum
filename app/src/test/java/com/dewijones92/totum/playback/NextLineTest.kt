@@ -218,4 +218,27 @@ class NextLineTest {
 
         assertTrue(repeating.repeatOne)
     }
+
+    private fun stays(ended: String, inputs: NextLineInputs) =
+        staysOnlyForAutoPlay(MediaItemId(ended), inputs, passOver = { null })
+
+    @Test
+    fun `the queue stays for auto-play alone when it is off and something would follow`() {
+        assertTrue(stays("a", inputs(three, "a", autoPlay = false)))
+        assertTrue(stays("a", inputs(three, "a", autoPlay = false, sleepStopsAfter = "c")))
+        assertTrue(stays("c", inputs(three, "c", autoPlay = false, explore = true)))
+        assertTrue(stays("c", inputs(three, "c", RepeatMode.QUEUE_SHUFFLED, autoPlay = false)))
+    }
+
+    @Test
+    fun `it is not said when auto-play is on, another item plays, something else stops it or nothing follows`() {
+        assertFalse(stays("a", inputs(three, "a")))
+        assertFalse(stays("a", inputs(three, "b", autoPlay = false)))
+        assertFalse(stays("a", inputs(three, "a", autoPlay = false, sleepStopsAfter = "a")))
+        assertFalse(
+            stays("a", inputs(three, "a", RepeatMode.QUEUE_SHUFFLED, autoPlay = false, sleepStopsAfter = "a")),
+        )
+        assertFalse(stays("a", inputs(three, "a", RepeatMode.ONE, autoPlay = false)))
+        assertFalse(stays("c", inputs(three, "c", autoPlay = false)))
+    }
 }

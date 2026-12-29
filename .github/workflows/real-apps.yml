@@ -6,8 +6,9 @@ on:
       - "app/src/main/**"
       - "core/*/src/main/**"
       - "lib/*/src/main/**"
-      # The kids' games and the alarms cannot reach a cast. totum/kids stays in: it pauses what plays, or leaves it alone on a TV.
+      # The kids' games, the alarms and the clock cannot reach a cast. totum/kids stays in: it pauses what plays, or leaves it alone on a TV.
       - "!lib/kids/src/main/**"
+      - "!lib/clock/src/main/**"
       - "!lib/exsurge/src/main/**"
       - "!lib/dailyalarms/src/main/**"
       - "!app/src/main/assets/kids/**"

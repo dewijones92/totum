@@ -1,9 +1,6 @@
 package com.dewijones92.totum.reminders.kit
 
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.media.MediaPlayer
 import androidx.annotation.RawRes
 import com.dewijones92.totum.common.Diag
@@ -14,15 +11,14 @@ sealed interface Utterance {
     data class Speech(val text: String) : Utterance
 }
 
-class AlarmVoice(private val context: Context, private val tag: String) {
-    private val audio = context.getSystemService(AudioManager::class.java)
+class AlarmVoice(
+    private val context: Context,
+    private val tag: String,
+    private val room: SoundRoom = AlarmFocus(context, tag),
+) {
     private val queue = ArrayDeque<Pair<Utterance, Float>>()
     private var player: MediaPlayer? = null
-    private var focus: AudioFocusRequest? = null
-    private val attributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ALARM)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-        .build()
+    private val attributes = alarmSpeech
     private val speech = AlarmSpeech(tag) { onReady -> AndroidSpeechEngine(context, tag, attributes, onReady) }
 
     val busy: Boolean get() = player != null || speech.speaking
@@ -38,7 +34,7 @@ class AlarmVoice(private val context: Context, private val tag: String) {
         player?.release()
         player = null
         speech.stop()
-        release()
+        room.giveBack()
     }
 
     fun shutdown() {
@@ -47,14 +43,8 @@ class AlarmVoice(private val context: Context, private val tag: String) {
     }
 
     private fun next() {
-        val (utterance, volume) = queue.removeFirstOrNull() ?: return release()
-        if (focus == null) {
-            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                .setAudioAttributes(attributes)
-                .build()
-            Diag.log(tag, "dewidebug voice focus=${audio.requestAudioFocus(request)}")
-            focus = request
-        }
+        val (utterance, volume) = queue.removeFirstOrNull() ?: return room.giveBack()
+        room.take()
         when (utterance) {
             is Utterance.Clip -> playClip(utterance.resId, utterance.name, volume)
             is Utterance.Speech -> speech.speak(utterance.text, volume, ::done)
@@ -86,11 +76,6 @@ class AlarmVoice(private val context: Context, private val tag: String) {
         player?.release()
         player = null
         next()
-    }
-
-    private fun release() {
-        focus?.let { audio.abandonAudioFocusRequest(it) }
-        focus = null
     }
 
     private companion object {

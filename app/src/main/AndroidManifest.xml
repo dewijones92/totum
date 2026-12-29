@@ -174,6 +174,37 @@
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
         <service
+            android:name=".clock.TimerEndService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+        <service
+            android:name=".clock.ClockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_clock"
+            android:label="@string/clock_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".clock.ClockReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".clock.ClockActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity="com.dewijones92.totum.clock"
+            android:label="@string/clock_name"
+            android:theme="@style/Theme.Totum" />
+        <service
             android:name=".dailyalarms.NewAlarmTileService"
             android:exported="true"
             android:icon="@drawable/ic_dailyalarm"

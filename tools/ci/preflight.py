@@ -1252,6 +1252,7 @@ SESSION_GETTERS_ON_THE_MAIN_THREAD = {
     "QueueSkipButtons.kt:tellTheApp": SESSION_CALLBACK + "; or the PC screen page's skip, which PcScreens posts to main",
     "RemoteTintedNotificationProvider.kt:tinted": "Media3 builds a notification, and hands over late artwork, on the "
         "player's thread",
+    "ShownCard.kt:inputs": "onUpdateNotificationAsync, player listeners and handlers on the main looper",
     "PlaybackService.kt:onCreate": "read by the notification's text, which Media3 builds on the player's thread",
     "PlaybackService.kt:onPlayerCommandRequest": SESSION_CALLBACK,
     "PlaybackService.kt:setUpChromecast": "the debug stand-in, called from a broadcast receiver's onReceive",
@@ -1259,7 +1260,6 @@ SESSION_GETTERS_ON_THE_MAIN_THREAD = {
         "post to main",
     "PlaybackService.kt:switchTo": "sets the player: a session callback, Cast's availability listener, or a post to main",
     "PlaybackService.kt:askTheAppToStepThePictureDown": "PictureWatch's handler, on the main looper",
-    "PlaybackService.kt:cardInputs": "onUpdateNotificationAsync, player listeners and handlers on the main looper",
     "PlaybackService.kt:onUpdateNotificationAsync": "Media3 calls it on the main thread",
 }
 

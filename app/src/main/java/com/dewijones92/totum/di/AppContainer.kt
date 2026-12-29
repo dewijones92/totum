@@ -31,6 +31,10 @@ import com.dewijones92.totum.cast.RememberingScanner
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.cast.settleCastHandOver
+import com.dewijones92.totum.clock.ClockCodec
+import com.dewijones92.totum.clock.ClockController
+import com.dewijones92.totum.clock.clockController
+import com.dewijones92.totum.clock.withClock
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
@@ -378,6 +382,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackTee
 import com.dewijones92.totum.playback.PlaybackVitals
+import com.dewijones92.totum.playback.QueueStays
 import com.dewijones92.totum.playback.SharedPrefsPlaybackSpeedStore
 import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.playback.SleepTimer
@@ -396,6 +401,7 @@ import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.playback.handOverFinishedDownloads
 import com.dewijones92.totum.playback.playRelatedAfterQueue
 import com.dewijones92.totum.playback.preloadableUrl
+import com.dewijones92.totum.playback.queueStaysAfter
 import com.dewijones92.totum.playback.startActiveModes
 import com.dewijones92.totum.playback.startPlaybackContext
 import com.dewijones92.totum.playback.startStreamRecovery
@@ -720,6 +726,7 @@ interface AppContainer {
 
     val exsurge: ExsurgeController
     val dailyAlarms: DailyAlarmController
+    val clock: ClockController
     val workApps: WorkAppsQuiet
     val phoneUse: PhoneUse
 
@@ -891,6 +898,7 @@ interface AppContainer {
     val recentActions: RecentActions
     val exploreMode: ExploreMode
     val activeModes: StateFlow<List<ActiveMode>>
+    val queueStays: QueueStays
     val lastRuns: LastRuns
     val queueTidy: QueueTidy
     val mobileData: MobileDataMeter
@@ -1553,7 +1561,7 @@ class DefaultAppContainer(
             progress = playbackProgressStore,
             settings = appPreferences.asBackupSettings().withPins(pinStore)
                 .withRecent(recentActions).withNotForMe(notForMe).withBedtime(bedtime).withWorkApps(workApps)
-                .withDailyAlarms(dailyAlarms).withRecorderChoices(RecorderChoiceStore(context))
+                .withDailyAlarms(dailyAlarms).withClock(clock).withRecorderChoices(RecorderChoiceStore(context))
                 .withKidTv(kidTv).withKidsCorner(kidsCorner).withTreat(treat).withPhoneUse(phoneUse)
                 .withPlayOn { targets }.withTargetColours { targets }.withMoments(moments)
                 .withPlayerChoices(playbackSpeedStore, volumeBoostStore),
@@ -1571,6 +1579,7 @@ class DefaultAppContainer(
                     "phone-use" to phoneUse.settings,
                     "work-apps" to workApps.settings,
                     "daily-alarms" to dailyAlarms.view.map { it.alarms }.distinctUntilChanged(),
+                    "clock" to clock.view.map { ClockCodec.encodeKept(it) }.distinctUntilChanged(),
                     "target-colours" to flow { emitAll(targets.colourChoices) },
                     "player-choices" to playbackSpeedStore.saves.combine(volumeBoostStore.saves, ::Pair),
                 ),
@@ -1829,6 +1838,8 @@ class DefaultAppContainer(
             exemptBecause = ::kidTvPlaying,
         )
     }
+    override val clock: ClockController by lazy { clockController(context, applicationScope) }
+
     override val dailyAlarms by lazy {
         dailyAlarmController(
             context,
@@ -2111,6 +2122,7 @@ class DefaultAppContainer(
                 },
                 exsurge = {
                     exsurge.diagnostics + ExsurgeLiveUpdate.diagnostics(context) + dailyAlarms.diagnostics +
+                        clock.diagnostics +
                         OverAPin.diagnostics(context) +
                         workApps.diagnostics + bedtime.diagnostics + phoneUse.diagnostics +
                         RecorderDiagnostics.values(context) +
@@ -2861,6 +2873,14 @@ class DefaultAppContainer(
     override val exploreMode: ExploreMode by lazy { exploreModeFor(this) }
     override val activeModes: StateFlow<List<ActiveMode>> by lazy {
         activeModesFor(this).stateIn(applicationScope, SharingStarted.Eagerly, emptyList())
+    }
+    override val queueStays: QueueStays by lazy {
+        QueueStays(
+            after = queueStaysAfter(this, autoAdvancer.staysAfter)
+                .stateIn(applicationScope, SharingStarted.WhileSubscribed(), null),
+            setAutoPlayNext = appPreferences::setAutoPlayNext,
+            goOn = autoAdvancer::goOnAfterAll,
+        )
     }
 
     override val lastRuns: LastRuns by lazy {
