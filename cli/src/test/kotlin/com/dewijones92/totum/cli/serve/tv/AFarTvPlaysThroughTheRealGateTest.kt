@@ -23,7 +23,8 @@ import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.playback.cast.HttpReply
-import com.dewijones92.totum.playback.cast.HttpRequest
+import com.dewijones92.totum.playback.cast.control.CanPlay
+import com.dewijones92.totum.playback.cast.tv.TvFailure
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -38,13 +39,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
-import java.io.SequenceInputStream
 import java.net.Socket
 import java.net.URI
+import java.net.URLEncoder
 import java.net.http.HttpClient
+import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.util.Collections
 import kotlin.concurrent.thread
@@ -89,9 +90,9 @@ class AFarTvPlaysThroughTheRealGateTest {
     }
 
     private fun call(path: String, token: String?, said: String? = null, port: Int = gate.port): Got {
-        val ask = java.net.http.HttpRequest.newBuilder(URI("http://localhost:$port$path"))
+        val ask = HttpRequest.newBuilder(URI("http://localhost:$port$path"))
         token?.let { ask.header(HomeServerAuth.HEADER, it) }
-        said?.let { ask.POST(java.net.http.HttpRequest.BodyPublishers.ofString(it)) }
+        said?.let { ask.POST(HttpRequest.BodyPublishers.ofString(it)) }
         val answer = http.send(ask.build(), HttpResponse.BodyHandlers.ofByteArray())
         return Got(answer.statusCode(), answer.body())
     }
@@ -108,7 +109,10 @@ class AFarTvPlaysThroughTheRealGateTest {
 
         fun say(what: String, said: String = "x=1"): Got = call("/fetch/tv/$id/screen/$what", token, said)
 
-        fun hello() = assertEquals(200, say("hello", "name=Attic&tab=t1").status)
+        fun hello(plays: String = "") {
+            val said = "name=Attic&tab=t1&plays=${URLEncoder.encode(plays, "UTF-8")}"
+            assertEquals(200, say("hello", said).status)
+        }
 
         fun fetch(path: String): Got = call("/fetch/tv/$id$path", token)
 
@@ -152,7 +156,7 @@ class AFarTvPlaysThroughTheRealGateTest {
     }
 
     @Test
-    fun `it plays its queue with no phone there, over a line that drops in a song and between two`() = runBlocking {
+    fun `it plays its queue with no phone there, while its line drops in a song and between two`(): Unit = runBlocking {
         val tv = MadeUpTv()
         tv.hello()
         val listed = decks.all().single()
@@ -189,7 +193,23 @@ class AFarTvPlaysThroughTheRealGateTest {
     }
 
     @Test
-    fun `its own remote asks the Pi, and a phone far away steers it`() = runBlocking {
+    fun `a TV that says what it plays gets the file whole, or pieces when it cannot`(): Unit = runBlocking {
+        val tv = MadeUpTv()
+        tv.hello(plays = CanPlay().onTheWire())
+        deck().accept(TargetQueueRequest(listOf(podcastItem("one")), QueueMode.REPLACE))
+        decks.startInBackground(deck())
+
+        val whole = tv.nextCommand("load")
+        assertTrue(whole.text("url"), "/original." in whole.text("url"))
+        assertEquals(tones.getValue("one").length(), tv.fetch(whole.text("url")).body.size.toLong())
+        val refusal = TvFailure(TvFailure.Kind.SOUND, "pcm").onTheWire()
+        tv.reports(whole, atMs = 0, more = "error=${URLEncoder.encode(refusal, "UTF-8")}")
+
+        tv.fetchesItsSound(tv.nextCommand("load"))
+    }
+
+    @Test
+    fun `its own remote asks the Pi, and a phone far away steers it`(): Unit = runBlocking {
         val tv = MadeUpTv()
         tv.hello()
         deck().accept(TargetQueueRequest(listOf(podcastItem("one")), QueueMode.REPLACE))
@@ -205,11 +225,10 @@ class AFarTvPlaysThroughTheRealGateTest {
 
         deck().control(TargetControl(TargetAction.PLAY))
         tv.nextCommand("play")
-        Unit
     }
 
     @Test
-    fun `it reaches nothing else, not what another TV was given, and what it says of its id counts for nothing`() {
+    fun `it reaches nothing else, nor what another TV was given, and its word on its id counts for nothing`() {
         val tv = MadeUpTv()
         val other = MadeUpTv(OTHER)
         tv.hello()
@@ -231,7 +250,7 @@ class AFarTvPlaysThroughTheRealGateTest {
     }
 
     @Test
-    fun `taking its token back ends a waiting poll and takes the TV off the list, and it can be let in again`() {
+    fun `taking its token back takes the TV off the list, and it can be let in again`() {
         val tv = MadeUpTv()
         tv.hello()
         assertEquals(1, runBlocking { decks.all() }.size)
@@ -284,8 +303,9 @@ class FarTvsThatHangTest {
             override suspend fun suggest(request: AskRequest) = AskAnswer(emptyList())
             override suspend fun vet(request: VetRequest) = VetAnswer(emptyList())
         }
-        AskServer(noBrain, scope, more = listOf(TvRoutes(tvs, door, ::endless))).start(0)
+        AskServer(noBrain, scope, more = listOf(TvRoutes(tvs, door) { endless })).start(0)
     }
+    private val endless = HttpReply.Stream(200, "audio/mpeg", null, emptyMap()) { Endless }
     private val sockets = mutableListOf<Socket>()
 
     @After
@@ -295,11 +315,10 @@ class FarTvsThatHangTest {
         scope.shutDown()
     }
 
-    private fun endless(@Suppress("UNUSED_PARAMETER") request: HttpRequest): HttpReply =
-        HttpReply.Stream(200, "audio/mpeg", null, emptyMap()) {
-            val noise = generateSequence { ByteArrayInputStream(ByteArray(MB)) as InputStream }.take(HUNDREDS)
-            SequenceInputStream(Collections.enumeration(noise.toList()))
-        }
+    private object Endless : InputStream() {
+        override fun read(): Int = 0
+        override fun read(into: ByteArray, from: Int, most: Int): Int = most
+    }
 
     private fun asks(method: String, path: String, said: String = ""): Socket =
         Socket("127.0.0.1", server.address.port).also {
@@ -357,7 +376,5 @@ class FarTvsThatHangTest {
         const val LONG_MS = 60_000L
         const val PATIENCE_MS = 10_000L
         const val ASKS_AGAIN = 6
-        const val HUNDREDS = 300
-        const val MB = 1024 * 1024
     }
 }

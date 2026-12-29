@@ -3,6 +3,8 @@ package com.dewijones92.totum.cli.serve.tv
 import com.dewijones92.totum.cli.serve.cast.PiStreams
 import com.dewijones92.totum.cli.serve.targets.TargetDecks
 import com.dewijones92.totum.cli.serve.targets.guarded
+import com.dewijones92.totum.common.Diag
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -30,7 +32,10 @@ internal fun CoroutineScope.farTvRoutes(
     launch(Dispatchers.IO) {
         while (true) {
             delay(lookEveryMs)
-            runInterruptible { watch.look() }
+            runCatching { runInterruptible { watch.look() } }.onFailure { e ->
+                if (e is CancellationException) throw e
+                Diag.warn(FarTvs.TAG, "dewidebug looking whether the far TVs are still let in failed", e)
+            }
         }
     }
     return TvRoutes(tvs, door, streams::serveSession)
