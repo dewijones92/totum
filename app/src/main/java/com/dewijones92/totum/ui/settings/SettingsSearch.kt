@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.NoFilterMatches
 import com.dewijones92.totum.ui.common.filter
@@ -95,39 +96,50 @@ internal fun resultSecondLine(label: String, section: String, summary: String?):
         .ifEmpty { null }
 
 @Composable
-internal fun SettingsSearchResults(rows: List<SettingsRow>, onPick: (SettingsRow) -> Unit) {
+internal fun SettingsSearchResults(
+    rows: List<SettingsRow>,
+    parts: List<TotumPart>,
+    onPick: (SettingsRow) -> Unit,
+    onPart: (TotumPart) -> Unit,
+) {
     Column(Modifier.fillMaxWidth()) {
         rows.forEach { row ->
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { onPick(row) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .testTag(SETTINGS_RESULT_TAG),
-            ) {
-                Text(stringResource(row.label), style = MaterialTheme.typography.bodyLarge)
-                val label = stringResource(row.label)
-                val second = resultSecondLine(
-                    label,
-                    stringResource(row.section),
-                    row.summary?.let { stringResource(it) }
-                )
-                if (second != null) {
-                    Text(
-                        text = second,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            val label = stringResource(row.label)
+            val summary = row.summary?.let { stringResource(it) }
+            SearchResult(label, resultSecondLine(label, stringResource(row.section), summary)) { onPick(row) }
+        }
+        parts.forEach { SearchResult(stringResource(it.title), stringResource(it.line)) { onPart(it) } }
+    }
+}
+
+@Composable
+private fun SearchResult(label: String, second: String?, onPick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onPick)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag(SETTINGS_RESULT_TAG),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        if (second != null) {
+            Text(
+                text = second,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
+
+internal val partsWithoutARow: List<TotumPart> = TotumPart.entries - SettingsRow.entries.mapNotNull { it.part }.toSet()
 
 @Composable
 internal fun SettingsSearchBox(
     focus: SettingsFocus,
     open: (SettingsSubPage?) -> Unit,
+    parts: List<TotumPart> = emptyList(),
+    onPart: (TotumPart) -> Unit = {},
     sections: @Composable () -> Unit,
 ) {
     val resources = LocalResources.current
@@ -141,12 +153,20 @@ internal fun SettingsSearchBox(
             row.keywords,
         )
     })
+    val shownParts = filter.filter(parts, fields = { part ->
+        listOf(resources.getString(part.title), resources.getString(part.line), part.searchWords)
+    })
     ClearUnclaimedTarget(focus)
-    FilterField(filter, shown.size, SettingsRow.entries.size)
+    FilterField(filter, shown.size + shownParts.size, SettingsRow.entries.size + parts.size)
     when {
         !filter.filtering -> sections()
-        shown.isEmpty() -> NoFilterMatches(filter.query)
-        else -> SettingsSearchResults(shown) { row ->
+        shown.isEmpty() && shownParts.isEmpty() -> NoFilterMatches(filter.query)
+        else -> SettingsSearchResults(shown, shownParts, onPart = { part ->
+            Diag.log("settings", "search \"${filter.query}\" picked the part ${part.key}")
+            recents?.record(filter.query, "picked ${part.key}")
+            filter.query = ""
+            onPart(part)
+        }, onPick = { row ->
             Diag.log(
                 "settings",
                 "search \"${filter.query}\" picked ${row.name}: " +
@@ -156,6 +176,6 @@ internal fun SettingsSearchBox(
             filter.query = ""
             val page = row.page
             if (page != null) open(page) else focus.target = row
-        }
+        })
     }
 }
