@@ -107,14 +107,11 @@ public class SmallerUpdate(
         }
         Diag.log(
             TAG,
-            now.plan?.let { "dewidebug v${release.version}: ${it.toFetch}B of ${it.size}B are new, in ${it.stops}" }
+            now.plan?.let { "dewidebug v${release.version}: ${it.toFetch}B of ${it.size}B are new, in ${it.requests} requests" }
                 ?: "dewidebug v${release.version} cannot come in pieces: ${now.whyWhole}",
         )
         return now.also { looked = it }
     }
-
-    private val UpdatePlan.stops: String
-        get() = "${steps.count { it is UpdatePlan.Step.Fetch }} requests, ${steps.size} steps"
 
     private fun plan(release: Release): UpdatePlan {
         val apk = release.apk ?: notInPieces("the release has no APK")
@@ -129,6 +126,7 @@ public class SmallerUpdate(
         if (plan.toFetch * PERCENT > size * MOST_PERCENT) {
             notInPieces("${plan.toFetch}B of its ${size}B are new, so pieces would save next to nothing")
         }
+        if (plan.requests > MOST_REQUESTS) notInPieces("it would take ${plan.requests} requests")
         return plan
     }
 
@@ -245,6 +243,9 @@ public class SmallerUpdate(
         const val TELL_EVERY = 256 * 1024L
         const val PERCENT = 100
         const val MOST_PERCENT = 90
+
+        /** Real releases took 11 to 14. */
+        const val MOST_REQUESTS = 40
         const val ATTEMPTS_WITHOUT_A_BYTE = 2
     }
 }

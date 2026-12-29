@@ -210,6 +210,20 @@ class SmallerUpdateTest {
     }
 
     @Test
+    fun `an update that would take very many requests is fetched whole`() {
+        val same = (0 until 50).map { "same$it" to file(100 + it, 70_000) }
+        val old = same.flatMapIndexed { i, one -> listOf(one, "other$i" to file(200 + i, 100)) }
+        val new = same.flatMapIndexed { i, one -> listOf(one, "other$i" to file(300 + i, 100)) }
+        installed.writeBytes(apk(*old.toTypedArray()))
+        served = apk(*new.toTypedArray())
+
+        fetch(release(sha(served), served.size.toLong()))
+
+        assertEquals(1, wholeAsked)
+        assertArrayEquals(served, target.readBytes())
+    }
+
+    @Test
     fun `a whole file that is nearly here is finished instead`() {
         target.partialDownload().writeBytes(newBytes.copyOf(newBytes.size - 1_000))
 

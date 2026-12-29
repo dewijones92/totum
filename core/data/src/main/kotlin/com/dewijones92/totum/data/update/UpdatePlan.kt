@@ -19,6 +19,7 @@ internal data class UpdatePlan(val steps: List<Step>) {
     }
 
     val size: Long get() = steps.sumOf { it.bytes }
+    val requests: Int get() = steps.count { it is Step.Fetch }
     val toFetch: Long get() = steps.filterIsInstance<Step.Fetch>().sumOf { it.bytes }
 }
 

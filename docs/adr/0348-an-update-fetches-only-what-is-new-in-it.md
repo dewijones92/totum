@@ -31,7 +31,7 @@ Both were put together from the older file and came out as the released one, byt
 - **The result has to be the released file.** Its SHA-256 is compared with the one GitHub gives with the release (`digest` of the asset), before anything else
   looks at it. After that come the checks there were: package, key, version, and Android's own.
 - **In any doubt the whole file, as before**, and the log says why: no checksum, an unknown list, a server that does not send parts, a sum that is not right, more than
-  90 % new, or a whole file that is nearly here already.
+  90 % new, more than 40 requests, or a whole file that is nearly here already.
 - **A connection that breaks is no doubt.** The file grows from start to end, so its length says where to go on. After two attempts in a row
   that bring nothing, or a first one, the whole file is asked for.
 - **The banner says it**: "⬇️ Update 0.1.1976 · 17 MB instead of 55 MB". It asks for the list when the banner is on the screen, once for each release.
