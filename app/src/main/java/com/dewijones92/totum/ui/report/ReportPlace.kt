@@ -10,6 +10,7 @@ internal enum class ReportPlace(
     @StringRes val titleForGitHub: Int,
     @StringRes val line: Int,
     @StringRes val noteWhenEmpty: Int,
+    val oneLineOnly: Boolean,
 ) {
     SETTINGS(
         from = "Settings",
@@ -18,6 +19,7 @@ internal enum class ReportPlace(
         titleForGitHub = R.string.report_github_row,
         line = R.string.settings_diagnostics_summary,
         noteWhenEmpty = R.string.settings_diagnostics_note,
+        oneLineOnly = false,
     ),
     LIBRARY(
         from = "Library",
@@ -26,5 +28,6 @@ internal enum class ReportPlace(
         titleForGitHub = R.string.library_report,
         line = R.string.library_report_line,
         noteWhenEmpty = R.string.library_report_note,
+        oneLineOnly = true,
     ),
 }

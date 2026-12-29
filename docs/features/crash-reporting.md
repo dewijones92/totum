@@ -676,8 +676,10 @@ See [ADR 190](../adr/0190-hold-the-top-right-corner-to-send-a-report-and-a-repor
 
 The first thing on the Library page, above Carry on, is **🐞 Send a report**: full width, 72 dp high or more. Dewi asked for an easier way
 than Settings. It is the same `SendReportRow` as Settings → "Send diagnostics" (`ui/report/`), told where it stands by `ReportPlace`: the
-same box, the same `ReportSubmitter`, the same line about how reports stand, and the GitHub way when reports do not go home. A report sent
-from there says so in the log ("report from Library") and, when nothing was typed, in its note. It is not there while the kid lock is on.
+same box, the same `ReportSubmitter`, the same line about how reports stand, and the GitHub way when reports do not go home. Here that line
+takes the place of the help line, so at the ordinary letter size the button stays 72 dp high and nothing below it moves under a finger when a
+report starts to wait or is sent. A report sent from there says so in the log ("report from Library") and, when nothing was typed, in its
+note. It is not there while the kid lock is on.
 Settings, the tile, the app-icon shortcut and the corner hold stay as they are.
 
 ## More kept tags, `radio.live`, and a quieter `home jobs` (2026-11-27)

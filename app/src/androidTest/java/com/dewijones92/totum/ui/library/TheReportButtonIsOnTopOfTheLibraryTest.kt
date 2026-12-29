@@ -28,11 +28,18 @@ import androidx.compose.ui.unit.width
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.diagnostics.HomeReports
+import com.dewijones92.totum.diagnostics.NoHomeReports
+import com.dewijones92.totum.diagnostics.WaitReason
+import com.dewijones92.totum.diagnostics.WaitingReports
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.report.ReportPlace
+import com.dewijones92.totum.ui.report.WAITING_REPORTS_TAG
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +48,11 @@ class TheReportButtonIsOnTopOfTheLibraryTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val container = FakeAppContainer().apply {
+    private val waiting = MutableStateFlow(WaitingReports.NONE)
+    private val reports = object : HomeReports by NoHomeReports {
+        override val waiting = this@TheReportButtonIsOnTopOfTheLibraryTest.waiting
+    }
+    private val container = FakeAppContainer(homeReports = reports).apply {
         appPreferences.setHomeServer("example.org", "")
         appPreferences.setHomeServerToken("test-token-not-real")
     }
@@ -104,6 +115,25 @@ class TheReportButtonIsOnTopOfTheLibraryTest {
         showTheLibrary(PHONE)
         itIsFirstAndEasyToHit()
         button.assert(hasText(text(R.string.report_github_row_summary)))
+    }
+
+    @Test
+    fun wordsAboutAWaitingReportTakeThePlaceOfItsLineAndNothingBelowMoves() {
+        showTheLibrary(PHONE)
+        val before = button.getUnclippedBoundsInRoot()
+        val statsBefore = compose.onNodeWithText(text(R.string.stats_tile)).getUnclippedBoundsInRoot()
+
+        listOf(null, WaitReason.NO_NETWORK, WaitReason.PI_ERROR).forEach { why ->
+            val report = WaitingReports(reports = 1, statesOnly = 0, kb = 9, willSendByItself = true, why = why)
+            compose.runOnIdle { waiting.value = report }
+            compose.waitForIdle()
+            compose.onNodeWithTag(WAITING_REPORTS_TAG, useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.library_report_line)).assertDoesNotExist()
+            assertEquals("the button, $why", before, button.getUnclippedBoundsInRoot())
+            val stats = compose.onNodeWithText(text(R.string.stats_tile)).getUnclippedBoundsInRoot()
+            assertEquals("Stats, $why", statsBefore, stats)
+        }
+        TestShots.take("library-report-waiting")
     }
 
     @Test

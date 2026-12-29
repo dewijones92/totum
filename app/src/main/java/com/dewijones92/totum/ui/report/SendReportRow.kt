@@ -82,12 +82,15 @@ internal fun SendReportRow(container: AppContainer, place: ReportPlace) {
                 MaterialTheme.typography.bodyLarge
             },
         )
-        Text(
-            stringResource(if (toGitHub) R.string.report_github_row_summary else place.line),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (!toGitHub) ReportStatusLine(last.takeIf { reportedHere }, waiting)
+        val status = if (toGitHub) null else ReportStatus.of(last.takeIf { reportedHere }, waiting)
+        if (status == null || !place.oneLineOnly) {
+            Text(
+                stringResource(if (toGitHub) R.string.report_github_row_summary else place.line),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        status?.let { ReportStatusLine(it) }
     }
 }
 
@@ -112,7 +115,7 @@ private fun PlacedRow(place: ReportPlace, onClick: () -> Unit, words: @Composabl
                 .testTag(place.tag)
                 .clickable(role = Role.Button, onClick = onClick)
                 .heightIn(min = EASY_TO_HIT)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
         ) { words() }
     }
 }
@@ -124,7 +127,11 @@ internal const val WAITING_REPORTS_TAG = "diagnostics-waiting"
 /** The one line about how reports stand, on every screen that sends them. */
 @Composable
 internal fun ReportStatusLine(last: ReportFate?, waiting: WaitingReports) {
-    val status = ReportStatus.of(last, waiting) ?: return
+    ReportStatus.of(last, waiting)?.let { ReportStatusLine(it) }
+}
+
+@Composable
+private fun ReportStatusLine(status: ReportStatus) {
     Text(
         text = status.words(LocalResources.current),
         style = MaterialTheme.typography.bodySmall,

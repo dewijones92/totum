@@ -222,6 +222,8 @@ class FakeAppContainer(
     override val appUpdate: AppUpdateCheck = AppUpdateCheck("0.1.0-dev", { ReleaseLookup.Unavailable("fake") }),
     override val appInstaller: AppUpdateInstaller? = null,
     override val whatsNew: WhatsNew? = null,
+    override val homeReports: com.dewijones92.totum.diagnostics.HomeReports =
+        com.dewijones92.totum.diagnostics.NoHomeReports,
     override val polite: com.dewijones92.totum.polite.Politeness = com.dewijones92.totum.polite.Politeness(),
     override val podcastRepository: PodcastRepository = FakePodcastRepository(),
     override val channelRepository: ChannelRepository = FakeChannelRepository(),
@@ -682,9 +684,6 @@ class FakeAppContainer(
             scope = applicationScope,
             send = this::sendDiagnostics,
         )
-
-    override val homeReports: com.dewijones92.totum.diagnostics.HomeReports =
-        com.dewijones92.totum.diagnostics.NoHomeReports
 
     override fun startWatchHistorySync() = Unit
 
