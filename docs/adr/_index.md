@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Architecture decision records
@@ -326,3 +326,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 325 | [The heading of the queue group you are in stays at the top](0325-the-heading-of-the-queue-group-you-are-in-stays-at-the-top.md) | Accepted |
 | 326 | [The actions of a whole list come back with a small scroll up](0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md) | Accepted |
 | 327 | [A picture that fails here never stops the queue](0327-a-picture-that-fails-here-never-stops-the-queue.md) | Accepted |
+| 328 | [Gradle asks Google's copy of Maven Central first, and goes on when it fails](0328-gradle-asks-googles-copy-of-maven-central-first.md) | Accepted |

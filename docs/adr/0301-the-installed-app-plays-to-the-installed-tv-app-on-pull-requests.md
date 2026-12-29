@@ -2,7 +2,7 @@
 title: The installed app plays to the installed TV app on pull requests
 kind: adr
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 301. The installed app plays to the installed TV app on pull requests
@@ -54,5 +54,6 @@ screen. `tools/ci/real-apps/driver.py` plays these journeys, in the order a pers
 
 - One more emulator job on most pull requests.
 - The second screen is Android's own simulated one. It lies over the phone's screen as a small window, which the driver moves out of the way.
+  Now and then the window takes no touches yet and the swipe goes through it to the phone, so it is made again every 2 seconds (29 Dec 2026).
 - On a small screen a button can lie below the edge. The driver scrolls to it, as a person does.
 - A DLNA player starts a film at its beginning and jumps to the place then, so the first second or two on the TV are the film's first picture.
