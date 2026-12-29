@@ -62,7 +62,7 @@ a new usual time moves every day.
 
 A read of the alarms code found five ways in which the page said an alarm was set, or moved, while nothing would ring, or the old
 time still would. The rule: **what the card says is what happens, and where a case is unclear it rings and the card says why.** Logged
-as decision 110, while Dewi is away.
+as decision 110.
 
 - **It asks at least once.** With *First ask* at or after *Last ask* no question was ever posted, so the alarm never rang. Now it
   asks once, at the first ask, and that question stays until the alarm's time (`DailyAlarm.asksOnce`). The rule is in the machine,

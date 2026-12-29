@@ -112,6 +112,19 @@ class AnItemThatIsOverIsFollowedAgainTest {
     }
 
     @Test
+    fun `an item that was over stays over when its device is lost, and one that was cut off does not`() {
+        playedToItsEnd()
+        control.onLost("switched off")
+        assertEquals(Player.STATE_ENDED, state)
+
+        player.attach(control)
+        player.playsFromTheApp("film")
+        saysItIsAt(60_000L)
+        control.onLost("switched off")
+        assertEquals(Player.STATE_IDLE, state)
+    }
+
+    @Test
     fun `whatever is asked for in whatever order, what the phone calls playing was sent and is followed`() {
         sequencesOf(Step.entries, length = 3).forEach { steps ->
             val run = Run()

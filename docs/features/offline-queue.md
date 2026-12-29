@@ -3,7 +3,7 @@ title: Offline queue
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # Offline queue
@@ -34,6 +34,11 @@ Until 24 Dec 2026 the reading failed on every phone that had not downloaded anyt
 which the first download makes; it now asks the app's own folder on the same disk (`freeSpaceForDownloads`). The refusal line and the
 `pass over` / `pass done` lines carry `free=… floor=…`.
 
+**Never a film by itself (2026-12-29, [ADR 345](../adr/0345-a-sound-only-download-never-fetches-a-film-by-itself.md)).** The queue asks for sound only.
+When yt-dlp has none by itself, the app's own signed-in route is asked, and only when that has none either the smallest film with sound is taken. A file
+far too big to be the sound of that length is stopped in its first bytes. When there is nothing smaller, nothing is fetched and the row under Failed says
+`🎬 Only a film of 1.05 GB was to be had …`, with **🎬 Fetch it anyway**. A podcast's own file is fetched however big it is.
+
 **One fetch per item (2026-11-20, [ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md)).**
 The playing item is not fetched beside its own stream. A YouTube audio stream playing through the playback cache is its own
 download: the audio is completed from the cache's bytes (only the ranges the player did not read are fetched) and copied out,
@@ -43,7 +48,8 @@ stall or a seek. The log says which (`tee`, `download`, `playback` lines) and th
 multiple of the file. Podcast enclosures, SABR, live streams and torrents that cannot be teed are still held, and the hold line says why
 (`TeeVerdict`: SABR, live, torrent, local file, or no audio stream opened through the cache). Until 24 December 2026, as far as reports show, this did not work on
 a phone: the stream was filed under YouTube's own `o-…` id instead of the video's, so the sound was fetched again. It is now matched by the
-exact stream the player was handed for the item (ADR 186 amended). Not yet seen on a phone. The copy is made only from a sound a download
+exact stream the player was handed for the item (ADR 186 amended). From 27 November to 29 December no phone could make this copy at all, because the
+player read through a source that did not tell the copy where the cache is (ADR 345). Not yet seen on a phone. The copy is made only from a sound a download
 would choose (full quality, not volume-levelled, the language downloads look for), only with room for it, and only over a network that
 download may use: an automatic one that leaves Wi-Fi half way waits for it and goes on from there.
 

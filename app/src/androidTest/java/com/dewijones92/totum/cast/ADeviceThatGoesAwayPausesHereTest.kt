@@ -186,6 +186,31 @@ class ADeviceThatGoesAwayPausesHereTest {
 
     @Test
     fun aTvThatIsClosedLeavesTheItemPausedHere(): Unit = runBlocking<Unit>(Dispatchers.Main) {
+        onATvThatIsClosedAfter {}
+
+        assertWaitsHere(TV_NAME)
+    }
+
+    @Test
+    fun anItemThatWasOverOnTheTvIsNotToldToWaitHere(): Unit = runBlocking<Unit>(Dispatchers.Main) {
+        container.appPreferences.setAutoPlayNext(false)
+        onATvThatIsClosedAfter { tv ->
+            tv.becomes(tv.state.copy(positionMs = SECONDS * 1_000L - 500))
+            until("the phone knows that it is near its end") {
+                (controller.state.value?.positionMs ?: 0) >= SECONDS * 1_000L - 500
+            }
+            tv.becomes(tv.state.copy(playing = false, ended = true))
+            until("the phone hears its end") { controller.state.value?.hasEnded == true }
+        }
+
+        until("the phone hears that the TV is gone") { controller.wentAway.value != null }
+        assertEquals("the phone does not know that it was over. ${trail()}", true, controller.wentAway.value?.wasOver)
+        delay(SETTLES_MS)
+        assertEquals("it plays aloud. ${trail()}", false, controller.player?.playWhenReady)
+        assertTrue("a finished item is said to wait. ${trail()}", Breadcrumbs.snapshot().none { SAVED in it.message })
+    }
+
+    private suspend fun onATvThatIsClosedAfter(more: suspend (FakeTvPlayer) -> Unit) {
         val player = FakeTvPlayer()
         val tv = TvReceiver(
             memory = FakeMemory(),
@@ -213,11 +238,10 @@ class ADeviceThatGoesAwayPausesHereTest {
             until("the TV is sent the item") { player.lastLoad != null }
             player.becomes(player.state.copy(playing = true, positionMs = THERE_MS))
             until("the phone knows the place") { (controller.state.value?.positionMs ?: 0) >= THERE_MS }
+            more(player)
         } finally {
             calls { tv.stop() }
         }
-
-        assertWaitsHere(TV_NAME)
     }
 
     @Test
@@ -338,6 +362,7 @@ class ADeviceThatGoesAwayPausesHereTest {
     private companion object {
         const val PAGE_NAME = "A test page"
         const val TV_NAME = "A test TV"
+        const val SAVED = "ms: $TV_NAME went away by itself"
         const val HERE = "127.0.0.1"
         const val PIN = "246810"
         const val TIMEOUT_MS = 40_000L

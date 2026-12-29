@@ -23,7 +23,7 @@ class WaitsHereTest {
         wantsToPlay = true,
     )
 
-    private fun aDeviceGoes() = waits.since(WentAway("A page", item, atMs = 60_000, count = 1))
+    private fun aDeviceGoes() = waits.since(WentAway("A page", item, atMs = 60_000, wasOver = false, count = 1))
 
     @Test
     fun `however often it is asked, it waits at its place until the player says so`() {

@@ -14,7 +14,7 @@ updated: 2026-12-25
   [ADR 149](0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md) (trip mode),
   [ADR 212](0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md) (a bad network pauses),
   [ADR 280](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md) (a failed look)
-- Source: faults found by reading the code on 25 December 2026, while Dewi is away. None came from a report. The choices are
+- Source: faults found by reading the code on 25 December 2026. None came from a report. The choices are
   Claude's.
 
 ## Context

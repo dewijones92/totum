@@ -8,7 +8,7 @@ updated: 2026-12-29
 # 331. A jump made during a rescue is kept
 
 - Status: Accepted
-- Date: 2026-12-29 (the choices are Claude's)
+- Date: 2026-12-29 (Claude's choice)
 
 ## Context
 

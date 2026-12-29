@@ -419,8 +419,9 @@ internal class CastControlBridge<T>(
     fun snapshot(): CastControlSnapshot<T> = synchronized(lock) {
         val current = items.getOrNull(index)
         val state = when {
-            !prepared || current == null -> Player.STATE_IDLE
+            current == null -> Player.STATE_IDLE
             ended -> Player.STATE_ENDED
+            !prepared -> Player.STATE_IDLE
             waiting -> Player.STATE_READY
             stillLoads -> Player.STATE_BUFFERING
             else -> Player.STATE_READY
@@ -669,13 +670,13 @@ internal class CastControlBridge<T>(
         return at.takeIf { it < end - NEAR_THE_END_MS }
     }
 
+    /** An item that was over stays over: whoever hears of the loss must not take it for one that was cut off. */
     private fun handleLost(control: CastControl, reason: String) {
         synchronized(lock) {
             if (activeControl !== control) return
             activeControl = null
             keepThePlaceLocked(addedAtMost = 0L)
             prepared = false
-            ended = false
             failed = false
             waiting = false
             volumePercent = null
