@@ -101,7 +101,7 @@ internal fun PlayerTabs(state: PlaybackState, content: PlayerTabContent) {
             PlayerTab.TRANSCRIPT -> TranscriptSection(state, content.onSeekTo)
             PlayerTab.DETAILS -> {
                 ItemFactsCard(state, detailsPublished(state, content.related), content.onSeekTo)
-                LyricsSection()
+                LyricsSection(state, content.onSeekTo)
                 NotesChaptersAndSponsors(state, content.onSeekTo, detailsDescription(state, content.related))
                 SourceSkipsSection(state)
             }
