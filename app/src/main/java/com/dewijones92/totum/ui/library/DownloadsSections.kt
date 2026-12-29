@@ -28,16 +28,21 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.downloads.home.chosenForHome
+import com.dewijones92.totum.ui.common.DownloadDetailsButton
+import com.dewijones92.totum.ui.common.DownloadFactsLine
 import com.dewijones92.totum.ui.common.KeptLines
 import com.dewijones92.totum.ui.common.LengthChipStyle
 import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.clockTime
+import com.dewijones92.totum.ui.common.downloadFactsOf
 import com.dewijones92.totum.ui.common.downloadStateOf
+import com.dewijones92.totum.ui.common.homeJobOf
 import com.dewijones92.totum.ui.common.lengthChipLabel
 import com.dewijones92.totum.ui.common.rowCard
 import com.dewijones92.totum.ui.common.rowFace
+import com.dewijones92.totum.ui.common.transferText
 
 class Sections(
     val current: DownloadsSection? = null,
@@ -78,15 +83,19 @@ internal fun LazyListScope.waitingSection(
         keyOf = { it.id.value },
         group = { group, spot -> ActiveGroupCard(group, spot, groups, onCancelMany) },
         row = { entry ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            val told = entry.told(downloadFactsOf(entry.id), fromPi = false)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .rowCard(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
                     .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             ) {
-                Column(Modifier.weight(1f)) { DownloadCardHeader(entry.item) }
-                TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+                DownloadCardHeader(entry.item, status = transferText(entry.transferWords(fromPi = false)))
+                DownloadFactsLine(entry.id, told)
+                FlowRow {
+                    TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+                    DownloadDetailsButton(entry.item, told)
+                }
             }
         },
     )
@@ -249,11 +258,14 @@ internal fun LazyListScope.retryingSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
-                Row {
+                val told = entry.told(downloadFactsOf(entry.id), homeJobOf(entry.id))
+                DownloadFactsLine(entry.id, told)
+                FlowRow {
                     TextButton(onClick = { onRetryNow(entry.id) }) {
                         Text(stringResource(R.string.downloads_retry_now))
                     }
                     TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+                    DownloadDetailsButton(entry.item, told)
                 }
             }
         },

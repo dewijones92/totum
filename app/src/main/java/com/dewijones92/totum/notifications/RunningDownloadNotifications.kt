@@ -7,15 +7,20 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.dewijones92.totum.R
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPlace
-import com.dewijones92.totum.domain.formatBytes
+import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
+import com.dewijones92.totum.ui.common.FACT_SEPARATOR
+import com.dewijones92.totum.ui.common.ToldDownload
+import com.dewijones92.totum.ui.common.mainFacts
+import com.dewijones92.totum.ui.common.orNone
 import com.dewijones92.totum.ui.common.transferRoute
 import com.dewijones92.totum.ui.common.transferText
 
@@ -23,6 +28,7 @@ internal class RunningDownloadNotifications(
     private val context: Context,
     private val manager: NotificationManagerCompat,
     private val fromHome: (MediaItemId) -> Boolean,
+    private val factsOf: (MediaItemId) -> DownloadFacts? = { null },
     private val base: () -> NotificationCompat.Builder,
 ) {
     private val posted = mutableSetOf<NoticeKey>()
@@ -54,18 +60,22 @@ internal class RunningDownloadNotifications(
             null -> transferRoute(resources, transfer)
             else -> transferText(resources, transfer)
         }
-        return "$head · ${sizeText(download)}"
+        return (listOf(head) + mainFacts(resources, download.told(transfer))).joinToString(FACT_SEPARATOR)
     }
 
-    private fun sizeText(download: RunningDownload): String {
-        val soFar = formatBytes(download.downloadedBytes)
-        val total = download.totalBytes ?: return context.getString(R.string.download_bytes_so_far, soFar)
-        return context.getString(R.string.download_bytes_of, soFar, formatBytes(total))
-    }
+    private fun RunningDownload.told(transfer: Transfer) = ToldDownload(
+        item.pillar,
+        TransferPlace.PHONE,
+        factsOf(item.id).orNone(),
+        transfer,
+        downloadedBytes,
+        totalBytes,
+    )
 
     private fun child(download: RunningDownload): Notification = base()
         .setContentTitle(ItemShields.titleOf(download.item))
         .setContentText(percentText(download))
+        .setStyle(NotificationCompat.BigTextStyle().bigText(percentText(download)))
         .setProgress(PROGRESS_MAX, download.percent ?: 0, download.percent == null)
         .setContentIntent(DownloadsRequests.pendingIntent(context, DownloadsSection.IN_PROGRESS))
         .addAction(

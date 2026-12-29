@@ -4,12 +4,15 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.backup.toBackup
@@ -162,8 +165,10 @@ class HomeJobsScreenTest {
         }
         rule.waitForIdle()
 
-        rule.onNodeWithText("Frankenhaus (2025)", substring = true).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Retry 2 of 4", substring = true).performScrollTo().assertIsDisplayed()
+        listOf("Frankenhaus (2025)", "Retry 2 of 4").forEach { words ->
+            rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(words, substring = true))
+            rule.onNodeWithText(words, substring = true).assertIsDisplayed()
+        }
         rule.onNodeWithText(context.getString(R.string.transfer_place_pi), substring = true).assertExists()
     }
 

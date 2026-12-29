@@ -19,6 +19,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.withLength
 import com.dewijones92.totum.video.LiveTag
 import java.time.Instant
@@ -120,8 +121,17 @@ internal fun DetailsSection(item: MediaItem) {
                 MaterialTheme.typography.bodyMedium,
                 saysOffline = true,
             )
+            DownloadDetailsOf(item)
         }
     }
+}
+
+/** What is known of the download, on the phone or else on the Pi; nothing where there is none. */
+@Composable
+private fun DownloadDetailsOf(item: MediaItem) {
+    val onPhone = downloadStateOf(item.id).told(item.pillar, downloadFactsOf(item.id))
+    val told = onPhone ?: homeJobOf(item.id)?.told(item.pillar) ?: return
+    DownloadFactLines(told, Modifier.padding(vertical = 4.dp))
 }
 
 private const val LINK_PREFIX = "🔗 "

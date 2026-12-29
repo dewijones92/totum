@@ -2976,6 +2976,7 @@ class DefaultAppContainer(
                 names = { karaoke.settings.value.names.toList() },
                 hosts = { knownHomeHosts(appPreferences.settings.value.homeServerBase) },
                 titleFor = { id, title, author -> aiFeatures.spoilerShield.titleOf(MediaItemId(id), title, author) },
+                downloadFacts = { downloadManager.facts().first() },
             ),
         )
     }

@@ -12,13 +12,18 @@ import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.data.home.retrying
 import com.dewijones92.totum.data.home.transfer
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.percentOf
+import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.ui.common.ListPlace
+import com.dewijones92.totum.ui.common.ToldDownload
+import com.dewijones92.totum.ui.common.orNone
+import com.dewijones92.totum.ui.common.told
 
 internal sealed interface ActiveDownload {
     val item: MediaItem
@@ -26,26 +31,37 @@ internal sealed interface ActiveDownload {
     val waiting: Boolean
     val fraction: Float?
     val bytes: Long
+    val totalBytes: Long?
 
     fun transferWords(fromPi: Boolean): Transfer
 
+    /** [facts] are the phone's own; a download on the Pi brings those of the Pi. */
+    fun told(facts: DownloadFacts?, fromPi: Boolean): ToldDownload
+
     class OnPhone(val entry: LibraryViewModel.InProgress) : ActiveDownload {
         override fun transferWords(fromPi: Boolean): Transfer = entry.state.transfer(fromPi)
+
+        override fun told(facts: DownloadFacts?, fromPi: Boolean): ToldDownload =
+            checkNotNull(entry.state.told(item.pillar, facts, fromPi)) { "a running download is always told" }
 
         override val item: MediaItem get() = entry.item
         override val waiting: Boolean get() = entry.isWaiting()
         override val fraction: Float? get() = entry.state.fraction
         override val bytes: Long get() = entry.state.downloadedBytes
+        override val totalBytes: Long? get() = entry.state.totalBytes ?: entry.state.came?.format?.sizeBytes
     }
 
     class AtHome(val job: HomeJob) : ActiveDownload {
         override fun transferWords(fromPi: Boolean): Transfer =
             job.transfer() ?: Transfer.waiting(TransferPlace.WEB, TransferPlace.PI)
 
+        override fun told(facts: DownloadFacts?, fromPi: Boolean): ToldDownload = job.told(item.pillar)
+
         override val item: MediaItem = job.mediaItem()
         override val waiting: Boolean get() = job.state == HomeJobState.WAITING
         override val fraction: Float? get() = percentOf(job.bytes, job.totalBytes)?.let { it / PERCENT }
         override val bytes: Long get() = job.bytes
+        override val totalBytes: Long? get() = job.totalBytes ?: job.facts?.sizeBytes
 
         private companion object {
             const val PERCENT = 100f
@@ -62,6 +78,14 @@ internal class RetryRow(
     val atHome: Boolean,
 ) {
     val id: MediaItemId get() = item.id
+
+    fun told(facts: DownloadFacts?, onPi: HomeJob?): ToldDownload = onPi?.takeIf { atHome }?.told(item.pillar)
+        ?: ToldDownload(
+            item.pillar,
+            if (atHome) TransferPlace.PI else TransferPlace.PHONE,
+            facts.takeUnless { atHome }.orNone(),
+            fault = reason,
+        )
 }
 
 internal val HomeJob.inFlight: Boolean get() = busy || retrying

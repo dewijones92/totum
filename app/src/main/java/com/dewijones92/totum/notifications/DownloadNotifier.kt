@@ -10,6 +10,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.askAgainWhenAScreenShows
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.titleOf
@@ -41,10 +42,14 @@ internal class DownloadNotifier(
 ) {
 
     private val manager = NotificationManagerCompat.from(context)
-    private val children by lazy { RunningDownloadNotifications(context, manager, fromHome) { base() } }
+    private val children by lazy { RunningDownloadNotifications(context, manager, fromHome, { facts[it] }) { base() } }
     private val tracker = DownloadNoticeTracker()
 
+    @Volatile
+    private var facts: Map<MediaItemId, DownloadFacts> = emptyMap()
+
     fun start(screenShown: StateFlow<Boolean>) {
+        scope.launch { downloads.facts().collect { facts = it } }
         scope.launch {
             askAgainWhenAScreenShows(
                 screenShown,

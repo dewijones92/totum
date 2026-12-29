@@ -79,7 +79,9 @@ internal fun ProvidePlayStates(
         LocalLengthBackfill provides container.lengthBackfill,
     ) {
         ProvideSpoilerShield(container) {
-            ProvideFollowing(container) { ProvideItemActions(container, onOpenSource, content) }
+            ProvideDownloadFacts(container) {
+                ProvideFollowing(container) { ProvideItemActions(container, onOpenSource, content) }
+            }
         }
     }
 }
