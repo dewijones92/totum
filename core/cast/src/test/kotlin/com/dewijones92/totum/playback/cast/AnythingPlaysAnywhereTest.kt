@@ -55,7 +55,9 @@ class AnythingPlaysAnywhereTest {
                 Takes.NOT_SAID -> sound in oftenSilent
                 Takes.YES, null -> false
             }
-            assertEquals("${media.name} on ${there.name}", !converted, ended.tries.first().file != null)
+            val isSeldomShown = media.kind.bits != null && mayBeConverted(there, media)
+            val goes = !converted && !isSeldomShown
+            assertEquals("${media.name} on ${there.name}", goes, ended.tries.first().file != null)
         }
 
     @Test
@@ -188,12 +190,41 @@ class AnythingPlaysAnywhereTest {
         everyPair { there, media, ended ->
             val what = "${media.name} on ${there.name}, after ${ended.tries}"
             if (!mayBeConverted(there, media)) assertTrue(what, ended.tries.none { it.converted != null })
-            if (ended.plays?.converted != null) {
+            if (ended.plays?.converted != null && media.kind.bits == null) {
                 assertFalse(what, there.playsFile(media.kind))
                 val shown = media.family?.takeIf { media.cutUp && it in there.shows }
                 assertTrue(what, shown == null || there.format != CastFormat.DASH && !there.format.cutsFilesOf(shown))
             }
         }
+
+    @Test
+    fun `H264 in ten bits is converted first, for many a TV shows black and refuses nothing`() =
+        everyPair { there, media, ended ->
+            if (media.kind.bits != null && mayBeConverted(there, media)) {
+                assertEquals("${media.name} on ${there.name}", FULL_HD, ended.tries.first().converted)
+                assertEquals(Reason.OFTEN_STAYS_BLACK, ended.ways.whyConverted)
+            }
+        }
+
+    @Test
+    fun `it goes as it is where the TV itself lists ten bits, where the original was chosen, and from a slow phone`() {
+        val film = Media("film", FileKind("video/mp4", "avc1", Sounds.AAC, bits = 10))
+        val tv = EVERY_KIND_OF_DEVICE.first()
+        val asItIs = listOf(Sent(film.kind, null))
+
+        assertEquals(asItIs, sendTo(totumTv("TV", AVC, setOf(Sounds.AAC), listsTenBits = true), film).tries)
+        val chosen = SendingMemory().apply { choose(tv.name, SoundSent.ORIGINAL) }
+        assertEquals(asItIs, sendTo(tv, film, chosen).tries)
+        assertEquals(asItIs, sendTo(tv, film.copy(keepsUp = false)).tries)
+        assertEquals(asItIs, sendTo(tv.copy(fromAPhone = false), film).tries)
+    }
+
+    @Test
+    fun `HEVC in ten bits goes as it is, as before`() {
+        assertEquals(null, DeepAvc.bitsOf("hvc1.2.4.L93.B0"))
+        assertEquals(null, DeepAvc.bitsOf("avc1.640028"))
+        assertEquals(10, DeepAvc.bitsOf("avc1.6E0028"))
+    }
 
     @Test
     fun `a TV that refused the film gets the converted one at once the next time`() {

@@ -196,7 +196,8 @@ internal class OriginalCasts(
             else -> true
         }
         val type = typeOf(named ?: typeOfBytes(file), picture)
-        return FileKind(type, codecsOf(found)?.substringBefore('.'), soundOf(found))
+        val codecs = codecsOf(found)
+        return FileKind(type, codecs?.substringBefore('.'), soundOf(found), DeepAvc.bitsOf(codecs))
     }
 
     private fun soundOf(found: FoundVideo?): String? = when (found) {

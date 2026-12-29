@@ -6,6 +6,7 @@ import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
@@ -158,6 +159,50 @@ class APictureTheTvCannotPlayIsConvertedTest {
         assertEquals(480, server.stepDown("film")?.toHeight)
         assertTrue("height=\"480\"" in sent(item).second)
         assertNull(server.stepDown("film"))
+    }
+
+    /** The same film, said to be in ten bits where a player looks for that. */
+    private fun inTenBits() = film("avc-bframes-moov-faststart.mp4").also { item ->
+        val file = File(item.uri)
+        val bytes = file.readBytes()
+        val name = "avcC".toByteArray()
+        val at = (0..bytes.size - name.size).first { from -> name.indices.all { bytes[from + it] == name[it] } }
+        bytes[at + name.size + 1] = 0x6E
+        file.writeBytes(bytes)
+    }
+
+    @Test
+    fun `H264 in ten bits is converted at once, and the card says that many show it black`() {
+        val (_, manifest) = sent(inTenBits())
+
+        assertTrue(manifest, "avc1.42001F" in manifest && "avc1.6E" !in manifest)
+        val made = (card.picture as Part.Sent).made as Made.Converted
+        assertEquals(Reason.OFTEN_STAYS_BLACK, made.why.reason)
+    }
+
+    @Test
+    fun `from a phone that is too slow for it, it goes as it is`() {
+        speed = { _, _ -> 0.3 }
+
+        val (_, manifest) = sent(inTenBits())
+
+        assertTrue(manifest, "avc1.6E" in manifest)
+        assertTrue("${card.picture}", card.picture is Part.Sent)
+    }
+
+    @Test
+    fun `way by way it is converted first too, unless the device lists ten bits`() {
+        val shows = { url: String -> server.sendsPicture(url) ?: true }
+        val item = inTenBits()
+        val plain = TakesFiles { TakesFile.As(it.type) }
+        val listsThem = object : TakesFiles by plain {
+            override fun listsTheBitsOf(file: FileKind) = file.bits == 10
+        }
+
+        val first = server.walk(WantedThere(item, "TV", CastFormat.HLS, plain, shows)).load("Film", 0)
+        assertEquals(CastFormat.HLS.mime, first?.contentType)
+        val original = server.walk(WantedThere(item, "Other", CastFormat.HLS, listsThem, shows)).load("Film", 0)
+        assertEquals("video/mp4", original?.contentType)
     }
 
     @Test

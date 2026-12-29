@@ -26,6 +26,8 @@ public data class SendingCase(
     public val still: Boolean = false,
     /** Subtitles are on, and the device reads none beside a file. */
     public val subtitlesOnlyInPieces: Boolean = false,
+    /** Many a device shows black for such a picture and refuses nothing. */
+    public val seldomShown: Boolean = false,
     public val refusedBefore: Set<Rung> = emptySet(),
 )
 
@@ -79,10 +81,15 @@ public object SendingLadder {
         return if (isTaken) whole + asAFilm else asAFilm + whole
     }
 
+    /** Where no refusal would ever come, the converted picture goes first. A person who chose the original gets it. */
+    public fun isConvertedFirst(case: SendingCase): Boolean = case.converts && case.pictureWanted &&
+        case.seldomShown && case.choice != SoundSent.ORIGINAL
+
     /** What was refused before comes after the converted picture, so the next film begins without the refusals. */
     private fun withConverted(full: List<Rung>, case: SendingCase): List<Rung> {
         if (!case.converts || !case.pictureWanted) return full
         if (Rung.CONVERTED in case.refusedBefore) return full + Rung.CONVERTED
+        if (isConvertedFirst(case)) return listOf(Rung.CONVERTED) + full
         val (refused, open) = full.partition { it in case.refusedBefore }
         return open + Rung.CONVERTED + refused
     }

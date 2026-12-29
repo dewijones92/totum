@@ -91,13 +91,7 @@ class ThePhoneConvertsAPictureTest {
     }
 
     @Test(timeout = 120_000)
-    fun aFilmInTenBitsArrivesOnceItIsRefusedAsItIs() {
-        val film = copied("odd-h264-10bit.mp4")
-        get(checkNotNull(server.urlFor(film)))
-
-        assertEquals("converted", server.refusedThere(film.mediaId))
-        assertTheFilm(framesSent(film, listOf(0, 1)), 320 to 180)
-    }
+    fun aFilmInTenBitsArrives() = assertTheFilm(converted("odd-h264-10bit.mp4"), 320 to 180)
 
     @Test(timeout = 120_000)
     fun aFilmShotUprightArrivesUpright() = assertTheFilm(converted("odd-lying.mp4"), 180 to 320)
@@ -182,12 +176,10 @@ class ThePhoneConvertsAPictureTest {
         assertTrue("the band is on top: ${seen.first()}", seen.all { frame -> frame.top.all { it > 190 } })
     }
 
-    private fun converted(asset: String, pieces: List<Int> = listOf(0, 1)) = framesSent(copied(asset), pieces)
-
-    private fun copied(asset: String): CastItem {
+    private fun converted(asset: String, pieces: List<Int> = listOf(0, 1)): List<Seen> {
         val source = File(context.cacheDir, asset).also { files += it }
         instrumentation.context.assets.open(asset).use { from -> source.outputStream().use(from::copyTo) }
-        return CastItem("film", source.path)
+        return framesSent(CastItem("film", source.path), pieces)
     }
 
     private fun framesSent(item: CastItem, pieces: List<Int>): List<Seen> {

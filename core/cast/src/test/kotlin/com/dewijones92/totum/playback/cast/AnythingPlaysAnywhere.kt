@@ -213,7 +213,12 @@ internal fun dlna(name: String, sink: String, shows: Set<VideoCodecFamily>, play
 }
 
 /** Our own TV app: it reads DASH and files, and says of every sound whether it decodes it. */
-internal fun totumTv(name: String, shows: Set<VideoCodecFamily>, sounds: Set<String>): There {
+internal fun totumTv(
+    name: String,
+    shows: Set<VideoCodecFamily>,
+    sounds: Set<String>,
+    listsTenBits: Boolean = false,
+): There {
     fun shown(file: FileKind) = VideoCodecFamily.of(file.codec)?.let { it in shows } ?: true
     val cannot = { file: FileKind ->
         listOfNotNull(
@@ -227,6 +232,7 @@ internal fun totumTv(name: String, shows: Set<VideoCodecFamily>, sounds: Set<Str
             if (shown(file)) TakesFile.As(file.type) else TakesFile.No(NoOriginal.NOT_ON_ITS_LIST)
         override fun hears(sound: String) = if (sound in sounds) Takes.YES else Takes.NO
         override val saysItTakes = "$shows $sounds"
+        override fun listsTheBitsOf(file: FileKind) = listsTenBits
         override val playsWhatItCan = true
     }
     return There(name, CastFormat.DASH, takes, { cannot(it).isEmpty() }, shows, cannot = cannot)
@@ -289,6 +295,9 @@ internal val EVERY_KIND_OF_MEDIA: List<Media> = buildList {
         EVERY_PICTURE.forEach { codec ->
             EVERY_SOUND.forEach { sound -> add(Media("$type $codec $sound", FileKind(type, codec, sound))) }
         }
+    }
+    listOf("video/mp4", "video/x-matroska").forEach { type ->
+        EVERY_SOUND.forEach { add(Media("$type avc1 in ten bits $it", FileKind(type, "avc1", it, bits = 10))) }
     }
     listOf("video/x-msvideo", "video/x-ms-wmv", "video/mp2t", "video/mpeg", "video/x-flv").forEach { type ->
         EVERY_SOUND.forEach { sound ->

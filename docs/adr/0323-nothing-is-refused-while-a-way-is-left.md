@@ -106,6 +106,10 @@ is. The card says that the surround sound is lost and offers **🔊 Send the ori
 offers **🔇 No sound? Convert it**. Either choice is one per device and stays. It is a rule about sounds; no app has one of its own. Kodi decodes
 everything itself, so it counts as hearing everything.
 
+**H.264 in ten bits is converted first** by a phone, for the same reason: hardly any TV decodes it, and many show black without a word, so no refusal
+would ever come. The card says so. It goes as it is to a Totum TV that lists ten bits in so many words, to a device where a person chose the original,
+and from a phone that is too slow to convert it. HEVC in ten bits stays as it is, because TVs that take HEVC mostly take that too.
+
 **What is only assumed keeps nothing back.** A DLNA TV does not say what its pictures may be, so Totum assumed H.264 up to 1080p for it and cut
 no other film. With a way left after a refusal, HEVC is cut too, in any size. An HEVC film with DTS, a common one, would otherwise have gone
 as the original and been silent.
@@ -123,7 +127,8 @@ there yet. A few seconds later is better than stopping.
 
 ## What changes for what plays today
 
-- **A film with DTS or TrueHD** goes with converted stereo first instead of as the original. That is the one deliberate change. The table test
+- **A film with DTS or TrueHD** goes with converted stereo first instead of as the original.
+- **An H.264 film in ten bits** goes converted from a phone. These two are the deliberate changes. The table test
   holds every other pair to what `main` did: what went as the original still does.
 - A film whose picture cannot be cut for that device (an AVI) keeps going as the original with its DTS, because converting would lose the
   picture. The card offers the converted sound.
@@ -147,6 +152,8 @@ there yet. A few seconds later is better than stopping.
   new binary to keep. In an MKV the sound can still go alone. A `.wmv` file the phone cannot even open, because Media3 has no reader for it, so
   only the original is left.
 - **A `.mpg` of a Video CD (an MPEG-1 file) cannot be opened** on the phone: Media3 reads only the later kind. It has the original or nothing.
+- **H.264 in ten bits is known by the profile High 10** in an MP4 or an MKV. In an AVI or a TS nobody looks, and 4:2:2 and 4:4:4 are not counted. The
+  original can be chosen only for a film whose sound the card offers a choice for.
 - **Only MPEG-2 says that it was taken in two halves.** H.264 from a TV broadcast can be too; Totum does not look, so it keeps its combs.
 - **No photo goes to a Chromecast from the phone.** Google's player cannot put another item in the place of the one that plays and bring it back safely.
 - **No real phone has converted a film for a real TV yet.** The mapping of HDR in 10 bits depends on the phone's own decoder and graphics.

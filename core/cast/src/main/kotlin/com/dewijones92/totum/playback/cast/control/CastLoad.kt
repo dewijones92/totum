@@ -4,11 +4,14 @@ public data class FileKind(
     public val type: String,
     public val codec: String? = null,
     public val sound: String? = null,
+    /** Only for H.264 with more than the usual eight, which hardly any TV shows. */
+    public val bits: Int? = null,
 ) {
     public val still: Boolean get() = type.startsWith("image/")
     public val picture: Boolean get() = still || type.startsWith("video/")
 
-    override fun toString(): String = listOfNotNull(type, codec, sound.takeIf { picture }).joinToString(" ")
+    override fun toString(): String =
+        listOfNotNull(type, codec, bits?.let { "$it bits" }, sound.takeIf { picture }).joinToString(" ")
 }
 
 public data class FileFacts(
@@ -63,6 +66,9 @@ public fun interface TakesFiles {
     public val takesNone: NoOriginal? get() = null
     public fun hears(sound: String): Takes = Takes.NOT_SAID
     public val saysItTakes: String? get() = null
+
+    /** Whether it says of itself that it shows a film with so many [FileKind.bits]. */
+    public fun listsTheBitsOf(file: FileKind): Boolean = false
 
     /** Whether it reads a subtitle file beside a film. Null where a file cannot be told of one. */
     public val readsSubtitlesBeside: Takes? get() = null

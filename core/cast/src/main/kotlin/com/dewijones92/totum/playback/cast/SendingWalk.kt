@@ -71,7 +71,8 @@ public class SendingWalk internal constructor(
     private val canBeChosen = SendingLadder.canBeChosen(kind?.sound)
     private val isHeard = SendingLadder.isHeard(kind?.sound, hears, choice)
     private val refusedBefore = kind?.let { memory.refusedBy(receiver, saysItTakes, it) }.orEmpty()
-    private val left = ArrayDeque(SendingLadder.rungsFor(theCase()))
+    private val case = theCase()
+    private val left = ArrayDeque(SendingLadder.rungsFor(case))
 
     @Volatile private var at: Rung? = null
 
@@ -114,6 +115,7 @@ public class SendingWalk internal constructor(
             wanted.takes.takesNone != NoOriginal.NO_SCREEN,
         still = item.isStill,
         subtitlesOnlyInPieces = item.subtitlesOn != null && wanted.takes.readsSubtitlesBeside == Takes.NO,
+        seldomShown = kind?.bits != null && !wanted.takes.listsTheBitsOf(kind),
         refusedBefore = refusedBefore,
     )
 
@@ -192,7 +194,8 @@ public class SendingWalk internal constructor(
         if (!isMade || opened.picture) return false
         val originalIsLeft = kind?.picture == true && Rung.ORIGINAL in left && Rung.ORIGINAL !in refusedBefore &&
             choice != SoundSent.CONVERTED
-        val filmIsLeft = originalIsLeft || Rung.CONVERTED in left
+        val piecesAreLeft = rung == Rung.CONVERTED && Rung.PIECES in left && Rung.PIECES !in refusedBefore
+        val filmIsLeft = originalIsLeft || piecesAreLeft || Rung.CONVERTED in left
         if (filmIsLeft) {
             Diag.log("cast", "dewidebug ${item.mediaId}: as $rung it has no picture, so ${left.first()} goes first")
         }
@@ -231,7 +234,11 @@ public class SendingWalk internal constructor(
     }
 
     private fun converted(): Opened? {
-        val because = if (refusedOnce) Reason.REFUSED else Reason.CANNOT_PLAY_THIS_FORMAT
+        val because = when {
+            refusedOnce -> Reason.REFUSED
+            SendingLadder.isConvertedFirst(case) -> Reason.OFTEN_STAYS_BLACK
+            else -> Reason.CANNOT_PLAY_THIS_FORMAT
+        }
         val url = ways.converted(item, wanted.format, because, lower = wentLower) ?: return null
         return Opened(url, CastFormat.mimeOf(url, wanted.format), picture = wanted.showsAPicture(url))
     }

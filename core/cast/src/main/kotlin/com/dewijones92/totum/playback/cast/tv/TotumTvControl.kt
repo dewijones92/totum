@@ -101,6 +101,11 @@ public class TotumTvControl private constructor(
         return if (said == Says.No) TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) else TakesFile.As(file.type)
     }
 
+    override fun listsTheBitsOf(file: FileKind): Boolean {
+        val kind = VideoCodecFamily.of(file.codec)?.mimeType ?: return false
+        return canPlay?.lists(kind, file.bits ?: return true) == true
+    }
+
     override fun hears(sound: String): Takes = when (canPlay?.sound(sound)) {
         is Says.Yes -> Takes.YES
         Says.No -> Takes.NO

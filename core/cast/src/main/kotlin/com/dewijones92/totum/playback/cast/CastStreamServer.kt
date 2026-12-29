@@ -496,10 +496,14 @@ public class CastStreamServer(
             refuseIfUnreachable()
             audio.prepare()
             if (letGo) throw IOException("${item.mediaId} was let go while it was being made ready")
-            videoUrl?.let { if (mayConvert?.because == null) pickVideo(it) }
+            val isAskedFor = mayConvert?.because != null
+            videoUrl?.let { if (!isAskedFor) pickVideo(it) }
             refuseIfUnreachable()
-            mayConvert?.because?.let(::convert)
+            val because = mayConvert?.because
+            because?.let(::convert)
             mayConvert = null
+            val mayGoAsItIs = !isAskedFor && because == Reason.OFTEN_STAYS_BLACK
+            if (mayGoAsItIs && !hasAPicture) videoUrl?.let(::pickVideo)
             sound.refuseUnless(hasAPicture)
             prepared = true
             ifLatest { facts.madeReady(item.mediaId, sentPicture(), sentSound()) }
@@ -734,6 +738,10 @@ public class CastStreamServer(
                     Reason.THIS_WAY_CANNOT_CARRY_IT,
                     SendingFacts.shapeOf(codecs, height, container),
                 )
+                return false
+            }
+            if (mayConvert != null && DeepAvc.bitsOf(codecs) != null) {
+                refuse(what, "hardly any TV shows it", Reason.OFTEN_STAYS_BLACK)
                 return false
             }
             if (screen != null && !screen.canDecode(codecs, height)) {
