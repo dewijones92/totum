@@ -254,7 +254,55 @@ class AJumpDuringARescueIsKeptTest {
         assertStartedAt(JUMP, jumpedDuring = "switch between sound and picture")
     }
 
+    @Test
+    fun `a switch between Listen and Watch during the rescue does not lose the jump`() = runTest(dispatcher) {
+        switchedDuringARescue { controller.seekTo(JUMP) }
+
+        assertStartedAt(JUMP, jumpedDuring = SWITCH)
+    }
+
+    @Test
+    fun `nor a jump to the very start`() = runTest(dispatcher) {
+        switchedDuringARescue { controller.seekTo(0) }
+
+        assertStartedAt(0, jumpedDuring = SWITCH)
+    }
+
+    @Test
+    fun `without a jump the rescue goes on where the switch did, and not back to its own older place`() =
+        runTest(dispatcher) {
+            switchedDuringARescue {
+                controller.emitState(controller.state.value!!.copy(positionMs = PLACE + 15_000))
+            }
+
+            assertStartedAt(PLACE + 15_000, jumpedDuring = SWITCH)
+        }
+
+    @Test
+    fun `an item that had ended when it was switched starts at its beginning, whatever was jumped to before`() =
+        runTest(dispatcher) {
+            val queue = playing()
+            rescued(queue) {
+                controller.seekTo(JUMP)
+                controller.emitState(controller.state.value!!.copy(hasEnded = true))
+                assertTrue("the switch did not play", queue.switchCurrentMode(MediaItemId("ep:1")))
+                assertStartedAt(0, jumpedDuring = null)
+            }
+        }
+
+    /** The switch starts the item at once, and the rescue starts it again when it is ready. */
+    private fun TestScope.switchedDuringARescue(before: () -> Unit) {
+        val queue = playing()
+        rescued(queue) {
+            before()
+            assertTrue("the switch did not play", queue.switchCurrentMode(MediaItemId("ep:1")))
+            assertEquals("the item and the switch", 2, controller.played.size)
+        }
+        assertEquals("and then the rescue", 3, controller.played.size)
+    }
+
     private companion object {
+        const val SWITCH = "switch between sound and picture"
         const val RESCUE_MS = 26_000L
         const val PLACE = 60_000L
         const val JUMP = 900_000L

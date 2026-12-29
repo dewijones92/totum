@@ -1498,7 +1498,7 @@ class PlaybackQueue(
     private val modeSwitch = QueueModeSwitch(controller, {
         playingNow
     }, { playNow(it, byYou = false) }) { item, position, video ->
-        becameCurrent(item, fresh = true, reason = null)
+        becameCurrent(item, fresh = true, reason = null, isSwitch = true)
         if (position <= 0) origins.starting(item.item.id)
         route(item, position, forceVideo = video)
     }
@@ -1665,7 +1665,13 @@ class PlaybackQueue(
     private var choices = 0L
     private var armedAtChoice: Long? = null
 
-    private fun becameCurrent(queued: PlayableItem, fresh: Boolean, reason: PlayReason?) {
+    /** [isSwitch]: between sound and picture. Nobody asked for the item afresh, so a jump in it still counts. */
+    private fun becameCurrent(
+        queued: PlayableItem,
+        fresh: Boolean,
+        reason: PlayReason?,
+        isSwitch: Boolean = false,
+    ) {
         plays++
         if (fresh) choices++
         if (fresh && reason?.wentOnByItself == false) asksToPlay.update { it + 1 }
@@ -1686,6 +1692,7 @@ class PlaybackQueue(
             followedByItself = queued.item.id.takeIf { reason?.wentOnByItself == true }
             pictureRule.startsAfresh()
             launcher.startsAfresh()
+            if (!isSwitch) controller.jumps.startedAfresh(queued.item.id)
             rescueIntent.freshPlay(queued.item.id)
             _freshStarts.tryEmit(queued.item.id)
         }
