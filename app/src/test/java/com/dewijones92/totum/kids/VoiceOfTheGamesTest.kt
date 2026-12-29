@@ -114,6 +114,14 @@ class VoiceOfTheGamesTest {
     }
 
     @Test
+    fun `whether something still sounds is told on`() {
+        inner.sounding.value = true
+        assertTrue(voice.sounding.value)
+        inner.sounding.value = false
+        assertTrue(!voice.sounding.value)
+    }
+
+    @Test
     fun `a short prompt of another app does not make the games quiet`() {
         voice.open()
         phone.changed(SoundChange.SPOKEN_OVER)

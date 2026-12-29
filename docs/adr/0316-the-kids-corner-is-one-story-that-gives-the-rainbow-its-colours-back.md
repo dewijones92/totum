@@ -31,14 +31,14 @@ more, it stays full and a light runs along it. A closing scene shows as much of 
 | | Chapter | Colour | What is done there |
 |---|---|---|---|
 | 1 | 🎂 The birthday | red | drive a tractor, sizes, bake and paint a cake, fly, count candles |
-| 2 | 🦕 The dinosaur valley | orange | dig and brush bones free, join a dinosaur, feed by size, an egg hatches |
+| 2 | 🦕 The dinosaur valley | orange | dig and brush bones free, join a dinosaur, feed it what is asked for, an egg hatches |
 | 3 | 🏰 The castle by the harbour | yellow | build a bridge from shapes, sort boats by colour, wash the train |
 | 4 | 🎸 The music meadow | green | piano and guitar by colour, a rhythm, which two sound the same |
 | 5 | 🐳 Sea and sky | blue | feed the whales, trace a line, fly through rings |
 | 6 | 🏮 The night market | purple | count at a stall, go on with a pattern of lanterns, feelings |
 
-Then the finale, which uses the cake, the dinosaur, the bridge and the band the child made, and a new round that differs. The first pull request builds chapter 1 as a chapter and
-everything the others stand on. Until chapter 2 is there, a new birthday ride begins after the party, as before, and the red stays full.
+Then the finale, which uses the cake, the dinosaur, the bridge and the band the child made, and a new round that differs. Chapter 1 and everything the others stand on
+are built with this ADR; chapters 2 and 3 with [ADR 317](0317-each-chapter-of-the-kids-story-is-a-world-with-its-own-map.md). After the last chapter there is, a new ride begins and every colour stays full.
 
 A chapter is one line in `Chapter`, a `ChapterLook` (title, tune, opening and closing scene) and its `Stop`s. A chapter begins with a short scene in which Mango thinks of what is to
 come, and ends with one in which its colour comes back. A touch goes past a scene. The next place opens by playing: never by waiting, paying or being without a mistake.
@@ -100,7 +100,8 @@ As in ADRs 295 and 306: no losing, no clock, no wait, nothing taken away, nobody
 ## What follows from it
 
 - `Mango` no longer looks in from the edge on an upright phone (ADR 300). It stands bottom left in every game and stop, where "show me again" is: the same place always.
-- `Voyage` has two new fields, `lesson` and `told`; an older one is read with their defaults.
+- `Voyage` has three new fields, `lesson`, `told` and `patches`; an older one is read with their defaults. Without `patches`, how many
+  patches were played is worked out from the ride, the train and the stickers.
 - Every place now has the same frame, so its board is a little lower on an upright phone.
 
 ## Alternatives not taken

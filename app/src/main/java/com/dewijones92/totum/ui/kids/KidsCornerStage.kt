@@ -98,7 +98,14 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     WithAWayOut(pinned, { why -> kidLock.unlock("$why, in the games (Android has not pinned the app)") }) {
         CompositionLocalProvider(LocalDriver provides driver) {
             val travels = remember {
-                Travels(corner.voyage(), corner.settings.value, corner.inTheGames, corner.recorded, corner::keep)
+                Travels(
+                    first = corner.voyage(),
+                    settings = corner.settings.value,
+                    everything = corner.inTheGames,
+                    recorded = corner.recorded,
+                    progress = { corner.progress.value },
+                    keep = corner::keep,
+                )
             }
             KidsGames(
                 rounds = remember { corner.rounds() },

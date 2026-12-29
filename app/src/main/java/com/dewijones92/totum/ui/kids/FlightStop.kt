@@ -73,7 +73,7 @@ internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
     LaunchedEffect(Unit) {
         travels.say("aeroplane")
         flown.animateTo(1f, tween(FLIES_MS, easing = LinearEasing))
-        delay(STANDS_MS * 3)
+        travels.settles(STANDS_MS * 3)
         travels.finish(luggage)
     }
     Below { flown.value }
