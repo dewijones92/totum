@@ -17,7 +17,6 @@ public class HomePiCall(
     private val token: () -> String,
     private val diagTag: String = DEFAULT_TAG,
     private val misses: PiRouteMisses = PiRouteMisses.process,
-    private val unavailableIsNotSetUp: Boolean = false,
     /** False where an answer holds names, labels or addresses: then the log is told that it was bad, and not how. */
     private val quotesAnswers: Boolean = true,
 ) {
@@ -57,7 +56,7 @@ public class HomePiCall(
                             reasonFor(response.code, error),
                             response.code,
                             piTooOld = tooOld,
-                            notSetUp = unavailableIsNotSetUp && response.code == UNAVAILABLE && error != null,
+                            notSetUp = NotSetUpAnswer.isSaidIn(text),
                         )
                     }
                 }
@@ -98,7 +97,6 @@ public class HomePiCall(
         public const val MADE_NO_SENSE: String = "❌ The home server's answer made no sense"
         public const val NEEDS_UPDATING: String = "⚠️ The home server needs updating for this"
         private const val UNKNOWN_ROUTE = "no such route"
-        private const val UNAVAILABLE = 503
         private const val DEFAULT_TAG = "home"
         private const val LOGGED = 200
     }
