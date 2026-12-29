@@ -23,6 +23,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.kidlock.KidLockWindow
+import com.dewijones92.totum.parts.PartDoors
 import com.dewijones92.totum.pins.HomeScreenShortcuts
 import com.dewijones92.totum.pins.PinPlayed
 import com.dewijones92.totum.recorder.TapCircles
@@ -202,7 +203,11 @@ class MainActivity : FragmentActivity() {
                     )
                 },
             ) { setIntent(Intent()) } ||
-            handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
+            PartDoors(container).follow(this, intent, via, arrival = { intent.arrival(restored) }) {
+                setIntent(Intent())
+            } ||
+            handlePinIntent(intent, via, restored) ||
+            handleSharedFiles(intent, via, restored)
 
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {
         if (handledAsNotALink(intent, via, restored)) return

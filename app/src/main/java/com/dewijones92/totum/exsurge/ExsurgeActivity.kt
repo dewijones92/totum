@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.parts.PartOnScreen
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.settings.ExsurgeSettingsScreen
 
@@ -26,16 +28,22 @@ class ExsurgeActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) { leaveToTotum(via = "system back") }
         setContent {
             TotumTheme {
-                ExsurgeSettingsScreen(
-                    exsurge,
-                    onBack = { leaveToTotum(via = "screen back") },
-                    modifier = Modifier.safeDrawingPadding(),
-                )
+                PartOnScreen(TotumPart.EXSURGE) {
+                    ExsurgeSettingsScreen(
+                        exsurge,
+                        onBack = { leaveToTotum(via = "screen back") },
+                        modifier = Modifier.safeDrawingPadding(),
+                    )
+                }
             }
         }
     }
 
     private fun leaveToTotum(via: String) {
+        if (!intent.getBooleanExtra(EXTRA_BACK_TO_TOTUM, true)) {
+            Diag.log(ExsurgeController.TAG, "dewidebug exsurge back ($via) -> where it was opened from")
+            return finish()
+        }
         val loaded = (application as TotumApplication).container.playbackController.state.value
         val destination = loaded?.let { "the player, ${it.itemId} loaded" } ?: "Totum's main screen, nothing loaded"
         Diag.log(ExsurgeController.TAG, "dewidebug exsurge back ($via) -> $destination")
@@ -45,9 +53,12 @@ class ExsurgeActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_FROM = "exsurge.from"
+        private const val EXTRA_BACK_TO_TOTUM = "exsurge.backToTotum"
 
-        fun intent(context: Context, from: String): Intent = Intent(context, ExsurgeActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putExtra(EXTRA_FROM, from)
+        fun intent(context: Context, from: String, backToTotum: Boolean = true): Intent =
+            Intent(context, ExsurgeActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(EXTRA_FROM, from)
+                .putExtra(EXTRA_BACK_TO_TOTUM, backToTotum)
     }
 }

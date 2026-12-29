@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parts_section">🧰 Everything in Totum</string>
+    <string name="parts_section_hint">👆 Hold an icon to put it on your home screen.</string>
+    <string name="part_alarms_line">⏰ Daily alarms, and one for once</string>
+    <string name="part_playlists_line">📃 Your own lists of things to play</string>
+    <string name="part_subscriptions_line">📺 Every channel and show you follow</string>
+    <string name="part_starred_line">⭐ Everything you gave a star</string>
+    <string name="part_history_line">🕘 What you played, newest first</string>
+    <string name="part_stats_line">📊 How long you listened and watched, and to what</string>
+    <string name="part_phone_use_line">📱 How often you unlock the phone, and how long you use it</string>
+    <string name="part_work_apps_line">🔕 Work apps stay silent outside their hours</string>
+    <string name="part_bedtime_line">🌙 What plays at night stops by itself and fades out</string>
+    <string name="part_exsurge_line">🧍 Stand up, walk and study</string>
+    <string name="part_account_line">👤 Sign in, and all settings</string>
+    <string name="part_downloads_line">⬇️ What is kept on this phone and on its way</string>
+    <string name="part_kid_tv_line">👶 One tap puts a playlist on the TV</string>
+    <string name="part_treat_line">🧸 One tap puts something nice on the TV</string>
+    <string name="part_home">Put on my home screen</string>
+    <string name="part_home_locked">👶 Put on my home screen, locked as it opens</string>
+    <string name="part_home_not">⚠️ This home screen takes no icons from apps.</string>
+    <string name="part_unknown">🤷 This Totum has no such part. A newer one may have it.</string>
+    <string name="part_not_here">📭 %1$s is not set up on this phone yet</string>
+    <string name="part_shut">🔒 %1$s stays shut while the kid lock is on</string>
+</resources>

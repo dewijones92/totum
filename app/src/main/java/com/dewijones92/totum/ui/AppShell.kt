@@ -44,6 +44,7 @@ import com.dewijones92.totum.domain.ReelStart
 import com.dewijones92.totum.navigation.TabNews
 import com.dewijones92.totum.navigation.TabSeenStore
 import com.dewijones92.totum.navigation.TopLevelDestination
+import com.dewijones92.totum.parts.PartRequests
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.tell.Message
@@ -324,7 +325,10 @@ private fun ShellScaffold(
                     selected,
                     container.playbackController::togglePlayPause,
                     onExpand = onExpand,
-                    onSelect = tabs.choosing(onSelect),
+                    onSelect = tabs.choosing { tab: TopLevelDestination ->
+                        PartRequests.movedOn("a tab was chosen")
+                        onSelect(tab)
+                    },
                     onSkipNext = LocalQueueSkip.current?.next ?: {},
                 )
             },

@@ -51,7 +51,7 @@ class HomeScreenShortcuts(private val context: Context) {
         ShortcutInfoCompat.Builder(context, door.key)
             .setShortLabel(door.label.take(SHORT_LABEL))
             .setLongLabel(door.label.take(LONG_LABEL))
-            .setIcon(IconCompat.createWithAdaptiveBitmap(door.picture))
+            .setIcon(door.icon)
             .setIntent(door.intent)
             .build()
 

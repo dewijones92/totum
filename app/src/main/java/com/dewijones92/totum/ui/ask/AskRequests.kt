@@ -16,7 +16,11 @@ object AskRequests {
         if (intent.action != ACTION_ASK) return
         intent.action = null
         Diag.log("nav", "✨ Ask asked for by the home-screen shortcut via $via")
-        pending.value = "the home-screen shortcut"
+        open("the home-screen shortcut")
+    }
+
+    fun open(from: String) {
+        pending.value = from
     }
 
     fun consumed() {
