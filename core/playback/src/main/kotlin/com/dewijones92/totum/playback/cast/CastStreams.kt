@@ -111,12 +111,18 @@ internal class CastStreams(
 
     fun leaveItsPieces(mediaId: String, tvMs: Long): Long = server.leaveItsPieces(mediaId, tvMs)
 
+    /** What a device was sent of it at another time says nothing about what it is sent now. */
+    fun startsAfresh(mediaId: String) {
+        server.leaveItsPieces(mediaId, tvMs = 0)
+        held.startsAfresh(mediaId)
+    }
+
     fun stepDown(mediaId: String): CastStep? = server.stepDown(mediaId)
 
     fun urlFor(item: MediaItem): String? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
         held.madeHere(item.mediaId)
-        return server.urlFor(item.toCastItem(uri))
+        return server.urlFor(item.toCastItem(uri)).also { held.opened(item.mediaId) }
     }
 
     fun urlForChromecast(item: MediaItem): String? {
@@ -168,6 +174,7 @@ internal class CastStreams(
                 server.walk(WantedThere(castItem, to, format, takes, shows)).also { walk = it }.url
             }
         } ?: return null
+        held.opened(item.mediaId)
         val there = walk ?: return NearbyStream(routed.url, routed.direct, shows(routed.url))
         return NearbyStream(routed.url, routed.direct, there.picture) { title, startAtMs ->
             checkNotNull(there.load(title, startAtMs)) { "a way that has an address can be loaded" }
@@ -206,6 +213,7 @@ internal class CastStreams(
         )
         server.release(mediaId)
         held.madeAtHome(mediaId)
+        held.opened(mediaId)
         tvPort.sendings(mediaId)?.apply {
             begin(mediaId)
             about(mediaId) { copy(from = ComesFrom.PI) }

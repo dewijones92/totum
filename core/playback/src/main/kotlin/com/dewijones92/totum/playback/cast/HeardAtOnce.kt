@@ -89,7 +89,7 @@ internal class HeardAtOnce(
         val device = there() ?: return
         val id = device.plays.mediaId
         judge(device, why)
-        if (waits?.mediaId == id) choseMeanwhile = id
+        if (waits?.mediaId == id || held.of(id) == Held.NotYet) choseMeanwhile = id
     }
 
     private fun judge(device: PlaysAndHolds, why: String) {
@@ -133,6 +133,8 @@ internal class HeardAtOnce(
             }
             said?.second == Comes.WITH_THE_NEXT_ITEM ->
                 if (!device.plays.isNearlyOver) judge(device, "there is time enough for it again")
+            choseMeanwhile == id && held.of(device.plays.mediaId) != Held.NotYet ->
+                judge(device, "something was chosen while it was being opened")
         }
     }
 
@@ -143,6 +145,7 @@ internal class HeardAtOnce(
             is Held.MadeHere -> has.made
             is Held.MadeAtHome -> has.made
             is Held.AsItIs -> held.wantedNow(plays.mediaId).copy(caption = has.caption)
+            Held.NotYet -> return null
         }
         val change = made.changedTo(held.wantedNow(plays.mediaId)) ?: return null
         return when {
@@ -192,7 +195,7 @@ internal class HeardAtOnce(
     }
 
     /** What is not made here is not seen here to be fetched either. Then it only stops and plays again. */
-    private val Waits.isSeen: Boolean get() = held.of(mediaId) is Held.MadeHere
+    private val Waits.isSeen: Boolean get() = held.of(mediaId).let { it is Held.MadeHere || it == Held.NotYet }
 
     private fun settle() {
         val waiting = waits ?: return

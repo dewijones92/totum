@@ -182,6 +182,34 @@ class TheBoostIsHeardOnTheTvAtOnceTest {
         assertTrue("it was at ${place}ms and starts at ${back}ms", back in place - 1_000..place + 3_000)
     }
 
+    @Test
+    fun anItemThatPlayedThereBeforeStartsAgainAtItsPlaceAndIsSentOnce() {
+        tone.writeBytes(GappedWav.bytes(bursts = 30, toneMs = 1_000, gapMs = 1_000))
+        controller.setSkipSilence(true)
+        val first = theTone()
+        runBlocking(Dispatchers.Main) { container.playbackQueue.playNow(first) }
+        eventually("the TV is sent the first one", SLOW_MS) { loads == 2 }
+        listOf(5, 6).forEach { fetch(tv.lastLoad!!, "audio/$it.m4s") }
+        tvPlaysAt(28_000)
+        instrumentation.runOnMainSync { controller.player!!.pause() }
+        eventually("the TV is paused") { "pause" in tv.told }
+        val place = controller.state.value!!.positionMs
+        assertTrue("more than 2 s were cut by then: $place", place > 30_000)
+        runBlocking(Dispatchers.Main) { container.playbackQueue.playNow(theTone()) }
+        eventually("the TV is sent another one", SLOW_MS) { loads == 3 }
+        instrumentation.runOnMainSync { controller.player!!.pause() }
+        controller.setVolumeBoost(VolumeBoost.AUTO)
+        Thread.sleep(1_000)
+
+        runBlocking(Dispatchers.Main) { container.playbackQueue.playNow(first) }
+
+        eventually("the TV is sent the first one again", SLOW_MS) { loads == 4 }
+        Thread.sleep(3_000)
+        assertEquals("it is sent once", 4, loads)
+        val again = tv.lastLoad!!.positionMs
+        assertTrue("it was at ${place}ms and starts at ${again}ms", again in place - 10_000..place + 1_000)
+    }
+
     /** As a TV does: it holds pieces from there on before it says that it plays. */
     private fun tvPlaysAt(positionMs: Long): TvLoad {
         val load = tv.lastLoad!!

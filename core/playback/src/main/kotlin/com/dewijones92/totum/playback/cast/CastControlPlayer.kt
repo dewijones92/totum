@@ -74,6 +74,7 @@ internal class CastControlBridge<T>(
     private val onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     private val endsAtMs: (mediaId: String) -> Long? = { null },
     private val leaveItsPieces: (mediaId: String, tvMs: Long) -> Long = { _, tvMs -> tvMs },
+    private val startsAfresh: (mediaId: String) -> Unit = {},
     private val sendings: (mediaId: String) -> SendingRecorder? = { null },
     onPhotoFailed: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
@@ -173,11 +174,11 @@ internal class CastControlBridge<T>(
             items = newItems.toList()
             index = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
             place.askFor(startPositionMs)
+            startsAfreshLocked()
             reading = null
             ended = false
             failed = false
             waiting = anotherFollows
-            hadPlayedBefore = false
             if (anotherFollows) loadedOn = null
             shouldLoad = prepared && !anotherFollows
             followLocked()
@@ -270,7 +271,7 @@ internal class CastControlBridge<T>(
             val switchesItem = mediaItemIndex != index && mediaItemIndex in items.indices
             if (switchesItem) {
                 index = mediaItemIndex
-                hadPlayedBefore = false
+                startsAfreshLocked()
             }
             if (isNotThere && !switchesItem && !wantsToPlay) waitHereLocked(targetPos)
             sendsAnew = switchesItem || isNotThere && wantsToPlay
@@ -614,6 +615,11 @@ internal class CastControlBridge<T>(
         onStartMissed(meta.mediaId, wantedMs)
     }
 
+    private fun startsAfreshLocked() {
+        hadPlayedBefore = false
+        items.getOrNull(index)?.let { startsAfresh(itemMeta(it).mediaId) }
+    }
+
     private fun nothingIsThereLocked() {
         prepared = false
         failed = false
@@ -772,6 +778,7 @@ internal class CastControlPlayer(
     onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     endsAtMs: (mediaId: String) -> Long? = { null },
     leaveItsPieces: (mediaId: String, tvMs: Long) -> Long = { _, tvMs -> tvMs },
+    startsAfresh: (mediaId: String) -> Unit = {},
     sendings: (mediaId: String) -> SendingRecorder? = { null },
     private val onSubtitleLanguageChanged: (String?) -> Unit = {},
     onPhotoFailed: () -> Unit = {},
@@ -799,6 +806,7 @@ internal class CastControlPlayer(
         onStartMissed = onStartMissed,
         endsAtMs = endsAtMs,
         leaveItsPieces = leaveItsPieces,
+        startsAfresh = startsAfresh,
         sendings = sendings,
         onPhotoFailed = onPhotoFailed,
         now = now,

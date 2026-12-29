@@ -57,6 +57,9 @@ internal sealed interface Held {
 
     /** The original, or a stream that is only passed on. Nothing is worked into it but captions beside a film. */
     data class AsItIs(val caption: Int? = null) : Held
+
+    /** It starts afresh and is not opened yet. What the device had of it at another time says nothing about it. */
+    data object NotYet : Held
 }
 
 internal interface WhatIsHeld {
@@ -79,6 +82,7 @@ internal class HeldThere(
 
     private val here = ConcurrentHashMap<String, MadeWith>()
     private val atHome = ConcurrentHashMap<String, MadeWith>()
+    private val notYet: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     var onNewPieceGiven: (mediaId: String) -> Unit = {}
@@ -116,7 +120,16 @@ internal class HeldThere(
         atHome.remove(mediaId)
     }
 
+    fun startsAfresh(mediaId: String) {
+        notYet.add(mediaId)
+    }
+
+    fun opened(mediaId: String) {
+        notYet.remove(mediaId)
+    }
+
     override fun of(mediaId: String): Held {
+        if (mediaId in notYet) return Held.NotYet
         atHome[mediaId]?.let { return Held.MadeAtHome(it) }
         val given = sent.soundOf(mediaId) ?: return Held.AsItIs(sent.captionsOf(mediaId)?.shown)
         return Held.MadeHere(here[mediaId]?.takeIf { given.isAskedFor } ?: asItWasSent(mediaId))
@@ -137,5 +150,6 @@ internal class HeldThere(
     fun forgetAll() {
         here.clear()
         atHome.clear()
+        notYet.clear()
     }
 }

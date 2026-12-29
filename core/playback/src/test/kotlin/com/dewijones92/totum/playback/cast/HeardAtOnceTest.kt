@@ -466,6 +466,35 @@ class HeardAtOnceTest {
     }
 
     @Test
+    fun `a choice while the item is being opened is compared once it is open`() {
+        has = Held.NotYet
+        wanted = MadeWith(SoundSettings(skipSilence = true))
+        heard.changed("silences")
+        heard.playerSays()
+        passes(5_000)
+        assertEquals(emptyList<String>(), done)
+        assertNull(news)
+
+        has = Held.MadeHere(MadeWith(SoundSettings()))
+        heard.playerSays()
+        passes(HeardAtOnce.QUIET_MS)
+        heard.playerSays()
+
+        assertEquals(sentOnce, done)
+    }
+
+    @Test
+    fun `an item that is not open yet is only played, whatever the TV had of it before`() {
+        has = Held.NotYet
+        plays = plays.copy(wantsToPlay = false, isPlaying = false)
+        chooses(VolumeBoost.AUTO)
+
+        assertFalse(heard.beforeItPlays())
+
+        assertEquals(emptyList<String>(), done)
+    }
+
+    @Test
     fun `a page in its last seconds has nothing left to fetch, so the next one has it`() {
         isAPage = true
         plays = plays.copy(leftMs = 5_000)

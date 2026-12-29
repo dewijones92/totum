@@ -68,6 +68,7 @@ internal class NearbyCastSession(
         onStartMissed = { mediaId, wantedMs -> status.nearbyProblem(startMissed(mediaId, wantedMs)) },
         sendings = status::sendings,
         leaveItsPieces = streams::leaveItsPieces,
+        startsAfresh = streams::startsAfresh,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
         onSubtitleLanguageChanged = streams.held::chooseCaptions,
         onPhotoFailed = { status.nearbyProblem("🖼️ ${activeDevice?.name ?: "The TV"} did not show the photo.") },

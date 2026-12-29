@@ -5,6 +5,7 @@ import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HeldThereTest {
@@ -37,6 +38,7 @@ class HeldThereTest {
             is Held.MadeHere -> has.made
             is Held.MadeAtHome -> has.made
             is Held.AsItIs -> held.wantedNow("talk").copy(caption = has.caption)
+            Held.NotYet -> return null
         }
         return made.changedTo(held.wantedNow("talk"))
     }
@@ -126,5 +128,22 @@ class HeldThereTest {
         held.chooseCaptions(null)
 
         assertEquals(listOf("captions are cy now", "captions are off now"), news)
+    }
+
+    @Test
+    fun `what a device had of an item before says nothing until that is opened again`() {
+        theDeviceAsks()
+        boost = VolumeBoost.AUTO
+        held.startsAfresh("talk")
+        assertEquals(Held.NotYet, held.of("talk"))
+        assertTrue("only of that one", held.of("another") is Held.MadeHere)
+
+        sound = SoundGiven(isAskedFor = false, cuts = false)
+        held.opened("talk")
+        assertNull(changed())
+
+        held.startsAfresh("talk")
+        held.forgetAll()
+        assertTrue("another device", held.of("talk") is Held.MadeHere)
     }
 }

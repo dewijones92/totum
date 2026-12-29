@@ -45,6 +45,8 @@ and it too could be given pieces made before. The players of the Pi did it right
   the device to play too, and that play is only a play: with the Wi-Fi gone it would be sent again for ever.
 - **In the last 8 s nothing is sent**, not to the PC page either: a TV needs some seconds to begin again, and the page has its last pieces. The next
   item has the new sound. When somebody jumps back in the same item, there is time enough again, and it is sent after all.
+- **What an item had there before says nothing about it now.** An item that is started afresh counts as not open yet (`Held.NotYet`) until it has
+  its new address. Till then nothing is compared, and no place is worked out with the old times of it.
 - **A choice made while the last one is on its way is compared once more** when the device has the new pieces, because silences and captions are
   settled when an item is opened. That is one more sending at most for each choice, and none when nothing differs.
 - **An original file, a live stream and a stream that is passed on stay as they are** for a choice about the sound. Our work on the sound is not
