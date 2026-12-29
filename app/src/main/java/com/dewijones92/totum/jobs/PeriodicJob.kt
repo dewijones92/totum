@@ -26,22 +26,31 @@ class PeriodicJob(
     private val interval: Duration,
     private val network: NetworkType,
     private val skipsUnderInstrumentation: Boolean = false,
+    /** On the charger, and with a battery that is not low. */
+    private val whileCharging: Boolean = false,
 ) {
+    private val constraints
+        get() = Constraints.Builder()
+            .setRequiredNetworkType(network)
+            .setRequiresCharging(whileCharging)
+            .setRequiresBatteryNotLow(whileCharging)
+            .build()
+
     fun schedule(context: Context, worker: Class<out ListenableWorker>, firstRunIn: Duration = Duration.ZERO) {
         val request = PeriodicWorkRequest.Builder(worker, interval)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
+            .setConstraints(constraints)
             .setInitialDelay(firstRunIn)
             .build()
         WorkManager.getInstance(context)
             .enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.KEEP, request)
         val timing = "every ${interval.toMinutes()} min, first in ${firstRunIn.toMinutes()} min"
-        Diag.log("jobs", "$name scheduled $timing [network=$network]")
+        Diag.log("jobs", "$name scheduled $timing [network=$network whileCharging=$whileCharging]")
     }
 
     fun rearm(context: Context, worker: Class<out ListenableWorker>, nextRunIn: Duration) {
         val at = Instant.now().plus(nextRunIn)
         val request = PeriodicWorkRequest.Builder(worker, interval)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
+            .setConstraints(constraints)
             .setNextScheduleTimeOverride(at.toEpochMilli())
             .build()
         WorkManager.getInstance(context)
