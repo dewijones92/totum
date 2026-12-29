@@ -68,6 +68,6 @@ The four treasures that used to come with a second birthday now come from dig, f
 
 ## Alternatives not taken
 
-- **One long map that scrolls.** A finger that scrolls and a finger that carries are one movement for a child of three.
+- **One long map that scrolls.** A finger that scrolls and a finger that carries are one movement for a young child.
 - **A grey sign for a world that is not reached.** It invites and refuses.
 - **Points for the new stops.** They would need a way to do badly.

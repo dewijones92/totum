@@ -2,7 +2,7 @@
 <resources>
     <string name="kids_title">🧸 Kids’ corner</string>
     <string name="kids_tile_detail">A story with games and tunes, in Mandarin, Welsh and English</string>
-    <string name="kids_intro">Small games for a young child, about three. No reading needed, no score, no adverts and no internet. A wrong tap is answered kindly.</string>
+    <string name="kids_intro">Small games for a young child. No reading needed, no score, no adverts and no internet. A wrong tap is answered kindly.</string>
     <string name="kids_start">🚂 Start and lock the phone to the games</string>
     <string name="kids_nothing_left">🧸 Nothing is left to play. Switch on a language and a game below.</string>
     <string name="kids_way_out">When Android asks, tap Got it. If it never asks, switch on App pinning in Settings. To leave: unpin the app the way Android shows you when the games open. If Android did not pin it, tap anywhere and hold the 🔓 that appears for 3 seconds.</string>

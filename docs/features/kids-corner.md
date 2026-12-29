@@ -8,7 +8,7 @@ updated: 2026-12-29
 
 # 🧸 Kids' corner
 
-Small games for a young child, about three, to hear words in Mandarin as spoken in Taiwan, Welsh and English. No reading needed, no score, no internet.
+Small games for a young child to hear words in Mandarin as spoken in Taiwan, Welsh and English. No reading needed, no score, no internet.
 Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-the-app-under-the-kid-lock.md), and
 [ADR 288](../adr/0288-a-grown-up-says-a-word-and-the-recording-stays-on-this-phone.md) for a grown-up's own voice, and
 [ADR 289](../adr/0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md) for the journey and the weather, and

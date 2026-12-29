@@ -15,7 +15,7 @@ updated: 2026-12-26
 ## Context
 
 The languages took turns by themselves, one to a round. Nobody in the games could choose, and hearing one thing in two languages meant waiting for
-it to come up again. The words were only heard, although a child of three likes to see what a word looks like long before reading it.
+it to come up again. The words were only heard, although a young child likes to see what a word looks like long before reading it.
 
 ## Decision
 
@@ -63,5 +63,5 @@ of 260, and on every screen a quarter wider than it is high where there is room.
 
 - **A row of all flags in every round**: more to touch by accident, and it would take room from the pictures.
 - **The word below the card**: every card would be smaller, and on a small phone too small.
-- **All three languages on one card**: a child of three hears one word for one thing at a time ([ADR 285](0285-the-kids-corner-is-pictures-and-voices-kept-in-the-app-under-the-kid-lock.md)).
+- **All three languages on one card**: a young child hears one word for one thing at a time ([ADR 285](0285-the-kids-corner-is-pictures-and-voices-kept-in-the-app-under-the-kid-lock.md)).
 - **ㄅㄆㄇ typed by hand for each word**: a second table that could disagree with the pinyin.

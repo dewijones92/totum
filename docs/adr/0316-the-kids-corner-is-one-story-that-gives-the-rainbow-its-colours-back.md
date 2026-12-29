@@ -18,7 +18,7 @@ updated: 2026-12-28
 
 The corner had four games, a map and one birthday journey. A child who opened it for the first time saw a map with five places and was told nothing. Each stop showed its
 movement in its own way, or only after eight seconds. The journey ended and began again with no reason to go on, and nothing stayed of what had been made except the last cake.
-There was no music. The corner is for young children, about three, who do not read.
+There was no music. The corner is for young children who do not read.
 
 ## Decision
 
