@@ -21,16 +21,16 @@ import com.dewijones92.totum.browser.happened
 import com.dewijones92.totum.theme.TotumTheme
 
 class BrowserActivity : ComponentActivity() {
-    private val totum by lazy { AsksTotum(this) }
     private val home: BrowserHome get() = (application as BrowserApp).home
     private var door by mutableStateOf<DoorAnswer?>(null)
     private var askedFor: String? = null
     private var isSeen = false
+    private var knocks = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) askedFor = pageOf(intent)
+        askedFor = if (savedInstanceState == null) pageOf(intent) else savedInstanceState.getString(ASKED_FOR)
         setContent {
             TotumTheme {
                 if (door is DoorAnswer.Open) {
@@ -59,6 +59,11 @@ class BrowserActivity : ComponentActivity() {
         knock()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(ASKED_FOR, askedFor)
+    }
+
     override fun onStop() {
         isSeen = false
         if (door is DoorAnswer.Open) home.isSeen(false)
@@ -66,19 +71,21 @@ class BrowserActivity : ComponentActivity() {
     }
 
     private fun knock() {
-        val asked = askedFor
+        val knock = ++knocks
         if (door !is DoorAnswer.Open) door = null
-        totum.kidLock { says ->
-            if (!isSeen) return@kidLock
-            val answer = Door.answer(says, asked)
-            BrowserLog.happened(answer.happened)
-            if (answer !is DoorAnswer.Open && door is DoorAnswer.Open) home.isSeen(false)
-            door = answer
-            if (answer is DoorAnswer.Open) {
-                askedFor = null
-                home.isSeen(true)
-                answer.page?.let(home::openInNewTab)
-            }
+        (application as BrowserApp).asksForTheKidLock { says ->
+            if (isSeen && knock == knocks) answered(Door.answer(says, askedFor))
+        }
+    }
+
+    private fun answered(answer: DoorAnswer) {
+        BrowserLog.happened(answer.happened)
+        if (answer !is DoorAnswer.Open && door is DoorAnswer.Open) home.isSeen(false)
+        door = answer
+        if (answer is DoorAnswer.Open) {
+            askedFor = null
+            home.isSeen(true)
+            answer.page?.let(home::openInNewTab)
         }
     }
 
@@ -98,7 +105,7 @@ class BrowserActivity : ComponentActivity() {
         when {
             page == null -> moveTaskToBack(true)
             page.isFullScreen -> page.session.exitFullScreen()
-            page.canGoBack -> page.back()
+            page.mayGoBack -> home.back()
             home.shelf.tabs.all.size > 1 -> home.shelf.close(page.tab)
             else -> moveTaskToBack(true)
         }
@@ -115,5 +122,9 @@ class BrowserActivity : ComponentActivity() {
     private fun showTheBarsOfAndroid(show: Boolean) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         if (show) bars.show(WindowInsetsCompat.Type.systemBars()) else bars.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private companion object {
+        const val ASKED_FOR = "asked-for"
     }
 }
