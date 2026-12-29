@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -51,7 +52,7 @@ class WhatOtherAppsMayDoIsShownTest {
         compose.onNodeWithText(text(R.string.doors_lately_none)).performScrollTo().assertIsDisplayed()
         knock(AppDoor.PAUSE)
         compose.onAllNodesWithText("⛔", substring = true).assertCountEquals(1)
-        compose.onNodeWithText(text(R.string.doors_steering)).performScrollTo().performClick()
+        compose.onAllNodes(isToggleable())[STEERING].performScrollTo().performClick()
         assertTrue(doors.switches.choices.value.steering)
         knock(AppDoor.PAUSE)
         compose.onNodeWithText("✅", substring = true).performScrollTo()
@@ -82,5 +83,9 @@ class WhatOtherAppsMayDoIsShownTest {
         }
         compose.onNodeWithText(text(R.string.clock_asked_by, "An automation app")).assertIsDisplayed()
         TestShots.take("other-apps-timer-asked-for")
+    }
+
+    private companion object {
+        const val STEERING = 1
     }
 }

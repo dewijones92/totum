@@ -40,8 +40,10 @@ class DoorKeeperTest {
     fun `an entrance without the right rule is no way around it`() {
         val open = "com.dewijones92.totum.doors.${Entrance.OPEN.entry}"
         (steering + AppDoor.SET_TIMER + AppDoor.SET_ALARM).forEach {
+            now += 60_000
             assertEquals(it.name, TurnedAway.WRONG_ENTRANCE, knock(it, entrance = open))
         }
+        now += 60_000
         assertEquals(TurnedAway.WRONG_ENTRANCE, knock(AppDoor.PLAY, entrance = null))
     }
 

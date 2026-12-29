@@ -30,7 +30,6 @@ class HomeScreenShortcuts(private val context: Context) {
 
     fun hasRenewed(key: String): Boolean = key in renewed
 
-
     val canPin: Boolean get() = ShortcutManagerCompat.isRequestPinShortcutSupported(context)
 
     suspend fun requestPin(pin: Pin, lockOnOpen: Boolean = false): Boolean {
