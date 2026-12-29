@@ -33,7 +33,7 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
         until("uBlock Origin is ready", SLOW_MS) { browser.guard.state == AdBlockerState.READY }
         uBlockStarts = true
         prefer("network.dns.localDomains", FakeWeb.NAMES.joinToString(","))
-        prefer("network.lna.address_space.public.override", "127.0.0.1:${news.port}")
+        prefer(Engine.COUNTS_AS_THE_INTERNET, "127.0.0.1:${news.port},${browser.guard.doorstep.place}")
         theEngineLooksUp = browser.guard.looksUp
         browser.guard.looksUp = { name ->
             if (name in FakeWeb.PUBLIC) FakeWeb.onTheInternet() else theEngineLooksUp(name)

@@ -81,9 +81,7 @@ internal class TabShelf(
         val page = pages[tab] ?: return
         BrowserLog.happened(Happened.PAGE_OPENED)
         if (!page.session.isOpen) page.session.open(runtime)
-        page.isTrusted = address == page.typed || address.isHome
-        val flags = if (page.isTrusted) GeckoSession.LOAD_FLAGS_NONE else GeckoSession.LOAD_FLAGS_EXTERNAL
-        page.session.load(GeckoSession.Loader().uri(address.whole).flags(flags))
+        page.open(address, guard.doorstep.address)
     }
 
     private fun newPage(kind: TabKind, isWindow: Boolean = false): Page? {
@@ -106,7 +104,7 @@ internal class TabShelf(
         val page = Page(id, GeckoSession(settings), isWindow)
         val shows = PageShows(
             page = page,
-            onTitle = { note(page, it) },
+            onTitle = { if (!page.isOnTheDoorstep) note(page, it) },
             onClose = { close(id) },
             onStopped = { page.askAgain?.takeIf { pages[id] === page }?.let { go(page, it) } },
         )

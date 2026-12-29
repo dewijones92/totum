@@ -93,7 +93,7 @@
     <string name="trouble_no_answer">⏳ The site does not answer</string>
     <string name="trouble_not_safe">🔓 The connection to this site is not safe, so the page was not opened</string>
     <string name="trouble_dangerous">☠️ This site is known as dangerous, so it was not opened</string>
-    <string name="trouble_home">🏠 This page is inside your home network, and a page may not lead there by itself</string>
+    <string name="trouble_home">🏠 This page is inside your home network, and a page may not lead there by itself. To open it all the same, type its address yourself.</string>
     <string name="trouble_crashed">💥 The page stopped working</string>
     <string name="trouble_other">⚠️ The page could not be opened</string>
     <string name="trouble_again">🔁 Try again</string>

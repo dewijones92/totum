@@ -28,6 +28,8 @@ internal class PageGoes(
         perms: List<ContentPermission>,
         hasUserGesture: Boolean,
     ) {
+        page.isOnTheDoorstep = url == guard.doorstep.address
+        if (page.isOnTheDoorstep) return
         page.address = PageAddress.read(url)
         page.hasPage = !url.isNullOrEmpty() && url != NOTHING
         onPlace()
@@ -45,6 +47,7 @@ internal class PageGoes(
         session: GeckoSession,
         request: NavigationDelegate.LoadRequest,
     ): GeckoResult<AllowOrDeny> {
+        if (request.isDirectNavigation && request.uri == guard.doorstep.address) return GeckoResult.allow()
         val from = PageAddress.read(request.triggerUri) ?: page.lastAsked
         if (!mayGo(Asked(request.uri, from, request.isDirectNavigation))) return GeckoResult.deny()
         val to = PageAddress.read(request.uri)
@@ -58,25 +61,24 @@ internal class PageGoes(
             page.askAgain = to
             return GeckoResult.deny()
         }
-        val asked = Asked(request.uri, from, byThePerson = request.isDirectNavigation && page.isTrusted)
-        return if (Walls().mustBeLookedUp(asked, page.typed)) unlessItLeadsHome(to) else GeckoResult.allow()
+        val asked = Asked(request.uri, from, byThePerson = request.isDirectNavigation)
+        val isFirstInAWindow = page.isWindow && !page.hasPage && !page.isOnTheDoorstep
+        val isLookedUp = isFirstInAWindow && Walls().mustBeLookedUp(asked, page.typed)
+        return if (isLookedUp) unlessItLeadsHome(to) else GeckoResult.allow()
     }
 
     private fun unlessItLeadsHome(to: PageAddress): GeckoResult<AllowOrDeny> = guard.looksUp(to.host).then(
         { found ->
             val isHome = found.orEmpty().any(HomeAddress::isHome)
-            if (isHome) isStoppedAtTheHome(to)
+            if (isHome) BrowserLog.happened(Happened.WALL_HOME_NETWORK)
+            if (isHome && page.lastAsked == to) page.isStoppedAtTheHome()
             answer(!isHome)
         },
-        { GeckoResult.allow() },
+        {
+            if (page.lastAsked == to) page.trouble = Trouble.NOT_FOUND
+            GeckoResult.deny()
+        },
     )
-
-    private fun isStoppedAtTheHome(to: PageAddress) {
-        BrowserLog.happened(Happened.WALL_HOME_NETWORK)
-        if (page.lastAsked != to) return
-        page.trouble = Trouble.HOME
-        page.isLoading = false
-    }
 
     private fun isTrustedAndSentElsewhere(
         request: NavigationDelegate.LoadRequest,

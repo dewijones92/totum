@@ -27,6 +27,7 @@ internal class Guard(
     private var blocker = AdBlockerState.STARTING
     private var wayHomeIsShut = false
     var looksUp: (String) -> GeckoResult<Array<InetAddress>> = GeckoWebExecutor(runtime)::resolve
+    val doorstep = Doorstep()
     val ublock = UBlock(runtime, ::blockerIs, onNewTab, onCloseTab)
 
     var state by mutableStateOf(AdBlockerState.STARTING)
@@ -42,7 +43,7 @@ internal class Guard(
     fun start() {
         wallFailed = false
         settle(AdBlockerState.STARTING)
-        Engine.shutTheWayHome().whenDone(
+        Engine.shutTheWayHome(doorstep.place).whenDone(
             {
                 wayHomeIsShut = true
                 settle(blocker)

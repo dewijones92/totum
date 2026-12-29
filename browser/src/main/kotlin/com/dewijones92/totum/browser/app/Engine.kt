@@ -13,6 +13,7 @@ internal object Engine {
   network.cookie.db.maxWalBytes: 32768
   network.cookie.db.journalOverheadBytes: 0
 """
+    const val COUNTS_AS_THE_INTERNET = "network.lna.address_space.public.override"
     private var started: GeckoRuntime? = null
 
     fun runtime(context: Context): GeckoRuntime = started ?: GeckoRuntime.create(
@@ -36,11 +37,12 @@ internal object Engine {
         File(context.noBackupFilesDir, "engine.yaml").apply { writeText(COOKIES_ARE_OVERWRITTEN_AT_ONCE) }
 
     @SuppressLint("UnsafeOptInUsageError")
-    fun shutTheWayHome(): GeckoResult<Void> = GeckoPreferenceController.setGeckoPref(
-        "network.lna.allow_top_level_navigation",
-        false,
-        GeckoPreferenceController.PREF_BRANCH_USER,
-    )
+    fun shutTheWayHome(doorstep: String?): GeckoResult<Void> {
+        val place = doorstep ?: return GeckoResult.fromException(IllegalStateException("no doorstep"))
+        val rules = GeckoPreferenceController.PREF_BRANCH_USER
+        return GeckoPreferenceController.setGeckoPref("network.lna.allow_top_level_navigation", false, rules)
+            .then { GeckoPreferenceController.setGeckoPref(COUNTS_AS_THE_INTERNET, place, rules) }
+    }
 }
 
 internal inline fun <T> GeckoResult<T>.whenDone(
