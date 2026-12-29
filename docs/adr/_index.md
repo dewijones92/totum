@@ -342,3 +342,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 342 | [One list of Totum's parts, and each one opens like its own app](0342-one-list-of-totums-parts-each-one-like-its-own-app.md) | Accepted |
 | 343 | [A label says who talks and what is a clip, and who says so](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) | Accepted |
 | 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |
+| 347 | [Extras come when they are wanted, and their list is signed with the key of the app](0347-extras-come-when-they-are-wanted-and-their-list-is-signed.md) | Accepted, not built yet |
+| 348 | [An update fetches only what is new in it, and the rest comes from the installed app](0348-an-update-fetches-only-what-is-new-in-it.md) | Accepted |

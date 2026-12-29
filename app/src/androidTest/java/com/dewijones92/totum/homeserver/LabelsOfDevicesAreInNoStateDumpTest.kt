@@ -40,8 +40,9 @@ class LabelsOfDevicesAreInNoStateDumpTest {
     fun aStateDumpHasNeitherTheWordsNorTheirFile() {
         assertTrue("the label is not in its file", eventually { file.exists() && LABEL in file.readText() })
 
-        WhatLeavesThePhone(context, container, "LabelsOfDevicesAreInNoStateDumpTest")
-            .assertNoStateOf(listOf(LABEL, NOTE, SIGN_IN, NAME))
+        val leaves = WhatLeavesThePhone(context, container, "LabelsOfDevicesAreInNoStateDumpTest")
+        leaves.assertNoStateOf(listOf(LABEL, NOTE, SIGN_IN))
+        leaves.assertNoStateHasTheFile(NAME)
     }
 
     private companion object {

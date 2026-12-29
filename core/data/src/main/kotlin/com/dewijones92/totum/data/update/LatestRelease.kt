@@ -3,6 +3,8 @@ package com.dewijones92.totum.data.update
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
@@ -14,12 +16,15 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
 
 public const val RELEASE_APK_NAME: String = "totum.apk"
 
 internal const val TOTUM_REPOSITORY: String = "dewijones92/totum"
 
-public data class ReleaseApk(val url: HttpUrl, val sizeBytes: Long?)
+public data class ReleaseApk(val url: HttpUrl, val sizeBytes: Long?, val sha256: String? = null)
 
 public data class Release(
     val version: AppVersion,
@@ -39,16 +44,25 @@ public fun interface ReleaseSource {
     public suspend fun latest(): ReleaseLookup
 
     public suspend fun byTag(tag: String): ReleaseLookup = ReleaseLookup.Unavailable("no lookup by tag")
+
+    /** Only which release is the newest, for next to nothing. Null when it cannot say so. */
+    public suspend fun newestTag(): String? = null
 }
 
 public class GitHubLatestRelease(
     private val fetcher: HttpTextFetcher,
     private val repository: String = TOTUM_REPOSITORY,
+    private val leadsTo: suspend (HttpUrl) -> HttpUrl? = { null },
 ) : ReleaseSource {
 
     override suspend fun latest(): ReleaseLookup = lookup("latest")
 
     override suspend fun byTag(tag: String): ReleaseLookup = lookup("tags/$tag")
+
+    /** The page of the latest release only leads to the page of that release. It is not one of the counted asks. */
+    override suspend fun newestTag(): String? =
+        leadsTo(HttpUrl.of("https://github.com/$repository/releases/latest"))
+            ?.value?.substringAfter("/releases/tag/", "")?.ifBlank { null }
 
     private suspend fun lookup(path: String): ReleaseLookup {
         val url = HttpUrl.of("https://api.github.com/repos/$repository/releases/$path")
@@ -59,6 +73,22 @@ public class GitHubLatestRelease(
         }
         return releaseFrom(body, repository)?.let { ReleaseLookup.Found(it) }
             ?: ReleaseLookup.Unavailable("unparseable reply")
+    }
+}
+
+/** Where a page sends its visitors, asked without going there. Null when it sends them nowhere or does not answer. */
+public fun leadsTo(client: OkHttpClient): suspend (HttpUrl) -> HttpUrl? {
+    val staying = client.newBuilder().followRedirects(false).build()
+    return { page ->
+        withContext(Dispatchers.IO) {
+            try {
+                staying.newCall(Request.Builder().url(page.value).head().build()).execute().use { answer ->
+                    answer.header("Location")?.takeIf { answer.isRedirect }?.let(HttpUrl::parse)
+                }
+            } catch (_: IOException) {
+                null
+            }
+        }
     }
 }
 
@@ -90,14 +120,22 @@ internal fun Release.withoutNotesAsJson(): String = buildJsonObject {
                 put("name", RELEASE_APK_NAME)
                 put("browser_download_url", it.url.value)
                 put("size", it.sizeBytes)
+                put("digest", it.sha256?.let { sum -> SHA_256 + sum })
             }
         }
     }
 }.toString()
 
+private const val SHA_256 = "sha256:"
+
 private fun apkOf(release: JsonObject): ReleaseApk? {
     val asset = release["assets"]?.jsonArray?.map { it.jsonObject }
         ?.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull == RELEASE_APK_NAME } ?: return null
     val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull?.let(HttpUrl::parse) ?: return null
-    return ReleaseApk(url, asset["size"]?.jsonPrimitive?.longOrNull)
+    val digest = asset["digest"]?.jsonPrimitive?.contentOrNull?.lowercase()
+    return ReleaseApk(
+        url,
+        asset["size"]?.jsonPrimitive?.longOrNull,
+        digest?.takeIf { it.startsWith(SHA_256) }?.removePrefix(SHA_256),
+    )
 }
