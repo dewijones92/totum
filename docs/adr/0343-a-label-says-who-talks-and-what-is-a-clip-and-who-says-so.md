@@ -24,8 +24,12 @@ whole channel or show; an item set by itself goes before that. Nobody's silence 
 the item page says "❔ Cannot tell". `LabelBook` is the one place that learns labels and gives them out.
 
 **The rules ask nobody.** `LabelJudge` reads the words that came with an answer Totum fetched anyway: a followed feed, a video that was
-looked up to play, the watch page asked for a missing date. Labels stay in the phone's database; a log and a report get numbers.
+looked up to play, the watch page asked for a missing date. Labels stay in the phone's database; a report gets numbers, and the log says
+what a person set but not on which item or show. What a person set is in the backup too (`Backup.labels`), as nothing could bring it back.
 Music, audiobooks and karaoke have no labels.
+
+**"Always" needs a maker that the item itself names** (`labelledMaker`): its channel, or the feed it came from. A shared link, a torrent or a file
+on the phone only shares a list with others, so there "always" is not offered.
 
 **A rule reaches a screen only when it is right 95 times in 100 on invented examples written after the rule** by a helper that did not see
 the rules. `LabelRulesExamTest` holds every rule to that, and a rule that does not pass stays in the code, counted and silent.
@@ -65,6 +69,24 @@ the sets it was chosen from meant nothing, which is why the terms came first.
 
 Set E is new to the rules that are shown as well: 21 of 22. The miss is a known limit:
 a feed can name as the guest the author of a book that is talked about, also one who died long ago. Totum then says that several people talk.
+
+### What a review found, and set F
+
+A review of the change named four kinds of mistakes that no set could show, because none of them had such examples:
+
+- **Titles In Title Case**: "How to Talk to Anyone". A capital counted as the start of a name. Now the English words for talking must not have
+  a capital themselves, so a title in Title Case says nothing. Advice ("how to", "tips") says nothing either.
+- **Songs**: "Taken from the new album …". "Cut", "taken", "lifted", "pulled", "snipped" and every "… of" now need something recorded beside
+  them (an episode, a talk, a stream, a video link …), and an album, a book or a poem in that sentence ends it.
+- **"Panel-beating"**: a hyphen after "panel", "debate" or "round table" no longer counts.
+- **HTML**: show notes that begin with `<p>` were not understood. They are now read as plain words, and only the first 20,000 characters.
+
+The rules became stricter, so they need new examples. The terms, written down before the new set was opened:
+
+- **The set**: F, 260 invented items, by a helper that did not see the rules and was asked for just these traps: half of the English titles in
+  Title Case, songs from albums, things that are cut, advice about talking, show notes in HTML.
+- **The bar**: a rule that is shown has to be right 95 times in 100 in F alone; one that speaks fewer than 8 times there is judged on C, D and F
+  together. Below that it is not shown.
 
 ## Considered
 

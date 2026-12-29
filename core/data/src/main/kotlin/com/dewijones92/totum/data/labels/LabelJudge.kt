@@ -42,22 +42,28 @@ public object LabelJudge {
 
     /** What each source says, silence included: a maker can change the words, and then the old answer has to go. */
     public fun judge(words: MakersWords): Map<LabelSource, Said> {
-        val found = found(words).filterKeys { it.shown }
+        val found = found(words, LabelRule.entries.filter { it.shown })
         return listOf(LabelSource.SHOW, LabelSource.DESCRIPTION).associateWith { by ->
             val said = found.filterKeys { it.by == by }.values
             Said(said.firstNotNullOfOrNull { it.voices }, said.firstNotNullOfOrNull { it.clip })
         }
     }
 
-    internal fun found(words: MakersWords): Map<LabelRule, Said> = buildMap {
-        val several = Said(voices = Voices.SEVERAL)
-        if (SeveralVoices.inTheFeed(words)) put(LabelRule.GUEST_IN_THE_FEED, several)
-        if (SeveralVoices.inTheTitle(words)) put(LabelRule.SEVERAL_IN_THE_TITLE, several)
-        if (SeveralVoices.inTheWords(words)) put(LabelRule.SEVERAL_IN_THE_WORDS, several)
-        if (CutFromALonger.isCalledSo(words)) put(LabelRule.CALLED_A_CLIP, Said(clip = Clip.Of()))
-        CutFromALonger.takenFrom(words)?.let { put(LabelRule.TAKEN_FROM_A_LINK, Said(clip = it)) }
-        CutFromALonger.of(words)?.let { put(LabelRule.LINK_TO_THE_WHOLE, Said(clip = it)) }
+    internal fun found(words: MakersWords, rules: List<LabelRule> = LabelRule.entries): Map<LabelRule, Said> {
+        val plain = words.copy(description = words.description?.let(::plainWords))
+        return rules.mapNotNull { rule -> rule.says(plain)?.let { rule to it } }.toMap()
     }
+
+    private fun LabelRule.says(words: MakersWords): Said? = when (this) {
+        LabelRule.GUEST_IN_THE_FEED -> SEVERAL.takeIf { SeveralVoices.inTheFeed(words) }
+        LabelRule.SEVERAL_IN_THE_TITLE -> SEVERAL.takeIf { SeveralVoices.inTheTitle(words) }
+        LabelRule.SEVERAL_IN_THE_WORDS -> SEVERAL.takeIf { SeveralVoices.inTheWords(words) }
+        LabelRule.CALLED_A_CLIP -> Said(clip = Clip.Of()).takeIf { CalledAClip.isSo(words) }
+        LabelRule.TAKEN_FROM_A_LINK -> CutFromALonger.takenFrom(words)?.let { Said(clip = it) }
+        LabelRule.LINK_TO_THE_WHOLE -> CutFromALonger.of(words)?.let { Said(clip = it) }
+    }
+
+    private val SEVERAL = Said(voices = Voices.SEVERAL)
 }
 
 private object SeveralVoices {
@@ -69,8 +75,14 @@ private object SeveralVoices {
         return guests.isNotEmpty() && hosts.size + guests.size > 1
     }
 
-    fun inTheTitle(words: MakersWords): Boolean = !ALONE.containsMatchIn(words.all()) &&
-        (PANEL.containsMatchIn(words.title) || talks(words.title, words.maker))
+    fun inTheTitle(words: MakersWords): Boolean =
+        !ALONE.containsMatchIn(words.all()) && !ABOUT_TALKING.containsMatchIn(words.title) &&
+            (PANEL.containsMatchIn(words.title) || !words.title.isInTitleCase() && talks(words.title, words.maker))
+
+    /** Where the word for talking has a capital, all words do, and then a capital does not show who is a person. */
+    private fun String.isInTitleCase(): Boolean = TALKS_IN_ENGLISH.find(this)?.let { found ->
+        WORD.findAll(found.value).first { it.value.length >= A_REAL_WORD }.value.first().isUpperCase()
+    } == true
 
     fun inTheWords(words: MakersWords): Boolean = !ALONE.containsMatchIn(words.all()) &&
         sentences(words.description.orEmpty()).any { !ELSEWHERE.containsMatchIn(it) && says(it, words.maker) }
@@ -103,16 +115,29 @@ private object SeveralVoices {
             """\bno interviews?\b""",
         RegexOption.IGNORE_CASE,
     )
+    private const val A_REAL_WORD = 4
     private const val SOMEBODY = """(?:(?:my|our|the|a|an)\s+(?:[\p{L}\p{N}]+\s+){0,3})?(?-i:\p{Lu})"""
+    private const val ENGLISH = """in conversation with|(?:conversation|interview|chat) with|interviews|joined by|""" +
+        """(?:talks?|talking|speaks?|speaking|chats?|chatting) (?:to|with)|sits? down with|sat down with"""
+
+    /** "To talk to Anyone" does not say that it happens here. */
+    private const val NOT_TO = """(?<!\bto )"""
+    private val TALKS_IN_ENGLISH = Regex("""$NOT_TO\b(?:$ENGLISH)\s*$SOMEBODY""", RegexOption.IGNORE_CASE)
     private val TALKS = Regex(
-        """\b(?:in conversation with|(?:conversation|interview|chat) with|interviews|joined by|""" +
-            """(?:talks?|talking|speaks?|speaking|chats?|chatting) (?:to|with)|sits? down with|sat down with|""" +
-            """spricht mit|sprechen mit|im gespräch mit|zu gast:|charlamos con|hablamos con|entrevista (?:a|con)|""" +
-            """entretien avec|reçoit|yn holi|yn sgwrsio (?:efo|gyda|â))\s*$SOMEBODY""",
+        """$NOT_TO\b(?:$ENGLISH|spricht mit|sprechen mit|im gespräch mit|zu gast:|charlamos con|hablamos con|""" +
+            """entrevista (?:a|con)|entretien avec|reçoit|yn holi|yn sgwrsio (?:efo|gyda|â))\s*$SOMEBODY""",
         RegexOption.IGNORE_CASE,
     )
+
+    /** No hyphen after them: "Panel-beating". */
     private val PANEL = Regex(
-        """^\W*(?:panel|round[- ]?table|debate)\b\s*[|:—-]|\bpanel discussion\b|\bfull debate\b""",
+        """^\W*(?:panel|round[- ]?table|debate)\b\s*[|:—–]|\bpanel discussion\b|\bfull debate\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Advice about talking is most often one person who gives it. */
+    private val ABOUT_TALKING = Regex(
+        """\b(?:how (?:not )?to|tips|guide to|ways to|secrets of|rules (?:for|of)|mistakes)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val LIST = Regex(
@@ -130,15 +155,60 @@ private object SeveralVoices {
 
 private fun MakersWords.lines() = description.orEmpty().trim().lines()
 
-private object CutFromALonger {
-    private class Link(val id: String, val atMs: Long?, val line: Int)
+private val NOT_CUT = Regex(
+    """\bfrom nowhere\b|\bnot (?:a )?(?:cut|clip|clipped|taken|an? (?:excerpt|extract))\b""",
+    RegexOption.IGNORE_CASE,
+)
 
-    /** The maker calls it a clip, in the title or in the first words. */
-    fun isCalledSo(words: MakersWords): Boolean {
+/** The maker calls it a clip, in the title or in the first words. */
+private object CalledAClip {
+    fun isSo(words: MakersWords): Boolean {
         val lines = words.lines()
         return lines.none { NOT_CUT.containsMatchIn(it) } &&
-            (CUT_TITLE.containsMatchIn(words.title) || BEGINS_AS_CUT.containsMatchIn(lines.first()))
+            (TITLE.containsMatchIn(words.title) || beginsSo(lines.first().split(SENTENCE_END).first()))
     }
+
+    /** Songs are "taken from" an album and readings are extracts from a book, and both are whole. */
+    private fun beginsSo(sentence: String): Boolean {
+        val fromSomethingRecorded = CUT_FROM.containsMatchIn(sentence) && RECORDED.containsMatchIn(sentence)
+        return (CLIP_FROM.containsMatchIn(sentence) || fromSomethingRecorded) &&
+            !WHOLE_BY_ITSELF.containsMatchIn(sentence)
+    }
+
+    private const val SIZE =
+        """^(?:(?:an?|the|our|my|best|short|little|quick|[\p{L}\p{N}]+ minutes?|[\p{L}\p{N}]+ seconds?)\s+){0,3}"""
+    private val SENTENCE_END = Regex("""(?<=[.!?])\s+""")
+    private val TITLE = Regex(
+        """^\W*(?:clip|excerpt|extract|snippet|highlight)\s*:|[(\[](?:clip|excerpt|extract|highlights?)[)\]]\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val CLIP_FROM = Regex(
+        """$SIZE(?:clip|extract|excerpt|snippet)\s+(?:out of|(?:out )?from)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Words that are said of cloth, plants and songs as well, so something recorded has to stand beside them. */
+    private val CUT_FROM = Regex(
+        """$SIZE(?:clip|extract|excerpt|snippet|cut|clipped|snipped|taken|pulled|lifted)\s+""" +
+            """(?:out\s+)?(?:from|of)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val RECORDED = Regex(
+        """\b(?:episode|interview|live ?stream|stream|talk|lecture|video|podcast|show|conversation|chat|""" +
+            """discussion|debate|panel|ama|q&a|webinar|meeting|forum|tutorial|lesson|course|recording|""" +
+            """round-?table|round-up|briefing|sermon|workshop|broadcast|programme|review)s?\b|\bep ?\d|""" +
+            """https?://(?:www\.|m\.)?(?:youtube\.com/watch|youtu\.be/)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val WHOLE_BY_ITSELF = Regex(
+        """\b(?:albums?|(?-i:EP)|lp|singles?|soundtrack|score|mixtape|books?|novels?|memoirs?|diar(?:y|ies)|""" +
+            """letters?|poems?|chapters?|magazine|newspaper|articles?)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+}
+
+private object CutFromALonger {
+    private class Link(val id: String, val atMs: Long?, val line: Int)
 
     /** The one longer video that the words say this is from. */
     fun of(words: MakersWords): Clip.Of? = theOne(words) { links, lines ->
@@ -215,20 +285,7 @@ private object CutFromALonger {
             """scene|moment|bit|slice|taste)\s+(?:out\s+)?(?:from|of)\b""",
         RegexOption.IGNORE_CASE,
     )
-    private val BEGINS_AS_CUT = Regex(
-        """^(?:(?:an?|the|our|my|best|short|little|quick|[\p{L}\p{N}]+ minutes?|[\p{L}\p{N}]+ seconds?)\s+){0,3}""" +
-            """(?:cut|clip|clipped|snipped|taken|pulled|lifted|extract|excerpt|snippet)\s+(?:out\s+)?(?:from|of)\b""",
-        RegexOption.IGNORE_CASE,
-    )
-    private val CUT_TITLE = Regex(
-        """^\W*(?:clip|excerpt|extract|snippet|highlight)\s*:|[(\[](?:clip|excerpt|extract|highlights?)[)\]]\s*$""",
-        RegexOption.IGNORE_CASE,
-    )
     private val FROM = Regex("""^[^\p{L}\p{N}]*from\b""", RegexOption.IGNORE_CASE)
-    private val NOT_CUT = Regex(
-        """\bfrom nowhere\b|\bnot (?:a )?(?:cut|clip|clipped|taken|an? (?:excerpt|extract))\b""",
-        RegexOption.IGNORE_CASE,
-    )
 
     /** The whole of something else: an earlier episode, or what somebody else made. */
     private val ANOTHER = Regex(
