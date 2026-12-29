@@ -118,6 +118,10 @@ jobs:
       - name: Build the app and its tests
         run: ./gradlew -Ptotum.browser :browser:assembleX64Debug :browser:assembleX64DebugAndroidTest --no-daemon
 
+      - name: Build it once more as a release, to see that it starts
+        if: ${{ matrix.api == 34 }}
+        run: ./gradlew -Ptotum.browser :browser:assembleX64Release --no-daemon
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -141,6 +145,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             sh -c 'mkdir -p build/ci-logs; adb logcat -G 16M || true; adb logcat > build/ci-logs/logcat.txt 2>/dev/null & timeout 1500 ./gradlew -Ptotum.browser :browser:connectedX64DebugAndroidTest --no-daemon'
+            [ ${{ matrix.api }} != 34 ] || tools/browser/release-starts.sh browser/build/outputs/apk/x64/release/browser-x64-release.apk
 
       - name: Summarise
         if: always()
