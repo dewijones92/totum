@@ -1,6 +1,5 @@
 package com.dewijones92.totum.parts
 
-import android.content.Context
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.JellyfinApi
@@ -22,6 +21,7 @@ import com.dewijones92.totum.kidlock.kidTvFor
 import com.dewijones92.totum.longones.LongOnes
 import com.dewijones92.totum.longones.longOnesOf
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.support.StoresOfTheirOwn
 import com.dewijones92.totum.treat.Treat
 import com.dewijones92.totum.treat.treatFor
 import com.dewijones92.totum.trip.TripMode
@@ -29,12 +29,13 @@ import com.dewijones92.totum.trip.tripModeFor
 import com.dewijones92.totum.video.LengthCheck
 import java.io.File
 
-internal class EverythingSetUp(context: Context, fake: FakeAppContainer) : AppContainer by fake {
-    private val files = File(context.cacheDir, "every-part-${System.nanoTime()}").apply { mkdirs() }
+internal class EverythingSetUp(fake: FakeAppContainer) : AppContainer by fake {
+    private val stores = StoresOfTheirOwn()
+    private val files = File(stores.cacheDir, "every-part-${System.nanoTime()}").apply { mkdirs() }
 
-    override val kidTv: KidTv = kidTvFor(fake, context)
-    override val treat: Treat = treatFor(fake, context)
-    override val tripMode: TripMode = tripModeFor(fake, context)
+    override val kidTv: KidTv = kidTvFor(fake, stores)
+    override val treat: Treat = treatFor(fake, stores)
+    override val tripMode: TripMode = tripModeFor(fake, stores)
     override val longOnes: LongOnes = longOnesOf(
         fake,
         files,
@@ -52,6 +53,7 @@ internal class EverythingSetUp(context: Context, fake: FakeAppContainer) : AppCo
 
     fun tidy() {
         files.deleteRecursively()
+        stores.delete()
     }
 
     private fun noPhones(): PhoneInboxHub {
