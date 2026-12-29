@@ -39,6 +39,7 @@ internal class Practice(
     val canShow: Boolean get() = helpers > 0
     private var shows by mutableStateOf(false)
     var pointsAt by mutableStateOf<String?>(null)
+    var flying = 0
     var asked by mutableIntStateOf(0)
         private set
     var misses by mutableIntStateOf(0)

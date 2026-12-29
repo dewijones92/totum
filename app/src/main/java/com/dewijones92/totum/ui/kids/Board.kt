@@ -84,11 +84,11 @@ internal class Landing(
     val fits: (Int) -> Boolean = { true },
     val takes: (Int, Dot) -> Boolean,
 ) {
-    fun aim(board: Board, from: Offset, to: Offset, middle: Offset): Aim? {
+    fun aim(board: Board, from: Offset, to: Offset, middle: Offset, othersFly: Boolean): Aim? {
         holds?.invoke(board.dot(to))?.let { return Aim(it, arrived = true) }
         val inUnits = goals.map { it.copy(at = board.unit(board.spot(it.at))) }
         return Aim.of(board.unit(from + middle), board.unit(to + middle), inUnits, reach)
-            ?.takeIf { it.sure || fits(it.goal) }
+            ?.takeIf { it.sure && !othersFly || fits(it.goal) }
     }
 }
 
@@ -124,7 +124,7 @@ internal fun Carried(
         if (flies) return
         val start = board.spot(at)
         val middle = with(density) { Offset(0f, -side.toPx() / 2) }
-        val aim = landing.aim(board, from = start, to = start + moved.value, middle)
+        val aim = landing.aim(board, from = start, to = start + moved.value, middle, practice.flying > 0)
         fun ends(there: Offset, meant: Aim?) {
             val taken = meant != null && landing.takes(meant.goal, board.dot(there))
             if (!taken && meant != null) practice.missed()
@@ -137,10 +137,12 @@ internal fun Carried(
         Diag.log(KidsCorner.TAG, "a piece that was let go on its way goes on by itself")
         scope.launch {
             val there = board.spot(goal) - middle
+            practice.flying++
             try {
                 moved.animateTo(there - start, GOES_ON)
             } finally {
                 flies = false
+                practice.flying--
             }
             val still = landing.goals.getOrNull(aim.goal)?.at == goal && landing.fits(aim.goal) == fitted
             ends(there, aim.takeIf { still })

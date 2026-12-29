@@ -43,7 +43,7 @@ A wrong place stays wrong, reached or halfway: `Aim` knows only the places and n
 On a wide screen the bench stands beside the places, and several of them lie almost in one line. There halfway is not clear until one place is left, so a piece has to be carried nearer.
 On the way to a far place a piece also passes over a nearer one. If it is let go there while the finger may still have been going farther (`Aim.sure` is false), it is taken only when it belongs there. When it does not, it rolls back and nothing is counted, because nobody can tell which place was meant.
 
-While a piece is on its way by itself (0.4 seconds), another piece or Mango's help can change what is asked. The piece is judged by both moments: if its place has moved, or it fits now and did not when it was let go (or the other way round), it rolls back and nothing is counted. So a floor of the castle never lands where the next one goes, and two right pots thrown one after the other are both poured.
+While a piece is on its way by itself (0.4 seconds), another piece or Mango's help can change what is asked. The piece is judged by both moments: if its place has moved, or it fits now and did not when it was let go (or the other way round), it rolls back and nothing is counted. So a floor of the castle never lands where the next one goes, and two right pots thrown one after the other are both poured. A piece let go while another is still on its way is taken when it fits. When it does not, it rolls back and nothing is counted, because what is asked next is not settled yet.
 
 ### The flight is something to do
 
