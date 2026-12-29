@@ -121,6 +121,9 @@ import com.dewijones92.totum.jobs.InMemoryLastRunStore
 import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.karaoke.InMemoryKaraokeChoices
 import com.dewijones92.totum.karaoke.Karaoke
+import com.dewijones92.totum.karaoke.NoSongPlayer
+import com.dewijones92.totum.karaoke.SongTracksMaker
+import com.dewijones92.totum.karaoke.SongVolumes
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kids.InMemoryKidsStore
 import com.dewijones92.totum.kids.KidsCorner
@@ -416,6 +419,15 @@ class FakeAppContainer(
     }
 
     override val operations: Operations = Operations()
+    override val songVolumes: SongVolumes = SongVolumes(
+        karaoke,
+        SongTracksMaker(File("nowhere"), ending = ".wav", fetch = { null }, decode = { null }),
+        NoSongPlayer,
+        operations,
+        metered = { false },
+        label = "the parts",
+    )
+
     override val sharedPages: SharedPages by lazy { sharedPagesOf(this) }
 
     override val homeServerSignIn: HomeServerSignIn by lazy {

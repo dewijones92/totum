@@ -8,7 +8,6 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.operations.showingEach
 import com.dewijones92.totum.playback.PlaybackState
@@ -232,9 +231,6 @@ fun startCastScreens(container: AppContainer, context: Context) {
     }
 }
 
-private val PlaybackState.replayable: Boolean
-    get() = !hasEnded && !live && kind != MediaKind.PODCAST
-
 private class CastMoves(private val container: AppContainer, private val moving: (Boolean) -> String) {
     private val lastOnPhone = AtomicReference<PlaybackState?>(null)
     private val lastOnTv = AtomicReference<PlaybackState?>(null)
@@ -265,23 +261,22 @@ private class CastMoves(private val container: AppContainer, private val moving:
             states.first { it != null && it.onCastDevice == onTv && !it.castLoading }
         }
         val state = settled ?: states.value ?: before
-        when {
-            state == null -> Diag.log("cast", "moved to $where with nothing played yet; nothing to replay")
-            !state.replayable -> Diag.log(
+        if (state == null) {
+            Diag.log("cast", "moved to $where with nothing played yet; nothing to replay")
+            return
+        }
+        val from = if (onTv) before else asItWaits(before, container.playbackController.wentAway.value)
+        when (afterTheMove(state, onTv, container.songVolumes.playsTheOtherFile(state.itemId))) {
+            AfterTheMove.NOTHING -> Diag.log(
                 "cast",
                 "moved to $where with ${state.itemId.value} " +
                     "(${state.kind}, live=${state.live}, ended=${state.hasEnded}); " +
                     "nothing to replay",
             )
-            onTv && alreadyRightForTheTv(state.itemId) -> Unit
-            else -> replay(where, state, if (onTv) before else asItWaits(before), settled != null)
+            AfterTheMove.REPLAY -> replay(where, state, from, settled != null)
+            AfterTheMove.REPLAY_UNLESS_RIGHT ->
+                if (!alreadyRightForTheTv(state.itemId)) replay(where, state, from, settled != null)
         }
-    }
-
-    /** A TV that went away by itself: the item is loaded for the phone, but nobody asked to hear it here (ADR 336). */
-    private fun asItWaits(before: PlaybackState?): PlaybackState? {
-        val gone = container.playbackController.wentAway.value?.takeIf { it.itemId == before?.itemId } ?: return before
-        return before?.copy(positionMs = gone.atMs, wantsToPlay = false, isPlaying = false)
     }
 
     private suspend fun replay(where: String, state: PlaybackState, before: PlaybackState?, settled: Boolean) {
