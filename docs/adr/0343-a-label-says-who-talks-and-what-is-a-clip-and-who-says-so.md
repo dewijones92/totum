@@ -63,7 +63,8 @@ it proves nothing by itself. These terms were written down before the new set wa
 **The answer (29 Dec 2026): 11 right of 17.** That is below the bar twice, too few answers and too many wrong, so the rule stays silent for good. 19 of 19 on
 the sets it was chosen from meant nothing, which is why the terms came first.
 
-Set E is new to the rules that are shown as well: 21 of 22. The miss is a feed that names an author who died long ago as the guest.
+Set E is new to the rules that are shown as well: 21 of 22. The miss is a known limit:
+a feed can name as the guest the author of a book that is talked about, also one who died long ago. Totum then says that several people talk.
 
 ## Considered
 
