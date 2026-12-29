@@ -51,6 +51,24 @@ class WhereTheReceiverReachedThePhoneTest(unittest.TestCase):
             refused + stream + fetching + f"{HEAD}10.0.2.16 GET hls.m3u8 in 12ms\n"))
 
 
+class HowLoudItIsTest(unittest.TestCase):
+    OLD = "  Signal power history:\n 12-29 10:00:01.000: [  -12.0  -11.5  sum(-11.7)]\n  Standby: no\n"
+    NOW = ("  Signal power history:\n 12-29 10:00:05.000: [  -44.1  -43.9\n                       -44.0  sum(-44.0)]\n"
+           "  Local log:\n 12-29 10:00:09.000 a line with -1.0 in it\n")
+
+    def test_the_newest_of_several_is_taken_without_times_and_sums(self):
+        self.assertEqual(-43.9, driver.loudness_in(self.OLD + self.NOW))
+        self.assertEqual(-43.9, driver.loudness_in(self.NOW + self.OLD))
+
+    def test_only_the_last_ones_count(self):
+        many = " ".join(["-10.0"] + ["-50.0"] * driver.LOOKS_BACK)
+        self.assertEqual(-50.0, driver.loudness_in(f"Signal power history:\n 12-29 10:00:05.000: [ {many} ]\n"))
+
+    def test_nothing_noted_is_nothing_known(self):
+        self.assertIsNone(driver.loudness_in("Output thread 0x7f, name AudioOut_D\n"))
+        self.assertIsNone(driver.loudness_in("Signal power history:\n  Standby: no -3.0 dB of it\n"))
+
+
 class ThePhone:
     """A phone whose second screen lets the first `lost` swipes through. Time passes only when somebody waits."""
 

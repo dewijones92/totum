@@ -91,7 +91,10 @@ internal fun ControlTile(
             value?.let { "$name · $it" } ?: name,
             active,
             modifier = modifier,
-            interaction = interaction.semantics { contentDescription = description ?: label }
+            interaction = interaction.semantics {
+                contentDescription = description ?: label
+                value?.let { stateDescription = it }
+            }
         )
         return
     }

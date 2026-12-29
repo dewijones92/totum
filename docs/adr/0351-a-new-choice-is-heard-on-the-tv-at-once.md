@@ -72,8 +72,9 @@ and it too could be given pieces made before. The players of the Pi did it right
 - The app that plays decides how fast it is. Times of a real TV are not measured.
 - An original with captions beside it is not seen here to be fetched anew, so there "on its way" ends when the device plays again.
 - What the Pi plays gets other kinds of segments from the next item on, as before. The line in Settings says so.
-- The sound alone of a film that a device refused has its silences left in, and Skip silences does not say so there. A stream that can only be
-  passed on as HLS has no chosen captions at all, and the caption button does not say that either.
+- The sound alone of a film that a device refused has its silences left in, and Skip silences [does not say so
+  there](../todos/skip-silences-does-not-say-that-it-leaves-a-films-sound-alone.md). A stream that can only be passed on as HLS has no chosen captions at
+  all, and [the caption button does not say that either](../todos/captions-chosen-for-a-stream-that-is-passed-on-are-not-shown.md).
 - Checked in the code, not on a device: Media3 1.11.1 keeps the speed of a Google Cast device between 0.5x and 2x (`RemoteCastPlayer`), while our
   button shows the chosen one; and the Pi skips no intro or outro that was set for a show.
 - Left for later: [captions in the TV app](../todos/the-tv-app-shows-no-captions.md), [a real speed over
