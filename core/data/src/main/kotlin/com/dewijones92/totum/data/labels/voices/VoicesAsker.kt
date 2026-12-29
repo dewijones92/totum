@@ -54,6 +54,11 @@ public class VoicesAsker(
     private val running = Mutex()
     private var restUntil = 0L
 
+    /** Pieces the home server did not answer for, so that asking again fetches no captions again. Never on disk. */
+    private val unanswered = HashMap<MediaItemId, Piece>()
+
+    private class Piece(val text: String, val from: WordsFrom)
+
     private sealed interface Step {
         data class Noted(val note: VoicesNote) : Step
 
@@ -62,6 +67,9 @@ public class VoicesAsker(
 
         data class Stop(val why: String) : Step
     }
+
+    /** Reads what was asked before. A round does so as well, but the item page wants to know it earlier. */
+    public suspend fun readNotes(): Unit = notes.read()
 
     /** Goes through [items], the nearest first, until all are known or the day is used up. */
     public suspend fun round(items: List<PlayableItem>) {
@@ -103,7 +111,7 @@ public class VoicesAsker(
         )
     }
 
-    private fun whyRest(): String? = when {
+    private suspend fun whyRest(): String? = when {
         now() < restUntil -> "resting after a refusal"
         notes.today().pieces >= limits.piecesADay -> "enough asked for today"
         sources.youTubeRefuses() -> {
@@ -114,6 +122,7 @@ public class VoicesAsker(
     }
 
     private suspend fun step(item: PlayableItem): Step {
+        unanswered[item.item.id]?.let { return ask(item, it) }
         val saved = sources.saved(item)
         if (saved == null && notes.today().transcripts >= limits.transcriptsADay) return Step.Passed
         val sections = when (val looked = sources.sections(item)) {
@@ -127,7 +136,7 @@ public class VoicesAsker(
         }
         val from = item.wordsFrom(words)
         return when (val piece = PieceOfTalk.of(words.cues, sections)) {
-            is PieceOfTalk.Words -> ask(item, piece.text, from)
+            is PieceOfTalk.Words -> ask(item, Piece(piece.text, from))
             is PieceOfTalk.Nothing -> noted(item, piece.why, from)
         }
     }
@@ -142,15 +151,17 @@ public class VoicesAsker(
         return sources.fetch(item)
     }
 
-    private suspend fun ask(item: PlayableItem, text: String, from: WordsFrom): Step {
+    private suspend fun ask(item: PlayableItem, piece: Piece): Step {
         notes.countPiece()
-        return when (val answered = sources.ask(VoicesRequest(text))) {
+        unanswered[item.item.id] = piece
+        return when (val answered = sources.ask(VoicesRequest(piece.text))) {
             is AskOutcome.Failed -> stopAfter(answered.reason)
             is AskOutcome.Answered -> {
+                unanswered.remove(item.item.id)
                 val several = answered.value.says == VoicesSaid.SEVERAL
                 book.saidByTheAi(item.item.id, several)
                 val outcome = if (several) VoicesOutcome.SEVERAL else VoicesOutcome.NOT_SAID
-                noted(item, outcome, from, answered.value.version)
+                noted(item, outcome, piece.from, answered.value.version)
             }
         }
     }
@@ -162,7 +173,7 @@ public class VoicesAsker(
         return Step.Stop(if (tooOld) "the home server does not know this question yet" else "no answer ($reason)")
     }
 
-    private fun noted(
+    private suspend fun noted(
         item: PlayableItem,
         outcome: VoicesOutcome,
         from: WordsFrom? = null,
@@ -171,7 +182,7 @@ public class VoicesAsker(
 
     /** Numbers only, for a report: how it ended by whose words were read, and how often a hand said otherwise. */
     public fun summary(): String {
-        val today = notes.today()
+        val today = notes.ifRead() ?: return "its notes are not read yet"
         val by = today.notes.entries.groupBy { it.value.told }.map { (told, notes) ->
             val corrected = notes.count { isCorrected(MediaItemId(it.key), it.value) }
             "${notes.size} $told" + if (corrected > 0) " [$corrected corrected by hand]" else ""

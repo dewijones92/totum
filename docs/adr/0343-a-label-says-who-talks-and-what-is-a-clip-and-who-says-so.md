@@ -113,7 +113,8 @@ transcript to the AI on the home server (Haiku at low effort, task `voices`, cal
 **When**: what comes next in the queue, one item after the other with 20 seconds between them, once an item. At most 30 transcripts are
 fetched and 100 pieces sent a day, never on mobile data. Captions already on the phone come first. YouTube's "slow down" or "not a bot" ends
 the day. The switch "👥 Ask the AI at home who talks" is on, and does nothing without a sign-in to the home server. A home server that does
-not know the question yet gets one line in the log and is asked again the next day.
+not know the question yet gets one line in the log and is asked again the next day. A piece that got no answer stays in memory, so that
+asking again fetches no captions again. All of it, the file with the notes too, runs beside the main thread.
 
 **What is shown**: only "several". "One person" and "unsure" are noted as asked (`VoicesNotes`), and the item page says why there is no label: not
 sure, no transcript, too short, not English, nearly all adverts, or tried again later. The log and a report have numbers only: how it ended, and

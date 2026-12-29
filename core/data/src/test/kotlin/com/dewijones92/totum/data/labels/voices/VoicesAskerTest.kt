@@ -30,6 +30,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
@@ -73,7 +74,7 @@ class VoicesAskerTest {
     private inner class Asking(private val scope: TestScope, limits: VoicesLimits = VoicesLimits()) {
         private val now = { 20_000.days.inWholeMilliseconds + scope.currentTime + later }
         val book = LabelBook(InMemoryItemLabelStore(), scope.backgroundScope)
-        val notes = VoicesNotes(file, now)
+        val notes = VoicesNotes(file, now, EmptyCoroutineContext)
         val asker = VoicesAsker(notes, book, outside, limits, now)
 
         suspend fun labelOf(id: String): Told<Voices>? = book.knownNow().of(item(id).item).voices
@@ -201,6 +202,7 @@ class VoicesAskerTest {
         outside.says = answer(VoicesSaid.SEVERAL)
         asking.asker.round(items(5))
         assertEquals(VoicesOutcome.SEVERAL, outcomeOf("made-up-5"))
+        assertEquals("no captions are fetched twice", items(5).map { it.item.id.value }, outside.fetchedFor)
     }
 
     @Test

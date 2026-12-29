@@ -237,8 +237,10 @@ class SetLabelsByHandTest {
         val talk = item("talk")
         val silent = item("silent")
         val container = FakeAppContainer()
-        runBlocking { book.saidByTheAi(talk.id, several = true) }
-        container.voicesNotes.note(silent.id, VoicesOutcome.NO_TRANSCRIPT, VoicesQuestion.VERSION)
+        runBlocking {
+            book.saidByTheAi(talk.id, several = true)
+            container.voicesNotes.note(silent.id, VoicesOutcome.NO_TRANSCRIPT, VoicesQuestion.VERSION)
+        }
         showOnASmallScreen {
             val labels = LocalItemLabels.current
             val density = LocalDensity.current

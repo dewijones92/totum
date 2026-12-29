@@ -30,6 +30,7 @@ import com.dewijones92.totum.domain.statedFeed
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.video.VideoResolver
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 
 /** Where the words of an item come from. The captions are asked for on the background lane of the one gate. */
 class SpokenWords(
@@ -121,9 +123,17 @@ private fun PlayableItem.canHaveATranscript(): Boolean = !item.isTheOwnersOwn &&
     MediaKind.PODCAST -> item.statedFeed() != null
 }
 
-/** Asks again when the queue moves on, a while after that, so that browsing and the start of the app come first. */
-fun VoicesAsker.followQueue(queue: Flow<QueueSnapshot>, scope: CoroutineScope) {
-    scope.launch {
+/**
+ * Asks again when the queue moves on, a while after that, so that browsing and the start of the app come first. All of
+ * it runs on [work] and not where [scope] does, which is the main thread: a transcript can be hours of talk.
+ */
+fun VoicesAsker.followQueue(
+    queue: Flow<QueueSnapshot>,
+    scope: CoroutineScope,
+    work: CoroutineContext = Dispatchers.Default,
+) {
+    scope.launch(work) {
+        readNotes()
         queue.map { it.toAskWhoTalks() }
             .distinctUntilChanged { a, b -> a.map { it.item.id } == b.map { it.item.id } }
             .conflate()
