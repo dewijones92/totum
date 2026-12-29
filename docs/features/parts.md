@@ -22,7 +22,8 @@ Decision: [ADR 342](../adr/0342-one-list-of-totums-parts-each-one-like-its-own-a
   Totum by its own icon.
 - **Settings search** finds every part by its name and by other words for it.
 - **`totum://part/<key>`** opens a part from another app or a web page. It only opens, and back goes to where the link was.
-- A part that needs something first (karaoke, Jellyfin, a home server) has no icon in the Library until it is set up.
+- Karaoke needs an address and Jellyfin the home server: they have no icon in the Library until that is set up. All other parts are
+  always there.
 - **Kid lock on:** only the kids' corner and the clock open. Anything else says "🔒 … stays shut".
 
 ## A new part

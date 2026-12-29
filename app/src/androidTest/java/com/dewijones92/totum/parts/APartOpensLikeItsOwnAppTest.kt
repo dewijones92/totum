@@ -1,5 +1,6 @@
 package com.dewijones92.totum.parts
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import androidx.compose.ui.platform.ViewRootForTest
@@ -206,11 +207,26 @@ class APartOpensLikeItsOwnAppTest {
         follow("totum://part/time-machine")
         assertTrue("Totum did not open", PhoneInHand.eventually(OPENS_IN_MS) { mainPages.inFront })
         follow("totum://part/time-machine")
+        assertTrue("nothing was said", itIsSaidThatThePartIsUnknown())
+    }
+
+    @Test
+    fun aKeyOfALaterTotumIsAnsweredWithNothingOfTotumOpenToo() {
+        val tasks = context.getSystemService(ActivityManager::class.java)
+        tasks.appTasks.forEach { it.finishAndRemoveTask() }
+        assertTrue("Totum is still open", PhoneInHand.eventually { tasks.appTasks.isEmpty() })
+        val before = mainPages.created
+        follow("totum://part/time-machine")
+        assertTrue("no page was opened", PhoneInHand.eventually(OPENS_IN_MS) { mainPages.created > before })
+        assertTrue("Totum is not in front", PhoneInHand.eventually(OPENS_IN_MS) { mainPages.inFront })
+        assertTrue("nothing was said", itIsSaidThatThePartIsUnknown())
+    }
+
+    private fun itIsSaidThatThePartIsUnknown(): Boolean {
         val words = context.getString(R.string.part_unknown)
-        val isSaid = PhoneInHand.eventually(OPENS_IN_MS) {
+        return PhoneInHand.eventually(OPENS_IN_MS) {
             compose.onAllNodesWithText(words).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
-        assertTrue("nothing was said", isSaid)
     }
 
     private companion object {

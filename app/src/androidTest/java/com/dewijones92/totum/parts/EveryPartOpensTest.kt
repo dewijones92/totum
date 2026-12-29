@@ -4,11 +4,15 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -27,11 +31,13 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import com.dewijones92.totum.R
 import com.dewijones92.totum.SharedLink
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.channel.ChannelRepository
 import com.dewijones92.totum.data.channel.ChannelVideosResult
+import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.theme.TotumTheme
@@ -40,7 +46,6 @@ import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.ask.ASK_SCREEN_TAG
 import com.dewijones92.totum.ui.common.FILTER_FIELD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
-import com.dewijones92.totum.ui.library.KIDS_CORNER_TILE_TAG
 import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
 import com.dewijones92.totum.ui.library.PARTS_GRID_TAG
 import com.dewijones92.totum.ui.library.partTag
@@ -66,25 +71,33 @@ class EveryPartOpensTest {
         },
     )
 
-    private val pages = TotumPart.entries.filter { it.opens is PartOpens.Page && container.has(it) }
+    private val everything = EverythingSetUp(ApplicationProvider.getApplicationContext(), container)
+    private var shown: AppContainer = container
 
     @After
     fun nothingIsAskedForAnyMore() {
         PartRequests.movedOn("the test is over")
         PartRequests.consumed()
+        everything.tidy()
+    }
+
+    private fun showEverything(size: DpSize? = null) {
+        compose.runOnUiThread { container.karaoke.setAddress("https://sing.example/list") }
+        shown = everything
+        show(size)
     }
 
     private fun show(size: DpSize? = null, letters: Float = 1f) = compose.setContent {
         val shell = @Composable {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, letters)) {
-                TotumTheme(darkTheme = false) { AppShell(container, askForNotifications = {}) }
+                TotumTheme(darkTheme = false) { AppShell(shown, askForNotifications = {}) }
             }
         }
         if (size == null) shell() else DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size), shell)
     }
 
     private fun ask(part: TotumPart, way: PartWay): Boolean =
-        compose.runOnUiThread { PartDoors(container).open(compose.activity, part, way) }.also { compose.waitForIdle() }
+        compose.runOnUiThread { PartDoors(shown).open(compose.activity, part, way) }.also { compose.waitForIdle() }
 
     private fun toTheLibrary() = toTheTab(R.string.destination_library)
 
@@ -100,8 +113,9 @@ class EveryPartOpensTest {
 
     @Test
     fun everyPageOfAPartOpensFromItsKeyAndOffersItsIcon() {
-        show()
-        assertTrue("only ${pages.size} pages are here", pages.size >= MANY)
+        showEverything()
+        assertEquals(emptyList<TotumPart>(), TotumPart.entries.filterNot(everything::has))
+        val pages = TotumPart.entries.filter { it.opens is PartOpens.Page }
         (pages - TotumPart.KIDS_CORNER).forEach { part ->
             assertTrue(part.key, ask(part, PartWay.LINK))
             waitFor(partHomeTag(part))
@@ -215,16 +229,31 @@ class EveryPartOpensTest {
 
     @Test
     fun noPartIsTwiceInTheLibraryAndTheReportButtonStaysFirst() {
-        show()
+        showEverything(SO_TALL_THAT_ALL_OF_IT_IS_SHOWN)
         toTheLibrary()
         val report = hasTestTag(ReportPlace.LIBRARY.tag)
         compose.onNodeWithTag(LIBRARY_LIST_TAG).onChildAt(0).assert(report or hasAnyDescendant(report))
-        toTheGrid()
-        TotumPart.entries.filter { it.place == PartPlace.GRID }.forEach { part ->
-            compose.onAllNodesWithTag(partTag(part)).assertCountEquals(if (container.has(part)) 1 else 0)
+        TotumPart.entries.forEach { part -> compose.onAllNodes(aWayInto(part)).assertCountEquals(1) }
+        TestShots.take("parts-everything-set-up")
+    }
+
+    @Test
+    fun aPartThatIsNotSetUpIsNotInTheLibrary() {
+        val notHere = TotumPart.entries.filterNot(container::has)
+        assertTrue("$notHere", TotumPart.KARAOKE in notHere && TotumPart.TREAT in notHere)
+        show(SO_TALL_THAT_ALL_OF_IT_IS_SHOWN)
+        toTheLibrary()
+        compose.onAllNodes(aWayInto(TotumPart.STATS)).assertCountEquals(1)
+        notHere.forEach { part -> compose.onAllNodes(aWayInto(part)).assertCountEquals(0) }
+    }
+
+    private fun aWayInto(part: TotumPart): SemanticsMatcher {
+        val name = compose.activity.resources.nameOf(part)
+        val isNamed = SemanticsMatcher("is named $name") { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+                .any { words -> words.text.dropWhile { !it.isLetterOrDigit() } == name }
         }
-        compose.onNodeWithTag(LIBRARY_LIST_TAG).performScrollToNode(hasTestTag(KIDS_CORNER_TILE_TAG))
-        compose.onNodeWithTag(KIDS_CORNER_TILE_TAG).assertExists()
+        return isNamed and hasClickAction() and hasAnyAncestor(hasTestTag(LIBRARY_LIST_TAG))
     }
 
     @Test
@@ -298,10 +327,10 @@ class EveryPartOpensTest {
 
     private companion object {
         const val A_CHANNEL = "The Walking Channel"
-        const val MANY = 10
         const val LOADS_IN_MS = 10_000L
         const val LARGEST = 2f
         val PHONE = DpSize(411.dp, 880.dp)
+        val SO_TALL_THAT_ALL_OF_IT_IS_SHOWN = DpSize(411.dp, 2400.dp)
         val SMALLEST = DpSize(320.dp, 640.dp)
         val TABLET_SIDEWAYS = DpSize(1280.dp, 800.dp)
     }
