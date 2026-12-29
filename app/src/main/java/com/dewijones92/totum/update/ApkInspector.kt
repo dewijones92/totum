@@ -11,14 +11,18 @@ import com.dewijones92.totum.data.update.judgeApk
 import java.io.File
 import java.security.MessageDigest
 
-internal class ApkInspector(private val context: Context) {
+internal class ApkInspector(
+    private val context: Context,
+    private val packageName: String = context.packageName,
+) {
 
     fun inspect(file: File, release: Release): ApkVerdict {
         val archive = infoOf { it.getPackageArchiveInfo(file.path, FLAGS) }?.let(::factsOf)
         val installed = infoOf { it.getPackageInfo(context.packageName, FLAGS) }?.let(::factsOf)
             ?: ApkFacts(context.packageName, null, emptySet())
-        Diag.log(TAG, "check: file=$archive installed=$installed expected=v${release.version}")
-        return judgeApk(archive, installed, release)
+        val expected = installed.copy(packageName = packageName)
+        Diag.log(TAG, "check: file=$archive installed=$installed expected=$packageName v${release.version}")
+        return judgeApk(archive, expected, release)
     }
 
     private fun infoOf(read: (PackageManager) -> PackageInfo?): PackageInfo? =

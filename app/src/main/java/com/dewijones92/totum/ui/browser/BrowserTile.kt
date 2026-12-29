@@ -1,0 +1,110 @@
+package com.dewijones92.totum.ui.browser
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dewijones92.totum.R
+import com.dewijones92.totum.browser.BrowserApp
+import com.dewijones92.totum.data.update.Release
+import com.dewijones92.totum.data.update.UpdateStatus
+import com.dewijones92.totum.update.UpdateInstall
+
+@Composable
+internal fun BrowserTile(browser: BrowserApp?) {
+    if (browser == null) return
+    val context = LocalContext.current
+    val status by browser.check.status.collectAsStateWithLifecycle()
+    val install by browser.installer.state.collectAsStateWithLifecycle()
+    var isInstalled by remember { mutableStateOf(browser.isInstalled) }
+    var resumed by remember { mutableStateOf(0) }
+    LifecycleResumeEffect(browser) {
+        isInstalled = browser.isInstalled
+        resumed++
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(isInstalled, resumed) { browser.check.checkAtTheFront() }
+    BrowserTile(
+        isInstalled = isInstalled,
+        newer = (status as? UpdateStatus.OutOfDate)?.latest,
+        install = install,
+        onOpen = { browser.open(context) },
+        onGet = {
+            if (install is UpdateInstall.Ready) browser.installer.install(context) else browser.installer.start()
+        },
+    )
+}
+
+@Composable
+internal fun BrowserTile(
+    isInstalled: Boolean,
+    newer: Release?,
+    install: UpdateInstall,
+    onOpen: () -> Unit,
+    onGet: () -> Unit,
+) {
+    val getting = gettingSays(install)
+    Surface(
+        onClick = if (isInstalled) onOpen else onGet,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().testTag(BROWSER_TILE_TAG),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.browser_tile), style = MaterialTheme.typography.titleMedium)
+            Line(if (isInstalled) stringResource(R.string.browser_tile_open) else getting ?: offerSays(newer))
+            if (isInstalled && newer != null) {
+                Line(getting ?: stringResource(R.string.browser_tile_update))
+                Button(onClick = onGet, modifier = Modifier.padding(top = 8.dp)) {
+                    Text(stringResource(R.string.browser_tile_update_button, newer.version.toString()))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Line(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun offerSays(newest: Release?): String {
+    val megabytes = newest?.apk?.sizeBytes?.let { (it / BYTES_IN_A_MEGABYTE).toInt() }
+    return when {
+        newest == null -> stringResource(R.string.browser_tile_nothing)
+        megabytes == null -> stringResource(R.string.browser_tile_get_unknown)
+        else -> stringResource(R.string.browser_tile_get, megabytes)
+    }
+}
+
+@Composable
+private fun gettingSays(install: UpdateInstall): String? = when (install) {
+    UpdateInstall.Idle -> null
+    is UpdateInstall.Checking -> stringResource(R.string.browser_tile_asking)
+    is UpdateInstall.Downloading -> stringResource(R.string.browser_tile_loading, install.percent ?: 0)
+    is UpdateInstall.Ready ->
+        stringResource(if (install.allowAsked) R.string.browser_tile_allow else R.string.browser_tile_ready)
+    is UpdateInstall.Refused -> stringResource(R.string.browser_tile_failed, install.why)
+    is UpdateInstall.Failed -> stringResource(R.string.browser_tile_failed, install.why)
+}
+
+const val BROWSER_TILE_TAG = "library-browser-tile"
+
+private const val BYTES_IN_A_MEGABYTE = 1_000_000L

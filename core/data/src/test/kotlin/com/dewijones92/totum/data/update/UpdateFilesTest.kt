@@ -14,7 +14,7 @@ class UpdateFilesTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val files by lazy { UpdateFiles({ temp.root }, { _, _ -> ApkVerdict.Genuine }) }
+    private val files by lazy { UpdateFiles({ temp.root }) { _, _ -> ApkVerdict.Genuine } }
 
     private fun release(build: Int) = Release(
         AppVersion.parse("0.1.$build")!!,

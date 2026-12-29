@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.HttpDownloadStrategy
 import com.dewijones92.totum.data.update.AppUpdateCheck
+import com.dewijones92.totum.data.update.ReleasedApp
 import com.dewijones92.totum.data.update.UpdateFiles
 import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.CoroutineScope
@@ -21,11 +22,14 @@ class AppUpdateInstaller(
     operations: Operations,
     scope: CoroutineScope,
     check: AppUpdateCheck,
+    app: ReleasedApp = ReleasedApp.TOTUM,
+    packageName: String = context.packageName,
     notices: UpdateNews = UpdateNotices(context),
 ) {
     private val files = UpdateFiles(
-        folder = { File(context.cacheDir, FOLDER).also { it.mkdirs() } },
-        judge = ApkInspector(context)::inspect,
+        folder = { File(context.cacheDir, app.key).also { it.mkdirs() } },
+        app = app,
+        judge = ApkInspector(context, packageName)::inspect,
     )
     private val fetcher = UpdateFetcher(check, files, HttpDownloadStrategy(client), operations, notices, scope)
 
@@ -67,7 +71,6 @@ class AppUpdateInstaller(
     companion object {
         const val PROVIDER_SUFFIX = ".updates"
         private const val TAG = "update"
-        private const val FOLDER = "app-update"
         private const val APK_MIME = "application/vnd.android.package-archive"
     }
 }

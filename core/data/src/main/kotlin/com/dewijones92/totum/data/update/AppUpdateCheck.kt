@@ -30,11 +30,18 @@ public val UpdateStatus.latestKnown: AppVersion?
 public data class Checked(val status: UpdateStatus, val problem: String?)
 
 public class AppUpdateCheck(
-    private val installedName: String,
     private val source: ReleaseSource,
     private val now: () -> Long = System::currentTimeMillis,
+    private val installedNow: () -> String,
 ) {
-    private val installed: AppVersion? = AppVersion.parse(installedName)
+    public constructor(
+        installedName: String,
+        source: ReleaseSource,
+        now: () -> Long = System::currentTimeMillis,
+    ) : this(source, now, { installedName })
+
+    private val installedName: String get() = installedNow()
+    private val installed: AppVersion? get() = AppVersion.parse(installedName)
     private val mutableStatus = MutableStateFlow(
         if (installed == null) UpdateStatus.NotApplicable(installedName) else UpdateStatus.NotChecked,
     )

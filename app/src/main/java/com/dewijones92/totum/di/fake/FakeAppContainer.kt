@@ -6,6 +6,7 @@ import com.dewijones92.totum.audiobooks.BookPlayer
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.bedtime.Bedtime
 import com.dewijones92.totum.bedtime.InMemoryBedtimeStore
+import com.dewijones92.totum.browser.BrowserApp
 import com.dewijones92.totum.cast.CastStarts
 import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.EmptyNearbyScanner
@@ -215,6 +216,7 @@ import java.io.File
 class FakeAppContainer(
     override val appUpdate: AppUpdateCheck = AppUpdateCheck("0.1.0-dev", { ReleaseLookup.Unavailable("fake") }),
     override val appInstaller: AppUpdateInstaller? = null,
+    override val browser: BrowserApp? = null,
     override val whatsNew: WhatsNew? = null,
     override val polite: com.dewijones92.totum.polite.Politeness = com.dewijones92.totum.polite.Politeness(),
     override val podcastRepository: PodcastRepository = FakePodcastRepository(),

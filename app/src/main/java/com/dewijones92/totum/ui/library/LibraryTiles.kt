@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui.library
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.ui.browser.BrowserTile
 import com.dewijones92.totum.ui.inbox.NewFromPhonesTile
 import com.dewijones92.totum.ui.karaoke.KaraokeTile
 
@@ -30,6 +31,7 @@ internal fun SingAndPlayTiles(
     onOpenKidsCorner: () -> Unit,
 ) {
     Column {
+        BrowserTile(container.browser)
         KaraokeTile(container.karaoke, onOpen = onOpenKaraoke)
         KidsCornerTile(container.kidsCorner, onOpen = onOpenKidsCorner)
     }

@@ -7,6 +7,7 @@ import java.io.IOException
 
 public class UpdateFiles(
     private val folder: () -> File,
+    private val app: ReleasedApp = ReleasedApp.TOTUM,
     private val judge: (File, Release) -> ApkVerdict,
 ) {
     public fun apkOf(release: Release): File = File(folder(), nameOf(release))
@@ -24,7 +25,7 @@ public class UpdateFiles(
 
     public fun held(): List<HeldUpdate> = folder().listFiles().orEmpty()
         .filter { it.name.endsWith(CARD) }
-        .mapNotNull { card -> runCatching { releaseFrom(card.readText(), TOTUM_REPOSITORY) }.getOrNull() }
+        .mapNotNull { card -> runCatching { releaseFrom(card.readText(), TOTUM_REPOSITORY, app) }.getOrNull() }
         .mapNotNull { release ->
             val apk = apkOf(release)
             val whole = apk.isFile
@@ -47,7 +48,7 @@ public class UpdateFiles(
         }
     }
 
-    private fun nameOf(release: Release) = "totum-${release.version}.apk"
+    private fun nameOf(release: Release) = app.fileOf(release.version)
 
     private companion object {
         const val TAG = "update"

@@ -15,8 +15,6 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-public const val RELEASE_APK_NAME: String = "totum.apk"
-
 internal const val TOTUM_REPOSITORY: String = "dewijones92/totum"
 
 public data class ReleaseApk(val url: HttpUrl, val sizeBytes: Long?)
@@ -28,6 +26,7 @@ public data class Release(
     val publishedAt: String?,
     val apk: ReleaseApk? = null,
     val notes: String? = null,
+    val app: ReleasedApp = ReleasedApp.TOTUM,
 )
 
 public sealed interface ReleaseLookup {
@@ -44,6 +43,7 @@ public fun interface ReleaseSource {
 public class GitHubLatestRelease(
     private val fetcher: HttpTextFetcher,
     private val repository: String = TOTUM_REPOSITORY,
+    private val app: ReleasedApp = ReleasedApp.TOTUM,
 ) : ReleaseSource {
 
     override suspend fun latest(): ReleaseLookup = lookup("latest")
@@ -57,17 +57,20 @@ public class GitHubLatestRelease(
             is FetchResult.Failure ->
                 return ReleaseLookup.Unavailable("${fetched.detail} (http ${fetched.httpStatus ?: "none"})")
         }
-        return releaseFrom(body, repository)?.let { ReleaseLookup.Found(it) }
+        return releaseFrom(body, repository, app)?.let { ReleaseLookup.Found(it) }
             ?: ReleaseLookup.Unavailable("unparseable reply")
     }
 }
 
 private val releaseJson = Json { ignoreUnknownKeys = true }
 
-internal fun releaseFrom(body: String, repository: String): Release? = runCatching {
+internal fun releaseFrom(body: String, repository: String, app: ReleasedApp): Release? = runCatching {
     val release = releaseJson.parseToJsonElement(body).jsonObject
     val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
-    val version = AppVersion.parse(tag) ?: return null
+    val version = when (app.versionIsIn) {
+        VersionIsIn.TAG -> tag
+        VersionIsIn.NAME -> release["name"]?.jsonPrimitive?.contentOrNull.orEmpty().substringAfterLast(' ')
+    }.let(AppVersion::parse) ?: return null
     val page = release["html_url"]?.jsonPrimitive?.contentOrNull?.let(HttpUrl::parse)
         ?: HttpUrl.of("https://github.com/$repository/releases/tag/$tag")
     Release(
@@ -75,19 +78,21 @@ internal fun releaseFrom(body: String, repository: String): Release? = runCatchi
         tag = tag,
         page = page,
         publishedAt = release["published_at"]?.jsonPrimitive?.contentOrNull,
-        apk = apkOf(release),
+        apk = apkOf(release, app.apkName),
         notes = release["body"]?.jsonPrimitive?.contentOrNull,
+        app = app,
     )
 }.getOrNull()
 
 internal fun Release.withoutNotesAsJson(): String = buildJsonObject {
     put("tag_name", tag)
+    put("name", "${app.title} $version")
     put("html_url", page.value)
     put("published_at", publishedAt)
     putJsonArray("assets") {
         apk?.let {
             addJsonObject {
-                put("name", RELEASE_APK_NAME)
+                put("name", app.apkName)
                 put("browser_download_url", it.url.value)
                 put("size", it.sizeBytes)
             }
@@ -95,9 +100,9 @@ internal fun Release.withoutNotesAsJson(): String = buildJsonObject {
     }
 }.toString()
 
-private fun apkOf(release: JsonObject): ReleaseApk? {
+private fun apkOf(release: JsonObject, name: String): ReleaseApk? {
     val asset = release["assets"]?.jsonArray?.map { it.jsonObject }
-        ?.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull == RELEASE_APK_NAME } ?: return null
+        ?.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull == name } ?: return null
     val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull?.let(HttpUrl::parse) ?: return null
     return ReleaseApk(url, asset["size"]?.jsonPrimitive?.longOrNull)
 }

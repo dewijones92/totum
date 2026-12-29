@@ -4,7 +4,6 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.data.update.ApkVerdict
 import com.dewijones92.totum.data.update.FetchReason
-import com.dewijones92.totum.data.update.RELEASE_APK_NAME
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.UpdateChoice
 import com.dewijones92.totum.data.update.UpdateFiles
@@ -31,7 +30,7 @@ internal class UpdateDelivery(
         val release = choice.release
         val item = release.apkDownload()
         if (item == null) {
-            fail(release, "the release has no $RELEASE_APK_NAME to download", inHand)
+            fail(release, "the release has no ${release.app.apkName} to download", inHand)
             return true
         }
         val onDisk = withContext(disk) {
@@ -65,7 +64,7 @@ internal class UpdateDelivery(
     private suspend fun download(downloading: UpdateInstall.Downloading, item: PlayableItem): String? {
         val release = downloading.release
         var failure: String? = null
-        val end = operations.track(KEY, OperationKind.UPDATE, item.item.title) { progress ->
+        val end = operations.track(release.app.key, OperationKind.UPDATE, item.item.title) { progress ->
             progress.report(step = 0, steps = PERCENT)
             progress.detail(news.why(downloading.reason))
             var lastPercent = -1
@@ -118,7 +117,6 @@ internal class UpdateDelivery(
 
     private companion object {
         const val TAG = "update"
-        const val KEY = "app-update"
         const val PERCENT = 100
     }
 }

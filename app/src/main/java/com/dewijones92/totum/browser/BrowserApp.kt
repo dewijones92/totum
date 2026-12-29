@@ -1,0 +1,65 @@
+package com.dewijones92.totum.browser
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.net.OkHttpTextFetcher
+import com.dewijones92.totum.data.update.AppUpdateCheck
+import com.dewijones92.totum.data.update.GitHubLatestRelease
+import com.dewijones92.totum.data.update.ReleaseSource
+import com.dewijones92.totum.data.update.ReleasedApp
+import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.sister.KidLockQuestion
+import com.dewijones92.totum.update.AppUpdateInstaller
+import com.dewijones92.totum.update.UpdateNotices
+import kotlinx.coroutines.CoroutineScope
+import okhttp3.OkHttpClient
+
+class BrowserApp(
+    private val context: Context,
+    val check: AppUpdateCheck,
+    val installer: AppUpdateInstaller,
+) {
+    val isInstalled: Boolean get() = versionOf(context) != NOT_INSTALLED
+
+    fun open(from: Context): Boolean {
+        val launch = context.packageManager.getLaunchIntentForPackage(KidLockQuestion.BROWSER) ?: return false
+        Diag.log("library", "dewidebug the browser was opened from its tile")
+        from.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
+    companion object {
+        private const val NOT_INSTALLED = "0"
+
+        fun forThisChip(
+            context: Context,
+            client: OkHttpClient,
+            operations: Operations,
+            scope: CoroutineScope,
+        ): BrowserApp? {
+            val app = ReleasedApp.browserFor(Build.SUPPORTED_ABIS.toList()) ?: return null
+            val releases = GitHubLatestRelease(OkHttpTextFetcher(client), app = app)
+            val check = AppUpdateCheck(ReleaseSource { releases.byTag(ReleasedApp.BROWSER_TAG) }) { versionOf(context) }
+            val installer = AppUpdateInstaller(
+                context,
+                client,
+                operations,
+                scope,
+                check,
+                app,
+                KidLockQuestion.BROWSER,
+                UpdateNotices(context, UpdateNotices.BROWSER_NOTICE),
+            )
+            return BrowserApp(context, check, installer)
+        }
+
+        private fun versionOf(context: Context): String = try {
+            context.packageManager.getPackageInfo(KidLockQuestion.BROWSER, 0).versionName ?: NOT_INSTALLED
+        } catch (_: PackageManager.NameNotFoundException) {
+            NOT_INSTALLED
+        }
+    }
+}

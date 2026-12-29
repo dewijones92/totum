@@ -21,6 +21,7 @@ import com.dewijones92.totum.backup.toBackup
 import com.dewijones92.totum.bedtime.Bedtime
 import com.dewijones92.totum.bedtime.SharedPrefsBedtimeStore
 import com.dewijones92.totum.bedtime.withBedtime
+import com.dewijones92.totum.browser.BrowserApp
 import com.dewijones92.totum.busy.BusyInterceptor
 import com.dewijones92.totum.busy.BusyYtDlpEngine
 import com.dewijones92.totum.cast.AndroidNearbyScanner
@@ -866,6 +867,8 @@ interface AppContainer {
 
     val appInstaller: AppUpdateInstaller?
 
+    val browser: BrowserApp?
+
     val whatsNew: WhatsNew?
 
     val polite: Politeness
@@ -1017,6 +1020,10 @@ class DefaultAppContainer(
 
     override val appInstaller: AppUpdateInstaller by lazy {
         AppUpdateInstaller(context, transferClient, operations, applicationScope, appUpdate)
+    }
+
+    override val browser: BrowserApp? by lazy {
+        BrowserApp.forThisChip(context, transferClient, operations, applicationScope)
     }
 
     override val whatsNew: WhatsNew by lazy {

@@ -29,9 +29,9 @@ public fun judgeApk(archive: ApkFacts?, installed: ApkFacts, release: Release): 
 public fun Release.apkDownload(): PlayableItem? = apk?.let {
     PlayableItem(
         item = MediaItem(
-            id = MediaItemId("app-update:$tag"),
-            sourceId = SourceId(UPDATE_SOURCE),
-            title = "Totum $version",
+            id = MediaItemId("${app.key}:$tag"),
+            sourceId = SourceId(app.key),
+            title = "${app.title} $version",
             publishedAt = null,
             duration = null,
             mediaUrl = it.url,
@@ -39,5 +39,3 @@ public fun Release.apkDownload(): PlayableItem? = apk?.let {
         handle = PlayHandle.Podcast(),
     )
 }
-
-private const val UPDATE_SOURCE = "app-update"
