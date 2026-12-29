@@ -741,7 +741,7 @@ public class PlaybackService : MediaSessionService() {
         mediaSession?.player = target
         screens?.nowPlaying(target)
         handoffTick.removeCallbacksAndMessages(null)
-        if (target === castPlayer || target === nearby?.player) {
+        if (isFollowed(target)) {
             handoffTick.postDelayed(followTheTvTick, HANDOFF_TICK_MS)
         }
         Diag.log("cast", "player -> ${targetKind(target)}")
@@ -749,8 +749,11 @@ public class PlaybackService : MediaSessionService() {
     }
 
     @UnstableApi
-    private fun isRemoteTarget(target: Player): Boolean =
-        target === castPlayer || target === screens?.player || target === nearby?.player
+    private fun isRemoteTarget(target: Player): Boolean = isFollowed(target) || target === screens?.player
+
+    /** It plays elsewhere, and the place it has reached is kept up with from here. */
+    @UnstableApi
+    private fun isFollowed(target: Player): Boolean = target === castPlayer || target === nearby?.player
 
     @UnstableApi
     private fun targetKind(target: Player): String = when {
@@ -763,7 +766,7 @@ public class PlaybackService : MediaSessionService() {
     @UnstableApi
     private val followTheTvTick = object : Runnable {
         override fun run() {
-            val remote = currentPlayer?.takeIf { it === castPlayer || it === nearby?.player } ?: return
+            val remote = currentPlayer?.takeIf(::isFollowed) ?: return
             followTheTv(remote)
             handoffTick.postDelayed(this, HANDOFF_TICK_MS)
         }
