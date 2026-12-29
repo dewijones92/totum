@@ -2,10 +2,14 @@ package com.dewijones92.totum.parts
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -88,9 +92,15 @@ class APartOpensLikeItsOwnAppTest {
 
     private fun isShown(part: TotumPart) = isShown(partHomeTag(part))
 
-    private fun isShown(tag: String) = PhoneInHand.eventually(OPENS_IN_MS) {
-        compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    private fun isShown(tag: String) = takesTheKeys(hasTestTag(tag))
+
+    private fun takesTheKeys(what: SemanticsMatcher) = PhoneInHand.eventually(OPENS_IN_MS) {
+        compose.onAllNodes(what).fetchSemanticsNodes(atLeastOneRootRequired = false)
+            .any { (it.root as? ViewRootForTest)?.view?.hasWindowFocus() == true }
     }
+
+    private val theRecordersDialog
+        get() = hasText(context.getString(R.string.recorder_dialog_title)) and hasAnyAncestor(isDialog())
 
     private val totumIsInFront get() = context.packageName in PhoneInHand.inFront()
 
@@ -132,6 +142,7 @@ class APartOpensLikeItsOwnAppTest {
     fun theClockOpensFromItsIconAndBackIsTheHomeScreen() {
         tapTheIconOf(TotumPart.CLOCK)
         assertTrue("the clock is not shown", PhoneInHand.eventually(OPENS_IN_MS) { clockPages.inFront })
+        assertTrue("the clock does not take the keys: ${PhoneInHand.inFront()}", isShown(TotumPart.CLOCK))
         assertFalse("Totum's own page came up as well", mainPages.inFront)
         back()
         assertTrue("back stayed in Totum: ${PhoneInHand.inFront()}", PhoneInHand.eventually { !totumIsInFront })
@@ -151,8 +162,9 @@ class APartOpensLikeItsOwnAppTest {
         screens.forEach { (part, pages) ->
             follow("totum://part/${part.key}")
             assertTrue("${part.key} is not shown", PhoneInHand.eventually(OPENS_IN_MS) { pages.inFront })
-            val hasAHeader = part != TotumPart.RECORDER
-            if (hasAHeader) assertTrue("${part.key} does not offer its icon: ${PhoneInHand.inFront()}", isShown(part))
+            val offer = hasTestTag(partHomeTag(part))
+            val itsOwn = if (part == TotumPart.RECORDER) theRecordersDialog else offer
+            assertTrue("${part.key} without $itsOwn: ${PhoneInHand.inFront()}", takesTheKeys(itsOwn))
             back()
             val left = PhoneInHand.eventually { !totumIsInFront }
             assertTrue("back from ${part.key} stayed in Totum: ${PhoneInHand.inFront()}", left)
