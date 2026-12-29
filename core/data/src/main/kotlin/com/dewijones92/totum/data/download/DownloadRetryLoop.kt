@@ -163,7 +163,7 @@ internal class DownloadRetryLoop(
             toldToWait = next.toldToWait,
         )
         phases.set(media.id, phase)
-        phases.plan(media.id, RetryPlan(next.attempt, next.of, atMs))
+        phases.plan(media.id, RetryPlan(next.attempt, next.of, atMs), failed.failure.reason)
         announce(media, failed.bytesKept, failed.totalBytes, phase)
         delay(next.delayMs)
         phases.dropPlan(media.id)

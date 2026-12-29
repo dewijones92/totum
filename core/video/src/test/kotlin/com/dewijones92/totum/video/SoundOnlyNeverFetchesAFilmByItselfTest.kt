@@ -160,7 +160,7 @@ class SoundOnlyNeverFetchesAFilmByItselfTest {
             }.getValue(talk.item.id)
         }
 
-        fun mediaKept(): List<File> = folder.walk().filter { it.isFile && it.name != "download-notes.txt" }.toList()
+        fun mediaKept(): List<File> = folder.walk().filter { it.isFile && !it.name.startsWith(ITS_OWN_FILES) }.toList()
     }
 
     private fun assertIsTheSignedInSound(state: DownloadState) {
@@ -255,7 +255,7 @@ class SoundOnlyNeverFetchesAFilmByItselfTest {
         assertIsTheSignedInSound(Phone(site).fetch())
 
         assertEquals("the film was fetched whole", emptyList<String?>(), site.fetched.map { it.id })
-        assertTrue(saidOfTheFile(), "passed over: 🎬 Only a film of" in saidOfTheFile())
+        assertTrue(saidOfTheFile(), "passed over: 🎬 There was only the whole film" in saidOfTheFile())
     }
 
     @Test
@@ -292,5 +292,6 @@ class SoundOnlyNeverFetchesAFilmByItselfTest {
 
     private companion object {
         const val WAIT_MS = 30_000L
+        const val ITS_OWN_FILES = "download-"
     }
 }

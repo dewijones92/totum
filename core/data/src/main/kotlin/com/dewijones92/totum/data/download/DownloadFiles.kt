@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.download
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.STREAM_COPY_SUFFIX
 import kotlinx.coroutines.flow.first
 import java.io.File
 
@@ -53,6 +54,19 @@ internal class DownloadFiles(
                     )
                 }
             }
+        }
+    }
+
+    /** What the app was still writing when it stopped, of a file sent in or a stream copied out. */
+    fun clearHalfFiles() {
+        clear(INCOMING_SUFFIX) { "a file being sent in when the process stopped left $it; cleared" }
+        clear(STREAM_COPY_SUFFIX) { "dewidebug a stream being copied out when the app stopped left $it; cleared" }
+    }
+
+    private fun clear(suffix: String, said: (String) -> String) {
+        downloadDir.listFiles { file -> file.name.endsWith(suffix) }?.forEach { half ->
+            Diag.warn("download", said(half.name))
+            half.delete()
         }
     }
 

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.ask.state
 
+import com.dewijones92.totum.data.download.KeptFacts
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -172,6 +173,8 @@ public data class DownloadRow(
     val locked: Boolean,
     val played: Boolean,
     val queuePosition: Int? = null,
+    @Describe("Who asked for it, when, which file came by which route and how often it was tried. Null when not known.")
+    val facts: KeptFacts? = null,
 )
 
 @Serializable

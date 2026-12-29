@@ -35,10 +35,12 @@ class HowMuchASoundCanWeighTest {
     @Test
     fun `the two new reasons are read back from their words after a restart`() {
         val none = DownloadState.Failed("🎧 yt-dlp says $NO_SOUND_BY_ITSELF (it was offered 3 films)")
-        val tooBig = DownloadState.Failed("🎬 Only a film of 1.05 GB was to be had, $NOT_FETCHED_BY_ITSELF")
+        val tooBig = DownloadState.Failed("🎬 There was only the whole film, 1.05 GB, $NOT_FETCHED_BY_ITSELF")
+        val before = DownloadState.Failed("🎬 Only a film of 1.05 GB was to be had, so it is not fetched by itself")
 
         assertEquals(DownloadFailureCause.NO_SOUND_BY_ITSELF, none.cause)
         assertEquals(DownloadFailureCause.TOO_BIG_FOR_SOUND, tooBig.cause)
+        assertEquals("a row that failed before the update", DownloadFailureCause.TOO_BIG_FOR_SOUND, before.cause)
         assertTrue(none.deservesAnotherRoute && tooBig.deservesAnotherRoute)
     }
 }

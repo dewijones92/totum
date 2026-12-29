@@ -9,11 +9,14 @@ import com.dewijones92.totum.data.backup.BackupSubscription
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadRecord
+import com.dewijones92.totum.data.download.kept
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.KaraokeIds
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.canonicalItemId
@@ -69,6 +72,7 @@ public data class AppStateInputs(
     /** How many there were before any were left out of [listens] and [stats]. */
     public val listensInAll: Int = listens.size,
     public val statsInAll: Int = stats.size,
+    public val downloadFacts: Map<MediaItemId, DownloadFacts> = emptyMap(),
 )
 
 public class BuiltState(
@@ -385,6 +389,7 @@ public object AppStateBuilder {
                     locked = id in inputs.locked,
                     played = progress[id]?.completedAtEpochMs != null,
                     queuePosition = queuePlace[id],
+                    facts = inputs.downloadFacts[copy.item.id]?.kept(),
                 )
             }
             val finishedIds = finished.mapTo(mutableSetOf()) { canonicalItemId(it.itemId) }
@@ -407,6 +412,7 @@ public object AppStateBuilder {
                         locked = id in inputs.locked,
                         played = progress[id]?.completedAtEpochMs != null,
                         queuePosition = queuePlace[id],
+                        facts = inputs.downloadFacts[record.item.item.id]?.kept(),
                     )
                 }
             return finished + others

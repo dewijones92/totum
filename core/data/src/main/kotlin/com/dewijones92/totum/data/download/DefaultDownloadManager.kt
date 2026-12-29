@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.network.NetworkHealth
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
@@ -12,7 +13,6 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.STREAM_COPY_SUFFIX
 import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -75,6 +74,12 @@ public class DefaultDownloadManager(
     override val failedUpgrades: StateFlow<Map<MediaItemId, FailedUpgrade>> get() = upgrades.failed
 
     private val phases = DownloadPhases(clockMs)
+
+    private val book = DownloadFactsBook(File(downloadDir, DownloadFactsBook.FILE), clockMs, nowMs)
+
+    private val told = WhatDownloadsSay(store, phases, upgrades, book, automaticMayUse)
+
+    override fun facts(): Flow<Map<MediaItemId, DownloadFacts>> = told.facts()
 
     private val cancelledMemory = MutableStateFlow(notes.cancelledIds())
 
@@ -139,6 +144,7 @@ public class DefaultDownloadManager(
         states.sayingWhatCame(media.id, audioOnly).flowOn(context).collect { emitted ->
             val state = emitted.measured(media).within(height).over(upgrades.copyKeptFor(media.id), audioOnly)
             if (state is DownloadState.Downloading) {
+                book.came(media.id, state.came)
                 moved.seen(state)
                 bytesKept = maxOf(bytesKept, state.downloadedBytes)
                 totalBytes = state.totalBytes ?: totalBytes
@@ -151,6 +157,7 @@ public class DefaultDownloadManager(
                 }
                 lastProgressAt = now
                 lastPhase = state.phase
+                book.moved(media.id, state)
             } else if (heldBack > 0) {
                 Diag.log("download", "${media.title}: $heldBack progress tick(s) not written, at most one a second")
             }
@@ -188,6 +195,7 @@ public class DefaultDownloadManager(
         val placed = if (kept == null) state else upgrades.landed(media, state, files.finalFile(media.id, kept))
         val recorded = placed.copy(pictureStoppedAt = null)
         writes.record(state, recorded, audioOnly)
+        book.ended(media.id)
         if (kept != null) upgrades.ended(media.id)
         state.pictureStoppedAt?.let { upgrades.soundLandedWithout(media.id, it) }
         _events.tryEmit(DownloadEvent(media, recorded))
@@ -242,32 +250,14 @@ public class DefaultDownloadManager(
         return found?.takeIf { it > 0 }?.let { copy(height = it) } ?: this
     }
 
-    override fun observeDownloads(): Flow<Map<MediaItemId, DownloadState>> =
-        combine(store.observeAll(), phases.byItem, upgrades.failed) { states, phase, failed ->
-            if (phase.isEmpty() && failed.isEmpty()) return@combine states
-            states.mapValues { (id, state) -> state.withPhase(phase[id]).withPictureOf(failed[id]) }
-        }
+    override fun observeDownloads(): Flow<Map<MediaItemId, DownloadState>> = told.states()
 
-    override fun observeDownloaded(): Flow<List<DownloadedMedia>> =
-        combine(store.observeDownloaded(), upgrades.failed) { copies, failed ->
-            if (failed.isEmpty()) return@combine copies
-            copies.map { it.withPictureOf(failed[it.item.id]) }
-        }
+    override fun observeDownloaded(): Flow<List<DownloadedMedia>> = told.copies()
 
-    override fun observeRecords(): Flow<List<DownloadRecord>> =
-        combine(store.observeRecords(), phases.byItem, upgrades.failed) { rows, phase, failed ->
-            if (phase.isEmpty() && failed.isEmpty()) return@combine rows
-            rows.map { row ->
-                val id = row.item.item.id
-                row.copy(state = row.state.withPhase(phase[id]).withPictureOf(failed[id]))
-            }
-        }
+    override fun observeRecords(): Flow<List<DownloadRecord>> = told.records()
 
     override fun observe(id: MediaItemId): Flow<DownloadState> =
         observeDownloads().map { it[id] ?: DownloadState.NotDownloaded }.distinctUntilChanged()
-
-    private fun DownloadState.withPhase(phase: DownloadPhase?): DownloadState =
-        if (this is DownloadState.Downloading && phase != null) copy(phase = phase) else this
 
     /**
      * The coroutine fetching each item, so it can be stopped.
@@ -308,17 +298,7 @@ public class DefaultDownloadManager(
         // would only alarm. Giving one up does.
         scope.launch {
             upgrades.clearLeftovers()
-            downloadDir.listFiles { file -> file.name.endsWith(INCOMING_SUFFIX) }?.forEach { half ->
-                Diag.warn("download", "a file being sent in when the process stopped left ${half.name}; cleared")
-                half.delete()
-            }
-            downloadDir.listFiles { file -> file.name.endsWith(STREAM_COPY_SUFFIX) }?.forEach { half ->
-                Diag.warn(
-                    "download",
-                    "dewidebug a stream being copied out when the app stopped left ${half.name}; cleared",
-                )
-                half.delete()
-            }
+            files.clearHalfFiles()
             recoverStranded()
         }
     }
@@ -496,6 +476,7 @@ public class DefaultDownloadManager(
                 (kept?.let { " (replacing the ${it.word} copy, kept until this lands)" } ?: ""),
         )
         phases.set(media.id, DownloadPhase.LookingUp(clockMs()))
+        book.began(media.id, origin, audioOnly, height?.most, replaces = kept != null)
         val job = scope.launch {
             try {
                 carryOn(item, media, target, audioOnly, height, origin)
@@ -504,6 +485,8 @@ public class DefaultDownloadManager(
                     phases.dequeue(media.id)
                     phases.clear(media.id)
                     phases.dropPlan(media.id)
+                    phases.forgetTries(media.id)
+                    book.stopped(media.id)
                 }
             }
             fetchVideoAskedForMeanwhile(item)
@@ -536,8 +519,10 @@ public class DefaultDownloadManager(
     private suspend fun giveUp(item: PlayableItem, media: MediaItem, audioOnly: Boolean, failed: Attempt.Failed) {
         val kept = upgrades.copyKeptFor(media.id)
         if (kept != null) {
+            book.backToTheCopyHeld(media.id)
             upgrades.gaveUp(media, kept, failed.failure.reason)
         } else {
+            book.ended(media.id)
             val soundWanted = upgrades.soundIsAllThatIsWanted(media.id, audioOnly)
             if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING || soundWanted != audioOnly) {
                 upgrades.dropFirstParts(media.id)
@@ -588,6 +573,7 @@ public class DefaultDownloadManager(
             job?.cancelAndJoin()
             val dropped = upgrades.clearFiles(id)
             upgrades.ended(id)
+            book.backToTheCopyHeld(id)
             rememberCancelled(listOf(id))
             val media = store.request(id)?.item?.item
             media?.let { _events.tryEmit(DownloadEvent(it, store.get(id))) }
@@ -611,6 +597,7 @@ public class DefaultDownloadManager(
         // so nothing in the app could ever show it or delete it.
         val removedBytes = files.leftoversOf(id).sumOf { it.scrub() }
         store.remove(id)
+        book.forget(id)
         cancelled?.let { _events.tryEmit(DownloadEvent(it, DownloadState.NotDownloaded)) }
         Diag.log(
             "download",
@@ -702,6 +689,7 @@ public class DefaultDownloadManager(
         captions.forget(id)
         store.remove(id)
         notes.forget(id)
+        book.forget(id)
         cancelledMemory.value = notes.cancelledIds()
     }
 
@@ -730,6 +718,7 @@ public class DefaultDownloadManager(
         if (!received.renameTo(final)) received.copyTo(final, overwrite = true).also { received.delete() }
         val state = DownloadState.Downloaded(final.path, audioOnly).measured(media)
         store.put(item, state, audioOnly)
+        book.forget(media.id)
         _events.tryEmit(DownloadEvent(media, state))
         notes.restarts.forget(media.id)
         Diag.log("download", "adopted a file sent in for \"${media.title}\": ${final.length()}B audioOnly=$audioOnly")

@@ -17,6 +17,7 @@ import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.data.download.JsonDownloadStore
 import com.dewijones92.totum.data.download.RetryPlan
+import com.dewijones92.totum.data.download.kept
 import com.dewijones92.totum.data.download.withDownloadOrigin
 import com.dewijones92.totum.data.home.AccountHandover
 import com.dewijones92.totum.data.home.HomeJob
@@ -305,8 +306,12 @@ internal class HomeDownloads(
     private suspend fun readJobs(): List<HomeJob> {
         val records = holds.forgetGone(manager.observeRecords().first())
         val plans = manager.retryPlans().first()
+        val facts = manager.facts().first()
         finished.keepOnly(records.mapNotNullTo(HashSet()) { (it.state as? DownloadState.Downloaded)?.localPath })
-        return records.map { it.toJob(plans[it.item.item.id], finished) }
+        return records.map { record ->
+            val id = record.item.item.id
+            record.toJob(plans[id], finished).copy(facts = facts[id]?.kept())
+        }
     }
 
     override suspend fun jobs(since: String?): HomeJobs {

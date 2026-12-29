@@ -1,5 +1,8 @@
 package com.dewijones92.totum.data.ask.state
 
+import com.dewijones92.totum.domain.AskedBy
+import com.dewijones92.totum.domain.DownloadFacts
+import com.dewijones92.totum.domain.TriesSoFar
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -202,5 +205,20 @@ class AppStateBuilderTest {
     fun `durations read the way a person says them`() {
         assertEquals("0:05", AppStateBuilder.durationText(5_000))
         assertEquals("1:02:03", AppStateBuilder.durationText(3_723_000))
+    }
+
+    @Test
+    fun `a download brings what is known of it, and a secret in its last fault is not told`() {
+        val inputs = StateTestData.inputs()
+        val id = inputs.records.last().item.item.id
+        val fault = "refused: Authorization: Bearer ${StateTestData.SECRET_TOKEN}"
+        val facts = DownloadFacts(AskedBy.THE_APP, beganAtMs = 5, tries = TriesSoFar(2, 5, fault))
+
+        val built = AppStateBuilder.build(inputs.copy(downloadFacts = mapOf(id to facts)))
+
+        val row = built.json.getValue("downloads").jsonArray.map { it.jsonObject }
+            .single { it.getValue("itemId").jsonPrimitive.content == id.value }
+        assertEquals("THE_APP", row.getValue("facts").jsonObject.getValue("askedBy").jsonPrimitive.content)
+        assertFalse("the token left the phone", StateTestData.SECRET_TOKEN in built.json.toString())
     }
 }

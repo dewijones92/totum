@@ -133,6 +133,10 @@ class HomeTorrentJobsTest {
         assertEquals(5, job.retry!!.of)
         assertTrue("it is planned in the future", job.retry!!.atEpochMs > System.currentTimeMillis())
         assertTrue("it still says why: ${job.error}", job.error.orEmpty().contains("503"))
+        val facts = job.facts!!
+        assertNotNull("the phone is told when it began", facts.beganAtEpochMs)
+        assertEquals("and which try this is", listOf(1, 5), listOf(facts.tries, facts.triesOf))
+        assertTrue("and what stopped the last one: $facts", facts.lastFault.orEmpty().contains("503"))
     }
 
     @Test
