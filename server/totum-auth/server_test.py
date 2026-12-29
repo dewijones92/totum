@@ -51,6 +51,43 @@ class Clock:
         return self.now
 
 
+@contextlib.contextmanager
+def the_service_on(folder, days=30):
+    """The service as the Pi starts it, on this folder. Gives what calls it: the status and the body for a path and a token."""
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        base = f"http://127.0.0.1:{free.getsockname()[1]}"
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.py")
+    env = {**os.environ, "DATA": folder, "PORT": base.rsplit(":", 1)[1], "TOKEN_DAYS": str(days)}
+    running = subprocess.Popen([sys.executable, script], env=env, stdout=subprocess.DEVNULL)
+
+    def call(path, token=None, headers=None, form=None):
+        data = urllib.parse.urlencode(form).encode() if form is not None else None
+        sent = {**({"X-Totum-Token": token} if token else {}), **(headers or {})}
+        try:
+            with urllib.request.urlopen(urllib.request.Request(base + path, data=data, headers=sent), timeout=5) as reply:
+                return reply.status, reply.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, ""
+
+    def is_up():
+        try:
+            return call("/health")[0] == 200
+        except urllib.error.URLError:
+            return False
+
+    try:
+        deadline = time.monotonic() + 20
+        while not is_up():
+            if running.poll() is not None or time.monotonic() > deadline:
+                raise AssertionError("the service did not come up")
+            time.sleep(0.05)
+        yield call
+    finally:
+        running.kill()
+        running.wait()
+
+
 class DevicesAndGateTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -408,27 +445,66 @@ class DamagedTvFileTest(unittest.TestCase):
 
     def test_the_service_itself_comes_up_with_a_damaged_file(self):
         self.write(self.whole[:20])
-        with socket.socket() as free:
-            free.bind(("127.0.0.1", 0))
-            port = free.getsockname()[1]
-        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.py")
-        env = {**os.environ, "DATA": self.dir, "PORT": str(port), "TOKEN_DAYS": "36500"}
-        running = subprocess.Popen([sys.executable, script], env=env, stdout=subprocess.DEVNULL)
-        try:
-            request = urllib.request.Request(f"http://127.0.0.1:{port}/check", headers={"X-Totum-Token": self.phone})
-            for _ in range(100):
-                try:
-                    with urllib.request.urlopen(request, timeout=5) as reply:
-                        self.assertEqual(204, reply.status)
-                    return
-                except urllib.error.URLError as not_yet:
-                    self.assertNotIsInstance(not_yet, urllib.error.HTTPError)
-                    self.assertIsNone(running.poll(), "the service ended")
-                    time.sleep(0.05)
-            self.fail("the service did not come up")
-        finally:
-            running.kill()
-            running.wait()
+        with the_service_on(self.dir, days=36500) as call:
+            self.assertEqual(204, call("/check", self.phone)[0])
+
+
+class TodaysFolderTest(unittest.TestCase):
+    """The gate before this one knew no TVs. Its folder has to do, and what this one writes has to do for it, if the Pi goes back."""
+
+    DEVICE = {"id": str, "name": str, "hash": str, "created": (int, float), "lastUsed": (int, float)}
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        now = time.time()
+        self.phones = {f"{n}" * 64: f"Phone {n}" for n in range(3)}
+        self.before = [
+            {"id": f"0000000{n}", "name": name, "hash": server.digest(token), "created": now - 40 * server.DAY_S, "lastUsed": now - days * server.DAY_S}
+            for n, ((token, name), days) in enumerate(zip(self.phones.items(), (0, 1, 29)))
+        ]
+        self.write("devices.json", json.dumps(self.before, indent=1))
+        self.write("token", "LEGACY\n")
+        self.write("legacy-retired", "")
+        self.write("signin-gate", "GATE\n")
+        os.mkdir(os.path.join(self.dir, "snippets"))
+
+    def write(self, name, content):
+        with open(os.path.join(self.dir, name), "w") as f:
+            f.write(content)
+
+    def devices(self):
+        with open(os.path.join(self.dir, "devices.json")) as f:
+            return json.load(f)
+
+    def test_the_service_starts_on_it_and_every_phone_stays_signed_in(self):
+        with the_service_on(self.dir) as call:
+            for token in self.phones:
+                self.assertEqual(204, call("/check", token)[0])
+            for stranger in (None, "f" * 64, "LEGACY"):
+                self.assertEqual(401, call("/check", stranger)[0])
+            self.assertEqual(401, call("/check", None, {"X-Original-URI": "/ts/x?totumToken=LEGACY"})[0])
+            listed = json.loads(call("/auth/devices", next(iter(self.phones)))[1])
+            self.assertEqual(sorted(self.phones.values()), sorted(d["name"] for d in listed))
+            self.assertEqual(200, call("/signin?device=Tablet", None, {"X-Totum-Signin-Gate": "GATE"})[0])
+        kept = [{k: v for k, v in d.items() if k != "lastUsed"} for d in self.devices()]
+        for d in self.before:
+            self.assertIn({k: v for k, v in d.items() if k != "lastUsed"}, kept)
+
+    def test_what_it_writes_is_what_the_one_before_reads_and_no_tv_is_in_it(self):
+        phone, other, _ = self.phones
+        with the_service_on(self.dir) as call:
+            for stay in (server.MINE, server.VISIT):
+                tv = json.loads(call("/auth/tv", phone, form={"id": TV, "name": "Living room", "stay": stay})[1])
+                self.assertEqual(204, call("/check", tv["token"], {"X-Original-URI": f"/fetch/tv/{TV}/screen/poll"})[0])
+            self.assertEqual(200, call("/signin?device=Tablet", None, {"X-Totum-Signin-Gate": "GATE"})[0])
+            self.assertEqual(204, call("/auth/signout", other, form={})[0])
+        written = self.devices()
+        self.assertEqual(["Phone 0", "Phone 2", "Tablet"], sorted(d["name"] for d in written))
+        for d in written:
+            self.assertEqual(self.DEVICE.keys(), d.keys())
+            for field, kind in self.DEVICE.items():
+                self.assertIsInstance(d[field], kind)
+        self.assertNotIn(server.digest(tv["token"]), json.dumps(written))
 
 
 class HttpTest(unittest.TestCase):
