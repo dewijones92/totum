@@ -7,7 +7,6 @@ import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
-import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
@@ -740,7 +739,7 @@ private fun CastControl.letGo() {
 internal val Player.goesOnElsewhere: Boolean get() = playWhenReady && playbackState != Player.STATE_ENDED
 
 /**
- * Media3 [SimpleBasePlayer] driving ANY `:core:cast` [CastControl] (`DlnaControl`, `AirPlayControl`).
+ * Media3 player driving ANY `:core:cast` [CastControl] (`DlnaControl`, `AirPlayControl`).
  * Wrapped in [TimeMappedCastPlayer] by [NearbyCastSession] just like [ScreenPlayer].
  */
 @Suppress("TooManyFunctions")
@@ -757,7 +756,7 @@ internal class CastControlPlayer(
     private val onSubtitleLanguageChanged: (String?) -> Unit = {},
     onPhotoFailed: () -> Unit = {},
     now: () -> Long = System::currentTimeMillis,
-) : SimpleBasePlayer(Looper.getMainLooper()) {
+) : FarPlayer() {
 
     private val main = Handler(Looper.getMainLooper())
     private var parameters = PlaybackParameters.DEFAULT
@@ -805,7 +804,7 @@ internal class CastControlPlayer(
     override fun getState(): State {
         val snap = bridge.snapshot()
         val current = snap.items.getOrNull(snap.index)
-        val commands = nearbyCommands(snap.supportsVolume)
+        val commands = commandsWith(if (snap.supportsVolume) VOLUME_COMMANDS else emptyList())
         val deviceInfo = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE)
             .setMaxVolume(if (snap.supportsVolume) CastControlBridge.MAX_VOLUME else 0)
             .build()
@@ -891,15 +890,8 @@ internal class CastControlPlayer(
     }
 
     private companion object {
+        val VOLUME_COMMANDS =
+            listOf(Player.COMMAND_GET_DEVICE_VOLUME, Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS)
         const val MICROS_PER_MS = 1_000L
     }
 }
-
-@UnstableApi
-private fun nearbyCommands(supportsVolume: Boolean): Player.Commands = Player.Commands.Builder().apply {
-    SCREEN_COMMAND_IDS.forEach(::add)
-    if (supportsVolume) {
-        add(Player.COMMAND_GET_DEVICE_VOLUME)
-        add(Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS)
-    }
-}.build()

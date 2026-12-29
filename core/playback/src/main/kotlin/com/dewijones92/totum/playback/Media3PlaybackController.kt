@@ -1018,6 +1018,11 @@ public class Media3PlaybackController(
                         "gapless",
                         "not arming ${item.id.value}: it is the one playing"
                     )
+                    !controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) -> Diag.log(
+                        "gapless",
+                        "not arming ${item.id.value}: where $playing plays, none can wait behind it, so it is sent " +
+                            "when that one ends",
+                    )
                     else -> {
                         dropAfterCurrent(controller)
                         controller.addMediaItem(media3Item)

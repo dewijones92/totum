@@ -18,7 +18,7 @@ class ScreenCommandsTest {
             Player.COMMAND_SEEK_TO_PREVIOUS,
             Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
             Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
-        ).filterNot(SCREEN_COMMAND_IDS::contains)
+        ).filterNot(farCommandIds(holdsTheNext = false)::contains)
 
         assertTrue("the screen refuses commands $missing", missing.isEmpty())
     }
