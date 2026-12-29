@@ -81,6 +81,8 @@ class TheBrowserIsOfferedInTheLibraryTest {
         install = UpdateInstall.Failed(newest, "the line was cut")
         show()
         says("the line was cut")
+        install = UpdateInstall.Failed(newest, "a newer one", isBeingReplaced = true)
+        says("Try again in a few minutes")
         install = UpdateInstall.Idle
         newer = null
         says("no browser to get")

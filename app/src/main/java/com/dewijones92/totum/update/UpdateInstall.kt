@@ -25,7 +25,12 @@ sealed interface UpdateInstall {
 
     data class Refused(val release: Release, val why: String, override val inHand: Release? = null) : UpdateInstall
 
-    data class Failed(val release: Release, val why: String, override val inHand: Release? = null) : UpdateInstall
+    data class Failed(
+        val release: Release,
+        val why: String,
+        override val inHand: Release? = null,
+        val isBeingReplaced: Boolean = false,
+    ) : UpdateInstall
 }
 
 val UpdateInstall.summary: String

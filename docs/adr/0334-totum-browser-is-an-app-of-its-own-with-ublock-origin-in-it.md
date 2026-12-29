@@ -82,6 +82,10 @@ the Pi and the rule about merging read Latest; the workflow fails if Latest is e
 release's name. Totum fetches the file for the device's chip, checks its size, its app and its signature like an update of its own, and
 hands it to Android to install.
 
+Two files and a name cannot change in one moment. While they are being replaced a file can be missing, or already newer than the name says. Totum
+then installs nothing, says "⏳ A newer browser is being put up just now. Try again in a few minutes." and logs which of the two it saw. It
+never finishes half of an older browser, because the old file is gone from its address.
+
 ## Not chosen
 
 - **uBlock's signed file, untouched.** It works too. But then nothing outside uBlock can start its picker, and uBlock's own small window is the only

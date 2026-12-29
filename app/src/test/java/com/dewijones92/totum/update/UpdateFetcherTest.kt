@@ -9,6 +9,7 @@ import com.dewijones92.totum.data.update.FetchReason
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.ReleaseApk
 import com.dewijones92.totum.data.update.ReleaseLookup
+import com.dewijones92.totum.data.update.ReleasedApp
 import com.dewijones92.totum.data.update.UpdateFiles
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.domain.DownloadState
@@ -54,7 +55,11 @@ class UpdateFetcherTest {
     private val fetched = mutableListOf<String>()
     private val files by lazy {
         UpdateFiles({ temp.root }) { file, _ ->
-            if (file.readText() == BAD) ApkVerdict.Refused("it is bad") else ApkVerdict.Genuine
+            when (file.readText()) {
+                BAD -> ApkVerdict.Refused("it is bad")
+                NEWER -> ApkVerdict.BeingReplaced("0.1.1325")
+                else -> ApkVerdict.Genuine
+            }
         }
     }
     private var github: suspend () -> ReleaseLookup = { ReleaseLookup.Found(release(1324)) }
@@ -71,6 +76,9 @@ class UpdateFetcherTest {
         null,
         ReleaseApk(HttpUrl.of("https://example.org/v0.1.$build/totum.apk"), SIZE),
     )
+
+    private fun browser(build: Int) =
+        release(build).copy(tag = "browser", app = checkNotNull(ReleasedApp.browserFor(listOf("arm64-v8a"))))
 
     private fun url(build: Int) = "https://example.org/v0.1.$build/totum.apk"
 
@@ -399,6 +407,38 @@ class UpdateFetcherTest {
         assertEquals(listOf("refused v0.1.1324"), news.said)
     }
 
+    private fun TestScope.nothingToInstall(
+        fetcher: UpdateFetcher,
+        named: Release,
+        answers: suspend FlowCollector<DownloadState>.(File) -> Unit,
+    ) {
+        github = { ReleaseLookup.Found(named) }
+        server = answers
+        fetcher.start()
+        runCurrent()
+
+        val now = fetcher.state.value
+        assertTrue("$now", now is UpdateInstall.Failed && now.isBeingReplaced && "few minutes" in now.why)
+        assertNull(fetcher.releaseToInstall())
+        assertFalse(files.apkOf(named).exists())
+    }
+
+    @Test
+    fun `while a browser is being put up nothing can be installed, and a later tap gets it`() = runTest {
+        val works = server
+        val fetcher = fetcher()
+        nothingToInstall(fetcher, browser(1324)) { it.writeText(NEWER) }
+        nothingToInstall(fetcher, browser(1324)) { emit(DownloadState.Failed("HTTP 404")) }
+        nothingToInstall(fetcher, browser(1324).copy(apk = null)) { error("there is nothing to ask for") }
+
+        github = { ReleaseLookup.Found(browser(1325)) }
+        server = works
+        fetcher.start()
+        runCurrent()
+
+        assertEquals(UpdateInstall.Ready(browser(1325)), fetcher.state.value)
+    }
+
     @Test
     fun `once the app is up to date the old files go`() = runTest {
         part(1299, bytes = 80)
@@ -410,5 +450,6 @@ class UpdateFetcherTest {
     private companion object {
         const val SIZE = 100L
         const val BAD = "bad"
+        const val NEWER = "newer than its name"
     }
 }

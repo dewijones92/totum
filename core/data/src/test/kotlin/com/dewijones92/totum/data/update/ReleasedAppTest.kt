@@ -59,6 +59,28 @@ class ReleasedAppTest {
     }
 
     @Test
+    fun `while its file is newer than its name it is being replaced, not genuine and not a forgery`() {
+        val release = checkNotNull(releaseFrom(reply, TOTUM_REPOSITORY, tablet))
+        val expected = ApkFacts("com.dewijones92.totum.browser", null, setOf("aa11"))
+        fun verdictOn(version: String?, signers: Set<String> = setOf("aa11")) =
+            judgeApk(expected.copy(versionName = version, signers = signers), expected, release)
+
+        assertEquals(ApkVerdict.Genuine, verdictOn("0.1.1400"))
+        assertEquals(ApkVerdict.BeingReplaced("0.1.1401"), verdictOn("0.1.1401"))
+        assertTrue(verdictOn(null) is ApkVerdict.Refused)
+        assertTrue(verdictOn("0.1.1401", setOf("cc33")) is ApkVerdict.Refused)
+    }
+
+    @Test
+    fun `a half of an older browser is never finished, since its file is gone from the release`() {
+        val newest = checkNotNull(releaseFrom(reply, TOTUM_REPOSITORY, tablet))
+        val older = newest.copy(version = checkNotNull(AppVersion.parse("0.1.1390")))
+        val held = listOf(HeldUpdate(older, bytes = 60, whole = false))
+        val installed = checkNotNull(AppVersion.parse("0.1.1300"))
+        assertEquals(newest, chooseUpdate(installed, newest, true, held, null).release)
+    }
+
+    @Test
     fun `once it is installed there is nothing newer`() = runBlocking {
         var installed = "0"
         val release = checkNotNull(releaseFrom(reply, TOTUM_REPOSITORY, tablet))

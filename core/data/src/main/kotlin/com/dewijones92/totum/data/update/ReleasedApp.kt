@@ -8,6 +8,8 @@ public data class ReleasedApp(
     val versionIsIn: VersionIsIn,
     val key: String,
 ) {
+    public val isReplacedInPlace: Boolean get() = versionIsIn == VersionIsIn.NAME
+
     internal fun fileOf(version: AppVersion): String = "${apkName.removeSuffix(APK)}-$version$APK"
 
     public companion object {

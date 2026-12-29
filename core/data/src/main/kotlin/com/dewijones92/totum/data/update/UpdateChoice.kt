@@ -25,6 +25,7 @@ public fun chooseUpdate(
 ): UpdateChoice {
     val have = inHand?.let { maxOf(it, installed) } ?: installed
     val toFinish = held
+        .filterNot { newest.app.isReplacedInPlace }
         .filter { it.halfHere && it.release.version > have && it.release.version < newest.version }
         .maxByOrNull { it.release.version }
     return when {

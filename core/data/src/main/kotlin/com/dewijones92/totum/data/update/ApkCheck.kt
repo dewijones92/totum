@@ -12,6 +12,8 @@ public sealed interface ApkVerdict {
     public data object Genuine : ApkVerdict
 
     public data class Refused(val why: String) : ApkVerdict
+
+    public data class BeingReplaced(val found: String) : ApkVerdict
 }
 
 public fun judgeApk(archive: ApkFacts?, installed: ApkFacts, release: Release): ApkVerdict = when {
@@ -21,9 +23,9 @@ public fun judgeApk(archive: ApkFacts?, installed: ApkFacts, release: Release): 
     archive.signers.isEmpty() -> ApkVerdict.Refused("the file is not signed")
     archive.signers != installed.signers ->
         ApkVerdict.Refused("the file is signed with a different key from the installed Totum; Android would refuse it")
-    archive.versionName != release.version.toString() ->
-        ApkVerdict.Refused("the file is version ${archive.versionName}, not ${release.version}")
-    else -> ApkVerdict.Genuine
+    archive.versionName == release.version.toString() -> ApkVerdict.Genuine
+    archive.versionName != null && release.app.isReplacedInPlace -> ApkVerdict.BeingReplaced(archive.versionName)
+    else -> ApkVerdict.Refused("the file is version ${archive.versionName}, not ${release.version}")
 }
 
 public fun Release.apkDownload(): PlayableItem? = apk?.let {

@@ -102,7 +102,11 @@ private fun gettingSays(install: UpdateInstall): String? = when (install) {
     is UpdateInstall.Ready ->
         stringResource(if (install.allowAsked) R.string.browser_tile_allow else R.string.browser_tile_ready)
     is UpdateInstall.Refused -> stringResource(R.string.browser_tile_failed, install.why)
-    is UpdateInstall.Failed -> stringResource(R.string.browser_tile_failed, install.why)
+    is UpdateInstall.Failed -> if (install.isBeingReplaced) {
+        stringResource(R.string.browser_tile_later)
+    } else {
+        stringResource(R.string.browser_tile_failed, install.why)
+    }
 }
 
 const val BROWSER_TILE_TAG = "library-browser-tile"

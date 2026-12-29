@@ -1320,6 +1320,7 @@
     <string name="browser_tile_ready">✅ The browser is downloaded and checked. Tap to install it.</string>
     <string name="browser_tile_allow">✅ The browser is downloaded and checked. Allow Totum to install apps, then tap here again.</string>
     <string name="browser_tile_failed">⚠️ The browser did not arrive: %1$s. Tap to try again.</string>
+    <string name="browser_tile_later">⏳ A newer browser is being put up just now. Try again in a few minutes.</string>
     <string name="browser_tile_nothing">📡 There is no browser to get just now. Tap to look again.</string>
     <string name="browser_tile_update">🆕 A newer browser is out, which closes holes in the old one.</string>
     <string name="browser_tile_update_button">⬇️ Get version %1$s</string>

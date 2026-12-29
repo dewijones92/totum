@@ -30,7 +30,11 @@ internal class UpdateDelivery(
         val release = choice.release
         val item = release.apkDownload()
         if (item == null) {
-            fail(release, "the release has no ${release.app.apkName} to download", inHand)
+            if (release.app.isReplacedInPlace) {
+                beingReplaced(release, "its file is not there", inHand)
+            } else {
+                fail(release, "the release has no ${release.app.apkName} to download", inHand)
+            }
             return true
         }
         val onDisk = withContext(disk) {
@@ -57,7 +61,11 @@ internal class UpdateDelivery(
             return true
         }
         if (choice.reason == FetchReason.FINISHING && saysTheFileIsGone(failure)) return false
-        fail(release, failure, inHand)
+        if (release.app.isReplacedInPlace && saysTheFileIsGone(failure)) {
+            beingReplaced(release, failure, inHand)
+        } else {
+            fail(release, failure, inHand)
+        }
         return true
     }
 
@@ -93,6 +101,10 @@ internal class UpdateDelivery(
             ?: ApkVerdict.Refused("the downloaded file is not there")
         when (verdict) {
             ApkVerdict.Genuine -> ready(release)
+            is ApkVerdict.BeingReplaced -> {
+                withContext(disk) { files.apkOf(release).delete() }
+                beingReplaced(release, "its file is already v${verdict.found}", inHand)
+            }
             is ApkVerdict.Refused -> {
                 withContext(disk) { files.apkOf(release).delete() }
                 Diag.warn(TAG, "download: v${release.version} REFUSED, not handed to Android: ${verdict.why}")
@@ -115,8 +127,15 @@ internal class UpdateDelivery(
         news.failed(release, why)
     }
 
+    private fun beingReplaced(release: Release, how: String, inHand: Release?) {
+        Diag.warn(TAG, "dewidebug v${release.version} is being replaced just now: $how; nothing to install")
+        state.value = UpdateInstall.Failed(release, BEING_REPLACED, inHand, isBeingReplaced = true)
+        news.failed(release, BEING_REPLACED)
+    }
+
     private companion object {
         const val TAG = "update"
         const val PERCENT = 100
+        const val BEING_REPLACED = "a newer one is being put up just now, try again in a few minutes"
     }
 }
