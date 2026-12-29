@@ -3,9 +3,11 @@
 package com.dewijones92.totum.ui.kids
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,7 +39,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.kids.Aim
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Goal
+import com.dewijones92.totum.kids.KidsCorner
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -48,6 +55,8 @@ internal data class Board(val wide: Float, val high: Float) {
     fun spot(at: Dot): Offset = Offset(at.x * wide, at.y * high)
 
     fun dot(at: Offset): Dot = Dot((at.x / wide).coerceIn(0f, 1f), (at.y / high).coerceIn(0f, 1f))
+
+    fun unit(at: Offset): Dot = Dot(at.x / side, at.y / side)
 
     fun middleOf(foot: Dot, share: Float): Dot = Dot(foot.x, foot.y - side * share / 2 / high)
 }
@@ -68,6 +77,30 @@ internal fun Modifier.standing(board: Board, side: Dp, at: () -> Dot): Modifier 
     IntOffset((foot.x - side.toPx() / 2).roundToInt(), (foot.y - side.toPx()).roundToInt())
 }.size(side)
 
+internal class Landing(
+    val goals: List<Goal>,
+    private val reach: Float,
+    private val holds: ((Dot) -> Int?)? = null,
+    val fits: (Int) -> Boolean = { true },
+    val takes: (Int, Dot) -> Boolean,
+) {
+    fun aim(board: Board, from: Offset, to: Offset, middle: Offset): Aim? {
+        holds?.invoke(board.dot(to))?.let { return Aim(it, arrived = true) }
+        val inUnits = goals.map { it.copy(at = board.unit(board.spot(it.at))) }
+        return Aim.of(board.unit(from + middle), board.unit(to + middle), inUnits, reach)
+            ?.takeIf { it.sure || fits(it.goal) }
+    }
+}
+
+internal fun above(line: Float, goal: Dot, then: () -> Unit) = Landing(
+    goals = listOf(Goal(goal)),
+    reach = 0f,
+    holds = { foot -> 0.takeIf { foot.y < line } },
+) { _, _ ->
+    then()
+    true
+}
+
 @Composable
 internal fun Carried(
     board: Board,
@@ -75,21 +108,43 @@ internal fun Carried(
     side: Dp,
     spoken: String,
     tag: String,
-    onDrop: (Dot) -> Boolean,
+    lands: Landing,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val moved = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     val scope = rememberCoroutineScope()
-    val drop by rememberUpdatedState(onDrop)
+    val density = LocalDensity.current
+    val landing by rememberUpdatedState(lands)
+    var flies by remember { mutableStateOf(false) }
     val lively = rememberLively()
     val practice = LocalPractice.current
     fun letGo() {
-        val here = board.dot(board.spot(at) + moved.value)
-        val taken = drop(here)
-        if (!taken) practice.missed()
-        scope.launch { if (taken) moved.snapTo(Offset.Zero) else moved.animateTo(Offset.Zero, ROLLS_BACK) }
+        if (flies) return
+        val start = board.spot(at)
+        val middle = with(density) { Offset(0f, -side.toPx() / 2) }
+        val aim = landing.aim(board, from = start, to = start + moved.value, middle)
+        fun ends(there: Offset, meant: Aim?) {
+            val taken = meant != null && landing.takes(meant.goal, board.dot(there))
+            if (!taken && meant != null) practice.missed()
+            scope.launch { if (taken) moved.snapTo(Offset.Zero) else moved.animateTo(Offset.Zero, ROLLS_BACK) }
+        }
+        if (aim == null || aim.arrived) return ends(start + moved.value, aim)
+        val goal = landing.goals[aim.goal].at
+        val fitted = landing.fits(aim.goal)
+        flies = true
+        Diag.log(KidsCorner.TAG, "a piece that was let go on its way goes on by itself")
+        scope.launch {
+            val there = board.spot(goal) - middle
+            try {
+                moved.animateTo(there - start, GOES_ON)
+            } finally {
+                flies = false
+            }
+            val still = landing.goals.getOrNull(aim.goal)?.at == goal && landing.fits(aim.goal) == fitted
+            ends(there, aim.takeIf { still })
+        }
     }
     Box(
         contentAlignment = Alignment.BottomCenter,
@@ -103,13 +158,14 @@ internal fun Carried(
             .testTag(tag)
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+                if (flies) return@clickable
                 lively.touch()
                 onTap()
             }
             .pointerInput(board, at) {
                 detectDragGestures(onDragEnd = ::letGo, onDragCancel = ::letGo) { change, by ->
                     change.consume()
-                    scope.launch { moved.snapTo(moved.value + by) }
+                    if (!flies) scope.launch { moved.snapTo(moved.value + by) }
                 }
             }
             .sparkling(lively),
@@ -117,4 +173,6 @@ internal fun Carried(
     )
 }
 
+private val GOES_ON = tween<Offset>(GOES_ON_MS, easing = FastOutSlowInEasing)
+private const val GOES_ON_MS = 380
 private val ROLLS_BACK = spring<Offset>(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)

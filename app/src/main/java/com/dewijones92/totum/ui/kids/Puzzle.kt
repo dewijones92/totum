@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Goal
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Sorting
 import com.dewijones92.totum.kids.Words
@@ -90,6 +91,7 @@ internal fun Puzzling(
         return fits
     }
     val side = maxOf(board.share(bench.share), 64.dp)
+    val goals = sorting.places.map { Goal(look.goes(it), open = it in sorting.open) }
     sorting.pieces.indices.filter { it !in sorting.placed }.forEach { nth ->
         key(nth) {
             Carried(
@@ -98,7 +100,9 @@ internal fun Puzzling(
                 side = side,
                 spoken = Words.written(travels.clip(look.word(nth))),
                 tag = "${look.tag}$nth",
-                onDrop = { there -> put(nth, sorting.nearest(there, board, look)) },
+                lands = Landing(goals, look.reach, fits = { sorting.fits(nth, sorting.places[it]) }) { place, _ ->
+                    put(nth, sorting.places[place])
+                },
                 onTap = { if (!put(nth, sorting.pieces[nth].goesTo)) practice.missed() },
             ) { piece(nth, side) }
         }
@@ -109,11 +113,6 @@ internal fun Puzzling(
     val from = board.middleOf(waits, bench.share)
     val around = Ringed(waits, side, thing = "${look.tag}$asked")
     Helping(sorting.placed, board, from, look.goes(place), look.act, around) { put(asked, place) }
-}
-
-private fun Sorting.nearest(there: Dot, board: Board, look: PuzzleLook): Int? {
-    fun away(place: Int) = (board.spot(look.goes(place)) - board.spot(there)).getDistance()
-    return places.minByOrNull(::away)?.takeIf { away(it) < look.reach * board.side }
 }
 
 @Composable

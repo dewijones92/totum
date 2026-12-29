@@ -73,7 +73,10 @@ internal fun PaintsStop(travels: Travels, look: Look) {
                 bowl(mixing.shown, mixing.asked?.from.takeIf { hinted }.orEmpty().filter { it !in mixing.poured })
             },
         )
-        val asks = Asks(mixing.nth to mixing.poured.size, mixing.next?.ordinal, board.middleOf(table.foot, table.share))
+        val into = board.middleOf(table.foot, table.share)
+        val asks = Asks(mixing.nth to mixing.poured.size, mixing.next?.ordinal, into) {
+            mixing.pour(Paint.entries[it]) != mixing
+        }
         val offers = OfferLook(Act.MIX, KIDS_POT_TAG, ::word)
         Offering(board, bench, Paint.entries.size, asks, offers, travels, ::pour) { nth, _ ->
             Spacer(Modifier.fillMaxSize().drawBehind { pot(Paint.entries[nth].colour) })

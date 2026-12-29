@@ -45,6 +45,7 @@ import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Baking
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Goal
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Topping
 import com.dewijones92.totum.kids.WordId
@@ -124,6 +125,9 @@ internal fun Fruit(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
         FRUIT_WORDS[drawn]?.let { travels.say(it, after = Noise.POP) }
         return true
     }
+    val free = PLACES[cake.toppings.size % PLACES.size]
+    fun onCake(foot: Dot) = at.dot(board.spot(foot) - Offset(0f, board.side * 0.06f))
+    fun overTheCake(foot: Dot): Int? = 0.takeIf { at.onTheCake(onCake(foot)) }
     at.Standing(cake, Modifier.testTag(KIDS_CAKE_TAG))
     Shelf(board, TOPPINGS.size) { nth, side, _ ->
         val drawn = TOPPINGS[nth]
@@ -133,8 +137,10 @@ internal fun Fruit(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
             side = side,
             spoken = FRUIT_WORDS[drawn]?.let { Words.written(travels.clip(it)) } ?: drawn,
             tag = "$KIDS_TOPPING_TAG$nth",
-            onDrop = { there -> put(drawn, at.dot(board.spot(there) - Offset(0f, board.side * 0.06f))) },
-            onTap = { put(drawn, PLACES[cake.toppings.size % PLACES.size]) },
+            lands = Landing(listOf(Goal(at.onBoard(free))), reach = 0f, ::overTheCake) { _, foot ->
+                put(drawn, onCake(foot))
+            },
+            onTap = { put(drawn, free) },
         ) { Drawn(drawn, side * 0.92f) }
     }
     val first = shelfAt(0, TOPPINGS.size).let { Dot(it.x, it.y - 0.05f) }
@@ -156,7 +162,7 @@ internal fun Candles(board: Board, baking: Baking, travels: Travels, onCandle: (
             side = side,
             spoken = spoken,
             tag = "$KIDS_CANDLE_TAG$nth",
-            onDrop = { there -> (there.y < 0.75f).also { if (it) onCandle(nth) } },
+            lands = above(0.75f, Dot(0.5f, 0.2f)) { onCandle(nth) },
             onTap = { onCandle(nth) },
         ) { Spacer(Modifier.fillMaxSize().drawBehind { waitingCandle(KidsPaints[nth % 4]) }) }
     }

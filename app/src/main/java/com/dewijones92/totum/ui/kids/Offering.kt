@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Goal
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Order
 import com.dewijones92.totum.kids.Passenger
@@ -38,7 +39,7 @@ import kotlin.math.roundToInt
 
 internal class OfferLook(val act: Act, val tag: String, val word: (Int) -> String, val reach: Float = 0.42f)
 
-internal class Asks(val step: Any, val offer: Int?, val to: Dot)
+internal class Asks(val step: Any, val offer: Int?, val to: Dot, val fits: (Int) -> Boolean)
 
 @Composable
 internal fun Offering(
@@ -55,7 +56,6 @@ internal fun Offering(
     fun give(nth: Int): Boolean = onGive(nth).also { taken ->
         travels.tells(if (taken) Happening.InPlace else Happening.SomethingElse)
     }
-    fun near(there: Dot) = (board.spot(asks.to) - board.spot(there)).getDistance() < look.reach * board.side
     val side = maxOf(board.share(bench.share), 64.dp)
     repeat(many) { nth ->
         key(nth) {
@@ -65,7 +65,7 @@ internal fun Offering(
                 side = side,
                 spoken = Words.written(travels.clip(look.word(nth))),
                 tag = "${look.tag}$nth",
-                onDrop = { there -> near(there) && give(nth) },
+                lands = Landing(listOf(Goal(asks.to)), look.reach, fits = { asks.fits(nth) }) { _, _ -> give(nth) },
                 onTap = { if (!give(nth)) practice.missed() },
             ) { piece(nth, side) }
         }
@@ -128,7 +128,7 @@ internal fun Serves(
         Wants(room.bubble, look, serving.orders[here], given = if (serving.done) Int.MAX_VALUE else serving.given)
     }
     val offer = serving.asked?.let { it.kind ?: 0 }
-    val asks = Asks(serving.nth to serving.given, offer, room.mouth(board))
+    val asks = Asks(serving.nth to serving.given, offer, room.mouth(board)) { serving.fits(it % look.goods.size) }
     val offered = OfferLook(look.act, look.tag, { look.goods[it % look.goods.size].word.value })
     Offering(board, bench, many, asks, offered, travels, ::give) { nth, high ->
         Drawn(look.goods[nth % look.goods.size].drawn, high)
