@@ -31,7 +31,7 @@ With animations off, both stand still. The hand is a share of the board, between
 ### The voice and the hand take turns, and Mango asks again, but not for ever
 
 - The hand waits until nothing sounds, and Mango waits until the hand has shown its movement.
-- With nobody touching, Mango asks again after 7 seconds of quiet, then after 14 and 28 more, and then goes quiet until somebody touches the screen (`Guide.ASKS_AFTER_MS`). The four games follow the same rule.
+- With nobody touching, Mango asks again after 6 seconds of quiet, then after 14 and 28 more, and then goes quiet until somebody touches the screen (`Guide.ASKS_AFTER_MS`). The four games follow the same rule.
 - `SoundsInTurn` is the one queue: a word that has begun is said to its end, also when a child acts in the middle of it. The sound of a touch comes at once. Of all that waits only the newest is said.
 - It is silent at once when the app leaves the screen, when the evening comes and when the visit ends. A tune or a row of beats is waited for to its end, like a word. Only one sound that lasts over 10 seconds is not (none of ours does), so the hand comes also when the voice hangs.
 
@@ -47,7 +47,7 @@ While a piece is on its way by itself (0.4 seconds), another piece or Mango's he
 
 ### The flight is something to do
 
-The plane loops the loop at a touch. Three clouds with a face and two whales come by, one after the other, slowest in the middle, where nothing lies over them. 🚂 comes halfway through the flight. 🏠 is there all the time, and with a screen reader 🚂 is there from the start.
+The plane loops the loop at a touch. Three clouds with a face and two whales come by, one after the other, slowest in the middle. They come up and go down inside the board, so none of them is ever under 🚂 or 🏠: a child who reaches for a whale must not end the flight. On an upright screen 🚂 stands higher for that. 🚂 comes halfway through the flight. 🏠 is there all the time, and with a screen reader 🚂 is there from the start.
 With animations off the flight used to be over at once. Now it stands still at each of the five things for its share of the time. It ends by itself as before.
 
 ### What is being made is shown, and with what
