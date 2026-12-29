@@ -5,6 +5,7 @@ import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvs
+import com.dewijones92.totum.playback.cast.tv.StayChoice
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -20,6 +21,10 @@ sealed interface NearbyPairingUiState {
     data class Starting(override val device: DiscoveredDevice) : NearbyPairingUiState
     data class AwaitingPin(override val device: DiscoveredDevice) : NearbyPairingUiState
     data class Verifying(override val device: DiscoveredDevice) : NearbyPairingUiState
+
+    /** Paired before this was asked, so its answer is still missing. */
+    data class WhoseTv(override val device: DiscoveredDevice) : NearbyPairingUiState
+
     data class Failed(override val device: DiscoveredDevice, val reason: String) : NearbyPairingUiState
 }
 
@@ -30,8 +35,10 @@ internal class PinPairing(
     private val ioDispatcher: CoroutineDispatcher,
     private val pairingFactory: (DiscoveredDevice) -> NearbyPairing,
 ) {
+    private class Said(val pin: String = "", val choice: StayChoice? = null)
+
     private class Asking(val device: DiscoveredDevice) {
-        val answers = Channel<String>(Channel.CONFLATED)
+        val answers = Channel<Said>(Channel.CONFLATED)
     }
 
     private val shown = MutableStateFlow<NearbyPairingUiState?>(null)
@@ -46,14 +53,22 @@ internal class PinPairing(
     }
 
     suspend fun paired(device: DiscoveredDevice): HapCredentials? {
-        if (!isPaired(device)) askFor(device)
+        when {
+            !isPaired(device) -> askFor(device)
+            device.protocol == DiscoveredProtocol.TOTUM_TV && tvs.stayOf(device.deviceId.orEmpty()) == null ->
+                askWhoseTv(device)
+        }
         return if (device.protocol == DiscoveredProtocol.AIRPLAY) credentialsOf(device) else null
     }
 
-    fun submit(pin: String) = answer(pin.trim())
+    fun submit(pin: String, choice: StayChoice?) = answer(Said(pin.trim(), choice))
+
+    fun answerWhoseTv(choice: StayChoice?) {
+        if (shown.value is NearbyPairingUiState.WhoseTv) answer(Said(choice = choice))
+    }
 
     fun retry() {
-        if (shown.value is NearbyPairingUiState.Failed) answer("")
+        if (shown.value is NearbyPairingUiState.Failed) answer(Said())
     }
 
     @Synchronized
@@ -65,22 +80,37 @@ internal class PinPairing(
         credentials.load(NearbyDeviceController.credentialKey(device))
 
     @Synchronized
-    private fun answer(words: String) {
+    private fun answer(words: Said) {
         val mine = asking ?: return
         shown.value = when (shown.value) {
             is NearbyPairingUiState.AwaitingPin -> NearbyPairingUiState.Verifying(mine.device)
             is NearbyPairingUiState.Failed -> NearbyPairingUiState.Starting(mine.device)
+            is NearbyPairingUiState.WhoseTv -> null
             else -> return
         }
         mine.answers.trySend(words)
     }
 
-    private suspend fun askFor(device: DiscoveredDevice) {
-        val mine = Asking(device)
-        synchronized(this) {
-            asking?.let(::end)
-            asking = mine
+    private suspend fun askWhoseTv(device: DiscoveredDevice) {
+        val mine = begin(device)
+        try {
+            show(mine, NearbyPairingUiState.WhoseTv(device))
+            val choice = mine.answers.receive().choice
+            Diag.log(TAG, "dewidebug nearby whose TV \"${device.name}\" is: ${choice ?: "not answered now"}")
+            choice?.let { tvs.answer(device.deviceId.orEmpty(), it) }
+        } finally {
+            end(mine)
         }
+    }
+
+    @Synchronized
+    private fun begin(device: DiscoveredDevice): Asking {
+        asking?.let(::end)
+        return Asking(device).also { asking = it }
+    }
+
+    private suspend fun askFor(device: DiscoveredDevice) {
+        val mine = begin(device)
         try {
             while (!pairs(mine)) {
                 mine.answers.receive()
@@ -102,8 +132,8 @@ internal class PinPairing(
             if (begun.isFailure) return failed(mine, begun, "Could not start pairing")
             show(mine, NearbyPairingUiState.AwaitingPin(device))
             Diag.log(TAG, "dewidebug nearby PIN prompt active on \"${device.name}\"")
-            val pin = mine.answers.receive()
-            val finished = apart { session.finish(pin) }
+            val said = mine.answers.receive()
+            val finished = apart { session.finish(said.pin, said.choice) }
             if (finished.isFailure) return failed(mine, finished, "Wrong PIN or pairing refused")
             finished.getOrNull()?.let { credentials.save(NearbyDeviceController.credentialKey(device), it) }
             Diag.log(TAG, "dewidebug nearby paired with \"${device.name}\"; connecting now")
@@ -132,7 +162,7 @@ internal class PinPairing(
         if (asking !== mine) return
         asking = null
         shown.value = null
-        Diag.log(TAG, "dewidebug nearby asks for no PIN of \"${mine.device.name}\" any more")
+        Diag.log(TAG, "dewidebug nearby asks nothing about \"${mine.device.name}\" any more")
     }
 
     private companion object {

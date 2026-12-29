@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.tv.PairedTvs
+import com.dewijones92.totum.playback.cast.tv.StayChoice
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +112,10 @@ class NearbyDeviceController(
         connectInternal(device, pendingItem = pendingItem)
     }
 
-    fun submitPin(pin: String) = pins.submit(pin)
+    fun submitPin(pin: String, choice: StayChoice? = null) = pins.submit(pin, choice)
+
+    /** Null is "not now": the TV stays as it is, and is asked about when it is next chosen. */
+    fun answerWhoseTv(choice: StayChoice?) = pins.answerWhoseTv(choice)
 
     fun retryPairing() = pins.retry()
 

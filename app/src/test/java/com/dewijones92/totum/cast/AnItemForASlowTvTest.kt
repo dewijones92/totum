@@ -9,6 +9,7 @@ import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
+import com.dewijones92.totum.playback.cast.tv.StayChoice
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,7 +59,7 @@ class AnItemForASlowTvTest {
     private inner class Rig(private val test: TestScope) {
         val playback = FakePlaybackController().apply { nearbyAnswersAtOnce = false }
         val played = mutableListOf<String>()
-        val pairedTvs = PairedTvsInMemory("phone-1", "A phone").apply { keep("tv-1", "a secret") }
+        val pairedTvs = PairedTvsInMemory("phone-1", "A phone").apply { keep("tv-1", "a secret", StayChoice.MINE) }
         val operations = Operations()
         var phoneSelected = 0
         val shown: List<String> get() = operations.running.value.map { it.subject }
@@ -124,7 +125,7 @@ class AnItemForASlowTvTest {
 
     private object KnowsItsPin : NearbyPairing {
         override fun begin() = Unit
-        override fun finish(pin: String): HapCredentials? {
+        override fun finish(pin: String, choice: StayChoice?): HapCredentials? {
             check(pin == "246810") { "that is not the TV's PIN" }
             return null
         }
@@ -418,6 +419,24 @@ class AnItemForASlowTvTest {
         answers(totumTv)
 
         assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `an item waits while it is asked whose TV it is, and plays whatever is answered`() {
+        listOf(StayChoice.MINE, StayChoice.VISIT, null).forEach { choice ->
+            rigged {
+                pairedTvs.keep("tv-1", "a secret")
+                chooses("a", on = totumTv)
+                waits(90_000)
+                assertEquals("nothing is sent before", 0, playback.nearbyConnects.size)
+
+                controller.answerWhoseTv(choice)
+                waits(1_000)
+                answers(totumTv)
+
+                assertEquals("$choice", listOf("a"), played)
+            }
+        }
     }
 
     @Test

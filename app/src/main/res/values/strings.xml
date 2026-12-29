@@ -1815,6 +1815,14 @@
     <string name="nearby_pin_pair">🔗 Pair</string>
     <string name="nearby_pin_retry">🔄 Try again</string>
     <string name="nearby_pin_cancel">Cancel</string>
+    <string name="whose_tv_question">Whose TV is it?</string>
+    <string name="whose_tv_title">📺 Whose TV is %1$s?</string>
+    <string name="whose_tv_once">Until you answer, everything works as before.</string>
+    <string name="whose_tv_mine">🏠 My TV</string>
+    <string name="whose_tv_mine_means">It knows this phone until you forget it there.</string>
+    <string name="whose_tv_visit">👋 Just visiting</string>
+    <string name="whose_tv_visit_means">It forgets this phone by itself: after 24 hours, or after 6 hours without use.</string>
+    <string name="whose_tv_later">⏭️ Not now</string>
     <string name="no_captions_picture_only">💬 No subtitles: this film only has picture ones, which %1$s can\'t show</string>
     <string name="no_captions_none">💬 No subtitles: this film has none</string>
     <string name="no_captions_not_answered">💬 No subtitles: Jellyfin didn\'t answer when asked for them</string>

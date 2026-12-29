@@ -24,6 +24,7 @@ import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
+import com.dewijones92.totum.playback.cast.tv.StayChoice
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.targets.InMemoryTargetColours
@@ -93,7 +94,7 @@ class ChromecastSendsTest {
 
     private object TakesAnyPin : NearbyPairing {
         override fun begin() = Unit
-        override fun finish(pin: String): HapCredentials? = null
+        override fun finish(pin: String, choice: StayChoice?): HapCredentials? = null
         override fun close() = Unit
     }
 

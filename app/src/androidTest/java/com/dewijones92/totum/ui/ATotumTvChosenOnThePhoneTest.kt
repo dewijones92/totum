@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.MediaItemId
@@ -27,6 +28,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.FakeMemory
 import com.dewijones92.totum.playback.cast.tv.FakeTvPlayer
+import com.dewijones92.totum.playback.cast.tv.StayChoice
 import com.dewijones92.totum.playback.cast.tv.TV_ID
 import com.dewijones92.totum.playback.cast.tv.TotumTvControl
 import com.dewijones92.totum.playback.cast.tv.TvFacts
@@ -37,11 +39,14 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.cast.NEARBY_OPTION_PREFIX
 import com.dewijones92.totum.ui.cast.NEARBY_PIN_INPUT_TAG
 import com.dewijones92.totum.ui.cast.NEARBY_PIN_RETRY_TAG
-import com.dewijones92.totum.ui.cast.NEARBY_PIN_SUBMIT_TAG
+import com.dewijones92.totum.ui.cast.WHOSE_TV_ANSWER_PREFIX
+import com.dewijones92.totum.ui.cast.WHOSE_TV_LATER_TAG
+import com.dewijones92.totum.ui.cast.WhoseTvDialog
 import com.dewijones92.totum.ui.player.FULL_PLAYER_TAG
 import com.dewijones92.totum.ui.queue.PLAY_ON_ROW_TAG
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -51,8 +56,9 @@ class ATotumTvChosenOnThePhoneTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val memory = FakeMemory()
     private val receiver = TvReceiver(
-        memory = FakeMemory(),
+        memory = memory,
         facts = { TvFacts(TV_ID, TV, "AVC:1080", 1080) },
         player = FakeTvPlayer(),
         newPin = { PIN },
@@ -78,7 +84,7 @@ class ATotumTvChosenOnThePhoneTest {
         compose.waitForNode(hasTestTag(NEARBY_PIN_INPUT_TAG), WAIT_MS)
         compose.onNodeWithTag(NEARBY_PIN_INPUT_TAG).performTextInput(pin)
         if (pin == PIN) picture("phone-totum-tv-pin")
-        compose.onNodeWithTag(NEARBY_PIN_SUBMIT_TAG).performClick()
+        compose.onNodeWithTag(WHOSE_TV_ANSWER_PREFIX + "visit").performScrollTo().performClick()
     }
 
     @Test
@@ -110,6 +116,7 @@ class ATotumTvChosenOnThePhoneTest {
         compose.waitUntil(WAIT_MS) { controller.nearbyConnects.size == 1 }
         assertEquals(TV_ID, controller.nearbyConnects.single().first.deviceId)
         assertTrue(container.nearbyDevices.isPaired(container.nearbyScanner.devices.value.single()))
+        assertNotNull("the TV knows that it is a visit", memory.phones().single().visit)
 
         compose.runOnIdle { controller.emitState(playing) }
         compose.waitForNode(hasText("📺 Picture and sound play, only the sound converted, on $TV"), WAIT_MS)
@@ -127,6 +134,22 @@ class ATotumTvChosenOnThePhoneTest {
         }
         compose.waitForNode(hasText(why.inFull.removeSuffix("."), substring = true), WAIT_MS)
         picture("phone-totum-tv-failure")
+    }
+
+    @Test
+    fun aTvPairedBeforeTheQuestionIsAskedAboutWithTwoAnswersAndNotNow() {
+        val answers = mutableListOf<StayChoice?>()
+        val tv = DiscoveredDevice(ID, TV, "127.0.0.1", 8766, DiscoveredProtocol.TOTUM_TV, deviceId = TV_ID)
+        compose.setContent { TotumTheme { WhoseTvDialog(tv) { answers += it } } }
+
+        compose.waitForNode(hasText("Whose TV is $TV?", substring = true), WAIT_MS)
+        picture("phone-totum-tv-whose")
+        listOf("mine", "visit").forEach {
+            compose.onNodeWithTag(WHOSE_TV_ANSWER_PREFIX + it).performScrollTo().performClick()
+        }
+        compose.onNodeWithTag(WHOSE_TV_LATER_TAG).performClick()
+
+        compose.runOnIdle { assertEquals(listOf(StayChoice.MINE, StayChoice.VISIT, null), answers) }
     }
 
     private fun sending(plays: StepState) = Sending(
