@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.cast.SessionAvailabilityListener
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
@@ -26,6 +28,7 @@ internal class CastSessions(
 ) : SessionAvailabilityListener {
     private val link = CastLink()
     private val back = LinkIsBack(isElsewhere, there)
+    private val main = Handler(Looper.getMainLooper())
     private var manager: SessionManager? = null
     private var session: CastSession? = null
 
@@ -46,7 +49,8 @@ internal class CastSessions(
         back.isOver()
         val isBack = link.isBack()
         if (isBack && isElsewhere()) {
-            Diag.log("cast", "dewidebug the link to the TV is back, but another device was chosen meanwhile")
+            Diag.log("cast", "dewidebug the link to the TV is back, but another device was chosen meanwhile: let go")
+            now?.let(::letGo)
             return
         }
         receivers.attach(now?.remoteMediaClient)
@@ -60,6 +64,14 @@ internal class CastSessions(
         )
         val client = now?.remoteMediaClient
         if (isBack && client != null) back.ask { answer -> askWhatItHas(client, answer) } else there(null)
+    }
+
+    /**
+     * A session that stays would count as chosen, and choosing that TV later would then change nothing. What the TV
+     * plays goes on. Not at once, because the framework is still telling its listeners that the session is back.
+     */
+    private fun letGo(resumed: CastSession) {
+        main.post { manager?.takeIf { it.currentCastSession === resumed && isElsewhere() }?.endCurrentSession(false) }
     }
 
     /** Its last word is from before the link broke, and the client only reckons on from that. */

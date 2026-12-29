@@ -41,6 +41,8 @@ still hears it go on, and a move from one device to another is no loss.
   pauses the item here. When it is back, the TV is asked what it has. If it still plays, it plays on there. If it has the same item, its own
   place counts, because the TV may have played on for a minute. An item that was started on the phone meanwhile keeps the phone's place, also when it
   is paused again (`OnlyWaitsHere`). An answer that comes after another device was chosen is dropped (`LinkIsBack`).
+  A link that is back when another device already has the item is let go, and the TV plays on: it would else count as chosen, and choosing that TV
+  later would do nothing.
 - **Play that is pressed here at once counts.** The session tells of the loss before the player says that it is paused, so for up to 2 s the app shows
   the item as waiting (`WaitsHere`). Play ends that. Whoever connects after a loss knows of it too, but the place is saved only once (`GoneDevices`).
 - **A page that comes back** finds the item paused on the phone and offers "▶️ Watch here".
@@ -80,7 +82,7 @@ The same song had ended with auto-play next off, so nothing followed. Only the l
 - **One line with a button**: "⏹️ Auto-play next is off, so the queue stays here", and "Turn on and go on". It stands in the card of the device that plays, or
   in a strip of its own in the player and the small player. The button turns the setting on and does what the end would have done.
 - **Only when that is the reason** (`staysOnlyForAutoPlay`): not when a sleep timer or repeat one is why it stopped, and not when nothing would follow. A shuffled
-  repeat counts only when it has something to start: a group, or the queue. It asks
+  repeat counts only when it has something to start: a group, the queue, or a related video when Explore is on. It asks
   `NextLine`, which the notification uses too. It goes when something else plays or the setting is turned on.
 - **Under the kid lock the queue always goes on.** After unlocking, the chosen setting counts again, so the queue can stop where it went on before. The
   line says that too.
@@ -108,4 +110,5 @@ The same song had ended with auto-play next off, so nothing followed. Only the l
 
 `APageThatGoesAwayTest`, `CastLinkTest`, `WaitsHereTest`, `GoneDevicesTest` and `TimeMappedCastPlayerTest` on the JVM; `ADeviceThatGoesAwayPausesHereTest` with the real service, a stand-in page and a stand-in Totum TV;
 `AnItemThatIsOverIsFollowedAgainTest` plays an item twice over the real bridge and the real DLNA code against a made-up renderer, and
-tries every order of three commands out of sixteen; `UnheardFetchesTest` has the log line. `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest` and `AutoAdvanceLoopTest` have the queue that stays. `page-goodbye-check.py` closes and reloads the real page in a real browser and measures how long it is away. A Chromecast was not tried.
+tries every order of three commands out of sixteen; `UnheardFetchesTest` has the log line. `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest` and `AutoAdvanceLoopTest` have the queue that stays. `page-goodbye-check.py` closes and reloads the real page in a real browser and measures how long it is away. A Chromecast was not tried, and
+no test ends the link that is back.
