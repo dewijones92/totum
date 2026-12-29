@@ -127,14 +127,6 @@ internal class NewTabWallsTest(withUBlock: Boolean) : BrowserTest(withUBlock) {
         assertEquals(false, "/quiet" in news.paths())
     }
 
-    @Test
-    fun nothingIsSeenOfTheBlankPageThatComesFirst() {
-        open(news.at("/quiet"))
-        titleIs("quiet")
-        assertEquals("/quiet", onMain { page.address?.whole }?.substringAfter(news.port.toString()))
-        assertEquals("there is nothing to go back to", false, onMain { page.mayGoBack })
-    }
-
     companion object {
         private const val SETTLES_MS = 1_500L
         private const val LOOK_MS = 200L

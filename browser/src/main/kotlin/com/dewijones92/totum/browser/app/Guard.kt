@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dewijones92.totum.browser.AdBlockerState
 import com.dewijones92.totum.browser.BrowserLog
+import com.dewijones92.totum.browser.Doorstep
 import com.dewijones92.totum.browser.Happened
 import com.dewijones92.totum.browser.PageAddress
 import com.dewijones92.totum.browser.TabId
@@ -43,7 +44,7 @@ internal class Guard(
     fun start() {
         wallFailed = false
         settle(AdBlockerState.STARTING)
-        Engine.shutTheWayHome(doorstep.place).whenDone(
+        Engine.shutTheWayHome(doorstep.stand()).whenDone(
             {
                 wayHomeIsShut = true
                 settle(blocker)

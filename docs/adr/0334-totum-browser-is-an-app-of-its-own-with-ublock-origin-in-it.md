@@ -47,7 +47,9 @@ hides, brings back and survives its own update inside an app of ours, and that t
   tab shows. It stops a step from the internet into the home after it knows the address and before it sends anything. A new tab shows nothing
   yet, so there it stopped nothing: a name handed over by another app that stands for a home address opened. Now every page that the person did not type
   is loaded from a blank page of the browser itself (`Doorstep`), on a port of this device that the engine is told to count as public. The blank page
-  leaves no trace in the tab's history. Without it no page opens at all.
+  leaves no trace in the tab's history. Without it no page opens at all, and "Try again" tries it again too. The port counts as public for every page,
+  not only for a new tab. It gives the same blank page to whatever is asked and repeats nothing of it, so a page or an app that finds it learns
+  that this browser runs and no more.
 - **A window that a page opens is looked up first.** The engine loads it by itself, so it cannot start from the blank page. The browser asks the engine what
   the name stands for, and opens nothing when one of the answers is in the home. No answer, or an empty one, opens nothing either and says that there is no such site: else a
   hostile name server had only to fail the first question. 🔄 then goes over the blank page, where the engine looks and compares by itself. What this
