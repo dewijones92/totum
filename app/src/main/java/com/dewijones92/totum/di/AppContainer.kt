@@ -31,6 +31,10 @@ import com.dewijones92.totum.cast.RememberingScanner
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.cast.settleCastHandOver
+import com.dewijones92.totum.clock.ClockCodec
+import com.dewijones92.totum.clock.ClockController
+import com.dewijones92.totum.clock.clockController
+import com.dewijones92.totum.clock.withClock
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
@@ -718,6 +722,7 @@ interface AppContainer {
 
     val exsurge: ExsurgeController
     val dailyAlarms: DailyAlarmController
+    val clock: ClockController
     val workApps: WorkAppsQuiet
     val phoneUse: PhoneUse
 
@@ -1552,7 +1557,7 @@ class DefaultAppContainer(
             progress = playbackProgressStore,
             settings = appPreferences.asBackupSettings().withPins(pinStore)
                 .withRecent(recentActions).withNotForMe(notForMe).withBedtime(bedtime).withWorkApps(workApps)
-                .withDailyAlarms(dailyAlarms).withRecorderChoices(RecorderChoiceStore(context))
+                .withDailyAlarms(dailyAlarms).withClock(clock).withRecorderChoices(RecorderChoiceStore(context))
                 .withKidTv(kidTv).withKidsCorner(kidsCorner).withTreat(treat).withPhoneUse(phoneUse)
                 .withPlayOn { targets }.withTargetColours { targets }.withMoments(moments)
                 .withPlayerChoices(playbackSpeedStore, volumeBoostStore),
@@ -1570,6 +1575,7 @@ class DefaultAppContainer(
                     "phone-use" to phoneUse.settings,
                     "work-apps" to workApps.settings,
                     "daily-alarms" to dailyAlarms.view.map { it.alarms }.distinctUntilChanged(),
+                    "clock" to clock.view.map { ClockCodec.encodeKept(it) }.distinctUntilChanged(),
                     "target-colours" to flow { emitAll(targets.colourChoices) },
                     "player-choices" to playbackSpeedStore.saves.combine(volumeBoostStore.saves, ::Pair),
                 ),
@@ -1826,6 +1832,8 @@ class DefaultAppContainer(
             exemptBecause = ::kidTvPlaying,
         )
     }
+    override val clock: ClockController by lazy { clockController(context, applicationScope) }
+
     override val dailyAlarms by lazy {
         dailyAlarmController(
             context,
@@ -2108,6 +2116,7 @@ class DefaultAppContainer(
                 },
                 exsurge = {
                     exsurge.diagnostics + ExsurgeLiveUpdate.diagnostics(context) + dailyAlarms.diagnostics +
+                        clock.diagnostics +
                         OverAPin.diagnostics(context) +
                         workApps.diagnostics + bedtime.diagnostics + phoneUse.diagnostics +
                         RecorderDiagnostics.values(context) +

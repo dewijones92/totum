@@ -3,7 +3,7 @@ title: The mini player shows every mode that is on
 kind: feature
 status: built 2026-11-06
 area: player
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # The mini player shows every mode that is on
@@ -28,6 +28,7 @@ package), lists what is on; the mini player, the playback notification and diagn
 | 👶 Kid lock | the kid lock is on | opens the player |
 | 🔕 Work apps quiet | the work-app quiet hours are snoozing now (`WorkAppsStatus.Quiet`) | opens the work-apps page |
 | ⏰ Sleep timer on | any sleep timer is armed | opens the player |
+| ⏳ Timer running | a timer of the [clock](clock.md) counts down | opens the clock |
 | 📶 Data limit reached | the [daily mobile-data limit](mobile-data-budget.md) is reached and the connection is metered | opens the player |
 
 Left out on purpose: skip silences and volume boost are chosen deliberately in the quick strip and read there, and
