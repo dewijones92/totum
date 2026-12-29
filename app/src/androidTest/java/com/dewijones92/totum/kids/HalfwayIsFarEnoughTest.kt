@@ -111,11 +111,17 @@ class HalfwayIsFarEnoughTest(
     }
 
     private fun oneRightAfterTheOther(pieces: List<String>, tag: String, goal: Offset) {
+        letsGoOneByOne(pieces, tag, goal, last = HALFWAY)
+        games.pass(ms = 2 * LANDS_MS)
+    }
+
+    private fun letsGoOneByOne(pieces: List<String>, tag: String, goal: Offset, last: Float) {
         val at = pieces.map(middlesOf(tag)::getValue)
         compose.mainClock.autoAdvance = false
         hearsNothingYet()
-        at.forEach { letsGo(it, it + (goal - it) * HALFWAY, steps = 4) }
-        games.pass(ms = 2 * LANDS_MS)
+        at.forEachIndexed { nth, from ->
+            letsGo(from, from + (goal - from) * (if (nth == at.lastIndex) last else HALFWAY), steps = 4)
+        }
     }
 
     private fun isNotTakenAt(stop: Stop): String? {
@@ -168,6 +174,31 @@ class HalfwayIsFarEnoughTest(
         val inOrder = listOf("${KIDS_WALL_TAG}0", "${KIDS_WALL_TAG}1")
         assertTrue("the floors that stand: $stand", stand.isNotEmpty() && stand == inOrder.take(stand.size))
         assertFalse("it is told that it is wrong", nudged())
+        assertEquals("it counts as a miss", 0, games.misses)
+    }
+
+    @Test
+    fun aFloorPutOnTheCastleWhileTheOneBeforeItStillFliesRollsBackAndIsNoMiss() = games.withAnimations(on = true) {
+        val (_, goal) = isAt(Stop.TOWER)
+        letsGoOneByOne(listOf("${KIDS_BLOCK_TAG}0", "${KIDS_BLOCK_TAG}1"), KIDS_BLOCK_TAG, goal, last = 1f)
+        assertEquals("the first floor does not fly any more", emptySet<String>(), middlesOf(KIDS_WALL_TAG).keys)
+        games.pass(ms = 2 * LANDS_MS)
+        assertEquals("the floors that stand", setOf("${KIDS_WALL_TAG}0"), middlesOf(KIDS_WALL_TAG).keys)
+        assertFalse("it is told that it is wrong", nudged())
+        assertEquals("it counts as a miss", 0, games.misses)
+        carried(middlesOf(KIDS_BLOCK_TAG).getValue("${KIDS_BLOCK_TAG}1"), goal)
+        val both = setOf("${KIDS_WALL_TAG}0", "${KIDS_WALL_TAG}1")
+        assertEquals("it is not taken when its turn has come", both, middlesOf(KIDS_WALL_TAG).keys)
+    }
+
+    @Test
+    fun anEggPutInTheBowlWhileAnotherStillFliesIsTakenToo() = games.withAnimations(on = true) {
+        val (_, bowl) = isAt(Stop.BAKERY)
+        letsGoOneByOne(listOf("${KIDS_EGG_TAG}0", "${KIDS_EGG_TAG}1"), KIDS_EGG_TAG, bowl, last = 1f)
+        assertTrue("the first egg does not fly any more", "${KIDS_EGG_TAG}0" in middlesOf(KIDS_EGG_TAG))
+        games.pass(ms = 2 * LANDS_MS)
+        assertEquals("the eggs that are left", setOf("${KIDS_EGG_TAG}2"), middlesOf(KIDS_EGG_TAG).keys)
+        assertFalse("one of them is told that it is wrong", nudged())
         assertEquals("it counts as a miss", 0, games.misses)
     }
 
