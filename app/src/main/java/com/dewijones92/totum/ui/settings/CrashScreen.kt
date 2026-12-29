@@ -55,6 +55,7 @@ internal fun CrashScreen(record: CrashRecord, container: AppContainer, onContinu
             settings.homeServerToken,
             settings.prowlarrApiKey,
             karaoke = karaoke,
+            devices = container.myDevices.words.all,
         )
     }
     val note = remember(record) { CrashRecords.noteFor(record) }
@@ -106,6 +107,7 @@ internal fun CrashScreen(record: CrashRecord, container: AppContainer, onContinu
             onBack = { reporting = false },
             onDone = { reporting = false },
             trace = record.stackTrace,
+            devices = container.myDevices.words.all,
         )
     }
 }

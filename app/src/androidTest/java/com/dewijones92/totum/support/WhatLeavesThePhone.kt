@@ -31,11 +31,19 @@ class WhatLeavesThePhone(context: Context, container: AppContainer, sentBy: Stri
         backup = runBlocking { container.backupService.create() }.toString()
     }
 
-    fun assertNothingOf(secrets: List<String>) =
-        mapOf("the report" to report, "the state dump" to state, "the backup" to backup).forEach { (what, text) ->
-            assertTrue("$what is empty", text.length > SOME_TEXT)
-            secrets.forEach { assertFalse("$what has it: $it", it in text) }
-        }
+    fun assertNothingOf(secrets: List<String>) {
+        assertNone(secrets, "the report", report)
+        assertNone(secrets, "the backup", backup)
+        assertNoStateOf(secrets)
+    }
+
+    /** For what the backup does hold. */
+    fun assertNoStateOf(secrets: List<String>) = assertNone(secrets, "the state dump", state)
+
+    private fun assertNone(secrets: List<String>, what: String, text: String) {
+        assertTrue("$what is empty", text.length > SOME_TEXT)
+        secrets.forEach { assertFalse("$what has it: $it", it in text) }
+    }
 
     private companion object {
         const val SOME_TEXT = 50

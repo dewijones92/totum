@@ -2,14 +2,14 @@
 title: Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device
 kind: adr
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 233. Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device
 
 > Amended by [ADR 312](0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md): where it is shown, not what it does.
 
-- Status: Accepted; amended 2026-12-18 (choose a number, Dewi's option A)
+- Status: Accepted; amended 2026-12-18 (choose a number, Dewi's option A) and 2026-12-29 (Refine, and the numbers outlive the tab)
 - Date: 2026-12-11
 - Extends: [ADR 40](0040-the-queue-drags-by-real-positions.md) (the queue moves by real positions), [ADR 63](0063-the-queue-says-whose-each-run-is.md) (runs are drawn from the entries), [ADR 66](0066-one-sort-and-filter-menu-everywhere.md) (a queue sort changes the play order, with an undo), [ADR 116](0116-speaker-queues-play-on-the-pi.md) and [ADR 152](0152-a-target-is-anything-the-pi-plays-to-and-each-has-its-own-queue.md) (a device's queue is the shared queue model), [ADR 128](0128-undo-already-queued-and-not-for-me-share-the-queue-entry-seam.md) (one snackbar for undo), [ADR 226](0226-download-files-are-named-from-a-digest-the-queue-saves-only-what-changed-and-a-cancel-survives-a-restore.md) (the queue saves only what changed)
 
@@ -108,6 +108,65 @@ to him; he chose A (*"A sounds good"*).
   hold and pick on the phone with the badges, the count and Done's order; the chooser's range and its Cancel; a hold outside
   the mode offers no number; on a device the labelled long-press action, a pick and the order Done sends). Written with the
   change; none was run by the builder.
+
+## 29 Dec 2026: Refine, and the numbers outlive the tab
+
+Asked by Dewi in a report from the phone on 29 Dec 2026: a page over the whole screen with only the chosen rows, small, so that
+more of them fit, to put them in order by dragging. A look at another tab also threw every number away, and that is put right
+with it. The details below are Claude's.
+
+**Refine**
+
+- The bar has a fourth button, "↕️ Refine", from two numbers on. Its buttons wrap on a narrow screen. With large letters the
+  hint is short, and it goes once a row has its number, so that the rows keep some room.
+- Where the Queue page is low (under 240 dp, more with larger letters: a phone on its side, or a small one with the largest
+  letters), the count stands beside the buttons, and the page's header and the line about downloads make way until the
+  numbering ends. Before, the bar's buttons did not fit there at all, or no row did. A filter that is open keeps the header.
+- It opens a page over the whole shell (`RefineOrderOverlay`, beside the other pages of `ShellOverlays`) with only the numbered
+  rows, in their order. A row has its number, a small picture, the title, the maker, a ✕ that takes its number away, and the
+  grip. Titles wrap. With the large letters (`lettersAreLarge`) the picture is left out, because the title needs its width.
+- The grip drags at once, and a row that is held is dragged too. The list goes on scrolling at its edges. A touch on a number
+  opens "Make this number…", so a long way is one touch.
+- **Done** is the bar's Done: the same `QueueChanges.putInOrder`, with the same Undo. **Back** and the arrow go back to the
+  numbering with the new order. No way out of the page loses a number.
+- The page has no order of its own. It shows `OrderPicks.ids`, and every change goes back through `place` or `toggle`, so it works
+  on the phone's queue and on a device's, and a row that leaves the queue leaves the page. With fewer than two rows it says so.
+- **One list for two pages.** The small rows with a grip were the Rearrange page of the pins ([ADR 264](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md)). They are now
+  `ui/common/RearrangeList.kt`, which both pages use: the grip, the move up and move down of a screen reader, and the spacer that
+  keeps the first row from taking the list with it. The owner of the order gives it a `Rearrangement`, and the list keeps no copy.
+- A screen reader hears the number of each row and can move it up, down, to the top and to the end, or take its number away.
+- Logged: `Refine opened with N numbered: [ids]`, `Refine closed (<why>), the order is kept: [ids]`, and one line for a whole
+  drag, `<id> dragged from number j to k`. The steps on the way are not logged.
+
+**A tap numbers every row**
+
+- While numbering, a tap did nothing on a row that cannot play here, such as a file that is on another device, because the row
+  asked first whether it can play. Holding it did number it. A tap that does something else than play now goes past that
+  question (`MediaItemRow.onTapInstead`). Outside the mode such a row still does nothing.
+
+**The numbers outlive the tab**
+
+- **This reverses how the mode was built:** the queue's page held the numbers and cancelled them when it left the screen. The
+  reason for that was never written down here. It cost more than it gave: numbering is work, and a look at another tab in the
+  middle of it is ordinary.
+- The app holds the numbers now, one `OrderPicks` for each queue (`OrderPicksOfQueues` in the container). Another tab, another
+  queue, the player, or the app in the background leaves them as they were. The numbering ends with Done, Cancel, Back while the
+  queue is in front, or when the queue has nothing left. A device that has not answered yet is not an empty queue
+  (`QueueSurface.known`).
+- **If the process ends, the numbers are lost.** Keeping them would need a second, saved copy beside the one in the app, and
+  numbers that come back days later over another queue are of little use.
+- Back over the numbering could reach the numbering even when search, Ask or a music page lay over the tab. Those are now keyed,
+  so the page that opened last hears Back first (`TabOverlays`).
+- After picture-in-picture the whole shell is composed again with the full player already open. The numbering is then composed
+  last, and would hear Back first. So it listens for Back only while nothing lies over the shell (`LocalAnimationsHidden`).
+- A shared album and the Ask shortcut open under the player and under Refine. Both now close what lies over them first, as a shared
+  channel, a shared playlist and a search from outside did. Refine keeps its order. The album goes through `SharedPages` for
+  that ([ADR 274](0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md)).
+- Logged: `the queue left the screen, its numbers are kept [numbered=N]` and `the queue is on the screen again [numbered=N]`.
+
+Tests: `RefineTheOrderRulesTest` (`:app`, 8), `PutInOrderTest` (instrumented, +1) and `RefineTheOrderTest` (instrumented, 15, with pictures on small screens, on a
+side and with the largest letters). `PinRearrangeTest` is as it was and guards the shared list. `ARowHeldAtTheEdgeTest`
+(instrumented, 1) holds a row at the edge with a real touch.
 
 ## Consequences
 

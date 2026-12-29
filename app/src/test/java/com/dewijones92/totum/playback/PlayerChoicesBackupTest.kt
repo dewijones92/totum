@@ -62,6 +62,40 @@ class PlayerChoicesBackupTest {
         assertEquals(PlayerChoices(), decodePlayerChoices(""))
     }
 
+    @Test
+    fun `a speech-aware boost in an older file comes back as evening out, and off stays off`() {
+        fun restored(boost: VolumeBoost, way: String): VolumeBoost? = Phone().apply {
+            settings.restore(Phone(PlayerChoices(boost = boost)).settings.export() + ("speechGate" to way))
+        }.choices.boost
+
+        for (way in listOf("MEASURE", "LIFT")) {
+            assertEquals(VolumeBoost.EVEN_OUT, restored(VolumeBoost.AUTO, way))
+            assertEquals(VolumeBoost.EVEN_OUT, restored(VolumeBoost.EVEN_OUT, way))
+            assertEquals(VolumeBoost.OFF, restored(VolumeBoost.OFF, way))
+        }
+        assertEquals("it was never on", VolumeBoost.AUTO, restored(VolumeBoost.AUTO, "OFF"))
+        assertEquals("a way nobody knows", VolumeBoost.AUTO, restored(VolumeBoost.AUTO, "SHOUT"))
+    }
+
+    @Test
+    fun `an older file with a speech-aware way and no boost adds nothing`() {
+        val phone = Phone()
+
+        phone.settings.restore(mapOf("speechGate" to "LIFT"))
+
+        assertEquals(PlayerChoices(), phone.choices)
+    }
+
+    @Test
+    fun `an older file does not change a boost chosen on this phone`() {
+        val phone = Phone(PlayerChoices(boost = VolumeBoost.AUTO))
+
+        val older = Phone(PlayerChoices(boost = VolumeBoost.AUTO)).settings.export() + ("speechGate" to "LIFT")
+        phone.settings.restore(older)
+
+        assertEquals(VolumeBoost.AUTO, phone.choices.boost)
+    }
+
     private companion object {
         val NO_SETTINGS = object : BackupService.BackupSettings {
             override fun export(): Map<String, String> = emptyMap()

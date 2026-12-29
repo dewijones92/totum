@@ -42,9 +42,10 @@ internal fun reportRedactorFor(
     builtInBase: String = BuildConfig.HOME_SERVER,
     keepIdentifiers: Boolean = false,
     karaoke: KaraokeSettings = KaraokeSettings(),
+    devices: Collection<String> = emptySet(),
 ): ReportRedactor = ReportRedactor(
     secrets = reportSecrets(homeServerToken, prowlarrKey, karaoke),
     hosts = knownHomeHosts(homeServerBase, builtInBase),
     keepIdentifiers = keepIdentifiers,
-    names = karaoke.names,
+    names = karaoke.names + devices,
 )

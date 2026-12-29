@@ -13,6 +13,16 @@ public enum class KaraokeProblem {
     NOT_UNDERSTOOD,
     SONG_IS_GONE,
     NO_FILE_FOR_THIS,
+    ;
+
+    public companion object {
+        /** Not found, and gone. Anything else is trouble at the page, which says nothing about its address. */
+        private val NOT_THERE_ANY_MORE = setOf(404, 410)
+
+        /** Why a file of the page could not be read, from the [httpStatus] of its answer, or null when it gave none. */
+        public fun ofNoFile(httpStatus: Int?): KaraokeProblem =
+            if (httpStatus in NOT_THERE_ANY_MORE) NOT_THERE else NO_ANSWER
+    }
 }
 
 public inline fun <T, R> KaraokeAnswer<T>.then(next: (T) -> KaraokeAnswer<R>): KaraokeAnswer<R> = when (this) {

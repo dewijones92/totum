@@ -4,8 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.PhoneFiles
 import com.dewijones92.totum.data.targets.PhoneShare
 import com.dewijones92.totum.data.targets.TargetQueueRequest
-import com.dewijones92.totum.domain.KaraokeIds
-import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.data.targets.isKaraoke
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.cast.HomeLan
 import com.dewijones92.totum.playback.cast.HomeLanProbe
@@ -40,11 +39,17 @@ internal sealed interface Prepared {
     data class Refuse(val reason: String) : Prepared
 }
 
-internal suspend fun PhoneFileSharing.prepared(label: String, request: TargetQueueRequest): Prepared {
-    if (request.items.any { KaraokeIds.parse(MediaItemId(it.itemId)) != null }) {
-        Diag.warn("targets", "dewidebug $label: refusing karaoke songs: the home server cannot look them up yet")
-        return Prepared.Refuse(PhoneFiles.noKaraokeYet)
+internal suspend fun PhoneFileSharing.prepared(
+    label: String,
+    asked: TargetQueueRequest,
+    karaoke: KaraokeOnDevices,
+): Prepared {
+    val noKaraoke = if (asked.items.any { it.isKaraoke }) karaoke.whyNot() else null
+    if (noKaraoke != null) {
+        Diag.warn("targets", "dewidebug $label: refusing karaoke songs: $noKaraoke")
+        return Prepared.Refuse(noKaraoke)
     }
+    val request = karaoke.asTold(asked)
     val files = request.items.count { PhoneFiles.localPathOf(it) != null }
     if (files == 0) return Prepared.Send(request)
     val onHomeWifi = onHomeWifi()

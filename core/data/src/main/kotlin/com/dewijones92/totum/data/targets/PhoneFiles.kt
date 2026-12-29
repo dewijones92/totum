@@ -20,6 +20,8 @@ public object PhoneFiles {
     public val homeWifiOnly: String get() = "📱 Only while ${DeviceWord.thisDevice} is on your home Wi-Fi"
     public val noKaraokeYet: String
         get() = "🎤 Karaoke plays on ${DeviceWord.thisDevice} and on a TV near it, not on this device yet"
+    public val noKaraokePage: String
+        get() = "🎤 This device plays karaoke once ${DeviceWord.thisDevice} has the karaoke page, in Settings"
     public val couldNotShare: String get() = "📱 That file could not be shared from ${DeviceWord.thisDevice}"
 
     public fun localPathOf(item: BackupItem): String? {

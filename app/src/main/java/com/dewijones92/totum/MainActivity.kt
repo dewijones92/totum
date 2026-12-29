@@ -32,7 +32,6 @@ import com.dewijones92.totum.treat.TreatRequests
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.ask.AskRequests
 import com.dewijones92.totum.ui.common.LocalNow
-import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.mayAskForNotifications
 import com.dewijones92.totum.ui.common.rememberTickingNow
@@ -57,7 +56,6 @@ class MainActivity : FragmentActivity() {
     private val mayAsk = mutableStateOf(false)
 
     private val openPlayerRequest = mutableIntStateOf(0)
-    private val openMusicPage = mutableStateOf<MusicPage?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,7 +84,6 @@ class MainActivity : FragmentActivity() {
                             AppShell(
                                 container,
                                 openPlayerRequest = openPlayerRequest.intValue,
-                                openMusicPage = openMusicPage.value,
                                 askForNotifications = if (mayAsk.value) {
                                     { RequestNotificationPermissionOnce() }
                                 } else {
@@ -218,12 +215,12 @@ class MainActivity : FragmentActivity() {
             Diag.log("share", "ignored a replayed share, nothing queued [$facts] -> ${link.label}")
             return
         }
-        link.albumPlaylistId?.let { album ->
-            Diag.log("share", "shared link names album playlist $album; opening its album page [$facts]")
-            openMusicPage.value = MusicPage.Album(null, album, getString(R.string.music_kind_album))
+        if (link.albumPlaylistId != null) {
+            Diag.log("share", "shared link names an album; opening its page [$facts] -> ${link.label}")
+            container.sharedPages.openAlbum(link, unnamed = getString(R.string.music_kind_album))
         }
         when (link) {
-            is SharedLink.Video -> container.playSharedVideo(link.url, way, SHARED_SOURCE, facts)
+            is SharedLink.Video -> container.playSharedVideo(link, way, SHARED_SOURCE, facts)
             is SharedLink.Album -> Unit
             is SharedLink.Channel -> {
                 Diag.log("share", "shared link names a channel; opening its page [$facts] -> ${link.label}")
@@ -300,18 +297,25 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-private fun AppContainer.playSharedVideo(url: HttpUrl, way: ChosenWay, source: SourceId, facts: String) {
-    Diag.log("share", "shared link -> $url [$facts] way=${way.diagName}")
+private fun AppContainer.playSharedVideo(link: SharedLink.Video, way: ChosenWay, source: SourceId, facts: String) {
+    val url = link.url
+    Diag.log("share", "shared link -> $url [$facts] way=${way.diagName} short=${link.isShort}")
     val placeholder = placeholderFor(url, source) ?: run {
         Diag.warn("share", "shared link has no video id, so nothing was queued -> $url")
         return
     }
     // App-scoped: a resolve can take a minute offline, and one tied to this activity was cancelled
     // by a rebuild, which now reads the share as a replay, so the link would be lost.
-    SharesInFlight.launch(applicationScope) { playShared(url, placeholder, way, source) }
+    SharesInFlight.launch(applicationScope) { playShared(link, placeholder, way, source) }
 }
 
-private suspend fun AppContainer.playShared(url: HttpUrl, placeholder: MediaItem, way: ChosenWay, source: SourceId) {
+private suspend fun AppContainer.playShared(
+    link: SharedLink.Video,
+    placeholder: MediaItem,
+    way: ChosenWay,
+    source: SourceId,
+) {
+    val url = link.url
     val startedAt = System.currentTimeMillis()
     var outcome = "stopped before it reached the queue"
     try {
@@ -326,7 +330,7 @@ private suspend fun AppContainer.playShared(url: HttpUrl, placeholder: MediaItem
             }
         outcome = "handed to the queue, still starting"
         val played = playbackQueue.playNow(
-            PlayableItem(item, PlayHandle.Video(url)),
+            PlayableItem(item.sharedAsAShort(link), PlayHandle.Video(url)),
             reason = PlayReason.Chosen(way),
         )
         outcome = "handed to the queue, played=$played"

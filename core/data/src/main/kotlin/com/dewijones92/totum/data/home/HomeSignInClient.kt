@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.home
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.data.ask.AskJson
 import kotlinx.coroutines.Dispatchers
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
 @Serializable
@@ -33,6 +35,20 @@ public class HomeSignInClient(
         } catch (failure: IOException) {
             Diag.warn("auth", "swapping the sign-in code failed", failure)
             HomeAnswer.No(HomePiCall.DID_NOT_ANSWER, unreachable = true)
+        }
+    }
+
+    /** Ends the sign-in that [token] stands for, and no other: this device's old one, once it has a new one. */
+    public suspend fun end(base: String, token: String): Unit = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url("${hostOf(base)}/auth/signout")
+            .header(HomeServerAuth.HEADER, token)
+            .post(ByteArray(0).toRequestBody())
+            .build()
+        try {
+            val code = client.newCall(request).execute().use { it.code }
+            Diag.log("auth", "dewidebug ending this device's old sign-in: HTTP $code (401: the server had replaced it)")
+        } catch (failure: IOException) {
+            Diag.warn("auth", "ending this device's old sign-in failed; it is listed until it runs out", failure)
         }
     }
 
