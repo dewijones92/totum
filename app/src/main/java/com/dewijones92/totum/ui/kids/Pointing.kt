@@ -108,6 +108,7 @@ internal class Ringed(
     val high: Dp = wide,
     val stands: Boolean = true,
     val thing: String? = null,
+    val round: Float = 0.5f,
 )
 
 @Composable
@@ -126,11 +127,11 @@ private fun RingAround(board: Board, around: Ringed) {
             }
             .size(around.wide + room, around.high + room)
             .testTag(KIDS_GLOW_TAG)
-            .drawBehind { ringing(clock.floatValue) },
+            .drawBehind { ringing(clock.floatValue, around.round) },
     )
 }
 
-internal fun DrawScope.ringing(seconds: Float) {
+internal fun DrawScope.ringing(seconds: Float, round: Float) {
     val least = size.minDimension
     val thick = least * RING
     scale(1f + 0.05f * beat(seconds)) {
@@ -138,7 +139,7 @@ internal fun DrawScope.ringing(seconds: Float) {
             color = colour,
             topLeft = Offset(thick / 2, thick / 2),
             size = Size(size.width - thick, size.height - thick),
-            cornerRadius = CornerRadius((least - thick) / 2),
+            cornerRadius = CornerRadius((least - thick) * round),
             alpha = alpha,
             style = Stroke(thick * share),
         )

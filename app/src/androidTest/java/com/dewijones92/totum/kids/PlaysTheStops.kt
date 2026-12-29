@@ -75,7 +75,7 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
     fun play(stop: Stop) = when (stop) {
         Stop.PATCH -> thePatch()
         Stop.BAKERY -> theBakery()
-        Stop.FLIGHT -> games.touch(KIDS_GO_ON_TAG)
+        Stop.FLIGHT -> theFlight()
         Stop.PARTY -> theParty()
         Stop.DIG -> rubbed(KIDS_SAND_TAG)
         Stop.BONES -> put(KIDS_BONE_TAG)
@@ -152,6 +152,11 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
         repeat(2) { games.touch(KIDS_GO_ON_TAG) }
         repeat(games.voyage.candles) { games.touch("$KIDS_CANDLE_TAG$it") }
         games.untilItEnds()
+    }
+
+    private fun theFlight() {
+        games.until { games.stillThere(KIDS_GO_ON_TAG) }
+        games.touch(KIDS_GO_ON_TAG)
     }
 
     private fun stirs() {
