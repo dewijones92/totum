@@ -110,7 +110,7 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         words.forEach { (comes, says) ->
             state = state.copy(sending = Sending(to = tv, newChoice = NewChoice(comes, boost = true)))
             says(text(says, "Plain TV", text(R.string.boost_even_out)))
-            TestShots.take("boost-${comes.name.lowercase()}")
+            TestShots.take("boost-${comes.name.lowercase().replace('_', '-')}")
         }
 
         state = state.copy(sending = Sending(to = tv, newChoice = NewChoice(Comes.ON_ITS_WAY)))
