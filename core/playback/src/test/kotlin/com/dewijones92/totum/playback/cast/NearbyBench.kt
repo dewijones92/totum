@@ -78,7 +78,12 @@ internal class FakeCastControl(
     override suspend fun reachable(): Boolean = true
 }
 
-internal data class FakeItem(val id: String, val title: String, val durationMs: Long? = 120_000L)
+internal data class FakeItem(
+    val id: String,
+    val title: String,
+    val durationMs: Long? = 120_000L,
+    val startAtMs: Long = 0L,
+)
 
 private val directExecutor = Executor { it.run() }
 
@@ -97,8 +102,9 @@ internal fun bridge(
     endsAtMs: (String) -> Long? = { null },
     sendings: (String) -> SendingRecorder? = { null },
     onPhotoFailed: () -> Unit = {},
+    ready: MakesReady<FakeItem> = MakesReady(),
 ): CastControlBridge<FakeItem> = CastControlBridge(
-    itemMeta = { NearbyItemMeta(it.id, it.title, it.durationMs) },
+    itemMeta = { NearbyItemMeta(it.id, it.title, it.durationMs, it.startAtMs) },
     urlFor = urlFor,
     onStateChanged = onStateChanged,
     onLost = onLost,
@@ -109,6 +115,7 @@ internal fun bridge(
     endsAtMs = endsAtMs,
     sendings = sendings,
     onPhotoFailed = onPhotoFailed,
+    ready = ready,
     now = now,
     io = io,
     scheduler = null,

@@ -365,7 +365,8 @@ public class PlaybackService : MediaSessionService() {
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
             if (controllers.refusesItems(mediaSession, controller)) return itemsRefused()
-            if (!settingItems && currentPlayer === castPlayer) mediaItems.firstOrNull()?.let(handoff::armed)
+            val waitsOnATv = currentPlayer === castPlayer || currentPlayer === nearby?.player
+            if (!settingItems && waitsOnATv) mediaItems.firstOrNull()?.let(handoff::armed)
             return super.onAddMediaItems(mediaSession, controller, mediaItems)
         }
 

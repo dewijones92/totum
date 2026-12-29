@@ -60,7 +60,7 @@ internal class NearbyCastSession(
                 format = control.format,
                 takes = control,
                 onlyFromThePhone = control.playsOnlyFromThePhone,
-                to = activeDevice?.id.takeUnless { control.isAnOlderTotumTv },
+                to = receiverFor(control),
                 subtitleLanguage = preferredSubtitleLanguage,
             )
         },
@@ -73,6 +73,12 @@ internal class NearbyCastSession(
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
         onSubtitleLanguageChanged = ::subtitlesChanged,
         onPhotoFailed = { status.nearbyProblem("🖼️ ${activeDevice?.name ?: "The TV"} did not show the photo.") },
+        ready = MakesReady(
+            forgets = { streams.forgetNext("nothing waits behind what plays there") },
+            makes = { item, control ->
+                streams.makeNextReady(item, control, receiverFor(control), preferredSubtitleLanguage)
+            },
+        ),
     )
 
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(controlPlayer, streams::timelineFor)
@@ -107,6 +113,9 @@ internal class NearbyCastSession(
             onFailed = { why -> status.nearbyMissed(device.id, "❌ ${device.name}: $why") },
         )
     }
+
+    private fun receiverFor(control: CastControl): String? =
+        activeDevice?.id.takeUnless { control.isAnOlderTotumTv }
 
     fun abandonConnect(why: String) = attempts.abandon(why)
 

@@ -13,6 +13,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.playback.EXTRA_START_MS
 import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
@@ -35,6 +36,7 @@ internal data class NearbyItemMeta(
     val mediaId: String,
     val title: String,
     val durationMs: Long?,
+    val startAtMs: Long = 0L,
 )
 
 internal data class NearbyStream(
@@ -56,6 +58,8 @@ internal data class CastControlSnapshot<T>(
     val volumePercent: Int?,
     val supportsVolume: Boolean,
     val failed: Boolean,
+    /** Told once: it went on to [index] by itself, and starts there. */
+    val crossedAtMs: Long? = null,
 )
 
 /**
@@ -64,7 +68,7 @@ internal data class CastControlSnapshot<T>(
  * an Android [Looper].
  */
 @Suppress("TooManyFunctions", "LongParameterList")
-internal class CastControlBridge<T>(
+internal class CastControlBridge<T : Any>(
     private val itemMeta: (T) -> NearbyItemMeta,
     private val urlFor: (T, CastControl) -> NearbyStream?,
     private val onStateChanged: () -> Unit,
@@ -76,6 +80,7 @@ internal class CastControlBridge<T>(
     private val endsAtMs: (mediaId: String) -> Long? = { null },
     private val sendings: (mediaId: String) -> SendingRecorder? = { null },
     onPhotoFailed: () -> Unit = {},
+    private val ready: MakesReady<T> = MakesReady(),
     private val now: () -> Long = System::currentTimeMillis,
     private val io: Executor = defaultIoExecutor(),
     private val scheduler: ScheduledExecutorService? = defaultPollScheduler(),
@@ -84,8 +89,8 @@ internal class CastControlBridge<T>(
     private val lock = Any()
 
     private var activeControl: CastControl? = null
-    private var items: List<T> = emptyList()
-    private var index: Int = 0
+    private val items = NearbyItems(itemMeta)
+    private var crossedAtMs: Long? = null
     private var prepared: Boolean = false
     private var wantsToPlay: Boolean = false
     private var reading: CastReading? = null
@@ -153,6 +158,7 @@ internal class CastControlBridge<T>(
             waiting = false
             loadGeneration++
         }
+        ready.forgets()
         if (old != null) {
             clearCallbacks(old)
             if (stopAndRelease) io.execute { old.letGo() }
@@ -176,8 +182,7 @@ internal class CastControlBridge<T>(
     fun setMediaItems(newItems: List<T>, startIndex: Int, startPositionMs: Long) {
         val shouldLoad: Boolean
         synchronized(lock) {
-            items = newItems.toList()
-            index = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+            items.set(newItems, startIndex)
             place.askFor(startPositionMs)
             reading = null
             ended = false
@@ -187,6 +192,34 @@ internal class CastControlBridge<T>(
             shouldLoad = prepared && !anotherFollows
         }
         if (shouldLoad) loadCurrent() else onStateChanged()
+    }
+
+    fun addNext(more: List<T>) {
+        synchronized(lock) { items.add(more) }
+        onStateChanged()
+        considerTheNext()
+    }
+
+    fun removeItems(from: Int, until: Int) {
+        val shouldLoad = synchronized(lock) {
+            val isGone = items.remove(from, until)
+            if (isGone) place.askFor(items.meta?.startAtMs ?: 0L)
+            isGone && prepared && items.current != null
+        }
+        if (shouldLoad) loadCurrent() else onStateChanged()
+        considerTheNext()
+    }
+
+    /** Asked at each look, so a changed setting makes it anew. One that is on its way there may be the ready one. */
+    private fun considerTheNext() {
+        val control: CastControl
+        val next: T?
+        synchronized(lock) {
+            if (arrivedGeneration != loadGeneration) return
+            control = activeControl ?: return
+            next = items.next?.takeIf { prepared && !waiting && !ended }
+        }
+        if (next == null) ready.forgets() else ready.makes(next, control)
     }
 
     fun prepare() {
@@ -251,8 +284,10 @@ internal class CastControlBridge<T>(
         onStateChanged()
     }
 
-    fun seek(mediaItemIndex: Int, positionMs: Long) {
-        val targetPos = positionMs.coerceAtLeast(0L)
+    /** Without a place, an item starts where it says itself. */
+    fun seek(mediaItemIndex: Int, positionMs: Long?) {
+        val own = synchronized(lock) { items.all.getOrNull(mediaItemIndex)?.takeIf { mediaItemIndex != items.index } }
+        val targetPos = (positionMs ?: own?.let(itemMeta)?.startAtMs ?: 0L).coerceAtLeast(0L)
         val switchedItem: Boolean
         val controlToSeek: CastControl?
         val wasMissed: Boolean
@@ -264,14 +299,8 @@ internal class CastControlBridge<T>(
             reading = null
             ended = false
             failed = false
-            if (mediaItemIndex != index && mediaItemIndex in items.indices) {
-                index = mediaItemIndex
-                switchedItem = true
-                controlToSeek = null
-            } else {
-                switchedItem = false
-                controlToSeek = activeControl.takeUnless { waiting }
-            }
+            switchedItem = items.jumpTo(mediaItemIndex)
+            controlToSeek = activeControl.takeUnless { waiting || switchedItem }
         }
         if (wasMissed) onStoppedThere(false)
         if (switchedItem) {
@@ -328,6 +357,7 @@ internal class CastControlBridge<T>(
             loadGeneration++
             controlToStop = activeControl
         }
+        ready.forgets()
         if (controlToStop != null) {
             io.execute {
                 Diag.log(TAG, "dewidebug nearby stop()")
@@ -368,6 +398,7 @@ internal class CastControlBridge<T>(
         }
         if (volumeUpdated) onVolumeChanged(vol)
         onStateChanged()
+        considerTheNext()
     }
 
     /**
@@ -379,7 +410,7 @@ internal class CastControlBridge<T>(
         val refusal: NearbyRefusal
         synchronized(lock) {
             control = activeControl ?: return
-            val isCurrent = items.getOrNull(index)?.let(itemMeta)?.mediaId == mediaId
+            val isCurrent = items.meta?.mediaId == mediaId
             val isWanted = prepared && !waiting && !ended
             if (!isCurrent || !isWanted) return
             val isNews = goneFile == null
@@ -412,7 +443,7 @@ internal class CastControlBridge<T>(
         get() = reading.let { it == null || (it.buffering && wantsToPlay) }
 
     fun snapshot(): CastControlSnapshot<T> = synchronized(lock) {
-        val current = items.getOrNull(index)
+        val current = items.current
         val state = when {
             !prepared || current == null -> Player.STATE_IDLE
             ended -> Player.STATE_ENDED
@@ -425,8 +456,8 @@ internal class CastControlBridge<T>(
         val control = activeControl
         val supportsVol = control != null && control.volumeRefusal() == null && volumePercent != null
         CastControlSnapshot(
-            items = items,
-            index = index,
+            items = items.all,
+            index = items.index,
             playbackState = state,
             playWhenReady = wantsToPlay,
             durationMs = duration,
@@ -434,6 +465,11 @@ internal class CastControlBridge<T>(
             supportsVolume = supportsVol,
             failed = failed,
         )
+    }
+
+    /** For the one that passes each change on, once. */
+    fun nextSnapshot(): CastControlSnapshot<T> = synchronized(lock) {
+        snapshot().copy(crossedAtMs = crossedAtMs).also { crossedAtMs = null }
     }
 
     fun positionNow(): Long = synchronized(lock) {
@@ -450,7 +486,7 @@ internal class CastControlBridge<T>(
         val rateNow: Float
         synchronized(lock) {
             rateNow = rate
-            item = items.getOrNull(index) ?: return
+            item = items.current ?: return
             control = activeControl ?: return
             startAtMs = place.askedMs
             shouldPause = !wantsToPlay
@@ -583,13 +619,14 @@ internal class CastControlBridge<T>(
         val stoppedAtMs: Long?
         val refusal: NearbyRefusal?
         val byOurClock: Boolean
+        val goesOn: Boolean
         if (photo.isWhatEnded(control, didFail)) return
         val whyFailed = control.whyFailed
         synchronized(lock) {
             if (!endsWhatIsHereLocked(control, didFail)) return
             cancelPollLocked()
             byOurClock = place.hasPlayedByOurClock
-            current = items.getOrNull(index)?.let(itemMeta)
+            current = items.meta
             val short = current?.takeUnless { didFail }?.let(::shortOfItsEndLocked)
             refusal = current?.takeIf { didFail || short != null && goneFile != null }?.let {
                 refusedLocked(it.mediaId, whyItEndedLocked(whyFailed), place.reachedMs(), ranOutLocked(whyFailed))
@@ -599,11 +636,22 @@ internal class CastControlBridge<T>(
             ended = refusal == null && stoppedAtMs == null
             if (ended && byOurClock) tries.played()
             loadedOn = null
+            goesOn = goesOnLocked()
         }
         val how = "item=${current?.mediaId ?: "?"} failed=$didFail placeByOurClock=$byOurClock"
         tellHowItEnded(how, refusal, whyFailed, stoppedAtMs)
         if (stoppedAtMs != null) onStoppedThere(true)
-        onStateChanged()
+        if (goesOn) loadCurrent() else onStateChanged()
+    }
+
+    /** The one that waits behind it is current from here on, and the player tells it as an end that led to the next. */
+    private fun goesOnLocked(): Boolean {
+        if (!ended || !wantsToPlay || !items.jumpTo(items.index + 1)) return false
+        val next = items.meta ?: return false
+        place.askFor(next.startAtMs)
+        crossedAtMs = place.askedMs
+        Diag.log(TAG, "dewidebug nearby goes on to ${next.mediaId}, which waited behind it, at ${place.askedMs}ms")
+        return true
     }
 
     private fun endsWhatIsHereLocked(control: CastControl, didFail: Boolean): Boolean {
@@ -636,7 +684,7 @@ internal class CastControlBridge<T>(
         val meta = synchronized(lock) {
             if (activeControl !== control || arrivedGeneration != loadGeneration) return
             startWasMissed = true
-            items.getOrNull(index)?.let(itemMeta)
+            items.meta
         } ?: return
         onStartMissed(meta.mediaId, wantedMs)
     }
@@ -678,6 +726,7 @@ internal class CastControlBridge<T>(
             loadGeneration++
         }
         clearCallbacks(control)
+        ready.forgets()
         Diag.warn(TAG, "dewidebug nearby onLost: $reason")
         onVolumeChanged(null)
         onStateChanged()
@@ -755,8 +804,9 @@ internal class CastControlPlayer(
     sendings: (mediaId: String) -> SendingRecorder? = { null },
     private val onSubtitleLanguageChanged: (String?) -> Unit = {},
     onPhotoFailed: () -> Unit = {},
+    ready: MakesReady<MediaItem> = MakesReady(),
     now: () -> Long = System::currentTimeMillis,
-) : FarPlayer() {
+) : FarPlayer(), HoldsTheNext {
 
     private val main = Handler(Looper.getMainLooper())
     private var parameters = PlaybackParameters.DEFAULT
@@ -768,6 +818,7 @@ internal class CastControlPlayer(
                 mediaId = item.mediaId.ifBlank { "nearby" },
                 title = item.mediaMetadata.title?.toString().orEmpty(),
                 durationMs = item.mediaMetadata.durationMs,
+                startAtMs = item.requestMetadata.extras?.getLong(EXTRA_START_MS) ?: 0L,
             )
         },
         urlFor = urlFor,
@@ -780,6 +831,7 @@ internal class CastControlPlayer(
         endsAtMs = endsAtMs,
         sendings = sendings,
         onPhotoFailed = onPhotoFailed,
+        ready = ready,
         now = now,
     )
 
@@ -802,7 +854,7 @@ internal class CastControlPlayer(
     fun shutdown() = bridge.shutdown()
 
     override fun getState(): State {
-        val snap = bridge.snapshot()
+        val snap = bridge.nextSnapshot()
         val current = snap.items.getOrNull(snap.index)
         val commands = commandsWith(if (snap.supportsVolume) VOLUME_COMMANDS else emptyList())
         val deviceInfo = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE)
@@ -831,6 +883,7 @@ internal class CastControlPlayer(
                 .setCurrentMediaItemIndex(snap.index)
                 .setContentPositionMs(PositionSupplier { bridge.positionNow() })
         }
+        snap.crossedAtMs?.let { builder.setPositionDiscontinuity(Player.DISCONTINUITY_REASON_AUTO_TRANSITION, it) }
         return builder.build()
     }
 
@@ -844,6 +897,10 @@ internal class CastControlPlayer(
         return Futures.immediateVoidFuture()
     }
 
+    override fun addNext(items: List<MediaItem>) = bridge.addNext(items)
+
+    override fun removeItems(from: Int, until: Int) = bridge.removeItems(from, until)
+
     override fun handlePrepare(): ListenableFuture<*> {
         bridge.prepare()
         return Futures.immediateVoidFuture()
@@ -855,8 +912,7 @@ internal class CastControlPlayer(
     }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
-        val pos = positionMs.takeIf { it != C.TIME_UNSET } ?: 0L
-        bridge.seek(mediaItemIndex, pos)
+        bridge.seek(mediaItemIndex, positionMs.takeIf { it != C.TIME_UNSET })
         return Futures.immediateVoidFuture()
     }
 

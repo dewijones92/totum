@@ -48,6 +48,8 @@ internal class CastStreams(
 ) {
     private val boostNow = boost
     private val tvPort = tvs
+    private val settingsNow = { "boost=${boost()} skipSilence=${skipSilence()} gate=${gate()}" }
+    private val next = NextThere()
 
     private val server = CastStreamServer(
         engines = { request ->
@@ -160,7 +162,8 @@ internal class CastStreams(
             if (to == null) {
                 server.urlFor(castItem, format)
             } else {
-                server.walk(WantedThere(castItem, to, format, takes, shows)).also { walk = it }.url
+                val isReady = next.take(ReadyFor(castItem, to, format, settingsNow()))
+                (isReady ?: server.walk(WantedThere(castItem, to, format, takes, shows))).also { walk = it }.url
             }
         } ?: return null
         val there = walk ?: return NearbyStream(routed.url, routed.direct, shows(routed.url))
@@ -169,13 +172,29 @@ internal class CastStreams(
         }
     }
 
+    /** The one that follows what plays. What the home server would serve is not made ready: that costs data here. */
+    fun makeNextReady(item: MediaItem, control: CastControl, to: String?, subtitleLanguage: String?) {
+        val uri = item.localConfiguration?.uri?.toString() ?: return forgetNext("${item.mediaId} has no address")
+        val castItem = item.toCastItem(uri, subtitleLanguage)
+        val isServedElsewhere = !control.playsOnlyFromThePhone && publicRoute?.mayServe(castItem) == true
+        if (to == null || isServedElsewhere) return forgetNext("${item.mediaId} is not served by this phone")
+        val shows = { url: String -> showsAPicture(item, castItem, url) }
+        val wanted = WantedThere(castItem, to, control.format, control, shows, early = true)
+        next.ready(ReadyFor(castItem, to, control.format, settingsNow())) { server.walk(wanted) }
+    }
+
+    fun forgetNext(why: String) = next.forget(why)
+
     /** Asks the source and may convert it, so it takes a while. */
     fun still(photo: File, title: String, control: CastControl, to: String): CastLoad? {
         val shows = { url: String -> server.sendsPicture(url) ?: true }
         return server.walk(WantedThere(Stills.itemOf(photo), to, control.format, control, shows)).load(title, 0L)
     }
 
-    fun chooseSound(receiver: String, choice: SoundSent) = server.chooseSound(receiver, choice)
+    fun chooseSound(receiver: String, choice: SoundSent) {
+        server.chooseSound(receiver, choice)
+        forgetNext("another sound was chosen for $receiver")
+    }
 
     fun hasSubtitlesBeside(mediaId: String): Boolean = server.hasSubtitlesBeside(mediaId)
 
@@ -209,6 +228,7 @@ internal class CastStreams(
     }
 
     fun stopAll() {
+        forgetNext("the cast ended")
         server.stopAll()
         publicRoute?.endAll()
     }
