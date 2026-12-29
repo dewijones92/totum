@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.data.targets.KaraokePageAsk
 import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.KaraokeSongId
@@ -478,6 +479,19 @@ class KaraokeOnThePhoneTest {
 
         assertEquals(setOf(404, 410), told.filterValues { it == KaraokeProblem.NOT_THERE }.keys)
         assertEquals(setOf(500, 503, 403, null), told.filterValues { it == KaraokeProblem.NO_ANSWER }.keys)
+    }
+
+    @Test
+    fun `a device is told the page and the choice of singer, and a song read before keeps its name`() = rig { rig ->
+        assertNull("nothing was read yet", rig.karaoke.known(KaraokeIds.id(tinBoat)))
+        rig.songs()
+        rig.karaoke.setSinger(Singer.OFF)
+
+        assertEquals(KaraokePageAsk("https://songs.example/sing/", singer = false), rig.karaoke.page())
+        assertEquals("錫船 · Tin boat", rig.karaoke.known(KaraokeIds.id(tinBoat))?.item?.title)
+
+        rig.karaoke.setAddress("")
+        assertNull("the page is turned off", rig.karaoke.page())
     }
 
     @Test

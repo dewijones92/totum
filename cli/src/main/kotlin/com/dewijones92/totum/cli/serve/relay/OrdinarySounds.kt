@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.relay
 
+import com.dewijones92.totum.cli.serve.KaraokeHidden
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.HttpRequest
@@ -83,6 +84,10 @@ internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
     }
 
     private fun theSourceItself(url: String, sound: RelayedSound, why: String): HttpReply {
+        if (KaraokeHidden.isFile(url)) {
+            sound.cannotPlay(why)
+            return plain(BAD_GATEWAY)
+        }
         sound.leaveToThePlayer(why)
         return HttpReply.Bytes(FOUND, "text/plain", ByteArray(0), mapOf("Location" to url))
     }

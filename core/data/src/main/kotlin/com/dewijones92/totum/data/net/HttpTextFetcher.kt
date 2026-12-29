@@ -29,11 +29,15 @@ public fun interface HttpTextFetcher {
 public sealed interface FetchResult {
     public data class Success(val body: String) : FetchResult
 
-    /** [retryAfterS] is what the server asked for in `Retry-After`, when it said it in seconds. */
+    /**
+     * [retryAfterS] is what the server asked for in `Retry-After`, when it said it in seconds. [kind] is the
+     * exception's class. Unlike [detail] it never names the host.
+     */
     public data class Failure(
         val detail: String,
         val httpStatus: Int? = null,
         val retryAfterS: Long? = null,
+        val kind: String? = null,
     ) : FetchResult
 }
 
@@ -75,7 +79,9 @@ public class OkHttpTextFetcher(
                     }
                 }
             } catch (e: IOException) {
-                ConditionalFetch.Failed(FetchResult.Failure(e.message ?: "network error"))
+                ConditionalFetch.Failed(
+                    FetchResult.Failure(e.message ?: "network error", kind = e.javaClass.simpleName),
+                )
             }
         }
 

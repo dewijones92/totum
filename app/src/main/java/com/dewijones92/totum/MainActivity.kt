@@ -32,7 +32,6 @@ import com.dewijones92.totum.treat.TreatRequests
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.ask.AskRequests
 import com.dewijones92.totum.ui.common.LocalNow
-import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.mayAskForNotifications
 import com.dewijones92.totum.ui.common.rememberTickingNow
@@ -57,7 +56,6 @@ class MainActivity : FragmentActivity() {
     private val mayAsk = mutableStateOf(false)
 
     private val openPlayerRequest = mutableIntStateOf(0)
-    private val openMusicPage = mutableStateOf<MusicPage?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,7 +84,6 @@ class MainActivity : FragmentActivity() {
                             AppShell(
                                 container,
                                 openPlayerRequest = openPlayerRequest.intValue,
-                                openMusicPage = openMusicPage.value,
                                 askForNotifications = if (mayAsk.value) {
                                     { RequestNotificationPermissionOnce() }
                                 } else {
@@ -218,9 +215,9 @@ class MainActivity : FragmentActivity() {
             Diag.log("share", "ignored a replayed share, nothing queued [$facts] -> ${link.label}")
             return
         }
-        link.albumPlaylistId?.let { album ->
-            Diag.log("share", "shared link names album playlist $album; opening its album page [$facts]")
-            openMusicPage.value = MusicPage.Album(null, album, getString(R.string.music_kind_album))
+        if (link.albumPlaylistId != null) {
+            Diag.log("share", "shared link names an album; opening its page [$facts] -> ${link.label}")
+            container.sharedPages.openAlbum(link, unnamed = getString(R.string.music_kind_album))
         }
         when (link) {
             is SharedLink.Video -> container.playSharedVideo(link.url, way, SHARED_SOURCE, facts)

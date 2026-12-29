@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.cli.serve.KaraokeHidden
 import com.dewijones92.totum.cli.serve.LogOnChange
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.toPlayable
@@ -246,14 +247,14 @@ internal class TargetDeck(
         volumeMode = volumeControl?.mode,
         keepAwake = keeper?.state,
         linked = destination != null,
-        problem = shownProblem()?.text ?: stoppedNotice ?: shownNotice(),
+        problem = (shownProblem()?.text ?: stoppedNotice ?: shownNotice())?.let(KaraokeHidden::hide),
         sound = sound,
         repeat = repeat,
         live = isLive(),
         power = link.power ?: player.power,
         switchedOnByHand = link.switchedOnByHand,
         starting = starting,
-        trouble = shownProblem()?.trouble,
+        trouble = shownProblem()?.trouble?.let { it.copy(reason = it.reason?.let(KaraokeHidden::hide)) },
         sleep = sleep.state(),
         startsApp = link.startsApp,
         canSwitchOff = link.canSwitchOff,
@@ -264,7 +265,7 @@ internal class TargetDeck(
         anchor = queue.anchor?.value.takeIf { queue.currentIndex < 0 },
         skips = skips.state(),
         lastStart = startTimes.state(),
-        sendingText = sending.text(at = queue.current?.itemId()),
+        sendingText = sending.text(at = queue.current?.itemId())?.let(KaraokeHidden::withoutPages),
         startsAt = startPlaces.startsAt({ entries.mapTo(HashSet()) { it.item.itemId } }, queue.current?.itemId()),
         carriedOn = startPlaces.carriedOn(queue.current?.itemId()).takeIf { destination != null },
     )

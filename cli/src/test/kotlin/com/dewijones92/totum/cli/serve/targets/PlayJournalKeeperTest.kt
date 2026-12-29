@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 
 class PlayJournalKeeperTest {
 
@@ -64,6 +65,41 @@ class PlayJournalKeeperTest {
         keeper.noteWholeLook(listOf(playing("b").toLook()), "third")
 
         assertEquals(listOf("b"), ids(keeper))
+    }
+
+    @Test
+    fun `a file whose rights cannot be changed is written anew for its owner only, with its plays`() {
+        open().noteOne(playing("a"))
+        Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rw-rw-rw-"))
+        val anothers = object : File(file.path) {
+            override fun setReadable(readable: Boolean, ownerOnly: Boolean) = false
+        }
+
+        val keeper = PlayJournalKeeper.open(anothers) { now }
+
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file.toPath())))
+        assertEquals(listOf("a"), ids(keeper))
+        assertEquals(listOf("a"), ids(open()))
+    }
+
+    @Test
+    fun `nothing more is written where others can read it, and it is all there once the file can be replaced`() {
+        open().noteOne(playing("a"))
+        Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rw-rw-rw-"))
+        val before = file.readText()
+        val inTheWay = File(dir, "plays.jsonl.next/full").apply { mkdirs() }.parentFile
+        val anothers = object : File(file.path) {
+            override fun setReadable(readable: Boolean, ownerOnly: Boolean) = false
+        }
+
+        val keeper = PlayJournalKeeper.open(anothers) { now }
+        keeper.noteOne(playing("b"))
+        assertEquals(before, file.readText())
+
+        inTheWay.deleteRecursively()
+        keeper.noteOne(playing("c"))
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file.toPath())))
+        assertEquals(listOf("a", "b", "c"), ids(open()))
     }
 
     @Test

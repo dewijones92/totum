@@ -125,6 +125,8 @@ internal class RelayedSound(
         log("the player asks the source itself, as if there were no relay, and no end of it is called cut off: $why")
     }
 
+    fun cannotPlay(why: String) = warn("it cannot play, as the player may not ask the source itself: $why")
+
     @Synchronized
     fun cutShort(): SoundCut? {
         val at = broke ?: return null

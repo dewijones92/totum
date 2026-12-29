@@ -313,6 +313,7 @@ import com.dewijones92.totum.jobs.SharedPrefsLastRunStore
 import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.karaoke.PrefsKaraokeChoices
 import com.dewijones92.totum.karaoke.SongVolumes
+import com.dewijones92.totum.karaoke.page
 import com.dewijones92.totum.karaoke.songTracksDir
 import com.dewijones92.totum.karaoke.songVolumesFor
 import com.dewijones92.totum.kidlock.KidLock
@@ -472,6 +473,7 @@ import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.DeviceMarks
 import com.dewijones92.totum.targets.DevicePlacesProgressStore
 import com.dewijones92.totum.targets.HomeWifiPhoneFiles
+import com.dewijones92.totum.targets.KaraokeOnDevices
 import com.dewijones92.totum.targets.MovedWhilePaused
 import com.dewijones92.totum.targets.PlacesFromDevices
 import com.dewijones92.totum.targets.PlacesToSend
@@ -504,6 +506,7 @@ import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.sharedPrefsGestureLockStore
+import com.dewijones92.totum.ui.queue.OrderPicksOfQueues
 import com.dewijones92.totum.ui.settings.signedInToHome
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.PrefsLastSeenVersion
@@ -691,6 +694,9 @@ interface AppContainer {
     val downloadChooser: DownloadChooser
     val collectionDownloads: CollectionDownloads
     val placementChooser: PlacementChooser
+
+    /** The numbers of "Put in order", which outlive the queue's page. */
+    val orderPicks: OrderPicksOfQueues
     val channelChooser: ChannelChooser
 
     /** Full backup / restore of everything that is not re-downloadable. */
@@ -1307,6 +1313,7 @@ class DefaultAppContainer(
             playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
             playCursor = PrefsPlayCursor(context, appPreferences.settings.value.homeServerBase),
             known = KnownItems.inOrder(
+                KnownItems { id -> karaoke.known(id) },
                 KnownItems.inQueue { playbackQueue.state.value },
                 KnownItems.downloaded(downloadManager),
                 KnownItems.inHistory(playHistoryStore),
@@ -1315,6 +1322,7 @@ class DefaultAppContainer(
             places = placesFromDevices,
             placesToSend = PlacesToSend(placesFromDevices, { randomStarts.peek(it) != null }) { playStatesNow.value },
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
+            karaoke = KaraokeOnDevices(page = { karaoke.page() }, known = { karaoke.known(it) }),
         )
     }
 
@@ -1674,6 +1682,8 @@ class DefaultAppContainer(
     }
 
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
+
+    override val orderPicks = OrderPicksOfQueues()
 
     override val channelChooser: ChannelChooser by lazy {
         ChannelChooser(ChannelCredits(HttpYouTubeChannelCredits(innerTubeClient)), operations) { title ->

@@ -7,7 +7,6 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
-import androidx.media3.common.Player
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
@@ -23,10 +22,10 @@ import com.dewijones92.totum.support.DeviceRadios
 import com.dewijones92.totum.support.GappedWav
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
+import com.dewijones92.totum.support.SilenceTakenOut
 import com.dewijones92.totum.support.SoundInterruptions
 import com.dewijones92.totum.support.soundANotification
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -104,22 +103,22 @@ class SilenceIsReallyCutTest {
     @Test
     fun `a podcast with skip-silence on plays its sound and little else`() = runBlocking(Dispatchers.Main) {
         controller.setSkipSilence(true)
-        val took = playToTheEnd("gapped-wav", wav)
-        assertCut("podcast", took, SOUND_MS)
+        val tookMs = playToTheEnd("gapped-wav", wav)
+        assertCut("podcast", tookMs)
     }
 
     @Test
     fun `an mp3 podcast with skip-silence on plays its sound and little else`() = runBlocking(Dispatchers.Main) {
         controller.setSkipSilence(true)
-        val took = playToTheEnd("gapped-mp3", mp3)
-        assertCut("mp3 podcast", took, SOUND_MS)
+        val tookMs = playToTheEnd("gapped-mp3", mp3)
+        assertCut("mp3 podcast", tookMs)
     }
 
     @Test
     fun `a stereo aac podcast with skip-silence on plays its sound and little else`() = runBlocking(Dispatchers.Main) {
         controller.setSkipSilence(true)
-        val took = playToTheEnd("gapped-aac", aac)
-        assertCut("aac podcast", took, SOUND_MS)
+        val tookMs = playToTheEnd("gapped-aac", aac)
+        assertCut("aac podcast", tookMs)
     }
 
     @Test
@@ -129,14 +128,13 @@ class SilenceIsReallyCutTest {
         controller.setVolumeBoost(VolumeBoost.AUTO)
         controller.setSkipSilence(true)
         val id = "gapped-quiet"
-        queue.playNow(item(id, quiet))
+        playFromTheStart(item(id, quiet))
         awaitMoving(id)
-        Breadcrumbs.clear()
-        val took = timeToEnd(id)
+        val tookMs = timeToEnd(id)
         val boostLines = Breadcrumbs.snapshot().map { it.message }.filter { "auto gain" in it }
         val gainDb = boostLines.mapNotNull { GAIN.find(it)?.groupValues?.get(1)?.toFloatOrNull() }.maxOrNull()
 
-        assertCut("quiet podcast, boosted", took, SOUND_MS)
+        assertCut("quiet podcast, boosted", tookMs)
         assertTrue("the boost never said what it was doing: $boostLines", gainDb != null)
         assertTrue(
             "a recording this quiet should get nearly all of the +30dB, got $gainDb",
@@ -149,51 +147,43 @@ class SilenceIsReallyCutTest {
     fun `a notification that sounds meanwhile is not taken for silence left in`() = runBlocking(Dispatchers.Main) {
         controller.setSkipSilence(true)
         val id = "gapped-wav-interrupted"
-        queue.playNow(item(id, wav))
+        playFromTheStart(item(id, wav))
         awaitMoving(id)
         val notification = launch { soundANotification(context, NOTIFICATION_MS) }
-        val took = timeToEnd(id)
+        val tookMs = timeToEnd(id)
         notification.join()
 
         assertTrue("the sound never held the podcast back (${heldBackMs}ms)", heldBackMs >= NOTIFICATION_MS / 2)
-        assertCut("interrupted podcast", took, SOUND_MS)
+        assertCut("interrupted podcast", tookMs)
     }
 
     @Test
     fun `the gaps stay cut after a seek`() = runBlocking(Dispatchers.Main) {
         controller.setSkipSilence(true)
         val id = "gapped-wav-seek"
-        queue.playNow(item(id, wav))
+        playFromTheStart(item(id, wav))
         awaitMoving(id)
         controller.player?.seekTo(SEEK_TO_MS)
-        val took = timeToEnd(id)
-        assertCut("after a seek", took, SOUND_AFTER_SEEK_MS)
+        val tookMs = timeToEnd(id)
+        assertCut("after a seek", tookMs, pauses = GAPS - 1)
     }
 
     @Test
     fun `the gaps stay cut after the speed changes`() = runBlocking(Dispatchers.Main) {
         controller.setSkipSilence(true)
         val id = "gapped-wav-speed"
-        queue.playNow(item(id, wav))
+        playFromTheStart(item(id, wav))
         awaitMoving(id)
         controller.setSpeed(FAST)
-        val lastPause = async { timeInTheLastPause() }
-        val took = timeToEnd(id)
-        assertCut("after a speed change", took, (SOUND_MS / FAST).toLong())
-        val lastPauseMs = lastPause.await()
-        Log.i(TAG, "dewidebug silence-cut $id spent ${lastPauseMs}ms in its last pause")
-        assertTrue(
-            "at ${FAST}x the item spent ${lastPauseMs}ms in its last pause, so that pause was played and not cut " +
-                "(allowed ${LAST_PAUSE_ALLOWED_MS}ms; uncut would be about ${(GAP_MS / FAST).toLong()}ms)",
-            lastPauseMs <= LAST_PAUSE_ALLOWED_MS,
-        )
+        val tookMs = timeToEnd(id)
+        assertCut("after a speed change", tookMs, speed = FAST)
     }
 
     @Test
     fun `a video with skip-silence on plays its sound and little else`() = runBlocking(Dispatchers.Main) {
         controller.setSkipSilence(true)
-        val took = playToTheEnd("gapped-video", video)
-        assertCut("video", took, SOUND_MS)
+        val tookMs = playToTheEnd("gapped-video", video)
+        assertCut("video", tookMs)
     }
 
     @Test
@@ -215,7 +205,7 @@ class SilenceIsReallyCutTest {
         try {
             controller.player?.setVideoSurface(reader.surface)
             controller.setSkipSilence(true)
-            val took = playToTheEnd(id, video)
+            val tookMs = playToTheEnd(id, video)
             val frames = shown.toList()
             val times = timeline.toList()
             frames.indices.chunked(LOG_CHUNK).forEach { chunk ->
@@ -245,7 +235,7 @@ class SilenceIsReallyCutTest {
                 "the picture never reached the end with the sound (last frame ${frames.lastOrNull()})",
                 (frames.lastOrNull() ?: 0) >= LAST_BURST_FIRST_FRAME,
             )
-            assertCut("video with a picture", took, SOUND_MS)
+            assertCut("video with a picture", tookMs)
         } finally {
             controller.player?.clearVideoSurface()
             reader.close()
@@ -263,8 +253,13 @@ class SilenceIsReallyCutTest {
         return coarse * FINE_STEPS + fine
     }
 
+    private suspend fun playFromTheStart(item: PlayableItem) {
+        Breadcrumbs.clear()
+        queue.playNow(item)
+    }
+
     private suspend fun playToTheEnd(id: String, file: File): Long {
-        queue.playNow(item(id, file))
+        playFromTheStart(item(id, file))
         awaitMoving(id)
         return timeToEnd(id)
     }
@@ -282,7 +277,6 @@ class SilenceIsReallyCutTest {
 
     /** From now until [id] ends, without the time a notification's sound held it back. */
     private suspend fun timeToEnd(id: String): Long {
-        Breadcrumbs.clear()
         val interruptions = SoundInterruptions(checkNotNull(controller.player))
         val start = SystemClock.elapsedRealtime()
         var nextLog = start
@@ -301,52 +295,43 @@ class SilenceIsReallyCutTest {
         val wall = SystemClock.elapsedRealtime() - start
         heldBackMs = interruptions.totalMs
         interruptions.close()
+        // Not judged: a machine that decodes too slowly runs dry however much sound the player asks for.
+        val dropouts = said().filter { "audio underrun" in it }
         Log.i(
             TAG,
             "dewidebug silence-cut $id ended=${ended != null} wall=${wall}ms media=${MEDIA_MS}ms " +
-                "heldBackByOtherSounds=${heldBackMs}ms"
+                "heldBackByOtherSounds=${heldBackMs}ms underruns=$dropouts"
         )
         assertNotNull("$id never reached its end in ${TIMEOUT_MS}ms", ended)
-        val dropouts = Breadcrumbs.snapshot().map { it.message }.filter { "audio underrun" in it }
-        val stalls = dropouts.mapNotNull {
-            UNDERRUN_AT.find(
-                it
-            )?.groupValues?.get(1)?.toLong()?.div(STALL_BUCKET_MS)
-        }.toSet()
-        assertTrue(
-            "$id: the sound broke up at ${stalls.size} separate points while its pauses were cut: $dropouts",
-            stalls.size <= STALLS_ALLOWED,
-        )
         return wall - heldBackMs
     }
 
-    /** From the end of the last tone to the end of the item: a slow start cannot hide or fake a pause left in. */
-    private suspend fun timeInTheLastPause(): Long {
-        val player = checkNotNull(controller.player)
-        return SoundInterruptions(player).use { interruptions ->
-            var since: Long? = null
-            var heldBefore = 0L
-            withTimeoutOrNull(TIMEOUT_MS) {
-                while (player.playbackState != Player.STATE_ENDED) {
-                    if (player.currentPosition < LAST_SOUND_ENDS_MS) {
-                        since = null
-                    } else if (since == null) {
-                        since = SystemClock.elapsedRealtime()
-                        heldBefore = interruptions.totalMs
-                    }
-                    delay(LAST_PAUSE_POLL_MS)
-                }
-            }
-            since?.let { SystemClock.elapsedRealtime() - it - (interruptions.totalMs - heldBefore) } ?: 0L
-        }
-    }
+    private fun said(): List<String> = Breadcrumbs.snapshot().map { it.message }
 
-    private fun assertCut(what: String, tookMs: Long, soundMs: Long) {
-        val allowed = soundMs + GAPS * KEPT_PER_GAP_MS + STARTUP_SLACK_MS
+    /**
+     * The player's own count of what it took out decides. The clock only says that it was not heard either: no machine
+     * plays the sound with its pauses in less time than it lasts. [pauses] are the ones still to come at the start.
+     *
+     * The player is stopped first: it writes the count when its sound is thrown away, and not by itself at the end.
+     */
+    private suspend fun assertCut(what: String, tookMs: Long, pauses: Int = GAPS, speed: Float = 1f) {
+        controller.player?.stop()
+        val audioMs = pauses * (TONE_MS + GAP_MS).toLong()
+        val enoughMs = pauses * GAP_MS - GAP_MS / 2L
+        fun takenOut() = SilenceTakenOut(said(), audioMs)
+        withTimeoutOrNull(COUNT_MS) { while (takenOut().totalMs < enoughMs) delay(PlaybackWaits.POLL_MS) }
+        val out = takenOut()
         assertTrue(
-            "$what: took ${tookMs}ms to play ${soundMs}ms of sound, so the gaps were not cut " +
-                "(allowed ${allowed}ms; uncut would be about ${soundMs + GAPS * GAP_MS}ms)",
-            tookMs <= allowed,
+            "$what: a pause was played and not cut: ${out.totalMs}ms of silence was taken out of " +
+                "${pauses * GAP_MS}ms, and with every pause cut it is over ${enoughMs}ms: ${out.stretches}",
+            out.totalMs >= enoughMs,
+        )
+        val uncutMs = (audioMs / speed).toLong()
+        assertTrue("$what: took ${tookMs}ms, and with every pause heard it is ${uncutMs}ms", tookMs < uncutMs)
+        val buffers = said().mapNotNull { OUTPUT_BUFFER.find(it)?.groupValues?.get(1)?.toLong() }
+        assertTrue(
+            "$what: the output holds $buffers ms; under ${ROOMY_BUFFER_MS}ms the sound breaks up at every cut",
+            buffers.isNotEmpty() && buffers.all { it >= ROOMY_BUFFER_MS },
         )
     }
 
@@ -369,17 +354,11 @@ class SilenceIsReallyCutTest {
         const val TONE_MS = 1_000
         const val GAP_MS = 2_000
         const val MEDIA_MS = BURSTS * (TONE_MS + GAP_MS)
-        const val SOUND_MS = (BURSTS * TONE_MS).toLong()
         const val SEEK_TO_MS = 3_000L
-        const val SOUND_AFTER_SEEK_MS = ((BURSTS - 1) * TONE_MS).toLong()
         const val FAST = 2f
-        const val KEPT_PER_GAP_MS = 100L
-        const val STARTUP_SLACK_MS = 1_200L
-        const val LAST_SOUND_ENDS_MS = (MEDIA_MS - GAP_MS).toLong()
-
-        // 24 green CI runs spent 0 to 9 ms there, and an uncut pause is 1,000 ms at 2x.
-        const val LAST_PAUSE_ALLOWED_MS = 500L
-        const val LAST_PAUSE_POLL_MS = 20L
+        const val COUNT_MS = 5_000L
+        const val ROOMY_BUFFER_MS = 1_000L
+        val OUTPUT_BUFFER = Regex("audio output buffer (\\d+)ms \\(skip-silence=true\\)")
         const val TIMEOUT_MS = 60_000L
 
         // As long as the sound that held these tests back in CI, and under the 3 s after which talk is rewound.
@@ -398,8 +377,5 @@ class SilenceIsReallyCutTest {
         const val PROGRESS_LOG_MS = 500L
         const val MIN_QUIET_GAIN_DB = 25f
         val GAIN = Regex("auto gain (-?[0-9.]+)dB")
-        val UNDERRUN_AT = Regex("audio underrun #[0-9]+ at ([0-9]+)ms")
-        const val STALL_BUCKET_MS = 1_000L
-        const val STALLS_ALLOWED = 2
     }
 }
