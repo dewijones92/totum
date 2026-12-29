@@ -7,7 +7,8 @@ import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.karaoke.Singer
 import com.dewijones92.totum.karaoke.orNull
@@ -68,6 +69,7 @@ class ADeviceThatGoesAwayPausesHereTest {
     )
     private lateinit var page: StandInPage
 
+    /** Through the queue, like every start in the app: that is what ends a rescue the last test left at work. */
     @Before
     fun itPlaysHere(): Unit = runBlocking<Unit>(Dispatchers.Main) {
         Breadcrumbs.clear()
@@ -75,8 +77,12 @@ class ADeviceThatGoesAwayPausesHereTest {
         until("the media controller connects") { controller.player != null }
         controller.setSkipSilence(false)
         container.playbackQueue.clear()
-        controller.play(item, MediaKind.PODCAST, localPath = file.absolutePath, startPositionMs = STARTS_AT_MS)
+        container.playbackQueue.playNow(PlayableItem(item, PlayHandle.Podcast(localPath = file.absolutePath)))
         until("it plays on the phone") { controller.state.value?.let { it.itemId == item.id && it.isPlaying } == true }
+        controller.seekTo(STARTS_AT_MS)
+        until("it plays from its place") {
+            controller.state.value?.let { it.isPlaying && it.positionMs >= STARTS_AT_MS } == true
+        }
     }
 
     @After

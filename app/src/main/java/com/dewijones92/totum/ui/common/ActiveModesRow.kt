@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.clock.ClockActivity
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.ActiveMode
 import com.dewijones92.totum.ui.player.speedLabel
@@ -77,10 +78,11 @@ private fun ModeChips(
                 modifier = Modifier
                     .clickable {
                         Diag.log("modes", "dewidebug mode chip ${mode.diagName} tapped in the $from")
-                        if (mode == ActiveMode.QuietHours) {
-                            context.startActivity(WorkAppsQuietActivity.intent(context, "$from mode chip"))
-                        } else {
-                            onOpenPlayer()
+                        when (mode) {
+                            ActiveMode.QuietHours ->
+                                context.startActivity(WorkAppsQuietActivity.intent(context, "$from mode chip"))
+                            ActiveMode.TimerRunning -> context.startActivity(ClockActivity.intent(context))
+                            else -> onOpenPlayer()
                         }
                     }
                     .testTag("$ACTIVE_MODE_TAG:${mode.diagName}"),
@@ -106,6 +108,7 @@ private fun ActiveMode.label(): String = when (this) {
     ActiveMode.KidLock -> stringResource(R.string.mode_kid_lock)
     ActiveMode.QuietHours -> stringResource(R.string.mode_quiet_hours)
     ActiveMode.SleepTimer -> stringResource(R.string.mode_sleep_timer)
+    ActiveMode.TimerRunning -> stringResource(R.string.mode_timer)
     ActiveMode.DataLimit -> stringResource(R.string.mode_data_limit)
 }
 

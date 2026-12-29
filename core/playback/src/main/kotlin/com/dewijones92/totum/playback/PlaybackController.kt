@@ -188,6 +188,8 @@ public interface PlaybackController {
 
     public fun setFadeLevel(level: Float)
 
+    public fun lowerForASound(): AutoCloseable
+
     /** Toggles skipping of near-silent stretches (trims dead air, podcast-style). */
     public fun setSkipSilence(enabled: Boolean)
 

@@ -36,6 +36,25 @@ class HomeScreenShortcuts(private val context: Context) {
         return asked
     }
 
+    fun requestPin(door: HomeScreenDoor): Boolean {
+        val asked = canPin && ShortcutManagerCompat.requestPinShortcut(context, shortcut(door), null)
+        Diag.log("pin", "dewidebug asked the launcher to pin ${door.key} (can pin=$canPin) -> accepted=$asked")
+        return asked
+    }
+
+    fun refresh(door: HomeScreenDoor) {
+        val done = runCatching { ShortcutManagerCompat.updateShortcuts(context, listOf(shortcut(door))) }
+        Diag.log("pin", "dewidebug home-screen icon ${door.key} brought up to date, where there is one: $done")
+    }
+
+    private fun shortcut(door: HomeScreenDoor): ShortcutInfoCompat =
+        ShortcutInfoCompat.Builder(context, door.key)
+            .setShortLabel(door.label.take(SHORT_LABEL))
+            .setLongLabel(door.label.take(LONG_LABEL))
+            .setIcon(IconCompat.createWithAdaptiveBitmap(door.picture))
+            .setIntent(door.intent)
+            .build()
+
     suspend fun publish(pins: List<Pin>, recent: List<Pin> = emptyList()) {
         val room = dynamicShortcutRoom(ShortcutManagerCompat.getMaxShortcutCountPerActivity(context))
         val shown = appIconShortcuts(pins, recent, room)
