@@ -36,7 +36,7 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
         prefer(Engine.COUNTS_AS_THE_INTERNET, "127.0.0.1:${news.port},${browser.guard.doorstep.place}")
         theEngineLooksUp = browser.guard.looksUp
         browser.guard.looksUp = { name ->
-            if (name in FakeWeb.PUBLIC) FakeWeb.onTheInternet() else theEngineLooksUp(name)
+            if (name in FakeWeb.PUBLIC) GeckoResult.fromValue(FakeWeb.onTheInternet()) else theEngineLooksUp(name)
         }
         prefer("dom.disable_open_during_load", false)
         prefer("dom.securecontext.allowlist", FakeWeb.NEWS)

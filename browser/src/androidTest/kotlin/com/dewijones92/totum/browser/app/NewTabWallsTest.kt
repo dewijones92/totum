@@ -12,6 +12,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import org.mozilla.geckoview.GeckoResult
+import java.net.InetAddress
+import java.net.UnknownHostException
 
 @RunWith(Parameterized::class)
 internal class NewTabWallsTest(withUBlock: Boolean) : BrowserTest(withUBlock) {
@@ -20,6 +23,7 @@ internal class NewTabWallsTest(withUBlock: Boolean) : BrowserTest(withUBlock) {
 
     override fun answer(path: String): MockResponse = when (path.substringBefore('?')) {
         "/quiet" -> FakeWeb.page("quiet", "<h1>Made-up news</h1>")
+        "/typed" -> FakeWeb.page("typed", "<h1>Made-up news</h1>")
         "/opens" -> FakeWeb.page(
             "opening",
             """<h1>Made-up news</h1><script>
@@ -87,6 +91,40 @@ internal class NewTabWallsTest(withUBlock: Boolean) : BrowserTest(withUBlock) {
         titleIs("quiet")
         assertEquals(FakeWeb.ADS, onMain { page.address?.host })
         onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
+    }
+
+    @Test
+    fun aNewWindowOpensNothingWhenItsNameHasNoAnswerAndOpensItWhenAskedAgain() {
+        val silent = listOf<() -> GeckoResult<Array<InetAddress>>>(
+            { GeckoResult.fromException(UnknownHostException()) },
+            { GeckoResult.fromValue(emptyArray()) },
+        )
+        silent.forEach { says ->
+            onMain { browser.guard.looksUp = { says() } }
+            news.asked.clear()
+            open(news.at("/opens?noopener&" + news.at("/quiet", FakeWeb.ADS)))
+            until("it is said") { browser.shelf.tabs.all.size == 2 && page.trouble == Trouble.NOT_FOUND }
+            Thread.sleep(SETTLES_MS)
+            assertEquals(Trouble.NOT_FOUND, onMain { page.trouble })
+            assertEquals(false, "/quiet" in news.paths())
+            onMain { browser.again() }
+            titleIs("quiet")
+            onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
+        }
+    }
+
+    @Test
+    fun aLateAnswerDoesNotReplaceWhatThePersonOpenedMeanwhile() {
+        val late = onMain { GeckoResult<Array<InetAddress>>() }
+        onMain { browser.guard.looksUp = { late } }
+        open(news.at("/opens?noopener&" + news.at("/quiet", FakeWeb.ADS)))
+        until("the window waits") { browser.shelf.tabs.all.size == 2 && page.lastAsked != null }
+        assertEquals(true, onMain { browser.open(news.at("/typed")) })
+        titleIs("typed")
+        onMain { late.complete(FakeWeb.onTheInternet()) }
+        Thread.sleep(SETTLES_MS)
+        assertEquals("typed", onMain { title })
+        assertEquals(false, "/quiet" in news.paths())
     }
 
     @Test

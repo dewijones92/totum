@@ -37,7 +37,7 @@ internal class PageShows(
     override fun onPageStart(session: GeckoSession, url: String) {
         page.leaveWishes()
         page.isLoading = true
-        page.trouble = null
+        if (url != PageGoes.NOTHING) page.trouble = null
         page.progress = 0
         page.isSecure = false
     }

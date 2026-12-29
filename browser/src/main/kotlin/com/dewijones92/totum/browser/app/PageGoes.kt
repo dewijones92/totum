@@ -15,6 +15,7 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSession.NavigationDelegate
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.mozilla.geckoview.WebRequestError
+import java.net.InetAddress
 
 internal class PageGoes(
     private val page: Page,
@@ -64,21 +65,24 @@ internal class PageGoes(
         val asked = Asked(request.uri, from, byThePerson = request.isDirectNavigation)
         val isFirstInAWindow = page.isWindow && !page.hasPage && !page.isOnTheDoorstep
         val isLookedUp = isFirstInAWindow && Walls().mustBeLookedUp(asked, page.typed)
-        return if (isLookedUp) unlessItLeadsHome(to) else GeckoResult.allow()
+        return if (isLookedUp) onlyOnTheInternet(to) else GeckoResult.allow()
     }
 
-    private fun unlessItLeadsHome(to: PageAddress): GeckoResult<AllowOrDeny> = guard.looksUp(to.host).then(
-        { found ->
-            val isHome = found.orEmpty().any(HomeAddress::isHome)
-            if (isHome) BrowserLog.happened(Happened.WALL_HOME_NETWORK)
-            if (isHome && page.lastAsked == to) page.isStoppedAtTheHome()
-            answer(!isHome)
-        },
-        {
-            if (page.lastAsked == to) page.trouble = Trouble.NOT_FOUND
-            GeckoResult.deny()
-        },
+    private fun onlyOnTheInternet(to: PageAddress): GeckoResult<AllowOrDeny> = guard.looksUp(to.host).then(
+        { found -> answer(isOnTheInternet(to, found.orEmpty())) },
+        { answer(isOnTheInternet(to, emptyArray())) },
     )
+
+    private fun isOnTheInternet(to: PageAddress, found: Array<InetAddress>): Boolean {
+        val isHome = found.any(HomeAddress::isHome)
+        if (isHome) BrowserLog.happened(Happened.WALL_HOME_NETWORK)
+        if (page.lastAsked != to) return false
+        when {
+            isHome -> page.isStoppedAtTheHome()
+            found.isEmpty() -> page.trouble = Trouble.NOT_FOUND
+        }
+        return found.isNotEmpty() && !isHome
+    }
 
     private fun isTrustedAndSentElsewhere(
         request: NavigationDelegate.LoadRequest,
@@ -128,7 +132,7 @@ internal class PageGoes(
 
     private fun answer(goes: Boolean): GeckoResult<AllowOrDeny> = if (goes) GeckoResult.allow() else GeckoResult.deny()
 
-    private companion object {
+    companion object {
         const val NOTHING = "about:blank"
     }
 }

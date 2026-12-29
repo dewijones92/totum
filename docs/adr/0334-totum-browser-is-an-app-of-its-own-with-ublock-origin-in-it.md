@@ -49,7 +49,8 @@ hides, brings back and survives its own update inside an app of ours, and that t
   is loaded from a blank page of the browser itself (`Doorstep`), on a port of this device that the engine is told to count as public. The blank page
   leaves no trace in the tab's history. Without it no page opens at all.
 - **A window that a page opens is looked up first.** The engine loads it by itself, so it cannot start from the blank page. The browser asks the engine what
-  the name stands for, and opens nothing when one of the answers is in the home or when there is none. 🔄 then goes over the blank page. What this
+  the name stands for, and opens nothing when one of the answers is in the home. No answer, or an empty one, opens nothing either and says that there is no such site: else a
+  hostile name server had only to fail the first question. 🔄 then goes over the blank page, where the engine looks and compares by itself. What this
   leaves open: in a window that has no tie to the page that opened it, a name can give a public address when it is looked up and a home one a moment
   later. The page that opened it cannot read what comes, but the request is sent. In a window with a tie the engine's own block stands behind it.
 - **Only what the person typed counts as the person.** The engine trusts an address that the app itself gives it, also when its name turns out to be in
