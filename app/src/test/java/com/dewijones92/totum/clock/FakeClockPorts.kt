@@ -8,6 +8,7 @@ internal class FakeClockPorts : ClockPorts {
     var scene: ClockScene? = null
     var soundIsAllowed = true
     val heard = mutableListOf<String>()
+    val told = mutableListOf<TimerNews>()
 
     fun later(ms: Long) {
         elapsedMs += ms
@@ -30,6 +31,10 @@ internal class FakeClockPorts : ClockPorts {
 
     override fun hush() {
         heard += "hush"
+    }
+
+    override fun tellOthers(news: TimerNews) {
+        told += news
     }
 
     private companion object {

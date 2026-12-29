@@ -76,6 +76,7 @@ class ClockNotifications(private val context: Context) {
         if (scene.locked) {
             builder.setSubText(context.getString(R.string.clock_locked_short))
         } else {
+            timer.askedBy?.let { builder.setSubText(context.getString(R.string.clock_asked_by, it)) }
             if (timer.running) {
                 builder.addAction(action(R.string.clock_pause, ClockReceiver.PAUSE, timer.id))
             } else {

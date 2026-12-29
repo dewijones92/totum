@@ -361,6 +361,62 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
         <activity
+            android:name=".doors.OtherAppsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SHOW_TIMERS" />
+                <action android:name="android.intent.action.SHOW_ALARMS" />
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="totum" android:host="timer" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name=".doors.TimerEntrance"
+            android:targetActivity=".doors.OtherAppsActivity"
+            android:exported="true"
+            android:permission="com.android.alarm.permission.SET_ALARM">
+            <intent-filter>
+                <action android:name="android.intent.action.SET_TIMER" />
+                <action android:name="android.intent.action.DISMISS_TIMER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".doors.AlarmEntrance"
+            android:targetActivity=".doors.OtherAppsActivity"
+            android:exported="true"
+            android:permission="com.android.alarm.permission.SET_ALARM">
+            <intent-filter>
+                <action android:name="android.intent.action.SET_ALARM" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".doors.SteeringEntrance"
+            android:targetActivity=".doors.OtherAppsActivity"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.dewijones92.totum.action.PLAY" />
+                <action android:name="com.dewijones92.totum.action.PAUSE" />
+                <action android:name="com.dewijones92.totum.action.NEXT" />
+                <action android:name="com.dewijones92.totum.action.SLEEP_TIMER" />
+                <action android:name="com.dewijones92.totum.action.ADD_TO_QUEUE" />
+                <action android:name="com.dewijones92.totum.action.DOWNLOAD" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"

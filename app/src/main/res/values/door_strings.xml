@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="door_level_opens">👀 Only opens a page</string>
+    <string name="door_level_clock">⏳ Starts or quiets a timer</string>
+    <string name="door_level_steers">🎛️ Steers what plays, the queue and downloads</string>
+
+    <string name="door_set_timer">Start a timer, with a length and a name</string>
+    <string name="door_dismiss_timer">Quiet a timer that has ended</string>
+    <string name="door_show_timers">Show the timers</string>
+    <string name="door_set_alarm">Fill in a new alarm. You save it yourself.</string>
+    <string name="door_show_alarms">Show the alarms</string>
+    <string name="door_timer_link">A link that fills in a timer. You start it yourself.</string>
+    <string name="door_part_link">A link that opens a part of Totum</string>
+    <string name="door_search_link">A link that searches</string>
+    <string name="door_subscriptions_link">A link that offers your subscriptions for sharing. You choose with whom.</string>
+    <string name="door_play_from_search">Look for something, and play it if steering is allowed</string>
+    <string name="door_play">Play</string>
+    <string name="door_pause">Pause</string>
+    <string name="door_next">Go to the next item</string>
+    <string name="door_sleep_timer">Stop playing after some minutes</string>
+    <string name="door_add_to_queue">Put a video at the end of the queue</string>
+    <string name="door_download">Download a video</string>
+
+    <string name="door_wrong_length">⚠️ Another app asked for a timer, but not with a length from 1 second to 24 hours.</string>
+    <string name="door_wrong_time">⚠️ Another app asked for an alarm at a time that does not exist.</string>
+    <string name="door_wrong_minutes">⚠️ Another app asked for a sleep timer, but not with 1 to 240 minutes.</string>
+    <string name="door_wrong_link">⚠️ Another app sent something that is not a link to a video.</string>
+    <string name="door_kid_lock">🔒 Another app asked for something, but the kid lock is on.</string>
+    <string name="door_switched_off">🔌 Another app asked for something that is switched off in Settings, “For other apps”.</string>
+
+    <string name="door_some_app">Another app</string>
+    <string name="door_timer_started">⏳ %1$s started a timer of %2$s</string>
+    <string name="door_nothing_rings">🔕 No timer is ringing</string>
+    <string name="door_clock_locked">🔒 Another app asked for a timer, but the clock is locked.</string>
+    <string name="door_wanted_to_play">🔌 %1$s wanted to play something. That is switched off, so here is the search.</string>
+    <string name="door_let_them_play">Let other apps start playback</string>
+    <string name="door_steering_is_on">🎛️ Other apps may now steer what plays, the queue and downloads</string>
+    <string name="door_added">➕ %1$s put this in the queue: %2$s</string>
+    <string name="door_downloads">⬇️ %1$s asked for this download: %2$s</string>
+    <string name="door_plays">▶️ %1$s plays: %2$s</string>
+    <plurals name="door_sleep_set">
+        <item quantity="one">😴 %1$s stops the playback in %2$d minute</item>
+        <item quantity="other">😴 %1$s stops the playback in %2$d minutes</item>
+    </plurals>
+
+    <string name="doors_name">🔌 For other apps</string>
+    <string name="doors_row_summary">What automation apps, assistants and links may ask of Totum</string>
+    <string name="doors_intro">Other apps on this phone can work with Totum. Every call is checked, counted and logged, at most ten a minute of a kind. The kid lock shuts them all out.</string>
+    <string name="doors_timers">Let other apps start timers</string>
+    <string name="doors_timers_summary">With this on, Android may ask which app to use when an assistant sets a timer</string>
+    <string name="doors_steering">Let other apps steer Totum</string>
+    <string name="doors_steering_summary">Play, pause, next, the sleep timer, add to the queue and download. While this is off, Android does not even deliver it.</string>
+    <string name="doors_news">Tell other apps about timers</string>
+    <string name="doors_news_summary">Says that a timer started or ended and how long it is. Never its name.</string>
+    <string name="doors_lately">Lately</string>
+    <string name="doors_lately_none">🌙 No app has asked for anything since Totum started</string>
+    <string name="doors_lately_answered">✅ %1$s · %2$s · %3$s</string>
+    <string name="doors_lately_refused">⛔ %1$s · %2$s · %3$s</string>
+    <string name="doors_never">🚫 No app can delete anything, change a setting, sign in or out, send a report, or read your history, your home server’s address or anything personal.</string>
+</resources>

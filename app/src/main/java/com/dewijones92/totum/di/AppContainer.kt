@@ -240,6 +240,9 @@ import com.dewijones92.totum.domain.listening
 import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleIsKnown
 import com.dewijones92.totum.domain.titleOf
+import com.dewijones92.totum.doors.AndroidDoorPorts
+import com.dewijones92.totum.doors.AppDoors
+import com.dewijones92.totum.doors.DoorSwitches
 import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
@@ -750,6 +753,7 @@ interface AppContainer {
     val exsurge: ExsurgeController
     val dailyAlarms: DailyAlarmController
     val clock: ClockController
+    val appDoors: AppDoors
     val workApps: WorkAppsQuiet
     val phoneUse: PhoneUse
 
@@ -1891,7 +1895,10 @@ class DefaultAppContainer(
             exemptBecause = ::kidTvPlaying,
         )
     }
-    override val clock: ClockController by lazy { clockController(context, applicationScope) }
+    override val appDoors: AppDoors by lazy { AppDoors(this, DoorSwitches(AndroidDoorPorts(context))) }
+    override val clock: ClockController by lazy {
+        clockController(context, applicationScope, appDoors.switches::tellOthers)
+    }
 
     override val dailyAlarms by lazy {
         dailyAlarmController(
@@ -2176,7 +2183,7 @@ class DefaultAppContainer(
                 },
                 exsurge = {
                     exsurge.diagnostics + ExsurgeLiveUpdate.diagnostics(context) + dailyAlarms.diagnostics +
-                        clock.diagnostics +
+                        clock.diagnostics + appDoors.diagnostics +
                         OverAPin.diagnostics(context) +
                         workApps.diagnostics + bedtime.diagnostics + phoneUse.diagnostics +
                         RecorderDiagnostics.values(context) +

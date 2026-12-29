@@ -37,6 +37,7 @@ class ClockController(
         Diag.log(TAG, "dewidebug clock ${event.name} from $source: ${step.note}")
         if (step.memory != memory.value) store.save(step.memory)
         noteTheEnds(step, now)
+        val news = newsBetween(memory.value, step.memory)
         memory.value = step.memory
         val before = soundingIds.value
         soundingIds.value = step.effects.fold(before) { ids, effect ->
@@ -48,12 +49,19 @@ class ClockController(
         soundOrHush(before, step.effects.any { it is ClockEffect.Sound })
         ports.lookAgainAt(step.memory.wantsALookInMs(now)?.let { now.elapsedMs + it })
         ports.show(ClockScene(step.memory, now, soundingIds.value, padlock.locked.value))
+        news.forEach(ports::tellOthers)
         step
     }
 
-    fun start(face: Face, lengthMs: Long, source: String, readyId: String? = null): String? {
+    fun start(
+        face: Face,
+        lengthMs: Long,
+        source: String,
+        readyId: String? = null,
+        askedBy: String? = null,
+    ): String? {
         val id = newId()
-        return id.takeUnless { tell(ClockEvent.StartNew(id, face, lengthMs, readyId), source).refused }
+        return id.takeUnless { tell(ClockEvent.StartNew(id, face, lengthMs, readyId, askedBy), source).refused }
     }
 
     fun keepNewReady(face: Face, lengthMs: Long, source: String): ReadyTimer? {

@@ -11,13 +11,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-fun clockController(context: Context, scope: CoroutineScope): ClockController {
+fun clockController(context: Context, scope: CoroutineScope, others: (TimerNews) -> Unit): ClockController {
     val flags = sharedPrefsGestureLockStore(context)
     val padlock = Padlock(ClockController.LOCK_TAG, flags.load(GestureLockFlag.CLOCK_LOCKED)) {
         flags.save(GestureLockFlag.CLOCK_LOCKED, it)
     }
     Diag.log(ClockController.TAG, "dewidebug clock controller created")
-    return ClockController(SharedPrefsClockStore(context), AndroidClockPorts(context), padlock)
+    return ClockController(SharedPrefsClockStore(context), AndroidClockPorts(context, others), padlock)
         .also { it.followsItsPadlock(scope) }
 }
 

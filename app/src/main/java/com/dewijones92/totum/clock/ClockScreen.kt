@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.dailyalarms.DailyAlarmsActivity
+import com.dewijones92.totum.doors.FilledTimers
 import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.MessagesHereOutsideTheShell
@@ -54,6 +56,8 @@ fun ClockScreen(
 ) = MessagesHereOutsideTheShell(teller, modifier.fillMaxSize()) {
     val locked by clock.padlock.locked.collectAsStateWithLifecycle()
     var part by rememberSaveable { mutableStateOf(ClockPart.TIMERS) }
+    val filled by FilledTimers.waiting.collectAsStateWithLifecycle()
+    LaunchedEffect(filled) { if (filled != null) part = ClockPart.TIMERS }
     Surface(Modifier.fillMaxSize()) {
         Box(contentAlignment = Alignment.TopCenter) {
             Column(

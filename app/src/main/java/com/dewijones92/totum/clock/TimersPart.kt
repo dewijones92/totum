@@ -20,6 +20,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -38,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.doors.FilledTimers
+import com.dewijones92.totum.doors.Knock
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.rememberRemoveWithUndo
 import com.dewijones92.totum.ui.settings.QuestCard
@@ -81,6 +84,9 @@ private fun GoingTimer(timer: ClockTimer, now: State<Reading>, clock: ClockContr
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
             )
+            timer.askedBy?.let {
+                Text(stringResource(R.string.clock_asked_by, it), style = MaterialTheme.typography.bodyMedium)
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 when (timer.state) {
                     is TimerState.Running -> RowButton(R.string.clock_pause) { ask(TimerAsk.Pause) }
@@ -121,14 +127,29 @@ private fun rememberTimerRemover(clock: ClockController): (ClockTimer) -> Unit {
 @Composable
 private fun NewTimer(memory: ClockMemory, clock: ClockController, onBig: (BigOf) -> Unit) {
     var lengthMs by rememberSaveable { mutableLongStateOf(memory.recentLengthsMs.firstOrNull() ?: FIRST_LENGTH_MS) }
+    var name by rememberSaveable { mutableStateOf("") }
     var saving by rememberSaveable { mutableStateOf(false) }
-    val start = rememberStarter(clock, "the timers page") { onBig(BigOf.Timer(it)) }
+    val start = rememberStarter(clock, "the timers page") {
+        name = ""
+        onBig(BigOf.Timer(it))
+    }
+    TakeWhatWasFilledIn {
+        lengthMs = it.lengthMs ?: lengthMs
+        name = it.name
+    }
     val resources = LocalResources.current
     QuestCard(Icons.Outlined.Timer, stringResource(R.string.clock_new_timer)) {
+        if (name.isNotEmpty()) {
+            Text(
+                stringResource(R.string.clock_filled_in, name),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag(FILLED_TAG),
+            )
+        }
         LengthSetter(lengthMs, { lengthMs = it })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(
-                onClick = { start(Face(), lengthMs, null) },
+                onClick = { start(Face(name), lengthMs, null) },
                 enabled = TimerLengths.allowed(lengthMs),
                 modifier = Modifier.weight(1f).heightIn(min = 64.dp).testTag(START_TAG),
             ) { Text(stringResource(R.string.clock_start), style = MaterialTheme.typography.titleLarge) }
@@ -150,9 +171,18 @@ private fun NewTimer(memory: ClockMemory, clock: ClockController, onBig: (BigOf)
         }
     }
     if (saving) {
-        TimerEditor(R.string.clock_new_ready, Face(), lengthMs, onDismiss = { saving = false }) { face, chosenMs ->
+        TimerEditor(R.string.clock_new_ready, Face(name), lengthMs, onDismiss = { saving = false }) { face, chosenMs ->
             (clock.keepNewReady(face, chosenMs, "the timers page") != null).also { kept -> saving = !kept }
         }
+    }
+}
+
+@Composable
+private fun TakeWhatWasFilledIn(use: (Knock.FillTimer) -> Unit) {
+    val filled by FilledTimers.waiting.collectAsStateWithLifecycle()
+    LaunchedEffect(filled) {
+        use(filled ?: return@LaunchedEffect)
+        FilledTimers.taken()
     }
 }
 
@@ -193,6 +223,7 @@ private fun Resources.minutes(minutes: Int) = getString(R.string.clock_minutes_s
 private const val FIRST_LENGTH_MS = 5 * TimerLengths.MINUTE_MS
 private const val SOUND_STEP_SECONDS = 10
 internal const val GOING_TAG = "clock-going"
+internal const val FILLED_TAG = "clock-filled-in"
 internal const val START_TAG = "clock-start"
 internal const val KEEP_TAG = "clock-keep"
 internal const val QUICK_TAG = "clock-quick"

@@ -2890,3 +2890,15 @@ chain, from the download manager down, over a site that has only films.
 | With no page of Totum open: Stats and the clock from their icons, a page from a link, and every part with a screen of its own from a link, which offers its icon there (the recorder's small dialog does not); back is the home screen each time; the icon's door is shut to others; the kids' corner's locked icon starts the games locked; a link with an unknown key opens Totum, and it says so, with nothing of Totum open too | instrumented | `:app` `APartOpensLikeItsOwnAppTest` |
 | The clock's icon names a running, paused or ended timer; all icons drawn, in colour and themed; picture `parts-home-icons` | instrumented | `:app` `WhatThePartIconsLookLikeTest` |
 | A part is found in the settings search by its name and opens | instrumented | `:app` `ASettingsSearchPickLandsOnItsRowTest` |
+
+## Other apps can work with Totum (29 Dec 2026, ADR 338)
+
+| What | Kind | Where |
+|---|---|---|
+| The table of doors, the manifest and `docs/for-other-apps.md` agree; the clock's doors ask for Android's permission; steering is shut at first; a browser reaches only links; no other entry is open to other apps than those named | JVM unit | `:app` `TheManifestHasTheseDoorsTest` |
+| Who is answered: the switches, the entrance of each door, the kid lock, 10 a minute of a kind and 30 in all | JVM unit | `:app` `DoorKeeperTest`, `DoorSwitchesTest` |
+| What was sent, at the edges of every value; a link only fills in; names are one short line | JVM unit | `:app` `ReadLetterTest` |
+| A timer's start and end are told once each, with the length and no name; a deleted one ended early; who asked for it is kept and in no report | JVM unit | `:app` `TimerNewsTest` |
+| Each knock against stand-ins: a timer starts and says who asked, an alarm is not set, both locks refuse, steering waits for its switch, a video lands at the end of the queue and Undo takes it out, play from search opens the search | instrumented | `:app` `WhatAKnockDoesTest` |
+| The page in Settings says who asked and has every door, its switch lets them steer; what a link filled in waits for a person; a timer says who asked for it | instrumented | `:app` `WhatOtherAppsMayDoIsShownTest` |
+| Only Totum's own icons start a pin, the kid lock or the Treat; an icon of the version before is moved and keeps its name | instrumented | `:app` `OnlyTotumsOwnIconsStartSomethingTest` |

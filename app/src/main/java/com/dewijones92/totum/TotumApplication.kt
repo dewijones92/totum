@@ -102,6 +102,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
                 .collect { (pins, recent) -> container.homeScreenShortcuts?.publish(pins, recent) }
         }
         container.startDownloadNotifications()
+        container.appDoors.switches.start(container.applicationScope)
         container.listeningSwitcher.start()
         startGapless(container) { container.networkHealth.now().metered }
         startCastScreens(container, this)

@@ -23,6 +23,8 @@ interface ClockPorts {
     fun sound(): Boolean
 
     fun hush()
+
+    fun tellOthers(news: TimerNews) = Unit
 }
 
 class InMemoryClockStore(private var memory: ClockMemory = ClockMemory()) : ClockStore {

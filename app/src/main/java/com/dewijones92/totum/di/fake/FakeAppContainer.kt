@@ -87,6 +87,10 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.NoReconciledAccountProgress
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.ReconciledAccountProgress
+import com.dewijones92.totum.doors.AppDoors
+import com.dewijones92.totum.doors.DoorPorts
+import com.dewijones92.totum.doors.DoorSwitches
+import com.dewijones92.totum.doors.NoDoorPorts
 import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
@@ -323,6 +327,7 @@ class FakeAppContainer(
         SongWordsFinder({ WordsAnswer.Found(emptyList()) }, InMemoryWordsChoices()),
     override val kidsCorner: KidsCorner = KidsCorner(InMemoryKidsStore(), kidLock, SilentKidsVoice(), ownVoice),
     override val clock: ClockController = ClockController(InMemoryClockStore(), NoClockPorts),
+    private val doorPorts: DoorPorts = NoDoorPorts,
     override val dailyAlarms: DailyAlarmController = DailyAlarmController(InMemoryDailyAlarmStore(), NoDailyAlarmPorts),
     override val phoneUse: PhoneUse = PhoneUse(
         InMemoryPhoneUseStore(),
@@ -394,6 +399,8 @@ class FakeAppContainer(
         appVersion = "preview",
     ),
 ) : AppContainer {
+    override val appDoors: AppDoors by lazy { AppDoors(this, DoorSwitches(doorPorts)) }
+
     override val chosenSpeed: StateFlow<Float> = MutableStateFlow(1f)
 
     override val downloadChooser: DownloadChooser by lazy {

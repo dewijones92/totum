@@ -5,7 +5,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import com.dewijones92.totum.reminders.kit.ExactAlarm
 
-class AndroidClockPorts(private val context: Context) : ClockPorts {
+class AndroidClockPorts(private val context: Context, private val others: (TimerNews) -> Unit) : ClockPorts {
     private val boot by lazy { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) }
     private val alarm = ExactAlarm(context, ClockController.TAG, "clock")
     private val notifications = ClockNotifications(context)
@@ -20,4 +20,6 @@ class AndroidClockPorts(private val context: Context) : ClockPorts {
     override fun sound(): Boolean = TimerEndService.start(context)
 
     override fun hush() = TimerEndService.stop(context)
+
+    override fun tellOthers(news: TimerNews) = others(news)
 }

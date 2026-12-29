@@ -16,6 +16,7 @@ internal enum class SettingsSubPage {
     NOT_FOR_ME,
     KID_TV,
     MY_DEVICES,
+    OTHER_APPS,
 }
 
 internal enum class SettingsRow(
@@ -196,6 +197,13 @@ internal enum class SettingsRow(
         "kid child toddler tv cast playlist loop lock",
         SettingsSubPage.KID_TV,
         TotumPart.KID_TV,
+    ),
+    OTHER_APPS(
+        R.string.doors_name,
+        R.string.doors_name,
+        R.string.doors_row_summary,
+        "automation hook intent assistant steer control timer broadcast link share",
+        SettingsSubPage.OTHER_APPS,
     ),
     YOUTUBE_ALERTS(
         R.string.settings_youtube_alerts,

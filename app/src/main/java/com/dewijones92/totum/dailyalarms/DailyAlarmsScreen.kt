@@ -39,9 +39,10 @@ fun DailyAlarmsScreen(
     modifier: Modifier = Modifier,
     startWithNewAlarm: Boolean = false,
     newAlarmAsks: Int = 0,
+    newAlarmStart: NewAlarmStart = NewAlarmStart(),
     teller: Teller? = null,
 ) = MessagesHereOutsideTheShell(teller, modifier.fillMaxSize()) {
-    AlarmsPage(alarms, onBack, startWithNewAlarm, newAlarmAsks)
+    AlarmsPage(alarms, onBack, startWithNewAlarm, newAlarmAsks, newAlarmStart)
 }
 
 @Composable
@@ -50,6 +51,7 @@ private fun AlarmsPage(
     onBack: () -> Unit,
     startWithNewAlarm: Boolean,
     newAlarmAsks: Int,
+    newAlarmStart: NewAlarmStart,
 ) {
     KeepScreenAwake("dailyalarm settings")
     val context = LocalContext.current
@@ -58,7 +60,13 @@ private fun AlarmsPage(
     val delete = rememberDeleteWithUndo(alarms)
     var adding by rememberSaveable { mutableStateOf(startWithNewAlarm) }
     LaunchedEffect(newAlarmAsks) { if (newAlarmAsks > 0) adding = true }
-    if (adding) NewAlarmSheet(alarms, view.recentTitles) { adding = false }
+    var start by remember(newAlarmAsks, newAlarmStart) { mutableStateOf(newAlarmStart) }
+    if (adding) {
+        NewAlarmSheet(alarms, view.recentTitles, start) {
+            adding = false
+            start = NewAlarmStart()
+        }
+    }
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 80.dp)) {
             BackHeader(

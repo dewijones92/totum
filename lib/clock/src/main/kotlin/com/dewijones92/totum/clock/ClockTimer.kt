@@ -57,6 +57,7 @@ public data class ClockTimer(
     val lengthMs: Long,
     val state: TimerState,
     val readyId: String? = null,
+    val askedBy: String? = null,
 ) {
     public val running: Boolean get() = state is TimerState.Running
 

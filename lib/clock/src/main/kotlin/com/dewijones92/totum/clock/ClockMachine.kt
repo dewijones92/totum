@@ -1,8 +1,13 @@
 package com.dewijones92.totum.clock
 
 public sealed interface ClockEvent {
-    public data class StartNew(val id: String, val face: Face, val lengthMs: Long, val readyId: String? = null) :
-        ClockEvent
+    public data class StartNew(
+        val id: String,
+        val face: Face,
+        val lengthMs: Long,
+        val readyId: String? = null,
+        val askedBy: String? = null,
+    ) : ClockEvent
 
     public data class Timer(val id: String, val ask: TimerAsk) : ClockEvent
     public data class Remove(val id: String) : ClockEvent
@@ -66,6 +71,7 @@ public object ClockMachine {
             event.lengthMs,
             TimerState.Running(now, event.lengthMs, event.lengthMs),
             event.readyId,
+            event.askedBy,
         )
         return ClockStep(
             memory.copy(

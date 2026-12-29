@@ -10,6 +10,8 @@
     <string name="clock_channel_going">Clock: timers that run</string>
     <string name="clock_channel_ended">Clock: time\'s up</string>
 
+    <string name="clock_asked_by">🔌 Asked for by %1$s</string>
+    <string name="clock_filled_in">🏷️ %1$s</string>
     <string name="clock_new_timer">New timer</string>
     <string name="clock_hours">hours</string>
     <string name="clock_minutes">minutes</string>

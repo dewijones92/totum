@@ -77,16 +77,17 @@ internal fun NewAlarmButton(onClick: () -> Unit) {
 internal fun NewAlarmSheet(
     alarms: DailyAlarmController,
     recentTitles: List<String>,
+    start: NewAlarmStart,
     onDone: () -> Unit,
 ) {
-    var title by rememberSaveable { mutableStateOf("") }
+    var title by rememberSaveable { mutableStateOf(start.title) }
     var day by rememberSaveable { mutableStateOf<String?>(null) }
-    var time by rememberSaveable { mutableStateOf<String?>(null) }
+    var time by rememberSaveable { mutableStateOf(start.time?.toString()) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var kindName by rememberSaveable { mutableStateOf(AlarmKind.ALARM.name) }
-    var repeatName by rememberSaveable { mutableStateOf(Repeat.ONCE.name) }
-    var customDays by rememberSaveable { mutableStateOf("") }
+    var repeatName by rememberSaveable { mutableStateOf(start.repeat.name) }
+    var customDays by rememberSaveable { mutableStateOf(start.customDays) }
     val kind = AlarmKind.valueOf(kindName)
     val repeat = Repeat.valueOf(repeatName)
     val days = repeat.days(customDays)

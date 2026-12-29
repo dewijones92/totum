@@ -116,6 +116,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifi
             SettingsSubPage.NOT_FOR_ME -> NotForMeScreen(container.notForMe, onBack = close, modifier = modifier)
             SettingsSubPage.KID_TV -> KidTvScreen(container, onBack = close, modifier = modifier)
             SettingsSubPage.MY_DEVICES -> MyDevicesScreen(container, onBack = close, modifier = modifier)
+            SettingsSubPage.OTHER_APPS -> ForOtherAppsScreen(container.appDoors, onBack = close, modifier = modifier)
         }
     }
 }
@@ -246,6 +247,11 @@ private fun SideQuestRows(open: (SettingsSubPage?) -> Unit) {
     }
     AnchoredRow(SettingsRow.KID_TV) {
         NavRow(label = stringResource(R.string.kidtv_title), onClick = { open(SettingsSubPage.KID_TV) })
+    }
+    AnchoredRow(SettingsRow.OTHER_APPS) {
+        NavRow(stringResource(R.string.doors_name), stringResource(R.string.doors_row_summary)) {
+            open(SettingsSubPage.OTHER_APPS)
+        }
     }
 }
 

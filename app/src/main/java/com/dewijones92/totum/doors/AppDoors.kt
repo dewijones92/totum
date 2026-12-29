@@ -1,0 +1,77 @@
+package com.dewijones92.totum.doors
+
+import android.content.Context
+import android.content.Intent
+import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.di.AppContainer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class Asker(val app: String, val name: String?)
+
+data class KnockNote(val atMs: Long, val door: AppDoor, val asker: Asker?, val answered: Boolean)
+
+class AppDoors(
+    private val container: AppContainer,
+    val switches: DoorSwitches,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+) {
+    private val keeper = DoorKeeper(nowMs)
+    private val notes = MutableStateFlow<List<KnockNote>>(emptyList())
+
+    val lately: StateFlow<List<KnockNote>> = notes.asStateFlow()
+
+    val diagnostics: Map<String, String>
+        get() = mapOf(
+            "doors.switches" to switches.choices.value.toString(),
+            "doors.lately" to notes.value.joinToString(" | ") {
+                "${it.door} by ${it.asker?.app ?: "an app without a name"} answered=${it.answered} at ${it.atMs}"
+            }.ifEmpty { "none in this run" },
+            "doors.dropped" to keeper.droppedSoFar.toString(),
+        )
+
+    fun answer(context: Context, intent: Intent, asker: Asker?) {
+        val letter = Letter.from(intent)
+        val door = AppDoor.knockedOn(letter.action, letter.link)
+            ?: return Diag.warn(DoorKeeper.TAG, "dewidebug a knock on no door at all, from ${asker?.app}; ignored")
+        val away = keeper.turnsAway(
+            door,
+            intent.component?.className,
+            container.kidLock.locked.value,
+            switches.choices.value,
+        )
+        if (away == TurnedAway.TOO_MANY) return
+        val answer = if (away == null) understand(context, door, letter, asker) else refuse(context, away)
+        notes.update { (listOf(KnockNote(nowMs(), door, asker, answered = answer.done)) + it).take(KEPT) }
+        Diag.log(
+            DoorKeeper.TAG,
+            "dewidebug knock on $door (${door.level}) by ${asker?.app ?: "an app without a name"}: ${answer.note}",
+        )
+    }
+
+    private fun refuse(context: Context, why: TurnedAway): Answer {
+        why.words?.let { container.teller.failed(context.getString(it), DoorKeeper.TAG) }
+        return Answer(done = false, "refused, ${why.note}")
+    }
+
+    private fun understand(context: Context, door: AppDoor, letter: Letter, asker: Asker?): Answer =
+        when (val read = door.read(letter)) {
+            is Read.Understood -> DoorActs(context, container, switches, asker).act(read.knock)
+            is Read.NotUnderstood -> {
+                container.teller.failed(context.getString(read.wrong.words), DoorKeeper.TAG)
+                Answer(done = false, "refused, its ${read.wrong} is wrong")
+            }
+            Read.Elsewhere -> Answer(done = false, "not answered here")
+        }
+
+    private companion object {
+        const val KEPT = 20
+    }
+}
+
+data class Answer(val done: Boolean, val note: String)
+
+internal fun Context.nameOf(asker: Asker?): String = asker?.name ?: getString(R.string.door_some_app)
