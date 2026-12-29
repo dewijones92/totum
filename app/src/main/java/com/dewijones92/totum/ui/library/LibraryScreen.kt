@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -68,7 +67,6 @@ import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountScreen
-import com.dewijones92.totum.ui.account.AccountSubPage
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ListPlace
 import com.dewijones92.totum.ui.common.ListThenDetail
@@ -230,18 +228,6 @@ private fun LibraryHome(
             },
         ),
     )
-}
-
-private class InsideThePages(downloads: MutableState<DownloadsSection?>, account: MutableState<AccountSubPage?>) {
-    var downloads by downloads
-    var account by account
-}
-
-@Composable
-private fun rememberInsideThePages(): InsideThePages {
-    val downloads = rememberSaveable { mutableStateOf<DownloadsSection?>(null) }
-    val account = rememberSaveable { mutableStateOf<AccountSubPage?>(null) }
-    return remember(downloads, account) { InsideThePages(downloads, account) }
 }
 
 @Suppress("CyclomaticComplexMethod")
