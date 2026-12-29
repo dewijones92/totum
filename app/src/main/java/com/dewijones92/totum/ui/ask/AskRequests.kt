@@ -1,6 +1,10 @@
 package com.dewijones92.totum.ui.ask
 
 import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,5 +29,15 @@ object AskRequests {
 
     fun consumed() {
         pending.value = null
+    }
+}
+
+@Composable
+internal fun AnswerAskRequests(consume: Boolean, open: (String) -> Unit) {
+    val asked by AskRequests.requested.collectAsState()
+    LaunchedEffect(asked) {
+        val from = asked ?: return@LaunchedEffect
+        open(from)
+        if (consume) AskRequests.consumed()
     }
 }

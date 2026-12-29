@@ -34,8 +34,10 @@ above Carry on and the grid; it is a button and no part.
 the Library, or 📌 on the part's page. Each has its own picture and colour, and a layer in one colour for themed icons. Whether a home
 screen recolours shortcuts is its own choice.
 
-**4. Opened from its icon, a part is on its own.** It opens at once, and back leaves Totum. As soon as somebody moves on inside Totum,
-back is Totum's again. What plays goes on.
+**4. Opened from its icon, a part is on its own.** It opens at once, above whatever Totum had open, and back leaves Totum. A page
+opened inside the part goes back to the part first, Settings to Account as well: the phone's back used to jump from Settings to the
+Library, while the arrow went to Account. Back is Totum's again as soon as somebody chooses a tab or opens Totum by its own icon.
+What plays goes on.
 
 **5. `totum://part/<key>` opens a page and does no more.** Any app and any web page can send it. It never starts a recording, a cast or a
 timer, and it never locks. An unknown key is refused in words, because an icon of a later version can outlive a downgrade.

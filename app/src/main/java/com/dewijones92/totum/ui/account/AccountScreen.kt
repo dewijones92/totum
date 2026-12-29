@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.account
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -27,9 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.parts.AnswerPartRequests
 import com.dewijones92.totum.parts.PartOnScreen
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountViewModel.FailureReason
@@ -38,6 +41,7 @@ import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.CopyableText
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.LinkText
+import com.dewijones92.totum.ui.library.LibraryPage
 import com.dewijones92.totum.ui.settings.SettingsScreen
 
 /**
@@ -51,7 +55,12 @@ fun AccountScreen(container: AppContainer, modifier: Modifier = Modifier, onBack
     val viewModel: AccountViewModel = viewModel(factory = AccountViewModel.factory(container))
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    AnswerPartRequests(consume = false) { asked -> if (asked == LibraryPage.ACCOUNT) showSettings = false }
 
+    BackHandler(enabled = showSettings) {
+        Diag.log("nav", "back closes Settings over Account")
+        showSettings = false
+    }
     if (showSettings) {
         PartOnScreen(null) { SettingsScreen(container, onBack = { showSettings = false }, modifier = modifier) }
     } else {

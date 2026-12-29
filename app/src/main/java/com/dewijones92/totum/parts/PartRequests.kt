@@ -1,6 +1,7 @@
 package com.dewijones92.totum.parts
 
 import android.app.Activity
+import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +39,11 @@ object PartRequests {
     fun movedOn(why: String) {
         visiting?.let { Diag.log(PartDoors.TAG, "dewidebug ${it.key}: back stays inside Totum from now on, $why") }
         visiting = null
+    }
+
+    fun arrivedAtTheFrontDoor(intent: Intent) {
+        if (intent.action != Intent.ACTION_MAIN || !intent.hasCategory(Intent.CATEGORY_LAUNCHER)) return
+        movedOn("Totum was opened from its own icon")
     }
 
     fun leave(part: TotumPart?, activity: Activity?): Boolean {

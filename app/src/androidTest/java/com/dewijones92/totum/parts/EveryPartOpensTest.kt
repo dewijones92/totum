@@ -16,27 +16,37 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildAt
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.SharedLink
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.channel.ChannelRepository
+import com.dewijones92.totum.data.channel.ChannelVideosResult
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.ask.ASK_SCREEN_TAG
+import com.dewijones92.totum.ui.common.FILTER_FIELD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
 import com.dewijones92.totum.ui.library.KIDS_CORNER_TILE_TAG
 import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
 import com.dewijones92.totum.ui.library.PARTS_GRID_TAG
 import com.dewijones92.totum.ui.library.partTag
 import com.dewijones92.totum.ui.report.ReportPlace
+import com.dewijones92.totum.ui.settings.SETTINGS_RESULT_TAG
+import com.dewijones92.totum.ui.settings.SettingsRow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,7 +58,12 @@ class EveryPartOpensTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val container = FakeAppContainer()
+    private val container = FakeAppContainer(
+        channelRepository = object : ChannelRepository {
+            override suspend fun fetchChannelVideos(channelUrl: HttpUrl) =
+                ChannelVideosResult.Success("UCaaaaaaaaaaaaaaaaaaaaaa", A_CHANNEL, emptyList())
+        },
+    )
 
     private val pages = TotumPart.entries.filter { it.opens is PartOpens.Page && container.has(it) }
 
@@ -93,10 +108,69 @@ class EveryPartOpensTest {
     }
 
     @Test
-    fun askOpensFromItsKey() {
+    fun askOpensFromItsKeyAndClosesTheChannelPageThatWouldCoverIt() {
         show()
+        compose.runOnUiThread {
+            val link = SharedLink.Channel(HttpUrl.of("https://www.youtube.com/@walking"), id = null, name = "@walking")
+            container.sharedPages.open(link, unnamed = "a channel")
+        }
+        compose.waitUntil(LOADS_IN_MS) { compose.onAllNodesWithText(A_CHANNEL).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(ask(TotumPart.ASK, PartWay.OWN_ICON))
+        compose.waitUntil(LOADS_IN_MS) { compose.onAllNodesWithText(A_CHANNEL).fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag(partHomeTag(TotumPart.ASK)).assertExists()
+        compose.onNodeWithTag(ASK_SCREEN_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun accountAskedForOverSettingsShowsAccount() {
+        val account = partHomeTag(TotumPart.ACCOUNT)
+        show()
+        toTheGrid()
+        compose.onNodeWithTag(partTag(TotumPart.ACCOUNT)).performScrollTo().performClick()
+        openSettings()
+        compose.onAllNodesWithTag(account).assertCountEquals(0)
+        val line = compose.activity.getString(TotumPart.ACCOUNT.line)
+        compose.onNodeWithTag(FILTER_FIELD_TAG).performTextInput(compose.activity.resources.nameOf(TotumPart.ACCOUNT))
+        compose.onNode(hasTestTag(SETTINGS_RESULT_TAG) and hasText(line)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag(account).assertCountEquals(1)
+
+        openSettings()
+        assertTrue(ask(TotumPart.ACCOUNT, PartWay.OWN_ICON))
+        compose.onAllNodesWithTag(account).assertCountEquals(1)
+    }
+
+    @Test
+    fun backClosesOnePageOfSettingsAtATime() {
+        val account = partHomeTag(TotumPart.ACCOUNT)
+        show()
+        toTheGrid()
+        compose.onNodeWithTag(partTag(TotumPart.ACCOUNT)).performScrollTo().performClick()
+        openSettings()
+        val row = compose.activity.getString(SettingsRow.BEDTIME.label)
+        compose.onNodeWithTag(FILTER_FIELD_TAG).performTextInput(compose.activity.resources.nameOf(TotumPart.BEDTIME))
+        compose.onNode(hasTestTag(SETTINGS_RESULT_TAG) and hasText(row)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag(FILTER_FIELD_TAG).assertCountEquals(0)
+
+        back()
+        compose.onNodeWithTag(FILTER_FIELD_TAG).assertExists()
+        compose.onAllNodesWithTag(account).assertCountEquals(0)
+        back()
+        compose.onAllNodesWithTag(account).assertCountEquals(1)
+        back()
+        compose.onNodeWithTag(LIBRARY_LIST_TAG).assertExists()
+    }
+
+    private fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    private fun openSettings() {
+        compose.onNode(hasText(compose.activity.getString(R.string.settings)) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(FILTER_FIELD_TAG).assertExists()
     }
 
     @Test
@@ -129,8 +203,7 @@ class EveryPartOpensTest {
         compose.onNodeWithTag(partTag(TotumPart.STATS)).performScrollTo().performClick()
         compose.waitForIdle()
         compose.onAllNodesWithTag(PARTS_GRID_TAG).assertCountEquals(0)
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.waitForIdle()
+        back()
         assertFalse(compose.activity.isFinishing)
         compose.onNodeWithTag(LIBRARY_LIST_TAG).assertExists()
     }
@@ -176,6 +249,7 @@ class EveryPartOpensTest {
     }
 
     private companion object {
+        const val A_CHANNEL = "The Walking Channel"
         const val MANY = 10
         const val LOADS_IN_MS = 10_000L
         const val LARGEST = 2f

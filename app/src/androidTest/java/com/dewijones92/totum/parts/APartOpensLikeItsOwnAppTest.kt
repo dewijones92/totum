@@ -2,9 +2,12 @@ package com.dewijones92.totum.parts
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
@@ -14,6 +17,8 @@ import com.dewijones92.totum.support.ActivityWatch
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.common.FILTER_FIELD_TAG
+import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,8 +68,10 @@ class APartOpensLikeItsOwnAppTest {
     private fun follow(link: String) =
         PhoneInHand.shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d $link")
 
-    private fun isShown(part: TotumPart) = PhoneInHand.eventually(OPENS_IN_MS) {
-        compose.onAllNodesWithTag(partHomeTag(part)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    private fun isShown(part: TotumPart) = isShown(partHomeTag(part))
+
+    private fun isShown(tag: String) = PhoneInHand.eventually(OPENS_IN_MS) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
 
     private val totumIsInFront get() = context.packageName in PhoneInHand.inFront()
@@ -74,6 +81,31 @@ class APartOpensLikeItsOwnAppTest {
         tapTheIconOf(TotumPart.STATS)
         assertTrue("Stats is not shown: ${PhoneInHand.inFront()}", isShown(TotumPart.STATS))
         TestShots.take("part-stats-from-its-icon")
+        back()
+        assertTrue("back stayed in Totum: ${PhoneInHand.inFront()}", PhoneInHand.eventually { !totumIsInFront })
+    }
+
+    @Test
+    fun aPartLeftOpenBelongsToTotumOnceTotumIsOpenedByItsOwnIcon() {
+        tapTheIconOf(TotumPart.STATS)
+        assertTrue("Stats is not shown: ${PhoneInHand.inFront()}", isShown(TotumPart.STATS))
+        goHome()
+        context.startActivity(checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName)))
+        assertTrue("Totum did not open", PhoneInHand.eventually(OPENS_IN_MS) { mainPages.inFront })
+        assertTrue("Stats is gone", isShown(TotumPart.STATS))
+        back()
+        assertTrue("the Library is not shown: ${PhoneInHand.inFront()}", isShown(LIBRARY_LIST_TAG))
+        assertTrue("back left Totum: ${PhoneInHand.inFront()}", totumIsInFront)
+    }
+
+    @Test
+    fun backOutOfSettingsIsAccountAndThenTheHomeScreenWhenAccountCameFromItsIcon() {
+        tapTheIconOf(TotumPart.ACCOUNT)
+        assertTrue("Account is not shown: ${PhoneInHand.inFront()}", isShown(TotumPart.ACCOUNT))
+        compose.onNode(hasText(context.getString(R.string.settings)) and hasClickAction()).performClick()
+        assertTrue("Settings is not shown", isShown(FILTER_FIELD_TAG))
+        back()
+        assertTrue("back did not show Account: ${PhoneInHand.inFront()}", isShown(TotumPart.ACCOUNT))
         back()
         assertTrue("back stayed in Totum: ${PhoneInHand.inFront()}", PhoneInHand.eventually { !totumIsInFront })
     }

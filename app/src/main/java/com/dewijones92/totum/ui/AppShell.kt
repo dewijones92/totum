@@ -52,6 +52,7 @@ import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.MessagePlace
 import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.ask.AnswerAskRequests
 import com.dewijones92.totum.ui.common.BannerVisibility
 import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.Dock
@@ -238,6 +239,10 @@ private fun AnswerShellRequests(
     AnswerSharedPages(container.sharedPages) { page ->
         uncover("shared page asked for")
         pages.show(page, tabs)
+    }
+    AnswerAskRequests(consume = false) {
+        uncover("Ask asked for")
+        pages.clear()
     }
     ClearShellForExternalSearch(tabs) {
         uncover("external search asked for")

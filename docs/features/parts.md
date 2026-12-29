@@ -16,7 +16,9 @@ Decision: [ADR 342](../adr/0342-one-list-of-totums-parts-each-one-like-its-own-a
   name: when the next timer ends or alarm rings, how many long ones are ready, that a trip is being got ready.
 - **Put on my home screen**: a long press on an icon there, or 📌 on the part's own page. The part gets an icon of its own on the phone's
   home screen. For the kids' corner there is a second one, "locked as it opens", which starts the games with the phone locked to them.
-- **From that icon** the part opens at once and back leaves Totum. What plays goes on.
+- **From that icon** the part opens at once, above whatever Totum had open, and back leaves Totum; a page opened
+  inside the part goes back to the part first. What plays goes on. Back is Totum's again once somebody chooses a tab or opens
+  Totum by its own icon.
 - **Settings search** finds every part by its name and by other words for it.
 - **`totum://part/<key>`** opens a part from another app or a web page. It only opens.
 - A part that needs something first (karaoke, Jellyfin, a home server) has no icon in the Library until it is set up.
