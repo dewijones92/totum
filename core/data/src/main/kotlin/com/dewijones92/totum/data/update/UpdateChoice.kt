@@ -1,8 +1,14 @@
 package com.dewijones92.totum.data.update
 
-public data class HeldUpdate(val release: Release, val bytes: Long, val whole: Boolean) {
+/** [bytes] are on the disk. [fetched] leaves out the pieces, which are mostly copied from the installed app. */
+public data class HeldUpdate(
+    val release: Release,
+    val bytes: Long,
+    val whole: Boolean,
+    val fetched: Long = bytes,
+) {
     public val halfHere: Boolean
-        get() = whole || release.apk?.sizeBytes?.let { bytes > 0 && bytes * 2 >= it } ?: false
+        get() = whole || release.apk?.sizeBytes?.let { fetched > 0 && fetched * 2 >= it } ?: false
 
     override fun toString(): String =
         "v${release.version} ${if (whole) "whole" else "part"} ${bytes}B of ${release.apk?.sizeBytes ?: "?"}B"

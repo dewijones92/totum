@@ -2,7 +2,7 @@
 title: A spoiler shield hides results in titles, pictures and lengths, through one title seam
 kind: adr
 status: accepted
-updated: 2026-11-07
+updated: 2026-12-29
 ---
 
 # 141. A spoiler shield hides results in titles, pictures and lengths, through one title seam
@@ -143,3 +143,17 @@ same day. Sent in batches of 25; 20 to 46 s a batch.
   thread-safe and idempotent, and the only way to cover every list without a view model each.
 - The playback session's metadata is built when an item loads: a safe title that arrives after play started is not
   pushed in, and revealing while it plays shows the real title at the next play.
+
+## Amended 2026-12-29: a stage stays only where both sides are named
+
+The dry runs of [ADR 113](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) at medium and low effort found a leak at both: "X survives … to reach the
+final" became "X, final", which still says that X got there. The prompt asks the model to keep the round, so this is a check in code, `WhoGotThere`:
+
+- In a rewritten title a stage (final, semi-final, last 16, second round …) is cut out unless both sides are named ("A v B, final"). It goes there too when the
+  real title names it only as what somebody reached. A harmless stage goes as well, as in "Harrow Bay Open final": in doubt it is hidden.
+- "Reaches the semi-final", "books a place in the final" and "X's speech after the final" count as a result even when the model says that the title is fine.
+- "The final chapter", "Final Fantasy" and "ATP Finals" are no matches and stay.
+- **Titles stored before are judged again, once**, when the app starts with these rules (`ShieldState.rules`), and not each time a title is shown: the rows ask for
+  a title at every redraw. The real title is not stored, so a stored one is judged by its own words.
+- In the 120 answers of those runs the model never left a word for winning, losing or going out, so nothing was added for that.
+- The Pi runs the same rules once it has this release. The phone runs them too, so it does not wait for that.

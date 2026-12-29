@@ -126,7 +126,8 @@ writes the new hashes from the makers' own servers, the browser's tests run, and
 A release called `browser`, which the workflow makes at the first merge, and whose two files are replaced at each later merge that changes the browser. It is a prerelease and never Latest, because the phone,
 the Pi and the rule about merging read Latest; the workflow fails if Latest is ever not a release of the phone app. The version is in the
 release's name. Totum fetches the file for the device's chip, checks its size, its app and its signature like an update of its own, and
-hands it to Android to install.
+hands it to Android to install. The first time the whole file comes; an update takes what did not change from the installed browser (ADR 348). How much
+that saves is not measured, because there are no two releases yet.
 
 Two files and a name cannot change in one moment. While they are being replaced a file can be missing, or already newer than the name says. Totum
 then installs nothing, says "⏳ A newer browser is being put up just now. Try again in a few minutes." and logs which of the two it saw. It

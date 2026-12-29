@@ -14,15 +14,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
 
 class LooksForABrowserTest {
     private var installed = "0"
     private var asked = 0
+    private var newest = 7
+    private var clock = 0L
     private val source = ReleaseSource {
         asked++
-        ReleaseLookup.Found(release(7))
+        ReleaseLookup.Found(release(newest))
     }
-    private val check = AppUpdateCheck(source) { installed }
+    private val check = AppUpdateCheck(source, now = { clock }) { installed }
     private val looks = LooksForABrowser(check) { installed }
 
     private fun release(build: Int) = Release(
@@ -46,6 +49,21 @@ class LooksForABrowserTest {
         installed = "0.1.7"
         looks.look()
         assertTrue(check.status.value is UpdateStatus.UpToDate)
+    }
+
+    @Test
+    fun `a browser replaced under the same tag is seen, and an hour of looks asks four times`() = runTest {
+        installed = "0.1.7"
+        looks.look()
+        assertTrue(check.status.value is UpdateStatus.UpToDate)
+        newest = 8
+        repeat(59) {
+            clock += 1.minutes.inWholeMilliseconds
+            looks.look()
+        }
+        assertEquals(release(8), (check.status.value as UpdateStatus.OutOfDate).latest)
+        assertEquals(release(7).tag, release(8).tag)
+        assertEquals(4, asked)
     }
 
     @Test

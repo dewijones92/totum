@@ -17,7 +17,8 @@ class ReleasedAppTest {
     private val tablet = checkNotNull(ReleasedApp.browserFor(listOf("arm64-v8a", "armeabi-v7a")))
     private val reply = """{"tag_name":"browser","name":"Totum Browser 0.1.1400","assets":[
         {"name":"totum-browser-arm32.apk","browser_download_url":"https://example.org/32","size":32},
-        {"name":"totum-browser-arm64.apk","browser_download_url":"https://example.org/64","size":64}]}"""
+        {"name":"totum-browser-arm64.apk","browser_download_url":"https://example.org/64","size":64,
+        "digest":"sha256:AB12"}]}"""
 
     @Test
     fun `each chip gets its own browser, and a chip without one gets none`() {
@@ -31,6 +32,7 @@ class ReleasedAppTest {
         val release = checkNotNull(releaseFrom(reply, TOTUM_REPOSITORY, tablet))
         assertEquals("0.1.1400", release.version.toString())
         assertEquals(64L, release.apk?.sizeBytes)
+        assertEquals("ab12", release.apk?.sha256)
         assertEquals("Totum Browser 0.1.1400", release.apkDownload()?.item?.title)
         assertNull(releaseFrom(reply, TOTUM_REPOSITORY, ReleasedApp.TOTUM))
         assertNull(releaseFrom("""{"tag_name":"browser","name":"nothing yet"}""", TOTUM_REPOSITORY, tablet))

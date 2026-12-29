@@ -8,11 +8,16 @@ import androidx.core.net.toUri
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.HttpDownloadStrategy
 import com.dewijones92.totum.data.update.AppUpdateCheck
+import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.ReleasedApp
+import com.dewijones92.totum.data.update.SmallerUpdate
 import com.dewijones92.totum.data.update.UpdateFiles
+import com.dewijones92.totum.data.update.UpdateSize
 import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -31,9 +36,18 @@ class AppUpdateInstaller(
         app = app,
         judge = ApkInspector(context, packageName)::inspect,
     )
-    private val fetcher = UpdateFetcher(check, files, HttpDownloadStrategy(client), operations, notices, scope)
+    private val smaller = SmallerUpdate(client, { installedApkOf(context, packageName) }, HttpDownloadStrategy(client))
+    private val fetcher = UpdateFetcher(check, files, smaller, operations, notices, scope)
+    private val mutableSize = MutableStateFlow<UpdateSize?>(null)
 
     val state: StateFlow<UpdateInstall> = fetcher.state
+
+    /** How much of the update has to be fetched. Null until that was asked, and when it comes whole. */
+    val size: StateFlow<UpdateSize?> = mutableSize.asStateFlow()
+
+    suspend fun askSizeOf(release: Release) {
+        mutableSize.value = smaller.sizeOf(release)
+    }
 
     fun start() = fetcher.start()
 
