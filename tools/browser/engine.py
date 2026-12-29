@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 MOZILLA = "https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview-{0}/"
 CHIPS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 UBLOCK = "https://github.com/gorhill/uBlock/releases/download/{0}/uBlock0_{0}.firefox.signed.xpi"
-UBLOCK_NEWEST = "https://api.github.com/repos/gorhill/uBlock/releases/latest"
+UBLOCK_RELEASES = "https://api.github.com/repos/gorhill/uBlock/releases?per_page=100"
 MOST_DAYS = 7
 
 
@@ -44,10 +44,11 @@ def days_behind(ours: str, all_there_are: list[str], today: datetime.date) -> in
     return max(((today - built_on(version)).days for version in newer), default=0)
 
 
-def ublock_days_behind(ours: str, newest: dict, today: datetime.date) -> int:
-    if newest["tag_name"] == ours:
-        return 0
-    return (today - datetime.date.fromisoformat(newest["published_at"][:10])).days
+def ublock_days_behind(ours: str, releases: list[dict], today: datetime.date) -> int:
+    """For how many days a newer uBlock Origin than ours has been there, test versions left out."""
+    newer = [one for one in releases if not one["draft"] and not one["prerelease"]
+             and re.fullmatch(r"[0-9.]+", one["tag_name"]) and numbers(one["tag_name"]) > numbers(ours)]
+    return max(((today - datetime.date.fromisoformat(one["published_at"][:10])).days for one in newer), default=0)
 
 
 def age() -> int:
@@ -55,7 +56,7 @@ def age() -> int:
     listed = fetch(MOZILLA.format(CHIPS[0]) + "maven-metadata.xml").decode("utf-8")
     behind = {
         "geckoview": days_behind(versions["geckoview"], re.findall(r"<version>([0-9.]+)</version>", listed), today),
-        "ublockOrigin": ublock_days_behind(versions["ublockOrigin"], json.loads(fetch(UBLOCK_NEWEST)), today),
+        "ublockOrigin": ublock_days_behind(versions["ublockOrigin"], json.loads(fetch(UBLOCK_RELEASES)), today),
     }
     for name, days in behind.items():
         print(f"dewidebug {name} {versions[name]}: a newer one has been out for {days} days")

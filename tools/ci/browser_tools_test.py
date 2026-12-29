@@ -31,9 +31,14 @@ class HowFarBehindTest(unittest.TestCase):
         self.assertEqual(10, engine.days_behind(OURS, [OURS, NEWER, NEWEST], datetime.date(2027, 1, 14)))
 
     def test_ublock_is_behind_from_the_day_its_successor_came(self):
-        newest = {"tag_name": "1.78.3", "published_at": "2027-01-04T10:00:00Z"}
-        self.assertEqual(10, engine.ublock_days_behind("1.78.2", newest, datetime.date(2027, 1, 14)))
-        self.assertEqual(0, engine.ublock_days_behind("1.78.3", newest, datetime.date(2027, 1, 14)))
+        def release(version, day, test=False):
+            return {"tag_name": version, "published_at": f"2027-01-{day}T10:00:00Z", "draft": False, "prerelease": test}
+
+        out = [release("1.78.4", "12"), release("1.78.3", "04"), release("1.78.3b1", "02", test=True),
+               release("1.78.2", "01")]
+        self.assertEqual(10, engine.ublock_days_behind("1.78.2", out, datetime.date(2027, 1, 14)))
+        self.assertEqual(2, engine.ublock_days_behind("1.78.3", out, datetime.date(2027, 1, 14)))
+        self.assertEqual(0, engine.ublock_days_behind("1.78.4", out, datetime.date(2027, 1, 14)))
 
     def test_the_repo_pins_the_versions_it_uses(self):
         versions = engine.pinned()

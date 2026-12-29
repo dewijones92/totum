@@ -282,12 +282,16 @@ jobs:
           name: signed-browser
           path: release
 
-      - name: Replace the files of the release called browser
+      - name: Replace the files of the release called browser, which is made here the first time
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          timeout 60 gh release view browser --json tagName \
+            || timeout 60 gh release create browser --prerelease --latest=false --target "${GITHUB_SHA}" \
+              --title "Totum Browser 0.1.${GITHUB_RUN_NUMBER}" \
+              --notes "The newest Totum Browser. Its files are replaced each time it changes. Totum fetches it from here: Library, 🌐 Browser."
           timeout 600 gh release upload browser totum-browser-arm64.apk totum-browser-arm32.apk --clobber
           timeout 60 gh release edit browser --title "Totum Browser 0.1.${GITHUB_RUN_NUMBER}" --prerelease --latest=false
 
