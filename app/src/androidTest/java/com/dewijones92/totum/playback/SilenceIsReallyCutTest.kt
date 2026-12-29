@@ -21,6 +21,7 @@ import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.support.DeviceRadios
 import com.dewijones92.totum.support.GappedWav
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import com.dewijones92.totum.support.PictureWithTheSound
 import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.SilenceTakenOut
 import com.dewijones92.totum.support.SoundInterruptions
@@ -32,6 +33,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -216,21 +218,17 @@ class SilenceIsReallyCutTest {
                 )
             }
             val inSound = frames.count { (it % FRAMES_PER_BURST) < FRAMES_PER_TONE }
-            val perBurst = frames.groupingBy { it / FRAMES_PER_BURST }.eachCount().toSortedMap()
+            val picture = PictureWithTheSound(frames, said(), FRAMES_PER_BURST, FRAMES_PER_TONE)
             Log.i(
                 TAG,
                 "dewidebug silence-cut picture shown=${frames.size} inSound=$inSound " +
-                    "perBurst=$perBurst last=${frames.lastOrNull()}"
+                    "inEachPause=${picture.inEachPause} leftOut=${picture.leftOut} last=${frames.lastOrNull()}"
             )
             assertTrue(
                 "no frame was ever drawn, so nothing here says anything about the picture",
                 frames.size >= MIN_FRAMES_SHOWN
             )
-            assertTrue(
-                "the picture fell behind the sound: only $inSound of ${frames.size} drawn frames were from the " +
-                    "sound, the rest from pauses the sound had already cut ($perBurst)",
-                inSound >= frames.size * IN_SOUND_SHARE,
-            )
+            assertNull("the picture did not stay with the sound (${picture.inEachPause})", picture.fault)
             assertTrue(
                 "the picture never reached the end with the sound (last frame ${frames.lastOrNull()})",
                 (frames.lastOrNull() ?: 0) >= LAST_BURST_FIRST_FRAME,
@@ -369,7 +367,6 @@ class SilenceIsReallyCutTest {
         const val FRAMES_PER_TONE = 15
         const val LAST_BURST_FIRST_FRAME = (BURSTS - 1) * FRAMES_PER_BURST
         const val MIN_FRAMES_SHOWN = 60
-        const val IN_SOUND_SHARE = 0.85
         const val LUMA_FLOOR = 16
         const val LUMA_STEP = 10
         const val FINE_STEPS = 20
