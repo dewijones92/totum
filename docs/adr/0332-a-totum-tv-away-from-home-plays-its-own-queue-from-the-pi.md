@@ -61,8 +61,8 @@ the home server and not to that phone. Every signed-in phone is told of all TVs 
 phone that let it in), and any of them can take one back with `/auth/revoke`. So can `server.py revoke <id>` on the Pi.
 
 **Taking back ends what is running.** The gate is asked only when a call begins, and a long file is one call. So the gate also answers
-`/standing?tv=<id>` with a mark that is new with every token and how long the TV may stay, or 404. The Pi's part is to ask it while something streams and to
-stop when the mark is gone or has changed. This address is for the Pi's own network; nginx must not lead to it.
+`/standing?tv=<id>` with a mark that is new with every token and how long the TV may stay, or with 410 and `{"over": true}`. The Pi's part is to
+ask it while something streams and to stop when the TV is over or the mark has changed. This address is for the Pi's own network; nginx must not lead to it.
 
 **A stolen TV token** can play, stop or disturb that one TV's queue and hear what it plays. It cannot reach another TV, a person's list
 or any other service.
@@ -132,11 +132,30 @@ What the TV says when it is back counts, also an end that came meanwhile.
 
 **Sound only, and it says so.** A film plays its sound, with "📶 Only the sound for now: films straight from home come later".
 
-**It is told a path** (`/c/<session>/…`), never an address of the home network.
+**It is told a path** (`/c/<session>/…`), never an address of the home network or of a feed. What the Pi cannot give it that way is not sent: the
+queue says that the TV cannot fetch it.
+
+**A guess is shown and never kept.** While a TV is silent, the place on the phone runs on, up to the end of the item. What goes to the
+YouTube account, to the phones and to the disk is the place where the TV was last heard, to within 15 seconds.
+
+**A queue belongs to one stay.** `far-tvs.json` holds, for each TV, the mark of its present token and what its queue is kept under: the TV's id and
+the mark of the stay that began it. A new stay has another name, so no timer, late answer or restart of the Pi can bring the
+queue of one visit into the next. Only a TV that is mine and is let in again as mine goes on with the queue it has. The Pi asks the gate
+at each hello of a TV as well, so a visit that begins seconds after another one finds nothing. A TV is no place to play until the gate has said that it is let in.
+
+**Only the gate's own word deletes a queue.** That is 410 with `{"over": true}`, or the mark of another stay. No answer, 404, an error or the page of
+a proxy mean "not known": running calls end within a minute, and the TV and its queue stay. Before that, the 404 of an older gate counted as "taken
+back", so putting the old gate back would have deleted the queue of every far TV. When the Pi stops between the end of a stay and the end of its
+queue, the next look finds the queue that nobody owns and asks the gate about it.
+
+**A TV's streams go by its id**, not by its name, which the TV says itself and which can be the name of a device at home.
+
+**A live stream plays with its picture**, because it goes as it comes. Its pieces are the only addresses two folders deep
+(`/c/<session>/live/<track>/<number>`), and the gate and the Pi open just those.
 
 **Taken back within a minute.** Every 15 s the Pi asks `/standing` for each TV it knows. When the token was taken back or replaced, its
-running calls are ended, a stream that nobody reads too; taken back or over, the TV also leaves the list and its saved queue goes. When the gate cannot be asked for 45 s,
-running calls are ended and the TV stays known.
+running calls are ended, a stream that nobody reads too; taken back or over, the TV also leaves the list and its saved queue goes. When the gate does not
+say for 45 s, running calls are ended and the TV stays known.
 
 ## Decision: what a phone and a TV seal for each other (written, not used yet)
 
@@ -149,6 +168,8 @@ TV's token will travel in it. It is general, so that later messages between the 
 - A phone that asks an older `totum-auth` for a TV's token is answered 404, and the TV plays through the phone as before.
 - **The gate can go back.** `devices.json` has the same five fields as before and TVs are in a file of their own, so the gate from before this
   runs on the folder that this one wrote: phones stay signed in, and no TV gets in. The new one starts on a folder without `tvs.json`.
+- **An older gate with this `totum serve`**: it answers `/standing` with 404, which counts as "not known". No far TV plays, and no queue is deleted.
+  **This gate with an older `totum serve`**: nobody asks `/standing`, and `/tv/…` is 404 there.
 - An older app that lists devices sees a TV as one more device, also for 30 days after it was signed out.
 
 ## Consequences
@@ -158,6 +179,7 @@ TV's token will travel in it. It is general, so that later messages between the 
 
 ## Known limits
 
+- A `tvs.json` that is damaged signs every TV out, so their queues on the Pi go too. The person's own history stays.
 - Photos do not go to a far TV: the gate does not open `/p/`, where they would come from.
 - **Any signed-in device may let a TV in, make it "mine", give a visit more time and sign a TV out**, also a tablet with the kid lock on:
   the Pi cannot tell which signed-in device is the main one. [ADR 341](0341-my-devices-who-is-signed-in-and-a-way-to-end-it.md) has the

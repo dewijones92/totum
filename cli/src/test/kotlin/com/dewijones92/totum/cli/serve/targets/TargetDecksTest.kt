@@ -92,6 +92,30 @@ class TargetDecksTest {
     }
 
     @Test
+    fun `a target whose stays each have their own queue starts empty at the next stay`() = runBlocking {
+        var stay = "tv~1"
+        val decks = decks(TargetSource { listOf(FoundTarget(speaker("tv"), stay) { TargetKit(bar, barLink) }) })
+        val first = decks.deck("tv") ?: error("no tv")
+        first.enqueue(send("a"))
+        assertEquals(setOf("tv~1"), decks.queues)
+        val aside = dir.resolve("target-tv~1.json.unreadable-5").apply { writeText("a") }
+
+        stay = "tv~2"
+        decks.sourcesChanged()
+        val second = decks.deck("tv") ?: error("no tv")
+        assertEquals(0, second.state().entries.size)
+        second.enqueue(send("b"))
+        decks.forget("tv~1", over = "that stay is over")
+        withTimeout(10_000) { while (decks.queues != setOf("tv~2")) delay(20) }
+        first.enqueue(send("c"))
+
+        assertEquals(setOf("tv~2"), decks.queues)
+        assertTrue("a copy that was put aside goes too", !aside.exists())
+        assertSame(second, decks.deck("tv"))
+        assertEquals(listOf("b"), second.state().entries.map { it.item.itemId })
+    }
+
+    @Test
     fun `forgetting a target nobody holds a deck for is harmless`() {
         decks(speakers).forget("nobody")
     }

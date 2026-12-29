@@ -28,6 +28,8 @@ internal class DeckStore(private val file: File) {
     }
 
     fun erase(id: String, why: String) {
+        val unreadable = "${file.name}.unreadable-"
+        file.absoluteFile.parentFile?.listFiles { _, name -> name.startsWith(unreadable) }?.forEach { it.delete() }
         if (!file.exists()) return
         if (file.delete()) {
             Diag.log("targets", "dewidebug $id: its saved queue was deleted ($why)")

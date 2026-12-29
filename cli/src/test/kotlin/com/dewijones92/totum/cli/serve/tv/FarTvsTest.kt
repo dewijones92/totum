@@ -20,8 +20,13 @@ class FarTvsTest {
 
     private fun started() = FarTvs(file, { now }, pollWaitMs = 0)
 
-    private fun FarTvs.hello(tv: String, name: String) =
-        (link.replyToGuest(tv, "hello", "name=$name&tab=t1", tv) as HttpReply.Bytes).status
+    private fun FarTvs.hello(tv: String, name: String, mark: String = "1a", isMine: Boolean = true): Int {
+        val status = (link.replyToGuest(tv, "hello", "name=$name&tab=t1", tv) as HttpReply.Bytes).status
+        letIn(tv, mark, isMine)
+        return status
+    }
+
+    private fun FarTvs.names() = known().associate { it.id to it.name }
 
     @Test
     fun `a TV that called is known while it is off, over a restart and under its newest name`() {
@@ -33,9 +38,9 @@ class FarTvsTest {
         assertFalse(before.isHere("tv-a"))
 
         val after = started()
-        assertEquals(setOf(FarTv("tv-a", "Kitchen"), FarTv("tv-b", "Attic")), after.known().toSet())
+        assertEquals(mapOf("tv-a" to "Kitchen", "tv-b" to "Attic"), after.names())
         after.hello("tv-a", "Porch")
-        assertEquals(setOf(FarTv("tv-a", "Porch"), FarTv("tv-b", "Attic")), started().known().toSet())
+        assertEquals(mapOf("tv-a" to "Porch", "tv-b" to "Attic"), started().names())
     }
 
     @Test
@@ -45,8 +50,8 @@ class FarTvsTest {
         val path = checkNotNull(tvs.give("tv-a", "http://pi:1/c/$SESSION/x.mp3")) { "it was given nothing" }
         assertEquals("/c/$SESSION/x.mp3", path)
 
-        assertTrue(tvs.forget("tv-a"))
-        assertFalse("and only once", tvs.forget("tv-a"))
+        assertEquals("tv-a~1a", tvs.forget("tv-a"))
+        assertNull("and only once", tvs.forget("tv-a"))
         tvs.hello("tv-b", "Attic")
 
         assertEquals(listOf("tv-b"), tvs.known().map { it.id })
@@ -76,6 +81,37 @@ class FarTvsTest {
 
         assertEquals(listOf("tv-a"), started().known().map { it.id })
         assertTrue(file.parentFile.listFiles().orEmpty().any { "unreadable" in it.name })
+    }
+
+    @Test
+    fun `it is no place to play until the gate has said that it is let in`() {
+        val tvs = started()
+        tvs.link.replyToGuest("tv-a", "hello", "name=Kitchen", "tv-a")
+        assertEquals(emptyList<FarTv>(), tvs.known())
+        assertEquals(listOf("tv-a"), tvs.called())
+
+        assertNull("no stay came before it", tvs.letIn("tv-a", "1a", isMine = false))
+
+        assertEquals("tv-a~1a", tvs.known().single().keptAs)
+    }
+
+    @Test
+    fun `each stay keeps its queue under its own name, and only a TV that stays mine goes on with the one it has`() {
+        fun nextStay(wasMine: Boolean, isMine: Boolean): Pair<String?, String?> {
+            val tvs = started()
+            tvs.forget("tv-a")
+            tvs.hello("tv-a", "Kitchen", mark = "1a", isMine = wasMine)
+            checkNotNull(tvs.give("tv-a", "http://pi:1/c/$SESSION/x.mp3")) { "it was given nothing" }
+            val over = started().letIn("tv-a", "2b", isMine)
+            assertEquals(over, tvs.letIn("tv-a", "2b", isMine))
+            assertEquals("what it was given goes with the stay", over == null, tvs.isGiven("tv-a", SESSION))
+            return over to started().known().single().keptAs
+        }
+
+        assertEquals("tv-a~1a" to "tv-a~2b", nextStay(wasMine = false, isMine = false))
+        assertEquals("tv-a~1a" to "tv-a~2b", nextStay(wasMine = false, isMine = true))
+        assertEquals("tv-a~1a" to "tv-a~2b", nextStay(wasMine = true, isMine = false))
+        assertEquals(null to "tv-a~1a", nextStay(wasMine = true, isMine = true))
     }
 
     private companion object {

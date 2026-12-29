@@ -306,6 +306,7 @@ class KaraokeOnThePisDevicesTest {
         fun says(call: String, what: String): String =
             String((tvs.link.replyToGuest("tv", call, what, "tv") as HttpReply.Bytes).body)
         says("hello", "name=Attic&tab=t1")
+        tvs.letIn("tv", "ab12", isMine = true)
         val rig = Rig(source = FarTvSource(tvs, streams))
 
         rig.send(listOf(song.copy(durationMs = SECONDS * 1_000L)), KaraokePageAsk(address))

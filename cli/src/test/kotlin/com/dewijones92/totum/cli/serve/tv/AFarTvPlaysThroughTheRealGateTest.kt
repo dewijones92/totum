@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.tv
 import com.dewijones92.totum.cli.serve.AskServer
 import com.dewijones92.totum.cli.serve.Brain
 import com.dewijones92.totum.cli.serve.cast.CastFixtures
+import com.dewijones92.totum.cli.serve.cast.FakeOrigin
 import com.dewijones92.totum.cli.serve.cast.PiStreams
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.TargetDecks
@@ -24,6 +25,7 @@ import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.playback.cast.HttpReply
+import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.control.CanPlay
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvStay
@@ -69,15 +71,27 @@ class AFarTvPlaysThroughTheRealGateTest {
     private val tvs by lazy { FarTvs(File(tmp.root, "far-tvs.json"), clock, pollWaitMs = 500) }
     private val queues by lazy { tmp.newFolder() }
     private val gateKeeps by lazy { tmp.newFolder() }
+    private var lookEveryMs = 300L
+    private val site = FakeOrigin(emptyMap())
+    private val live by lazy {
+        val pieces = "http://127.0.0.1:${site.port}/live-0?host=googlevideo.com&amp;sq=${'$'}Number${'$'}"
+        LocalManifests.publish(
+            "far-live",
+            """<MPD type="dynamic"><Period><AdaptationSet><Representation id="1"><SegmentTemplate media="$pieces"/>""" +
+                "</Representation></AdaptationSet></Period></MPD>",
+        ).value
+    }
     private val decks by lazy {
-        val sounds = TargetSounds { item, _ -> tones[item.item.id.value]?.path }
+        val sounds = TargetSounds { item, _ ->
+            item.item.id.value.let { if (it == "live") live else tones[it]?.path }
+        }
         TargetDecks(queues, scope, sounds, listOf(FarTvSource(tvs, streams)), clock = clock)
     }
     private val gate: RealGate by lazy { RealGate(gateKeeps, phone, cutsOff = "/fetch") { pi.address.port } }
     private val door = TvDoor()
     private val pi by lazy {
         val standing = TotumAuthStanding(gate.auths)
-        val routes = scope.farTvRoutes(tvs, decks, streams, standing, door, lookEveryMs = 300)
+        val routes = scope.farTvRoutes(tvs, decks, streams, standing, door, lookEveryMs)
         AskServer(NoBrain, scope, more = listOf(routes)).start(0)
     }
     private val http = HttpClient.newHttpClient()
@@ -86,6 +100,7 @@ class AFarTvPlaysThroughTheRealGateTest {
     fun tidy() {
         gate.stop()
         pi.stop(0)
+        site.close()
         scope.shutDown()
     }
 
@@ -280,8 +295,7 @@ class AFarTvPlaysThroughTheRealGateTest {
         val load = tv.nextCommand("load")
         tv.reports(load, atMs = 1_000)
         eventually("it plays") { it.playing && !it.starting }
-        val saved = File(queues, "target-$TV.json")
-        assertTrue("its queue is saved while it may stay", saved.exists())
+        val saved = savedQueues().single()
         assertTrue(standsAt(gate.auths) is TvStay.Visit)
 
         val entry = File(gateKeeps, "tvs.json")
@@ -294,6 +308,43 @@ class AFarTvPlaysThroughTheRealGateTest {
 
         MadeUpTv().hello()
         assertEquals(0, deck().state().entries.size)
+    }
+
+    private fun savedQueues() = queues.listFiles().orEmpty().filter { it.name.startsWith("target-$TV") }
+
+    @Test
+    fun `a visit right after a visit finds nothing of it, though the Pi did not look in between`(): Unit = runBlocking {
+        lookEveryMs = 600_000
+        MadeUpTv().hello()
+        val first = deck()
+        first.accept(TargetQueueRequest(listOf(podcastItem("one")), QueueMode.REPLACE))
+        val saved = savedQueues().single()
+
+        assertEquals(204, call("/auth/revoke?id=$TV", phone, "x=1").status)
+        val next = MadeUpTv()
+        next.hello()
+
+        assertEquals(0, deck().state().entries.size)
+        waitUntil("the first visit's queue is gone") { !saved.exists() }
+        first.startPending()
+        assertTrue("the first visit's deck cannot play to it", "\"load\"" !in next.say("poll", "tab=t1&after=0").text)
+        assertEquals(emptyList<File>(), savedQueues())
+    }
+
+    @Test
+    fun `a live stream plays, piece by piece, and the gate opens no other address that deep`(): Unit = runBlocking {
+        val tv = MadeUpTv()
+        tv.hello()
+        deck().accept(TargetQueueRequest(listOf(podcastItem("live")), QueueMode.REPLACE))
+        decks.startInBackground(deck())
+
+        val address = tv.nextCommand("load").text("url")
+        assertTrue(address, address.endsWith("/live.mpd"))
+        val manifest = tv.fetch(address)
+        assertTrue(manifest.text, "media=\"live/0/\$Number\$\"" in manifest.text)
+        val folder = address.substringBeforeLast('/')
+        assertEquals("segment-7", tv.fetch("$folder/live/0/7").text)
+        assertEquals("the gate", 403, tv.fetch("$folder/live/0/7/1").status)
     }
 
     private fun standsAt(auths: String) = (TotumAuthStanding(auths).of(TV) as Standing.LetIn).stay
@@ -330,14 +381,19 @@ class FarTvsThatHangTest {
     private val door = TvDoor()
     private val takenBack = Collections.synchronizedSet(mutableSetOf<String>())
     private val watch by lazy {
-        TvWatch(tvs, door, { if (it in takenBack) Standing.TakenBack else Standing.LetIn("m", TvStay.Mine) }) {}
+        val standing = TvStanding { if (it in takenBack) Standing.Over else Standing.LetIn("m", TvStay.Mine) }
+        val queues = object : TvQueues {
+            override fun saved() = emptySet<String>()
+            override fun end(keptAs: String, why: String) = Unit
+        }
+        TvWatch(tvs, door, standing, queues)
     }
     private val server by lazy {
         val noBrain = object : Brain {
             override suspend fun suggest(request: AskRequest) = AskAnswer(emptyList())
             override suspend fun vet(request: VetRequest) = VetAnswer(emptyList())
         }
-        AskServer(noBrain, scope, more = listOf(TvRoutes(tvs, door) { endless })).start(0)
+        AskServer(noBrain, scope, more = listOf(TvRoutes(tvs, door, {}) { endless })).start(0)
     }
     private val endless = HttpReply.Stream(200, "audio/mpeg", null, emptyMap()) { Endless }
     private val sockets = mutableListOf<Socket>()

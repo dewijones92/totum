@@ -179,7 +179,8 @@ internal class TargetKit(
     val keeper: TargetKeeper? = null,
 )
 
-internal class FoundTarget(val target: Target, val kit: () -> TargetKit)
+/** [keptAs] is what its queue is held and saved under: the target itself, unless its queues end before it does. */
+internal class FoundTarget(val target: Target, val keptAs: String = target.id, val kit: () -> TargetKit)
 
 internal fun interface TargetSource {
     suspend fun find(fresh: Boolean): List<FoundTarget>
