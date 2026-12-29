@@ -71,6 +71,7 @@ import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountScreen
 import com.dewijones92.totum.ui.common.BackHeader
+import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.DownloadDetailsButton
 import com.dewijones92.totum.ui.common.DownloadDetailsIcon
 import com.dewijones92.totum.ui.common.DownloadFactsLine
@@ -426,6 +427,7 @@ internal fun DownloadsContent(
     onCancelMany: (Collection<MediaItemId>) -> Unit = { ids -> ids.forEach(onCancel) },
     mobileBytesToday: Long? = null,
 ) {
+    CountRecompositions(DOWNLOADS_PAGE)
     val stoppedAll = failed.filter { it.retry == null }
     val stopped = stoppedAll.size
     val running = remember(inProgress, failed, home.live) { runningDownloads(inProgress, failed, home.live) }

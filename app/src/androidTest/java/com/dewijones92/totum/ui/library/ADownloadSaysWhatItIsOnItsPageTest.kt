@@ -229,10 +229,12 @@ class ADownloadSaysWhatItIsOnItsPageTest {
     }
 
     @Test
-    fun theFreeSpaceGoesDownWhileADownloadFillsIt() {
+    fun theFreeSpaceGoesDownWhileADownloadFillsItAndOnlyItsLineIsDrawn() {
         show(DownloadsSection.IN_PROGRESS)
         onThePage(hasTestTag(DOWNLOADS_SUM_TAG)).assert(hasText("💾 $ROOM free on the phone"))
 
+        compose.waitForIdle()
+        val before = Recompositions.of(DOWNLOADS_PAGE)
         room.set(7_000_000_000)
 
         val less = hasText("💾 ${formatBytes(7_000_000_000)} free on the phone")
@@ -240,6 +242,7 @@ class ADownloadSaysWhatItIsOnItsPageTest {
             compose.mainClock.advanceTimeBy(READ_THE_SPACE_EVERY_MS)
             compose.onAllNodes(hasTestTag(DOWNLOADS_SUM_TAG) and less).fetchSemanticsNodes().isNotEmpty()
         }
+        assertEquals("the page around the sum is not drawn", before, Recompositions.of(DOWNLOADS_PAGE))
     }
 
     @Test
@@ -319,6 +322,7 @@ class ADownloadSaysWhatItIsOnItsPageTest {
         val spoken = compose.onNodeWithTag("$DOWNLOAD_FACTS_TAG-running", useUnmergedTree = true)
             .fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
         val before = Recompositions.of(DOWNLOAD_FACTS_TAG)
+        val pageBefore = Recompositions.of(DOWNLOADS_PAGE)
 
         repeat(TICKS) { tick ->
             val next = soundFacts.copy(pace = DownloadPace(2_100_000, 10L - tick))
@@ -328,6 +332,7 @@ class ADownloadSaysWhatItIsOnItsPageTest {
 
         val drawn = Recompositions.of(DOWNLOAD_FACTS_TAG) - before
         assertEquals("only the line of the one that moved", TICKS.toLong(), drawn)
+        assertEquals("not the page", pageBefore, Recompositions.of(DOWNLOADS_PAGE))
         compose.onNodeWithContentDescription(spoken.single(), useUnmergedTree = true).assertExists()
         assertEquals("no seconds in it", false, "left" in spoken.single())
     }

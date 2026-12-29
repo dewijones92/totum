@@ -97,10 +97,13 @@ internal fun sumNow(
     val pictures by remember(facts) {
         derivedStateOf { facts.value.filterValues { it.came?.format?.carries == Carries.PICTURE }.keys }
     }
-    return sumOf(downloads, failed, freeSpaceNow(freeBytes, runs = downloads.count > 0), mobileBytesToday, pictures)
+    return sumOf(downloads, failed, freeBytes, mobileBytesToday, pictures)
 }
 
-/** [before] is read when a download has landed. While one [runs] the space goes down, so it is read again and again. */
+/**
+ * [before] is read when a download has landed. While one [runs] the space goes down, so it is read again and again.
+ * Only the line of the sum asks for it, as the whole page would be drawn at every read (ADR 61).
+ */
 @Composable
 private fun freeSpaceNow(before: Long?, runs: Boolean): Long? {
     val room = LocalDownloadRoom.current
@@ -139,13 +142,14 @@ private fun DownloadsSum.toCome(resources: Resources): String? = when {
 internal fun LazyListScope.downloadsSum(sum: DownloadsSum) {
     if (sum.isEmpty) return
     item(key = DOWNLOADS_SUM_TAG) {
+        val free = freeSpaceNow(sum.freeBytes, runs = sum.running + sum.waiting > 0)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
                 .semantics(mergeDescendants = true) {}.testTag(DOWNLOADS_SUM_TAG),
         ) {
-            sum.words(LocalResources.current).forEach { fact ->
+            sum.copy(freeBytes = free).words(LocalResources.current).forEach { fact ->
                 Text(
                     text = fact,
                     style = MaterialTheme.typography.bodyMedium,
@@ -158,3 +162,4 @@ internal fun LazyListScope.downloadsSum(sum: DownloadsSum) {
 
 internal const val READ_THE_SPACE_EVERY_MS = 5_000L
 internal const val DOWNLOADS_SUM_TAG = "downloads-sum"
+internal const val DOWNLOADS_PAGE = "downloads"
