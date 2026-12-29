@@ -31,6 +31,11 @@ concurrency:
 permissions:
   contents: read
 
+# Without it each compiled Python file has the time of the build in it, and 6 MB of every update are new for nothing
+# (ADR 348). It only has to be there: the compiler then writes a sum of the source instead of a time.
+env:
+  SOURCE_DATE_EPOCH: "1767225600"
+
 jobs:
   changes:
     name: What changed (Totum)
