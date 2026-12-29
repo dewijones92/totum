@@ -94,7 +94,7 @@ internal fun BoxScope.Rubs(
         from = Dot(at.x - aside, at.y),
         to = Dot(at.x + aside, at.y),
         act = look.act,
-        glow = at,
+        around = Ringed(at, board.share(look.reach * 2), stands = false),
     ) { allOf(asked) }
 }
 

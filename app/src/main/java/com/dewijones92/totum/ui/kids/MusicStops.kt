@@ -87,7 +87,11 @@ internal fun PianoStop(travels: Travels, look: Look) {
         repeat(Instrument.PIANO.notes) { nth -> key(nth) { PianoKey(piano.key(nth), nth) { press(nth) } } }
         val next = song.asked ?: FREELY[own.size.mod(FREELY.size)]
         val at = board.dot(piano.key(next).let { Offset(it.center.x, it.top + it.height * 0.66f) })
-        if (!done) Helping(song.played + own.size, board, at, at, Act.PLAY) { press(next) }
+        val around = with(LocalDensity.current) {
+            val key = piano.key(next)
+            Ringed(board.dot(key.center), key.width.toDp(), key.height.toDp(), stands = false, "$KIDS_KEY_TAG$next")
+        }
+        if (!done) Helping(song.played + own.size, board, at, at, Act.PLAY, around) { press(next) }
     }
 }
 
@@ -169,7 +173,7 @@ internal fun GuitarStop(travels: Travels, look: Look) {
         }
         Strings(board, guitar, Words.written(travels.clip("guitar")), ::cross)
         if (!playing.over) {
-            Helping(playing.done, board, guitar.above(board), guitar.below(board), Act.STRUM) {
+            Helping(playing.done, board, guitar.above(board), guitar.below(board), Act.STRUM, guitar.around(board)) {
                 repeat(MusicMeadow.STRINGS, ::cross)
             }
         }
@@ -200,6 +204,11 @@ private class GuitarIn(board: Board) {
     fun above(board: Board): Dot = board.dot(Offset(middle.x, down(0) - apart * 0.7f))
 
     fun below(board: Board): Dot = board.dot(Offset(middle.x, down(MusicMeadow.STRINGS - 1) + apart * 0.7f))
+
+    @Composable
+    fun around(board: Board): Ringed = with(LocalDensity.current) {
+        Ringed(board.dot(middle), (round * 0.9f).toDp(), (apart * MusicMeadow.STRINGS).toDp(), stands = false)
+    }
 
     fun DrawScope.body() {
         val left = middle - Offset(round * 0.55f, 0f)

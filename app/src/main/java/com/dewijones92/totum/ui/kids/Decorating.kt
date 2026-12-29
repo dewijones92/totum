@@ -87,7 +87,8 @@ internal fun Icing(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
         },
     ) { at.Standing(drawn) }
     val (from, to) = at.onBoard(Dot(0.3f, 0.6f)) to at.onBoard(Dot(0.7f, 0.62f))
-    Helping("icing", board, from, to, Act.ICING, onlyAsked = drawn.lines.isNotEmpty(), help = null)
+    val around = Ringed(from, board.share(0.18f), stands = false)
+    Helping("icing", board, from, to, Act.ICING, around, onlyAsked = drawn.lines.isNotEmpty(), help = null)
     Shelf(board, ICINGS.size) { nth, side, place ->
         val paint = ICINGS[nth]
         val spoken = Words.written(travels.clip(paint))
@@ -138,7 +139,8 @@ internal fun Fruit(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
     }
     val first = shelfAt(0, TOPPINGS.size).let { Dot(it.x, it.y - 0.05f) }
     val top = at.onBoard(Dot(0.5f, 0.36f))
-    Helping("fruit", board, first, top, Act.FRUIT, onlyAsked = cake.toppings.isNotEmpty(), help = null)
+    val around = Ringed(shelfAt(0, TOPPINGS.size), shelfSide(board, TOPPINGS.size), thing = "${KIDS_TOPPING_TAG}0")
+    Helping("fruit", board, first, top, Act.FRUIT, around, onlyAsked = cake.toppings.isNotEmpty(), help = null)
 }
 
 @Composable
@@ -160,19 +162,24 @@ internal fun Candles(board: Board, baking: Baking, travels: Travels, onCandle: (
     }
     val next = (0 until baking.candles).firstOrNull { it !in baking.onTheCake } ?: return
     val waits = shelfAt(next, baking.candles).let { Dot(it.x, it.y - 0.05f) }
-    Helping(baking.onTheCake, board, waits, Dot(0.5f, 0.2f), Act.CANDLES) { onCandle(next) }
+    val side = shelfSide(board, baking.candles)
+    val around = Ringed(shelfAt(next, baking.candles), side, thing = "$KIDS_CANDLE_TAG$next")
+    Helping(baking.onTheCake, board, waits, Dot(0.5f, 0.2f), Act.CANDLES, around) { onCandle(next) }
 }
 
 @Composable
 private fun Shelf(board: Board, many: Int, content: @Composable (Int, Dp, Modifier) -> Unit) {
-    val widest = with(LocalDensity.current) { (board.wide / many).toDp() } - 4.dp
-    val side = min(widest, 84.dp)
+    val side = shelfSide(board, many)
     Box(Modifier.fillMaxSize()) {
         repeat(many) { nth ->
             key(nth) { content(nth, side, Modifier.standing(board, side) { shelfAt(nth, many) }) }
         }
     }
 }
+
+@Composable
+private fun shelfSide(board: Board, many: Int): Dp =
+    min(with(LocalDensity.current) { (board.wide / many).toDp() } - 4.dp, 84.dp)
 
 private fun shelfAt(nth: Int, of: Int) = Dot((nth + 0.5f) / of, 0.98f)
 

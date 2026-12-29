@@ -93,7 +93,8 @@ internal fun EchoStop(travels: Travels, look: Look) {
         val next = echo.asked
         if (mine && next != null) {
             val at = board.middleOf(drumAt(next), drumShare(next) * 0.9f)
-            Helping(echo, board, at, at, Act.ECHO) { beat(next) }
+            val drum = Ringed(drumAt(next), board.share(drumShare(next)), thing = "$KIDS_DRUM_TAG$next")
+            Helping(echo, board, at, at, Act.ECHO, drum) { beat(next) }
         }
     }
 }
@@ -196,7 +197,9 @@ internal fun SoundsStop(travels: Travels, look: Look) {
         val asked = sounds.asked ?: return@WholeStop
         val at = Dot((asked.among.indexOf(asked.sounds) + 0.5f) / asked.among.size, 0.98f)
         val middle = board.middleOf(at, share)
-        Helping(sounds.nth, board, middle, middle, Act.ALIKE) { choose(asked.sounds) }
+        val tag = "$KIDS_SOUND_TAG${asked.sounds.name.lowercase()}"
+        val around = Ringed(at, board.share(share), thing = tag)
+        Helping(sounds.nth, board, middle, middle, Act.ALIKE, around) { choose(asked.sounds) }
     }
 }
 

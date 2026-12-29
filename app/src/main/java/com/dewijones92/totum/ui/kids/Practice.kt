@@ -31,6 +31,7 @@ internal class Practice(
     private var helped = false
     private var helpers by mutableIntStateOf(0)
     val canShow: Boolean get() = helpers > 0
+    var pointsAt by mutableStateOf<String?>(null)
     var asked by mutableIntStateOf(0)
         private set
     var misses by mutableIntStateOf(0)

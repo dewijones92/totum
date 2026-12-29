@@ -99,6 +99,7 @@ internal fun Carried(
                 translationX = moved.value.x
                 translationY = moved.value.y
             }
+            .swelling(tag)
             .testTag(tag)
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {

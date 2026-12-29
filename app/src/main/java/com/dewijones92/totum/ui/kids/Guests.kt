@@ -45,6 +45,7 @@ internal fun Greeting(
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = modifier
+            .swelling(tag)
             .testTag(tag)
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {

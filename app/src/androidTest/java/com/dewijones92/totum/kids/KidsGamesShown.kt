@@ -263,7 +263,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     private fun sidesOf(tag: String): List<Float> = shown(tag).map { minOf(it.size.width, it.size.height) / pxPerDp }
 
-    private fun shown(tag: String): List<SemanticsNode> = compose.onAllNodes(
+    fun shown(tag: String): List<SemanticsNode> = compose.onAllNodes(
         SemanticsMatcher("is a $tag") {
             it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(tag) == true
         },

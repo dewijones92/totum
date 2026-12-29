@@ -47,7 +47,7 @@ internal fun Struck(
     )
     Box(
         contentAlignment = Alignment.BottomCenter,
-        modifier = modifier.testTag(tag).spokenButton(spoken) { strike() }.pointerInput(Unit) {
+        modifier = modifier.swelling(tag).testTag(tag).spokenButton(spoken) { strike() }.pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown()
                 strike()

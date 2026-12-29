@@ -26,7 +26,7 @@ internal fun rememberSceneClock(watched: Boolean): FloatState {
     return seconds
 }
 
-private const val STARTS_AT = 4f
+internal const val STARTS_AT = 4f
 private const val NANOS = 1_000_000_000f
 private const val A_PICTURE_NANOS = 30_000_000L
 private const val LONGEST_STEP_NANOS = 100_000_000L

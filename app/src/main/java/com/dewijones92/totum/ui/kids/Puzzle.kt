@@ -105,8 +105,10 @@ internal fun Puzzling(
     }
     val asked = sorting.asked ?: return
     val place = checkNotNull(sorting.pieces[asked].goesTo)
-    val from = board.middleOf(bench.waits(sorting.slots[asked]), bench.share)
-    Helping(sorting.placed, board, from, look.goes(place), look.act) { put(asked, place) }
+    val waits = bench.waits(sorting.slots[asked])
+    val from = board.middleOf(waits, bench.share)
+    val around = Ringed(waits, side, thing = "${look.tag}$asked")
+    Helping(sorting.placed, board, from, look.goes(place), look.act, around) { put(asked, place) }
 }
 
 private fun Sorting.nearest(there: Dot, board: Board, look: PuzzleLook): Int? {

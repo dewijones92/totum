@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
@@ -250,7 +251,7 @@ private fun Whales(travels: Travels, flown: () -> Float) = OnABoard { board ->
         key(nth) {
             val place = Modifier.standing(board, side) { Dot(0.5f + (meets - flown()) * AWAY, 0.97f) }
             if (cue != Cue.NONE) {
-                Spacer(place.drawBehind { glowing(center, size.width * 0.6f, clock.floatValue) })
+                Spacer(place.drawBehind { inset(-size.width * 0.13f) { ringing(clock.floatValue) } })
             }
             Greeting(
                 drawn = "🐳",

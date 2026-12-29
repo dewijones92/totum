@@ -71,7 +71,9 @@ internal fun Offering(
         }
     }
     val offer = asks.offer ?: return
-    Helping(asks.step, board, board.middleOf(bench.waits(offer), bench.share), asks.to, look.act) { give(offer) }
+    val from = board.middleOf(bench.waits(offer), bench.share)
+    val around = Ringed(bench.waits(offer), side, thing = "${look.tag}$offer")
+    Helping(asks.step, board, from, asks.to, look.act, around) { give(offer) }
 }
 
 internal class ServeLook(

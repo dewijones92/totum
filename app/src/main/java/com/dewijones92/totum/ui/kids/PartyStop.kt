@@ -323,7 +323,7 @@ private fun Candlelight(
             from = Dot(at.x - beside, at.y),
             to = Dot(at.x + beside, at.y),
             act = Act.BLOW,
-            glow = at,
+            around = Ringed(at, board.share(0.18f), stands = false),
         ) { blow(nth) }
     }
 }

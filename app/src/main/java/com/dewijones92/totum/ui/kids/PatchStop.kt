@@ -131,7 +131,7 @@ private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, spoken
         val way = if (right) 1f else -1f
         val hitch = Offset(way * board.side * 0.27f, 0f)
         Hitched(field.aboard, side, Modifier.standing(board, side) { board.dot(at.value - hitch) }, way)
-        val turned = Modifier.standing(board, side) { board.dot(at.value) }
+        val turned = Modifier.standing(board, side) { board.dot(at.value) }.testTag(KIDS_HERO_TAG)
         Box(turned) {
             Drawn("🚜", side, Modifier.graphicsLayer { scaleX = -way })
             DriverInWindow(
@@ -148,7 +148,7 @@ private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, spoken
                 from = tractor,
                 to = asked.at,
                 act = Act.DRIVE,
-                glow = board.middleOf(tractor, 0.3f),
+                around = Ringed(tractor, side),
             ) { onward() }
         }
     }
@@ -206,7 +206,9 @@ private fun Wagons(board: Board, loading: Loading, travels: Travels, onPut: (Pum
     }
     loading.asked?.let { size ->
         val middle = board.middleOf(size.waits, size.share)
-        Helping(loading.placed.size, board, middle, Dot(size.across, 0.88f), Act.LOAD) { onPut(size, size) }
+        val side = maxOf(board.share(size.share), 64.dp)
+        val around = Ringed(size.waits, side, thing = "$KIDS_PUMPKIN_TAG${size.name}")
+        Helping(loading.placed.size, board, middle, Dot(size.across, 0.88f), Act.LOAD, around) { onPut(size, size) }
     }
 }
 
