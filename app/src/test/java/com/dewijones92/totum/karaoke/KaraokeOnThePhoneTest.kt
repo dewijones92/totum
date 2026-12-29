@@ -242,6 +242,27 @@ class KaraokeOnThePhoneTest {
     }
 
     @Test
+    fun `a jump made while the page is asked for another file is where that file starts`() = rig { rig ->
+        val song = rig.songs().first()
+        rig.queue.playNow(song)
+        rig.karaoke.setSinger(Singer.OFF)
+        rig.playback.playsOnFlow.value = PlaysOn("Living room", showsPictures = true)
+
+        assertTrue(
+            rig.whileThePageIsAsked({ rig.queue.followTheDevice("Living room") }) { rig.playback.seekTo(40_000) },
+        )
+        assertEquals("r7/media/without.mp4", rig.plays)
+        assertEquals("after a change of device", 40_000L, rig.playback.lastStartPositionMs)
+
+        rig.karaoke.setSinger(Singer.ON)
+        assertTrue(
+            rig.whileThePageIsAsked({ rig.queue.switchCurrentMode(song.item.id) }) { rig.playback.seekTo(15_000) },
+        )
+        assertEquals("r7/media/with.mp4", rig.plays)
+        assertEquals("after the singer is back", 15_000L, rig.playback.lastStartPositionMs)
+    }
+
+    @Test
     fun `the queue keeps the id, so it plays after the page has moved everything`() = rig { rig ->
         val song = rig.songs().first()
         rig.queue.playNow(song)
