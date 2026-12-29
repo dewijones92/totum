@@ -70,7 +70,7 @@ internal fun filesWith(words: String): List<String> {
     )
     return folders.flatMap { folder ->
         folder.walkTopDown().onEnter { it.name != "lib" }.filter(File::isFile)
-            .filter { file -> needles.any { file.has(it) } }
+            .filter { file -> words in file.path || needles.any { file.has(it) } }
             .map { it.relativeTo(folder).path }
             .toList()
     }

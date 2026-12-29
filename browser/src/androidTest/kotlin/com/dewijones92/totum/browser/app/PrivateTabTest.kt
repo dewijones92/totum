@@ -60,15 +60,17 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
         val ordinaryAgain = cookieOf(TabKind.ORDINARY)
         assertTrue("an ordinary tab is signed in ${whatTheSiteSaw()}", ordinaryAgain.contains(ordinary))
         val end = System.nanoTime() + LONGEST_WRITE_NS
-        while (filesWith("cookie-$ordinary").isEmpty() && System.nanoTime() < end) Thread.sleep(WRITTEN_MS / 10)
-        assertTrue("the same search finds an ordinary tab's cookie", filesWith("cookie-$ordinary").isNotEmpty())
+        listOf("cookie-$ordinary", "kept-$ordinary").forEach { words ->
+            while (filesWith(words).isEmpty() && System.nanoTime() < end) Thread.sleep(WRITTEN_MS / 10)
+            assertTrue("the same search finds what an ordinary tab wrote: $words", filesWith(words).isNotEmpty())
+        }
 
         onMain { browser.clearEverything() }
         until("everything is cleared") { browser.clearing == BrowserHome.Clearing.DONE }
         onMain { browser.clearing = BrowserHome.Clearing.NOT_ASKED }
         assertFalse("it is signed out", cookieOf(TabKind.ORDINARY).contains(ordinary))
         Thread.sleep(WRITTEN_MS)
-        assertEquals("after everything was cleared", emptyList<String>(), filesWith("cookie-$ordinary"))
+        assertEquals("after everything was cleared", emptyList<String>(), filesWith(ordinary))
     }
 
     @Test
