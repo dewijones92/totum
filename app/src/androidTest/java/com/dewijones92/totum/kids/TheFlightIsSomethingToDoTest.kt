@@ -62,6 +62,10 @@ class TheFlightIsSomethingToDoTest(private val wide: Int, private val high: Int)
         return games.voice.said.size + games.voice.squeaks > before
     }
 
+    private fun upright(): Float = games.shown(KIDS_PLANE_TAG).single().layoutInfo.coordinates.let {
+        it.localToRoot(Offset(0f, 1f)).y - it.localToRoot(Offset.Zero).y
+    }
+
     private fun isOnTheScreen(at: Offset) = screen().fetchSemanticsNode().size.let {
         at.x > 0 && at.x < it.width && at.y > 0 && at.y < it.height
     }
@@ -71,12 +75,25 @@ class TheFlightIsSomethingToDoTest(private val wide: Int, private val high: Int)
         takesOff()
         val silent = (1..SECONDS).filterNot { second ->
             val plane = games.shown(KIDS_PLANE_TAG).single().boundsInRoot.center
-            answers(plane).also {
-                if (second == A_LOOP) TestShots.take("kids-flight-loop-$wide")
-                games.pass(A_SECOND_MS - A_TOUCH_MS)
-            }
+            answers(plane).also { games.pass(A_SECOND_MS - A_TOUCH_MS) }
         }
         assertEquals("the plane does not answer in these seconds", emptyList<Int>(), silent)
+    }
+
+    @Test
+    fun aTouchTurnsThePlaneUpsideDownAndRoundAgain() = games.withAnimations(on = true) {
+        takesOff()
+        games.pass(2 * A_SECOND_MS)
+        assertTrue("it does not fly upright before a touch", upright() > CLEARLY)
+        assertTrue("it does not answer", answers(games.shown(KIDS_PLANE_TAG).single().boundsInRoot.center))
+        val turned = (1..LOOKS).firstOrNull {
+            games.pass(A_TOUCH_MS / 2)
+            upright() < -CLEARLY
+        }
+        assertTrue("it never turns upside down", turned != null)
+        TestShots.take("kids-flight-loop-$wide")
+        games.pass(2 * A_SECOND_MS)
+        assertTrue("it does not come round again", upright() > CLEARLY)
     }
 
     @Test
@@ -142,7 +159,8 @@ class TheFlightIsSomethingToDoTest(private val wide: Int, private val high: Int)
         private const val A_TOUCH_MS = 100L
         private const val A_SECOND_MS = 1_000L
         private const val SECONDS = 22
-        private const val A_LOOP = 3
+        private const val LOOKS = 30
+        private const val CLEARLY = 0.5f
         private const val THINGS = 5
         private const val IN_THE_MIDDLE = 5
         private const val FOUR_SECONDS = 8
