@@ -36,7 +36,7 @@ of them has ended, nothing is left behind.
 - **A tap on the item lets go of the jump**, as it does of a pause, and so does "repeat one", which starts at the beginning. A live stream still starts at its edge.
 - **A switch between Listen and Watch is no such tap.** The last jump survives it. Without a jump, a rescue that was already on its way goes on
   where the switch did, and not back to the place it took before. The line of that start then names the switch. Only an item that had ended
-  begins again.
+  begins again. An item that is started again for another device (its other file, or with its picture) gives its place in the same way.
 - **Recovery cannot be built without the memory.** `StreamRecovery` asks for it, so wiring that leaves it out does not compile.
 - **The log** has it in the line of the start: `<item> starts at 87000ms: jumped there during its sound-only rescue, which had taken the place 8ms`.
 

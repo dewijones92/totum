@@ -1532,6 +1532,7 @@ class PlaybackQueue(
         Diag.log("playback", "dewidebug ${id.value} goes from $now to $wanted on $where, otherFile=$otherFile")
         controller.disarmNext("${id.value} gets another file for another device")
         val changed = rescueIntent.keeping(id, "switch", "the device changed") {
+            controller.jumps.switchedAt(id, state.positionMs)
             play(item, state.positionMs, retry = true)
         }
         if (!changed) {
