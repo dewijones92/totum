@@ -50,7 +50,13 @@ class WhatTheServiceTellsTheAppOfANearbyTvTest {
         )
 
         status.nearbyRefused(NearbyRefusal("zib", "it ran out", 9_000L, false, wantsANewAddress = true))
-        assertEquals(true, next().newRefusalThere(counted)?.wantsANewAddress)
+        val ranOut = next().newRefusalThere(counted)
+        assertEquals(listOf(true, false), listOf(ranOut?.wantsANewAddress, ranOut?.isPaused))
+
+        status.nearbyRefused(
+            NearbyRefusal("zib", "it ran out", 9_000L, false, wantsANewAddress = true, isPaused = true),
+        )
+        assertEquals(true, next().newRefusalThere(counted)?.isPaused)
 
         status.nearbyVolume(5)
         assertEquals("other news does not tell it again", null, next().newRefusalThere(counted))

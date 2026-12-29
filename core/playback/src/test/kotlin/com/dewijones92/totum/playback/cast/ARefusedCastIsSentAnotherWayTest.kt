@@ -15,8 +15,8 @@ class ARefusedCastIsSentAnotherWayTest {
     private val film = MediaItem.Builder().setMediaId("film").build()
     private val told = mutableListOf<String>()
     private val asked = mutableListOf<String>()
-    private val looks = mutableListOf<Pair<String, () -> Long>>()
-    private val looked get() = looks.map { (id, atMs) -> id to atMs() }
+    private val looks = mutableListOf<Pair<String, () -> CastStepDownWatch.Wanted>>()
+    private val looked get() = looks.map { (id, now) -> id to now().atMs }
     private var held: MediaItem? = film
     private var positionMs = 42_000L
     private var plays = false
@@ -65,7 +65,7 @@ class ARefusedCastIsSentAnotherWayTest {
             asked += id
             answersLater?.add { then(answer) } ?: then(answer)
         },
-        lookAtTheSource = { id, atMs -> looks += id to atMs },
+        lookAtTheSource = { id, now -> looks += id to now },
     )
 
     private fun becomes(new: Int) {
@@ -136,6 +136,9 @@ class ARefusedCastIsSentAnotherWayTest {
 
         jumpsTo(95_000)
         assertEquals("the source has not answered yet", listOf("film" to 95_000L), looked)
+        assertEquals(listOf(true), looks.map { it.second().playing })
+        watch.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        assertEquals("nor when it is paused", listOf(false), looks.map { it.second().playing })
     }
 
     @Test

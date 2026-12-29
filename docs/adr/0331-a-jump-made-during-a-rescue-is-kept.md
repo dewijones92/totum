@@ -36,7 +36,7 @@ of them has ended, nothing is left behind.
   that cannot be jumped in, does not count.
 - **A TV that refuses an item, or breaks off, counts too (added 2026-12-29).** Another way to send it, or its source, is looked up first, which can
   take seconds. A jump, play or pause made meanwhile is kept by `CastStepDownWatch` itself: that look-up is in the service, before the app's
-  memory is asked.
+  memory is asked. When the source needs a new address, the place and the pause go to the app with the refusal (`RefusedThere.isPaused`).
 - **What is not.** Playing on, and Totum's own moves: past a segment, past silence, to a start that waited for the length, or to where
   another device had got to.
 - **A jump to 0 is a place.** A start at 0 means "look up the saved place", so the jump is handed over as a jump and not as a number.
@@ -68,6 +68,6 @@ of them has ended, nothing is left behind.
 
 ## How it is tested
 
-`JumpsDuringRestartsTest`, `JumpsWhileItOpensTest`, `ARefusedCastIsSentAnotherWayTest`, `AJumpDuringARescueIsKeptTest` and `AJumpWhileAStreamRecoversIsKeptTest` on the JVM; `AJumpDuringARestartIsKeptTest`
+`JumpsDuringRestartsTest`, `JumpsWhileItOpensTest`, `ARefusedCastIsSentAnotherWayTest`, `TvRefusalsTest`, `AJumpDuringARescueIsKeptTest` and `AJumpWhileAStreamRecoversIsKeptTest` on the JVM; `AJumpDuringARestartIsKeptTest`
 with the real player and session, also with a server that is slow to answer, and `APictureNoDecoderTakesGoesOnAsSoundTest`, which jumps right after the message.
 A jump by media key was tried on a device while the phone plays, and not while casting.

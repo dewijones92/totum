@@ -19,8 +19,11 @@ internal class CastStepDownWatch(
     private val judge: CastStallJudge = CastStallJudge(),
     private val ticker: Ticker = HandlerTicker(),
     private val anotherWay: (id: String, then: (sent: String?) -> Unit) -> Unit = { _, then -> then(null) },
-    private val lookAtTheSource: (id: String, atMs: () -> Long) -> Unit = { _, _ -> },
+    private val lookAtTheSource: (id: String, now: () -> Wanted) -> Unit = { _, _ -> },
 ) : Player.Listener {
+
+    /** Where a person wants the item, and whether playing, by the time that it is asked. */
+    data class Wanted(val atMs: Long, val playing: Boolean)
 
     private data class Asked(val id: String, val positionMs: Long, val playing: Boolean)
 
@@ -209,7 +212,10 @@ internal class CastStepDownWatch(
 
     private fun looksAtTheSource(now: Asked) {
         broken = now
-        lookAtTheSource(now.id) { (broken?.takeIf { it.id == now.id } ?: now).positionMs }
+        lookAtTheSource(now.id) {
+            val latest = broken?.takeIf { it.id == now.id } ?: now
+            Wanted(latest.positionMs, latest.playing)
+        }
     }
 
     private fun aPersonChanged(how: (Asked) -> Asked) {

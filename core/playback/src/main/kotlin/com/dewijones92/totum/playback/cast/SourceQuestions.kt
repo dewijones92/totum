@@ -25,10 +25,10 @@ internal class SourceQuestions(
     }
 
     /**
-     * An address that ran out is asked for anew, by the app, that knows where the item came from. [atMs] is read when
-     * the source has answered: a person can have jumped by then.
+     * An address that ran out is asked for anew, by the app, that knows where the item came from. [now] is read when
+     * the source has answered: a person can have jumped or paused by then.
      */
-    fun look(id: String, atMs: () -> Long) {
+    fun look(id: String, now: () -> CastStepDownWatch.Wanted) {
         thread(name = "cast-source", isDaemon = true) {
             val trouble = streams.sourceTrouble(id)
             val asks = trouble?.reason == Reason.ADDRESS_RAN_OUT && freshAddress.isDue(id)
@@ -36,8 +36,16 @@ internal class SourceQuestions(
             trouble?.let { status.sendings(id)?.failed(StepKind.PLAYING, it.onTheCard, id) }
             if (asks && trouble != null) {
                 main.post {
+                    val wanted = now()
                     status.nearbyRefused(
-                        NearbyRefusal(id, trouble.why, atMs(), mayMoveOn = false, wantsANewAddress = true),
+                        NearbyRefusal(
+                            id,
+                            trouble.why,
+                            wanted.atMs,
+                            mayMoveOn = false,
+                            wantsANewAddress = true,
+                            isPaused = !wanted.playing,
+                        ),
                     )
                 }
             }

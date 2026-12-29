@@ -49,11 +49,12 @@ internal class TvRefusals(
             refused.atMs,
             expected = refused.itemId,
             askedBy = "an address that ran out",
-            playsOn = true,
+            playsOn = !refused.isPaused,
         )
         Diag.log(
             "advance",
-            "dewidebug ${refused.itemId.value}: ${refused.reason} at ${refused.atMs}ms, so it was asked for anew -> " +
+            "dewidebug ${refused.itemId.value}: ${refused.reason} at ${refused.atMs}ms, so it was asked for anew " +
+                "[paused=${refused.isPaused}] -> " +
                 if (goesOn) "it goes on" else "nothing came of it",
         )
         return goesOn
