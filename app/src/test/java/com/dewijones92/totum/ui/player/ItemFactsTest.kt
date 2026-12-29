@@ -1,9 +1,11 @@
 package com.dewijones92.totum.ui.player
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.labels.voices.VoicesOutcome
 import com.dewijones92.totum.domain.AlbumRef
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.ItemLabels
 import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -70,6 +72,21 @@ class ItemFactsTest {
             ),
             facts,
         )
+    }
+
+    @Test
+    fun `an item nobody can label says how asking the AI at home ended, and a song says nothing of it`() {
+        fun whoTalksIn(item: MediaItem) = itemFacts(
+            item,
+            state,
+            DownloadState.NotDownloaded,
+            null,
+            labels = ItemLabels(),
+            askedAtHome = VoicesOutcome.TOO_SHORT,
+        ).filterIsInstance<ItemFact.WhoTalks>()
+
+        assertEquals(listOf(ItemFact.WhoTalks(null, VoicesOutcome.TOO_SHORT)), whoTalksIn(listed))
+        assertEquals(emptyList<ItemFact>(), whoTalksIn(listed.copy(contentKind = MediaContentKind.MUSIC)))
     }
 
     @Test

@@ -2104,10 +2104,14 @@ Not run by the builder (no Gradle, no emulator): CI runs them.
 | The traps a review found: Title Case, advice about talking, "Panel-beating", songs and readings, show notes in HTML, endless notes | JVM unit | `:core:data` `LabelJudgeTest` (6) |
 | "Always" reaches one channel or show, never all of a torrent list or of the shared links | JVM unit | `:core:domain` `ItemLabelsTest` (3) |
 | Labels set by hand are in a backup and come back | JVM unit | `:app` `BackupServiceTest` (1 new) |
-| A hand goes before the show and gives way again; "always" for a show; changed words take a label back; the same words are read once; a report gets numbers and the log no id; quick taps all count | JVM unit | `:core:data` `LabelBookTest` (11), `ItemFiltersTest` (1 new, `:core:domain`) |
+| A hand goes before the show and gives way again; "always" for a show; changed words take a label back; the same words are read once; a report gets numbers and the log no id; quick taps all count | JVM unit | `:core:data` `LabelBookTest` (12), `ItemFiltersTest` (1 new, `:core:domain`) |
 | Who is in an episode and which one is a trailer; the words of a followed feed are passed on, a preview's are not, and a refresh that breaks off before that reads the feed again | JVM unit | `:core:data` `RssParserTest` (1 new), `ConditionalPodcastRefreshTest` (3 new) |
-| Labels in the database: a source each, a word of a newer version, and the step from schema 33 | instrumented | `:core:database` `RoomItemLabelStoreTest` (3) |
-| Setting a label by hand in the item's menu, "always" with its way back, the two filters and the two facts on the item page, all of it in full at 360x640 with the largest letters | instrumented | `:app` `SetLabelsByHandTest` |
+| The piece the AI at home reads: the middle, no word of an advert, a line across the edge, overlapping sections, nearly all adverts, too short, not English | JVM unit | `:core:data` `PieceOfTalkTest` (8) |
+| Asking who talks: once an item, a day's limits, adverts first, "could not ask" is not "none", an older question, a home server that does not answer or does not know it, YouTube's slow down, numbers only in the log, by whose words were read, and what a hand corrected | JVM unit | `:core:data` `VoicesAskerTest` (13) |
+| Where its words and sections come from, when nothing is asked, and that nothing of the owner's own is | JVM unit | `:app` `WhoTalksAtHomeTest` (8) |
+| From a transcript with an advert to the label, the phone's code and the Pi's, only the model stood in | JVM | `:cli` `WhoTalksFromPhoneToPiTest` (2), `HomeAiTasksTest` (3 new) |
+| Labels in the database: a source each, a word of a newer version, and the step from schema 33 | instrumented | `:core:database` `RoomItemLabelStoreTest` (4) |
+| Setting a label by hand in the item's menu, "always" with its way back, the two filters, the two facts on the item page and what the AI at home said or why not, all of it in full at 360x640 with the largest letters | instrumented | `:app` `SetLabelsByHandTest` |
 | Stopping at the length cap is logged once in a window | JVM unit | `:app` `LengthBackfillTest` |
 | Subtitles for a TV take a place in the gate; a 429 pauses every call and the next subtitles are not asked for | JVM unit | `:core:cast` `PoliteSubtitlesTest`, `HlsRelayCaptionsTest` |
 

@@ -35,6 +35,7 @@ import com.dewijones92.totum.ui.common.LocalOtherPlaces
 import com.dewijones92.totum.ui.common.NoteKept
 import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.answer
+import com.dewijones92.totum.ui.common.askedAtHomeOf
 import com.dewijones92.totum.ui.common.deviceMarkOf
 import com.dewijones92.totum.ui.common.downloadStateOf
 import com.dewijones92.totum.ui.common.fromALonger
@@ -75,8 +76,9 @@ internal fun ItemFactsCard(
     val reached = reachedInThePlayer(state)
     val nothingHere = nothingHere(offline)
     val labels = item?.let { labelsOf(it) }
+    val asked = item?.let { askedAtHomeOf(it) }
     val facts =
-        itemFacts(item, state, offline, bytes, pagePublished, pi, device, other, reached, nothingHere, labels)
+        itemFacts(item, state, offline, bytes, pagePublished, pi, device, other, reached, nothingHere, labels, asked)
     val kept = keptWhere(state.itemId, offline, bytes, pi, opensElsewhere = item?.opensExternally == true)
     NoteKept(ShownOn.ITEM_PAGE, state.itemId.value, kept.answer())
     val liveTag = liveTagFor(state.itemId, item?.contentKind ?: state.contentKind)
@@ -152,7 +154,7 @@ private fun describe(fact: ItemFact, liveTag: LiveTag?): Pair<String, String> = 
     is ItemFact.Album -> stringResource(R.string.item_fact_album) to fact.title
     is ItemFact.Kind -> stringResource(R.string.item_fact_kind) to kindValue(fact, liveTag)
     ItemFact.MembersOnly -> stringResource(R.string.item_fact_members) to stringResource(R.string.item_fact_yes)
-    is ItemFact.WhoTalks -> stringResource(R.string.item_fact_who_talks) to whoTalks(fact.told)
+    is ItemFact.WhoTalks -> stringResource(R.string.item_fact_who_talks) to whoTalks(fact.told, fact.asked)
     is ItemFact.FromALonger -> stringResource(R.string.item_fact_clip) to fromALonger(fact.told)
     is ItemFact.Chapters -> stringResource(R.string.item_fact_chapters) to fact.count.toString()
     is ItemFact.Subtitles -> stringResource(R.string.item_fact_subtitles) to fact.languages.joinToString(", ")
