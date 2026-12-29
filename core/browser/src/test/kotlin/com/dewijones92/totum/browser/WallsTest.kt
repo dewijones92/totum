@@ -14,7 +14,10 @@ class WallsTest {
     @Test
     fun `a page may lead to another page`() {
         val fine = listOf(
-            "https://other.example/", "http://other.example/", "about:blank", "about:srcdoc",
+            "https://other.example/",
+            "http://other.example/",
+            "about:blank",
+            "about:srcdoc",
             "blob:https://news.example/1",
             "moz-extension://blocker/document-blocked.html",
         )
@@ -37,7 +40,13 @@ class WallsTest {
     @Test
     fun `no page opens another app`() {
         val apps = listOf(
-            "intent://x#Intent;end", "market://details?id=x", "tel:123", "mailto:a", "sms:1", "vlc://x", "ftp://x/",
+            "intent://x#Intent;end",
+            "market://details?id=x",
+            "tel:123",
+            "mailto:a",
+            "sms:1",
+            "vlc://x",
+            "ftp://x/",
         )
         assertEquals(apps.associateWith { WhyNot.ANOTHER_APP }, apps.associateWith { judge(it, byThePerson = true) })
     }

@@ -2,12 +2,12 @@ package com.dewijones92.totum.browser.app
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.RemoteException
 import com.dewijones92.totum.browser.KidLockSays
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.sister.KidLockQuestion
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -27,7 +27,7 @@ internal class AsksTotum(private val context: Context) {
 
     private fun ask(): KidLockSays {
         val packages = context.packageManager
-        val signedAlike = packages.checkSignatures(context.packageName, TOTUM)
+        val signedAlike = packages.checkSignatures(context.packageName, KidLockQuestion.TOTUM)
         return when (signedAlike) {
             PackageManager.SIGNATURE_UNKNOWN_PACKAGE -> KidLockSays.NO_TOTUM
             PackageManager.SIGNATURE_MATCH -> askTheProvider()
@@ -36,11 +36,11 @@ internal class AsksTotum(private val context: Context) {
     }
 
     private fun askTheProvider(): KidLockSays = try {
-        val client = context.contentResolver.acquireUnstableContentProviderClient(Uri.parse("content://$KID_LOCK"))
-        val answer = client?.use { it.call(KID_LOCK_CALL, null, null) }
+        val client = context.contentResolver.acquireUnstableContentProviderClient(KidLockQuestion.AUTHORITY)
+        val answer = client?.use { it.call(KidLockQuestion.IS_LOCKED, null, null) }
         when {
-            answer == null || !answer.containsKey(IS_LOCKED) -> KidLockSays.NO_ANSWER
-            answer.getBoolean(IS_LOCKED) -> KidLockSays.LOCKED
+            answer == null || !answer.containsKey(KidLockQuestion.ANSWER) -> KidLockSays.NO_ANSWER
+            answer.getBoolean(KidLockQuestion.ANSWER) -> KidLockSays.LOCKED
             else -> KidLockSays.NOT_LOCKED
         }
     } catch (gone: RemoteException) {
@@ -55,10 +55,6 @@ internal class AsksTotum(private val context: Context) {
     }
 
     private companion object {
-        const val TOTUM = "com.dewijones92.totum"
-        const val KID_LOCK = "com.dewijones92.totum.kidlock"
-        const val KID_LOCK_CALL = "isLocked"
-        const val IS_LOCKED = "locked"
         const val LONGEST_MS = 10_000L
     }
 }

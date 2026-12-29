@@ -62,16 +62,11 @@ internal class TabShelf(
         tabs.chosen?.let(::choose)
     }
 
-    fun closePrivateTabs() {
-        tabs.of(TabKind.PRIVATE).forEach { forget(it.id) }
-        change(tabs.closedAll(TabKind.PRIVATE))
-        BrowserLog.happened(Happened.PRIVATE_TABS_CLOSED)
+    fun closeAll(kind: TabKind) {
+        tabs.of(kind).forEach { forget(it.id) }
+        change(tabs.closedAll(kind))
+        BrowserLog.happened(if (kind == TabKind.PRIVATE) Happened.PRIVATE_TABS_CLOSED else Happened.TAB_CLOSED)
         tabs.chosen?.let(::choose)
-    }
-
-    fun closeAll() {
-        tabs.all.forEach { forget(it.id) }
-        change(Tabs())
     }
 
     fun go(page: Page, address: PageAddress) {
@@ -120,13 +115,8 @@ internal class TabShelf(
     )
 
     private fun show(page: Page) {
-        pages.values.filter { it.session.isOpen }.forEach { if (it !== page) isActive(it.session, false) }
-        if (page.trouble != Trouble.CRASHED) isActive(page.session, true)
-    }
-
-    private fun isActive(session: GeckoSession, active: Boolean) {
-        session.setActive(active)
-        runtime.webExtensionController.setTabActive(session, active)
+        pages.values.filter { it.session.isOpen }.forEach { if (it !== page) runtime.isActive(it.session, false) }
+        if (page.trouble != Trouble.CRASHED) runtime.isActive(page.session, true)
     }
 
     private fun forget(id: TabId) {
@@ -145,4 +135,9 @@ internal class TabShelf(
     private companion object {
         const val KEPT = "tabs"
     }
+}
+
+private fun GeckoRuntime.isActive(session: GeckoSession, active: Boolean) {
+    session.setActive(active)
+    webExtensionController.setTabActive(session, active)
 }

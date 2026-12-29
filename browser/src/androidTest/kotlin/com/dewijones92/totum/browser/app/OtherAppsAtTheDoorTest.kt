@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import com.dewijones92.totum.browser.AdBlockerState
+import com.dewijones92.totum.browser.TabKind
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +47,7 @@ internal class OtherAppsAtTheDoorTest {
             until("the tab is there", SLOW_MS) {
                 app.home.shelf.current?.lastAsked?.whole == "http://news.example/shared"
             }
-            onMain { app.home.shelf.closeAll() }
+            onMain { TabKind.entries.forEach(app.home.shelf::closeAll) }
         }
     }
 
@@ -54,7 +55,7 @@ internal class OtherAppsAtTheDoorTest {
     fun theStartPageIsThereWhenItIsOpenedByItself() {
         knock(Intent(Intent.ACTION_MAIN)) {
             until("uBlock Origin is ready", SLOW_MS) { app.home.guard.state == AdBlockerState.READY }
-            onMain { app.home.shelf.closeAll() }
+            onMain { TabKind.entries.forEach(app.home.shelf::closeAll) }
             says(R.string.start_title)
             shot("the-start-page")
             compose.onNodeWithText(app.getString(R.string.start_title)).assertExists()
@@ -64,7 +65,7 @@ internal class OtherAppsAtTheDoorTest {
             says(R.string.start_private)
             shot("a-new-private-tab")
             assertEquals(true, onMain { app.home.shelf.hasPrivateTabs })
-            onMain { app.home.shelf.closePrivateTabs() }
+            onMain { app.home.shelf.closeAll(TabKind.PRIVATE) }
         }
     }
 }

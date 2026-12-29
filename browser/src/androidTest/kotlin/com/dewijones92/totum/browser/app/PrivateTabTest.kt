@@ -47,7 +47,7 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
         assertEquals("while it is open", emptyList<String>(), filesWith(secret))
         assertTrue("it is signed in", cookieOf(TabKind.PRIVATE).contains(secret))
         assertFalse("an ordinary tab knows of it", cookieOf(TabKind.ORDINARY).contains(secret))
-        onMain { browser.shelf.closePrivateTabs() }
+        onMain { browser.shelf.closeAll(TabKind.PRIVATE) }
         Thread.sleep(WRITTEN_MS)
         assertEquals("after it is closed", emptyList<String>(), filesWith(secret))
         assertFalse("the next private tab knows of it", cookieOf(TabKind.PRIVATE).contains(secret))

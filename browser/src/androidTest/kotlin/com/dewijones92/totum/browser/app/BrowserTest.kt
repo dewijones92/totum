@@ -30,12 +30,12 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
         prefer("media.devices.insecure.enabled", true)
         prefer("media.getusermedia.insecure.enabled", true)
         uBlock(withUBlock)
-        onMain { browser.shelf.closeAll() }
+        onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
     }
 
     @After
     fun closeTheBrowser() {
-        onMain { browser.shelf.closeAll() }
+        onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
         uBlock(true)
         screen.close()
         news.close()

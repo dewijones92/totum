@@ -40,7 +40,13 @@
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <permission
+        android:name="com.dewijones92.totum.permission.SISTER_APP"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.dewijones92.totum.permission.SISTER_APP" />
+
     <queries>
+        <package android:name="com.dewijones92.totum.browser" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -268,6 +274,11 @@
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="com.dewijones92.totum.cast.CastOptionsProvider" />
+        <provider
+            android:name=".kidlock.KidLockProvider"
+            android:authorities="com.dewijones92.totum.kidlock"
+            android:exported="true"
+            android:permission="com.dewijones92.totum.permission.SISTER_APP" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates"

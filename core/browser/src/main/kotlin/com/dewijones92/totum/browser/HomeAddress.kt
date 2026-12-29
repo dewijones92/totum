@@ -50,8 +50,7 @@ public object HomeAddress {
     }
 
     private fun isPublicV6(bytes: List<Int>): Boolean {
-        val first = bytes[0] * (BYTE + 1) + bytes[1]
-        val second = bytes[2] * (BYTE + 1) + bytes[3]
+        val (first, second) = bytes.chunked(2) { (high, low) -> high * (BYTE + 1) + low }
         return first in PUBLIC_V6 && first != TUNNEL_6TO4 && !(first == PUBLIC_V6.first + 1 && second in SPECIAL_2001)
     }
 

@@ -22,8 +22,8 @@ internal class BrowserHome(context: Context) {
 
     private val prefs = context.getSharedPreferences("totum-browser", Context.MODE_PRIVATE)
     private val runtime = Engine.runtime(context)
-    val guard = Guard(runtime, ::load, ::sessions, ::newWindow)
-    val shelf = TabShelf(runtime, prefs, guard)
+    val guard: Guard = Guard(runtime, ::load, ::sessions, ::newWindow)
+    val shelf: TabShelf = TabShelf(runtime, prefs, guard)
     val engineAge: Long? = EngineAge.daysOld(BuildConfig.ENGINE, LocalDate.now())
     val engineIsOld: Boolean = EngineAge.isOld(BuildConfig.ENGINE, LocalDate.now())
 
@@ -69,7 +69,7 @@ internal class BrowserHome(context: Context) {
 
     fun clearEverything() {
         clearing = Clearing.BUSY
-        shelf.closeAll()
+        TabKind.entries.forEach(shelf::closeAll)
         prefs.edit(commit = true) { clear() }
         runtime.storageController.clearData(StorageController.ClearFlags.ALL).whenDone(
             {

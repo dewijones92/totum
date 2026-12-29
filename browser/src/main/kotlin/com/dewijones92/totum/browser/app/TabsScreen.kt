@@ -37,7 +37,7 @@ internal fun TabsScreen(shelf: TabShelf, onLeave: () -> Unit) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Act(R.string.tabs_new) { leaveAfter { shelf.newTab(TabKind.ORDINARY) } }
             Act(R.string.tabs_new_private) { leaveAfter { shelf.newTab(TabKind.PRIVATE) } }
-            if (shelf.hasPrivateTabs) Act(R.string.tabs_close_private, shelf::closePrivateTabs)
+            if (shelf.hasPrivateTabs) Act(R.string.tabs_close_private) { shelf.closeAll(TabKind.PRIVATE) }
             Act(R.string.tabs_back, onLeave)
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
