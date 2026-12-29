@@ -1,0 +1,23 @@
+import µb from './background.js';
+
+const answers = {
+    ready: async ( ) => {
+        await µb.isReadyPromise;
+        return { ready: µb.readyToFilter === true };
+    },
+};
+
+const connect = ( ) => {
+    const port = browser.runtime.connectNative('totum');
+    port.onMessage.addListener(async asked => {
+        let answer;
+        try {
+            answer = { ok: true, ...await answers[asked.what](asked) };
+        } catch (reason) {
+            answer = { ok: false, why: String(reason) };
+        }
+        port.postMessage({ n: asked.n, ...answer });
+    });
+    port.onDisconnect.addListener(( ) => setTimeout(connect, 1000));
+};
+connect();

@@ -1,0 +1,70 @@
+package com.dewijones92.totum.browser.app
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import com.dewijones92.totum.browser.AdBlockerState
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+internal class OtherAppsAtTheDoorTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private fun knock(intent: Intent, look: () -> Unit) {
+        val asked = intent.setClass(app, BrowserActivity::class.java)
+        ActivityScenario.launch<BrowserActivity>(asked).use { look() }
+    }
+
+    private fun says(text: Int) = compose.waitUntil(PAGE_MS) {
+        compose.onAllNodes(hasText(app.getString(text))).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test
+    fun anotherAppDoesNotLeadIntoTheHomeOrTheTablet() {
+        val ways = mapOf(
+            "http://192.168.1.1/restart" to R.string.door_home,
+            "file:///system/build.prop" to R.string.door_not_a_page,
+            "about:config" to R.string.door_not_a_page,
+        )
+        ways.forEach { (address, says) ->
+            knock(Intent(Intent.ACTION_VIEW, Uri.parse(address))) { says(says) }
+        }
+        shot("another-app-asked-for-something-that-is-no-page")
+    }
+
+    @Test
+    fun aSharedTextWithAPageOpensThatPage() {
+        val shared = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, "Look: http://news.example/shared")
+        knock(shared) {
+            until("the tab is there", SLOW_MS) {
+                app.home.shelf.current?.lastAsked?.whole == "http://news.example/shared"
+            }
+            onMain { app.home.shelf.closeAll() }
+        }
+    }
+
+    @Test
+    fun theStartPageIsThereWhenItIsOpenedByItself() {
+        knock(Intent(Intent.ACTION_MAIN)) {
+            until("uBlock Origin is ready", SLOW_MS) { app.home.guard.state == AdBlockerState.READY }
+            onMain { app.home.shelf.closeAll() }
+            says(R.string.start_title)
+            shot("the-start-page")
+            compose.onNodeWithText(app.getString(R.string.start_title)).assertExists()
+            compose.onNodeWithText("🗂️0").performClick()
+            says(R.string.tabs_new_private)
+            compose.onNodeWithText(app.getString(R.string.tabs_new_private)).performClick()
+            says(R.string.start_private)
+            shot("a-new-private-tab")
+            assertEquals(true, onMain { app.home.shelf.hasPrivateTabs })
+            onMain { app.home.shelf.closePrivateTabs() }
+        }
+    }
+}

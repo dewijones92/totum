@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Totum Browser</string>
+
+    <string name="door_asking">⏳ Asking Totum whether the kid lock is on…</string>
+    <string name="door_kid_lock">🔒 The kid lock is on. Open the lock in Totum first.</string>
+    <string name="door_no_answer">🤷 Totum does not answer, so the browser cannot see whether the kid lock is on. It stays shut.</string>
+    <string name="door_home">🏠 Another app asked for a page inside your home network. Type the address yourself if you want it.</string>
+    <string name="door_not_a_page">🚫 Another app asked for something that is not a web page.</string>
+    <string name="door_again">🔁 Try again</string>
+    <string name="door_open">🌐 Open the browser without it</string>
+
+    <string name="bar_back">Back</string>
+    <string name="bar_forward">Forward</string>
+    <string name="bar_reload">Load again</string>
+    <string name="bar_stop">Stop</string>
+    <string name="bar_address">Address or search words</string>
+    <string name="bar_clear">Empty the address</string>
+    <string name="bar_menu">Menu</string>
+    <string name="bar_encrypted">🔒</string>
+    <string name="bar_not_encrypted">🔓 Not encrypted:</string>
+    <string name="bar_private">🕶️</string>
+    <string name="bar_blocked">uBlock Origin, %1$s things blocked on this page</string>
+    <plurals name="bar_tabs">
+        <item quantity="one">%1$d tab</item>
+        <item quantity="other">%1$d tabs</item>
+    </plurals>
+
+    <string name="start_title">🌐 Where do you want to go?</string>
+    <string name="start_how">Type an address or some words above.</string>
+    <string name="start_private">🕶️ This is a private tab. When you close it, this browser forgets it. The site itself and your internet provider can still see your visit.</string>
+
+    <string name="tabs_title">🗂️ Tabs</string>
+    <string name="tabs_new">➕ New tab</string>
+    <string name="tabs_new_private">🕶️ New private tab</string>
+    <string name="tabs_close_private">🧹 Close all private tabs</string>
+    <string name="tabs_empty">🌐 New tab</string>
+    <string name="tabs_empty_private">🕶️ New private tab</string>
+    <string name="tabs_close">Close this tab</string>
+    <string name="tabs_back">⬅️ Back to the page</string>
+
+    <string name="menu_blocker">🛡️ uBlock Origin on this page</string>
+    <string name="menu_blocker_settings">⚙️ uBlock Origin settings</string>
+    <string name="menu_clear">🧹 Clear everything</string>
+    <string name="menu_about">ℹ️ About this browser</string>
+    <string name="menu_shut">⬅️ Back to the page</string>
+
+    <string name="clear_title">🧹 Clear everything?</string>
+    <string name="clear_text">All tabs close, and this browser signs out of every site and forgets every cookie, page and permission. What you hid with uBlock Origin stays.</string>
+    <string name="clear_yes">🧹 Clear everything</string>
+    <string name="clear_no">↩️ No</string>
+    <string name="clear_busy">⏳ Clearing…</string>
+    <string name="clear_done">✅ Everything is cleared</string>
+    <string name="clear_failed">⚠️ Not everything could be cleared. Close the browser and try again.</string>
+
+    <string name="about_title">ℹ️ About this browser</string>
+    <string name="about_blocker">🛡️ uBlock Origin %1$s, with one file added by Totum</string>
+    <string name="about_engine">🦎 GeckoView %1$s, the engine of Firefox, from Mozilla</string>
+    <plurals name="about_age">
+        <item quantity="one">📅 The engine is %1$d day old</item>
+        <item quantity="other">📅 The engine is %1$d days old</item>
+    </plurals>
+    <string name="about_keeps">🙈 This browser keeps no history and no passwords.</string>
+    <string name="about_ok">👍 All right</string>
+    <plurals name="old_engine">
+        <item quantity="one">⚠️ The engine of this browser is %1$d day old, so it may have known holes. Update Totum Browser.</item>
+        <item quantity="other">⚠️ The engine of this browser is %1$d days old, so it may have known holes. Update Totum Browser.</item>
+    </plurals>
+
+    <string name="blocker_starting">⏳ uBlock Origin is starting. The page opens when it is ready.</string>
+    <string name="blocker_failed">⚠️ uBlock Origin did not start.</string>
+    <string name="blocker_again">🔁 Try again</string>
+    <string name="blocker_without">🚶 Go on without it</string>
+    <string name="blocker_is_off">⚠️ uBlock Origin is not running</string>
+
+    <string name="note_shut">Hide this message</string>
+    <string name="note_home">🏠 This page wanted something inside your home network. It was stopped.</string>
+    <string name="note_another_app">📱 This page wanted to open another app. It was stopped.</string>
+    <string name="note_not_a_page">🚫 This is not a web page, so it was not opened.</string>
+    <string name="note_camera">📷 This page wanted the camera. This browser never gives it.</string>
+    <string name="note_microphone">🎤 This page wanted the microphone. This browser never gives it.</string>
+    <string name="note_notifications">🔔 This page wanted to send you messages. This browser never lets a page do that.</string>
+    <string name="note_place">📍 This page wanted to know where you are. This browser never tells.</string>
+    <string name="note_this_device">🔌 This page wanted something on this device. It was stopped.</string>
+    <string name="note_download">📥 This browser cannot save files yet.</string>
+    <string name="note_upload">📤 This browser cannot send files yet.</string>
+    <string name="note_too_many_tabs">🗂️ There are %1$d tabs, which is the most. Close one first.</string>
+
+    <string name="trouble_no_network">📡 There is no internet connection</string>
+    <string name="trouble_not_found">🔎 There is no site with this address</string>
+    <string name="trouble_no_answer">⏳ The site does not answer</string>
+    <string name="trouble_not_safe">🔓 The connection to this site is not safe, so the page was not opened</string>
+    <string name="trouble_dangerous">☠️ This site is known as dangerous, so it was not opened</string>
+    <string name="trouble_home">🏠 This page is inside your home network, and a page may not lead there by itself</string>
+    <string name="trouble_crashed">💥 The page stopped working</string>
+    <string name="trouble_other">⚠️ The page could not be opened</string>
+    <string name="trouble_again">🔁 Try again</string>
+
+    <string name="ask_ok">👍 OK</string>
+    <string name="ask_yes">✅ Yes</string>
+    <string name="ask_no">⛔ No</string>
+    <string name="ask_leave">🚪 Leave this page? What you typed may be lost.</string>
+    <string name="ask_send_again">🔁 Load this page again? It sends again what you typed.</string>
+    <string name="ask_protected">🔐 %1$s wants to play a protected film. For that it gets a number that belongs to this device.</string>
+    <string name="ask_cookies">🍪 %1$s wants to use its cookies inside this page. Then it can see that you are here.</string>
+    <string name="ask_sign_in">🔑 Sign in to %1$s</string>
+    <string name="ask_sign_in_plain">🔓 This connection is not encrypted, so others may read the password.</string>
+    <string name="ask_name">Name</string>
+    <string name="ask_password">Password</string>
+    <string name="ask_from">💬 %1$s says</string>
+    <string name="ask_choose">👉 Choose</string>
+    <string name="ask_colour">🎨 Choose a colour, for example #ff8800</string>
+    <string name="ask_date">📅 Which day? For example 2027-01-31</string>
+    <string name="ask_month">📅 Which month? For example 2027-01</string>
+    <string name="ask_week">📅 Which week? For example 2027-W04</string>
+    <string name="ask_time">🕒 What time? For example 18:30</string>
+    <string name="ask_date_time">📅 Which day and time? For example 2027-01-31T18:30</string>
+</resources>

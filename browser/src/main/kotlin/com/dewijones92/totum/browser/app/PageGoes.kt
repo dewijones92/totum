@@ -1,0 +1,86 @@
+package com.dewijones92.totum.browser.app
+
+import com.dewijones92.totum.browser.Asked
+import com.dewijones92.totum.browser.BrowserLog
+import com.dewijones92.totum.browser.Happened
+import com.dewijones92.totum.browser.PageAddress
+import com.dewijones92.totum.browser.Passage
+import com.dewijones92.totum.browser.Walls
+import com.dewijones92.totum.browser.WhyNot
+import com.dewijones92.totum.browser.happened
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSession.NavigationDelegate
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
+import org.mozilla.geckoview.WebRequestError
+
+internal class PageGoes(
+    private val page: Page,
+    private val walls: () -> Walls,
+    private val onPlace: () -> Unit,
+    private val onNewWindow: (Page) -> GeckoSession?,
+) : NavigationDelegate {
+    override fun onLocationChange(
+        session: GeckoSession,
+        url: String?,
+        perms: List<ContentPermission>,
+        hasUserGesture: Boolean,
+    ) {
+        page.address = PageAddress.read(url)
+        onPlace()
+    }
+
+    override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
+        page.canGoBack = canGoBack
+    }
+
+    override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
+        page.canGoForward = canGoForward
+    }
+
+    override fun onLoadRequest(
+        session: GeckoSession,
+        request: NavigationDelegate.LoadRequest,
+    ): GeckoResult<AllowOrDeny> {
+        val from = PageAddress.read(request.triggerUri) ?: page.lastAsked
+        val goes = mayGo(Asked(request.uri, from, request.isDirectNavigation))
+        if (goes) {
+            page.lastAsked = PageAddress.read(request.uri)
+            page.trouble = null
+        }
+        return answer(goes)
+    }
+
+    override fun onSubframeLoadRequest(
+        session: GeckoSession,
+        request: NavigationDelegate.LoadRequest,
+    ): GeckoResult<AllowOrDeny> = answer(mayGo(Asked(request.uri, page.address, byThePerson = false)))
+
+    override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+        if (uri.isNotEmpty() && !mayGo(Asked(uri, page.address, byThePerson = false))) return null
+        return onNewWindow(page)?.let { GeckoResult.fromValue(it) }
+    }
+
+    override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
+        page.trouble = Trouble.of(error)
+        page.isLoading = false
+        BrowserLog.happened(Happened.PAGE_FAILED, error.code.toLong())
+        return null
+    }
+
+    private fun mayGo(asked: Asked): Boolean = when (val passage = walls().judge(asked)) {
+        Passage.Open -> true
+        is Passage.Refused -> {
+            BrowserLog.happened(passage.why.happened)
+            page.note = when (passage.why) {
+                WhyNot.HOME_NETWORK -> R.string.note_home
+                WhyNot.ANOTHER_APP -> R.string.note_another_app
+                WhyNot.NOT_A_PAGE -> R.string.note_not_a_page
+            }
+            false
+        }
+    }
+
+    private fun answer(goes: Boolean): GeckoResult<AllowOrDeny> = if (goes) GeckoResult.allow() else GeckoResult.deny()
+}

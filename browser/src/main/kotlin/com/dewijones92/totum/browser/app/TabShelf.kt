@@ -1,0 +1,148 @@
+package com.dewijones92.totum.browser.app
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.edit
+import com.dewijones92.totum.browser.BrowserLog
+import com.dewijones92.totum.browser.Happened
+import com.dewijones92.totum.browser.KeptTabs
+import com.dewijones92.totum.browser.PageAddress
+import com.dewijones92.totum.browser.TabId
+import com.dewijones92.totum.browser.TabKind
+import com.dewijones92.totum.browser.Tabs
+import com.dewijones92.totum.browser.Walls
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSessionSettings
+
+internal class TabShelf(
+    private val runtime: GeckoRuntime,
+    private val prefs: SharedPreferences,
+    private val guard: Guard,
+) {
+    private val pages = mutableStateMapOf<TabId, Page>()
+
+    var tabs by mutableStateOf(Tabs())
+        private set
+
+    val current: Page? get() = tabs.chosen?.let(pages::get)
+
+    val hasPrivateTabs: Boolean get() = tabs.of(TabKind.PRIVATE).isNotEmpty()
+
+    val sessions: List<GeckoSession> get() = pages.values.map(Page::session)
+
+    fun bringBack() {
+        tabs = KeptTabs.read(prefs.getString(KEPT, null))
+        tabs.chosen?.let(::choose)
+    }
+
+    fun newTab(kind: TabKind): Page? = newPage(kind)?.also {
+        it.session.open(runtime)
+        show(it)
+    }
+
+    fun newWindow(kind: TabKind): GeckoSession? = newPage(kind)?.also(::show)?.session
+
+    fun choose(id: TabId) {
+        val tab = tabs.all.firstOrNull { it.id == id } ?: return
+        change(tabs.chosen(id))
+        val known = pages[id]
+        val page = known ?: make(id, tab.kind).also { it.session.open(runtime) }
+        show(page)
+        if (known == null) tab.address?.let { go(page, it) }
+    }
+
+    fun close(id: TabId) {
+        forget(id)
+        change(tabs.closed(id))
+        BrowserLog.happened(Happened.TAB_CLOSED)
+        tabs.chosen?.let(::choose)
+    }
+
+    fun closePrivateTabs() {
+        tabs.of(TabKind.PRIVATE).forEach { forget(it.id) }
+        change(tabs.closedAll(TabKind.PRIVATE))
+        BrowserLog.happened(Happened.PRIVATE_TABS_CLOSED)
+        tabs.chosen?.let(::choose)
+    }
+
+    fun closeAll() {
+        tabs.all.forEach { forget(it.id) }
+        change(Tabs())
+    }
+
+    fun go(page: Page, address: PageAddress) {
+        page.lastAsked = address
+        guard.ask(page.tab, address)
+    }
+
+    fun load(tab: TabId, address: PageAddress) {
+        val page = pages[tab] ?: return
+        BrowserLog.happened(Happened.PAGE_OPENED)
+        if (!page.session.isOpen) page.session.open(runtime)
+        page.session.loadUri(address.whole)
+    }
+
+    private fun newPage(kind: TabKind): Page? {
+        if (tabs.isFull) {
+            BrowserLog.happened(Happened.TAB_REFUSED_TOO_MANY)
+            current?.note = R.string.note_too_many_tabs
+            return null
+        }
+        BrowserLog.happened(if (kind == TabKind.PRIVATE) Happened.PRIVATE_TAB_OPENED else Happened.TAB_OPENED)
+        change(tabs.opened(kind))
+        return make(checkNotNull(tabs.chosen), kind)
+    }
+
+    private fun make(id: TabId, kind: TabKind): Page {
+        val settings = GeckoSessionSettings.Builder()
+            .usePrivateMode(kind == TabKind.PRIVATE)
+            .suspendMediaWhenInactive(true)
+            .build()
+        val page = Page(id, GeckoSession(settings))
+        val shows = PageShows(page, onTitle = { note(page, it) }, onClose = { close(id) })
+        page.session.navigationDelegate =
+            PageGoes(page, { Walls(guard.ublock.place) }, { note(page, null) }, { newWindow(kind) })
+        page.session.contentDelegate = shows
+        page.session.progressDelegate = shows
+        page.session.permissionDelegate = PageWishes(page)
+        page.session.promptDelegate = PageAsks(page)
+        guard.ublock.watch(page.session)
+        pages[id] = page
+        return page
+    }
+
+    private fun note(page: Page, title: String?) = change(
+        tabs.changed(page.tab) { it.copy(address = page.address ?: it.address, title = title ?: it.title) },
+    )
+
+    private fun show(page: Page) {
+        pages.values.filter { it.session.isOpen }.forEach { if (it !== page) isActive(it.session, false) }
+        if (page.trouble != Trouble.CRASHED) isActive(page.session, true)
+    }
+
+    private fun isActive(session: GeckoSession, active: Boolean) {
+        session.setActive(active)
+        runtime.webExtensionController.setTabActive(session, active)
+    }
+
+    private fun forget(id: TabId) {
+        guard.forget(id)
+        pages.remove(id)?.let {
+            guard.ublock.forget(it.session)
+            it.session.close()
+        }
+    }
+
+    private fun change(next: Tabs) {
+        tabs = next
+        prefs.edit { putString(KEPT, KeptTabs.write(next)) }
+    }
+
+    private companion object {
+        const val KEPT = "tabs"
+    }
+}

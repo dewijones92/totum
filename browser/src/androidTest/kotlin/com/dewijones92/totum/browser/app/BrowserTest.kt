@@ -1,0 +1,67 @@
+package com.dewijones92.totum.browser.app
+
+import androidx.test.core.app.ActivityScenario
+import com.dewijones92.totum.browser.AdBlockerState
+import com.dewijones92.totum.browser.PageAddress
+import com.dewijones92.totum.browser.TabKind
+import mockwebserver3.MockResponse
+import org.junit.After
+import org.junit.Before
+import org.mozilla.geckoview.GeckoPreferenceController
+import org.mozilla.geckoview.WebExtensionController
+
+internal abstract class BrowserTest(private val withUBlock: Boolean) {
+    protected val news = FakeWeb { answer(it) }
+    protected val home = FakeWeb { FakeWeb.page("inside the home", "a made-up router") }
+    protected lateinit var screen: ActivityScenario<BrowserActivity>
+    protected val browser: BrowserHome get() = app.home
+    protected val page: Page get() = checkNotNull(browser.shelf.current)
+    protected val title: String get() = browser.shelf.tabs.current?.title.orEmpty()
+
+    protected abstract fun answer(path: String): MockResponse
+
+    @Before
+    fun openTheBrowser() {
+        screen = ActivityScenario.launch(BrowserActivity::class.java)
+        until("uBlock Origin is ready", SLOW_MS) { browser.guard.state == AdBlockerState.READY }
+        prefer("network.dns.localDomains", FakeWeb.NAMES.joinToString(","))
+        prefer("network.lna.address_space.public.override", "127.0.0.1:${news.port}")
+        prefer("dom.securecontext.allowlist", FakeWeb.NEWS)
+        prefer("media.devices.insecure.enabled", true)
+        prefer("media.getusermedia.insecure.enabled", true)
+        uBlock(withUBlock)
+        onMain { browser.shelf.closeAll() }
+    }
+
+    @After
+    fun closeTheBrowser() {
+        onMain { browser.shelf.closeAll() }
+        uBlock(true)
+        screen.close()
+        news.close()
+        home.close()
+    }
+
+    protected fun open(address: String, kind: TabKind = TabKind.ORDINARY) = onMain {
+        val page = checkNotNull(browser.shelf.newTab(kind))
+        browser.shelf.go(page, checkNotNull(PageAddress.read(address)))
+    }
+
+    protected fun titleIs(expected: String) = until("the title is $expected") { title == expected }
+
+    private fun uBlock(on: Boolean) {
+        val controller = Engine.runtime(app).webExtensionController
+        val found = await { controller.list() }.orEmpty().single { it.id == UBlock.ID }
+        if (found.metaData.enabled == on) return
+        val source = WebExtensionController.EnableSource.APP
+        await { if (on) controller.enable(found, source) else controller.disable(found, source) }
+    }
+
+    private fun prefer(name: String, value: String) {
+        await { GeckoPreferenceController.setGeckoPref(name, value, GeckoPreferenceController.PREF_BRANCH_USER) }
+    }
+
+    private fun prefer(name: String, value: Boolean) {
+        await { GeckoPreferenceController.setGeckoPref(name, value, GeckoPreferenceController.PREF_BRANCH_USER) }
+    }
+}

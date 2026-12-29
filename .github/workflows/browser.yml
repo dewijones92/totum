@@ -1,0 +1,162 @@
+name: Browser app
+
+# Totum Browser: the engine of Firefox with uBlock Origin in it (ADR 334). In a workflow of its own, with a release of its own, so
+# that neither its engine's size nor its engine's server can hold up the phone app.
+on:
+  pull_request:
+    paths:
+      - "browser/**"
+      - "core/browser/**"
+      - "core/android/**"
+      - "tools/browser/**"
+      - "gradle/libs.versions.toml"
+      - "settings.gradle.kts"
+      - ".github/workflows/browser.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  built:
+    name: The browser is checked and built as a release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up the Python 3.12 that Chaquopy builds with
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      - name: uBlock Origin from its own releases, with its hash checked
+        run: python3 tools/browser/get-ublock.py
+
+      - name: Style, copies, lint and the tests without a device
+        run: >-
+          ./gradlew -Ptotum.browser --continue --no-daemon
+          :browser:detekt :core:browser:detekt cpdCheck :browser:lintArm64Debug :core:browser:test :core:browser:koverVerify
+
+      - name: Build the two kinds that tablets and TVs have, small as a release is
+        if: ${{ !cancelled() }}
+        run: |
+          ./gradlew -Ptotum.browser :browser:assembleArm64Release :browser:assembleArm32Release --no-daemon
+          find browser/build/outputs/apk -name '*.apk' -exec stat -c '%s %n' {} +
+
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-checks
+          path: |
+            browser/build/reports/**
+            core/browser/build/reports/**
+            build/cpd/**
+
+  on-a-tablet:
+    name: The browser on Android ${{ matrix.android }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: "8", api: 26, target: google_apis, profile: pixel_2 }
+          - { android: "14", api: 34, target: google_apis, profile: pixel_tablet }
+          - { android: "16", api: 36, target: google_apis, profile: pixel_tablet }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up the Python 3.12 that Chaquopy builds with
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      - name: uBlock Origin from its own releases, with its hash checked
+        run: python3 tools/browser/get-ublock.py
+
+      - name: Build the app and its tests
+        run: ./gradlew -Ptotum.browser :browser:assembleX64Debug :browser:assembleX64DebugAndroidTest --no-daemon
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Download the emulator (retried, a download can arrive corrupt)
+        timeout-minutes: 17
+        run: tools/ci/install-emulator-sdk.sh ${{ matrix.api }} ${{ matrix.target }} x86_64
+
+      - name: Run the browser's tests on it
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            sh -c './gradlew -Ptotum.browser :browser:connectedX64DebugAndroidTest --no-daemon; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
+
+      - name: Summarise
+        if: always()
+        run: python3 tools/ci/test-summary.py "The browser on Android ${{ matrix.android }}" browser/build/outputs/androidTest-results || true
+
+      - name: Upload the pictures and reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-reports-${{ matrix.api }}
+          path: |
+            browser/build/outputs/connected_android_test_additional_output/**
+            browser/build/outputs/androidTest-results/**
+            browser/build/reports/androidTests/**
+            build/ci-logs/**
+
+      - name: Collect the pictures of the browser
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          CLAIMS: ${{ github.event.pull_request.body }}
+        run: |
+          mkdir -p evidence
+          find browser/build/outputs -name '*.png' -exec cp -t evidence {} + || true
+          printf '%s\n' "${CLAIMS}" > "${RUNNER_TEMP}/description.md"
+          python3 tools/ci/pick-evidence.py --folder evidence --most 50 --description "${RUNNER_TEMP}/description.md"
+
+      - name: Keep them as evidence for the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: dewijones92/semel-scriptum-ubique-valet/evidence@main
+        with:
+          reports: |
+            browser/build/outputs/androidTest-results

@@ -33,6 +33,7 @@ val lintPolicy: Lint.() -> Unit = {
 val (projectCompileSdk, projectCompileSdkMinor) = libs.versions.compileSdk.get().split(".").map(String::toInt)
 val projectMinSdk = libs.versions.minSdk.get().toInt()
 val tvMinSdk = libs.versions.tvMinSdk.get().toInt()
+val browserMinSdk = libs.versions.browserMinSdk.get().toInt()
 val modulesOnTheTv = setOf(":tv", ":core:android", ":lib:extractors", ":lib:media3-ffmpeg")
 
 val androidDefaults: com.android.build.api.dsl.CommonExtension.(Int) -> Unit = { lowestSdk ->
@@ -116,7 +117,11 @@ subprojects {
     }
   }
 
-  val lowestSdk = if (path in modulesOnTheTv) tvMinSdk else projectMinSdk
+  val lowestSdk = when (path) {
+    in modulesOnTheTv -> tvMinSdk
+    ":browser" -> browserMinSdk
+    else -> projectMinSdk
+  }
   plugins.withId("com.android.application") {
     extensions.configure<ApplicationExtension> { androidDefaults(lowestSdk) }
   }

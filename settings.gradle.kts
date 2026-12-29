@@ -35,6 +35,10 @@ dependencyResolutionManagement {
             allowInsecureContinueWhenDisabled = true
         }
         mavenCentral()
+        exclusiveContent {
+            forRepository { maven("https://maven.mozilla.org/maven2/") }
+            filter { includeGroup("org.mozilla.geckoview") }
+        }
     }
 }
 
@@ -45,6 +49,7 @@ plugins {
 rootProject.name = "Totum"
 include(":app")
 include(":core:android")
+include(":core:browser")
 include(":core:data")
 include(":core:database")
 include(":core:domain")
@@ -68,3 +73,6 @@ include(":lib:ytdlp-chaquopy")
 include(":lib:ytdlp-process")
 include(":cli")
 include(":tv")
+if (providers.gradleProperty("totum.browser").isPresent) {
+    include(":browser")
+}

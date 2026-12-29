@@ -1,0 +1,156 @@
+package com.dewijones92.totum.browser.app
+
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.dewijones92.totum.browser.AdBlockerState
+import com.dewijones92.totum.common.Diag
+import org.json.JSONObject
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.WebExtension
+
+internal class UBlock(
+    private val runtime: GeckoRuntime,
+    private val onState: (AdBlockerState) -> Unit,
+    private val onNewTab: () -> GeckoSession?,
+) {
+    private val main = Handler(Looper.getMainLooper())
+    private val tooLate = Runnable { settle(AdBlockerState.FAILED) }
+    private var extension: WebExtension? = null
+    private var everywhere: WebExtension.Action? = null
+    private val buttons = mutableStateMapOf<GeckoSession, WebExtension.Action>()
+
+    var state by mutableStateOf(AdBlockerState.STARTING)
+        private set
+
+    var popup by mutableStateOf<GeckoSession?>(null)
+        private set
+
+    val place: String? get() = extension?.metaData?.baseUrl
+
+    private val actions = object : WebExtension.ActionDelegate {
+        override fun onBrowserAction(from: WebExtension, session: GeckoSession?, action: WebExtension.Action) {
+            if (session == null) everywhere = action else buttons[session] = action
+        }
+
+        override fun onTogglePopup(from: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession> {
+            closePopup()
+            val session = GeckoSession()
+            session.contentDelegate = object : GeckoSession.ContentDelegate {
+                override fun onCloseRequest(session: GeckoSession) = closePopup()
+            }
+            session.open(runtime)
+            popup = session
+            return GeckoResult.fromValue(session)
+        }
+    }
+
+    private val tabs = object : WebExtension.TabDelegate {
+        override fun onNewTab(
+            source: WebExtension,
+            createDetails: WebExtension.CreateTabDetails,
+        ): GeckoResult<GeckoSession>? {
+            closePopup()
+            return onNewTab()?.let { GeckoResult.fromValue(it) }
+        }
+
+        override fun onOpenOptionsPage(source: WebExtension) {
+            val session = onNewTab() ?: return
+            session.open(runtime)
+            source.metaData.optionsPageUrl?.let(session::loadUri)
+        }
+    }
+
+    private val bridge = object : WebExtension.MessageDelegate {
+        override fun onConnect(port: WebExtension.Port) {
+            port.setDelegate(object : WebExtension.PortDelegate {
+                override fun onPortMessage(message: Any, from: WebExtension.Port) {
+                    val ready = (message as? JSONObject)?.optBoolean("ready") == true
+                    settle(if (ready) AdBlockerState.READY else AdBlockerState.FAILED)
+                }
+            })
+            port.postMessage(JSONObject().put("n", 1).put("what", "ready"))
+        }
+    }
+
+    fun start() {
+        settle(AdBlockerState.STARTING)
+        main.postDelayed(tooLate, LONGEST_START_MS)
+        val controller = runtime.webExtensionController
+        controller.ensureBuiltIn(PLACE, ID).whenDone(
+            { found ->
+                when {
+                    found == null -> settle(AdBlockerState.FAILED)
+                    found.metaData.allowedInPrivateBrowsing -> attach(found)
+                    else -> controller.setAllowedInPrivateBrowsing(found, true).whenDone(
+                        { allowed -> if (allowed == null) settle(AdBlockerState.FAILED) else attach(allowed) },
+                        ::failed,
+                    )
+                }
+            },
+            ::failed,
+        )
+    }
+
+    fun watch(session: GeckoSession) {
+        extension?.let {
+            session.webExtensionController.setActionDelegate(it, actions)
+            session.webExtensionController.setTabDelegate(it, closesTabs)
+        }
+    }
+
+    fun forget(session: GeckoSession) {
+        buttons -= session
+    }
+
+    fun blockedOn(session: GeckoSession): String = buttons[session]?.badgeText.orEmpty()
+
+    fun press(session: GeckoSession) {
+        val general = everywhere
+        val here = buttons[session]
+        when {
+            here != null && general != null -> here.withDefault(general).click()
+            else -> (here ?: general)?.click()
+        }
+    }
+
+    fun openSettings() {
+        extension?.let(tabs::onOpenOptionsPage)
+    }
+
+    fun closePopup() {
+        popup?.close()
+        popup = null
+    }
+
+    private val closesTabs = object : WebExtension.SessionTabDelegate {}
+
+    private fun attach(found: WebExtension) {
+        extension = found
+        found.setActionDelegate(actions)
+        found.tabDelegate = tabs
+        found.setMessageDelegate(bridge, "totum")
+    }
+
+    private fun failed(why: Throwable?) {
+        Diag.warn("browser", "dewidebug uBlock Origin could not be put in", why)
+        settle(AdBlockerState.FAILED)
+    }
+
+    private fun settle(next: AdBlockerState) {
+        main.removeCallbacks(tooLate)
+        state = next
+        onState(next)
+    }
+
+    companion object {
+        const val ID = "uBlock0@raymondhill.net"
+        private const val PLACE = "resource://android/assets/ubo/"
+        private const val LONGEST_START_MS = 90_000L
+    }
+}

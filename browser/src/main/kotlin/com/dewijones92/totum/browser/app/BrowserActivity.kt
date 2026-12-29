@@ -1,0 +1,119 @@
+package com.dewijones92.totum.browser.app
+
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import com.dewijones92.totum.browser.BrowserLog
+import com.dewijones92.totum.browser.Door
+import com.dewijones92.totum.browser.DoorAnswer
+import com.dewijones92.totum.browser.happened
+import com.dewijones92.totum.theme.TotumTheme
+
+class BrowserActivity : ComponentActivity() {
+    private val totum by lazy { AsksTotum(this) }
+    private val home: BrowserHome get() = (application as BrowserApp).home
+    private var door by mutableStateOf<DoorAnswer?>(null)
+    private var askedFor: String? = null
+    private var isSeen = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) askedFor = pageOf(intent)
+        setContent {
+            TotumTheme {
+                if (door is DoorAnswer.Open) {
+                    BackHandler(onBack = ::back)
+                    val full = home.shelf.current?.isFullScreen == true
+                    LaunchedEffect(home.shelf.hasPrivateTabs) { hideFromTheOverview(home.shelf.hasPrivateTabs) }
+                    LaunchedEffect(full) { showTheBarsOfAndroid(!full) }
+                    BrowserScreen(home)
+                } else {
+                    DoorScreen(door as? DoorAnswer.Shut, onAgain = ::knock, onWithoutThePage = ::knockWithoutThePage)
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        askedFor = pageOf(intent)
+        if (isSeen) knock()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        isSeen = true
+        knock()
+    }
+
+    override fun onStop() {
+        isSeen = false
+        if (door is DoorAnswer.Open) home.isSeen(false)
+        super.onStop()
+    }
+
+    private fun knock() {
+        val asked = askedFor
+        if (door !is DoorAnswer.Open) door = null
+        totum.kidLock { says ->
+            if (!isSeen) return@kidLock
+            val answer = Door.answer(says, asked)
+            BrowserLog.happened(answer.happened)
+            if (answer !is DoorAnswer.Open && door is DoorAnswer.Open) home.isSeen(false)
+            door = answer
+            if (answer is DoorAnswer.Open) {
+                askedFor = null
+                home.isSeen(true)
+                answer.page?.let(home::openInNewTab)
+            }
+        }
+    }
+
+    private fun knockWithoutThePage() {
+        askedFor = null
+        knock()
+    }
+
+    private fun pageOf(intent: Intent?): String? = when (intent?.action) {
+        Intent.ACTION_VIEW -> intent.dataString.orEmpty()
+        Intent.ACTION_SEND -> Door.pageIn(intent.getStringExtra(Intent.EXTRA_TEXT)).orEmpty()
+        else -> null
+    }
+
+    private fun back() {
+        val page = home.shelf.current
+        when {
+            page == null -> moveTaskToBack(true)
+            page.isFullScreen -> page.session.exitFullScreen()
+            page.canGoBack -> page.session.goBack()
+            home.shelf.tabs.all.size > 1 -> home.shelf.close(page.tab)
+            else -> moveTaskToBack(true)
+        }
+    }
+
+    private fun hideFromTheOverview(hide: Boolean) {
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> setRecentsScreenshotEnabled(!hide)
+            hide -> window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            else -> window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    private fun showTheBarsOfAndroid(show: Boolean) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        if (show) bars.show(WindowInsetsCompat.Type.systemBars()) else bars.hide(WindowInsetsCompat.Type.systemBars())
+    }
+}
