@@ -19,13 +19,19 @@ internal class CastStepDownWatch(
     private val judge: CastStallJudge = CastStallJudge(),
     private val ticker: Ticker = HandlerTicker(),
     private val anotherWay: (id: String, then: (sent: String?) -> Unit) -> Unit = { _, then -> then(null) },
-    private val lookAtTheSource: (id: String, atMs: Long) -> Unit = { _, _ -> },
+    private val lookAtTheSource: (id: String, atMs: () -> Long) -> Unit = { _, _ -> },
 ) : Player.Listener {
 
     private data class Asked(val id: String, val positionMs: Long, val playing: Boolean)
 
     private var standInLogged: String? = null
     private var asked: Asked? = null
+
+    /** Refused, while another way is looked up, which can take seconds. A person can jump or pause meanwhile. */
+    private var refusedNow: Asked? = null
+
+    /** The same, while its source is looked at. */
+    private var broken: Asked? = null
     private var playedId: String? = null
     private var place: Pair<String, Long>? = null
 
@@ -120,7 +126,9 @@ internal class CastStepDownWatch(
         newPosition: Player.PositionInfo,
         reason: Int,
     ) {
-        if (reason == Player.DISCONTINUITY_REASON_SEEK) asked = asked?.copy(positionMs = newPosition.positionMs)
+        if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+            aPersonChanged { it.copy(positionMs = newPosition.positionMs) }
+        }
         moved("position discontinuity (reason $reason)")
     }
 
@@ -130,12 +138,16 @@ internal class CastStepDownWatch(
         judge.itemChanged(id)
         if (id != playedId) playedId = null
         if (id != null && id != asked?.id) asked = null
+        if (id != null && id != refusedNow?.id) refusedNow = null
+        if (id != null && id != broken?.id) broken = null
         if (id != null && player.playbackState == Player.STATE_BUFFERING) nowWaitsFor(id)
         moved("item transition (reason $reason)", record = false)
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) asked = asked?.copy(playing = playWhenReady)
+        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+            aPersonChanged { it.copy(playing = playWhenReady) }
+        }
         moved("play/pause (reason $reason)")
         if (playWhenReady && asked != null && player.playbackState == Player.STATE_READY) {
             ticker.cancel(tick)
@@ -186,13 +198,24 @@ internal class CastStepDownWatch(
 
     /** An error that says nothing of the format, or one on the way. It can be the source, and not the TV. */
     fun broke(why: String) {
-        val waits = asked
+        val waits = asked ?: refusedNow
         val id = waits?.id ?: currentId() ?: sentItem()?.mediaId?.ifBlank { null } ?: return
         val atMs = waits?.positionMs ?: player.currentPosition.takeIf { it > 0 }
             ?: place?.takeIf { it.first == id }?.second ?: 0
         val wantsToPlay = waits?.playing ?: player.playWhenReady
         Diag.warn("cast", "dewidebug $id broke off at ${atMs}ms: $why [wantsToPlay=$wantsToPlay]")
-        if (wantsToPlay) lookAtTheSource(id, atMs)
+        if (wantsToPlay) looksAtTheSource(Asked(id, atMs, playing = true))
+    }
+
+    private fun looksAtTheSource(now: Asked) {
+        broken = now
+        lookAtTheSource(now.id) { (broken?.takeIf { it.id == now.id } ?: now).positionMs }
+    }
+
+    private fun aPersonChanged(how: (Asked) -> Asked) {
+        asked = asked?.let(how)
+        refusedNow = refusedNow?.let(how)
+        broken = broken?.let(how)
     }
 
     /** Only an item that has not played yet can be refused: later on it is a fault on the way. */
@@ -202,11 +225,14 @@ internal class CastStepDownWatch(
         Diag.warn("cast", "dewidebug ${refused?.id ?: "nothing that waits to start"} was refused by the TV: $why")
         if (refused == null) return broke(why)
         asked = null
+        refusedNow = refused
         anotherWay(refused.id) { sent ->
+            val now = refusedNow?.takeIf { it.id == refused.id } ?: refused
+            refusedNow = null
             val held = player.currentMediaItem ?: sentItem()
             when {
-                sent == null -> if (refused.playing) lookAtTheSource(refused.id, refused.positionMs)
-                isStillOn(refused.id, held, "the TV refused it") -> sendAgain(refused, sent)
+                sent == null -> if (now.playing) looksAtTheSource(now)
+                isStillOn(now.id, held, "the TV refused it") -> sendAgain(now, sent)
             }
         }
     }

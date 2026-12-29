@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import androidx.media3.common.C
 import androidx.media3.common.FlagSet
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -14,11 +15,13 @@ class ARefusedCastIsSentAnotherWayTest {
     private val film = MediaItem.Builder().setMediaId("film").build()
     private val told = mutableListOf<String>()
     private val asked = mutableListOf<String>()
-    private val looked = mutableListOf<Pair<String, Long>>()
+    private val looks = mutableListOf<Pair<String, () -> Long>>()
+    private val looked get() = looks.map { (id, atMs) -> id to atMs() }
     private var held: MediaItem? = film
     private var positionMs = 42_000L
     private var plays = false
     private var answer: String? = "720p"
+    private var answersLater: MutableList<() -> Unit>? = null
     private var state = Player.STATE_IDLE
     private val due = mutableListOf<Runnable>()
     private val ticker = object : Ticker {
@@ -60,14 +63,19 @@ class ARefusedCastIsSentAnotherWayTest {
         ticker = ticker,
         anotherWay = { id, then ->
             asked += id
-            then(answer)
+            answersLater?.add { then(answer) } ?: then(answer)
         },
-        lookAtTheSource = { id, atMs -> looked += id to atMs },
+        lookAtTheSource = { id, atMs -> looks += id to atMs },
     )
 
     private fun becomes(new: Int) {
         state = new
         watch.onPlaybackStateChanged(new)
+    }
+
+    private fun jumpsTo(toMs: Long) {
+        fun at(ms: Long) = Player.PositionInfo(null, 0, film, null, 0, ms, ms, C.INDEX_UNSET, C.INDEX_UNSET)
+        watch.onPositionDiscontinuity(at(positionMs), at(toMs), Player.DISCONTINUITY_REASON_SEEK)
     }
 
     private fun theClockTicks() = due.toList().also { due.clear() }.forEach(Runnable::run)
@@ -82,6 +90,52 @@ class ARefusedCastIsSentAnotherWayTest {
 
         assertEquals(listOf("film"), asked)
         assertEquals(listOf("[film] at 0 from 42000", "play=false", "prepare"), told)
+    }
+
+    @Test
+    fun `a jump and a pause while another way is looked up are kept`() {
+        val answers = mutableListOf<() -> Unit>().also { answersLater = it }
+        plays = true
+        becomes(Player.STATE_BUFFERING)
+        watch.refused("104")
+
+        jumpsTo(90_000)
+        watch.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        answers.single().invoke()
+
+        assertEquals(listOf("[film] at 0 from 90000", "play=false", "prepare"), told)
+    }
+
+    @Test
+    fun `a TV that says its error twice loses neither the place nor the jump`() {
+        val answers = mutableListOf<() -> Unit>().also { answersLater = it }
+        plays = true
+        becomes(Player.STATE_BUFFERING)
+        watch.refused("104")
+        jumpsTo(90_000)
+        positionMs = 0
+
+        watch.refused("905")
+        assertEquals(listOf("film" to 90_000L), looked)
+        answers.single().invoke()
+
+        assertEquals(listOf("[film] at 0 from 90000", "play=true", "prepare"), told)
+    }
+
+    @Test
+    fun `without another way it is looked for at the source from where the person jumped to`() {
+        val answers = mutableListOf<() -> Unit>().also { answersLater = it }
+        answer = null
+        plays = true
+        becomes(Player.STATE_BUFFERING)
+        watch.refused("104")
+
+        jumpsTo(90_000)
+        answers.single().invoke()
+        assertEquals(listOf("film" to 90_000L), looked)
+
+        jumpsTo(95_000)
+        assertEquals("the source has not answered yet", listOf("film" to 95_000L), looked)
     }
 
     @Test
