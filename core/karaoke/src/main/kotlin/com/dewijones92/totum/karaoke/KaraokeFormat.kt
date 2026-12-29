@@ -85,8 +85,6 @@ internal object KaraokeFormat {
         )
     }
 
-    private fun Words.words() = TwoLanguages(zh, en)
-
     private fun FileEntry.toFile(from: HttpUrl): KaraokeFile? {
         if (speed != NORMAL || key != ORIGINAL) return null
         return KaraokeFile(
@@ -105,22 +103,6 @@ internal object KaraokeFormat {
         return KaraokeTrack(PARTS[content] ?: return null, channels, cutAtStart, files)
     }
 
-    private fun LineEntry.toLine(): SungLine? {
-        val parts = syllables.map { it.toPart() }
-        val inOrder = parts.zipWithNext().all { (one, next) -> one.startMs <= next.startMs }
-        val written = parts.isNotEmpty() && parts.all { it.text.isNotEmpty() }
-        return if (written && inOrder) SungLine(parts) else null
-    }
-
-    private fun SyllableEntry.toPart() = SungPart(
-        text = char,
-        startMs = start.seconds.inWholeMilliseconds,
-        endMs = end.seconds.inWholeMilliseconds,
-        reading = pinyin,
-        spaceAfter = space,
-        pauseBefore = gap,
-    )
-
     private const val NORMAL = "normal"
     private const val ORIGINAL = "original"
     private const val MP3 = "audio/mpeg"
@@ -131,6 +113,24 @@ internal object KaraokeFormat {
     )
     private val SINGERS = mapOf("withSinger" to Singer.ON, "withoutSinger" to Singer.OFF)
 }
+
+private fun Words.words() = TwoLanguages(zh, en)
+
+private fun LineEntry.toLine(): SungLine? {
+    val parts = syllables.map { it.toPart() }
+    val inOrder = parts.zipWithNext().all { (one, next) -> one.startMs <= next.startMs }
+    val written = parts.isNotEmpty() && parts.all { it.text.isNotEmpty() }
+    return if (written && inOrder) SungLine(parts) else null
+}
+
+private fun SyllableEntry.toPart() = SungPart(
+    text = char,
+    startMs = start.seconds.inWholeMilliseconds,
+    endMs = end.seconds.inWholeMilliseconds,
+    reading = pinyin,
+    spaceAfter = space,
+    pauseBefore = gap,
+)
 
 @Serializable
 private data class Versioned(val format: Int)

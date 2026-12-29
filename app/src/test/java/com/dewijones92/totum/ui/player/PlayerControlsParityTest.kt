@@ -210,7 +210,14 @@ class PlayerControlsParityTest {
         assertEquals(listOf(300_000L), harness.seeks)
         assertEquals(
             listOf(
-                "listen", "autoplay:false", "sabr:true", "kidlock", "singer:false", "volumes:0.25", "like", "more",
+                "listen",
+                "autoplay:false",
+                "sabr:true",
+                "kidlock",
+                "singer:false",
+                "volumes:0.25",
+                "like",
+                "more",
             ),
             harness.events,
         )

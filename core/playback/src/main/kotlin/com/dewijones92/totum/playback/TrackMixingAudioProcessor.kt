@@ -1,7 +1,6 @@
 package com.dewijones92.totum.playback
 
 import androidx.annotation.OptIn
-import androidx.media3.common.Format
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -79,8 +78,8 @@ internal open class TrackMixingAudioProcessor(
 internal class TracksKnownSink(sink: AudioSink, private val mixer: TrackMixingAudioProcessor) :
     ForwardingAudioSink(sink) {
 
-    override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
-        mixer.nextHasTracks = inputFormat.label == SONG_TRACKS_LABEL
-        super.configure(inputFormat, specifiedBufferSize, outputChannels)
+    override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
+        mixer.nextHasTracks = audioSinkConfig.format.label == SONG_TRACKS_LABEL
+        super.configure(audioSinkConfig)
     }
 }

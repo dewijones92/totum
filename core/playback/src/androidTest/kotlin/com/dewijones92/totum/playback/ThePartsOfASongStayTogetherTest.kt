@@ -38,6 +38,7 @@ class ThePartsOfASongStayTogetherTest {
     private val main = Handler(Looper.getMainLooper())
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val file = File(context.cacheDir, "ticks$SONG_TRACKS_ENDING")
+
     @Volatile
     private var volumes = TrackVolumes.AS_ON_THE_PAGE
     private val heard = Heard()

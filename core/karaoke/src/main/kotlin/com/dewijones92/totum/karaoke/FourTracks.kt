@@ -47,13 +47,12 @@ public class FourTracksWriter(file: File, sampleRate: Int, private val samples: 
         val until = minOf(samples, from + sound.size / channels)
         for (at in blendFrom until until) {
             val new = if (at >= blendUntil) 1f else (at - blendFrom + 1f) / (blendUntil - blendFrom + 1f)
-            put(part, at, sound, (at - from) * channels, channels, new)
+            val left = (at - from) * channels
+            put(part, at, sound[left].toInt(), sound[left + channels - 1].toInt(), new)
         }
     }
 
-    private fun put(part: SongPart, frame: Int, sound: ShortArray, at: Int, channels: Int, new: Float) {
-        val left = sound[at].toInt()
-        val right = if (channels > 1) sound[at + 1].toInt() else left
+    private fun put(part: SongPart, frame: Int, left: Int, right: Int, new: Float) {
         when (part) {
             SongPart.VOICE -> put(frame, FourTracks.VOICE, (left + right) / 2, new)
             SongPart.GUIDE -> put(frame, FourTracks.GUIDE, (left + right) / 2, new)
