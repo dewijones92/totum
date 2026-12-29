@@ -22,6 +22,7 @@ public object AiTasks {
     public const val TRANSCRIPT_ASK: String = "transcript-ask"
     public const val FOR_YOU: String = "for-you"
     public const val MORNING_DIGEST: String = "morning-digest"
+    public const val VOICES: String = "voices"
 
     public fun pathOf(task: String): String = "/ai/$task"
 
