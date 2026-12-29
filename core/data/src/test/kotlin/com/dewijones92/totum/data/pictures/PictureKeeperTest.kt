@@ -275,7 +275,7 @@ class PictureKeeperTest {
         val facts = keeper().diagnostics()
 
         assertEquals(
-            "4 item(s) downloaded, 2 with a saved picture, 2 without: 1 wait for a connection, 1 have no picture link",
+            "4 downloaded, 2 with a saved picture, 2 without: 1 wait for a connection, 1 have no picture link",
             facts["pictures.downloadedItems"],
         )
         assertTrue(facts.values.none { "pictures.example" in it })

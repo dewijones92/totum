@@ -248,6 +248,11 @@ internal enum class SettingsRow(
         R.string.settings_check_content_summary,
         "refresh new episodes uploads",
     ),
+    BACKGROUND_CHECKS(
+        R.string.settings_checks,
+        R.string.settings_diagnostics_section,
+        keywords = "background last looked uploads groups pictures wifi",
+    ),
     SEND_DIAGNOSTICS(
         R.string.settings_diagnostics_send,
         R.string.settings_diagnostics_section,

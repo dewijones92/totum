@@ -79,20 +79,9 @@ class PeriodicJob(
             Diag.warn("jobs", "$name threw", failure)
             JobOutcome.Failed(failure.message ?: failure.javaClass.simpleName)
         }
-        return when (outcome) {
-            is JobOutcome.Done -> {
-                lastRuns.succeeded(name, outcome.detail)
-                ListenableWorker.Result.success()
-            }
-            is JobOutcome.Skipped -> {
-                Diag.log("jobs", "$name skipped: ${outcome.why}")
-                ListenableWorker.Result.success()
-            }
-            is JobOutcome.Failed -> {
-                lastRuns.failed(name, outcome.reason)
-                if (outcome.retry) ListenableWorker.Result.retry() else ListenableWorker.Result.success()
-            }
-        }
+        lastRuns.note(name, outcome)
+        val again = outcome is JobOutcome.Failed && outcome.retry
+        return if (again) ListenableWorker.Result.retry() else ListenableWorker.Result.success()
     }
 
     private fun describe(run: LastRun?): String = run?.let {

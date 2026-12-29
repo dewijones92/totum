@@ -6,8 +6,10 @@ import androidx.work.NetworkType
 import androidx.work.WorkerParameters
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.jobs.BackgroundCheck
 import com.dewijones92.totum.jobs.JobOutcome
 import com.dewijones92.totum.jobs.PeriodicJob
+import com.dewijones92.totum.jobs.foundInWords
 import com.dewijones92.totum.longones.LongOnesRun
 import com.dewijones92.totum.longones.freshenChannels
 import kotlinx.coroutines.currentCoroutineContext
@@ -30,7 +32,7 @@ class NewUploadsWorker(context: Context, params: WorkerParameters) : CoroutineWo
     companion object {
         private const val INTERVAL_HOURS = 2L
         private val JOB = PeriodicJob(
-            "new-uploads",
+            BackgroundCheck.NEW_UPLOADS.job,
             Duration.ofHours(INTERVAL_HOURS),
             NetworkType.UNMETERED,
             skipsUnderInstrumentation = true,
@@ -40,15 +42,17 @@ class NewUploadsWorker(context: Context, params: WorkerParameters) : CoroutineWo
     }
 }
 
+internal fun UploadsReport.inWords(): String = foundInWords(added, unread = failed.size)
+
 internal suspend fun newUploadsRun(
-    check: suspend () -> Unit,
+    check: suspend () -> UploadsReport,
     freshen: suspend () -> Unit,
     longOnes: suspend () -> LongOnesRun?,
 ): JobOutcome {
-    check()
+    val found = check().inWords()
     unlessStopped("channel freshen from the new-uploads job failed", freshen)
     val run = unlessStopped("refresh from the new-uploads job failed", longOnes)
-    return JobOutcome.Done((run as? LongOnesRun.Done)?.let { "${it.chosen} long one(s) ready" }.orEmpty())
+    return JobOutcome.Done(found + (run as? LongOnesRun.Done)?.let { ", 🧘 long ones ready: ${it.chosen}" }.orEmpty())
 }
 
 private suspend fun <T> unlessStopped(failed: String, work: suspend () -> T): T? =

@@ -25,6 +25,7 @@ import com.dewijones92.totum.downloads.EmbeddedSubtitleWarmer
 import com.dewijones92.totum.exsurge.ExsurgeEvent
 import com.dewijones92.totum.exsurge.FlatPhoneNudge
 import com.dewijones92.totum.groups.GroupNewsWorker
+import com.dewijones92.totum.jobs.BackgroundCheck
 import com.dewijones92.totum.jobs.BackupCheckWorker
 import com.dewijones92.totum.jobs.MorningWorker
 import com.dewijones92.totum.jobs.QueueTidyWorker
@@ -43,6 +44,7 @@ import com.dewijones92.totum.stats.recordFinishedDownloads
 import com.dewijones92.totum.targets.startRemoteSession
 import com.dewijones92.totum.ui.common.homeServerAwareImageLoader
 import com.dewijones92.totum.uploads.NewUploadsWorker
+import com.dewijones92.totum.uploads.inWords
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -126,6 +128,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
                 Diag.log("uploads", "app opened on a metered network: not checking for new uploads")
             } else {
                 runCatching { container.newUploads.check("app opened") }
+                    .onSuccess { container.lastRuns.succeeded(BackgroundCheck.NEW_UPLOADS.job, it.inWords()) }
                     .onFailure { Diag.warn("uploads", "check on opening failed", it) }
                 runCatching { freshenChannels(container, "app opened") }
                     .onFailure { Diag.warn("longones", "channel freshen on opening failed", it) }
@@ -134,6 +137,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
             }
             if (warmEngineAfterLaunch) {
                 runCatching { container.groupNews.check(container.sourceGroupStore.observeGroups().first()) }
+                    .onSuccess { container.lastRuns.succeeded(BackgroundCheck.GROUP_NEWS.job, it.inWords()) }
                     .onFailure { Diag.warn("group", "group news check on opening failed", it) }
             }
         }

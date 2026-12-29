@@ -42,6 +42,7 @@ import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ListThenDetail
+import com.dewijones92.totum.ui.common.LocalNow
 import com.dewijones92.totum.ui.devices.MyDevicesScreen
 import com.dewijones92.totum.ui.importexport.ImportExportScreen
 import com.dewijones92.totum.ui.kidtv.KidTvScreen
@@ -168,6 +169,10 @@ private fun MainSettings(
         AnchoredRow(SettingsRow.SHARE_PLAYLISTS) { SharePlaylistsRow(settings, prefs) }
         AnchoredRow(SettingsRow.KARAOKE) { KaraokeRow(container.karaoke) }
         AnchoredRow(SettingsRow.CHECK_CONTENT) { CheckForContentRow(container) }
+        AnchoredRow(SettingsRow.BACKGROUND_CHECKS) {
+            val metered = remember(container, LocalNow.current) { container.networkHealth.now().metered }
+            BackgroundChecksRow(container.lastRuns, metered)
+        }
         AnchoredRow(SettingsRow.SEND_DIAGNOSTICS) { SendReportRow(container, ReportPlace.SETTINGS) }
         AnchoredRow(SettingsRow.REPORT_GESTURE) {
             SwitchRow(

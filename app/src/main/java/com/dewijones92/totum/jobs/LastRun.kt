@@ -5,6 +5,8 @@ import androidx.core.content.edit
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -70,11 +72,20 @@ class LastRuns(
 
     fun snapshot(): Map<String, LastRun> = all.value
 
+    fun observeAll(): StateFlow<Map<String, LastRun>> = all.asStateFlow()
+
     fun observe(name: String): Flow<LastRun?> = all.map { it[name] }.distinctUntilChanged()
 
     fun succeeded(name: String, detail: String = "") = record(name, true, detail)
 
     fun failed(name: String, reason: String) = record(name, false, reason)
+
+    /** A check that was skipped looked at nothing, so it leaves the last one standing. */
+    fun note(name: String, outcome: JobOutcome) = when (outcome) {
+        is JobOutcome.Done -> succeeded(name, outcome.detail)
+        is JobOutcome.Failed -> failed(name, outcome.reason)
+        is JobOutcome.Skipped -> Diag.log("jobs", "$name skipped: ${outcome.why}")
+    }
 
     private fun record(name: String, succeeded: Boolean, detail: String) {
         val at = now()
