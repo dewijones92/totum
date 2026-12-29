@@ -31,6 +31,7 @@ import java.net.ServerSocket
 import java.net.URL
 import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -150,6 +151,22 @@ class ThePhoneConvertsAPictureTest {
         assertEquals("video/mpeg2 1024x576", "${MediaCodecPictureEngine.probeOf(dvd, 0)}")
     }
 
+    /** The film lasts six seconds and its sound an hour. */
+    @Test(timeout = 120_000)
+    fun aPictureThatStandsForAnHourIsNotMadeAtOnce() {
+        val film = kept("odd-hevc.mp4")
+        val sink = FirstPieces(untilUs = 12_000_000)
+        val plan = ConvertPlan(ConvertedShape(320, 180, 180, 30, 500), "film", 0, 3_600_000_000)
+        val converter = thread { MediaCodecPictureEngine(context, film.path, "film").convert(plan, sink) }
+
+        while (sink.nextKeyUs <= 12_000_000) Thread.sleep(20)
+        Thread.sleep(2_000)
+        val last = sink.madeUs.last()
+        sink.isOver = true
+        converter.join()
+        assertTrue("it went on to ${last / 1_000}ms", last < 20_000_000)
+    }
+
     @Test
     fun anEncoderSaysThatItDoesNotTakeAShape() {
         val shape = ConvertedShape(100_000, 100_000, 1080, 30, 6_000)
@@ -220,9 +237,12 @@ class ThePhoneConvertsAPictureTest {
     }
 
     private fun converted(asset: String, pieces: List<Int> = listOf(0, 1)): List<Seen> {
-        val source = File(context.cacheDir, asset).also { files += it }
-        instrumentation.context.assets.open(asset).use { from -> source.outputStream().use(from::copyTo) }
-        return framesSent(CastItem("film", source.path), pieces)
+        return framesSent(CastItem("film", kept(asset).path), pieces)
+    }
+
+    private fun kept(asset: String): File = File(context.cacheDir, asset).also { file ->
+        files += file
+        instrumentation.context.assets.open(asset).use { from -> file.outputStream().use(from::copyTo) }
     }
 
     private fun framesSent(item: CastItem, pieces: List<Int>): List<Seen> {

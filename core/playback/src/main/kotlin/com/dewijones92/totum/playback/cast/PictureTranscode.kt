@@ -5,6 +5,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.inspector.MediaExtractorCompat
 import com.dewijones92.totum.common.Diag
+import kotlin.system.measureNanoTime
 
 /** One run of the converter: from [ConvertPlan.startUs] on, picture by picture, all on the thread that calls [run]. */
 @OptIn(markerClass = [UnstableApi::class])
@@ -47,7 +48,7 @@ internal class PictureTranscode(
         )
         var movedAt = System.nanoTime()
         while (!encoder.isDone && !sink.stale()) {
-            sink.waitWhileAhead()
+            movedAt += waited()
             val work = feed() + decoded() + encoder.drain()
             if (work > 0) {
                 movedAt = System.nanoTime()
@@ -57,6 +58,8 @@ internal class PictureTranscode(
             }
         }
     }
+
+    private fun waited(): Long = measureNanoTime(sink::waitWhileAhead)
 
     private fun standsStill() = IllegalStateException(
         "nothing moved in ${LONGEST_STILL_NS / NANOS_PER_S}s; read to ${lastFedUs / MILLI}ms, " +
@@ -143,7 +146,9 @@ internal class PictureTranscode(
 
     private fun sendOut(atUs: Long) = paint(atUs, black = false)
 
+    /** It waits here too, because one picture can stand for an hour. */
     private fun paint(atUs: Long, black: Boolean) {
+        waited()
         if (sink.stale()) return
         encoder.before(atUs)
         canvas.sendOut(atUs, black)
