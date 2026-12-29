@@ -34,7 +34,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun StallStop(travels: Travels, look: Look) {
-    var serving by remember { mutableStateOf(NightMarket.customers(travels.step(Game.COUNT), Random)) }
+    var serving by remember { mutableStateOf(NightMarket.customers(travels.size, Random)) }
     val asked = serving.asked
     WholeStop(
         travels = travels,
@@ -56,7 +56,7 @@ private val FRUIT = ServeLook(
 
 @Composable
 internal fun LanternsStop(travels: Travels, look: Look) {
-    var pattern by remember { mutableStateOf(NightMarket.lanterns(travels.step(Game.PAIRS), Random)) }
+    var pattern by remember { mutableStateOf(NightMarket.lanterns(travels.size, Random)) }
     val practice = LocalPractice.current
     val colours = pattern.colours
     fun word(colour: Int) = Mixed.entries[colour].word.value
@@ -127,8 +127,8 @@ private class RopeIn(private val board: Board, private val room: Rect, private v
 
 @Composable
 internal fun FeelingsStop(travels: Travels, look: Look) {
-    val step = remember { travels.step(Game.FIND) }
-    var friends by remember { mutableStateOf(NightMarket.feelings(step, Random)) }
+    val shows = remember { NightMarket.isShown(travels.step(Game.FIND)) }
+    var friends by remember { mutableStateOf(NightMarket.feelings(travels.size, Random)) }
     fun word(nth: Int) = friends.pieces[nth].kind.let { kind ->
         Feeling.entries.getOrNull(kind)?.word?.value ?: OTHER_WORDS[kind - Feeling.entries.size]
     }
@@ -145,7 +145,7 @@ internal fun FeelingsStop(travels: Travels, look: Look) {
             }
         }
         val waits = friends.asked?.let { friends.pieces[it] }
-        if (waits != null && NightMarket.isShown(step)) {
+        if (waits != null && shows) {
             val side = board.share(seats.share * 0.62f)
             val over = Modifier.standing(board, side) { seats.over(checkNotNull(waits.goesTo)) }
             Box(over.drawBehind { drawCircle(KidsLight, size.width * 0.5f) }, Alignment.Center) {

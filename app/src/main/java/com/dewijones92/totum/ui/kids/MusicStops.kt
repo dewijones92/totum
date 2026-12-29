@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.IntOffset
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Instrument
 import com.dewijones92.totum.kids.MusicMeadow
 import com.dewijones92.totum.kids.Words
@@ -47,7 +46,7 @@ import kotlin.math.sin
 
 @Composable
 internal fun PianoStop(travels: Travels, look: Look) {
-    var song by remember { mutableStateOf(MusicMeadow.song(travels.step(Game.COUNT), travels.voyage.ride)) }
+    var song by remember { mutableStateOf(MusicMeadow.song(travels.size, travels.voyage.ride)) }
     var own by remember { mutableStateOf(emptyList<Int>()) }
     val practice = LocalPractice.current
     val done = own.size >= MusicMeadow.OWN_NOTES
@@ -142,7 +141,7 @@ private fun DrawScope.ivory(colour: Color, pressed: Float) {
 
 @Composable
 internal fun GuitarStop(travels: Travels, look: Look) {
-    var playing by remember { mutableStateOf(MusicMeadow.strums(travels.step(Game.COUNT))) }
+    var playing by remember { mutableStateOf(MusicMeadow.strums(travels.size)) }
     val practice = LocalPractice.current
     val plucked = List(MusicMeadow.STRINGS) { key(it) { rememberLively() } }
     fun cross(string: Int) {

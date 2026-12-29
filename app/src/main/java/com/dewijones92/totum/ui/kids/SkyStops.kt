@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.SeaAndSky
 import com.dewijones92.totum.kids.Words
@@ -49,7 +48,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun RingsStop(travels: Travels, look: Look) {
-    var rings by remember { mutableStateOf(SeaAndSky.rings(travels.step(Game.FIND), Random)) }
+    var rings by remember { mutableStateOf(SeaAndSky.rings(travels.size, Random)) }
     var height by remember { mutableFloatStateOf(0.5f) }
     var goesThrough by remember { mutableStateOf(false) }
     val practice = LocalPractice.current
@@ -127,7 +126,7 @@ private fun Ring(board: Board, high: Float, nth: Int, passed: Boolean) {
 @Composable
 internal fun StarsStop(travels: Travels, look: Look) {
     val ride = travels.voyage.ride
-    var joining by remember { mutableStateOf(SeaAndSky.stars(travels.step(Game.COUNT), ride)) }
+    var joining by remember { mutableStateOf(SeaAndSky.stars(travels.size, ride)) }
     val practice = LocalPractice.current
     val shows = SHOWN[ride.mod(SHOWN.size)]
     fun touch(star: Int) {

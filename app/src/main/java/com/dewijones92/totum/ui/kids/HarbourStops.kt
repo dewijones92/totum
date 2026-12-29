@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Harbour
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Rubbing
@@ -50,7 +49,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun BridgeStop(travels: Travels, look: Look) {
-    var gaps by remember { mutableStateOf(Harbour.bridge(travels.step(Game.FIND), Random)) }
+    var gaps by remember { mutableStateOf(Harbour.bridge(travels.size, Random)) }
     val rolls = remember { Animatable(0f) }
     fun shape(nth: Int) = Harbour.SHAPES[gaps.pieces[nth].kind]
     val asked = gaps.asked?.let { shape(it).word.value } ?: "bridge"
@@ -123,7 +122,7 @@ private class DeckIn(private val board: Board, private val room: Rect, private v
 
 @Composable
 internal fun BoatsStop(travels: Travels, look: Look) {
-    var boats by remember { mutableStateOf(Harbour.boats(travels.step(Game.FIND), Random)) }
+    var boats by remember { mutableStateOf(Harbour.boats(travels.size, Random)) }
     fun colour(nth: Int) = Harbour.BOATS[boats.pieces[nth].kind]
     val asked = boats.asked?.let { colour(it).word.value } ?: "boat"
     WholeStop(travels, look, asked, boats.done, ground = { Sea(look, from = 0.24f) }) { board ->
@@ -207,7 +206,7 @@ internal fun Sea(look: Look, from: Float) = Spacer(
 
 @Composable
 internal fun WashStop(travels: Travels, look: Look) {
-    val many = remember { Harbour.mud(travels.step(Game.COUNT)) }
+    val many = remember { Harbour.mud(travels.size) }
     var washing by remember { mutableStateOf(Rubbing(many, RUBBED_ENOUGH)) }
     val spoken = Words.written(travels.clip("soap"))
     val asked = if (washing.done) "train" else "soap"

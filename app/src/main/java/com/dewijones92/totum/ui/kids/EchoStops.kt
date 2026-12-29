@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Instrument
 import com.dewijones92.totum.kids.MusicMeadow
 import com.dewijones92.totum.kids.Noise
@@ -49,7 +48,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun EchoStop(travels: Travels, look: Look) {
-    val step = remember { travels.step(Game.PAIRS) }
+    val step = remember { travels.size }
     var echo by remember { mutableStateOf(MusicMeadow.echo(step, Random)) }
     var played by remember { mutableStateOf<Int?>(null) }
     var mine by remember { mutableStateOf(false) }
@@ -153,7 +152,7 @@ private fun DrawScope.drum(colour: Color) {
 
 @Composable
 internal fun SoundsStop(travels: Travels, look: Look) {
-    var sounds by remember { mutableStateOf(MusicMeadow.sameSounds(travels.step(Game.LISTEN), Random)) }
+    var sounds by remember { mutableStateOf(MusicMeadow.sameSounds(travels.size, Random)) }
     var again by remember { mutableIntStateOf(0) }
     val practice = LocalPractice.current
     val curtain = rememberLively()

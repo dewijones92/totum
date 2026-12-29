@@ -51,6 +51,7 @@ import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.Tune
+import com.dewijones92.totum.kids.did
 import com.dewijones92.totum.kids.hears
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Squeak
@@ -107,7 +108,7 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
                     settings = corner.settings.value,
                     everything = corner.inTheGames,
                     recorded = corner.recorded,
-                    progress = { corner.progress.value },
+                    grows = Grows({ corner.progress.value }, corner.settings.value.languages, corner::follows),
                     keep = corner::keep,
                 )
             }
@@ -168,6 +169,7 @@ internal fun KidsGames(
     val clock = rememberSceneClock(watched = company.here)
     val mascot = rememberMascot(clock, travels?.voyage?.wardrobe ?: Wardrobe()) { Squeak.of(it)?.let(voice::squeak) }
     Listens(mascot, voice)
+    val isReadAloud = rememberScreenReader()
     val speed = rememberAnimatorScale()
     val moves = speed > 0f
     val now = visit.round
@@ -184,6 +186,8 @@ internal fun KidsGames(
     SideEffect {
         visit.tells = mascot::feels
         travels?.tells = mascot::feels
+        travels?.let { practice.here.tells = it::happens }
+        practice.here.seesNoHands = isReadAloud
     }
     SideEffect { pace.now(showing(evening, away, now, halt), falling = weather.falls) }
     LaunchedEffect(evening) {

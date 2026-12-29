@@ -90,9 +90,13 @@ class KidsCorner(
         return next.level(skill).pennants > before.level(skill).pennants
     }
 
-    fun did(act: Act) {
-        val next = goes.value.did(act)
-        if (next != goes.value) keep(next)
+    fun follows(by: (Progress) -> Progress) {
+        val before = goes.value
+        val next = by(before)
+        if (next == before) return
+        val moves = next.sizes.any { (of, size) -> size.step != before.size(of, state.value.languages).step }
+        if (moves) Diag.log(TAG, "a size moved by itself")
+        keep(next)
     }
 
     fun byHand(what: String, by: (Progress) -> Progress) {
@@ -142,6 +146,8 @@ class KidsCorner(
         private const val NANOS_IN_A_MS = 1_000_000L
     }
 }
+
+internal fun KidsCorner.did(act: Act) = follows { it.did(act) }
 
 internal fun KidsCorner.hears(tune: Tune?) = inTheGames.plays(tune.takeIf { settings.value.music })
 

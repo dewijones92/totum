@@ -38,6 +38,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.kids.Grows
 import com.dewijones92.totum.ui.kids.KIDS_BOX_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
@@ -115,7 +116,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         fromTheVeryStart: Boolean = false,
     ) {
         voyage = if (fromTheVeryStart) from else from.pastTheLessons()
-        travels = Travels(voyage, settings, spoken, recorded = emptySet(), { progress }) { voyage = it }
+        val grows = Grows({ progress }, settings.languages) { progress = it(progress) }
+        travels = Travels(voyage, settings, spoken, recorded = emptySet(), grows) { voyage = it }
         show(first = null, widthDp, heightDp, letters, dark, driver = driver, settings = settings)
     }
 

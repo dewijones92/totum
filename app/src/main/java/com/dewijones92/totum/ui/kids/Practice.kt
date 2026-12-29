@@ -18,6 +18,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Cue
 import com.dewijones92.totum.kids.Guide
+import com.dewijones92.totum.kids.InPlace
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.SilentKidsVoice
@@ -35,6 +36,7 @@ internal class Practice(
 ) {
     private val met = mutableSetOf<Act>()
     private var helped = false
+    val here = HereInPlace()
     private var helpers by mutableIntStateOf(0)
     val canShow: Boolean get() = helpers > 0
     private var shows by mutableStateOf(false)
@@ -48,6 +50,7 @@ internal class Practice(
     fun times(act: Act?): Int = act?.let(known) ?: 0
 
     fun showAgain() {
+        here.hand()
         asked++
     }
 
@@ -74,10 +77,12 @@ internal class Practice(
 
     fun missed() {
         misses++
+        here.tell(InPlace.MISS)
     }
 
     fun helps() {
         helped = true
+        here.helped()
     }
 
     fun touched() {
@@ -85,7 +90,11 @@ internal class Practice(
     }
 
     fun done(act: Act) {
-        if (!helped) did(act)
+        if (!helped) {
+            here.hand()
+            did(act)
+        }
+        here.ends()
         helped = false
     }
 
@@ -98,6 +107,31 @@ internal class Practice(
     fun guide(since: Since): Guide = Guide(since.times, misses - since.misses, asked - since.asked)
 
     internal class Since(val times: Int, var asked: Int, var misses: Int)
+}
+
+internal class HereInPlace {
+    var tells: (InPlace) -> Unit = {}
+    var seesNoHands = false
+    private var made = false
+
+    fun begins() {
+        made = false
+    }
+
+    fun ends() {
+        made = true
+    }
+
+    fun hand() = tell(InPlace.TOUCH)
+
+    fun helped() {
+        if (seesNoHands) hand()
+        tell(InPlace.HELP)
+    }
+
+    fun tell(what: InPlace) {
+        if (!made) tells(what)
+    }
 }
 
 internal class Help(

@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.SeaAndSky
@@ -34,7 +33,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun WhalesStop(travels: Travels, look: Look) {
-    var serving by remember { mutableStateOf(SeaAndSky.hungry(travels.step(Game.COUNT), Random)) }
+    var serving by remember { mutableStateOf(SeaAndSky.hungry(travels.size, Random)) }
     val asked = serving.asked?.let(FISH::asks) ?: listOf("whale")
     WholeStop(
         travels = travels,
@@ -56,7 +55,7 @@ private val FISH = ServeLook(
 
 @Composable
 internal fun TraceStop(travels: Travels, look: Look) {
-    var ways by remember { mutableStateOf(SeaAndSky.ways(travels.step(Game.FIND), travels.voyage.ride)) }
+    var ways by remember { mutableStateOf(SeaAndSky.ways(travels.size, travels.voyage.ride)) }
     val nth = ways.indexOfFirst { !it.done }
     val practice = LocalPractice.current
     fun now(to: (Tracing) -> Tracing) {

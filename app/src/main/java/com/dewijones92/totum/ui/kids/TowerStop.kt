@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Harbour
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsInk
@@ -42,7 +41,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun TowerStop(travels: Travels, look: Look) {
-    var tower by remember { mutableStateOf(Harbour.tower(travels.step(Game.COUNT), Random)) }
+    var tower by remember { mutableStateOf(Harbour.tower(travels.size, Random)) }
     WholeStop(travels, look, "castle", tower.done, ground = { GroundAt(Place.SEASIDE, look) }) { board ->
         val bench = remember(board) { Bench(board, tower.pieces.size, pairs = true) }
         val walls = remember(board) { WallsIn(board, bench.room, tower.pieces.size) }
