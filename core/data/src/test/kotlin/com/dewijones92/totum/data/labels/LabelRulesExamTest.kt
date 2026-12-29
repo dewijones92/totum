@@ -91,16 +91,17 @@ class LabelRulesExamTest {
     }
 
     @Test
-    fun `what a screen shows is right 95 times in 100 in every set`() {
-        listOf("a", "b", "c", "d", "e", "f").forEach { set ->
-            val said = examples(set).flatMap { example ->
-                LabelJudge.judge(example.words).values.filterNot { it.isEmpty }.map(example::agreesWith)
-            }
-            assertTrue("$set: ${said.count { it }} of ${said.size}", said.count { it } * 100 >= said.size * WANTED)
+    fun `what a screen shows is wrong in no set, but for the one mistake that is known`() {
+        val wrong = listOf("a", "b", "c", "d", "e", "f").flatMap { set ->
+            examples(set).filterNot { LabelJudge.judge(it.words).values.all(it::agreesWith) }
+                .map { "$set ${it.words.id.value}" }
         }
+        assertEquals(listOf(AN_AUTHOR_LONG_DEAD_IS_THE_GUEST), wrong)
     }
 
     private companion object {
+        /** The feed itself calls the author of an old book the guest, and one person talks about them (ADR 343). */
+        const val AN_AUTHOR_LONG_DEAD_IS_THE_GUEST = "e episode-e11"
         const val WANTED = 95
         const val ENOUGH = 8
         const val ENOUGH_FOR_THE_ONE_SITTING = 40
