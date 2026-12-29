@@ -37,6 +37,18 @@ class UpdateFilesTest {
     }
 
     @Test
+    fun `what is put together so far is held too, and is noted with the checksum of its release`() {
+        val known = release(1324).let { it.copy(apk = it.apk!!.copy(sha256 = "ab12")) }
+        files.remember(known)
+        put("totum-0.1.1324.apk.pieces", 60)
+
+        assertEquals(listOf(HeldUpdate(known, 60, whole = false)), files.held())
+        assertEquals(0, files.missingRoomFor(known))
+        val huge = known.copy(apk = known.apk!!.copy(sizeBytes = Long.MAX_VALUE / 2))
+        assertTrue(files.missingRoomFor(huge) > 0)
+    }
+
+    @Test
     fun `a whole file is held whole`() {
         files.remember(release(1324))
         put("totum-0.1.1324.apk", 100)

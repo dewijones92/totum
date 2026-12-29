@@ -5,6 +5,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.data.update.FetchReason
 import com.dewijones92.totum.data.update.Release
+import com.dewijones92.totum.data.update.UpdateSize
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.update.UpdateInstall
 
@@ -31,11 +32,16 @@ internal fun updateBannerSays(
     status: UpdateStatus.OutOfDate,
     install: UpdateInstall,
     canFetch: Boolean,
+    size: UpdateSize? = null,
 ): UpdateBannerSays = when (install) {
     UpdateInstall.Idle -> UpdateBannerSays(
-        listOf(line(R.string.out_of_date_detail, status.installed, status.latest.version)),
+        listOfNotNull(
+            line(R.string.out_of_date_detail, status.installed, status.latest.version),
+            smallerLine(R.string.out_of_date_smaller, status, size.takeIf { canFetch }),
+        ),
         if (canFetch) listOf(BannerButton.Download, BannerButton.Elsewhere) else listOf(BannerButton.Update),
-        brief = line(R.string.out_of_date_title),
+        brief = smallerLine(R.string.out_of_date_smaller_brief, status, size.takeIf { canFetch })
+            ?: line(R.string.out_of_date_title),
     )
     is UpdateInstall.Checking ->
         UpdateBannerSays(listOf(line(R.string.out_of_date_checking)), listOf(BannerButton.Cancel))
@@ -54,6 +60,14 @@ internal fun updateBannerSays(
         canFetch,
     )
 }
+
+private fun smallerLine(@StringRes id: Int, status: UpdateStatus.OutOfDate, size: UpdateSize?): BannerLine? =
+    size?.takeIf { it.version == status.latest.version }
+        ?.let { line(id, it.version, inMegabytes(it.toFetch), inMegabytes(it.whole)) }
+
+private fun inMegabytes(bytes: Long): Long = (bytes + BYTES_IN_MB - 1) / BYTES_IN_MB
+
+private const val BYTES_IN_MB = 1_000_000L
 
 private fun downloadingLines(install: UpdateInstall.Downloading): List<BannerLine> {
     val version = install.release.version

@@ -3,7 +3,7 @@ title: Out-of-date banner
 kind: feature
 status: built — banner shipped 2026-10-12; in-app install and What's new built 2026-11-06 (ADR 130), not yet run on a device
 area: ui/diagnostics
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Out-of-date banner
@@ -35,14 +35,18 @@ seconds. This one does not: it is red and carries an install action, so it stays
   `## What's new` section as a readable list).
 - `core/data/…/update/UpdateChoice.kt`: `chooseUpdate`, the one place that decides which release a tap fetches, and why.
 - `core/data/…/update/UpdateFiles.kt`: the files in `cacheDir/app-update/`: what is held, whole or part, and of which release.
+- `core/data/…/update/SmallerUpdate.kt`: puts the new APK together from the installed one and what is new
+  ([ADR 348](../adr/0348-an-update-fetches-only-what-is-new-in-it.md)); `ApkContents.kt` reads which file is where, `UpdatePlan.kt` decides what is
+  kept. In any doubt it hands over to the podcast fetch, which fetches the whole file.
 - `app/…/update/UpdateFetcher.kt`: the tap (ask GitHub, choose, fetch), what is in hand, state `UpdateInstall`;
   `UpdateDelivery` downloads and checks one release. Neither needs Android.
 - `app/…/update/AppUpdateInstaller.kt`: hands a checked file to Android's installer; `UpdateNotices` for the
   notification; `WhatsNew` and `PrefsLastSeenVersion`.
 - `core/data/…/update/AppUpdateCheck.kt`: the verdict (`UpdateStatus`), the 30-minute loop, and the
   report keys.
-  `lookUp` says whether GitHub answered, and an answer to an older check never replaces a newer one. `checkAtTheFront`
-  (from `ShellBanners`) asks again when the last answer is 15 minutes old and the last question 5.
+  `lookUp` says whether GitHub answered, and an answer to an older check never replaces a newer one. `watchAtTheFront`
+  (from `ShellBanners`) glances at GitHub's newest tag when the app comes to the front and every 5 minutes while it is there, and asks for the release
+  only when that is a new one. Without an answer to the glance it asks again when the last answer is 15 minutes old and the last question 5.
   `newerBuildSeen` checks at once when the Pi is seen on a newer build than the phone (`HomeDownloads.onNewerPi`), unless
   GitHub already named that release or a later one.
 - `app/…/ui/common/UpdateBannerSays.kt`: the banner's words and buttons, from the installer's own state.
@@ -59,6 +63,8 @@ seconds. This one does not: it is red and carries an install action, so it stays
    fetches its `totum.apk` to `cacheDir/app-update/` (resumable `.part`; Cancel keeps it), with a bar in the progress strip
    and a notification. With no answer it fetches the newest release already known and says so. If the app turns out to be
    up to date, the banner goes. An older download that is at least half here is finished first.
+   Only what is new in it is fetched, when that can be done: the banner then says "⬇️ Update 0.1.N · 17 MB instead of 55 MB", and the file that is put
+   together has to have the SHA-256 of the released one. A `.pieces` file is kept when the connection breaks. Without enough free space nothing is fetched.
 2. The file is read with `getPackageArchiveInfo` and refused, deleted and explained unless it is Totum's package,
    signed, signed with the installed app's key and the release's version.
 3. **📲 Install v…** opens Android's installer on a `FileProvider` URI. The first time Android has not allowed installs
@@ -86,13 +92,15 @@ no list is marked seen. Shows the installed release's changes only, not every re
 - `[update] dewidebug update tapped: known before the tap: v…; after …ms GitHub's answer: v…; on disk: …; in hand: …; fetching
   v… because …`, also kept as `update.lastTap`; `late answer to check N … ignored`; `app at the front: not checking for an
   update, …` with the reason; `v… is out while v… is downloading | ready`.
+- `[update] dewidebug v…: …B of …B are new, in … requests` or `cannot come in pieces: <reason>`; `is put together: …B to fetch, …B were here`; `was put
+  together and is the released file, SHA-256 …`; `is fetched whole (…B): <reason>`; `stopped with …B put together, kept`; `app at the front: the newest is still v…`.
 - `[update] update tapped -> opening Obtainium | opening <release page>`.
 - `[update] download: …` (fetching, already here, whole and matching, REFUSED with the reason, failed), `check:
   file=… installed=… expected=…` (the package, version and signer hashes compared), `install: …` (allow-installs
   opened, handed to Android), `tidy: …`, and `notice for v…`.
 - `[whatsnew] load: installed=… lastSeen=… freshInstall=… -> verdict`, then what happened (card shown with N changes,
   recorded as seen and why, notes not fetched).
-- Report state: `update.installed`, `update.status`, `update.checkedAtMs`, `update.answeredAtMs`, `update.lastProblem`,
+- Report state: `update.installed`, `update.status`, `update.checkedAtMs`, `update.answeredAtMs`, `update.glancedAtMs`, `update.lastProblem`,
   `update.install`, `update.lastTap`,
   `whatsNew.lastSeen`, `whatsNew.outcome`.
 
@@ -102,6 +110,8 @@ no list is marked seen. Shows the installed release's changes only, not every re
   same / newer installs, a failed lookup keeping the verdict, report keys, GitHub reply parsing, a late answer ignored, when
   coming to the front asks again.
 - `UpdateChoiceTest`, `UpdateFilesTest` (JVM): which release is fetched (the half rule and its edges), and what is on disk.
+- `SmallerUpdateTest` (JVM, real zip files over a real socket): only what is new is fetched and the file is the released one; a server without parts; a broken connection; a
+  wrong sum; no sum or size; nothing in common; files that moved or are packed. `TheInstalledAppHelpsToMakeTheNextOneTest` (instrumented): the same with the installed app.
 - `UpdateFetcherTest` (JVM): the whole tap: a stale known version, no answer, up to date, newer while ready and while
   downloading, a part finished first, a cancel, a failure with one in hand, a restart, a file that does not check out.
 - `UpdateBannerSaysTest` (JVM): the banner names the installer's version in every state, and each button its own.

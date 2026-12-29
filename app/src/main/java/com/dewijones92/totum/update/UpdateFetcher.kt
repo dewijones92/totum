@@ -2,12 +2,12 @@ package com.dewijones92.totum.update
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
-import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.data.update.ApkVerdict
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.Checked
 import com.dewijones92.totum.data.update.HeldUpdate
 import com.dewijones92.totum.data.update.Release
+import com.dewijones92.totum.data.update.UpdateDownload
 import com.dewijones92.totum.data.update.UpdateFiles
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.data.update.chooseUpdate
@@ -31,7 +31,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class UpdateFetcher(
     private val check: AppUpdateCheck,
     private val files: UpdateFiles,
-    strategy: DownloadStrategy,
+    source: UpdateDownload,
     operations: Operations,
     private val news: UpdateNews,
     private val scope: CoroutineScope,
@@ -42,7 +42,7 @@ internal class UpdateFetcher(
     private val mutableState = MutableStateFlow<UpdateInstall>(UpdateInstall.Idle)
     val state: StateFlow<UpdateInstall> = mutableState.asStateFlow()
 
-    private val delivery = UpdateDelivery(files, strategy, operations, news, mutableState, disk)
+    private val delivery = UpdateDelivery(files, source, operations, news, mutableState, disk)
 
     @Volatile private var job: Job? = null
 

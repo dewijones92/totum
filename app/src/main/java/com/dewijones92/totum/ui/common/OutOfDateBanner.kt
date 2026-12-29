@@ -23,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.data.update.Release
+import com.dewijones92.totum.data.update.UpdateSize
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.update.AppUpdateInstaller
@@ -50,9 +52,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 fun OutOfDateBanner(check: AppUpdateCheck, installer: AppUpdateInstaller?, modifier: Modifier = Modifier) {
     val status by check.status.collectAsStateWithLifecycle()
     val install by (installer?.state ?: NO_INSTALL).collectAsStateWithLifecycle()
+    val size by (installer?.size ?: NO_SIZE).collectAsStateWithLifecycle()
     val context = LocalContext.current
     (status as? UpdateStatus.OutOfDate)?.let { outOfDate ->
         val release = outOfDate.latest
+        LaunchedEffect(installer, release) { installer?.askSizeOf(release) }
         val viaObtainium = obtainiumLaunch(context) != null
         OutOfDateBanner(
             outOfDate,
@@ -65,6 +69,7 @@ fun OutOfDateBanner(check: AppUpdateCheck, installer: AppUpdateInstaller?, modif
                 otherLabel = if (viaObtainium) R.string.out_of_date_obtainium else R.string.out_of_date_release_page,
             ),
             modifier,
+            size,
         )
     }
 }
@@ -83,8 +88,9 @@ fun OutOfDateBanner(
     install: UpdateInstall,
     actions: BannerActions,
     modifier: Modifier = Modifier,
+    size: UpdateSize? = null,
 ) {
-    val says = updateBannerSays(status, install, canFetch = actions.download != null)
+    val says = updateBannerSays(status, install, canFetch = actions.download != null, size = size)
     val opened by LocalFolds.current.open.collectAsStateWithLifecycle()
     val open = Fold.UPDATE in opened
     Surface(
@@ -169,6 +175,8 @@ private fun UpdateButton(button: BannerButton, actions: BannerActions, main: Boo
 const val OUT_OF_DATE_BANNER_TAG = "out-of-date-banner"
 
 private val UPDATER_PACKAGES = listOf("dev.imranr.obtainium", "dev.imranr.obtainium.fdroid")
+
+private val NO_SIZE = MutableStateFlow<UpdateSize?>(null)
 
 private val NO_INSTALL = MutableStateFlow<UpdateInstall>(UpdateInstall.Idle)
 
