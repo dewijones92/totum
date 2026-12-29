@@ -122,7 +122,7 @@ internal class NearbyCastSession(
         streams.held.captionsAreSeen = control.way.showsCaptions
         controlPlayer.attach(control)
         val model = control.model ?: device.model
-        val vol = if (control.volumeRefusal() == null) control.volumePercent() else null
+        val vol = control.volumeNow()
         val screen = control.screen
         val tv = CastTv(device.name, screen ?: CastScreen.of(model), control.showsPictures)
         status.connected(tv, device.receiver(model, screen))

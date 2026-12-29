@@ -14,6 +14,7 @@ class AnItemSentAgainForItsSoundTest {
     /** Half of the first 100 s of what the TV was sent was silence, so there it is at half the place. */
     private var timeline: CastTimeline? = CastTimeline(cuts = true) { 600_000_000L }.apply {
         anchor(tvUs = 0, sourceUs = 0)
+        anchor(tvUs = 30_000_000, sourceUs = 60_000_000)
         anchor(tvUs = 50_000_000, sourceUs = 100_000_000)
     }
     private val tv = FakeCastControl()
