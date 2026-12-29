@@ -78,8 +78,12 @@ class KaraokeToldTest {
         assertEquals("🎤 Karaoke", own.asTold(page).groupTitle)
         assertNull(mine.copy(groupId = null, groupTitle = null).asTold(page).groupTitle)
         assertEquals("Tin boat", mine.copy(items = listOf(video)).asTold(page).groupTitle)
-        val told = TargetControl(TargetAction.EDIT, edit = back).asTold(null).edit as QueueEdit.PutBack
-        assertEquals("🎤", told.groupTitle)
+        fun told(edit: QueueEdit) = TargetControl(TargetAction.EDIT, edit = edit).asTold(null).edit
+        assertEquals("🎤", (told(back) as QueueEdit.PutBack).groupTitle)
+        val mixed = QueueEdit.ShuffleTogether(listOf("video-1", song.itemId), "mix:1", "🔀 Tin boat", seed = 1)
+        assertEquals(mixed.copy(title = "🎤"), told(mixed))
+        val others = mixed.copy(ids = listOf("video-1", "video-2"))
+        assertEquals(others, told(others))
     }
 
     @Test

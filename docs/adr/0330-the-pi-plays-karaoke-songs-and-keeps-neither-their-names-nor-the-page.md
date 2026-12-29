@@ -64,6 +64,8 @@ A newer Pi does nothing about karaoke until somebody sends a song.
 - Every start asks the page for two small files, and for the first byte of the song's file.
 - The singer is chosen on the phone and counts from the next start on the device. A device has no switch of its own for it.
 - A song's file must be a plain one: an answer without a length, or compressed, does not play on a speaker of the Pi, where a podcast would.
+- This is about the devices. A playlist that phones share through the Pi, and items sent to another phone, still hold a song's name there, because the
+  other phone may not have the page (ADR 305). They hold no address.
 - A queue sent with a song in it loses the name of its list on the device, also for the other items.
 - The TV shows "🎤 a karaoke song" where it shows a title.
 - A device that fetches the film by itself learns the film's address. It has to, to play it.

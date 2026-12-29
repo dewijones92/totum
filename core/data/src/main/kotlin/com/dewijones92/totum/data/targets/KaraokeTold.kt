@@ -41,14 +41,14 @@ public fun TargetQueueRequest.asTold(page: KaraokePageAsk?): TargetQueueRequest 
 }
 
 /** [page] goes along while the device holds a karaoke song: a Pi that started again has forgotten it. */
-public fun TargetControl.asTold(page: KaraokePageAsk?): TargetControl {
-    return copy(sleep = sleep?.asTold(), edit = (edit as? QueueEdit.PutBack)?.asTold() ?: edit, karaoke = page)
-}
+public fun TargetControl.asTold(page: KaraokePageAsk?): TargetControl =
+    copy(sleep = sleep?.asTold(), edit = edit?.asTold(), karaoke = page)
 
-private fun QueueEdit.PutBack.asTold(): QueueEdit.PutBack = if (!item.isKaraoke) {
-    this
-} else {
-    copy(item = item.asTold(), groupTitle = groupTold(groupId, groupTitle))
+private fun QueueEdit.asTold(): QueueEdit = when {
+    this is QueueEdit.PutBack && item.isKaraoke ->
+        copy(item = item.asTold(), groupTitle = groupTold(groupId, groupTitle))
+    this is QueueEdit.ShuffleTogether && ids.any(KaraokeIds::isOne) -> copy(title = GROUP)
+    else -> this
 }
 
 /** The karaoke page's own group has the page's name in the app. Any other can have a song's name, or a person's. */
