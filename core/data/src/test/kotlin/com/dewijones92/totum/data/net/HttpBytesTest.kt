@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.net
 
 import com.dewijones92.totum.common.HttpUrl
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -10,13 +11,18 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
 
 class HttpBytesTest {
@@ -47,14 +53,35 @@ class HttpBytesTest {
     }
 
     @Test
-    fun `a cancel does not wait for a server that is silent`() = runBlocking {
-        val address = HttpUrl.of(server.url("/a.mp3").toString())
-        val asking = launch(Dispatchers.IO) {
-            OkHttpClient.Builder().readTimeout(0, TimeUnit.SECONDS).build().fetchBytes(address, atMost = 300)
-        }
-        withContext(Dispatchers.IO) { server.takeRequest() }
+    fun `a cancel does not wait for a server that says nothing`() = cancelWhileItIsSilent(said = "")
 
-        withTimeout(10_000) { asking.cancelAndJoin() }
+    @Test
+    fun `a cancel does not wait for a server that stops in the middle of the file`() =
+        cancelWhileItIsSilent(said = "HTTP/1.1 200 OK\r\nContent-Length: 300\r\n\r\nabc")
+
+    private fun cancelWhileItIsSilent(said: String) = runBlocking {
+        val waits = CompletableDeferred<Unit>()
+        val tellsWhenItWaits = object : EventListener() {
+            override fun requestHeadersEnd(call: Call, request: Request) {
+                if (said.isEmpty()) waits.complete(Unit)
+            }
+
+            override fun responseBodyStart(call: Call) {
+                waits.complete(Unit)
+            }
+        }
+        val client = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).eventListener(tellsWhenItWaits).build()
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { silent ->
+            val address = HttpUrl.of("http://127.0.0.1:${silent.localPort}/a.mp3")
+            val asking = launch(Dispatchers.IO) { client.fetchBytes(address, atMost = 300) }
+            withContext(Dispatchers.IO) { silent.accept() }.use { line ->
+                line.getOutputStream().write(said.toByteArray())
+                withTimeout(10_000) {
+                    waits.await()
+                    asking.cancelAndJoin()
+                }
+            }
+        }
     }
 
     @Test
