@@ -21,6 +21,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
 import com.dewijones92.totum.playback.PlaybackProblem
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.PlayerLoudness
 import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.ScreenTargets
 import com.dewijones92.totum.playback.SeekSteps
@@ -28,6 +29,7 @@ import com.dewijones92.totum.playback.SkipDirection
 import com.dewijones92.totum.playback.StreamFailure
 import com.dewijones92.totum.playback.VideoRung
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.WentAway
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
@@ -132,6 +134,9 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         nearbyProblemFlow.value = problem
         nearbyMissFlow.value = NearbyMiss(device.id, nearbyConnects.size)
     }
+
+    public val wentAwayFlow: MutableStateFlow<WentAway?> = MutableStateFlow(null)
+    override val wentAway: StateFlow<WentAway?> = wentAwayFlow
 
     public val nearbyProblemFlow: MutableStateFlow<String?> = MutableStateFlow(null)
     override val nearbyProblem: StateFlow<String?> = nearbyProblemFlow
@@ -478,7 +483,17 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     override fun setFadeLevel(level: Float) {
         fadeLevels += level
+        loudness.fadeTo(level)
     }
+
+    public val heardLevels: MutableList<Float> = CopyOnWriteArrayList()
+    private val loudness: PlayerLoudness = PlayerLoudness(::hearLoudness)
+
+    private fun hearLoudness() {
+        heardLevels += loudness.level
+    }
+
+    override fun lowerForASound(): AutoCloseable = loudness.lower()
 
     public var castVolumeAsked: Float? = null
 

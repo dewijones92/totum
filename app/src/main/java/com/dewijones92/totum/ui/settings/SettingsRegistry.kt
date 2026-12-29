@@ -7,6 +7,7 @@ internal enum class SettingsSubPage {
     IMPORT_EXPORT,
     EXSURGE,
     DAILY_ALARMS,
+    CLOCK,
     WORK_APPS,
     BEDTIME,
     PHONE_USE,
@@ -149,6 +150,13 @@ internal enum class SettingsRow(
         R.string.dailyalarm_settings_row,
         keywords = "alarm reminder pickup morning",
         page = SettingsSubPage.DAILY_ALARMS,
+    ),
+    CLOCK(
+        R.string.clock_name,
+        R.string.clock_name,
+        R.string.clock_intro,
+        "timer countdown stopwatch laps meal keep screen on awake lock child big",
+        SettingsSubPage.CLOCK,
     ),
     WORK_APPS(
         R.string.work_apps_name,

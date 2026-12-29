@@ -11,6 +11,10 @@ internal class CastHandoff<T : Any>(private val idOf: (T) -> String) {
 
     private var armed: T? = null
 
+    /** The item was played to its end there. A receiver says so only once, and then has no item any more. */
+    var isOver = false
+        private set
+
     fun started(item: T, positionMs: Long, why: String) {
         if (this.item?.let(idOf) != idOf(item) || this.positionMs != positionMs) {
             Diag.log("cast", "hand-over now ${idOf(item)} at ${positionMs}ms ($why)")
@@ -18,6 +22,7 @@ internal class CastHandoff<T : Any>(private val idOf: (T) -> String) {
         this.item = item
         this.positionMs = positionMs.coerceAtLeast(0)
         armed = null
+        isOver = false
     }
 
     fun armed(item: T) {
@@ -34,7 +39,13 @@ internal class CastHandoff<T : Any>(private val idOf: (T) -> String) {
     }
 
     fun progressed(positionMs: Long) {
-        if (item != null) this.positionMs = positionMs.coerceAtLeast(0)
+        if (item == null) return
+        this.positionMs = positionMs.coerceAtLeast(0)
+        isOver = false
+    }
+
+    fun over(id: String) {
+        isOver = item?.let(idOf) == id
     }
 
     fun sourceOf(receiverItem: T?): String = when {

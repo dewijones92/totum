@@ -43,6 +43,10 @@ sealed interface ActiveMode {
         override val diagName = "sleep-timer"
     }
 
+    data object TimerRunning : ActiveMode {
+        override val diagName = "timer"
+    }
+
     data object DataLimit : ActiveMode {
         override val diagName = "data-limit"
     }
@@ -56,6 +60,7 @@ data class ModeInputs(
     val quietHours: Boolean = false,
     val sleepTimer: Boolean = false,
     val dataLimit: Boolean = false,
+    val timer: Boolean = false,
 )
 
 private const val NORMAL_SPEED_TOLERANCE = 0.001f
@@ -72,6 +77,7 @@ fun activeModesOf(inputs: ModeInputs): List<ActiveMode> = buildList {
     if (inputs.kidLocked) add(ActiveMode.KidLock)
     if (inputs.quietHours) add(ActiveMode.QuietHours)
     if (inputs.sleepTimer) add(ActiveMode.SleepTimer)
+    if (inputs.timer) add(ActiveMode.TimerRunning)
     if (inputs.dataLimit) add(ActiveMode.DataLimit)
 }
 

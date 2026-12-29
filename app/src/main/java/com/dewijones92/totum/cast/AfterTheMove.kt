@@ -2,6 +2,7 @@ package com.dewijones92.totum.cast
 
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.WentAway
 
 /** What happens to the item that plays when a Chromecast takes it over, or gives it back. */
 internal enum class AfterTheMove { NOTHING, REPLAY, REPLAY_UNLESS_RIGHT }
@@ -13,6 +14,14 @@ internal fun afterTheMove(state: PlaybackState, onTv: Boolean, otherFile: Boolea
     onTv -> AfterTheMove.REPLAY_UNLESS_RIGHT
     else -> AfterTheMove.REPLAY
 }
+
+/** On the way back from a TV that went away by itself nobody asked to hear the item here, so it waits (ADR 336). */
+internal fun asItWaits(before: PlaybackState?, gone: WentAway?): PlaybackState? =
+    if (gone == null || gone.itemId != before?.itemId) {
+        before
+    } else {
+        before.copy(positionMs = gone.atMs, wantsToPlay = false, isPlaying = false)
+    }
 
 internal val PlaybackState.replayable: Boolean
     get() = !hasEnded && !live && kind != MediaKind.PODCAST

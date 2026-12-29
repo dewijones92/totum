@@ -9,6 +9,7 @@ import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.targets.HandedResolve
+import com.dewijones92.totum.data.targets.KaraokePageAsk
 import com.dewijones92.totum.data.targets.PhoneFiles
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
@@ -28,6 +29,7 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.data.targets.TroubleKind
+import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.KaraokeSongId
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -140,7 +142,15 @@ class TargetsRepositoryTest {
         handOver = { item -> HandedResolve(item.item.id.value, "stored-lookup") },
         phoneFiles = phoneFiles,
         playLog = { item, on, _ -> recorded += item.item.id.value to on },
+        karaoke = KaraokeOnDevices(
+            { karaokePage.takeIf { hasThePage } },
+            { id -> tinBoat.takeIf { it.item.id == id } },
+        ),
     )
+    private var hasThePage = true
+    private val karaokePage = KaraokePageAsk("https://songs.example/sing", singer = false)
+    private val tinBoat =
+        PlayableItem(item("karaoke:tin-boat").item, PlayHandle.Karaoke(KaraokeSongId.parse("tin-boat")!!))
     private val recorded = mutableListOf<Pair<String, PlayedOn>>()
     private val resumePoints = mutableMapOf<String, Long>()
     private var fade = 20.seconds
@@ -369,8 +379,8 @@ class TargetsRepositoryTest {
         uri = "content://media/external/video/media/42",
     ).toPlayableOrNull()!!
 
-    private suspend fun selectTv() {
-        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+    private suspend fun selectTv(karaoke: Boolean = false) {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv), karaoke = karaoke))
         repository.refresh("test")
         repository.select("lg-tv")
     }
@@ -433,17 +443,70 @@ class TargetsRepositoryTest {
     }
 
     @Test
-    fun `a karaoke song is not sent to the home server yet, and plays here with the reason`() = runTest {
+    fun `a karaoke song is not sent to an older home server, and plays here with the reason`() = runTest {
         selectTv()
-        val song = PlayableItem(item("karaoke:tin-boat").item, PlayHandle.Karaoke(KaraokeSongId.parse("tin-boat")!!))
 
-        repository.take(listOf(song), QueueMode.PLAY, null, null)
+        repository.take(listOf(tinBoat), QueueMode.PLAY, null, null)
         scope.advanceUntilIdle()
 
         assertTrue(api.queued.isEmpty())
         assertEquals(1, playedHere.size)
         val end = ended.single().end as OperationEnd.Failed
         assertTrue(end.why, PhoneFiles.noKaraokeYet in end.why)
+    }
+
+    @Test
+    fun `without the karaoke page a song stays here, and the reason says that the page is missing`() = runTest {
+        hasThePage = false
+        selectTv(karaoke = true)
+
+        repository.take(listOf(tinBoat), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        assertTrue(api.queued.isEmpty())
+        val end = ended.single().end as OperationEnd.Failed
+        assertTrue(end.why, PhoneFiles.noKaraokePage in end.why)
+    }
+
+    @Test
+    fun `a home server that can play karaoke is told the page and the id, and this phone shows the name`() = runTest {
+        selectTv(karaoke = true)
+
+        repository.take(listOf(tinBoat), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        val sent = api.queued.single().second
+        assertEquals(karaokePage, sent.karaoke)
+        assertEquals(listOf("karaoke:tin-boat" to KaraokeIds.UNNAMED), sent.items.map { it.itemId to it.title })
+        assertTrue(playedHere.isEmpty())
+        val shown = repository.targets.value.single { it.target.id == "lg-tv" }.entries.single().item
+        assertEquals("Episode karaoke:tin-boat", shown.title)
+    }
+
+    @Test
+    fun `the page is told again with what is asked of a device that holds a song, and of no other`() = runTest {
+        selectTv(karaoke = true)
+        repository.command("lg-tv", TargetAction.PAUSE)
+        repository.take(listOf(tinBoat), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        repository.command("lg-tv", TargetAction.PLAY)
+        scope.advanceUntilIdle()
+
+        assertEquals(listOf(null, karaokePage), api.controlled.map { it.second.karaoke })
+    }
+
+    @Test
+    fun `a song that the home server refuses plays here with its sentence`() = runTest {
+        selectTv(karaoke = true)
+        api.queueAnswer = HomeAnswer.No("🏠 the karaoke page is on the home network", httpCode = 422)
+
+        repository.take(listOf(tinBoat), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        assertEquals(listOf(Replayed(listOf("karaoke:tin-boat"), QueueMode.PLAY)), playedHere)
+        val end = ended.single().end as OperationEnd.Failed
+        assertTrue(end.why, "the karaoke page is on the home network" in end.why)
     }
 
     @Test
