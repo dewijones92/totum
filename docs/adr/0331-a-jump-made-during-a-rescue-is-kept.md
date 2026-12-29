@@ -30,6 +30,8 @@ of them has ended, nothing is left behind.
   [ADR 310](0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md)), and the same from the notification, a headset or a watch. The app hears of
   those last ones from the session (`OutsideJumps`), because only the session knows who asked. The page a browser plays on moves the
   player itself, so it says so (`OutsideJumps.jumpedOnAPage`).
+- **A jump that the player refuses** because nothing of the item has loaded yet (its first start failed, say) counts too, and that place is
+  shown at once. A jump that is refused for another reason, in something that cannot be jumped in, does not.
 - **What is not.** Playing on, and Totum's own moves: past a segment, past silence, to a start that waited for the length, or to where
   another device had got to.
 - **A jump to 0 is a place.** A start at 0 means "look up the saved place", so the jump is handed over as a jump and not as a number.

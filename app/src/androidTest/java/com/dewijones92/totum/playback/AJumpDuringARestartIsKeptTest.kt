@@ -107,6 +107,29 @@ class AJumpDuringARestartIsKeptTest {
         }
     }
 
+    /** The player refuses a jump in an item that it has not opened, so only the memory can keep it. */
+    @Test
+    fun aJumpAfterAStartThatLoadedNothingIsKept(): Unit = runBlocking<Unit>(Dispatchers.Main) {
+        controller.jumps.during(item.id, "test") {
+            val nothing = File(context.cacheDir, "not-there.wav").absolutePath
+            controller.play(item, MediaKind.PODCAST, localPath = nothing, startPositionMs = PLACE_MS)
+            val failed = withTimeoutOrNull(TIMEOUT_MS) {
+                while (controller.player?.playerError == null) delay(PlaybackWaits.POLL_MS)
+                true
+            }
+            assertNotNull("it did not fail. ${trail()}", failed)
+
+            controller.seekTo(JUMP_MS)
+            controller.seekBackward()
+            val wanted = JUMP_MS - SeekSteps.BACK_MS
+            assertEquals("the jump is not kept. ${trail()}", wanted, controller.jumps.of(item.id)?.toMs)
+            assertEquals("the place that is shown. ${trail()}", wanted, controller.state.value?.positionMs)
+
+            start(at = PLACE_MS)
+            assertPlaysFrom(wanted)
+        }
+    }
+
     private fun start(at: Long) =
         controller.play(item, MediaKind.PODCAST, localPath = file.absolutePath, startPositionMs = at)
 

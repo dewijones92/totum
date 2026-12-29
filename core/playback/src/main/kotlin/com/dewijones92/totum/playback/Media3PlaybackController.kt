@@ -777,10 +777,17 @@ public class Media3PlaybackController(
     /**
      * Before each seek that a person asked for; Totum's own, past a segment say, do not come here. The place is worked
      * out and not read back: a [MediaController] sent to the place it was last told of still gives the one before.
+     * One that has loaded nothing refuses the jump, and the start that is on its way can still go there.
      */
     private fun MediaController.personJumps(command: Int, toMs: Long) {
-        val id = namedId(this)?.takeIf { isCommandAvailable(command) } ?: return
+        val id = namedId(this)?.takeIf { isCommandAvailable(command) || hasNotLoaded } ?: return
         jumps.jumped(MediaItemId(id), toMs.coerceIn(0, duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
+    }
+
+    /** The player's place, or the jump that it could not follow yet. */
+    private fun MediaController.placeNow(): Long {
+        val jump = namedId(this)?.let { jumps.of(MediaItemId(it)) }?.takeIf { hasNotLoaded }
+        return jump?.toMs ?: currentPosition.coerceAtLeast(0)
     }
 
     override fun togglePlayPause() {
@@ -858,7 +865,7 @@ public class Media3PlaybackController(
         withController {
             resetSeekGuard.clear()
             it.noteIfRefused(Player.COMMAND_SEEK_BACK, "seek back")
-            it.personJumps(Player.COMMAND_SEEK_BACK, it.currentPosition - it.seekBackIncrement)
+            it.personJumps(Player.COMMAND_SEEK_BACK, it.placeNow() - it.seekBackIncrement)
             it.seekBack()
             _state.value = it.currentPlaybackState()
         }
@@ -868,7 +875,7 @@ public class Media3PlaybackController(
         withController {
             resetSeekGuard.clear()
             it.noteIfRefused(Player.COMMAND_SEEK_FORWARD, "seek forward")
-            it.personJumps(Player.COMMAND_SEEK_FORWARD, it.currentPosition + it.seekForwardIncrement)
+            it.personJumps(Player.COMMAND_SEEK_FORWARD, it.placeNow() + it.seekForwardIncrement)
             it.seekForward()
             _state.value = it.currentPlaybackState()
         }
@@ -1846,7 +1853,7 @@ public class Media3PlaybackController(
                 MediaKind.VIDEO
             },
             isPlaying = isPlaying,
-            positionMs = currentPosition.coerceAtLeast(0),
+            positionMs = placeNow(),
             durationMs = duration.takeIf { it > 0 },
             // The rate the USER chose, not the player's current one: skip-silence used to race through
             // dead air at up to 8x, and reporting that made the speed button flick to "4x" during
