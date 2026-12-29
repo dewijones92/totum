@@ -13,6 +13,7 @@ import os
 import pathlib
 import re
 import socket
+import statistics
 import struct
 import subprocess
 import sys
@@ -167,7 +168,8 @@ def second_on(picture, wide=0.25):
 
 def loudness_in(said):
     """How loud what Android plays is, in dB under the loudest there is, by its own notes (`dumpsys media.audio_flinger`):
-    the loudest tenth of a second or so of the last ones it wrote down. None when it wrote nothing down."""
+    the middle one of the last ones it wrote down, about a second of them. The click of a tap is louder than a quiet film,
+    but it is over in a few of them. None when it wrote nothing down."""
     newest = None
     for part in said.split("Signal power history")[1:]:
         lines = []
@@ -179,7 +181,7 @@ def loudness_in(said):
         clean = re.sub(r"\d\d-\d\d \d\d:\d\d:\d\d\.\d+|sum\([^)]*\)", " ", " ".join(lines))
         powers = [float(power) for power in re.findall(r"-?\d+\.\d+", clean)]
         if when and powers and (newest is None or when[-1] > newest[0]):
-            newest = when[-1], max(powers[-LOOKS_BACK:])
+            newest = when[-1], statistics.median(powers[-LOOKS_BACK:])
     return newest and newest[1]
 
 

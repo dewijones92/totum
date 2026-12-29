@@ -57,12 +57,16 @@ class HowLoudItIsTest(unittest.TestCase):
            "  Local log:\n 12-29 10:00:09.000 a line with -1.0 in it\n")
 
     def test_the_newest_of_several_is_taken_without_times_and_sums(self):
-        self.assertEqual(-43.9, driver.loudness_in(self.OLD + self.NOW))
-        self.assertEqual(-43.9, driver.loudness_in(self.NOW + self.OLD))
+        self.assertEqual(-44.0, driver.loudness_in(self.OLD + self.NOW))
+        self.assertEqual(-44.0, driver.loudness_in(self.NOW + self.OLD))
 
     def test_only_the_last_ones_count(self):
         many = " ".join(["-10.0"] + ["-50.0"] * driver.LOOKS_BACK)
         self.assertEqual(-50.0, driver.loudness_in(f"Signal power history:\n 12-29 10:00:05.000: [ {many} ]\n"))
+
+    def test_the_click_of_a_tap_is_not_the_film(self):
+        after_a_tap = " ".join(["-86.5"] * 12 + ["-50.3", "-50.3", "-83.7"] + ["-86.5"] * 5)
+        self.assertEqual(-86.5, driver.loudness_in(f"Signal power history:\n 12-29 10:00:05.000: [ {after_a_tap} ]\n"))
 
     def test_nothing_noted_is_nothing_known(self):
         self.assertIsNone(driver.loudness_in("Output thread 0x7f, name AudioOut_D\n"))
