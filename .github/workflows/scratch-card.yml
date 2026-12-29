@@ -1,0 +1,115 @@
+name: Scratch next
+
+on:
+  push:
+    branches: [scratch/ladder-card]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scratch-card
+  cancel-in-progress: true
+
+jobs:
+  style:
+    name: Style and duplicates
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up the gate's tools
+        id: tools
+        timeout-minutes: 10
+        uses: ./.github/actions/gate-tools
+      - name: Preflight
+        run: |
+          rm -rf .github/workflows/scratch-card.yml tools/scratch
+          python3 tools/ci/preflight.py
+      - name: Detekt
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew detekt --no-daemon --continue
+      - name: What detekt would change
+        if: ${{ !cancelled() }}
+        run: git diff -- '*.kt'
+      - name: CPD
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew cpdCheck --no-daemon
+      - name: Test APKs
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin :tv:compileDebugKotlin --no-daemon --continue
+  tests:
+    name: Unit tests and faults
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up the gate's tools
+        id: tools
+        timeout-minutes: 10
+        uses: ./.github/actions/gate-tools
+      - run: ./gradlew :core:cast:test :core:playback:testDebugUnitTest :cli:test --no-daemon --continue
+      - name: Which failed
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/test-summary.py "Unit tests" $(ls -d */build/test-results */*/build/test-results 2>/dev/null)
+      - name: Faults
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          C=core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast
+          T=cli/src/main/kotlin/com/dewijones92/totum/cli/serve
+          bad=0
+          try() { # name, file, sed, module, test
+            sed -i "$3" $2
+            git diff --quiet $2 && { echo "$1: the fault did not go in"; bad=1; return; }
+            ./gradlew $4 --tests "*$5" --no-daemon > out.txt 2>&1 && { echo "$1: NOT SEEN"; bad=1; }
+            echo "== $1"; grep -E ' FAILED|^e: |Error: ' out.txt | sort -u; grep -q "$5 > .*FAILED" out.txt || bad=1
+            git checkout -q -- $2
+          }
+          try "once a second to the end" $C/control/RendererWatch.kt 's/pollMs.coerceAtMost(CLOSER_POLL_MS)/pollMs/' :core:cast:test TheEndIsHeardSoonTest
+          try "never a Stop" $C/control/DlnaControl.kt 's/if (!isStopped) runCatching/if (false) runCatching/' :core:cast:test DlnaControlTest
+          try "always a Stop" $C/control/DlnaControl.kt 's/if (!isStopped) runCatching/if (true) runCatching/' :core:cast:test DlnaControlTest
+          try "early trouble counts" $T/targets/DeckNext.kt 's/found.takeUnless { it.failed }/found/' :cli:test TargetDeckMakesTheNextReadyTest
+          try "sleep is not asked" $T/targets/TargetDeck.kt 's/if (pending != null || sleep.endsWith(current)) return null/if (pending != null) return null/' :cli:test TargetDeckMakesTheNextReadyTest
+          try "what is ready is not used" $T/cast/ChromecastPlayer.kt 's/following.take(readyFor(request, item)) ?: walk/walk/' :cli:test TheNextOneIsReadyForACastTest
+          try "the settings do not count" $T/cast/ChromecastPlayer.kt 's/control.format, "${request.sound}")/control.format, "")/' :cli:test TheNextOneIsReadyForACastTest
+          P=core/playback/src/main/kotlin/com/dewijones92/totum/playback
+          W=":core:playback:testDebugUnitTest"
+          try "it does not go on by itself" $P/cast/CastControlPlayer.kt 's/goesOn = goesOnLocked()/goesOn = false/' $W TheNextOneWaitsBehindItTest
+          try "a paused look throws the ready one away" $P/cast/CastControlPlayer.kt 's/if (arrivedGeneration != loadGeneration) return$/if (false) return/' $W TheNextOneWaitsBehindItTest
+          try "its own place is lost" $P/cast/CastControlPlayer.kt 's/place.askFor(next.startAtMs)/place.askFor(0)/' $W TheNextOneWaitsBehindItTest
+          exit $bad
+  emulator:
+    name: On an emulator
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    env:
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          script: |
+            tools/ci/emulator-ready.py
+            ./gradlew :core:playback:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.dewijones92.totum.playback.cast.TheNextOneIsACrossingTest,com.dewijones92.totum.playback.cast.WhatANearbyTvIsToldAboutThePictureTest,com.dewijones92.totum.playback.cast.WhatTheServiceTellsTheAppOfANearbyTvTest
+      - if: always()
+        run: |
+          grep -rhE -A3 '<failure' --include=*.xml */build/outputs/androidTest-results */*/build/outputs/androidTest-results | cut -c1-600 || true
+          grep -rhoE '<testsuite name="[^"]*" tests="[0-9]*" failures="[0-9]*" errors="[0-9]*" skipped="[0-9]*"' --include=*.xml */build/outputs/androidTest-results */*/build/outputs/androidTest-results || true
