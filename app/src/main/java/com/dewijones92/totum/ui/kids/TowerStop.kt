@@ -107,7 +107,7 @@ private fun Planned(nth: Int, wide: Float, tall: Float, corner: Offset, modifier
         .then(modifier)
         .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithCache {
-            val thick = size.height * 0.07f
+            val thick = size.height * LINE
             val shape = battlements(Size(size.width - thick, size.height - thick))
             val windows = windowsOf(nth)
             val dashes = PathEffect.dashPathEffect(floatArrayOf(thick * 2.4f, thick * 1.6f))
@@ -117,7 +117,7 @@ private fun Planned(nth: Int, wide: Float, tall: Float, corner: Offset, modifier
                     drawPath(shape, KidsLight, style = Stroke(thick))
                     drawPath(shape, KidsInk, style = Stroke(thick * 0.6f, pathEffect = dashes))
                 }
-                drawPath(windows, KidsTunnel, alpha = 0.45f)
+                drawPath(windows, KidsTunnel, alpha = 0.75f)
             }
         },
 )
@@ -143,11 +143,11 @@ private fun battlements(size: Size) = Path().apply {
 
 internal fun windowsIn(wide: Float, tall: Float, many: Int): List<Rect> {
     val rows = if (many > 3) listOf(many - many / 2, many / 2) else listOf(many)
-    val storey = tall * (1f - BODY) / rows.size
-    val across = minOf(tall * 0.26f, wide / (rows.first() + 0.3f) * 0.6f)
+    val storey = tall * (1f - BODY - LINE) / rows.size
+    val slot = wide / (rows.first() + 0.5f)
+    val across = minOf(tall * 0.26f, slot * 0.6f)
     val high = minOf(tall * 0.42f, storey * 0.66f)
     return rows.flatMapIndexed { row, inRow ->
-        val slot = wide / (inRow + 0.3f)
         List(inRow) { nth ->
             val middle = Offset(wide / 2 + (nth - (inRow - 1) / 2f) * slot, tall * BODY + storey * (row + 0.5f))
             Rect(middle - Offset(across, high) / 2f, Size(across, high))
@@ -178,3 +178,4 @@ internal const val KIDS_WALL_TAG = "kids-wall-"
 internal const val KIDS_PLAN_TAG = "kids-plan-"
 private const val TOOTH = 0.2f
 private const val BODY = 0.25f
+internal const val LINE = 0.07f

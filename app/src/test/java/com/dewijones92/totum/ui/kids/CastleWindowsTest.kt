@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.kids
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import org.junit.Assert.assertEquals
@@ -20,12 +19,16 @@ class CastleWindowsTest {
     }
 
     @Test
-    fun `the windows stand inside the wall, clear of its teeth and of each other`() {
+    fun `the windows stand inside the wall, clear of its teeth, its outline and each other`() {
         blocks.forEach { block ->
-            val wall = Rect(Offset(0f, block.height * 0.25f), Size(block.width, block.height * 0.75f))
+            val line = block.height * LINE
+            val wall = Rect(line, block.height * 0.25f, block.width - line, block.height - line)
             (1..5).forEach { many ->
                 val windows = windowsIn(block.width, block.height, many)
-                assertTrue("$many in $block", windows.all { wall.contains(it.topLeft) && wall.contains(it.bottomRight) })
+                assertTrue(
+                    "$many in $block",
+                    windows.all { wall.contains(it.topLeft) && wall.contains(it.bottomRight) },
+                )
                 val touching = windows.flatMapIndexed { nth, one -> windows.drop(nth + 1).filter(one::overlaps) }
                 assertEquals("$many in $block", emptyList<Rect>(), touching)
             }
