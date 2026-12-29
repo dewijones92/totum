@@ -2,7 +2,7 @@
 title: Each chapter of the kids' story is a world with its own map, and most new things to do are a sorting or a rubbing
 kind: adr
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 317. Each chapter of the kids' story is a world with its own map, and most new things to do are a sorting or a rubbing
@@ -51,7 +51,7 @@ Feeding is by the word and not by size, as ADR 316 had it: it is the one game he
 ### The levels steer them
 
 Each stop takes its size from the level of the game that practises the same thing, in the language that is spoken: counting for digging, washing and the tower; finding for feeding, shapes and colours; pairs for the skeleton. Three pieces at the
-first level, up to five or six. They do not move a level themselves: a stop has no way to do badly.
+first level, up to five or six. (This paragraph is replaced by [ADR 352](0352-the-kids-story-grows-with-the-child.md): each kind of movement has a size of its own, which moves with how the places went.)
 
 ### Old journeys
 
