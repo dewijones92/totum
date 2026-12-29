@@ -20,7 +20,9 @@ A web browser with the real uBlock Origin in it, as an app of its own beside Tot
 - **Tabs**: ordinary and 🕶️ private ones, 60 at most. Ordinary tabs come back after a restart, and load when they are opened.
 - **On a tablet** it asks sites for their page for a computer, on a phone for the one for a phone.
 - **Menu**: uBlock Origin on this page, uBlock Origin's settings, 🧹 Clear everything, and About, with both versions and the age of the engine.
-- **When something is stopped**, a line says what and why: home network, another app, camera, microphone, place, notifications, a file.
+- **When something is stopped**, a line says what and why: home network, another app, camera, microphone, place, notifications, a file, or uBlock
+  Origin that stopped.
+- **When a page could not be opened**, back returns to the page before it.
 
 ## Where it lives
 

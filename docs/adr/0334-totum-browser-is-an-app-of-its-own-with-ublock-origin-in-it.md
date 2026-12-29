@@ -31,23 +31,34 @@ hides, brings back and survives its own update inside an app of ours, and that t
   talks to it. The blocking code stays as it is. The filter lists still renew themselves. "About" says "uBlock Origin, with one file added
   by Totum".
 - **No page before uBlock.** At a start the first page waits until uBlock says it is ready. When it does not start, the browser says so and the
-  person chooses: try again, or go on without it, and then a sign stays.
+  person chooses: try again, or go on without it, and then a sign stays above the page. Only a page that fills the screen has no sign: it would lie
+  over a film. It is back when the full screen ends.
+- **The same when uBlock stops later.** Links, 🔄, back, forward and new windows then open nothing, and a sentence says so. The browser does not
+  repeat such a step by itself, because it cannot tell a link from a form and would send the form empty. 🔄 opens the page that was stopped.
 - **Compiled against Android 37.2, all modules**, because GeckoView asks for it.
 
 ### The walls
 
 - **The home network.** A page that leads there by itself, by a link, a redirect or a script, is stopped, and the engine's own block of a page's
   requests to the local network is on. The engine lets a whole page through by default when a name turns into a home address later; that is switched
-  off, and no page opens before it is. The person may still type a home address. On Android 17 the system itself stops the browser there,
+  off, and no page opens before it is. When that cannot be switched off, no page opens at all. The person may still type a home address. On Android 17 the system itself stops the browser there,
   because it does not ask for that permission.
+- **Only what the person typed counts as the person.** The engine trusts an address that the app itself gives it, also when its name turns out to be in
+  the home. So a page from another app, from a tab of last time or after 🔄 is loaded as if it came from outside, and the engine stops it there. When a
+  typed site sends the person on to another site, that one is loaded anew as from outside too. The price: a site may not recognise the
+  sign-in on the first page that is opened this way, if it only accepts it from its own pages (a cookie with `SameSite=Strict`).
 - **What a page may ask for.** Camera, microphone, place, notifications and the devices beside this one: never, with a sentence that says so.
-  Protected films and cookies inside another site's page: asked, each time. A page opens no other app.
+  Protected films and cookies inside another site's page: asked. The engine remembers a yes until "Clear everything", and the question says so; a no is
+  asked again next time, and a question leaves with its page. A page opens no other app.
 - **Private tabs** keep nothing on the device, and uBlock works in them. **"Clear everything"** closes the tabs and forgets every sign-in, cookie
   and permission; what somebody hid stays.
 - **"Forgets" means on the disk too.** Left alone, the engine keeps a cleared cookie readable in its log for as long as the app runs and often longer,
   and the file of a page that was just closed for over a minute. So the cookie log is overwritten by the next write (two settings that the
   engine takes only at its start, from a file: `Engine.kt`), and after clearing the engine is told that memory is short, which makes it let
-  go of closed pages at once. If the browser is killed in that moment, the engine deletes such files itself when it next starts.
+  go of closed pages. That is usually enough, and on one emulator it was not: a page that the engine had thrown away was still there ten seconds
+  later. So the browser then deletes what lies in the engine's folder for thrown-away pages (`cache2/doomed`) itself, for two seconds, and logs how many files.
+  Only when that folder is empty does it say "Everything is cleared". The engine's source takes a file that is already gone calmly. If the
+  browser is killed in that moment, the engine deletes such files itself when it next starts.
 - **Nothing is kept of where somebody went.** There is no history and there are no saved passwords. The ordinary tabs that are open come back
   asleep after a restart, and load when they are opened.
 - **The log has counts only**, never an address, a title or a typed word.
@@ -60,7 +71,8 @@ signed with the same key can ask that question, and it hears yes or no. Another 
 and nothing else: it cannot read a tab, steer the browser or lead it into the home network.
 
 **What this cannot stop:** another browser on the same device, a page inside another app, and somebody who removes Totum: without Totum there is no lock
-to ask about. For a device a child keeps, Android's own parental controls are the stronger way.
+to ask about. The lock also ends when Totum's own process ends, for Totum itself and so for the browser too, because Totum does not write it
+down. For a device a child keeps, Android's own parental controls are the stronger way.
 
 **A gap for now:** when the browser comes back to the front with a page already open, that page stays in view until Totum has answered. That is usually
 a moment, and at most 10 seconds, when Totum has to start first. The second part covers the page when the answer takes longer than about half a second.
@@ -75,7 +87,7 @@ and the browser will say so before a sign-in.
 
 An engine that is behind has known holes, so there are three ways to notice it:
 
-1. Every night a job goes red when a newer engine or uBlock Origin has been out for more than seven days (`tools/browser/engine.py age`).
+1. Every night a job goes red when a newer engine or uBlock Origin has been out for more than seven days, counted from the first one after ours (`tools/browser/engine.py age`).
 2. The browser says so itself when its engine is more than 30 days old. It still opens.
 3. Totum's updater offers a newer browser in the Library.
 
@@ -84,7 +96,7 @@ writes the new hashes from the makers' own servers, the browser's tests run, and
 
 ### Its release
 
-A release called `browser`, whose two files are replaced at each merge that changes the browser. It is a prerelease and never Latest, because the phone,
+A release called `browser`, which the workflow makes at the first merge, and whose two files are replaced at each later merge that changes the browser. It is a prerelease and never Latest, because the phone,
 the Pi and the rule about merging read Latest; the workflow fails if Latest is ever not a release of the phone app. The version is in the
 release's name. Totum fetches the file for the device's chip, checks its size, its app and its signature like an update of its own, and
 hands it to Android to install.
@@ -98,7 +110,8 @@ never finishes half of an older browser, because the old file is gone from its a
 - **uBlock's signed file, untouched.** It works too. But then nothing outside uBlock can start its picker, and uBlock's own small window is the only
   way in. It stays the way back if the bridge ever stops working.
 - **Fetching the engine on first use.** Android wants a program's code to come with the app.
-- **Leaving out the check of the home network for typed addresses.** A person who types the address of their own router means it.
+- **Stopping a home address that the person types.** A person who types the address of their own router means it.
+- **Opening a stopped page by itself once uBlock is back.** It would be a second, empty send of a form.
 
 ## Consequences
 
@@ -112,6 +125,6 @@ never finishes half of an older browser, because the old file is gone from its a
 `:core:browser` on the JVM: addresses, walls, tabs, the door, the age of the engine. On Android 8, 14 and 16, against small made-up sites on the
 device itself: the walls and the private tab, each once with uBlock Origin and once without, where the same advert must then be seen; that
 no file of the browser holds anything a private tab's site was given or kept (cookies, storage, a typed word, the address), nor an ordinary one's after
-"Clear everything"; and what another app can do at the door. The build
+"Clear everything"; what another app can do at the door; and that every way in stays shut when the kid lock is on. The build
 that is shrunk for a release is opened once on Android 14, because shrinking can break what the other tests see working. The kid lock's answer is tested in Totum. Every one of these
 devices is an emulator with the chip of a PC: they say nothing about ARM, real speed or protected films.
