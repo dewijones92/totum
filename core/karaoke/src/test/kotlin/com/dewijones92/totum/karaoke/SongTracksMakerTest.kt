@@ -1,7 +1,11 @@
 package com.dewijones92.totum.karaoke
 
 import com.dewijones92.totum.common.HttpUrl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -12,13 +16,16 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
 
 class SongTracksMakerTest {
 
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val fetched = mutableListOf<String>()
+    /** The parts of a piece are asked for at the same time. */
+    private val fetched = Collections.synchronizedList(mutableListOf<String>())
     private var gone = emptySet<String>()
     private var room = Long.MAX_VALUE
 
@@ -102,6 +109,28 @@ class SongTracksMakerTest {
     }
 
     @Test
+    fun `one that was cancelled ends before the next begins, and does not take its file away`() = runTest {
+        val decoding = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        val maker = maker { bytes ->
+            decoding.countDown()
+            goOn.await()
+            decoded(bytes)
+        }
+        val first = launch(Dispatchers.IO) { maker.make(song()) {} }
+        withContext(Dispatchers.IO) { decoding.await() }
+        first.cancel()
+        val second = async(Dispatchers.IO) { maker.make(song()) {} }
+        withContext(Dispatchers.IO) { Thread.sleep(WAITING_MS) }
+        assertEquals("the second began while the first still worked", 3, fetched.size)
+
+        goOn.countDown()
+
+        assertEverySampleInItsPlace(second.await())
+        assertEquals(3 + 9, fetched.size)
+    }
+
+    @Test
     fun `a song without a singer has silence in the place of the voice`() = runTest {
         val made = maker().make(song(parts = listOf(SongPart.PIANO, SongPart.GUIDE))) {}
 
@@ -144,5 +173,6 @@ class SongTracksMakerTest {
         const val RATE = 8_000
         const val SAMPLES = 20_000
         const val CUT = 105
+        const val WAITING_MS = 100L
     }
 }

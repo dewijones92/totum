@@ -8,13 +8,17 @@ import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -63,32 +67,38 @@ class SongVolumes(
     val states: StateFlow<Map<KaraokeSongId, PartsState>> = _states.asStateFlow()
 
     @Volatile
-    private var askedFor: KaraokeSongId? = null
-    private var making: Pair<KaraokeSongId, Job>? = null
+    private var lookedAt: KaraokeSongId? = null
+    private var making: Making? = null
+
+    private class Making(val song: KaraokeSongId) {
+        lateinit var job: Job
+    }
 
     /** On the main thread, like every call here. */
     fun start(scope: CoroutineScope) {
         scope.launch { karaoke.settings.collect { player.setVolumes(it.heard) } }
+        val changed = karaoke.settings.map { it.volumes != null }.distinctUntilChanged()
         scope.launch {
-            player.playing.collect { item ->
+            combine(player.playing, changed) { item, _ -> item }.collect { item ->
                 val song = item?.let(KaraokeIds::parse) ?: return@collect
                 val gaveUp = _states.value[song].let { it is PartsState.Failed || it is PartsState.Stopped }
-                val wanted = karaoke.settings.value.volumes != null && !gaveUp
-                if (wanted && !player.playsParts(item)) prepare(song, scope, asked = false)
+                if (isWanted(song) && !gaveUp && !player.playsParts(item)) prepare(song, scope, asked = false)
             }
         }
     }
 
+    /** Somebody changed a volume, or looked at those of [song]: it may have been paused then, and plays on now. */
+    private fun isWanted(song: KaraokeSongId) = karaoke.settings.value.volumes != null || lookedAt == song
+
     /** Before [song] starts, so that it starts with its parts when they are here already. */
     suspend fun beforeItStarts(song: KaraokeSongId) {
-        val wanted = karaoke.settings.value.volumes != null || askedFor == song
-        val kept = if (wanted) keptOf(song) else null
+        val kept = if (isWanted(song)) keptOf(song) else null
         player.offer(KaraokeIds.id(song), kept)
     }
 
     /** A person looks at the volumes of [song], so that its parts are fetched on mobile data too. */
     fun lookAt(song: KaraokeSongId, scope: CoroutineScope) {
-        askedFor = song
+        lookedAt = song
         if (!player.playsParts(KaraokeIds.id(song))) prepare(song, scope, asked = true)
     }
 
@@ -97,13 +107,16 @@ class SongVolumes(
     fun set(volumes: TrackVolumes?) = karaoke.setVolumes(volumes)
 
     private fun prepare(song: KaraokeSongId, scope: CoroutineScope, asked: Boolean) {
-        val busy = making?.takeIf { it.second.isActive }
-        if (busy?.first == song) return
-        busy?.second?.cancel()
-        making = song to scope.launch { bring(song, asked) }
+        val busy = making?.takeIf { it.job.isActive }
+        if (busy?.song == song) return
+        busy?.job?.cancel()
+        val mine = Making(song)
+        mine.job = scope.launch(start = CoroutineStart.LAZY) { mine.bring(asked) }
+        synchronized(this) { making = mine }
+        mine.job.start()
     }
 
-    private suspend fun bring(song: KaraokeSongId, asked: Boolean) {
+    private suspend fun Making.bring(asked: Boolean) {
         val tracks = karaoke.withParts.value[song] ?: return
         val item = KaraokeIds.id(song)
         val file = keptOf(song) ?: run {
@@ -111,32 +124,32 @@ class SongVolumes(
                 Diag.log("karaoke", "dewidebug the parts of ${item.value} are not fetched: mobile data")
                 return
             }
-            make(song, tracks) ?: return
+            make(tracks) ?: return
         }
         player.offer(item, file)
-        say(song, PartsState.Here)
+        say(PartsState.Here)
         if (!player.playsParts(item)) player.startAgain(item)
     }
 
-    private suspend fun make(song: KaraokeSongId, tracks: KaraokeTracks): File? {
+    private suspend fun Making.make(tracks: KaraokeTracks): File? {
         var file: File? = null
-        say(song, PartsState.Coming(0f))
+        say(PartsState.Coming(0f))
         try {
             operations.track("karaoke-parts", OperationKind.SONG_PARTS, label) { progress ->
                 val made = maker.make(tracks) { share ->
-                    say(song, PartsState.Coming(share))
+                    say(PartsState.Coming(share))
                     progress.report(step = (share * PERCENT).toInt(), steps = PERCENT)
                 }
                 when (made) {
                     is MadeTracks.Ready -> OperationEnd.Done(1).also { file = made.file }
                     is MadeTracks.Failed -> {
-                        say(song, PartsState.Failed(made.why))
+                        say(PartsState.Failed(made.why))
                         OperationEnd.Failed(made.why.name)
                     }
                 }
             }
         } finally {
-            if (file == null && _states.value[song] is PartsState.Coming) say(song, PartsState.Stopped)
+            if (file == null && _states.value[song] is PartsState.Coming) say(PartsState.Stopped)
         }
         return file
     }
@@ -145,9 +158,9 @@ class SongVolumes(
         karaoke.withParts.value[song]?.let(maker::kept)
     }
 
-    private fun say(song: KaraokeSongId, state: PartsState) {
-        // One song at a time: what was said of an earlier one is old by now.
-        _states.value = mapOf(song to state)
+    /** Of the newest one only: an older one, which was cancelled, can come to its end after the newer one began. */
+    private fun Making.say(state: PartsState) = synchronized(this@SongVolumes) {
+        if (making === this) _states.value = mapOf(song to state)
     }
 
     private companion object {

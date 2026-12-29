@@ -7,13 +7,19 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.karaoke.DecodedSound
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Decodes one short sound file whole, or null when this device cannot. */
-public fun decodedPiece(file: ByteArray): DecodedSound? = try {
-    decode(file)
+public suspend fun decodedPiece(file: ByteArray): DecodedSound? = try {
+    val asked = currentCoroutineContext()
+    decode(file) { asked.ensureActive() }
+} catch (e: CancellationException) {
+    throw e
 } catch (e: IOException) {
     refused(e)
 } catch (e: IllegalStateException) {
@@ -27,7 +33,7 @@ private fun refused(e: Exception): DecodedSound? {
     return null
 }
 
-private fun decode(file: ByteArray): DecodedSound? {
+private fun decode(file: ByteArray, stillWanted: () -> Unit): DecodedSound? {
     val extractor = MediaExtractor()
     var codec: MediaCodec? = null
     try {
@@ -39,7 +45,7 @@ private fun decode(file: ByteArray): DecodedSound? {
         codec = MediaCodec.createDecoderByType(format.mime)
         codec.configure(format, null, null, 0)
         codec.start()
-        return codec.runThrough(extractor)
+        return codec.runThrough(extractor, stillWanted)
     } finally {
         codec?.release()
         extractor.release()
@@ -48,16 +54,26 @@ private fun decode(file: ByteArray): DecodedSound? {
 
 private val MediaFormat.mime: String get() = getString(MediaFormat.KEY_MIME).orEmpty()
 
-private fun MediaCodec.runThrough(extractor: MediaExtractor): DecodedSound? {
+private fun MediaCodec.runThrough(extractor: MediaExtractor, stillWanted: () -> Unit): DecodedSound? {
     val info = MediaCodec.BufferInfo()
     val sound = Collected()
-    var fed = false
-    while (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM == 0) {
-        if (!fed) fed = feed(extractor)
+    var fed = Fed.NOTHING
+    val finished = untilFinished(stillWanted) {
+        if (fed != Fed.ALL) fed = feed(extractor)
         val at = dequeueOutputBuffer(info, WAIT_US)
-        if (at < 0) continue
-        if (info.size > 0) sound.add(checkNotNull(getOutputBuffer(at)), info)
-        releaseOutputBuffer(at, false)
+        if (at >= 0) {
+            if (info.size > 0) sound.add(checkNotNull(getOutputBuffer(at)), info)
+            releaseOutputBuffer(at, false)
+        }
+        when {
+            at >= 0 && info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 -> Turn.FINISHED
+            at >= 0 || fed == Fed.SOME -> Turn.MOVED
+            else -> Turn.NOTHING
+        }
+    }
+    if (!finished) {
+        Diag.warn("karaoke", "dewidebug the decoder of a piece stood still for $STANDS_STILL_MS ms and is given up")
+        return null
     }
     val made = outputFormat
     val plain = !made.containsKey(MediaFormat.KEY_PCM_ENCODING) ||
@@ -70,16 +86,17 @@ private fun MediaCodec.runThrough(extractor: MediaExtractor): DecodedSound? {
     )
 }
 
-/** True once the whole file is in. */
-private fun MediaCodec.feed(extractor: MediaExtractor): Boolean {
+private enum class Fed { NOTHING, SOME, ALL }
+
+private fun MediaCodec.feed(extractor: MediaExtractor): Fed {
     val at = dequeueInputBuffer(WAIT_US)
-    if (at < 0) return false
+    if (at < 0) return Fed.NOTHING
     val size = extractor.readSampleData(checkNotNull(getInputBuffer(at)), 0)
     val over = size < 0
     val flags = if (over) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0
     queueInputBuffer(at, 0, maxOf(size, 0), if (over) 0 else extractor.sampleTime, flags)
     extractor.advance()
-    return over
+    return if (over) Fed.ALL else Fed.SOME
 }
 
 private class Collected {

@@ -10,6 +10,7 @@ import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -21,6 +22,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
 /** The real lookup and the real maker of the parts with a made-up page, a stand-in decoder and a stand-in player. */
@@ -52,6 +55,7 @@ class SongVolumesTest {
         }
 
         override suspend fun startAgain(item: MediaItemId) {
+            if (playing.value != item) return
             startedAgain++
             begin(item)
         }
@@ -72,7 +76,12 @@ class SongVolumesTest {
         var metered = false
         var gone = false
         var gate: CompletableDeferred<Unit>? = null
-        var fetched = 0
+        private val asked = AtomicInteger()
+        val fetched: Int get() = asked.get()
+
+        /** A decoder that is at work does not stop for a cancel. */
+        @Volatile var decoder = CountDownLatch(0)
+        val decoding = AtomicInteger()
         val volumes = SongVolumes(
             karaoke,
             SongTracksMaker(folder.root, ".wav", ::fetch, ::decode, room = { Long.MAX_VALUE }),
@@ -88,12 +97,14 @@ class SongVolumesTest {
         }
 
         private suspend fun fetch(address: HttpUrl): ByteArray? {
-            fetched++
+            asked.incrementAndGet()
             gate?.await()
             return if (gone) null else address.value.toByteArray()
         }
 
         private fun decode(bytes: ByteArray): DecodedSound {
+            decoding.incrementAndGet()
+            decoder.await()
             val channels = if ("piano" in bytes.decodeToString()) 2 else 1
             return DecodedSound(ShortArray(SAMPLES * channels) { 9 }, channels, RATE)
         }
@@ -127,11 +138,19 @@ class SongVolumesTest {
             test.runCurrent()
         }
 
-        fun pauseAndGoOn() {
+        fun pause() {
             player.playing.value = null
             settle()
+        }
+
+        fun goOn() {
             player.playing.value = id
             settle()
+        }
+
+        fun pauseAndGoOn() {
+            pause()
+            goOn()
         }
     }
 
@@ -227,6 +246,71 @@ class SongVolumesTest {
 
         assertEquals(asked, rig.fetched)
         assertNull(rig.player.offered[id])
+    }
+
+    @Test
+    fun `Try again at once after Cancel waits for the end of the one before, and is told at once`() = rig { rig ->
+        rig.play()
+        rig.decoder = CountDownLatch(1)
+        rig.look()
+        rig.await("the decoder") { rig.decoding.get() == 1 }
+        val said = mutableListOf<PartsState?>()
+
+        rig.operations.cancel(rig.operations.running.value.single().id)
+        rig.look()
+        assertEquals(PartsState.Coming(0f), rig.volumes.states.value[tinBoat])
+        backgroundScope.launch { rig.volumes.states.collect { said += it[tinBoat] } }
+        rig.settle()
+        assertEquals("the second one is at work beside the first", 1, rig.decoding.get())
+        rig.decoder.countDown()
+        rig.await("the parts") { rig.player.playsParts(id) }
+
+        assertEquals(PartsState.Here, rig.volumes.states.value[tinBoat])
+        assertFalse("$said", said.any { it is PartsState.Failed || it is PartsState.Stopped })
+        assertTrue(rig.player.offered.getValue(id).isFile)
+    }
+
+    @Test
+    fun `volumes that were looked at in a pause are heard when the song goes on`() = rig { rig ->
+        rig.play()
+        rig.pause()
+        rig.look()
+        rig.await("the parts") { rig.volumes.states.value[tinBoat] == PartsState.Here }
+        assertFalse(rig.player.playsParts(id))
+
+        rig.goOn()
+        rig.await("the new start") { rig.player.playsParts(id) }
+
+        rig.volumes.set(quiet)
+        rig.settle()
+        assertEquals(quiet, rig.player.loud)
+        assertEquals(1, rig.player.startedAgain)
+    }
+
+    @Test
+    fun `parts that arrive in a pause are heard when the song goes on`() = rig { rig ->
+        rig.play()
+        rig.gate = CompletableDeferred()
+        rig.look()
+        rig.await("the first question") { rig.fetched > 0 }
+        rig.pause()
+        rig.gate?.complete(Unit)
+        rig.await("the parts") { rig.volumes.states.value[tinBoat] == PartsState.Here }
+        assertEquals(0, rig.player.startedAgain)
+
+        rig.goOn()
+
+        rig.await("the new start") { rig.player.playsParts(id) }
+    }
+
+    @Test
+    fun `a volume that is changed while the page's mix plays brings the parts`() = rig { rig ->
+        rig.play()
+        assertEquals(0, rig.fetched)
+
+        rig.volumes.set(quiet)
+
+        rig.await("the parts") { rig.player.playsParts(id) }
     }
 
     @Test

@@ -26,7 +26,11 @@ the stereo it always got. A volume glides to its new value within 50 ms, because
 only our reader sets, so a film with four loudspeaker channels is left alone.
 
 **The page's own mix plays at once.** The parts are fetched only when a person opens **🎚️ Volumes**, or has changed a volume before, and then not
-over mobile data. When they are here the song starts again at its place with them. The next time it has them from its first moment.
+over mobile data. When they are here the song starts again at its place with them, or as soon as it goes on when it was paused. The next time it
+has them from its first moment.
+
+**One at a time.** Cancel cannot stop a decoder in the middle of a piece, so the next try waits for the end of the one before: both would write to
+the same half-made file. A decoder in which nothing moves for five seconds is given up. After Cancel or a failure only a person begins again.
 
 **The singer switched off is the voice at 0.** The switch and the slider are one fact. The voice comes back as loud as it was.
 

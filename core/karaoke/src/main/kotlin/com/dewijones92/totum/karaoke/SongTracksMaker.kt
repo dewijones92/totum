@@ -6,6 +6,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -29,24 +31,30 @@ public class SongTracksMaker(
     private val dir: File,
     private val ending: String,
     private val fetch: suspend (HttpUrl) -> ByteArray?,
-    private val decode: (ByteArray) -> DecodedSound?,
+    private val decode: suspend (ByteArray) -> DecodedSound?,
     private val room: (File) -> Long = File::getUsableSpace,
 ) {
+    private val oneAtATime = Mutex()
+
     /** The file of [song] if it is here, and it is then the last one to be cleared. */
     public fun kept(song: KaraokeTracks): File? =
         fileOf(song).takeIf { it.length() == FourTracks.bytesFor(song.samples) }
             ?.also { it.setLastModified(System.currentTimeMillis()) }
 
-    /** [onShare] hears how much of the work is done, from 0 to 1. */
-    public suspend fun make(song: KaraokeTracks, onShare: (Float) -> Unit): MadeTracks = withContext(Dispatchers.IO) {
-        kept(song)?.let { return@withContext MadeTracks.Ready(it) }
+    /**
+     * [onShare] hears how much of the work is done, from 0 to 1. One that was cancelled can still be at work for a
+     * while. The next one waits for its end, because both write to the same half-made file.
+     */
+    public suspend fun make(song: KaraokeTracks, onShare: (Float) -> Unit): MadeTracks =
+        withContext(Dispatchers.IO) { oneAtATime.withLock { makeAlone(song, onShare) } }
+
+    private suspend fun makeAlone(song: KaraokeTracks, onShare: (Float) -> Unit): MadeTracks {
+        kept(song)?.let { return MadeTracks.Ready(it) }
         dir.mkdirs()
         clear(keep = KEEP - 1)
-        if (room(dir) < FourTracks.bytesFor(song.samples) + SPARE_BYTES) {
-            return@withContext MadeTracks.Failed(TracksProblem.NO_ROOM)
-        }
+        if (room(dir) < FourTracks.bytesFor(song.samples) + SPARE_BYTES) return MadeTracks.Failed(TracksProblem.NO_ROOM)
         val half = File(dir, fileOf(song).name + HALF)
-        try {
+        return try {
             val problem = FourTracksWriter(half, song.sampleRate, song.samples).use { it.fill(song, onShare) }
             when {
                 problem != null -> MadeTracks.Failed(problem)
@@ -72,6 +80,7 @@ public class SongTracksMaker(
             now.zip(fetched).forEach { (track, bytes) ->
                 currentCoroutineContext().ensureActive()
                 val sound = decode(bytes ?: return TracksProblem.NOT_FETCHED)
+                currentCoroutineContext().ensureActive()
                 val cut = sound?.takeIf { it.sampleRate == song.sampleRate }?.cutTo(track, track.pieces[index])
                 put(
                     part = track.part,
