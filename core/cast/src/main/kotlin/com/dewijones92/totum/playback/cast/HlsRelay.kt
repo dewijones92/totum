@@ -237,6 +237,16 @@ internal class HlsRelay(
             }
         }
 
+        fun whyRelayed(item: CastItem): String =
+            "YouTube offers only an HLS manifest (${hostOf(item.uri)}), " +
+                "which a receiver cannot fetch (googlevideo sends no CORS for anything but YouTube's own pages); " +
+                "Totum serves it and relays every playlist, segment and key itself " +
+                "[listening=${item.listening} separateAudio=${item.separateAudioUrl != null} " +
+                "ladder=${item.ladder.size} " +
+                "captions=${item.subtitles.size}[${item.subtitles.joinToString { it.language ?: "und" }}] " +
+                "durationMs=${item.durationMs ?: "unknown"}; the picture and sound are YouTube's, " +
+                "so silence cutting and the boost do not apply and a sound-only request still carries the picture]"
+
         fun hostOf(url: String): String = url.substringAfter("://", url).substringBefore('/').substringBefore('?')
     }
 }

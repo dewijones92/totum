@@ -525,8 +525,9 @@ public class PlaybackService : MediaSessionService() {
         )
         castStreams = streams
         val watches = StepDownWatches(streams, castStatus, castMain) { currentPlayer }
-        val heard = HeardAtOnce(streams.sounds, watches::soundGoesThere, castStatus::sendings)
-        streams.sounds.onNewPieceGiven = { id -> castMain.post { heard.newPieceGiven(id) } }
+        val heard = HeardAtOnce(streams.held, watches::playsAndHolds, castStatus::sendings)
+        streams.held.onNewPieceGiven = { id -> castMain.post { heard.newPieceGiven(id) } }
+        streams.held.onChosen = heard::changed
         heardAtOnce = heard
         WhyOnlySound.listen(castStatus::onlySound)
         val sessionHooks = ScreenSession(

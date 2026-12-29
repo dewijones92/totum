@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,10 +28,6 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.PlayerFeature
 import com.dewijones92.totum.domain.RepeatMode
-import com.dewijones92.totum.domain.sending.Comes
-import com.dewijones92.totum.domain.sending.NewSound
-import com.dewijones92.totum.domain.sending.leavesTheBoostOut
-import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.VolumeBoost
 
 /**
@@ -62,7 +57,7 @@ internal fun SkipSilenceTile(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    there: SoundThere? = null,
+    there: ChoiceThere? = null,
 ) {
     LogWhatItSays("skip silences", if (checked) "on" else "off", there)
     ToggleTile(
@@ -186,7 +181,7 @@ internal fun BoostControl(boost: VolumeBoost, onSetBoost: (VolumeBoost) -> Unit,
     }
 }
 
-private fun VolumeBoost.labelRes(): Int = when (this) {
+internal fun VolumeBoost.labelRes(): Int = when (this) {
     VolumeBoost.OFF -> R.string.boost_off
     VolumeBoost.AUTO -> R.string.boost_auto
     VolumeBoost.EVEN_OUT -> R.string.boost_even_out
@@ -205,83 +200,6 @@ internal fun SpeedTile(speed: Float, onSetSpeed: (Float) -> Unit, modifier: Modi
         active = speed != 1f,
         modifier = modifier,
         disabledReason = unavailableReason(PlayerFeature.SPEED),
-    )
-}
-
-/** What stands between a choice for the sound and what [device] plays. */
-internal sealed interface SoundThere {
-    val device: String
-
-    /** It gets the original sound. */
-    data class LeftOut(override val device: String) : SoundThere
-
-    data class NotYet(override val device: String, val comes: Comes) : SoundThere
-}
-
-/** Null when the boost that was chosen is what is heard. */
-@Composable
-internal fun PlaybackState.boostThere(): SoundThere? {
-    val leftOut = volumeBoost != VolumeBoost.OFF && sending?.leavesTheBoostOut == true
-    return if (leftOut) SoundThere.LeftOut(deviceThere()) else notYetThere(NewSound::boost)
-}
-
-/** Null when silences are cut there, or not, as it is switched. */
-@Composable
-internal fun PlaybackState.silencesThere(): SoundThere? = notYetThere(NewSound::silences)
-
-@Composable
-private fun PlaybackState.notYetThere(isAbout: (NewSound) -> Boolean): SoundThere? =
-    sending?.newSound?.takeIf(isAbout)?.let { SoundThere.NotYet(deviceThere(), it.comes) }
-
-@Composable
-private fun PlaybackState.deviceThere(): String =
-    LocalPlayerDestination.current?.label ?: castDeviceName ?: stringResource(R.string.cast_strip_unnamed_device)
-
-@Composable
-private fun LogWhatItSays(button: String, setting: String, there: SoundThere?) = LaunchedEffect(setting, there) {
-    if (there != null) Diag.log("cast", "dewidebug the $button button is on $setting and says $there")
-}
-
-/** A player of the Pi has a boost of its own; on a device of this phone, the setting is this phone's. */
-@Composable
-private fun SoundThere.words(setting: String): String {
-    val words = when (this) {
-        is SoundThere.LeftOut ->
-            if (LocalPlayerDestination.current == null) {
-                R.string.boost_not_heard_there
-            } else {
-                R.string.boost_not_heard_on_player
-            }
-        is SoundThere.NotYet -> when (comes) {
-            Comes.ON_ITS_WAY, Comes.UNKNOWN -> R.string.sound_on_its_way
-            Comes.WHEN_IT_PLAYS_ON -> R.string.sound_when_it_plays_on
-            Comes.WITH_THE_NEXT_ITEM -> R.string.sound_with_the_next_item
-            Comes.NOT_TAKEN -> R.string.sound_not_taken
-        }
-    }
-    return stringResource(words, device, setting)
-}
-
-@Composable
-internal fun BoostTile(
-    boost: VolumeBoost,
-    onSetBoost: (VolumeBoost) -> Unit,
-    modifier: Modifier = Modifier,
-    there: SoundThere? = null,
-) {
-    LogWhatItSays("boost", boost.name, there)
-    val isOnItsWay = (there as? SoundThere.NotYet)?.comes == Comes.ON_ITS_WAY
-    PickerTile(
-        icon = Icons.AutoMirrored.Outlined.VolumeUp,
-        label = stringResource(R.string.volume_boost),
-        shortLabel = stringResource(R.string.quick_boost),
-        current = boost,
-        options = VolumeBoost.entries,
-        optionLabel = { stringResource(it.labelRes()) },
-        onSelect = onSetBoost,
-        active = boost != VolumeBoost.OFF && (there == null || isOnItsWay),
-        modifier = modifier,
-        note = there?.words(stringResource(boost.labelRes())),
     )
 }
 

@@ -18,13 +18,14 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.sending.Comes
 import com.dewijones92.totum.domain.sending.Extra
-import com.dewijones92.totum.domain.sending.NewSound
+import com.dewijones92.totum.domain.sending.NewChoice
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.SubtitleChoice
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
@@ -91,35 +92,47 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         show()
 
         val words = mapOf(
-            Comes.ON_ITS_WAY to R.string.sound_on_its_way,
-            Comes.WHEN_IT_PLAYS_ON to R.string.sound_when_it_plays_on,
-            Comes.WITH_THE_NEXT_ITEM to R.string.sound_with_the_next_item,
-            Comes.NOT_TAKEN to R.string.sound_not_taken,
+            Comes.ON_ITS_WAY to R.string.choice_on_its_way,
+            Comes.WHEN_IT_PLAYS_ON to R.string.choice_when_it_plays_on,
+            Comes.WITH_THE_NEXT_ITEM to R.string.choice_with_the_next_item,
+            Comes.NOT_TAKEN to R.string.choice_not_taken,
         )
         words.forEach { (comes, says) ->
-            state = state.copy(sending = Sending(to = tv, newSound = NewSound(comes, boost = true)))
+            state = state.copy(sending = Sending(to = tv, newChoice = NewChoice(comes, boost = true)))
             says(text(says, "Plain TV", text(R.string.boost_even_out)))
             TestShots.take("boost-${comes.name.lowercase()}")
         }
 
-        state = state.copy(sending = Sending(to = tv, newSound = NewSound(Comes.ON_ITS_WAY)))
+        state = state.copy(sending = Sending(to = tv, newChoice = NewChoice(Comes.ON_ITS_WAY)))
         says(text(R.string.boost_even_out))
     }
 
     @Test
     fun skipSilencesSaysItTooAndOnlyForItself() {
-        val onItsWay = NewSound(Comes.ON_ITS_WAY, silences = true)
-        state = state.copy(castDeviceName = "Plain TV", skipSilence = true, sending = Sending(tv, newSound = onItsWay))
+        val onItsWay = NewChoice(Comes.ON_ITS_WAY, silences = true)
+        state = state.copy(castDeviceName = "Plain TV", skipSilence = true, sending = Sending(tv, newChoice = onItsWay))
         compose.setContent {
             SkipSilenceTile(state.skipSilence, { state = state.copy(skipSilence = it) }, there = state.silencesThere())
         }
 
-        says(text(R.string.sound_on_its_way, "Plain TV", text(R.string.control_on)))
+        says(text(R.string.choice_on_its_way, "Plain TV", text(R.string.control_on)))
         compose.onNodeWithText(text(R.string.skip_silence)).performClick()
-        says(text(R.string.sound_on_its_way, "Plain TV", text(R.string.control_off)))
+        says(text(R.string.choice_on_its_way, "Plain TV", text(R.string.control_off)))
 
-        state = state.copy(sending = Sending(tv, newSound = NewSound(Comes.ON_ITS_WAY, boost = true)))
+        state = state.copy(sending = Sending(tv, newChoice = NewChoice(Comes.ON_ITS_WAY, boost = true)))
         says(text(R.string.control_off))
+    }
+
+    @Test
+    fun theCaptionsSayItToo() {
+        val onItsWay = NewChoice(Comes.ON_ITS_WAY, captions = true)
+        state = state.copy(castDeviceName = "Plain TV", sending = Sending(tv, newChoice = onItsWay))
+        val settings = VideoSettings(QualityControl.None, 1f, {}, listOf(SubtitleChoice("cy", "Cymraeg")), "cy")
+        compose.setContent { SubtitleTile(settings, there = state.captionsThere()) }
+
+        says(text(R.string.choice_on_its_way, "Plain TV", "Cymraeg"))
+        state = state.copy(sending = Sending(tv))
+        says("Cymraeg")
     }
 
     @Test

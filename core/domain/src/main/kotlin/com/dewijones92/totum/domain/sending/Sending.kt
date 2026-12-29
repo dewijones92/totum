@@ -27,15 +27,16 @@ public data class Sending(
     /** What may be chosen for the sound of the film, for this device from now on. Null when there is no choice. */
     val soundOffer: SoundOffer? = null,
     /** Chosen while it plays, and not heard on the device yet. */
-    val newSound: NewSound? = null,
+    val newChoice: NewChoice? = null,
 )
 
 /** Says of each choice whether it is among the changed ones. */
 @Serializable
-public data class NewSound(
+public data class NewChoice(
     val comes: Comes = Comes.UNKNOWN,
     val boost: Boolean = false,
     val silences: Boolean = false,
+    val captions: Boolean = false,
 )
 
 @Serializable

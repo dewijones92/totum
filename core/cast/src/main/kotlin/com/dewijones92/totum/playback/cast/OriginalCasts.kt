@@ -161,9 +161,10 @@ internal class OriginalCasts(
         if (before.isNotEmpty()) later(STILL_ASKED_FOR_MS) { before.forEach(entries::remove) }
     }
 
-    /** Whether a change of its subtitles reaches the device only when it is sent again. */
-    fun hasSubtitlesBeside(mediaId: String): Boolean =
-        entries.values.any { it.mediaId == mediaId && it.canHaveSubtitles }
+    /** The device has a whole file, so it hears of other subtitles only when that is sent again. */
+    fun captionsOf(mediaId: String): CaptionsGiven? = entries.values
+        .lastOrNull { it.mediaId == mediaId && it.canHaveSubtitles }
+        ?.item?.let { CaptionsGiven(it.subtitles, it.defaultSubtitleLanguage) }
 
     fun askedFor(request: HttpRequest): Entry? = entries[tokenIn(request.path)]
 

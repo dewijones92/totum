@@ -666,7 +666,7 @@ asked for. The device sees one address of ours, good for that item only.
   `boost=… now; its sound goes as it is=…` and `the boost button is on … and says …`.
 - In a report: `the original, <kind>, <bytes>` with who it was given to, and `not given as its original: <why>`.
 
-## A new boost or Skip silences while a TV plays (2026-12-29, [ADR 351](../adr/0351-a-new-choice-for-the-sound-is-heard-on-the-tv-at-once.md))
+## A new boost or Skip silences while a TV plays (2026-12-29, [ADR 351](../adr/0351-a-new-choice-is-heard-on-the-tv-at-once.md))
 
 Press the volume boost, or the setting that lifts only speech, while a device plays the sound that the phone works on, and it is heard there in
 the same item. About a second after your last tap the item is sent again from its place, and the button says `⏳ On its way to <TV>` until the
@@ -674,11 +674,14 @@ device plays the new sound. The PC page plays on and fetches the sound anew.
 
 Skip silences, and the way they are cut, do the same where only the sound is sent. With a picture no silences are cut on a TV.
 
+Captions, another language or off, are sent again too for DLNA and AirPlay, where they are part of what is sent. The caption button says how
+far it is. A Chromecast and the PC page are told while they play.
+
 - Paused: `⏸️ <TV> gets this when you press play`. In the last seconds: `⏭️ This one is nearly over, so <TV> gets it with the next`.
-- A device that has not asked for the new sound after 45 s: `🔇 <TV> did not take the new sound yet`. It goes on with the old one.
+- A device that has not asked for anything new after 45 s: `⚠️ <TV> did not take this yet`. It goes on with the old one.
 - The original file, a live stream and a stream that is only passed on do not change, so nothing is sent.
-- In a report: `<id>: boost … while it plays there: …`, `<id>: sent again for its sound, because …`, `the first piece of its sound is asked for,
-  made with …`, `the new sound is there …ms after it was sent` or `the new sound is still not there after …ms`.
+- In a report: `<id>: boost … while it plays there: …`, `<id>: sent again, because …`, `the first piece of its sound is asked for,
+  made with …`, `the new choice is there …ms after it was sent` or `the new choice is still not there after …ms`.
 - Not tried on a real TV. In CI the real app sends to a stand-in for a DLNA TV, and the sound that it fetches after the tap is measured.
 
 ## The next way when a device refuses (2026-12-28, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md))

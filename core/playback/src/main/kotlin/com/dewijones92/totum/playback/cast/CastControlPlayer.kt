@@ -116,7 +116,7 @@ internal class CastControlBridge<T>(
         synchronized(lock) {
             cancelPollLocked()
             previous = activeControl.takeIf { it !== control }
-            previous?.let { clearCallbacks(it) }
+            previous?.isNotListenedTo()
             if (loadedOn !== control) loadedOn = null
             activeControl = control
             photo.forget()
@@ -157,7 +157,7 @@ internal class CastControlBridge<T>(
             loadGeneration++
         }
         if (old != null) {
-            clearCallbacks(old)
+            old.isNotListenedTo()
             if (stopAndRelease) io.execute { old.letGo() }
         }
         onVolumeChanged(null)
@@ -582,11 +582,7 @@ internal class CastControlBridge<T>(
         Diag.log(
             TAG,
             "dewidebug nearby ${refusal.mediaId} would not play at ${refusal.atMs}ms (${refusal.reason}); " +
-                when {
-                    refusal.wantsANewAddress -> "a new address is asked for"
-                    refusal.mayMoveOn -> "the queue may go on"
-                    else -> "it waits here"
-                },
+                refusal.whatNow,
         )
         onRefused(refusal)
     }
@@ -642,9 +638,6 @@ internal class CastControlBridge<T>(
     private fun whyItEndedLocked(whyFailed: WhyItFailed?): String =
         if (goneFile != null) FILE_IS_GONE else whyFailed?.why ?: STOPPED_WITH_AN_ERROR
 
-    private fun NearbyRefusal.onTheCard(whyFailed: WhyItFailed?): Why =
-        if (fileIsGone) Why(Reason.FILE_IS_GONE) else whyFailed?.onTheCard ?: Why(Reason.STOPPED_WITH_AN_ERROR)
-
     private fun handleStartMissed(control: CastControl, wantedMs: Long) {
         val meta = synchronized(lock) {
             if (activeControl !== control || arrivedGeneration != loadGeneration) return
@@ -690,7 +683,7 @@ internal class CastControlBridge<T>(
             loadedOn = null
             loadGeneration++
         }
-        clearCallbacks(control)
+        control.isNotListenedTo()
         Diag.warn(TAG, "dewidebug nearby onLost: $reason")
         onVolumeChanged(null)
         onStateChanged()
@@ -711,12 +704,6 @@ internal class CastControlBridge<T>(
     private fun cancelPollLocked() {
         pollTask?.cancel(false)
         pollTask = null
-    }
-
-    private fun clearCallbacks(control: CastControl) {
-        control.onEnded = {}
-        control.onLost = {}
-        control.onStartMissed = {}
     }
 
     companion object {
@@ -743,6 +730,22 @@ internal fun CastControl.tell(what: String, order: CastControl.() -> Unit) {
     runCatching { order() }
         .onFailure { Diag.warn(CastControlBridge.TAG, "dewidebug nearby $what failed: ${it.message}") }
 }
+
+private fun CastControl.isNotListenedTo() {
+    onEnded = {}
+    onLost = {}
+    onStartMissed = {}
+}
+
+private val NearbyRefusal.whatNow: String
+    get() = when {
+        wantsANewAddress -> "a new address is asked for"
+        mayMoveOn -> "the queue may go on"
+        else -> "it waits here"
+    }
+
+private fun NearbyRefusal.onTheCard(whyFailed: WhyItFailed?): Why =
+    if (fileIsGone) Why(Reason.FILE_IS_GONE) else whyFailed?.onTheCard ?: Why(Reason.STOPPED_WITH_AN_ERROR)
 
 private fun CastControl.letGo() {
     runCatching { stop() }

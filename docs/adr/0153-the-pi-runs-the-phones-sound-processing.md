@@ -34,7 +34,8 @@ spike measured the whole chain at about 13 times real time on one of the Pi's fo
 - **Not the same as the phone yet:** the Pi always cuts in the smart mode (falling back to the standard cut when the
   speech model does not load) at the default level, and it has no speech gate on the boost. The phone's silence mode
   and speech-gate settings are not carried to a target, so "exactly the phone's processing" holds for the chain and
-  the per-kind rule, not for those two settings. Carrying them needs them in `SoundSettings`; owed. (Since ADR 351 the phone keeps the two together in `SoundMade` for its own casts.)
+  the per-kind rule, not for those two settings. Carrying them needs them in `SoundSettings`; owed.
+  (Since [ADR 351](0351-a-new-choice-is-heard-on-the-tv-at-once.md) the phone keeps them together in `MadeWith` for its own casts.)
 - **Position is the source's.** A processed item's position is mpv's (or the TV's) time plus where it started plus the
   silence taken out, so the number the phone shows and YouTube is told is a place in the original. A processed item has
   no duration from the player; the item's own is used.

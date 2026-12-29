@@ -41,13 +41,13 @@ internal class StepDownWatches(
     private fun senderNow(): Sender? = playsNow().let { now -> senders.firstOrNull { it.player === now } }
 
     /** Null while the phone itself plays, or nothing does. */
-    fun soundGoesThere(): SoundGoesThere? {
+    fun playsAndHolds(): PlaysAndHolds? {
         val sender = senderNow() ?: return null
         val player = sender.player
         val plays = player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING
         val id = namedItemId(player.currentMediaItem, sender.sentItem())?.takeIf { plays } ?: return null
         val leftMs = player.duration.takeIf { it > 0 }?.minus(player.currentPosition)
-        return SoundGoesThere(
+        return PlaysAndHolds(
             PlaysThere(id, player.playWhenReady, player.isPlaying, leftMs),
             sender.fetchSoundAgain,
         ) { sender.forItsSound(id, it) }

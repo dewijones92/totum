@@ -1,7 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.domain.sending.Comes
-import com.dewijones92.totum.domain.sending.NewSound
+import com.dewijones92.totum.domain.sending.NewChoice
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.SilenceMode
@@ -29,13 +29,13 @@ class HeardAtOnceTest {
         }
     }
 
-    private var wanted = SoundMade(SoundSettings(), SpeechGate.OFF)
+    private var wanted = MadeWith(SoundSettings(), SpeechGate.OFF)
 
     /** Null until a device asked for the first piece: then it is made as it is wanted at that moment. */
-    private var has: SoundHeld? = SoundHeld.MadeHere(wanted)
+    private var has: Held? = Held.MadeHere(wanted)
     private val done = mutableListOf<String>()
-    private val held = object : HeldSounds {
-        override fun of(mediaId: String) = has ?: SoundHeld.MadeHere(wanted)
+    private val held = object : WhatIsHeld {
+        override fun of(mediaId: String) = has ?: Held.MadeHere(wanted)
         override fun wantedNow(mediaId: String) = wanted
         override fun renew(mediaId: String) {
             done += "renewed"
@@ -53,19 +53,23 @@ class HeardAtOnceTest {
     private var told: Sending? = null
     private val recorder = SendingRecorder(Receiver("Plain TV")) { told = it.last() }.apply { begin("talk") }
     private val heard = HeardAtOnce(held, ::there, { recorder }, ticker) { clock }
-    private val news: NewSound? get() = told?.newSound
+    private val news: NewChoice? get() = told?.newChoice
 
-    private fun there(): SoundGoesThere? {
+    private fun there(): PlaysAndHolds? {
         val fetchAgain = { why: String -> done.add("fetched: $why").let {} }
-        return SoundGoesThere(plays, fetchAgain.takeIf { isAPage }) { startsPlaying ->
+        return PlaysAndHolds(plays, fetchAgain.takeIf { isAPage }) { startsPlaying ->
             done += "sent, plays=$startsPlaying"
             plays = plays.copy(wantsToPlay = startsPlaying ?: plays.wantsToPlay, isPlaying = false)
-            has = if (has is SoundHeld.MadeAtHome) SoundHeld.MadeAtHome(wanted) else null
+            has = when (has) {
+                is Held.MadeAtHome -> Held.MadeAtHome(wanted)
+                is Held.AsItIs -> Held.AsItIs(wanted.caption)
+                else -> null
+            }
         }.takeUnless { isThePhone }
     }
 
     private fun chooses(boost: VolumeBoost, gate: SpeechGate = wanted.gate) {
-        wanted = SoundMade(SoundSettings(boost = boost), gate)
+        wanted = MadeWith(SoundSettings(boost = boost), gate)
         heard.changed("the boost is $boost now")
     }
 
@@ -79,7 +83,7 @@ class HeardAtOnceTest {
     }
 
     private fun theDeviceTakesIt() {
-        has = SoundHeld.MadeHere(wanted)
+        has = Held.MadeHere(wanted)
         heard.newPieceGiven("talk")
         plays = plays.copy(isPlaying = plays.wantsToPlay)
         heard.playerSays()
@@ -92,7 +96,7 @@ class HeardAtOnceTest {
         for (boost in listOf(VolumeBoost.AUTO, VolumeBoost.EVEN_OUT, VolumeBoost.OFF)) {
             done.clear()
             chooses(boost)
-            assertEquals("$boost", NewSound(Comes.ON_ITS_WAY, boost = true), news)
+            assertEquals("$boost", NewChoice(Comes.ON_ITS_WAY, boost = true), news)
             assertEquals("not before the taps are over", emptyList<String>(), done)
 
             passes(HeardAtOnce.QUIET_MS)
@@ -179,12 +183,12 @@ class HeardAtOnceTest {
 
     @Test
     fun `an original, a stream that is passed on and the phone itself are sent nothing`() {
-        has = SoundHeld.AsItIs
+        has = Held.AsItIs()
         chooses(VolumeBoost.AUTO)
         passes(5_000)
         assertNull(news)
 
-        has = SoundHeld.MadeHere(SoundMade(SoundSettings(), SpeechGate.OFF))
+        has = Held.MadeHere(MadeWith(SoundSettings(), SpeechGate.OFF))
         isThePhone = true
         chooses(VolumeBoost.EVEN_OUT)
         passes(5_000)
@@ -217,7 +221,7 @@ class HeardAtOnceTest {
     @Test
     fun `what the home server makes is sent again with a new address, and is there once it plays again`() {
         isAPage = true
-        has = SoundHeld.MadeAtHome(wanted)
+        has = Held.MadeAtHome(wanted)
         chooses(VolumeBoost.AUTO)
         passes(HeardAtOnce.QUIET_MS)
         assertEquals(listOf("sent, plays=null"), done)
@@ -249,7 +253,7 @@ class HeardAtOnceTest {
         chooses(VolumeBoost.AUTO)
         passes(HeardAtOnce.QUIET_MS)
         passes(HeardAtOnce.TOO_LATE_MS)
-        assertEquals(NewSound(Comes.NOT_TAKEN, boost = true), news)
+        assertEquals(NewChoice(Comes.NOT_TAKEN, boost = true), news)
         heard.playerSays()
         assertEquals(Comes.NOT_TAKEN, news?.comes)
 
@@ -267,19 +271,19 @@ class HeardAtOnceTest {
 
         passes(HeardAtOnce.TOO_LATE_MS)
 
-        assertNull(told?.newSound)
+        assertNull(told?.newChoice)
     }
 
     @Test
     fun `skip silences and how they are cut are sent again too, and are told on that button`() {
-        val cut = SoundMade(SoundSettings(skipSilence = true), SpeechGate.OFF, SilenceMode.SMART)
+        val cut = MadeWith(SoundSettings(skipSilence = true), SpeechGate.OFF, SilenceMode.SMART)
         for (choice in listOf(cut, cut.copy(silenceMode = SilenceMode.STANDARD), cut.withSilencesCut(false))) {
             done.clear()
             wanted = choice
             heard.changed("silences")
             passes(HeardAtOnce.QUIET_MS)
             assertEquals("$choice", sentOnce, done)
-            assertEquals("$choice", NewSound(Comes.ON_ITS_WAY, silences = true), news)
+            assertEquals("$choice", NewChoice(Comes.ON_ITS_WAY, silences = true), news)
             theDeviceTakesIt()
             assertNull("$choice", news)
         }
@@ -292,9 +296,43 @@ class HeardAtOnceTest {
     }
 
     @Test
+    fun `other captions are sent again in pieces and beside an original, and are told on their own button`() {
+        for (before in listOf(Held.MadeHere(wanted), Held.AsItIs(caption = null))) {
+            done.clear()
+            has = before
+            wanted = wanted.copy(caption = 1)
+            heard.changed("captions")
+            passes(HeardAtOnce.QUIET_MS)
+
+            assertEquals("$before", "sent, plays=null", done.last())
+            assertEquals("$before", NewChoice(Comes.ON_ITS_WAY, captions = true), news)
+            plays = plays.copy(isPlaying = true)
+            heard.newPieceGiven("talk")
+            heard.playerSays()
+            assertNull("$before", news)
+            wanted = wanted.copy(caption = null)
+        }
+    }
+
+    @Test
+    fun `an original is there once it plays again, for nobody sees here what it fetches`() {
+        has = Held.AsItIs(caption = 0)
+        heard.changed("captions")
+        passes(HeardAtOnce.QUIET_MS)
+        has = Held.AsItIs(caption = null)
+        heard.playerSays()
+        assertEquals(Comes.ON_ITS_WAY, news?.comes)
+
+        plays = plays.copy(isPlaying = true)
+        heard.playerSays()
+
+        assertNull(news)
+    }
+
+    @Test
     fun `a page is sent it again for its silences, because every place on its clock moves`() {
         isAPage = true
-        wanted = SoundMade(SoundSettings(skipSilence = true), SpeechGate.OFF)
+        wanted = MadeWith(SoundSettings(skipSilence = true), SpeechGate.OFF)
         heard.changed("silences")
         passes(HeardAtOnce.QUIET_MS)
 
@@ -307,12 +345,12 @@ class HeardAtOnceTest {
         passes(5_000)
         assertEquals(emptyList<String>(), done)
 
-        val boosted = SoundMade(SoundSettings(boost = VolumeBoost.AUTO), SpeechGate.OFF)
-        has = SoundHeld.MadeHere(boosted)
+        val boosted = MadeWith(SoundSettings(boost = VolumeBoost.AUTO), SpeechGate.OFF)
+        has = Held.MadeHere(boosted)
         chooses(VolumeBoost.AUTO, SpeechGate.LIFT)
         passes(HeardAtOnce.QUIET_MS)
 
         assertEquals(sentOnce, done)
-        assertEquals(NewSound(Comes.ON_ITS_WAY, boost = false), news)
+        assertEquals(NewChoice(Comes.ON_ITS_WAY, boost = false), news)
     }
 }

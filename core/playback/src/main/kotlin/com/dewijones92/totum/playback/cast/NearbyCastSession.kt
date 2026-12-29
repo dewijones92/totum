@@ -46,9 +46,6 @@ internal class NearbyCastSession(
     @Volatile
     private var activeDevice: DiscoveredDevice? = null
 
-    @Volatile
-    private var preferredSubtitleLanguage: String? = null
-
     private val attempts = ConnectAttempts(ioScope) { action -> main.post(action) }
 
     private val controlPlayer = CastControlPlayer(
@@ -61,7 +58,6 @@ internal class NearbyCastSession(
                 takes = control,
                 onlyFromThePhone = control.playsOnlyFromThePhone,
                 to = activeDevice?.id.takeUnless { control.isAnOlderTotumTv },
-                subtitleLanguage = preferredSubtitleLanguage,
             )
         },
         onLost = { reason -> handleConnectionLost(reason) },
@@ -72,7 +68,7 @@ internal class NearbyCastSession(
         sendings = status::sendings,
         leaveItsPieces = streams::leaveItsPieces,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
-        onSubtitleLanguageChanged = ::subtitlesChanged,
+        onSubtitleLanguageChanged = streams.held::chooseCaptions,
         onPhotoFailed = { status.nearbyProblem("🖼️ ${activeDevice?.name ?: "The TV"} did not show the photo.") },
     )
 
@@ -192,15 +188,6 @@ internal class NearbyCastSession(
         }
         streams.chooseSound(device.id, choice)
         controlPlayer.sendAgain()
-    }
-
-    private fun subtitlesChanged(language: String?) {
-        if (language == preferredSubtitleLanguage) return
-        preferredSubtitleLanguage = language
-        val now = player.currentMediaItem?.mediaId ?: return
-        val again = streams.hasSubtitlesBeside(now)
-        Diag.log(TAG, "dewidebug $now: subtitles ${language ?: "off"}; the film is sent again for it=$again")
-        if (again) controlPlayer.sendAgain()
     }
 
     fun phoneFellBehind(mediaId: String) {

@@ -5,6 +5,32 @@ import java.io.File
 
 internal object SubtitleFiles {
 
+    /** `0.m3u8` is the list for the first of [offered] and `0.vtt` its text. Null for one there is not. */
+    fun part(
+        name: String,
+        mediaId: String,
+        offered: List<CastSubtitleSource>,
+        durationMs: Long,
+        get: (String, String?) -> UpstreamReply,
+    ): HttpReply? {
+        val index = name.substringBeforeLast('.').toIntOrNull() ?: return null
+        val config = offered.getOrNull(index) ?: return null
+        return when (name.substringAfterLast('.')) {
+            "m3u8" -> {
+                val known = durationMs.takeIf { it > 0 }
+                Diag.log(
+                    "cast",
+                    "dewidebug $mediaId: HLS subtitle playlist $index " +
+                        "(${config.language ?: "no language"}) durationMs=${known ?: "unknown"}",
+                )
+                val list = HlsPlaylist.subtitleMedia("$index.vtt", known)
+                HttpReply.Bytes(Http.OK, CastFormat.HLS_MIME, list.toByteArray(Charsets.UTF_8))
+            }
+            "vtt" -> reply(config, mediaId, get)
+            else -> null
+        }
+    }
+
     fun reply(
         config: CastSubtitleSource,
         mediaId: String,

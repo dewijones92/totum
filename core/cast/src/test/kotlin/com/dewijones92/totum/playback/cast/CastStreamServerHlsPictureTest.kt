@@ -485,6 +485,9 @@ class CastStreamServerHlsPictureTest {
         assertTrue(master, master.contains("LANGUAGE=\"en\",DEFAULT=YES,AUTOSELECT=YES,URI=\"subtitles/0.m3u8\""))
         assertTrue(master, master.contains("LANGUAGE=\"cy\",DEFAULT=NO,AUTOSELECT=NO,URI=\"subtitles/1.m3u8\""))
         assertTrue(master, master.contains(",SUBTITLES=\"subs\""))
+        assertEquals("the list says English", 0, server.captionsOf("film-subs")?.shown)
+        server.urlFor(item, CastFormat.DASH)
+        assertNull("told while it plays", server.captionsOf("film-subs"))
 
         val localBase = base.replace("http://pi:$port", "http://127.0.0.1:$port")
         val subPlaylistConn = java.net.URL("$localBase/subtitles/0.m3u8")

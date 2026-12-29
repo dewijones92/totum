@@ -86,8 +86,8 @@ internal class CastStreams(
         pictures = PhonePictureEngines(context),
     )
 
-    val sounds: SoundsHeld =
-        SoundsHeld(server, silences) { SoundMade(SoundSettings(boost = boostNow()), gateNow(), silenceMode()) }
+    val held: HeldThere =
+        HeldThere(server, silences) { MadeWith(SoundSettings(boost = boostNow()), gateNow(), silenceMode()) }
             .also { server.firstSound = it }
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?
@@ -122,7 +122,7 @@ internal class CastStreams(
 
     fun urlFor(item: MediaItem): String? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
-        sounds.madeHere(item.mediaId)
+        held.madeHere(item.mediaId)
         return server.urlFor(item.toCastItem(uri))
     }
 
@@ -155,10 +155,9 @@ internal class CastStreams(
         takes: TakesFiles = TakesFiles { TakesFile.As(it.type) },
         onlyFromThePhone: Boolean = false,
         to: String? = NEARBY,
-        subtitleLanguage: String? = null,
     ): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
-        val castItem = item.toCastItem(uri, subtitleLanguage)
+        val castItem = item.toCastItem(uri, held.captions)
         val shows = { url: String -> showsAPicture(item, castItem, url) }
         var walk: SendingWalk? = null
         val routed = publicRoute.takeUnless { onlyFromThePhone }.routedStream(
@@ -169,7 +168,7 @@ internal class CastStreams(
             onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
             format = format,
         ) {
-            sounds.madeHere(item.mediaId)
+            held.madeHere(item.mediaId)
             if (to == null) {
                 server.urlFor(castItem, format)
             } else {
@@ -192,8 +191,6 @@ internal class CastStreams(
 
     fun boostSwitched(mediaId: String): Unit = server.boostSwitched(mediaId)
 
-    fun hasSubtitlesBeside(mediaId: String): Boolean = server.hasSubtitlesBeside(mediaId)
-
     fun refusedThere(mediaId: String): String? = server.refusedThere(mediaId)
 
     fun sourceTrouble(mediaId: String): WhyItFailed? = server.sourceTrouble(mediaId)
@@ -215,7 +212,7 @@ internal class CastStreams(
                 "serving of it (and its silence timeline) is released",
         )
         server.release(mediaId)
-        sounds.madeAtHome(mediaId)
+        held.madeAtHome(mediaId)
         tvPort.sendings(mediaId)?.apply {
             begin(mediaId)
             about(mediaId) { copy(from = ComesFrom.PI) }
@@ -226,7 +223,7 @@ internal class CastStreams(
 
     fun stopAll() {
         server.stopAll()
-        sounds.forgetAll()
+        held.forgetAll()
         publicRoute?.endAll()
     }
 

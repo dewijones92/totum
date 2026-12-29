@@ -5,7 +5,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.Comes
-import com.dewijones92.totum.domain.sending.NewSound
+import com.dewijones92.totum.domain.sending.NewChoice
 import com.dewijones92.totum.playback.HandlerTicker
 import com.dewijones92.totum.playback.Ticker
 
@@ -17,8 +17,8 @@ internal data class PlaysThere(
     val leftMs: Long?,
 )
 
-/** That device, and how it comes to a sound that was changed after it had its pieces. */
-internal class SoundGoesThere(
+/** That device, and how it comes to a choice that was made after it had its pieces. */
+internal class PlaysAndHolds(
     val plays: PlaysThere,
     /**
      * It keeps the item and fetches the sound of it anew. Null for one that goes on with the pieces it has. With other
@@ -30,40 +30,40 @@ internal class SoundGoesThere(
 )
 
 /**
- * A choice for the sound that is made while an item plays on another device is heard there at once, and not from the
- * next item on (ADR 351). It compares what is wanted now with what the pieces in the hands of the device were made
+ * A choice that is made while an item plays on another device is heard or seen there at once, and not from the next
+ * item on (ADR 351). It compares what is wanted now with what the pieces in the hands of the device were made
  * with, once nothing was changed for [QUIET_MS]. So a choice that was taken back sends nothing.
  *
  * All of it runs on the main thread. The phone's own player hears every change by itself, so for that [there] is null.
  */
 internal class HeardAtOnce(
-    private val held: HeldSounds,
-    private val there: () -> SoundGoesThere?,
+    private val held: WhatIsHeld,
+    private val there: () -> PlaysAndHolds?,
     private val sendings: (mediaId: String) -> SendingRecorder?,
     private val ticker: Ticker = HandlerTicker(),
     private val now: () -> Long = SystemClock::elapsedRealtime,
 ) {
-    /** What is to be done about a sound that is not the wanted one any more. */
+    /** What is to be done about something there that is not the wanted one any more. */
     private sealed interface Next {
-        val change: SoundChange
+        val change: WhatChanged
         val comes: Comes
 
-        data class FetchedAgain(override val change: SoundChange) : Next {
+        data class FetchedAgain(override val change: WhatChanged) : Next {
             override val comes = Comes.ON_ITS_WAY
         }
-        data class SentAgain(override val change: SoundChange) : Next {
+        data class SentAgain(override val change: WhatChanged) : Next {
             override val comes = Comes.ON_ITS_WAY
         }
-        data class WhenItPlaysOn(override val change: SoundChange) : Next {
+        data class WhenItPlaysOn(override val change: WhatChanged) : Next {
             override val comes = Comes.WHEN_IT_PLAYS_ON
         }
-        data class WithTheNextItem(override val change: SoundChange) : Next {
+        data class WithTheNextItem(override val change: WhatChanged) : Next {
             override val comes = Comes.WITH_THE_NEXT_ITEM
         }
     }
 
-    /** The new sound was sent, and is not heard yet. */
-    private class Waits(val mediaId: String, val change: SoundChange, val sinceMs: Long, val isMadeAtHome: Boolean) {
+    /** The new choice was sent, and is not heard or seen yet. */
+    private class Waits(val mediaId: String, val change: WhatChanged, val sinceMs: Long) {
         var givenAfterMs: Long? = null
         var hasStopped = false
     }
@@ -116,24 +116,24 @@ internal class HeardAtOnce(
         }
     }
 
-    private fun nextFor(device: SoundGoesThere): Next? {
+    private fun nextFor(device: PlaysAndHolds): Next? {
         val plays = device.plays
         val has = held.of(plays.mediaId)
         val made = when (has) {
-            is SoundHeld.MadeHere -> has.made
-            is SoundHeld.MadeAtHome -> has.made
-            SoundHeld.AsItIs -> null
+            is Held.MadeHere -> has.made
+            is Held.MadeAtHome -> has.made
+            is Held.AsItIs -> held.wantedNow(plays.mediaId).copy(caption = has.caption)
         }
-        val change = made?.changedTo(held.wantedNow(plays.mediaId)) ?: return null
+        val change = made.changedTo(held.wantedNow(plays.mediaId)) ?: return null
         return when {
-            device.fetchAgain != null && has is SoundHeld.MadeHere && !change.silences -> Next.FetchedAgain(change)
+            device.fetchAgain != null && has is Held.MadeHere && !change.silences -> Next.FetchedAgain(change)
             plays.leftMs != null && plays.leftMs < NEAR_ITS_END_MS -> Next.WithTheNextItem(change)
             !plays.wantsToPlay -> Next.WhenItPlaysOn(change)
             else -> Next.SentAgain(change)
         }
     }
 
-    private fun act(device: SoundGoesThere, next: Next?, why: String) {
+    private fun act(device: PlaysAndHolds, next: Next?, why: String) {
         val id = device.plays.mediaId
         when (next) {
             null -> if (waits == null) say(id, null)
@@ -145,38 +145,40 @@ internal class HeardAtOnce(
             is Next.SentAgain -> send(device, next.change, why, plays = null)
             is Next.WhenItPlaysOn, is Next.WithTheNextItem -> {
                 say(id, next.comes, next.change)
-                Diag.log("cast", "dewidebug $id: the new sound is not sent now: $next [left=${device.plays.leftMs}ms]")
+                Diag.log("cast", "dewidebug $id: the new choice is not sent now: $next [left=${device.plays.leftMs}ms]")
             }
         }
     }
 
-    private fun send(device: SoundGoesThere, change: SoundChange, why: String, plays: Boolean?) {
+    private fun send(device: PlaysAndHolds, change: WhatChanged, why: String, plays: Boolean?) {
         val id = device.plays.mediaId
-        Diag.log("cast", "dewidebug $id: sent again for its sound, because $why [$change wanted=${held.wantedNow(id)}]")
+        Diag.log("cast", "dewidebug $id: sent again, because $why [$change wanted=${held.wantedNow(id)}]")
         startWaiting(id, change)
-        if (held.of(id) is SoundHeld.MadeHere) held.sameAgain(id)
+        if (held.of(id) is Held.MadeHere) held.sameAgain(id)
         device.sendAgain(plays)
     }
 
-    private fun startWaiting(id: String, change: SoundChange) {
-        waits = Waits(id, change, now(), held.of(id) is SoundHeld.MadeAtHome)
+    private fun startWaiting(id: String, change: WhatChanged) {
+        waits = Waits(id, change, now())
         say(id, Comes.ON_ITS_WAY, change)
         ticker.cancel(late)
         ticker.later(late, TOO_LATE_MS)
     }
 
-    /** One that is served by the home server is not seen here to fetch anything, only to stop and to play again. */
+    /** What is not made here is not seen here to be fetched either. Then it only stops and plays again. */
+    private fun Waits.isSeen(): Boolean = held.of(mediaId) is Held.MadeHere
+
     private fun settle() {
         val waiting = waits ?: return
         val plays = there()?.plays ?: return
-        val hasIt = waiting.givenAfterMs != null || waiting.isMadeAtHome && waiting.hasStopped
+        val hasIt = waiting.givenAfterMs != null || !waiting.isSeen() && waiting.hasStopped
         if (hasIt && (plays.isPlaying || !plays.wantsToPlay)) isHeard(waiting)
     }
 
     private fun isHeard(waiting: Waits) {
         Diag.log(
             "cast",
-            "dewidebug ${waiting.mediaId}: the new sound is there ${now() - waiting.sinceMs}ms after it was sent " +
+            "dewidebug ${waiting.mediaId}: the new choice is there ${now() - waiting.sinceMs}ms after it was sent " +
                 "[first new piece after ${waiting.givenAfterMs ?: "?"}ms]",
         )
         forget()
@@ -186,10 +188,10 @@ internal class HeardAtOnce(
     private fun tooLate() {
         val waiting = waits ?: return
         val plays = there()?.plays
-        if (waiting.isMadeAtHome && plays?.isPlaying == true) return isHeard(waiting)
+        if (!waiting.isSeen() && plays?.isPlaying == true) return isHeard(waiting)
         Diag.warn(
             "cast",
-            "dewidebug ${waiting.mediaId}: the new sound is still not there after ${TOO_LATE_MS}ms " +
+            "dewidebug ${waiting.mediaId}: the new choice is still not there after ${TOO_LATE_MS}ms " +
                 "[first new piece after ${waiting.givenAfterMs ?: "?"}ms, now=$plays]",
         )
         say(waiting.mediaId, Comes.NOT_TAKEN, waiting.change)
@@ -200,10 +202,17 @@ internal class HeardAtOnce(
         ticker.cancel(late)
     }
 
-    private fun say(id: String, comes: Comes?, change: SoundChange? = null) {
+    private fun say(id: String, comes: Comes?, change: WhatChanged? = null) {
         said = comes?.let { id to it }
-        val news = comes?.let { NewSound(it, change?.boost == true, change?.silences == true) }
-        sendings(id)?.about(id) { copy(newSound = news) }
+        val news = comes?.let {
+            NewChoice(
+                it,
+                boost = change?.boost == true,
+                silences = change?.silences == true,
+                captions = change?.captions == true,
+            )
+        }
+        sendings(id)?.about(id) { copy(newChoice = news) }
     }
 
     companion object {

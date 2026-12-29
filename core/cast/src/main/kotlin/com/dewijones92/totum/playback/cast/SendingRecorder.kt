@@ -75,7 +75,7 @@ public class SendingRecorder(
     public fun tryAnotherWay(itemId: String, why: Why?) {
         val before = items[itemId] ?: return
         beforeFailing.keys.removeAll { it.first == itemId }
-        val fresh = anItem(itemId, to, from, now()).copy(without = before.without, newSound = before.newSound)
+        val fresh = anItem(itemId, to, from, now()).copy(without = before.without, newChoice = before.newChoice)
         items[itemId] = if (why == null) {
             fresh.copy(
                 picture = before.picture,

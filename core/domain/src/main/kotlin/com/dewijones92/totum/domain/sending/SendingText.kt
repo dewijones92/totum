@@ -41,8 +41,13 @@ public fun Sending.inOneLine(): String = buildString {
     fetched?.let { append("; fetched ${it.bytes}B at ${it.bitsPerSecond ?: "?"}bit/s") }
     playedAfterMs?.let { append("; played after ${it}ms") }
     if (tried.isNotEmpty()) append("; tried before: ${tried.joinToString { it.inShort() }}")
-    newSound?.let {
-        append("; new sound ${it.comes}${if (it.boost) " (boost)" else ""}${if (it.silences) " (silences)" else ""}")
+    newChoice?.let {
+        val about = listOfNotNull(
+            "boost".takeIf { _ -> it.boost },
+            "silences".takeIf { _ -> it.silences },
+            "captions".takeIf { _ -> it.captions },
+        )
+        append("; new choice ${it.comes} $about")
     }
     if (without.isNotEmpty()) append("; without: ${without.joinToString { "${it.extra} (${it.why.inShort()})" }}")
 }

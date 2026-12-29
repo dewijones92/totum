@@ -101,7 +101,7 @@ internal class SentOriginals(
         about(mediaId) { copy(without = notIn(asked.item, asked.picture)) }
     }
 
-    fun hasSubtitlesBeside(mediaId: String): Boolean = originals.hasSubtitlesBeside(mediaId)
+    fun captionsOf(mediaId: String): CaptionsGiven? = originals.captionsOf(mediaId)
 
     fun brokeOff(url: String): Boolean = originals.brokeOff(url)
 

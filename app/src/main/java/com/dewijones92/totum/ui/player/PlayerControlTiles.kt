@@ -93,7 +93,8 @@ private fun RenderPictureCaptionControl(
 ) {
     when (control) {
         PictureCaptionControl.QUALITY -> QualityTile(controls.quality, modifier)
-        PictureCaptionControl.SUBTITLES -> SubtitleTile(controls.settings, modifier)
+        PictureCaptionControl.SUBTITLES ->
+            SubtitleTile(controls.settings, modifier, there = controls.state.captionsThere())
     }
 }
 
@@ -223,16 +224,18 @@ internal fun AudioTrackTile(quality: QualityControl, modifier: Modifier = Modifi
 }
 
 @Composable
-internal fun SubtitleTile(settings: VideoSettings, modifier: Modifier = Modifier) {
+internal fun SubtitleTile(settings: VideoSettings, modifier: Modifier = Modifier, there: ChoiceThere? = null) {
     if (settings.subtitles.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     val current = settings.subtitles.firstOrNull { it.languageCode == settings.subtitleLanguage }
     val active = current != null
+    val chosen = current?.label ?: stringResource(R.string.subtitles_off)
+    LogWhatItSays("captions", chosen, there)
     Box(modifier) {
         ControlTile(
             icon = if (active) Icons.Filled.ClosedCaption else Icons.Outlined.ClosedCaptionOff,
             label = stringResource(R.string.subtitles),
-            value = current?.label ?: stringResource(R.string.subtitles_off),
+            value = there?.words(chosen) ?: chosen,
             active = active,
             onClick = { open = true },
             iconDescription = stringResource(R.string.subtitles),
