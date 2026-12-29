@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.lifecycle.Lifecycle
+import com.dewijones92.totum.browser.BrowserLog
+import com.dewijones92.totum.browser.Happened
 import com.dewijones92.totum.browser.TabKind
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
@@ -90,8 +92,11 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
 
     @Test
     fun aSiteThatThePersonTypedMaySendThemToAnotherSiteAndNotIntoTheHome() {
+        val failedBefore = BrowserLog.count(Happened.PAGE_FAILED)
         assertTrue(onMain { browser.open(news.at("/moved")) })
         titleIs("quiet")
+        assertEquals("an error on the way", failedBefore, BrowserLog.count(Happened.PAGE_FAILED))
+        assertEquals(null, onMain { page.trouble })
         assertEquals(FakeWeb.ADS, onMain { page.address?.host })
         assertTrue(onMain { browser.open(news.at("/sends-by-name")) })
         until("it was stopped") { page.trouble == Trouble.HOME }
