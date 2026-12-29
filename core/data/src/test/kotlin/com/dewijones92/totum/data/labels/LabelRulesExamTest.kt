@@ -63,9 +63,10 @@ class LabelRulesExamTest {
 
     @Test
     fun `a rule that reaches a screen is right 95 times in 100 on examples written after it`() {
-        val unseen = scores("c", "d")
+        val afterTheLastChange = scores("f")
+        val together = scores("c", "d", "f")
         LabelRule.entries.filter { it.shown }.forEach { rule ->
-            val score = unseen.getValue(rule)
+            val score = afterTheLastChange.getValue(rule).takeIf { it.said >= ENOUGH } ?: together.getValue(rule)
             assertTrue("$rule spoke only ${score.said} time(s)", score.said >= ENOUGH)
             assertTrue("$rule: ${score.right} of ${score.said}", score.right * 100 >= score.said * WANTED)
         }
@@ -91,7 +92,7 @@ class LabelRulesExamTest {
 
     @Test
     fun `what a screen shows is right 95 times in 100 in every set`() {
-        listOf("a", "b", "c", "d", "e").forEach { set ->
+        listOf("a", "b", "c", "d", "e", "f").forEach { set ->
             val said = examples(set).flatMap { example ->
                 LabelJudge.judge(example.words).values.filterNot { it.isEmpty }.map(example::agreesWith)
             }
