@@ -48,6 +48,13 @@ class TheFlightIsSomethingToDoTest(private val wide: Int, private val high: Int)
             it.config[SemanticsProperties.TestTag] to it.boundsInRoot.center
         }
 
+    private fun underAButton(): List<String?> {
+        val buttons = games.shown(KIDS_GO_ON_TAG) + games.shown(KIDS_HOME_TAG)
+        return (games.shown(KIDS_WHALE_TAG) + games.shown(KIDS_CLOUD_TAG))
+            .filter { thing -> buttons.any { it.boundsInRoot.overlaps(thing.boundsInRoot) } }
+            .map { it.config[SemanticsProperties.TestTag] }
+    }
+
     private fun answers(at: Offset): Boolean {
         val before = games.voice.said.size + games.voice.squeaks
         screen().performTouchInput { click(at) }
@@ -73,10 +80,11 @@ class TheFlightIsSomethingToDoTest(private val wide: Int, private val high: Int)
     }
 
     @Test
-    fun everyWhaleAndCloudCanBeTouchedForFourSeconds() = games.withAnimations(on = true) {
+    fun everyWhaleAndCloudCanBeTouchedForFourSecondsAndNoButtonLiesOverIt() = games.withAnimations(on = true) {
         takesOff()
         val touched = mutableMapOf<String, Int>()
         repeat(2 * SECONDS - 1) {
+            assertEquals("under a button", emptyList<String?>(), underAButton())
             val things = passing().filterValues(::isOnTheScreen)
             things.forEach { (tag, at) ->
                 val said = games.voice.said.size

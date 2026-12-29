@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.KidsVoice
@@ -63,6 +64,7 @@ internal fun StopScreen(
     voice: KidsVoice,
     asked: String?,
     onDone: (() -> Unit)? = null,
+    clearOf: Dp = 0.dp,
     asks: (() -> Unit)? = asked?.let { { travels.say(it) } },
     board: @Composable BoxScope.() -> Unit,
 ) = Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -78,7 +80,7 @@ internal fun StopScreen(
         board = board,
     )
     if (onDone != null) {
-        val above = if (look.room.wide || asked == null) 0.dp else look.room.teller + EDGE
+        val above = if (look.room.wide || asked == null) 0.dp else look.room.teller + EDGE + clearOf
         val place = Modifier.align(Alignment.BottomEnd).padding(EDGE).padding(bottom = above)
         OnWithTheTrain(look.clock, onDone, place)
     }

@@ -96,7 +96,7 @@ internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
     val mayGoOn = nearsLand || isReadAloud
     LaunchedEffect(mayGoOn) { if (mayGoOn) Diag.log(KidsCorner.TAG, "the flight shows the way on") }
     val goOn = { travels.finish(luggage) }.takeIf { mayGoOn }
-    StopScreen(travels, look, voice, "aeroplane", onDone = goOn) {
+    StopScreen(travels, look, voice, "aeroplane", onDone = goOn, clearOf = roomForAWhale(look.room)) {
         OnABoard { board ->
             val practice = LocalPractice.current
             PlaneRewardsTrail(LocalRewards.current, look.clock, remember { starPath() })
