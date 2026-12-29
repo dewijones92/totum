@@ -8,6 +8,7 @@ import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.Ticker
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.util.concurrent.Executor
 
@@ -32,17 +33,21 @@ class AnItemThatIsStartedThereAgainTest {
     private val tv = FakeCastControl()
     private val waiting = mutableListOf<Runnable>()
     private var atOnce = true
+    private var hasAnAddress = true
     private val nearby = bridge(
-        urlFor = { item, _ ->
-            timelines[item.id] = half
-            held.opened(item.id)
-            held.asked(item.id)
-            NearbyStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false, picture = false)
-        },
+        urlFor = { item, _ -> if (hasAnAddress) addressOf(item.id) else null },
         io = Executor { if (atOnce) it.run() else waiting += it },
         leaveItsPieces = { id, tvMs -> timelines.remove(id)?.sourceFor(tvMs * 1_000)?.div(1_000) ?: tvMs },
         startsAfresh = held::startsAfresh,
     )
+
+    private fun addressOf(id: String): NearbyStream {
+        timelines[id] = half
+        held.opened(id)
+        held.asked(id)
+        return NearbyStream("http://192.168.0.5:8765/c/$id/hls.m3u8", direct = false, picture = false)
+    }
+
     private var look: Runnable? = null
     private val ticker = object : Ticker {
         override fun later(task: Runnable, delayMs: Long) {
@@ -126,5 +131,32 @@ class AnItemThatIsStartedThereAgainTest {
 
         assertEquals("talk 1000000", startedAt.last())
         assertEquals(3, startedAt.size)
+    }
+
+    @Test
+    fun `set after a jump on a player that was not made ready, it is sent and does not stay unopened`() {
+        nearby.attach(tv)
+        nearby.setMediaItems(listOf("another", "third").map { FakeItem(it, it) }, startIndex = 0, startPositionMs = 0)
+        nearby.seek(1, 0)
+
+        starts("talk", 1_000_000)
+
+        assertEquals("talk 1000000", startedAt.last())
+        assertEquals(1, startedAt.count { it.startsWith("talk") })
+        assertNotEquals(Held.NotYet, held.of("talk"))
+    }
+
+    @Test
+    fun `an item without an address at first counts as opened once it has one`() {
+        nearby.attach(tv)
+        hasAnAddress = false
+        starts("talk", 1_000_000)
+        assertEquals(Held.NotYet, held.of("talk"))
+
+        hasAnAddress = true
+        nearby.setPlayWhenReady(true)
+
+        assertEquals(listOf("talk 1000000"), startedAt)
+        assertNotEquals(Held.NotYet, held.of("talk"))
     }
 }

@@ -179,7 +179,7 @@ internal class CastControlBridge<T>(
             ended = false
             failed = false
             waiting = anotherFollows
-            if (anotherFollows) loadedOn = null
+            loadedOn = null
             shouldLoad = prepared && !anotherFollows
             followLocked()
         }
