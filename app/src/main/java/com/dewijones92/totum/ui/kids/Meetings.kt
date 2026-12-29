@@ -90,7 +90,7 @@ private fun Whale(
     board: Board,
     nth: Int,
     travels: Travels,
-    surfaces: Modifier,
+    modifier: Modifier,
     across: () -> Float,
     onTouch: () -> Unit,
 ) {
@@ -105,13 +105,13 @@ private fun Whale(
             travels.say("whale", after = Noise.SPLASH)
             onTouch()
         },
-        modifier = Modifier.standing(board, side) { Dot(across(), 0.99f) }.then(surfaces),
+        modifier = Modifier.standing(board, side) { Dot(across(), 0.99f) }.then(modifier),
         seed = nth,
     )
 }
 
 @Composable
-private fun Cloud(board: Board, nth: Int, surfaces: Modifier, across: () -> Float, onTouch: () -> Unit) {
+private fun Cloud(board: Board, nth: Int, modifier: Modifier, across: () -> Float, onTouch: () -> Unit) {
     val side = maxOf(board.share(CLOUD), SMALLEST)
     val lively = rememberLively()
     val shape = remember { cloudPath() }
@@ -120,7 +120,7 @@ private fun Cloud(board: Board, nth: Int, surfaces: Modifier, across: () -> Floa
     Spacer(
         Modifier
             .standing(board, side) { Dot(across(), foot) }
-            .then(surfaces)
+            .then(modifier)
             .testTag("$KIDS_CLOUD_TAG$nth")
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
