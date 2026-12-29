@@ -19,6 +19,7 @@ internal class ConvertedPicture(
     private val fallsBehind: (why: String) -> Unit = {},
 ) : RemuxedVideo {
     private lateinit var made: Making
+    private val turn = pace.Turn()
 
     lateinit var source: PictureProbe
         private set
@@ -46,7 +47,7 @@ internal class ConvertedPicture(
         var refused: ShapeRefused? = null
         shapes.forEach { shape ->
             val trying = Making(shape, endUs, isLast = shape == offered.last())
-            if (trying.keepsUp()) {
+            if (pace.oneByOne(trying::keepsUp)) {
                 made = trying
                 return
             }
@@ -83,7 +84,7 @@ internal class ConvertedPicture(
             fallsBehind(why)
         }
 
-        @Volatile private var trial: ConvertPace.Trial? = pace.Trial(isLast)
+        @Volatile private var trial: ConvertPace.Trial? = pace.Trial(isLast, turn)
 
         @Volatile private var parameters: AvcBytes.Parameters? = null
 
@@ -103,13 +104,16 @@ internal class ConvertedPicture(
             onDemand.close()
             val causes = generateSequence<Throwable>(e) { it.cause }
             refused = causes.firstNotNullOfOrNull { it as? ShapeRefused }
-            val isSlow = causes.any { it is TooSlow }
-            if (!isSlow && refused == null) {
+            val slow = causes.firstNotNullOfOrNull { it as? TooSlow }
+            if (slow == null && refused == null) {
                 throw CannotConvert(Reason.CANNOT_BE_READ, "it could not be converted: ${e.message}", e)
             }
-            Diag.warn("cast", "dewidebug picture $label: $shape is too much for this phone (${e.message})")
+            Diag.warn(
+                "cast",
+                "dewidebug picture $label: $shape is too much for this phone (${e.message}) [alone=${slow?.wasAlone}]",
+            )
             // An encoder also refuses when others hold what it needs, so only slowness says something of the next film.
-            if (isSlow) pace.wasTooMuch(source, shape)
+            if (slow?.wasAlone == true) pace.wasTooMuch(source, shape)
             false
         }
 
@@ -119,7 +123,12 @@ internal class ConvertedPicture(
 
         override fun make(first: Int, sourceUs: Long, trustedEndUs: Long?, run: PieceRun) {
             val cutting = Cutting(first, run)
-            engine.convert(ConvertPlan(shape, label, sourceUs, endUs, trustedEndUs), cutting)
+            turn.begins()
+            try {
+                engine.convert(ConvertPlan(shape, label, sourceUs, endUs, trustedEndUs), cutting)
+            } finally {
+                turn.ends()
+            }
             if (!run.stale()) cutting.finish()
         }
 
@@ -168,7 +177,8 @@ internal class ConvertedPicture(
                 val lastFor = (untilMs - frames.last().ptsMs).coerceAtLeast(1)
                 run.publish(piece, Fmp4.videoSegment(piece + 1, frames, lastFor, FrameClock.MILLISECONDS))
                 // The first piece of a run waits for the source and the codecs, so it says nothing of the pace.
-                if (piece > first) watch.made(PIECE_MS, now() - busySince)
+                val wasAlone = turn.wasAlone()
+                if (piece > first) watch.made(PIECE_MS, now() - busySince, wasAlone)
                 trial = null
                 busySince = now()
                 frames = ArrayList()

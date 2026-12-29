@@ -9,6 +9,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 class ConvertedPictureTest {
 
@@ -190,6 +192,54 @@ class ConvertedPictureTest {
 
     private fun refuse(plan: ConvertPlan): Nothing =
         throw ShapeRefused(plan.shape, IllegalArgumentException("not a size of mine"))
+
+    @Test
+    fun `films opened together are tried one after the other`() {
+        val isTried = CountDownLatch(1)
+        val mayGoOn = CountDownLatch(1)
+        val first = FakePictureEngine { _, atUs ->
+            if (atUs == 2_000_000L) isTried.countDown().also { mayGoOn.await() }
+            10.0
+        }
+        val next = FakePictureEngine()
+        val both = listOf(first, next).map { engine ->
+            val picture = picture(engine)
+            thread { picture.ready() }.also { if (engine === first) isTried.await() }
+        }
+
+        Thread.sleep(300)
+        val triedMeanwhile = next.plans.size
+        mayGoOn.countDown()
+        both.forEach { it.join() }
+        assertEquals(0 to 1, triedMeanwhile to next.plans.size)
+    }
+
+    @Test
+    fun `too slow beside another film says nothing of the phone`() {
+        val slowAt1080 = { plan: ConvertPlan, _: Long -> if (plan.shape.rung == 1080) 0.5 else 2.0 }
+        picture(FakePictureEngine()).ready()
+        assertEquals(720, picture(FakePictureEngine(clock = clock, speed = slowAt1080)).ready().height)
+        opened.forEach { it.close() }
+
+        assertEquals(1080, picture(FakePictureEngine(clock = clock)).ready().height)
+    }
+
+    @Test
+    fun `beside another film the smallest shape is never refused`() {
+        picture(FakePictureEngine(PictureProbe("video/hevc", 1920, 1080, 4_000_000_000))).ready()
+
+        assertEquals(480, picture(FakePictureEngine(clock = clock) { _, _ -> 0.4 }).ready().height)
+    }
+
+    @Test
+    fun `pieces that are slow beside another film are not told`() {
+        val engine = FakePictureEngine(clock = clock) { _, atUs -> if (atUs < 4_200_000) 3.0 else 0.6 }
+        picture(FakePictureEngine(PictureProbe("video/hevc", 1920, 1080, 4_000_000_000))).ready()
+        val picture = picture(engine).ready()
+
+        List(5) { picture.segment(it, none) }
+        assertEquals(emptyList<String>(), fellBehind.toList())
+    }
 
     @Test
     fun `just real time is good enough for the last one`() {
