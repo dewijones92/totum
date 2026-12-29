@@ -112,6 +112,7 @@ class LabelsWhileCharging(
         LabelsProgress(
             read = videos.count { read.isRead(it.id) || known.of(it).saidWithoutTheAi },
             of = videos.size,
+            left = pages.dueOf(videos, known, read).size,
             refused = notes.isRefusedIn(read),
             enough = notes.tonightIn(read).asks >= PagesLimits().asksANight,
             metered = rules.metered(),
@@ -138,6 +139,8 @@ class LabelsWhileCharging(
 data class LabelsProgress(
     val read: Int,
     val of: Int,
+    /** What can be asked now. A page that failed is not among it until its wait is over. */
+    val left: Int = of - read,
     val refused: Boolean = false,
     val enough: Boolean = false,
     val metered: Boolean = false,
@@ -145,7 +148,7 @@ data class LabelsProgress(
 ) {
     /** Why no more is read at this moment, the reason that lasts longest first. */
     fun waitsFor(power: Power): LabelsWait = when {
-        read >= of -> LabelsWait.NOTHING
+        left == 0 -> LabelsWait.NOTHING
         refused -> LabelsWait.YOUTUBE
         enough -> LabelsWait.TOMORROW
         metered -> LabelsWait.WIFI

@@ -33,7 +33,12 @@ has the rules, their marks and why some of them are silent.
 
 ## Not yet
 
-- Videos that are only in a feed, not in the queue, have no description on the phone, so only a hand can label them.
-- Two devices with the same videos each read them.
 - The search has the labels on its rows but no filter for them.
 - "Clip of <the whole one>", with a way to open that.
+- Videos that are only in a feed, not in the queue, have no description on the phone, so only a hand can label them.
+
+## Known limits
+
+- Two devices with the same videos each read them.
+- A phone that holds its battery at 80% may tell Android "not charging" while it is plugged in. Whether the job runs then is not known; Settings
+  would show an old "Last time".

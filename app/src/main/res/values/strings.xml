@@ -257,7 +257,7 @@
     <string name="settings_labels_charging_summary">On the charger, on Wi-Fi and while nobody uses Totum, it reads the descriptions of up to 200 videos of your queue a night, and up to 100 transcripts when the AI at home may be asked. It never plays, moves or removes anything.</string>
     <string name="settings_labels_read">🔎 Descriptions read: %1$d of %2$d videos.</string>
     <string name="settings_labels_last">🌙 Last time, %1$s: descriptions read %2$d, transcripts read %3$d, new labels %4$d.</string>
-    <string name="settings_labels_waits_nothing">✅ Nothing is left to read.</string>
+    <string name="settings_labels_waits_nothing">✅ Nothing is left to read for now.</string>
     <string name="settings_labels_waits_youtube">✋ YouTube asked Totum to slow down. It goes on after a day.</string>
     <string name="settings_labels_waits_tomorrow">😴 That is enough for one night. It goes on tomorrow.</string>
     <string name="settings_labels_waits_wifi">📶 It waits for Wi-Fi.</string>

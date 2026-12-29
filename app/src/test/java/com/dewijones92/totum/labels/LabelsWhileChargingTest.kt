@@ -182,7 +182,7 @@ class LabelsWhileChargingTest {
         assertEquals(LabelsProgress(read = 0, of = 30), phone.labels.progress().first())
         phone.labels.run()
         val then = phone.labels.progress().first()
-        assertEquals(24 to 30, then.read to then.of)
+        assertEquals(listOf(24, 30, 6), listOf(then.read, then.of, then.left))
         assertEquals(24, then.lastNight?.descriptions)
     }
 
@@ -196,7 +196,7 @@ class LabelsWhileChargingTest {
         assertEquals(LabelsWait.WIFI, going.copy(metered = true).waitsFor(plugged))
         assertEquals(LabelsWait.TOMORROW, going.copy(metered = true, enough = true).waitsFor(plugged))
         assertEquals(LabelsWait.YOUTUBE, going.copy(refused = true, enough = true).waitsFor(plugged))
-        assertEquals(LabelsWait.NOTHING, going.copy(read = 9, refused = true).waitsFor(plugged))
+        assertEquals(LabelsWait.NOTHING, going.copy(left = 0, refused = true).waitsFor(plugged))
     }
 
     private companion object {

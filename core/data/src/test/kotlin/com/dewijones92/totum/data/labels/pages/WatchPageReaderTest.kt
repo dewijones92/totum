@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.labels.pages
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.NotebookFile
 import com.dewijones92.totum.data.labels.NotebookInMemory
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
 import com.dewijones92.totum.domain.Clip
@@ -50,6 +51,7 @@ class WatchPageReaderTest {
         var refuses = false
         var words: String? = "Tide tables for the week, with the lamp keeper."
         var answers = true
+        var gone: (MediaItem) -> Boolean = { false }
         var length: Duration? = 40.seconds
         var afterAPage: () -> Unit = {}
         val pages = mutableListOf<String>()
@@ -62,7 +64,7 @@ class WatchPageReaderTest {
         override suspend fun page(item: MediaItem): MediaItem? {
             pages += item.id.value
             afterAPage()
-            return if (answers) item.copy(description = words, viewsText = "24K views") else null
+            return if (answers && !gone(item)) item.copy(description = words, viewsText = "24K views") else null
         }
 
         override suspend fun length(item: MediaItem) = length.also { lengths += item.id.value }
@@ -72,7 +74,11 @@ class WatchPageReaderTest {
     }
 
     private val outside = Outside()
-    private val file = NotebookInMemory(PagesNotebook())
+    private var writes = 0
+    private val held = NotebookInMemory(PagesNotebook())
+    private val file = object : NotebookFile<PagesNotebook> by held {
+        override fun save(book: PagesNotebook) = held.save(book).also { writes++ }
+    }
     private val zone = ZoneId.of("Europe/London")
 
     /** 22:00 on a winter evening. */
@@ -145,6 +151,45 @@ class WatchPageReaderTest {
         later = 25.hours
         Reading(this).reader.round(videos(2))
         assertEquals(listOf("v0", "v1", "v1"), askedFor())
+    }
+
+    @Test
+    fun `two hundred dead pages in the biggest channel do not keep the others waiting`() = runTest {
+        val dead = (0 until 200).map { video("dead$it", 'a') }
+        val alive = (0 until 40).map { video("live$it", 'b') }
+        outside.gone = { it.id.value.startsWith("dead") }
+        val limits = PagesLimits(asksANight = 200, betweenMs = 0)
+        Reading(this, limits).reader.round(dead + alive)
+        assertEquals("the first night is all theirs", 200, askedFor().count { it.startsWith("dead") })
+
+        outside.pages.clear()
+        later = 24.hours
+        Reading(this, limits).reader.round(dead + alive)
+        assertEquals(alive.map { it.id.value }, outside.pages.take(40))
+        assertEquals("what is left of the night is for another try", 200, outside.pages.size)
+    }
+
+    @Test
+    fun `a page that fails again waits longer each time, and never less than a month from the third on`() = runTest {
+        outside.answers = false
+        val asked = (0..80).filter { day ->
+            later = (24 * day).hours
+            val before = outside.pages.size
+            Reading(this).reader.round(videos(1))
+            outside.pages.size > before
+        }
+        assertEquals("days", listOf(0, 1, 8, 38, 68), asked)
+    }
+
+    @Test
+    fun `an item costs two writes at most, also with a length, and the question is written down before it`() = runTest {
+        val tagged = video("tagged", title = "A lamp in a minute #shorts")
+        outside.afterAPage = { assertEquals(2, held.load().lastNight.asks) }
+        Reading(this).reader.round(listOf(tagged))
+        assertEquals(2, writes)
+        outside.afterAPage = {}
+        Reading(this).reader.round(videos(5))
+        assertEquals(12, writes)
     }
 
     @Test

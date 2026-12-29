@@ -58,15 +58,18 @@ public class WatchPageReader(
         return ALL_READ
     }
 
-    private fun dueOf(items: List<MediaItem>, known: KnownLabels, book: PagesNotebook): List<MediaItem> =
-        items.filter { it.canHaveLabels && (needsItsPage(it, known, book) || needsItsLength(it, book)) }
-            .groupBy { it.labelledMaker ?: it.id.value }
-            .values.sortedByDescending { it.size }.flatten()
-
-    private fun needsItsPage(item: MediaItem, known: KnownLabels, book: PagesNotebook): Boolean {
-        val note = book.notes[item.id.value]
-        return !known.of(item).saidWithoutTheAi && (note == null || notes.mayTryAgain(note))
+    /** Those of [items] that have something to ask now. What failed before waits behind all that was never tried. */
+    public fun dueOf(items: List<MediaItem>, known: KnownLabels, book: PagesNotebook): List<MediaItem> {
+        val due = items.filter { it.canHaveLabels && (needsItsPage(it, known, book) || needsItsLength(it, book)) }
+        val (again, fresh) = due.partition { book.notes[it.id.value]?.outcome == PageOutcome.FAILED }
+        return fresh.byChannel() + again.byChannel()
     }
+
+    private fun List<MediaItem>.byChannel(): List<MediaItem> =
+        groupBy { it.labelledMaker ?: it.id.value }.values.sortedByDescending { it.size }.flatten()
+
+    private fun needsItsPage(item: MediaItem, known: KnownLabels, book: PagesNotebook): Boolean =
+        !known.of(item).saidWithoutTheAi && notes.isDueIn(book, item.id)
 
     private fun needsItsLength(item: MediaItem, book: PagesNotebook): Boolean =
         item.isAShortIfShortEnough && book.notes[item.id.value]?.lengthAsked != true
@@ -77,22 +80,27 @@ public class WatchPageReader(
         else -> sources.whyNotNow()
     }
 
+    /** Two writes of the notes an item: the questions before they are asked, and how it ended. */
     private suspend fun step(item: MediaItem) {
         val known = book.knownNow()
         val before = notes.read()
         val old = before.notes[item.id.value]
-        val page = if (needsItsPage(item, known, before)) readPage(item) else null
+        val left = limits.asksANight - notes.tonight().asks
+        val asksPage = needsItsPage(item, known, before)
+        val asksLength = needsItsLength(item, before) && left > (if (asksPage) 1 else 0)
+        notes.asking(listOf(asksPage, asksLength).count { it })
+
+        val page = if (asksPage) readPage(item) else null
         val read = page?.row ?: item
-        val asksLength = needsItsLength(read, before) && notes.tonight().asks < limits.asksANight
-        val row = if (asksLength) read.withLength(lengthOf(read)) else read
+        val row = if (asksLength) read.withLength(sources.length(read)) else read
         if (row != item) sources.learned(row)
-        notes.note(
+
+        val gotALabel = page != null && !known.of(item).saidWithoutTheAi && book.knownNow().of(item).saidWithoutTheAi
+        notes.ended(
             item.id,
             page?.outcome ?: old?.outcome ?: PageOutcome.READ,
             lengthAsked = asksLength || old?.lengthAsked == true,
-        )
-        val gotALabel = page != null && !known.of(item).saidWithoutTheAi && book.knownNow().of(item).saidWithoutTheAi
-        notes.count {
+        ) {
             it.copy(
                 descriptions = it.descriptions + if (page?.outcome == PageOutcome.READ) 1 else 0,
                 labelled = it.labelled + if (gotALabel) 1 else 0,
@@ -103,19 +111,11 @@ public class WatchPageReader(
     private class Page(val outcome: PageOutcome, val row: MediaItem)
 
     private suspend fun readPage(item: MediaItem): Page {
-        countAsk()
         val page = sources.page(item) ?: return Page(PageOutcome.FAILED, item)
         if (page.description.isNullOrBlank()) return Page(PageOutcome.NO_WORDS, page)
         book.read(page, "a watch page, while charging")
         return Page(PageOutcome.READ, page.copy(description = item.description))
     }
-
-    private suspend fun lengthOf(item: MediaItem): Duration? {
-        countAsk()
-        return sources.length(item)
-    }
-
-    private suspend fun countAsk() = notes.count { it.copy(asks = it.asks + 1) }
 
     public companion object {
         public const val ALL_READ: String = "all were looked at"
