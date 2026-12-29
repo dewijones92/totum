@@ -46,6 +46,10 @@ setparams=range=tv:color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020n
   # The same picture as a TV broadcast is recorded, smaller because only its end is looked at.
   make odd-mpeg2.ts $sound -filter_complex "$(colours 160 90),format=yuv420p[v]" -map '[v]' -map 0:a \
     -c:v mpeg2video -bf 2 -q:v 12 -c:a mp2 -b:a 64k -f mpegts
+  # Dolby sound as a DVD has it, with four bytes of the DVD before each piece. It rises, so that no two frames are alike.
+  make odd-dvd-dolby.mpg -f lavfi -i 'aevalsrc=0.3*sin(2*PI*(200*t+50*t*t)):s=48000:d=6' \
+    -filter_complex "$(colours 160 90),format=yuv420p[v]" -map '[v]' -map 0:a \
+    -c:v mpeg2video -bf 2 -q:v 12 -c:a ac3 -ac 2 -b:a 192k -f vob
   # Taken in two halves: every other line is of another moment, here a dark one.
   make odd-halves.mpg $sound -filter_complex "$(colours 352 288),format=yuv420p,\
 geq=lum='if(mod(Y,2),16,lum(X,Y))':cb='cb(X,Y)':cr='cr(X,Y)',setfield=tff[v]" -map '[v]' -map 0:a \

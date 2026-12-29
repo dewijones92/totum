@@ -50,7 +50,8 @@ internal class AviMp3Framing(private val delegate: ExtractorsFactory) : Extracto
         when (extractor.underlyingImplementation) {
             is AviExtractor -> FramedAvi(extractor)
             is MatroskaExtractor -> TracksFromTheSeekHead(extractor)
-            is PsExtractor, is TsExtractor -> StaysAtItsEnd(extractor)
+            is PsExtractor -> StaysAtItsEnd(DvdDolby(extractor))
+            is TsExtractor -> StaysAtItsEnd(extractor)
             else -> extractor
         },
     )

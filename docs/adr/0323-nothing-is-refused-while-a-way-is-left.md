@@ -86,6 +86,9 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
 - *An old film has to end.* Media3 1.11.1 hands out the last picture of an MPEG-2 film (`.mpg`, or `.ts` from a TV broadcast) again each time its reader
   is asked at the end, so a converter never saw one. `StaysAtItsEnd` in `:lib:extractors` reads the end once, and can go with Media3 1.12, which has it
   mended ([before a Media3 bump](../how-to/media3-bump.md)). Whatever a source does, the converter also stops where the sound ends.
+- *The Dolby sound of a DVD.* A DVD puts four bytes of its own before each piece of it. Media3 1.11.1 leaves them in the sound, and takes every language
+  and the subtitles for one sound, so that many frames arrive damaged, on the phone too. `DvdDolby` in `:lib:extractors` takes them away, only where a
+  frame begins at the place they name, and gives the first Dolby track alone. A recording that has no such bytes stays as it is.
 - *Nothing stands still in silence.* When neither the reader, the decoder nor the encoder moves for ten seconds, that counts as a decoder that broke
   down, and the log says how far each had come.
 - *The Pi never does it.* It has no such converter, and says so.

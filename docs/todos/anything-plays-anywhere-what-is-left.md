@@ -39,12 +39,16 @@ updated: 2026-12-29
     That is the only picture reader an `.mpg` has, and its sound readers (MP2, AC-3) do nothing at the end; a `.ts` with MPEG-2 uses the same class (all
     read in their source, 29 Dec 2026; 1.12 was not run). `AnMpeg2FilmEndsOnceTest` tells: its `aKnownDifference...` turns red with the update. Then take
     the class out; the other two stay, and are red if an end still does not come.
-15. **The Dolby sound of a DVD film arrives damaged.** Each piece of AC-3 in an `.mpg` begins with four bytes of the DVD's own, and Media3 1.11.1 leaves
-    them in the sound. Of the 188 frames of a made-up film, 21 came out as they went in (emulator, 29 Dec 2026; nobody has listened to it). It is read
-    the same way for the phone's player and for a converted cast. 1.12.0-rc02 skips the four bytes, by its source. A cure before that would be a small
-    wrapper beside `StaysAtItsEnd`.
-16. **An `.mpg` the converter cannot open.** One with H.264 (Media3 takes every picture in an `.mpg` for MPEG-2), and a sound-only one under 1 MB (it
-    never says that it has found all tracks). Both seen with Media3's own reader on an emulator, 29 Dec 2026; the phone's player was not tried.
+15. **Take the four bytes out of `DvdDolby` when Totum moves to Media3 1.12.** 1.12.0-rc02 skips the bytes that a DVD puts before each piece of Dolby
+    sound, but by its source it still takes several tracks, and the subtitles, for one sound. `ADvdsDolbyArrivesWholeTest` tells: its
+    `aKnownDifference...` turns red with the update. Take `DvdDolby` out and run the others; if the one with two tracks is red, only that part stays.
+16. **A choice of the language of a DVD film.** The first Dolby track is given and the others are left out. A film whose sound is DTS or plain PCM gives
+    none, because Media3 looks for Dolby only (read in its source, not tried).
+17. **An `.mpg` with H.264.** Media3 takes every picture in an `.mpg` for MPEG-2, so the converter cannot open it: "Reached end of input before
+    preparation completed" (emulator, 29 Dec 2026; the phone's player was not tried). *A guess at the way:* the original to a TV that takes it, or
+    a reader made with FFmpeg, as for the `.wmv` in 1.
+18. **An `.mpg` with sound alone that is under 1 MB.** Same words, same day: the reader never says that it has found all tracks. *A guess at the way:*
+    the original, or a reader that says so at the end of the file.
 
 **On a real device, not tried:** which error a Chromecast gives for a sound or a container it does not take, and whether its next load comes
 through after one.
