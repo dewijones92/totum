@@ -144,7 +144,18 @@ class TheSoundIsMadeAnewTest {
         val takesNoFile = TakesFiles { TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) }
         server.walk(WantedThere(here, "TV", CastFormat.HLS, takesNoFile))
         assertEquals("by its bytes", true, server.soundOf("here")?.cuts)
+
+        server.urlFor(here)
+        assertEquals("where nobody else looked at it, as for a Totum TV", true, server.soundOf("here")?.cuts)
         file.delete()
+    }
+
+    @Test
+    fun `a film on this phone keeps its silences, whoever sends it`() {
+        val film = File.createTempFile("a-film", "").apply { writeBytes("FLV".toByteArray() + byteArrayOf(1, 5)) }
+        server.urlFor(CastItem("film", film.path, skipsSilence = true))
+        assertNull(server.soundOf("film")?.cuts)
+        film.delete()
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.sending.Part
+import java.io.File
 
 /** Where the picture and the sound of an item come from. Without [video] there is only sound. */
 internal data class Sources(
@@ -15,6 +16,21 @@ internal data class Sources(
     val mayConvert: MayConvert? = null,
 ) {
     fun pictureSoFar(item: CastItem): Part = if (video != null) Part.Unknown else SendingFacts.noPicture(item)
+}
+
+/** A file on this phone says by its bytes when it is only sound. One on the web is not fetched for that. */
+internal fun CastItem.lookedAt(limitMs: Long): CastItem {
+    val isKnown = listening || picture != Picture.UNKNOWN || isStill
+    if (isKnown || uri.startsWith("http")) return this
+    val file = File(CastStreamServer.pathOf(uri))
+    val found = awaiting("the look for a picture in the file of $mediaId", limitMs) {
+        try {
+            VideoProbe.of({ span -> LocalRanges.bytes(file, span) }, mediaId)
+        } catch (e: UnreadableLayout) {
+            FoundVideo.Unsendable("a film Totum cannot cut (${e.message})")
+        }
+    }
+    return if (found is FoundVideo.NoPicture) copy(picture = Picture.NO) else this
 }
 
 /** Null for what the device is given as it is. */

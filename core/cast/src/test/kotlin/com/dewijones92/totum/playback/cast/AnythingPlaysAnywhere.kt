@@ -78,6 +78,8 @@ internal class PretendWays(private val media: Media, private val there: There) :
         private set
     var convertedTo: Int? = null
         private set
+    var cutUp: CastItem? = null
+        private set
 
     override fun look(wanted: WantedThere, item: CastItem, anyway: Boolean): Look {
         val takesNone = wanted.takes.takesNone?.takeUnless { anyway && it == NoOriginal.NO_SCREEN }
@@ -118,6 +120,7 @@ internal class PretendWays(private val media: Media, private val there: There) :
 
     override fun pieces(item: CastItem, format: CastFormat, why: Reason?): String {
         card = Sending(to = card.to)
+        cutUp = item
         convertedTo = null
         whyConverted = why
         val carried = version?.takeIf { format == CastFormat.DASH || format.cutsFilesOf(it) }

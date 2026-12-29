@@ -1074,7 +1074,7 @@ public class CastStreamServer(
     }
 
     private fun sourcesFor(item: CastItem): Sources? =
-        sourcesOf(item).also { if (it == null) facts.givenAsItIs(item.mediaId) }
+        sourcesOf(item.lookedAt(lookMs)).also { if (it == null) facts.givenAsItIs(item.mediaId) }
 
     public fun urlFor(item: CastItem, format: CastFormat = CastFormat.DASH): String? {
         if (!resent.soundOnlyNext.remove(item.mediaId)) {
