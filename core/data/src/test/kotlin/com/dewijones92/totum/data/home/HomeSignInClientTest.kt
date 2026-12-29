@@ -61,15 +61,4 @@ class HomeSignInClientTest {
         assertTrue((unreachable.swap(link) as HomeAnswer.No).unreachable)
         unreachable.end("home.example", "t-1")
     }
-
-    @Test
-    fun `ending a sign-in names it by its own token`() = runTest {
-        answers(204, "")
-
-        client().end("home.example", "device-token")
-
-        val request = server.takeRequest()
-        assertEquals("POST /auth/signout", "${request.method} ${request.target}")
-        assertEquals("device-token", request.headers["X-Totum-Token"])
-    }
 }

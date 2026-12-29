@@ -52,7 +52,7 @@ class HomeServerSignIn(
     /** Counts the old sign-ins of this device that were ended for a new one, so that a list of them is read again. */
     val replacedSignIns: StateFlow<Int> = replaced.asStateFlow()
 
-    /** The new one is saved first. To end the old one can take long, and the app may not live to see the answer. */
+    /** The new one is saved first, and nothing waits for the end of the old one: its server may be gone. */
     private suspend fun keep(base: String, given: HomeSignedIn) {
         val before = preferences.settings.value
         preferences.setHomeServer(base, given.key.ifBlank { preferences.settings.value.prowlarrApiKey })
@@ -65,11 +65,13 @@ class HomeServerSignIn(
      * The server replaces a sign-in only by one of the same name. Under a new name this device's old one would stay on
      * the list for a month as a device nobody has. Its own server is asked, also when the new one is from another.
      */
-    private suspend fun endTheOneBefore(before: AppPreferences.Settings, given: HomeSignedIn) {
+    private fun endTheOneBefore(before: AppPreferences.Settings, given: HomeSignedIn) {
         val old = before.homeServerToken
         if (old.isBlank() || old == given.token) return
-        client.end(before.homeServerBase, old)
-        replaced.update { it + 1 }
+        scope.launch {
+            client.end(before.homeServerBase, old)
+            replaced.update { it + 1 }
+        }
     }
 
     /**
