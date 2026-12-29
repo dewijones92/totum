@@ -22,7 +22,11 @@ import com.dewijones92.totum.video.liveTagOf
 import com.dewijones92.totum.video.videoIdOf
 
 private val ItemFiltersSaver = Saver<MutableState<ItemFilters>, List<String>>(
-    save = { listOf(it.value.downloaded.name, it.value.length.name, it.value.kind.name, it.value.within.name) },
+    save = {
+        with(it.value) {
+            listOf(downloaded.name, length.name, kind.name, within.name, "$onlyConversations", "$hideClips")
+        }
+    },
     restore = { saved ->
         mutableStateOf(
             ItemFilters(
@@ -30,6 +34,8 @@ private val ItemFiltersSaver = Saver<MutableState<ItemFilters>, List<String>>(
                 LengthFilter.valueOf(saved[1]),
                 KindFilter.valueOf(saved[2]),
                 PublishedWithin.valueOf(saved[3]),
+                onlyConversations = saved.getOrNull(4).toBoolean(),
+                hideClips = saved.getOrNull(5).toBoolean(),
             ),
         )
     },
@@ -48,7 +54,8 @@ fun <T> List<T>.filteredByItems(
     val downloads = LocalDownloadStates.current
     val liveStates = LocalLiveStates.current
     val now = LocalNow.current
-    return remember(this, filters, downloads, liveStates, now) {
+    val labels = LocalItemLabels.current
+    return remember(this, filters, downloads, liveStates, now, labels) {
         derivedStateOf {
             if (!filters.isActive) {
                 this
@@ -59,7 +66,8 @@ fun <T> List<T>.filteredByItems(
                         LiveTag.Live
                     val state = downloads.value[media.id] ?: DownloadState.NotDownloaded
                     val playsOffline = (playable?.invoke(entry) ?: media.asPlayable()).playsWithNoSignal(state)
-                    filters.accepts(media, state is DownloadState.Downloaded, now, liveNow, playsOffline)
+                    val onDisk = state is DownloadState.Downloaded
+                    filters.accepts(media, onDisk, now, liveNow, playsOffline, labels.value.of(media))
                 }
             }
         }

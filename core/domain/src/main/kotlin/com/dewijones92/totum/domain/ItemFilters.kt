@@ -29,6 +29,10 @@ public data class ItemFilters(
     val length: LengthFilter = LengthFilter.ANY,
     val kind: KindFilter = KindFilter.ANY,
     val within: PublishedWithin = PublishedWithin.ANY,
+    /** Only those that are known to be one: what nobody could tell is left out too. */
+    val onlyConversations: Boolean = false,
+    /** Leaves out what is known to be a clip, and nothing else. */
+    val hideClips: Boolean = false,
 ) {
     val activeCount: Int
         get() = listOf(
@@ -36,6 +40,8 @@ public data class ItemFilters(
             length != LengthFilter.ANY,
             kind != KindFilter.ANY,
             within != PublishedWithin.ANY,
+            onlyConversations,
+            hideClips,
         ).count { it }
 
     val isActive: Boolean get() = activeCount > 0
@@ -46,11 +52,14 @@ public data class ItemFilters(
         now: Instant,
         liveNow: Boolean = item.contentKind == MediaContentKind.LIVE,
         playsOffline: Boolean = downloaded,
+        labels: ItemLabels = ItemLabels(),
     ): Boolean =
         acceptsDownload(downloaded, playsOffline) &&
             acceptsLength(item.duration) &&
             acceptsKind(item, liveNow) &&
-            acceptsAge(item.publishedAt, now)
+            acceptsAge(item.publishedAt, now) &&
+            (!onlyConversations || labels.isConversation) &&
+            !(hideClips && labels.isClip)
 
     private fun acceptsDownload(onDisk: Boolean, playsOffline: Boolean): Boolean = when (downloaded) {
         DownloadedFilter.ANY -> true

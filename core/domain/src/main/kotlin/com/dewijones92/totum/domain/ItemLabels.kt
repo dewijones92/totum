@@ -28,6 +28,16 @@ public data class ItemLabels(val voices: Told<Voices>? = null, val clip: Told<Cl
     private fun <T : Any> stronger(mine: Told<T>?, other: Told<T>?): Told<T>? =
         if (mine == null || other != null && other.by < mine.by) other else mine
 
+    /** Only what a person set. */
+    public val byHand: Said
+        get() = Said(
+            voices = voices?.takeIf { it.by == LabelSource.YOU }?.answer,
+            clip = clip?.takeIf { it.by == LabelSource.YOU }?.answer,
+        )
+
+    public val isConversation: Boolean get() = voices?.answer == Voices.SEVERAL
+    public val isClip: Boolean get() = clip?.answer is Clip.Of
+
     public companion object {
         public fun of(said: Map<LabelSource, Said>): ItemLabels = said.entries.fold(ItemLabels()) { all, (by, says) ->
             all.over(ItemLabels(says.voices?.let { Told(it, by) }, says.clip?.let { Told(it, by) }))

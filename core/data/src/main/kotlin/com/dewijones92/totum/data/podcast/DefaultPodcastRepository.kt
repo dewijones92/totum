@@ -7,6 +7,8 @@ import com.dewijones92.totum.data.audiobook.ArchiveBooks
 import com.dewijones92.totum.data.audiobook.ArchiveItemParser
 import com.dewijones92.totum.data.bbc.BbcProgrammes
 import com.dewijones92.totum.data.bbc.IblEpisodesParser
+import com.dewijones92.totum.data.labels.LabelJudge
+import com.dewijones92.totum.data.labels.MakersWords
 import com.dewijones92.totum.data.net.ConditionalFetch
 import com.dewijones92.totum.data.net.FeedValidators
 import com.dewijones92.totum.data.net.FetchResult
@@ -41,6 +43,8 @@ public class DefaultPodcastRepository(
     private val store: SubscriptionStore,
     private val parser: RssParser = RssParser(),
     private val clock: Clock = Clock.systemUTC(),
+    /** What the makers say of their episodes, each time a followed feed is read (ADR 343). */
+    private val onWords: suspend (List<MakersWords>) -> Unit = {},
 ) : PodcastRepository {
 
     override fun observeSubscriptions(): Flow<List<Subscription>> = store.observeSubscriptions()
@@ -72,7 +76,7 @@ public class DefaultPodcastRepository(
     }
 
     override suspend fun preview(feedUrl: HttpUrl): PreviewResult =
-        when (val loaded = load(feedUrl, "preview", remoteChapters = false)) {
+        when (val loaded = load(feedUrl, PREVIEW, remoteChapters = false)) {
             is Loaded.Feed -> {
                 Diag.log(
                     "podcast",
@@ -161,6 +165,7 @@ public class DefaultPodcastRepository(
                         "[feed \"${source.title}\" $purpose]",
                 )
             }
+            if (purpose != PREVIEW) onWords(parsed.episodes.map { it.words(source) })
             Loaded.Feed(source, items, FeedSync(received, PARSE_GENERATION, tally.urls))
         }
     }
@@ -324,6 +329,15 @@ public class DefaultPodcastRepository(
         guid ?: enclosureUrl ?: "${source.feedUrl.value}#$title${publishedAt?.let { "@$it" }.orEmpty()}"
     )
 
+    private fun ParsedEpisode.words(source: MediaSource.PodcastFeed) = MakersWords(
+        id = itemId(source),
+        title = title,
+        description = description,
+        maker = source.title,
+        people = people,
+        isTrailer = isTrailer,
+    )
+
     /**
      * The show's name ALWAYS wins the maker line, and the publisher gets its own.
      *
@@ -372,7 +386,10 @@ public class DefaultPodcastRepository(
         /** Cap on remote-chapter fetches per feed refresh, so a fully-chaptered feed can't fan out. */
         const val REMOTE_CHAPTERS_LIMIT = 30
 
-        const val PARSE_GENERATION = 1
+        /** Feeds are read in full once more when the reading changes, and the rules for labels are part of it. */
+        const val PARSE_GENERATION = 1 + LabelJudge.RULES
+
+        private const val PREVIEW = "preview"
     }
 }
 

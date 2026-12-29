@@ -1,0 +1,140 @@
+package com.dewijones92.totum.ui.common
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.R
+import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.domain.Clip
+import com.dewijones92.totum.domain.ItemLabels
+import com.dewijones92.totum.domain.KnownLabels
+import com.dewijones92.totum.domain.LabelSource
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.Said
+import com.dewijones92.totum.domain.Told
+import com.dewijones92.totum.domain.Voices
+import com.dewijones92.totum.domain.canHaveLabels
+import com.dewijones92.totum.domain.longOnesSource
+
+internal val LocalItemLabels = compositionLocalOf<State<KnownLabels>> { mutableStateOf(KnownLabels()) }
+
+internal val LocalLabelBook = staticCompositionLocalOf<LabelBook?> { null }
+
+@Composable
+internal fun labelsOf(item: MediaItem): ItemLabels = LocalItemLabels.current.value.of(item)
+
+/** What a row says of the labels of [item]: nothing when nobody can tell. */
+@Composable
+internal fun labelLine(item: MediaItem): String? {
+    val labels = labelsOf(item)
+    return listOfNotNull(
+        stringResource(R.string.label_conversation).takeIf { labels.isConversation },
+        stringResource(R.string.label_clip).takeIf { labels.isClip },
+    ).joinToString(" · ").ifEmpty { null }
+}
+
+@Composable
+internal fun whoTalks(told: Told<Voices>?): String = when (told?.answer) {
+    Voices.SEVERAL -> R.string.label_several
+    Voices.ONE -> R.string.label_one
+    null -> R.string.label_cannot_tell
+}.saidBy(told)
+
+@Composable
+internal fun fromALonger(told: Told<Clip>?): String = when (told?.answer) {
+    is Clip.Of -> R.string.label_clip
+    Clip.Not -> R.string.label_whole
+    null -> R.string.label_cannot_tell
+}.saidBy(told)
+
+@Composable
+private fun Int.saidBy(told: Told<*>?): String {
+    val who = when (told?.by) {
+        LabelSource.YOU -> R.string.label_by_you
+        LabelSource.SHOW -> R.string.label_by_show
+        LabelSource.DESCRIPTION -> R.string.label_by_words
+        null -> return stringResource(this)
+    }
+    return stringResource(this) + "\n" + stringResource(who)
+}
+
+/** In the item's own menu: what a person says goes before everything else, and can be taken back. */
+@Composable
+internal fun SetLabelsSection(item: MediaItem) {
+    val book = LocalLabelBook.current ?: return
+    if (!item.canHaveLabels) return
+    var open by remember(item.id) { mutableStateOf(false) }
+    SheetRow(Icons.AutoMirrored.Outlined.Label, stringResource(R.string.label_set), SET_LABELS_TAG) { open = !open }
+    if (!open) return
+    val known = LocalItemLabels.current.value
+    val mine = known.ofItems[item.id]?.byHand ?: Said()
+    val always = known.ofSources[item.longOnesSource()]?.byHand ?: Said()
+    Column(Modifier.padding(horizontal = 24.dp).testTag(SET_LABELS_LIST_TAG)) {
+        Choices(
+            R.string.item_fact_who_talks,
+            listOf(Voices.SEVERAL to R.string.label_several, Voices.ONE to R.string.label_one),
+            mine.voices,
+        ) { book.setByHand(item, mine.copy(voices = it)) }
+        Choices(
+            R.string.item_fact_clip,
+            listOf(Clip.Of() to R.string.label_clip, Clip.Not to R.string.label_whole),
+            mine.clip,
+        ) { book.setByHand(item, mine.copy(clip = it)) }
+        val maker = item.author ?: stringResource(R.string.label_this_maker)
+        if (!mine.isEmpty && mine != always) {
+            FilterChip(
+                selected = false,
+                onClick = { book.setForItsSource(item, mine) },
+                label = { Text(stringResource(R.string.label_always, maker)) },
+            )
+        }
+        if (!always.isEmpty) {
+            FilterChip(
+                selected = true,
+                onClick = { book.setForItsSource(item, Said()) },
+                label = { Text(stringResource(R.string.label_always_on, maker)) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T : Any> Choices(title: Int, answers: List<Pair<T, Int>>, chosen: T?, onChoose: (T?) -> Unit) {
+    Text(
+        stringResource(title),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        (listOf(null to R.string.label_let_totum) + answers).forEach { (answer, words) ->
+            FilterChip(
+                selected = answer == chosen,
+                onClick = { onChoose(answer) },
+                label = { Text(stringResource(words)) },
+            )
+        }
+    }
+}
+
+internal const val SET_LABELS_TAG = "set-labels"
+internal const val SET_LABELS_LIST_TAG = "set-labels-list"

@@ -11,6 +11,19 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 
 class ItemFiltersTest {
+    @Test
+    fun `conversations are only the known ones and hiding clips keeps what nobody can tell`() {
+        val told = ItemLabels(voices = Told(Voices.SEVERAL, LabelSource.SHOW))
+        val clip = ItemLabels(clip = Told(Clip.Of(), LabelSource.DESCRIPTION))
+        val talk = item("a", null, null)
+        val conversations = ItemFilters(onlyConversations = true)
+        assertTrue(conversations.accepts(talk, false, now, labels = told))
+        assertFalse(conversations.accepts(talk, false, now))
+        val noClips = ItemFilters(hideClips = true)
+        assertFalse(noClips.accepts(talk, false, now, labels = clip))
+        assertTrue(noClips.accepts(talk, false, now))
+        assertTrue(noClips.isActive && conversations.isActive)
+    }
 
     private val now = Instant.parse("2026-10-16T12:00:00Z")
 

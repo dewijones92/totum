@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.podcast
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.labels.MakersWords
 import com.dewijones92.totum.data.net.ConditionalFetch
 import com.dewijones92.totum.data.net.FeedValidators
 import com.dewijones92.totum.data.net.FetchResult
@@ -157,6 +158,20 @@ class ConditionalPodcastRefreshTest {
         assertEquals(setOf("a", "b"), stored().keys)
         assertEquals(DefaultPodcastRepository.PARSE_GENERATION, store.feedSync(id).generation)
         assertTrue(lines.toString(), lines.any { "older parser" in it })
+    }
+
+    @Test
+    fun `the words of a followed feed are passed on when it is read, and not for a preview or a 304`() = runTest {
+        val told = mutableListOf<List<MakersWords>>()
+        val listening = DefaultPodcastRepository(server.fetcher, store, onWords = { told += it })
+        server.episodes = listOf("a" to null)
+        listening.preview(feedUrl)
+        assertEquals(emptyList<Any>(), told)
+
+        listening.subscribe(feedUrl)
+        listening.refresh()
+
+        assertEquals(listOf(listOf("a" to "Chaptered")), told.map { all -> all.map { it.id.value to it.maker } })
     }
 
     @Test

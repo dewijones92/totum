@@ -19,22 +19,43 @@ public data class MakersWords(
 )
 
 /**
- * Reads labels from the words of an item's maker (ADR 343). A wrong label is worse than none, so a rule is here only if
- * it is right 95 times in 100 on examples it was not written for, and what no rule knows stays unsaid. "One person" is
- * never said: that nobody else is named proves nothing.
+ * One way to read a label. Only a [shown] one reaches a screen: right 95 times in 100 on examples that were written
+ * after the rule, and seen there often enough to mean something. The others say nothing, and the tests count them
+ * (ADR 343).
+ */
+internal enum class LabelRule(val by: LabelSource, val shown: Boolean) {
+    GUEST_IN_THE_FEED(LabelSource.SHOW, shown = true),
+    SEVERAL_IN_THE_TITLE(LabelSource.DESCRIPTION, shown = true),
+    SEVERAL_IN_THE_WORDS(LabelSource.DESCRIPTION, shown = false),
+    CALLED_A_CLIP(LabelSource.DESCRIPTION, shown = true),
+    LINK_TO_THE_WHOLE(LabelSource.DESCRIPTION, shown = false),
+}
+
+/**
+ * Reads labels from the words of an item's maker (ADR 343). A wrong label is worse than none, so what no proven rule
+ * knows stays unsaid. "One person" is never said: that nobody else is named proves nothing.
  */
 public object LabelJudge {
     /** Raise it with every change of a rule. */
     public const val RULES: Int = 1
 
-    /** What the feed's own tags say, and what the title and the description say. Both are always there. */
-    public fun judge(words: MakersWords): Map<LabelSource, Said> = mapOf(
-        LabelSource.SHOW to Said(voices = Voices.SEVERAL.takeIf { SeveralVoices.inTheFeed(words) }),
-        LabelSource.DESCRIPTION to Said(
-            voices = Voices.SEVERAL.takeIf { SeveralVoices.inTheWords(words) },
-            clip = CutFromALonger.of(words),
-        ),
-    )
+    /** What each source says, silence included: a maker can change the words, and then the old answer has to go. */
+    public fun judge(words: MakersWords): Map<LabelSource, Said> {
+        val found = found(words).filterKeys { it.shown }
+        return listOf(LabelSource.SHOW, LabelSource.DESCRIPTION).associateWith { by ->
+            val said = found.filterKeys { it.by == by }.values
+            Said(said.firstNotNullOfOrNull { it.voices }, said.firstNotNullOfOrNull { it.clip })
+        }
+    }
+
+    internal fun found(words: MakersWords): Map<LabelRule, Said> = buildMap {
+        val several = Said(voices = Voices.SEVERAL)
+        if (SeveralVoices.inTheFeed(words)) put(LabelRule.GUEST_IN_THE_FEED, several)
+        if (SeveralVoices.inTheTitle(words)) put(LabelRule.SEVERAL_IN_THE_TITLE, several)
+        if (SeveralVoices.inTheWords(words)) put(LabelRule.SEVERAL_IN_THE_WORDS, several)
+        if (CutFromALonger.isCalledSo(words)) put(LabelRule.CALLED_A_CLIP, Said(clip = Clip.Of()))
+        CutFromALonger.of(words)?.let { put(LabelRule.LINK_TO_THE_WHOLE, Said(clip = it)) }
+    }
 }
 
 private object SeveralVoices {
@@ -46,11 +67,11 @@ private object SeveralVoices {
         return guests.isNotEmpty() && hosts.size + guests.size > 1
     }
 
-    fun inTheWords(words: MakersWords): Boolean {
-        if (ALONE.containsMatchIn(words.all())) return false
-        return PANEL.containsMatchIn(words.title) || talks(words.title, words.maker) ||
-            sentences(words.description.orEmpty()).any { !ELSEWHERE.containsMatchIn(it) && says(it, words.maker) }
-    }
+    fun inTheTitle(words: MakersWords): Boolean = !ALONE.containsMatchIn(words.all()) &&
+        (PANEL.containsMatchIn(words.title) || talks(words.title, words.maker))
+
+    fun inTheWords(words: MakersWords): Boolean = !ALONE.containsMatchIn(words.all()) &&
+        sentences(words.description.orEmpty()).any { !ELSEWHERE.containsMatchIn(it) && says(it, words.maker) }
 
     private fun MakersWords.all() = "$title\n${description.orEmpty()}"
 
@@ -108,18 +129,24 @@ private object SeveralVoices {
 private object CutFromALonger {
     private class Link(val id: String, val atMs: Long?, val line: Int)
 
-    fun of(words: MakersWords): Clip? {
-        val lines = words.description.orEmpty().trim().lines()
+    /** The maker calls it a clip, in the title or in the first words. */
+    fun isCalledSo(words: MakersWords): Boolean {
+        val lines = words.lines()
+        return lines.none { NOT_CUT.containsMatchIn(it) } &&
+            (CUT_TITLE.containsMatchIn(words.title) || BEGINS_AS_CUT.containsMatchIn(lines.first()))
+    }
+
+    /** The one longer video that the words say this is from. */
+    fun of(words: MakersWords): Clip.Of? {
+        val lines = words.lines()
         if (lines.any { NOT_CUT.containsMatchIn(it) }) return null
         val links = lines.flatMapIndexed { at, line -> linksIn(line, at) }.filter { it.id != words.id.value }
         val full = links.filter { namesTheWhole(it, lines) }.ifEmpty { links.takeIf { timed(it, lines) }.orEmpty() }
-        return when {
-            full.distinctBy { it.id }.size == 1 ->
-                Clip.Of(MediaItemId(full.first().id), full.firstNotNullOfOrNull { it.atMs })
-            CUT_TITLE.containsMatchIn(words.title) || BEGINS_AS_CUT.containsMatchIn(lines.first()) -> Clip.Of()
-            else -> null
-        }
+        val id = full.map { it.id }.distinct().singleOrNull() ?: return null
+        return Clip.Of(MediaItemId(id), full.firstNotNullOfOrNull { it.atMs })
     }
+
+    private fun MakersWords.lines() = description.orEmpty().trim().lines()
 
     /** The words before a link say what it is; a link alone on its line has them on the line above. */
     private fun namesTheWhole(link: Link, lines: List<String>): Boolean {
@@ -134,7 +161,8 @@ private object CutFromALonger {
     private fun timed(links: List<Link>, lines: List<String>): Boolean {
         val link = links.singleOrNull()?.takeIf { it.atMs != null } ?: return false
         val around = lines.subList(maxOf(0, link.line - LINES_ABOVE), link.line + 1).map { it.beforeALink() }
-        return around.any { FROM.containsMatchIn(it) || WHOLE.containsMatchIn(it) } && around.none { ANOTHER.containsMatchIn(it) }
+        return around.any { FROM.containsMatchIn(it) || WHOLE.containsMatchIn(it) } &&
+            around.none { ANOTHER.containsMatchIn(it) }
     }
 
     private fun linksIn(line: String, at: Int) = LINK.findAll(line).map { found ->

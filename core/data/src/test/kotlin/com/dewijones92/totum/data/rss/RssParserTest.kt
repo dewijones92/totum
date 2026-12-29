@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.rss
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.testing.HarmonyLikeDocumentBuilderFactory
+import com.dewijones92.totum.data.labels.NamedPerson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -431,5 +432,23 @@ class RssParserTest {
             assertEquals("The Test Podcast", parseSampleFeed().title)
             assertTrue(parser.parse(hostile) is RssParseResult.Failure)
         }
+    }
+
+    @Test
+    fun `an episode's own people go before the show's, and a trailer says that it is one`() {
+        val xml = """
+            <?xml version="1.0"?>
+            <rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0"
+              xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>The Lamp Room</title>
+            <podcast:person>Ada Brook</podcast:person>
+            <item><title>One</title><podcast:person role="Guest"> Bo Finch </podcast:person></item>
+            <item><title>Two</title><itunes:episodeType>Trailer</itunes:episodeType></item>
+            </channel></rss>
+        """.trimIndent()
+
+        val (one, two) = (parser.parse(xml) as RssParseResult.Success).feed.episodes
+        assertEquals(listOf(NamedPerson("Bo Finch", "Guest")), one.people)
+        assertEquals(listOf(NamedPerson("Ada Brook", "host")), two.people)
+        assertEquals(listOf(false, true), listOf(one.isTrailer, two.isTrailer))
     }
 }

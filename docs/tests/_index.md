@@ -2077,6 +2077,11 @@ Not run by the builder (no Gradle, no emulator): CI runs them.
 | What Android refused is asked for once each time a screen shows, and only then | JVM unit | `:app` `AskAgainTest` |
 | Progress notices of a closed app: which are left over, and what a copy to the Pi then says | JVM unit + instrumented | `:app` `LeftOverNoticesTest`, `ACopyCutOffByTheAppClosingSaysSoTest` |
 | A restore whose page is left still ends and says how | instrumented | `:app` `ARestoreOutlivesThePageTest` |
+| Labels (ADR 343): each rule against four sets of invented items, and only one that is right 95 times in 100 on the last two is shown | JVM unit | `:core:data` `LabelRulesExamTest` (3) |
+| A hand goes before the show and gives way again; "always" for a show; changed words take a label back; the same words are read once; a report gets numbers | JVM unit | `:core:data` `LabelBookTest` (6), `ItemFiltersTest` (1 new, `:core:domain`) |
+| Who is in an episode and which one is a trailer; the words of a followed feed are passed on, a preview's are not | JVM unit | `:core:data` `RssParserTest`, `ConditionalPodcastRefreshTest` (1 new each) |
+| Labels in the database: a source each, a word of a newer version, and the step from schema 33 | instrumented | `:core:database` `RoomItemLabelStoreTest` (3) |
+| Setting a label by hand in the item's menu, and "always" with its way back | instrumented | `:app` `SetLabelsByHandTest` |
 | Stopping at the length cap is logged once in a window | JVM unit | `:app` `LengthBackfillTest` |
 | Subtitles for a TV take a place in the gate; a 429 pauses every call and the next subtitles are not asked for | JVM unit | `:core:cast` `PoliteSubtitlesTest`, `HlsRelayCaptionsTest` |
 

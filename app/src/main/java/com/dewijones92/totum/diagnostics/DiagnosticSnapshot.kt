@@ -75,6 +75,7 @@ internal class DiagnosticSnapshot(
         val home: () -> Map<String, String> = { emptyMap() },
         val firstUses: () -> Map<String, String> = { emptyMap() },
         val songTracksBytes: () -> Long = { 0 },
+        val labels: (List<MediaItem>) -> String = { "-" },
     )
 
     fun capture(): Map<String, String> = buildMap {
@@ -125,6 +126,7 @@ internal class DiagnosticSnapshot(
                 listedAround(entries, currentIndex, LISTED_BEFORE, LISTED_AFTER) { it.item.item.toldTitle }
             )
             put("queue.shorts", entries.map { it.item.item }.shortsToldInWords())
+            put("queue.labels", live.labels(entries.map { it.item.item }))
             put(
                 "queue.groups",
                 groupRunsAround(entries.map { it.group?.title }, currentIndex, LISTED_BEFORE, LISTED_AFTER)

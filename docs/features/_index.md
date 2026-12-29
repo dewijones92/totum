@@ -126,6 +126,7 @@ alone until they need more.
 | Row status (pillar / played / offline / played wash on every row) | ui | shipped | [row-status.md](row-status.md) |
 | Text wraps — nothing ends in three dots | ui | shipped | [text-wraps-never-truncates.md](text-wraps-never-truncates.md) |
 | Feed pagination (account feeds + channel tabs) | video | shipped | [feed-pagination.md](feed-pagination.md) |
+| Labels: a conversation, a clip, and who says so | both | shipped | [labels.md](labels.md) |
 | Shorts and live streams listed with the videos, tagged | video | shipped | [shorts-in-the-feed.md](shorts-in-the-feed.md) |
 | Two-way progress sync with YouTube (resume across devices) | video | shipped | [progress-sync.md](progress-sync.md) |
 | Brand: Totum name, palette and icon | branding | shipped | [brand.md](brand.md) |

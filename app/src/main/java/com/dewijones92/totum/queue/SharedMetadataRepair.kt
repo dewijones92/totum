@@ -5,6 +5,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.history.PlayHistoryStore
+import com.dewijones92.totum.data.labels.LabelBook
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.torrent.HomeTorrentServer
@@ -49,7 +50,7 @@ import kotlin.math.pow
 import kotlin.random.Random
 import kotlin.time.Duration
 
-internal class WatchFacts(val publishedAt: Instant?, val viewsText: String?)
+internal class WatchFacts(val publishedAt: Instant?, val viewsText: String?, val description: String? = null)
 
 internal class SavedRows(
     private val playlists: LocalPlaylistStore,
@@ -126,6 +127,7 @@ internal class SharedMetadataRepair(
     private val retryDelayMs: Long = 30_000,
     private val now: () -> Long = System::currentTimeMillis,
     private val factsOf: suspend (MediaItemId) -> WatchFacts? = { null },
+    private val onWords: suspend (MediaItem) -> Unit = {},
     private val artistOf: suspend (PlayableItem) -> String? = { null },
     private val posterOf: suspend (PlayableItem) -> HttpUrl? = { null },
     private val lengthOf: suspend (PlayableItem) -> Duration? = { null },
@@ -236,6 +238,7 @@ internal class SharedMetadataRepair(
     private suspend fun learnWatchFacts(item: PlayableItem, tally: PassTally): MediaItem? {
         val facts = off { factsOf(item.item.id) } ?: return null
         val row = item.item
+        facts.description?.let { onWords(row.copy(description = it)) }
         val dated = if (row.saysNoDate && facts.publishedAt != null) row.copy(publishedAt = facts.publishedAt) else row
         val viewed = if (dated.viewsText == null && facts.viewsText != null) {
             dated.copy(viewsText = facts.viewsText)
@@ -402,6 +405,7 @@ internal class MetadataLookups(
     val related: YouTubeRelated,
     val music: YouTubeMusicCatalogue,
     val lengths: LengthBackfill,
+    val labels: LabelBook,
     val torrents: () -> HomeTorrentServer? = { null },
 )
 
@@ -418,14 +422,19 @@ internal fun CoroutineScope.startSharedMetadataRepair(
         resolve = { item ->
             (item.handle as? PlayHandle.Video)?.let { lookups.launcher.describe(it.watchUrl, item.item.sourceId) }
         },
-        onResolved = queue::adoptFacts,
+        onResolved = { resolved ->
+            queue.adoptFacts(resolved)
+            launch { lookups.labels.read(resolved, "a resolved video") }
+        },
         awaitNetwork = network::awaitOnline,
         scope = this,
         factsOf = { id ->
             (lookups.related.relatedTo(id.value) as? RelatedResult.Success)?.let {
-                WatchFacts(PublishedAge.best(it.publishedOn, it.publishedAgo, Instant.now()), it.viewsText)
+                val published = PublishedAge.best(it.publishedOn, it.publishedAgo, Instant.now())
+                WatchFacts(published, it.viewsText, it.description)
             }
         },
+        onWords = { lookups.labels.read(it, "a watch page") },
         artistOf = ArtistLookup(lookups.music)::of,
         posterOf = { item -> item.item.author?.let { lookups.torrents()?.posterFor(it) } },
         lengthOf = { item -> lookups.lengths.lengthOf(item.item) },
