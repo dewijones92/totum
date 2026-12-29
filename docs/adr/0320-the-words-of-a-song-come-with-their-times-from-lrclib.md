@@ -21,10 +21,15 @@ sets of words, for recordings of other lengths, and some are wrong.
 
 **Timed words first, then YouTube Music's text, then any text.** They are asked for when a person taps **Show lyrics**, never before.
 
-**LRCLIB is told the title and the first artist, and nothing else**: no name of the app, no length, no id, no other artist, because it only
+**LRCLIB is told the title and the first artist of the song, and nothing else about it**: no length, no id, no other artist, because it only
 finds a song that has every name it is given. "(Official Video)" and the like are taken
 off the title first. The same question is asked once, one question is asked at a time, and after "too often" nothing is asked for as long as it
 says (60 seconds when it does not say, an hour at most).
+
+**LRCLIB is told who asks** (Dewi, 29 December 2026): `Totum v<version> (https://github.com/dewijones92/totum)` as `User-Agent`, because
+[its documentation](https://lrclib.net/docs.md) requires a name, a version and a link of every client. Nothing about the phone or the person
+goes along. Only these requests say so; feeds, YouTube, the karaoke page and the home server are asked as before. A client with a name may ask
+more often, and Totum does not make use of that.
 
 **The length decides which words fit.** Only the same song by the same artist counts.
 
@@ -53,6 +58,3 @@ the transcript did not do before.
 - Songs, on the phone, only. The words are not on a TV yet.
 - A picture of the screen that a person sends with a report shows the words when they are open, as it shows anything else on the screen.
 - If LRCLIB is away, YouTube Music's text is shown as before.
-- LRCLIB's documentation (read on 29 December 2026) asks each client to give its name, its version and a link or an email address in
-  `User-Agent`. Totum gives none for now, on purpose: it would tell them who asks. The only cost it names is a lower limit, about
-  45 questions a minute in place of 90, and Totum asks one at a time and only after a tap. Whether to give a name is Dewi's decision.

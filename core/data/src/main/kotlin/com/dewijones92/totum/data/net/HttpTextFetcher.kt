@@ -37,8 +37,11 @@ public sealed interface FetchResult {
     ) : FetchResult
 }
 
-/** OkHttp-backed [HttpTextFetcher]. */
-public class OkHttpTextFetcher(private val client: OkHttpClient) : HttpTextFetcher {
+/** OkHttp-backed [HttpTextFetcher]. With [userAgent] it says who asks, for a service that wants to know. */
+public class OkHttpTextFetcher(
+    private val client: OkHttpClient,
+    private val userAgent: String? = null,
+) : HttpTextFetcher {
 
     override suspend fun fetch(url: HttpUrl): FetchResult =
         when (val fetched = fetchIfChanged(url, FeedValidators.NONE)) {
@@ -50,6 +53,7 @@ public class OkHttpTextFetcher(private val client: OkHttpClient) : HttpTextFetch
     override suspend fun fetchIfChanged(url: HttpUrl, known: FeedValidators): ConditionalFetch =
         withContext(Dispatchers.IO) {
             val request = Request.Builder().url(url.value).apply {
+                userAgent?.let { header("User-Agent", it) }
                 known.etag?.let { header("If-None-Match", it) }
                 known.lastModified?.let { header("If-Modified-Since", it) }
             }.build()

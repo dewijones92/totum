@@ -3,12 +3,15 @@ package com.dewijones92.totum.data.words
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
+import com.dewijones92.totum.data.net.OkHttpTextFetcher
 import com.dewijones92.totum.data.radio.leadArtist
 import com.dewijones92.totum.data.radio.titleForASearch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import java.io.File
 import java.net.URLEncoder
 import kotlin.math.roundToLong
 
@@ -24,8 +27,8 @@ public fun interface WordsSource {
 }
 
 /**
- * lrclib.net, where people share the timed words of songs. It is told the title and the first artist, and nothing
- * else: it only finds a song that has every name it is given.
+ * lrclib.net, where people share the timed words of songs. Of the song it is told the title and the first artist, and
+ * nothing else: it only finds a song that has every name it is given.
  */
 public class LrcLib(private val fetcher: HttpTextFetcher) : WordsSource {
     private val json = Json { ignoreUnknownKeys = true }
@@ -76,9 +79,18 @@ public class LrcLib(private val fetcher: HttpTextFetcher) : WordsSource {
         }
     }
 
-    private companion object {
-        const val SEARCH = "https://lrclib.net/api/search"
-        const val NOT_FOUND = 404
-        const val MS_PER_SECOND = 1_000
+    public companion object {
+        private const val SEARCH = "https://lrclib.net/api/search"
+        private const val NOT_FOUND = 404
+        private const val MS_PER_SECOND = 1_000
+
+        /**
+         * Asked through [client], with its answers kept in [cache]. LRCLIB requires every client to say its name, its
+         * version and where it is from (https://lrclib.net/docs.md). Only these requests say so.
+         */
+        public fun askedBy(totumVersion: String, client: OkHttpClient, cache: File): LrcLib {
+            val whoAsks = "Totum v$totumVersion (https://github.com/dewijones92/totum)"
+            return LrcLib(KeptAnswers(OkHttpTextFetcher(client, userAgent = whoAsks), cache))
+        }
     }
 }

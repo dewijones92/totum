@@ -37,6 +37,7 @@ and nobody is asked about them.
   **🔀 Wrong words?** offers others. **⏪ 0.1 s sooner** and **⏩ 0.1 s later** move them. Totum remembers what a person chose.
 - Without timed words that fit there is YouTube Music's text, or the text alone. Timed words of a
   recording of quite another length are offered under it.
+- LRCLIB is told the title, the first artist, and that Totum asks (its name, version and public page). Nothing about the phone.
 
 ## Where it lives
 
@@ -68,7 +69,7 @@ and nobody is asked about them.
 | On an emulator: Settings turns karaoke on and off without showing the address; the menu of a song; what a report leaves out is kept over a new start | `:app` `SettingsKaraokeRowTest`, `TheMenuOfAKaraokeSongTest`, `WhatWasOncePrivateIsKeptTest` |
 | On an emulator: from the tile to a playing film, then without the singer at its place, one entry, no address kept | `:app` `AKaraokeFilmPlaysFromThePageTest` |
 | Which words fit, what a person chose, a restart, and what the log does not say | `:core:data` `SongWordsFinderTest` |
-| What LRCLIB is told, once, one at a time, and quiet when it wants that | `:core:data` `LrcLibIsAskedPolitelyTest` |
+| What LRCLIB is told, of the song and of who asks, once, one at a time, and quiet when it wants that | `:core:data` `LrcLibIsAskedPolitelyTest` |
 | The times of the lines | `:core:data` `LrcTest` |
 | Timed words, then YouTube Music's text, then any; nobody is asked about a song of the page | `:app` `LyricsLoaderTest` |
 | On an emulator: the marked line, a tap, the nudge, other words, which words fit, the largest letters | `:app` `TheWordsFollowTheSongTest` |

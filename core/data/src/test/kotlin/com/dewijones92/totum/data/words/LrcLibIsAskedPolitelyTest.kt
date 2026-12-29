@@ -1,12 +1,20 @@
 package com.dewijones92.totum.data.words
 
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
+import com.dewijones92.totum.data.net.OkHttpTextFetcher
 import com.dewijones92.totum.data.transcript.Cue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import okhttp3.Headers
+import okhttp3.Headers.Companion.headersOf
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -124,6 +132,28 @@ class LrcLibIsAskedPolitelyTest {
         (1..4).map { async { service.search(song.copy(title = "Song $it")) } }.awaitAll()
 
         assertEquals(1, most)
+    }
+
+    @Test
+    fun `it hears that Totum asks, and through the same client nobody else does`() = runTest {
+        val heard = mutableListOf<Pair<String, Headers>>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            heard += request.url.host to request.headers
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("[]".toResponseBody()).build()
+        }.build()
+
+        LrcLib.askedBy(totumVersion = "1.2.3", client, folder.root).search(song)
+        OkHttpTextFetcher(client).fetch(HttpUrl.of("https://feeds.example/a.xml"))
+
+        assertEquals(
+            listOf(
+                "lrclib.net" to headersOf("User-Agent", "Totum v1.2.3 (https://github.com/dewijones92/totum)"),
+                "feeds.example" to headersOf(),
+            ),
+            heard,
+        )
     }
 
     private companion object {

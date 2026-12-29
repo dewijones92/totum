@@ -156,7 +156,6 @@ import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.GitHubLatestRelease
 import com.dewijones92.totum.data.update.ReleaseSource
 import com.dewijones92.totum.data.words.FileWordsChoices
-import com.dewijones92.totum.data.words.KeptAnswers
 import com.dewijones92.totum.data.words.LrcLib
 import com.dewijones92.totum.data.words.SongWordsFinder
 import com.dewijones92.totum.database.RoomAccountProgressOutbox
@@ -1597,7 +1596,7 @@ class DefaultAppContainer(
 
     override val songWords: SongWordsFinder by lazy {
         SongWordsFinder(
-            LrcLib(KeptAnswers(textFetcher, File(context.cacheDir, "song-words"))),
+            LrcLib.askedBy(BuildConfig.VERSION_NAME, httpClient, File(context.cacheDir, "song-words")),
             FileWordsChoices(File(context.filesDir, "song-words-choices.json")),
         )
     }
