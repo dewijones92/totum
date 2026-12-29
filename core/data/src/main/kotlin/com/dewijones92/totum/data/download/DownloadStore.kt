@@ -40,7 +40,8 @@ public interface DownloadStore {
      */
     public suspend fun request(id: MediaItemId): DownloadRequest?
 
-    public suspend fun remove(id: MediaItemId)
+    /** Returns what the row said when it went, so whoever deletes its file deletes it where it was by then. */
+    public suspend fun remove(id: MediaItemId): DownloadState
 
     public suspend fun noteOpened(id: MediaItemId): Boolean
 

@@ -1,8 +1,10 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.Extra
 import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
@@ -18,7 +20,11 @@ import com.dewijones92.totum.playback.cast.control.Sounds
  * What the stream server finds out and does, in the words of the one model (`Sending`). It decides nothing. Where no
  * device keeps a recorder it says nothing.
  */
-internal class SendingFacts(private val tvs: CastTvPort) {
+@Suppress("TooManyFunctions")
+internal class SendingFacts(
+    private val tvs: CastTvPort,
+    private val boosts: (mediaId: String) -> Boolean = { false },
+) {
 
     /** [again] is for the same item sent another way, after [SendingRecorder.tryAnotherWay]. */
     fun opened(mediaId: String, soFar: Part, again: Boolean) = tell(mediaId) {
@@ -51,7 +57,7 @@ internal class SendingFacts(private val tvs: CastTvPort) {
         relayed: Boolean = false,
         itsPicture: Part = AS_IT_IS,
         itsSound: Part = AS_IT_IS,
-        lacks: List<Without> = emptyList(),
+        lacks: List<Without> = boostLeftOut(mediaId),
         again: Boolean = false,
     ) = tell(mediaId) {
         if (!again) begin(mediaId)
@@ -70,6 +76,16 @@ internal class SendingFacts(private val tvs: CastTvPort) {
             cannotSee(StepKind.FETCHES_SOUND, Unseen.FETCHED_ELSEWHERE, mediaId)
         }
     }
+
+    /** A sound that goes as it is hears nothing of the boost, and the device may not ask for more for a long time. */
+    fun boostSwitched(mediaId: String) = about(mediaId) {
+        val goesAsItIs = (sound as? Part.Sent)?.made == Made.AsItIs
+        Diag.log("cast", "dewidebug $mediaId: boost=${boosts(mediaId)} now; its sound goes as it is=$goesAsItIs")
+        if (goesAsItIs) copy(without = boostLeftOut(mediaId) + without.filter { it.extra != Extra.BOOST }) else this
+    }
+
+    fun boostLeftOut(mediaId: String): List<Without> =
+        if (boosts(mediaId)) listOf(Without(Extra.BOOST, Why(Reason.THE_ORIGINAL_IS_SENT))) else emptyList()
 
     fun noAddress(mediaId: String) = tell(mediaId) {
         begin(mediaId)
