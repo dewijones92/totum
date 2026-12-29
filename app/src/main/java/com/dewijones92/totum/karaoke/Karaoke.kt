@@ -109,7 +109,7 @@ class Karaoke(
      * for a short while so does the news that the page does not answer: else each row would wait for it in turn.
      */
     suspend fun pictureOf(song: KaraokeSongId): HttpUrl? = reading.withLock {
-        val good = last?.takeIf(::isGood)
+        val good = last?.takeIf { it.isGood(settings.value.address, clock()) }
         val songs = if (good != null) good.songs else songs().orNull()
         songs?.firstOrNull { it.id == song }?.picture
     }
@@ -154,7 +154,7 @@ class Karaoke(
     fun known(id: MediaItemId): PlayableItem? = KaraokeIds.parse(id)?.let(seen::get)?.toPlayable()
 
     private fun keep(address: String, songs: List<KaraokeSong>?) {
-        if (songs == null && last?.takeIf(::isGood)?.songs != null) return
+        if (songs == null && last?.takeIf { it.isGood(settings.value.address, clock()) }?.songs != null) return
         last = LastRead(address, clock(), songs)
         remember(songs.orEmpty())
     }
@@ -167,13 +167,11 @@ class Karaoke(
         )
     }
 
-    private fun isGood(read: LastRead): Boolean {
-        val goodFor = if (read.songs == null) NO_ANSWER_GOOD_FOR_MS else LIST_GOOD_FOR_MS
-        return read.address == settings.value.address && clock() - read.atMs < goodFor
-    }
-
     /** [songs] is null when the page gave none. */
-    private class LastRead(val address: String, val atMs: Long, val songs: List<KaraokeSong>?)
+    private class LastRead(private val address: String, private val atMs: Long, val songs: List<KaraokeSong>?) {
+        fun isGood(addressNow: String, now: Long): Boolean =
+            address == addressNow && now - atMs < if (songs == null) NO_ANSWER_GOOD_FOR_MS else LIST_GOOD_FOR_MS
+    }
 
     private companion object {
         const val LIST_GOOD_FOR_MS = 5 * 60_000L
