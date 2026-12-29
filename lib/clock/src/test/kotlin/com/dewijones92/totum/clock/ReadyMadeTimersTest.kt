@@ -70,4 +70,12 @@ class ReadyMadeTimersTest {
         assertEquals(listOf(7 * MINUTE), clock.memory.recentLengthsMs)
         assertEquals(ClockChoices.END_SOUND_SECONDS.last, clock.memory.choices.endSoundSeconds)
     }
+
+    @Test
+    fun `a ready-made timer that still counts is found again, and one that has ended is not`() {
+        clock.tell(ClockEvent.StartNew("a", ReadyTimer.MEAL.face, MINUTE, ReadyTimer.MEAL_ID))
+        assertEquals("a", clock.memory.going(ReadyTimer.MEAL_ID)?.id)
+        clock.wait(MINUTE)
+        assertEquals(null, clock.memory.going(ReadyTimer.MEAL_ID))
+    }
 }

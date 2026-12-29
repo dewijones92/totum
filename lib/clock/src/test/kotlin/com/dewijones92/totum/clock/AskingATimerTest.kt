@@ -98,4 +98,14 @@ class AskingATimerTest {
         assertEquals(ClockMachine.MOST_TIMERS, clock.memory.timers.size)
         assertTrue(clock.ask("unknown", TimerAsk.Pause).refused)
     }
+
+    @Test
+    fun `quiet stops the sound and leaves the end on the screen`() {
+        val clock = Clock()
+        clock.start("quiet", 1)
+        clock.wait(MINUTE)
+        val step = clock.tell(ClockEvent.Quiet("quiet"))
+        assertEquals(listOf(ClockEffect.Hush("quiet")), step.effects)
+        assertTrue(clock.timer("quiet").ended)
+    }
 }

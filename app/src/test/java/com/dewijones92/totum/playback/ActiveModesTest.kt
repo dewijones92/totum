@@ -62,6 +62,7 @@ class ActiveModesTest {
         assertEquals(listOf(ActiveMode.QuietHours), activeModesOf(ModeInputs(quietHours = true)))
         assertEquals(listOf(ActiveMode.SleepTimer), activeModesOf(ModeInputs(sleepTimer = true)))
         assertEquals(listOf(ActiveMode.DataLimit), activeModesOf(ModeInputs(dataLimit = true)))
+        assertEquals(listOf(ActiveMode.TimerRunning), activeModesOf(ModeInputs(timer = true)))
     }
 
     @Test
@@ -74,6 +75,7 @@ class ActiveModesTest {
             quietHours = true,
             sleepTimer = true,
             dataLimit = true,
+            timer = true,
         )
 
         assertEquals(
@@ -84,6 +86,7 @@ class ActiveModesTest {
                 ActiveMode.Speed(2f),
                 ActiveMode.QuietHours,
                 ActiveMode.SleepTimer,
+                ActiveMode.TimerRunning,
                 ActiveMode.DataLimit,
             ),
             activeModesOf(everything),
@@ -95,6 +98,7 @@ class ActiveModesTest {
                 ActiveMode.KidLock,
                 ActiveMode.QuietHours,
                 ActiveMode.SleepTimer,
+                ActiveMode.TimerRunning,
                 ActiveMode.DataLimit,
             ),
             activeModesOf(everything.copy(repeat = RepeatMode.ONE, kidLocked = true)),
@@ -122,6 +126,7 @@ class ActiveModesTest {
             ActiveMode.KidLock,
             ActiveMode.QuietHours,
             ActiveMode.SleepTimer,
+            ActiveMode.TimerRunning,
             ActiveMode.DataLimit,
         ).map { it.diagName }
 
