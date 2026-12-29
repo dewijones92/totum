@@ -99,6 +99,8 @@ The pictures of that test changed one layout, the castle's. Its loose blocks lay
 - Things about as high as they are wide lie beside the scene on a board clearly wider than it is high, and below it on any other. They need width.
 - Low blocks need height, so they lie beside on every board. The scene has a third of the width there and the whole height, and a loose block is exactly as large as its place.
 
+On the smallest screen each of five floors is only 15 dp narrower than the one below. So a block also has as many windows as the number the child hears for it, and so has its place in the outline: what is hard to see by size can be counted.
+
 The nine other places with loose pieces were worked out for the nearly square board of 640 × 360 dp as well. With the pieces beside it, the scene would be smaller, often by half; only the bones with four pieces missing would be as large as now. So they stay as they were.
 
 ## What follows from it

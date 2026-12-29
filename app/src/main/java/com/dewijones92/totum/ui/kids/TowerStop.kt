@@ -11,10 +11,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -45,7 +47,7 @@ internal fun TowerStop(travels: Travels, look: Look) {
         val bench = remember(board) { Bench(board, tower.pieces.size, low = true) }
         val walls = remember(board) { WallsIn(board, bench, tower.pieces.size) }
         (tower.pieces.indices - tower.placed).forEach { nth ->
-            Planned(walls.wide(nth), walls.tall, walls.corner(nth), Modifier.testTag("$KIDS_PLAN_TAG$nth"))
+            Planned(nth, walls.wide(nth), walls.tall, walls.corner(nth), Modifier.testTag("$KIDS_PLAN_TAG$nth"))
         }
         tower.placed.forEach { nth ->
             Block(nth, walls.wide(nth), walls.tall, walls.corner(nth), Modifier.testTag("$KIDS_WALL_TAG$nth"))
@@ -90,11 +92,16 @@ private class WallsIn(private val board: Board, bench: Bench, private val many: 
 @Composable
 private fun Block(nth: Int, wide: Float, tall: Float, corner: Offset?, modifier: Modifier) {
     val placed = corner?.let { Modifier.offset { IntOffset(it.x.roundToInt(), it.y.roundToInt()) } } ?: Modifier
-    Spacer(placed.sized(wide, tall).then(modifier).drawBehind { wall(nth) })
+    Spacer(
+        placed.sized(wide, tall).then(modifier).drawWithCache {
+            val windows = windowsOf(nth)
+            onDrawBehind { wall(nth, windows) }
+        },
+    )
 }
 
 @Composable
-private fun Planned(wide: Float, tall: Float, corner: Offset, modifier: Modifier) = Spacer(
+private fun Planned(nth: Int, wide: Float, tall: Float, corner: Offset, modifier: Modifier) = Spacer(
     Modifier.offset { IntOffset(corner.x.roundToInt(), corner.y.roundToInt()) }
         .sized(wide, tall)
         .then(modifier)
@@ -102,6 +109,7 @@ private fun Planned(wide: Float, tall: Float, corner: Offset, modifier: Modifier
         .drawWithCache {
             val thick = size.height * 0.07f
             val shape = battlements(Size(size.width - thick, size.height - thick))
+            val windows = windowsOf(nth)
             val dashes = PathEffect.dashPathEffect(floatArrayOf(thick * 2.4f, thick * 1.6f))
             onDrawBehind {
                 translate(thick / 2, thick / 2) {
@@ -109,6 +117,7 @@ private fun Planned(wide: Float, tall: Float, corner: Offset, modifier: Modifier
                     drawPath(shape, KidsLight, style = Stroke(thick))
                     drawPath(shape, KidsInk, style = Stroke(thick * 0.6f, pathEffect = dashes))
                 }
+                drawPath(windows, KidsTunnel, alpha = 0.45f)
             }
         },
 )
@@ -132,16 +141,34 @@ private fun battlements(size: Size) = Path().apply {
     close()
 }
 
-private fun DrawScope.wall(nth: Int) {
+internal fun windowsIn(wide: Float, tall: Float, many: Int): List<Rect> {
+    val rows = if (many > 3) listOf(many - many / 2, many / 2) else listOf(many)
+    val storey = tall * (1f - BODY) / rows.size
+    val across = minOf(tall * 0.26f, wide / (rows.first() + 0.3f) * 0.6f)
+    val high = minOf(tall * 0.42f, storey * 0.66f)
+    return rows.flatMapIndexed { row, inRow ->
+        val slot = wide / (inRow + 0.3f)
+        List(inRow) { nth ->
+            val middle = Offset(wide / 2 + (nth - (inRow - 1) / 2f) * slot, tall * BODY + storey * (row + 0.5f))
+            Rect(middle - Offset(across, high) / 2f, Size(across, high))
+        }
+    }
+}
+
+private fun CacheDrawScope.windowsOf(nth: Int) = Path().apply {
+    windowsIn(size.width, size.height, many = nth + 1).forEach {
+        addRoundRect(RoundRect(it, CornerRadius(it.width / 2)))
+    }
+}
+
+private fun DrawScope.wall(nth: Int, windows: Path) {
     val colours = KidsWagons[nth % KidsWagons.size]
     val tooth = size.height * TOOTH
     val body = Size(size.width, size.height - tooth)
     drawRect(Brush.verticalGradient(colours), Offset(0f, tooth), body)
     val step = size.width / 5
     repeat(3) { drawRect(colours.first(), Offset(step * 2 * it, 0f), Size(step, tooth * 1.1f)) }
-    val door = Size(size.height * 0.26f, size.height * 0.42f)
-    val round = CornerRadius(door.width / 2)
-    drawRoundRect(KidsTunnel, Offset(center.x - door.width / 2, size.height * 0.4f), door, round, alpha = 0.75f)
+    drawPath(windows, KidsTunnel, alpha = 0.75f)
     drawRect(KidsLight, Offset(0f, tooth), Size(size.width, size.height * 0.05f), alpha = 0.5f)
 }
 
@@ -150,3 +177,4 @@ internal const val KIDS_LOOSE_TAG = "kids-loose-"
 internal const val KIDS_WALL_TAG = "kids-wall-"
 internal const val KIDS_PLAN_TAG = "kids-plan-"
 private const val TOOTH = 0.2f
+private const val BODY = 0.25f
