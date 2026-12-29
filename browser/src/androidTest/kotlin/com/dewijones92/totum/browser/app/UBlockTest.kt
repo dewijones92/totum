@@ -4,6 +4,7 @@ import com.dewijones92.totum.browser.AdBlockerState
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 internal class UBlockTest : BrowserTest(withUBlock = true) {
@@ -21,6 +22,11 @@ internal class UBlockTest : BrowserTest(withUBlock = true) {
         )
         "/may-go" -> if (mayGo) FakeWeb.page("", "") else FakeWeb.nothing()
         "/next" -> FakeWeb.page("next", "<h1>Made-up news</h1>")
+        "/advert" -> FakeWeb.page(
+            "",
+            """<h1>Made-up news</h1><script src="${news.at("/js/flyad.js", FakeWeb.ADS)}"></script>
+            <script>document.title = 'read';</script>""",
+        )
         else -> FakeWeb.nothing()
     }
 
@@ -55,6 +61,17 @@ internal class UBlockTest : BrowserTest(withUBlock = true) {
         uBlock(on = true)
         onMain { browser.again() }
         titleIs("next")
+    }
+
+    @Test
+    fun itStartsAgainFromTheFiltersItSavedAndStillBlocks() {
+        uBlockSavesItsFilters()
+        uBlock(on = false, goesOn = false)
+        uBlock(on = true)
+        assertTrue(onMain { browser.guard.ublock.startedFromItsImage })
+        open(news.at("/advert"))
+        titleIs("read")
+        assertEquals(listOf("/advert"), news.paths().filter { it == "/advert" || "flyad" in it })
     }
 
     @Test

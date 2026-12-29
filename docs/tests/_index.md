@@ -36,7 +36,7 @@ must then reach the page.
 | A private tab leaves no file on the device that names what it did, and an ordinary one does; uBlock blocks in a private tab; "Clear everything" signs out and leaves no file with a word of the site; a page handed over meanwhile opens afterwards | instrumented `:browser` `PrivateTabTest`, twice |
 | A tablet asks a site for its page for a computer, a phone for the one for a phone | instrumented `:browser` `ATabletGetsThePageOfAComputerTest` |
 | What another app can hand over at the door, and what it cannot; the icon, "open with" and share stay shut while the kid lock is on; an answer to an earlier knock counts for nothing, and a page is opened once | instrumented `:browser` `OtherAppsAtTheDoorTest` |
-| uBlock's settings stay on the screen; nothing opens while uBlock has stopped, and 🔄 opens it afterwards; uBlock may close a tab | instrumented `:browser` `UBlockTest` |
+| uBlock's settings stay on the screen; nothing opens while uBlock has stopped, and 🔄 opens it afterwards; uBlock may close a tab; it starts again from the filters it saved and still blocks | instrumented `:browser` `UBlockTest` |
 | The keyboard is told to forget what is typed in a question of a private tab; a choice that cannot be changed stays chosen; a question leaves with its page | instrumented `:browser` `QuestionsTest` |
 | The tile in the Library looks once by itself, again after an install, and installs only the version it names | `:app` `LooksForABrowserTest` |
 | Totum answers "is the kid lock on?" | instrumented `:app` `TheBrowserHearsTheKidLockTest` |

@@ -18,7 +18,7 @@ const answers = {
             await new Promise(done => setTimeout(done, 100));
         }
         await µb.isReadyPromise;
-        return { ready: true };
+        return { ready: true, fromImage: µb.supportStats.allReadyAfter.includes('selfie') };
     },
     save: async ( ) => {
         await µb.selfieManager.create();

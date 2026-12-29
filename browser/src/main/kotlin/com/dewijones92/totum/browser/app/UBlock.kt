@@ -32,6 +32,9 @@ internal class UBlock(
     var state by mutableStateOf(AdBlockerState.STARTING)
         private set
 
+    var startedFromItsImage = false
+        private set
+
     var popup by mutableStateOf<GeckoSession?>(null)
         private set
 
@@ -79,6 +82,8 @@ internal class UBlock(
                 return
             }
             val ready = said?.optBoolean("ready") == true
+            startedFromItsImage = said?.optBoolean("fromImage") == true
+            Diag.log("browser", "dewidebug uBlock Origin answered [ready=$ready from its image=$startedFromItsImage]")
             settle(if (ready) AdBlockerState.READY else AdBlockerState.FAILED)
         }
 

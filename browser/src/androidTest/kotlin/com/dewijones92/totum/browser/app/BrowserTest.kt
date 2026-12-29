@@ -6,6 +6,7 @@ import com.dewijones92.totum.browser.PageAddress
 import com.dewijones92.totum.browser.TabKind
 import mockwebserver3.MockResponse
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.mozilla.geckoview.GeckoPreferenceController
@@ -61,6 +62,14 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
         await { if (on) controller.enable(found, source) else controller.disable(found, source) }
         until("uBlock Origin is on: $on", SLOW_MS) { (browser.guard.state == AdBlockerState.READY) == on }
         if (!on && goesOn) onMain { browser.guard.goOnWithout() }
+    }
+
+    protected fun uBlockSavesItsFilters() {
+        if (!withUBlock) return
+        var saved: Boolean? = null
+        onMain { browser.guard.ublock.saveItsFilters { saved = it } }
+        until("uBlock Origin answered") { saved != null }
+        assertEquals(true, saved)
     }
 
     private fun prefer(name: String, value: String) {

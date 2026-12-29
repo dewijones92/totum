@@ -100,14 +100,6 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
         }
     }
 
-    private fun uBlockSavesItsFilters() {
-        if (!withUBlock) return
-        var saved: Boolean? = null
-        onMain { browser.guard.ublock.saveItsFilters { saved = it } }
-        until("uBlock Origin answered") { saved != null }
-        assertEquals(true, saved)
-    }
-
     private fun signIn(kind: TabKind): String {
         val word = UUID.randomUUID().toString().replace("-", "")
         open(news.at("/sign-in/$word"), kind)
