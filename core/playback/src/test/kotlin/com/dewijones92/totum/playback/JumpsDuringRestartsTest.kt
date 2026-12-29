@@ -84,6 +84,25 @@ class JumpsDuringRestartsTest {
     }
 
     @Test
+    fun `a switch gives its place to what was restarting the item before it, and to nothing else`() = runTest {
+        jumps.during(ITEM, "switch") {
+            jumps.switchedAt(ITEM, 75_000)
+            assertNull("the switch alone needs no jump", jumps.of(ITEM))
+        }
+
+        jumps.during(ITEM, "replay") {
+            jumps.jumped(ITEM, 0)
+            jumps.during(ITEM, "switch") {
+                jumps.switchedAt(ITEM, 0)
+                assertEquals("a place that is not known is none", Jump(0, "switch"), jumps.of(ITEM))
+                jumps.switchedAt(ITEM, 75_000)
+            }
+            assertEquals("the replay goes on from there", Jump(75_000, "switch"), jumps.of(ITEM))
+        }
+        assertNull(jumps.of(ITEM))
+    }
+
+    @Test
     fun `the start goes to the jump and its line says what was taken, by what`() {
         val start = startAfter(Jump(87_000, "sound-only rescue"), placeTakenMs = 8, isLive = false, CHOSEN)
 

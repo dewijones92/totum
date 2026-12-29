@@ -83,10 +83,16 @@ public class ScreenLink(
     public var onScreensChanged: (List<Screen>) -> Unit = {}
 
     @Volatile
+    public var onBye: (id: String, atMs: Long) -> Unit = { _, _ -> }
+
+    @Volatile
     public var onWatch: (String) -> Unit = {}
 
     @Volatile
     public var onSeek: (String, Long) -> Unit = { _, _ -> }
+
+    @Volatile
+    public var onDisconnect: (String) -> Unit = {}
 
     @Volatile
     public var onCommand: ((String, ScreenTransportCommand) -> Unit)? = null
@@ -226,7 +232,7 @@ public class ScreenLink(
             canPlay = CanPlay.read(query["plays"]),
         )
         noteHello(before, screens.getValue(id), from)
-        if (before == null || before.name != name) onScreensChanged(present())
+        if (before == null || before.name != name || before.byeAtMs != 0L) onScreensChanged(present())
         val can = """{"queue":${queue() != null},"control":${onCommand != null}}"""
         return json(
             Http.OK,
@@ -370,6 +376,10 @@ public class ScreenLink(
             null
         }
         is ScreenCommand.PlayRow -> queue()?.play(command.position, command.key) ?: noQueueIfMissing()
+        ScreenCommand.Disconnect -> {
+            onDisconnect(id)
+            null
+        }
         is ScreenTransportCommand -> transport(id, command)
     }
 
@@ -441,8 +451,10 @@ public class ScreenLink(
             replacedBy(id, query) ->
                 Diag.log(TAG, "goodbye from a replaced tab of $id ($from); the newer tab stays")
             else -> {
-                screens[id] = screen.copy(byeAtMs = clock())
+                val atMs = clock()
+                screens[id] = screen.copy(byeAtMs = atMs)
                 Diag.log(TAG, "screen \"${screen.name}\" ($id) from $from said goodbye; its page was closed")
+                onBye(id, atMs)
             }
         }
         return json(Http.OK, """{"bye":true}""")

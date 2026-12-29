@@ -378,6 +378,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackTee
 import com.dewijones92.totum.playback.PlaybackVitals
+import com.dewijones92.totum.playback.QueueStays
 import com.dewijones92.totum.playback.SharedPrefsPlaybackSpeedStore
 import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.playback.SleepTimer
@@ -396,6 +397,7 @@ import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.playback.handOverFinishedDownloads
 import com.dewijones92.totum.playback.playRelatedAfterQueue
 import com.dewijones92.totum.playback.preloadableUrl
+import com.dewijones92.totum.playback.queueStaysAfter
 import com.dewijones92.totum.playback.startActiveModes
 import com.dewijones92.totum.playback.startPlaybackContext
 import com.dewijones92.totum.playback.startStreamRecovery
@@ -887,6 +889,7 @@ interface AppContainer {
     val recentActions: RecentActions
     val exploreMode: ExploreMode
     val activeModes: StateFlow<List<ActiveMode>>
+    val queueStays: QueueStays
     val lastRuns: LastRuns
     val queueTidy: QueueTidy
     val mobileData: MobileDataMeter
@@ -2855,6 +2858,14 @@ class DefaultAppContainer(
     override val exploreMode: ExploreMode by lazy { exploreModeFor(this) }
     override val activeModes: StateFlow<List<ActiveMode>> by lazy {
         activeModesFor(this).stateIn(applicationScope, SharingStarted.Eagerly, emptyList())
+    }
+    override val queueStays: QueueStays by lazy {
+        QueueStays(
+            after = queueStaysAfter(this, autoAdvancer.staysAfter)
+                .stateIn(applicationScope, SharingStarted.WhileSubscribed(), null),
+            setAutoPlayNext = appPreferences::setAutoPlayNext,
+            goOn = autoAdvancer::goOnAfterAll,
+        )
     }
 
     override val lastRuns: LastRuns by lazy {
