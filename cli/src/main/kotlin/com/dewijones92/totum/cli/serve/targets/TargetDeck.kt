@@ -724,7 +724,7 @@ internal class TargetDeck(
     private suspend fun skipIfInsideASegment(): Long? {
         val entry = queue.current ?: return null
         val at = playerPlace()
-        if (at == null || loadingPlace.isLoading) return null
+        if (at == null || loadingPlace.isLoading || player.outOfTouch) return null
         val length = listOfNotNull(player.durationMs, entry.item.item.duration?.inWholeMilliseconds).maxOrNull()
         val skip = skips.judge(entry.itemId(), at, length) as? SegmentSkip.Seek ?: return at
         if (skip.endsItem) {

@@ -172,6 +172,16 @@ public class ScreenLink(
         return call(path, query, request.from)
     }
 
+    /** For a caller whose id was proved before it came here. What it says of its own id or key counts for nothing. */
+    public fun replyToGuest(screenId: String, call: String, says: String, from: String): HttpReply {
+        val query = runCatching { queryOf("?$says") }.getOrNull()
+        if (query == null) {
+            Diag.warn(TAG, "dewidebug $from said something unreadable with $call; refused")
+            return json(Http.CLIENT_ERROR, """{"error":"unreadable"}""")
+        }
+        return guestCall(screenId, "/screen/$call", query - "key" + ("id" to screenId), from)
+    }
+
     private fun guestCall(screenId: String, path: String, query: Map<String, String>, from: String): HttpReply {
         val mayCall = path in GUEST_CALLS && query["action"] != "row"
         if (query["id"] == screenId && mayCall) return call(path, query, from)

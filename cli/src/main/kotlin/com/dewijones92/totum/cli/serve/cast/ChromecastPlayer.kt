@@ -80,6 +80,8 @@ internal class ChromecastPlayer(
 
     override val addressRanOut: Boolean get() = control.whyFailed?.reason == Reason.ADDRESS_RAN_OUT
 
+    override val outOfTouch: Boolean get() = control.outOfTouch
+
     override val live: Boolean get() = liveNow
 
     override val captionsOffered: List<String>
@@ -295,7 +297,7 @@ internal class ChromecastPlayer(
 
     private fun soundOnlyNote(request: PlayRequest) {
         if (control.showsPictures || !request.picture || !hasAPicture(request)) return
-        tv.notice = "🔈 $label plays the sound of this; it lists no video format it takes"
+        tv.notice = control.whySoundOnly ?: "🔈 $label plays the sound of this; it lists no video format it takes"
         mediaId?.let { id ->
             tv.sendings?.about(id) { copy(picture = Part.LeftOut(Why(Reason.PLAYS_SOUND_ONLY))) }
         }

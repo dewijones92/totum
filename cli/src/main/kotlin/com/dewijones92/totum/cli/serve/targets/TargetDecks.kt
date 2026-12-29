@@ -145,6 +145,11 @@ internal class TargetDecks(
         Diag.log("targets", "$id: forgotten, $what")
     }
 
+    suspend fun lostForGood(id: String, reason: String) {
+        decks[id]?.lost(reason)
+        forget(id)
+    }
+
     fun startInBackground(deck: TargetDeck): Job = scope.launch {
         runCatching { deck.startPending() }.onFailure { e ->
             if (e is CancellationException) throw e
