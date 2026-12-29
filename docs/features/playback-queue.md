@@ -307,6 +307,12 @@ has groups. Jumping expands the playing item's group if it is collapsed, scrolls
 (`playingRowIndex`, taken from `queueRows` itself), then settles on the row by its key. The collapsed set now lives
 above the header, so the toggle and the list share it. Logged: `jumped to the playing item on this phone (…): row N key=…, found at M`.
 
+**Just after the page opens it looks once more (29 Dec 2026; the choice is Claude's).** An item asked for on another tab, or by back and
+forward, reaches the queue a moment later, so a page opened at once jumped for the old item and stayed there. When another item becomes
+the playing one within 5 seconds of opening and the list has not been moved, it jumps to that one too, if its row is not on the screen.
+Later than that, or once the list was moved, it stays: it would move under somebody who is reading it. Logged: `another item
+started just after the queue opened`, or `another item started just after <queue> opened; the list was moved, so it stays`. Tests: `JumpToPlayingLandsOnItTest`.
+
 **A device's queue has the same button (2026-12-02, [ADR 180](../adr/0180-the-selected-device-owns-the-dock-bar-and-the-remote-page-is-a-card-over-its-list.md), amended).**
 Dewi: *"the Target icon that skips to the current playing item within the queue? Yeah that's not within other cues and it should
 be."* The remote page of a Pi target (speaker, TV, Chromecast, DLNA, AirPlay, Kodi, Jellyfin app, browser: they all share it) shows

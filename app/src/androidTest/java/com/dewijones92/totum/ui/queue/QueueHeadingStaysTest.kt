@@ -45,7 +45,9 @@ import com.dewijones92.totum.ui.common.SHEET_GROUP_TAG
 import com.dewijones92.totum.ui.common.bottom
 import com.dewijones92.totum.ui.common.top
 import com.dewijones92.totum.ui.pickInMore
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -83,6 +85,13 @@ class QueueHeadingStaysTest {
     private fun queueThreeBigGroups() {
         container.playbackQueue.playAll(listOf(item("now")))
         listOf("a", "b", "c").forEach { container.playbackQueue.enqueueAll(members(it), group(it)) }
+    }
+
+    /** The queue goes to an item on a thread of its own, so the page could be drawn before it. */
+    private fun startAt(id: String) {
+        val queue = container.playbackQueue
+        queue.jumpTo(ids().indexOf(id))
+        runBlocking { withTimeout(WAIT_MS) { queue.state.first { it.current?.item?.item?.id?.value == id } } }
     }
 
     private fun show(
@@ -260,7 +269,7 @@ class QueueHeadingStaysTest {
     @Test
     fun theJumpToWhatPlaysEndsBelowThePinnedHeading() {
         queueThreeBigGroups()
-        container.playbackQueue.jumpTo(ids().indexOf("b200"))
+        startAt("b200")
         show()
 
         assertBelowTheHeading("b200", "b")
@@ -293,7 +302,7 @@ class QueueHeadingStaysTest {
     @Test
     fun atTheLargestLettersThePinnedHeadingIsShorterAndStillHasItsMenu() {
         queueThreeBigGroups()
-        container.playbackQueue.jumpTo(ids().indexOf("b1"))
+        startAt("b1")
         show(around = { OnASmallScreenWithLargeLetters(it) })
         scrollTo(HEADING_OF_B)
         val whole = heading("b").size.height
