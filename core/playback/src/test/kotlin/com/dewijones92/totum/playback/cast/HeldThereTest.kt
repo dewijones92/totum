@@ -110,6 +110,17 @@ class HeldThereTest {
     }
 
     @Test
+    fun `where no captions are seen, others are not worth a new sending`() {
+        captions = CaptionsGiven(twoLanguages, "en")
+        held.captionsAreSeen = false
+        held.chooseCaptions("cy")
+        assertNull(changed())
+
+        held.captionsAreSeen = true
+        assertEquals("on the next TV they are", WhatChanged(boost = false, captions = true), changed())
+    }
+
+    @Test
     fun `only another language is news`() {
         held.chooseCaptions("cy")
         held.chooseCaptions("cy")

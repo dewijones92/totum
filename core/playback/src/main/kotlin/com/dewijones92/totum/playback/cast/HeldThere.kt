@@ -92,6 +92,10 @@ internal class HeldThere(
     var captions: String? = null
         private set
 
+    /** Where no captions are seen, others are no reason to send anything. */
+    @Volatile
+    var captionsAreSeen = true
+
     var onChosen: (why: String) -> Unit = {}
 
     fun chooseCaptions(language: String?) {
@@ -124,7 +128,7 @@ internal class HeldThere(
 
     override fun wantedNow(mediaId: String): MadeWith =
         wanted().withSilencesCut(sent.soundOf(mediaId)?.cuts?.let { silences.of(mediaId) ?: it })
-            .copy(caption = sent.captionsOf(mediaId)?.shownFor(captions))
+            .copy(caption = sent.captionsOf(mediaId)?.let { if (captionsAreSeen) it.shownFor(captions) else it.shown })
 
     /** Silences and captions are settled when the item is sent, and all the rest when a piece is made. */
     private fun asItWasSent(mediaId: String): MadeWith = wanted().withSilencesCut(sent.soundOf(mediaId)?.cuts)

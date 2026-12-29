@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.player
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -19,9 +20,12 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.sending.Comes
 import com.dewijones92.totum.domain.sending.Extra
 import com.dewijones92.totum.domain.sending.NewChoice
+import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
@@ -64,7 +68,7 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         says(text(R.string.boost_even_out))
 
         state = state.copy(castDeviceName = "Plain TV", sending = original)
-        says(text(R.string.boost_not_heard_there, "Plain TV", text(R.string.boost_even_out)))
+        says(notThere(R.string.player_unavailable_original, text(R.string.boost_even_out)))
         TestShots.take("boost-not-on-this-tv")
 
         state = state.copy(sending = Sending(to = tv))
@@ -83,7 +87,7 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         compose.onNodeWithText(text(R.string.boost_auto)).performClick()
 
         assertEquals(VolumeBoost.AUTO, state.volumeBoost)
-        says(text(R.string.boost_not_heard_there, "Plain TV", text(R.string.boost_auto)))
+        says(notThere(R.string.player_unavailable_original, text(R.string.boost_auto)))
     }
 
     @Test
@@ -136,13 +140,54 @@ class TheBoostTileSaysWhatTheTvGetsTest {
     }
 
     @Test
+    fun theSpeedSaysWhereItIsNotPlayed() {
+        state = state.copy(speed = 1.5f, castDeviceName = "Plain TV", sending = Sending(tv.copy(way = SendWay.DLNA)))
+        compose.setContent { SpeedTile(state.speed, { state = state.copy(speed = it) }, there = state.speedThere()) }
+
+        says(notThere(R.string.player_unavailable_not_offered, "1.5x"))
+        TestShots.take("speed-not-on-this-tv")
+
+        state = state.copy(sending = Sending(tv.copy(way = SendWay.CHROMECAST)))
+        says("1.5x")
+        state = state.copy(speed = 3f)
+        says(notThere(R.string.player_unavailable_that_speed, "3x"))
+        compose.onNodeWithText(text(R.string.playback_speed)).performClick()
+        compose.onNodeWithText("2x").performClick()
+        says("2x")
+    }
+
+    @Test
+    fun silencesAndCaptionsSayWhyTheyAreNotThere() {
+        val film = Sending(tv.copy(way = SendWay.TOTUM_TV), picture = Part.Sent(Shape("AVC")))
+        state = state.copy(castDeviceName = "Plain TV", skipSilence = true, subtitleLanguage = "cy", sending = film)
+        val settings = VideoSettings(QualityControl.None, 1f, {}, listOf(SubtitleChoice("cy", "Cymraeg")), "cy")
+        compose.setContent {
+            Column {
+                SkipSilenceTile(state.skipSilence, {}, there = state.silencesThere())
+                SubtitleTile(settings, there = state.captionsThere())
+            }
+        }
+
+        says(notThere(R.string.player_unavailable_picture, text(R.string.control_on)))
+        says(notThere(R.string.player_unavailable_not_offered, "Cymraeg"))
+
+        state = state.copy(sending = Sending(tv))
+        says(text(R.string.control_on))
+        says("Cymraeg")
+    }
+
+    @Test
     fun aPlayerOfThePiIsNotToldAboutThisPhone() {
         state = state.copy(sending = original)
         val pi = PlayerDestination("pi-tv", "Plain player", "📺", TargetKind.TV, Color.Blue)
         show { tile -> CompositionLocalProvider(LocalPlayerDestination provides pi) { tile() } }
 
-        says(text(R.string.boost_not_heard_on_player, "Plain player", text(R.string.boost_even_out)))
+        val why = text(R.string.player_unavailable_original, "Plain player")
+        says(text(R.string.choice_left_out_on_player, why, text(R.string.boost_even_out)))
     }
+
+    private fun notThere(why: Int, setting: String) =
+        text(R.string.choice_left_out_there, text(why, "Plain TV"), setting)
 
     private fun show(around: @Composable (@Composable () -> Unit) -> Unit = { it() }) {
         val tile = @Composable {

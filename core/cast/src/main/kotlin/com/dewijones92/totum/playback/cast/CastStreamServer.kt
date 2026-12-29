@@ -1107,13 +1107,14 @@ public class CastStreamServer(
         return "$base/c/${open(item, told, base, format)}/${format.file}"
     }
 
-    private fun liveFor(item: CastItem, manifest: String, base: String, format: CastFormat): String? =
-        if (format == CastFormat.DASH) {
+    private fun liveFor(item: CastItem, manifest: String, base: String, format: CastFormat): String? {
+        val url = if (format == CastFormat.DASH) {
             live.open(item.mediaId, manifest, base, random.token())
         } else {
             live.openAsHls(item, manifest, base, random.token())
-                ?.also { facts.givenAsItIs(item.mediaId, relayed = true, again = item.mediaId in movingOn) }
         }
+        return url?.also { facts.givenAsItIs(item.mediaId, relayed = true, again = item.mediaId in movingOn) }
+    }
 
     internal fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
         val given = originals.open(item, owner, random.token(), boundBase(), takes)

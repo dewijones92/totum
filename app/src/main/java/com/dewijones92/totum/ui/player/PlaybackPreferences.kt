@@ -188,7 +188,13 @@ internal fun VolumeBoost.labelRes(): Int = when (this) {
 }
 
 @Composable
-internal fun SpeedTile(speed: Float, onSetSpeed: (Float) -> Unit, modifier: Modifier = Modifier) {
+internal fun SpeedTile(
+    speed: Float,
+    onSetSpeed: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    there: ChoiceThere? = null,
+) {
+    LogWhatItSays("speed", speedLabel(speed), there)
     PickerTile(
         icon = Icons.Outlined.Speed,
         label = stringResource(R.string.playback_speed),
@@ -197,9 +203,10 @@ internal fun SpeedTile(speed: Float, onSetSpeed: (Float) -> Unit, modifier: Modi
         options = PlaybackSpeeds,
         optionLabel = { speedLabel(it) },
         onSelect = onSetSpeed,
-        active = speed != 1f,
+        active = speed != 1f && there == null,
         modifier = modifier,
         disabledReason = unavailableReason(PlayerFeature.SPEED),
+        note = there?.words(speedLabel(speed)),
     )
 }
 

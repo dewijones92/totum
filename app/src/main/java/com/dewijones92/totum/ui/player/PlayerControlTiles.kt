@@ -47,7 +47,8 @@ private fun RenderSoundSpeedControl(
     onCloseSheet: () -> Unit,
 ) {
     when (control) {
-        SoundSpeedControl.SPEED -> SpeedTile(controls.state.speed, controls.onSetSpeed, modifier)
+        SoundSpeedControl.SPEED ->
+            SpeedTile(controls.state.speed, controls.onSetSpeed, modifier, there = controls.state.speedThere())
         SoundSpeedControl.SKIP_SILENCE ->
             SkipSilenceTile(
                 controls.state.skipSilence,
@@ -236,7 +237,7 @@ internal fun SubtitleTile(settings: VideoSettings, modifier: Modifier = Modifier
             icon = if (active) Icons.Filled.ClosedCaption else Icons.Outlined.ClosedCaptionOff,
             label = stringResource(R.string.subtitles),
             value = there?.words(chosen) ?: chosen,
-            active = active,
+            active = active && there !is ChoiceThere.LeftOut,
             onClick = { open = true },
             iconDescription = stringResource(R.string.subtitles),
             modifier = if (LocalCompactTiles.current) Modifier else Modifier.fillMaxSize(),

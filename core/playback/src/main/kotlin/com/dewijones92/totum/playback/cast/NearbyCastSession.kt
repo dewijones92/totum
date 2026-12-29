@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.showsCaptions
 import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.control.CastControl
@@ -117,6 +118,7 @@ internal class NearbyCastSession(
             session.switchTo(session.phone)
         }
         activeDevice = device
+        streams.held.captionsAreSeen = control.way.showsCaptions
         controlPlayer.attach(control)
         val model = control.model ?: device.model
         val vol = if (control.volumeRefusal() == null) control.volumePercent() else null

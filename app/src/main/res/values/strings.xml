@@ -420,8 +420,9 @@
     <string name="boost_off">⚪ Off</string>
     <string name="boost_auto">🔊 Auto</string>
     <string name="boost_even_out">🎚️ Even out</string>
-    <string name="boost_not_heard_there">🔇 Not on %1$s: it gets the original. On this phone: %2$s</string>
-    <string name="boost_not_heard_on_player">🔇 Not on %1$s: it gets the original. Set to: %2$s</string>
+    <!-- %1$s is one of the player_unavailable_ sentences, %2$s the setting. -->
+    <string name="choice_left_out_there">%1$s. On this phone: %2$s</string>
+    <string name="choice_left_out_on_player">%1$s. Set to: %2$s</string>
     <string name="choice_on_its_way">⏳ On its way to %1$s: %2$s</string>
     <string name="choice_when_it_plays_on">⏸️ %1$s gets this when you press play: %2$s</string>
     <string name="choice_with_the_next_item">⏭️ This one is nearly over, so %1$s gets it with the next: %2$s</string>
@@ -1767,6 +1768,9 @@
     <string name="player_destination_badge">%1$s %2$s</string>
     <string name="player_unavailable_not_offered">⚠️ %1$s can\'t do this</string>
     <string name="player_unavailable_picture">🎬 %1$s plays the picture, so silences aren\'t cut</string>
+    <string name="player_unavailable_original">🔇 Not on %1$s: it gets the original</string>
+    <string name="player_unavailable_made_at_home">🏠 Not on %1$s: the home server makes the sound and cuts no silences</string>
+    <string name="player_unavailable_that_speed">⏩ %1$s plays at 2x at the most</string>
     <string name="player_unavailable_phone_setting">📱 A setting for this phone, not for %1$s</string>
     <string name="player_unavailable_phone_loaded">📱 Only loaded for what this phone plays, not %1$s</string>
     <string name="target_chip_phone">📱 This phone</string>

@@ -1,0 +1,68 @@
+package com.dewijones92.totum.data.targets
+
+import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.Extra
+import com.dewijones92.totum.domain.sending.Made
+import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.Shape
+import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.domain.sending.Without
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class WhatADeviceDoesNotGetTest {
+
+    private val made = Part.Sent(Shape("AAC"), Made.Converted(Shape("MP3"), Why(Reason.BOOST_IS_ON)))
+    private val talk = Sending(to = Receiver("Plain TV", SendWay.DLNA), picture = Part.NotThere, sound = made)
+
+    private fun by(way: SendWay) = talk.copy(to = talk.to.copy(way = way))
+
+    @Test
+    fun `a speed is only told to be there where the way carries it`() {
+        val refused = SendWay.entries.associateWith { by(it).unavailable(PlayerFeature.SPEED, speed = 1.5f) }
+
+        assertEquals(
+            setOf(SendWay.DLNA, SendWay.AIRPLAY, SendWay.KODI, SendWay.JELLYFIN, SendWay.SPEAKER),
+            refused.filterValues { it == Unavailable.NOT_OFFERED_BY_DEVICE }.keys,
+        )
+        val cast = by(SendWay.CHROMECAST)
+        assertNull(cast.unavailable(PlayerFeature.SPEED, speed = 2f))
+        assertEquals(Unavailable.NOT_THAT_SPEED, cast.unavailable(PlayerFeature.SPEED, speed = 3f))
+        assertNull(by(SendWay.TOTUM_TV).unavailable(PlayerFeature.SPEED, speed = 3f))
+    }
+
+    @Test
+    fun `silences are cut only in a sound that this phone makes, and not beside a picture`() {
+        fun silences(sending: Sending) = sending.unavailable(PlayerFeature.SKIP_SILENCE)
+
+        assertNull(silences(talk))
+        assertEquals(Unavailable.PLAYS_THE_PICTURE, silences(talk.copy(picture = Part.Sent(Shape("AVC")))))
+        val original = talk.copy(sound = Part.Sent(Shape("MP3"), Made.AsItIs))
+        assertEquals(Unavailable.GETS_THE_ORIGINAL, silences(original))
+        assertEquals(Unavailable.MADE_AT_HOME, silences(talk.copy(from = ComesFrom.PI)))
+        assertNull("nothing is known yet", silences(Sending(to = Receiver("Plain TV"))))
+    }
+
+    @Test
+    fun `the boost is not there when it is told to be left out`() {
+        val without = listOf(Without(Extra.BOOST, Why(Reason.THE_ORIGINAL_IS_SENT)))
+
+        assertNull(talk.unavailable(PlayerFeature.BOOST))
+        assertEquals(
+            Unavailable.GETS_THE_ORIGINAL,
+            talk.copy(without = without).unavailable(PlayerFeature.BOOST),
+        )
+    }
+
+    @Test
+    fun `only the app on the TV shows no captions`() {
+        val without = SendWay.entries.filter { by(it).unavailable(PlayerFeature.CAPTIONS) != null }
+
+        assertEquals(listOf(SendWay.TOTUM_TV), without)
+    }
+}

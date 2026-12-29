@@ -336,6 +336,17 @@ class WhatTheServerTellsTheCardTest {
     }
 
     @Test
+    fun `the boost is told to be left out of a live stream, which is only passed on`() {
+        boosted = true
+        val live = CastItem("live", LocalManifests.publish("live", "<MPD/>").value)
+
+        checkNotNull(server.urlFor(live, CastFormat.DASH))
+
+        assertEquals("live", told.itemId)
+        assertEquals(withoutTheOriginal(Extra.BOOST), told.without)
+    }
+
+    @Test
     fun `the boost switched while Totum makes the sound leaves nothing out`() {
         val item = soundFile()
         get(checkNotNull(server.urlFor(item, CastFormat.HLS)))
