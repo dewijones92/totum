@@ -1,7 +1,7 @@
 ---
 title: Features
 kind: index
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Features
@@ -76,6 +76,7 @@ alone until they need more.
 | 🏠 Downloads at home: the Pi downloads anything, plays from home, copies to the phone on Wi-Fi; the Pi updates itself to each Latest release when idle (ADR 250) | downloads | built — proven end to end 2026-10-31; 2026-11-13 fixes not run against the live TorrServer; the self-updater (`totum-update` timer) is built and tested with fakes, not yet installed or run on the Pi | [downloads-at-home.md](downloads-at-home.md), [adr 250](../adr/0250-the-pi-updates-itself-to-each-latest-release-when-idle.md) |
 | Audiobooks: free books (LibriVox, Internet Archive) and audiobook torrents, chapters in order with resume | search | shipped | [audiobooks.md](audiobooks.md) |
 | 📺 BBC programmes: follow a programme, see 🆕 episodes with when they leave iPlayer, tap to open in the iPlayer app (else the browser) | search | built 2026-11-20; iPlayer app route not seen on a device | [bbc-programmes.md](bbc-programmes.md) |
+| [🧰 The parts of Totum](parts.md) — one list; a round icon for each in Library, and one on the home screen that opens it like its own app; 🔗 `totum://part/<key>` | app | built 2026-12-29 (ADR 342; not tried on a real home screen) | — |
 | [⏱️ Clock](clock.md) — timers with a big shrinking disc, a stopwatch and a big clock; 💡 the screen stays on, 🔒 the player's padlock | side-quest | built 2026-12-29 (ADR 337; not tried on a real device) | — |
 | [Daily alarms](daily-alarms.md) — asked each weekday morning, rung full screen (pickup 17:30 first) | side-quest | built 2026-10-07, ships off | — |
 | 🔕 Work apps quiet hours: groups of apps (Work: Slack, Outlook, Teams; others) each snoozed outside their own hours, one status line on the alarm board, a notification at each change | side-quest | built 2026-11-06 (groups and change notifications too), ships off, tests written 2026-11-07 | [work-apps-quiet-hours.md](work-apps-quiet-hours.md) |

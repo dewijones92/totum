@@ -3,7 +3,7 @@ title: 🧸 Kids' corner
 kind: feature
 area: kids
 status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300), levels and the evening 2026-12-26 (ADR 306), six levels, clear feedback, streak rewards and the child's face across the journey 2026-12-27 (ADR 307), the story, the first steps, one language of signs, the album and the tunes 2026-12-28 (ADR 316), the dinosaur valley and the harbour 2026-12-28 (ADR 317), the music meadow, the sea and the sky, the night market and the festival 2026-12-28 (ADR 318); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 🧸 Kids' corner
@@ -37,7 +37,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   They come at once the first time, and later and later as the child knows how; two misses bring them back.
 - **📖 The album** (on the map): a page for each world, twelve things of the birthday and eight of every other. A thing that was met moves and says its word; one not met yet is a pale shape. The cake is the one the child painted.
 - **🎵 Soft tunes**: one for each chapter, the map, the games and the dance. Always under the words, silent for an alarm, a call or another app, and with a switch on the grown-up's page.
-- **Library → 🧸 Kids' corner** (below Stats, Downloads and the other everyday tiles) opens the grown-up's page: **🚂 Start and lock the phone to the games**, who drives, and seven groups that open at a touch:
+- **Library → 🧸 Kids' corner** (a card below the icons of Totum's parts; a long press puts it on the home screen, also "locked as it opens") opens the grown-up's page: **🚂 Start and lock the phone to the games**, who drives, and seven groups that open at a touch:
   how it is going, the story and the music, games, languages with **Check the voices** (play each one, 🔇 leave out what sounds wrong), how long a visit lasts, start again, and whose voices and pictures they are.
 - **🌱 How it is going**: the level of each game in each language as pennants, − and + to change it, 📌 to hold it, when it was played last, and the words: found at the first try how many of the last five times,
   heard, or not met yet. A touch on a word says it; ⭐ makes it come more often, eight words for each language.

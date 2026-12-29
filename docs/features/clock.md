@@ -12,7 +12,7 @@ Decision: [ADR 337](../adr/0337-a-clock-that-can-be-read-across-a-table.md). Ala
 
 ## Ways in
 
-- **Library → ⏱️ Clock**, which says when the next timer ends. **Settings → ⏱️ Clock**, also through the search.
+- **Library → 🧰 Everything in Totum → ⏱️ Clock**, which says when the next timer ends, or that one is paused or has ended. **Settings → ⏱️ Clock**, also through the search.
 - The **⏱️ Clock tile** in quick settings, which opens the running timer.
 - **📌 Put on my home screen**, in the ⋮ of any timer of yours. Its icon opens the big view, ready, with one big ▶️ Start; or the
   timer itself when it already runs.

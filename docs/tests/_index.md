@@ -2834,3 +2834,13 @@ chain, from the download manager down, over a site that has only films.
 | Back leaves the locked big clock open, on the real clock page, and closes it once it is unlocked | instrumented | `:app` `BackLeavesTheLockedClockOpenTest`, `TheBigClockTest.whileLockedNoTapChangesAnythingAndTheScreenStaysOn` |
 | The big view in each phase, upright, sideways, on a tablet and with the largest letters; one big Start; the end and a tap that stops the sound; locked, 25 taps and back change nothing and a 3-second hold unlocks; 💡 and 🌙 are remembered; the number shown is the length that starts; a timer too many says so and keeps what was typed; the page; pictures `big-*`, `page-*` | instrumented | `:app` `TheBigClockTest` |
 | With the real app and the screen off a timer ends on time, sounds as an alarm, turns the screen on, opens itself and goes quiet by itself; a paused one does not; picture `end-after-screen-off` | instrumented | `:app` `ATimerEndsWithTheScreenOffTest` |
+
+## The parts of Totum (29 Dec 2026, ADR 342)
+
+| What | Kind | Where |
+|---|---|---|
+| The keys in a table that never changes; a page of the Library belongs to one part; own icon, colour and themed layer; the settings search finds each once; what opens under the kid lock; an unknown key, none, and a part that is not set up are refused; how many icons stand beside each other | JVM unit | `:app` `TotumPartTest` |
+| Every page opens from its key and offers its icon; nothing is in the Library twice; a long press; back inside Totum; the kid lock; a link never locks; pictures `parts-*` | instrumented | `:app` `EveryPartOpensTest` |
+| With no page of Totum open: Stats and the clock from their icons, a page from a link, and back is the home screen each time; the icon's door is shut to others; an unknown key says so | instrumented | `:app` `APartOpensLikeItsOwnAppTest` |
+| The clock's icon names a running, paused or ended timer; all icons drawn, in colour and themed; picture `parts-home-icons` | instrumented | `:app` `WhatThePartIconsLookLikeTest` |
+| A part is found in the settings search by its name and opens | instrumented | `:app` `ASettingsSearchPickLandsOnItsRowTest` |

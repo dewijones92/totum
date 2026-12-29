@@ -1,0 +1,51 @@
+---
+title: The parts of Totum, each like its own app
+kind: feature
+status: built
+area: app
+updated: 2026-12-29
+---
+
+# The parts of Totum, each like its own app
+
+Decision: [ADR 342](../adr/0342-one-list-of-totums-parts-each-one-like-its-own-app.md).
+
+## What it does
+
+- **Library → 🧰 Everything in Totum**: a round icon for every part, as many beside each other as fit. A part with news says it under its
+  name: when the next timer ends or alarm rings, how many long ones are ready, that a trip is being got ready.
+- **Put on my home screen**: a long press on an icon there, or 📌 on the part's own page. The part gets an icon of its own on the phone's
+  home screen. For the kids' corner there is a second one, "locked as it opens", which starts the games with the phone locked to them.
+- **From that icon** the part opens at once and back leaves Totum. What plays goes on.
+- **Settings search** finds every part by its name and by other words for it.
+- **`totum://part/<key>`** opens a part from another app or a web page. It only opens.
+- A part that needs something first (karaoke, Jellyfin, a home server) has no icon in the Library until it is set up.
+- **Kid lock on:** only the kids' corner and the clock open. Anything else says "🔒 … stays shut".
+
+## A new part
+
+One entry in `TotumPart`, its strings in `part_strings.xml`, `drawable/ic_part_<name>.xml` for the picture and
+`drawable/home_<name>.xml` for the home screen. If its page is a new `LibraryPage` the tests ask for the part. An activity of its own
+wraps its content in `PartOnScreen(part)`, which gives the header its 📌.
+
+## Where it lives
+
+| What | Where |
+|---|---|
+| The list | `app/…/parts/TotumPart.kt` |
+| The one way to open a part, and the refusals | `PartDoors`, `answerTo` |
+| Which page is asked for, and whether back leaves | `PartRequests`, `PartWay` |
+| The icon on the home screen | `HomeIconActivity`, `doorOf`, `HomeScreenShortcuts` |
+| 📌 on a page | `PartOnScreen`, shown by `BackHeader` |
+| The line under an icon | `PartNews` |
+| The grid | `ui/library/PartsGrid.kt` |
+
+Logged under `parts`: which key was asked for, by which way, and whether it opened or why not.
+
+## Tests
+
+`TotumPartTest` (the list), `EveryPartOpensTest` (every page from its key, the Library, the kid lock, pictures),
+`APartOpensLikeItsOwnAppTest` (icons and links with no page of Totum open), `WhatThePartIconsLookLikeTest`,
+`ASettingsSearchPickLandsOnItsRowTest`.
+
+Not checked: a real home screen, and how each one shapes and colours the icons.

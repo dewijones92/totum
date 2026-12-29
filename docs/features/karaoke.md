@@ -15,7 +15,7 @@ The songs of a karaoke page of your own, as films with the words in them. Decisi
 
 - **Settings → Karaoke page**: type the address, with or without `https://`. **Turn off** takes it away. The address stays on this phone: it is in no
   backup and in no report.
-- **Library → 🎤 Karaoke** is there once a page is set. It lists the songs with picture, title in Chinese and English, who made them, and length.
+- **Library → 🧰 Everything in Totum → 🎤 Karaoke** is there once a page is set. It lists the songs with picture, title in Chinese and English, who made them, and length.
   It can be searched and sorted by title. A tap plays from there on, like any list.
 - **The film opens by itself**, also in Listen mode. On mobile data it is the sound, and **Show the picture** brings the film. **Listen** on a song counts
   for that song only.

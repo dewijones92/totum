@@ -3,7 +3,7 @@ title: Phone use — unlocks, screen time and an optional "still want in?" nudge
 kind: feature
 area: library
 status: built 2026-11-13 — checked on totum-api35 (see Verified); not yet on Dewi's phone, which needs Usage access
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # 📱 Phone use
@@ -17,7 +17,7 @@ many times … maybe lock the phone … not be able to open the phone more than 
 
 - **Counts** each unlock and the screen-on time per day and per hour, from Android's own usage history, so nothing runs all
   day. Needs **Usage access** (Settings → 📱 Phone use → Open usage access, or the button on the Stats section).
-- **Library → 📊 Stats → 📱 Phone use** shows:
+- **Library → 📱 Phone use**, also in 📊 Stats, shows:
 
   | Part | What it shows | Drill-down |
   |---|---|---|
