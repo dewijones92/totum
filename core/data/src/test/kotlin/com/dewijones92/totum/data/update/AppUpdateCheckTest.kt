@@ -5,12 +5,19 @@ import com.dewijones92.totum.data.net.FetchResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.Headers.Companion.headersOf
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -242,6 +249,78 @@ class AppUpdateCheckTest {
         }
 
         assertEquals(13, asked)
+    }
+
+    /** What GitHub's page of the latest release leads to is [tag]; the full answer is counted. */
+    private class Glanced(var tag: String?, private val answer: (String) -> ReleaseLookup) : ReleaseSource {
+        var glances = 0
+        var asked = 0
+        override suspend fun latest(): ReleaseLookup = answer(tag ?: "v0.1.603").also { asked++ }
+        override suspend fun newestTag(): String? = tag.also { glances++ }
+    }
+
+    @Test
+    fun `while Totum is on the screen a new release is seen within five minutes, and GitHub is asked once for it`() =
+        runTest {
+            val source = Glanced("v0.1.603") { ReleaseLookup.Found(release(it)) }
+            val check = AppUpdateCheck("0.1.603", source, now = { testScheduler.currentTime })
+            check.checkNow("at launch")
+            backgroundScope.launch { check.watchAtTheFront(5.minutes) }
+
+            advanceTimeBy(1.hours)
+            assertEquals("an hour with nothing new is one full answer", 1, source.asked)
+            assertTrue("glances=${source.glances}", source.glances in 11..13)
+
+            source.tag = "v0.1.604"
+            advanceTimeBy(5.minutes)
+            runCurrent()
+
+            assertEquals(release("v0.1.604"), (check.status.value as UpdateStatus.OutOfDate).latest)
+            assertEquals(2, source.asked)
+        }
+
+    @Test
+    fun `when the glance gives nothing the old way is used, with its limits`() = runTest {
+        val source = Glanced(null) { ReleaseLookup.Found(release(it)) }
+        val check = AppUpdateCheck("0.1.602", source, now = { testScheduler.currentTime })
+        check.checkNow("at launch")
+        backgroundScope.launch { check.watchAtTheFront(5.minutes) }
+
+        advanceTimeBy(1.hours)
+
+        assertEquals("one at launch and one each fifteen minutes", 1 + 3, source.asked)
+    }
+
+    @Test
+    fun `the newest tag is read from where the page of the latest release leads`() = runTest {
+        var asked: HttpUrl? = null
+        val source = GitHubLatestRelease(
+            { FetchResult.Failure("not asked") },
+            leadsTo = { page ->
+                asked = page
+                HttpUrl.of("https://github.com/dewijones92/totum/releases/tag/v0.1.604")
+            },
+        )
+
+        assertEquals("v0.1.604", source.newestTag())
+        assertEquals("https://github.com/dewijones92/totum/releases/latest", asked?.value)
+        val login = GitHubLatestRelease({ error("not asked") }, leadsTo = { HttpUrl.of("https://github.com/login") })
+        assertNull(login.newestTag())
+    }
+
+    @Test
+    fun `where a page leads is read without going there`() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse(code = 302, headers = headersOf("Location", "https://example.org/tag/v1")))
+            server.enqueue(MockResponse(body = "a page of its own"))
+            server.start()
+            val page = HttpUrl.of(server.url("/latest").toString())
+            val leadsTo = leadsTo(OkHttpClient())
+
+            assertEquals("https://example.org/tag/v1", leadsTo(page)?.value)
+            assertNull(leadsTo(page))
+            assertEquals(listOf("HEAD", "HEAD"), List(2) { server.takeRequest().method })
+        }
     }
 
     @Test

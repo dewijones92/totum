@@ -155,6 +155,7 @@ import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.GitHubLatestRelease
 import com.dewijones92.totum.data.update.ReleaseSource
+import com.dewijones92.totum.data.update.leadsTo
 import com.dewijones92.totum.data.words.FileWordsChoices
 import com.dewijones92.totum.data.words.LrcLib
 import com.dewijones92.totum.data.words.SongWordsFinder
@@ -1016,7 +1017,9 @@ class DefaultAppContainer(
 
     internal val shufflePages by lazy { AppSourcePages(youTubeChannel, channelRepository, podcastRepository) }
 
-    private val releaseSource: ReleaseSource by lazy { GitHubLatestRelease(OkHttpTextFetcher(transferClient)) }
+    private val releaseSource: ReleaseSource by lazy {
+        GitHubLatestRelease(OkHttpTextFetcher(transferClient), leadsTo = leadsTo(transferClient))
+    }
 
     override val appUpdate: AppUpdateCheck by lazy { AppUpdateCheck(BuildConfig.VERSION_NAME, releaseSource) }
 

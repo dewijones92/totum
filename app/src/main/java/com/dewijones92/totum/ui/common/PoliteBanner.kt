@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.time.Duration.Companion.minutes
 
 @Composable
 fun politeBannerContent(politeness: Politeness, signedIn: Boolean): BannerContent? {
@@ -222,8 +223,8 @@ fun ShellBanners(
 @Composable
 private fun CheckForAnUpdateAtTheFront(container: AppContainer) {
     LifecycleStartEffect(container) {
-        container.applicationScope.launch { container.appUpdate.checkAtTheFront() }
-        onStopOrDispose { }
+        val watching = container.applicationScope.launch { container.appUpdate.watchAtTheFront(every = 5.minutes) }
+        onStopOrDispose { watching.cancel() }
     }
 }
 
