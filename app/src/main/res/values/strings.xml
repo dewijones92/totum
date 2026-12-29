@@ -1433,6 +1433,8 @@
     <string name="cast_vpn_search_continue">Search anyway</string>
     <string name="cast_strip_saving_data">📶 Sound only, to save mobile data</string>
     <string name="cast_strip_show_picture">Show the picture</string>
+    <string name="queue_stays">⏹️ Auto-play next is off, so the queue stays here</string>
+    <string name="queue_stays_go_on">Turn on and go on</string>
     <string name="library_starred">Starred</string>
     <string name="star">Star</string>
     <string name="unstar">Unstar</string>

@@ -66,6 +66,18 @@ for ever, and never heard the second end.
 | The Pi's players | No: the end hands the item back, so playing it again is a new start |
 | Google Cast from the phone | Not the same way: Google's own library tells of changes and nothing is asked. What play does there after an end was not tried |
 
+### A queue that stays because auto-play next is off says so (added the same day)
+
+The same song had ended with auto-play next off, so nothing followed. Only the log said why.
+
+- **One line with a button**: "⏹️ Auto-play next is off, so the queue stays here", and "Turn on and go on". It stands in the card of the device that plays, or
+  in a strip of its own in the player and the small player. The button turns the setting on and does what the end would have done.
+- **Only when that is the reason** (`staysOnlyForAutoPlay`): not when a sleep timer or repeat one is why it stopped, and not when nothing would follow. It asks
+  `NextLine`, which the notification uses too. It goes when something else plays or the setting is turned on.
+- **Under the kid lock the queue always goes on.** After unlocking, the chosen setting counts again, so the queue can stop where it went on before. The
+  line says that too.
+- An item that would not play at all has its own message, so it has no such line. Neither has a device that plays its own queue.
+
 ## Not chosen
 
 - **Going on aloud on the phone.** It may be in a pocket or in another room.
@@ -87,4 +99,4 @@ for ever, and never heard the second end.
 
 `APageThatGoesAwayTest`, `CastLinkTest` and `TimeMappedCastPlayerTest` on the JVM; `ADeviceThatGoesAwayPausesHereTest` with the real service, a stand-in page and a stand-in Totum TV;
 `AnItemThatIsOverIsFollowedAgainTest` plays an item twice over the real bridge and the real DLNA code against a made-up renderer, and
-tries every order of three commands out of sixteen; `UnheardFetchesTest` has the log line. `page-goodbye-check.py` closes and reloads the real page in a real browser and measures how long it is away. A Chromecast was not tried.
+tries every order of three commands out of sixteen; `UnheardFetchesTest` has the log line. `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest` and `AutoAdvanceLoopTest` have the queue that stays. `page-goodbye-check.py` closes and reloads the real page in a real browser and measures how long it is away. A Chromecast was not tried.
