@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.update
 
 import com.dewijones92.totum.common.HttpUrl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,7 +43,9 @@ class UpdateFilesTest {
         files.remember(known)
         put("totum-0.1.1324.apk.pieces", 60)
 
-        assertEquals(listOf(HeldUpdate(known, 60, whole = false)), files.held())
+        val held = files.held().single()
+        assertEquals(HeldUpdate(known, 60, whole = false, fetched = 0), held)
+        assertFalse("mostly copied from the installed app, so a newer release goes first", held.halfHere)
         assertEquals(0, files.missingRoomFor(known))
         val huge = known.copy(apk = known.apk!!.copy(sizeBytes = Long.MAX_VALUE / 2))
         assertTrue(files.missingRoomFor(huge) > 0)

@@ -28,8 +28,9 @@ public class UpdateFiles(
         .mapNotNull { release ->
             val apk = apkOf(release)
             val whole = apk.isFile
-            val bytes = if (whole) apk.length() else maxOf(apk.partialDownload().length(), apk.inPieces().length())
-            HeldUpdate(release, bytes, whole).takeIf { bytes > 0 }
+            val fetched = if (whole) apk.length() else apk.partialDownload().length()
+            val bytes = if (whole) fetched else maxOf(fetched, apk.inPieces().length())
+            HeldUpdate(release, bytes, whole, fetched).takeIf { bytes > 0 }
         }
 
     /** How many bytes too few are free to fetch [release]. Zero when there is room, or when nobody knows its size. */
