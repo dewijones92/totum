@@ -54,6 +54,7 @@ import com.dewijones92.totum.playback.cast.ScreenPage
 import com.dewijones92.totum.playback.cast.ScreenSession
 import com.dewijones92.totum.playback.cast.SendingMemory
 import com.dewijones92.totum.playback.cast.SendingWatch
+import com.dewijones92.totum.playback.cast.SilencesChosen
 import com.dewijones92.totum.playback.cast.StepDownWatches
 import com.dewijones92.totum.playback.cast.TimeMappedCastPlayer
 import com.dewijones92.totum.playback.cast.TotumCastConverter
