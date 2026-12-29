@@ -91,7 +91,7 @@ class LabelRulesExamTest {
 
     @Test
     fun `what a screen shows is right 95 times in 100 in every set`() {
-        listOf("a", "b", "c", "d").forEach { set ->
+        listOf("a", "b", "c", "d", "e").forEach { set ->
             val said = examples(set).flatMap { example ->
                 LabelJudge.judge(example.words).values.filterNot { it.isEmpty }.map(example::agreesWith)
             }
