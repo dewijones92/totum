@@ -1,11 +1,15 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Carries
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.domain.DownloadPhase
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.StreamTee
 import com.dewijones92.totum.domain.TeeOutcome
+import com.dewijones92.totum.domain.WhatCame
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import java.io.File
@@ -44,7 +48,7 @@ public class TeeDownloadStrategy(
             mayFetch,
         ) { held, total, behindThePlayer ->
             val phase = if (behindThePlayer) DownloadPhase.BehindThePlayer else DownloadPhase.Receiving
-            trySend(DownloadState.Downloading(held, total.takeIf { it >= held }, phase))
+            trySend(DownloadState.Downloading(held, total.takeIf { it >= held }, phase, soundOfTheStream(total)))
         }
         when (outcome) {
             is TeeOutcome.Completed -> {
@@ -82,6 +86,9 @@ public class TeeDownloadStrategy(
             }
         }
     }
+
+    private fun soundOfTheStream(bytes: Long) =
+        WhatCame(DownloadRoute.FROM_THE_STREAM, FetchedFormat(Carries.SOUND, sizeBytes = bytes))
 
     private fun ratio(network: Long, file: Long): String =
         if (network < 0 || file <= 0) "unknown" else "%.2f".format(network.toDouble() / file)

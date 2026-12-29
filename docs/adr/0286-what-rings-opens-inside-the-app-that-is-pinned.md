@@ -7,7 +7,7 @@ updated: 2026-12-25
 
 # 286. What rings opens inside the app that is pinned
 
-- Status: Accepted (the coordinator's yes while Dewi is away: "An alarm must always be heard and be possible to stop"). Not seen on a phone.
+- Status: Accepted (the coordinator's yes: "An alarm must always be heard and be possible to stop"). Not seen on a phone.
 - Date: 2026-12-25
 - Extends: [ADR 18](0018-daily-alarms.md) (the alarm rings full screen), [ADR 76](0076-kid-lock-pins-the-app-to-a-bare-video.md) (the kid
   lock pins the app)

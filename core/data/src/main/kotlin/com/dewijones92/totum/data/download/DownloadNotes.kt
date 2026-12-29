@@ -9,6 +9,7 @@ internal class DownloadNotes(private val file: File?) {
     private val heights = mutableMapOf<String, AskedHeight>()
     private val automatic = mutableSetOf<String>()
     private val wifiOnly = mutableSetOf<String>()
+    private val noFilm = mutableSetOf<String>()
     private val cancelled = mutableSetOf<String>()
     private val upgrades = mutableMapOf<String, Boolean>()
 
@@ -25,6 +26,7 @@ internal class DownloadNotes(private val file: File?) {
                     FruitlessRestarts.MARK -> restarts.read(parts[1], value)
                     AUTOMATIC -> automatic += parts[1]
                     WIFI_ONLY -> wifiOnly += parts[1]
+                    NO_FILM -> noFilm += parts[1]
                     CANCELLED -> cancelled += parts[1]
                     UPGRADE -> upgrades[parts[1]] = value == SOUND_ONLY
                     FailedUpgrades.MARK -> failedUpgrades.read(parts)
@@ -68,6 +70,15 @@ internal class DownloadNotes(private val file: File?) {
         if (automaticChanged || wifiOnlyChanged) save()
     }
 
+    /** Whether a film far too big for its sound is stopped: until a person asks for this one item by itself. */
+    @Synchronized
+    fun stopsAtAFilm(id: MediaItemId): Boolean = id.value in noFilm || id.value in automatic
+
+    @Synchronized
+    fun stopAtAFilm(id: MediaItemId, stop: Boolean) {
+        if (if (stop) noFilm.add(id.value) else noFilm.remove(id.value)) save()
+    }
+
     @Synchronized
     fun cancelledIds(): Set<MediaItemId> = cancelled.mapTo(HashSet(), ::MediaItemId)
 
@@ -97,7 +108,7 @@ internal class DownloadNotes(private val file: File?) {
     fun forget(id: MediaItemId) {
         val hadHeight = heights.remove(id.value) != null
         val hadOrigin = automatic.remove(id.value) or wifiOnly.remove(id.value) or cancelled.remove(id.value)
-        val hadNote = hadOrigin or (upgrades.remove(id.value) != null)
+        val hadNote = hadOrigin or noFilm.remove(id.value) or (upgrades.remove(id.value) != null)
         failedUpgrades.remove(id)
         restarts.forget(id)
         if (hadHeight || hadNote) save()
@@ -114,6 +125,7 @@ internal class DownloadNotes(private val file: File?) {
                     restarts.lines() +
                     automatic.joinToString("") { id -> "$AUTOMATIC\t$id\t1\n" } +
                     wifiOnly.joinToString("") { id -> "$WIFI_ONLY\t$id\t1\n" } +
+                    noFilm.joinToString("") { id -> "$NO_FILM\t$id\t1\n" } +
                     cancelled.joinToString("") { id -> "$CANCELLED\t$id\t1\n" } +
                     upgrades.entries.joinToString("") { (id, sound) ->
                         "$UPGRADE\t$id\t${if (sound) SOUND_ONLY else WITH_PICTURE}\n"
@@ -129,6 +141,7 @@ internal class DownloadNotes(private val file: File?) {
         const val FIRM_AT = 3
         const val AUTOMATIC = "automatic"
         const val WIFI_ONLY = "wifionly"
+        const val NO_FILM = "nofilm"
         const val CANCELLED = "cancelled"
         const val UPGRADE = "upgrade"
         const val SOUND_ONLY = 1

@@ -15,6 +15,8 @@ public sealed interface DownloadState {
         val downloadedBytes: Long,
         val totalBytes: Long?,
         val phase: DownloadPhase = DownloadPhase.Receiving,
+        /** Null until the route has said which file it fetches. It is not kept over a restart. */
+        val came: WhatCame? = null,
     ) : DownloadState {
         init {
             require(downloadedBytes >= 0) { "downloadedBytes must not be negative" }
@@ -120,9 +122,19 @@ private val REFUSED_STATUS =
  * Two reasons qualify, for opposite causes: [isPermanent] means *this account or route* can never
  * have it (members-only, age-gated) and another route holding credentials might; [isRefusal] means
  * the route was turned away for the bytes themselves and another route asks differently.
+ *
+ * A third, since ADR 345: the route had no sound by itself, or only a file far too big to be that sound.
  */
 public val DownloadState.Failed.deservesAnotherRoute: Boolean
-    get() = isPermanent || isRefusal
+    get() = isPermanent || isRefusal || hadNoSoundOfItsOwn
+
+/** Whether the route could only offer a film where the sound was asked for. */
+public val DownloadState.Failed.hadNoSoundOfItsOwn: Boolean
+    get() = cause == DownloadFailureCause.NO_SOUND_BY_ITSELF || cause == DownloadFailureCause.TOO_BIG_FOR_SOUND
+
+public const val NO_SOUND_BY_ITSELF: String = "there is no sound by itself"
+
+public const val NOT_FETCHED_BY_ITSELF: String = "so it is not fetched by itself"
 
 public const val NO_SMALLER_COPY: String = "there is no smaller copy of it"
 
@@ -152,6 +164,12 @@ public enum class DownloadFailureCause {
     OUT_OF_SPACE,
     REFUSED,
     NETWORK,
+
+    /** The sound was asked for, and this route has only films. */
+    NO_SOUND_BY_ITSELF,
+
+    /** The sound was asked for by the app itself, and the file is far too big to be that. */
+    TOO_BIG_FOR_SOUND,
     OTHER,
 }
 
@@ -160,6 +178,8 @@ public val DownloadState.Failed.cause: DownloadFailureCause
 
 private fun causeReadFrom(text: String): DownloadFailureCause = when {
     toldToWait(text) -> DownloadFailureCause.TOLD_TO_WAIT
+    NOT_FETCHED_BY_ITSELF in text -> DownloadFailureCause.TOO_BIG_FOR_SOUND
+    NO_SOUND_BY_ITSELF in text -> DownloadFailureCause.NO_SOUND_BY_ITSELF
     PERMANENT_MARKERS.any { it in text } -> DownloadFailureCause.PERMANENT
     OUT_OF_SPACE_MARKERS.any { it in text } -> DownloadFailureCause.OUT_OF_SPACE
     LINK_WAS_CUT.containsMatchIn(text) -> DownloadFailureCause.NETWORK

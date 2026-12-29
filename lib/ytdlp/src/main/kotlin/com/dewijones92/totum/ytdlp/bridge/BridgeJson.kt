@@ -132,7 +132,7 @@ public fun parseDownloadCompletion(url: HttpUrl, text: String, fileOf: (String) 
     // outright (`no_warnings`) until 2026-08-19 — so "the download just failed" had no explanation
     // anywhere. See FailedDownloadNotesTest.
     reportNotes("downloading", obj.notes())
-    if (!obj.isOk()) return DownloadEvent.Failed(obj.toFailure(url))
+    if (!obj.isOk()) return DownloadEvent.Failed(obj.toFailure(url), noneFitted = obj.offeredAt("none_fitted"))
     val path = obj.stringOrNull("filepath")
         ?: return DownloadEvent.Failed(ExtractionResult.Failure.Extractor("yt-dlp reported no output file"))
     return DownloadEvent.Completed(fileOf(path))
