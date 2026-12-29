@@ -70,9 +70,15 @@ private fun SongVolumesSheet(volumes: VolumesControl, onDismiss: () -> Unit) {
             Text(stringResource(R.string.karaoke_volumes_title), style = MaterialTheme.typography.titleMedium)
             PartsNote(volumes.state, volumes.onLook)
             SongPart.entries.filter { it in volumes.parts }.forEach { part ->
-                PartSlider(part, volumes.now.of(part)) { volumes.onSet(volumes.now.with(part, it)) }
+                PartSlider(part, volumes.now.of(part), volumes.onLetGo) { volumes.onSet(volumes.now.with(part, it)) }
             }
-            TextButton(onClick = { volumes.onSet(null) }, enabled = volumes.changed) {
+            TextButton(
+                onClick = {
+                    volumes.onSet(null)
+                    volumes.onLetGo()
+                },
+                enabled = volumes.changed,
+            ) {
                 Text(stringResource(R.string.karaoke_volumes_reset))
             }
         }
@@ -100,7 +106,7 @@ private fun TracksProblem.words(): Int = when (this) {
 }
 
 @Composable
-private fun PartSlider(part: SongPart, volume: Float, onChange: (Float) -> Unit) {
+private fun PartSlider(part: SongPart, volume: Float, onLetGo: () -> Unit, onChange: (Float) -> Unit) {
     val name = stringResource(part.words())
     val loud = stringResource(R.string.karaoke_percent, percent(volume))
     Column(Modifier.fillMaxWidth()) {
@@ -111,7 +117,10 @@ private fun PartSlider(part: SongPart, volume: Float, onChange: (Float) -> Unit)
         Slider(
             value = volume,
             onValueChange = onChange,
-            onValueChangeFinished = { Diag.log("karaoke", "dewidebug a person turns the volume of $part") },
+            onValueChangeFinished = {
+                Diag.log("karaoke", "dewidebug a person turns the volume of $part")
+                onLetGo()
+            },
             modifier = Modifier.testTag(SONG_VOLUME_TAG + part.name).semantics {
                 contentDescription = name
                 stateDescription = loud

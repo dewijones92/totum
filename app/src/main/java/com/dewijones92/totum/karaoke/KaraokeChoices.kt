@@ -28,6 +28,9 @@ data class KaraokeSettings(
     /** A song without its singer is one whose voice is at 0: the switch and the slider say the same. */
     val heard: TrackVolumes
         get() = (volumes ?: TrackVolumes.AS_ON_THE_PAGE).let { if (singer == Singer.OFF) it.copy(voice = 0f) else it }
+
+    /** How loud the singer is, or is again once switched on. */
+    val voiceOfTheSinger: Float get() = (volumes ?: TrackVolumes.AS_ON_THE_PAGE).voice
     val isOn: Boolean get() = KaraokeAddress.parse(address) != null
     val secrets: List<String> get() = (KaraokeAddress.secretsIn(address) + onceSeen).distinct()
 }
@@ -35,12 +38,12 @@ data class KaraokeSettings(
 private fun KaraokeSettings.movedTo(typed: String) =
     copy(address = typed.trim(), onceSeen = onceSeen + KaraokeAddress.secretsIn(address))
 
-/** The voice that is turned down to 0 keeps its loudness for when the singer is back. */
-private fun KaraokeSettings.turnedTo(wanted: TrackVolumes?): KaraokeSettings = when {
+/** A voice at 0 comes back as loud as [singerBackAt], or as it was just before. */
+private fun KaraokeSettings.turnedTo(wanted: TrackVolumes?, singerBackAt: Float?): KaraokeSettings = when {
     wanted == null -> copy(volumes = null, singer = Singer.ON)
     wanted.voice > 0f -> copy(volumes = wanted, singer = Singer.ON)
     else -> copy(
-        volumes = wanted.copy(voice = (volumes ?: TrackVolumes.AS_ON_THE_PAGE).voice),
+        volumes = wanted.copy(voice = singerBackAt ?: voiceOfTheSinger),
         singer = Singer.OFF,
     )
 }
@@ -54,8 +57,11 @@ interface KaraokeChoices {
     fun setAddress(address: String)
     fun setSinger(singer: Singer)
 
-    /** Null goes back to how the page mixes a song, with its singer. */
-    fun setVolumes(volumes: TrackVolumes?)
+    /**
+     * Null goes back to how the page mixes a song, with its singer. When the voice is at 0, [singerBackAt] is how loud
+     * it comes back; null is as loud as it was just before.
+     */
+    fun setVolumes(volumes: TrackVolumes?, singerBackAt: Float? = null)
 
     /** Adds the [ids] and [names] of songs to what no report may hold. */
     fun remember(ids: Set<String>, names: Set<String>)
@@ -102,8 +108,8 @@ class PrefsKaraokeChoices(context: Context, name: String = "totum_karaoke") : Ka
         _settings.update { it.copy(singer = singer) }
     }
 
-    override fun setVolumes(volumes: TrackVolumes?) {
-        val now = _settings.updateAndGet { it.turnedTo(volumes) }
+    override fun setVolumes(volumes: TrackVolumes?, singerBackAt: Float?) {
+        val now = _settings.updateAndGet { it.turnedTo(volumes, singerBackAt) }
         prefs.edit {
             putBoolean(SINGER, now.singer == Singer.ON)
             val kept = now.volumes
@@ -146,6 +152,8 @@ class InMemoryKaraokeChoices(start: KaraokeSettings = KaraokeSettings()) : Karao
     override val settings: StateFlow<KaraokeSettings> = _settings.asStateFlow()
     override fun setAddress(address: String) = _settings.update { it.movedTo(address) }
     override fun setSinger(singer: Singer) = _settings.update { it.copy(singer = singer) }
-    override fun setVolumes(volumes: TrackVolumes?) = _settings.update { it.turnedTo(volumes) }
+    override fun setVolumes(volumes: TrackVolumes?, singerBackAt: Float?) =
+        _settings.update { it.turnedTo(volumes, singerBackAt) }
+
     override fun remember(ids: Set<String>, names: Set<String>) = _settings.update { it.havingSeen(ids, names) }
 }

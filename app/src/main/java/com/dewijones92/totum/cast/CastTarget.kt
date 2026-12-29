@@ -256,6 +256,8 @@ private class CastMoves(private val container: AppContainer, private val moving:
         val state = settled ?: states.value ?: before
         when {
             state == null -> Diag.log("cast", "moved to $where with nothing played yet; nothing to replay")
+            onTv && container.songVolumes.playsTheOtherFile(state.itemId) ->
+                container.playbackQueue.followTheDevice(container.playbackController.playsOn.value?.device)
             !state.replayable -> Diag.log(
                 "cast",
                 "moved to $where with ${state.itemId.value} " +

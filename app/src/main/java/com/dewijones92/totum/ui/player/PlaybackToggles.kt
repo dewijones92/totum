@@ -35,5 +35,7 @@ data class VolumesControl(
     val parts: Set<SongPart>,
     val state: PartsState?,
     val onLook: () -> Unit = {},
+    /** Each step of a finger on a slider, and [onLetGo] when it is taken off. */
     val onSet: (TrackVolumes?) -> Unit = {},
+    val onLetGo: () -> Unit = {},
 )

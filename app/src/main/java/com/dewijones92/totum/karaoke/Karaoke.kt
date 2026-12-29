@@ -37,6 +37,9 @@ class Karaoke(
     /** The songs looked up so far that the page has both with and without the singer. */
     val withBothVersions: StateFlow<Set<KaraokeSongId>> = _withBothVersions.asStateFlow()
 
+    /** The choice that the file which was last given out for a song was picked by. */
+    private val pickedFor = MutableStateFlow<Map<KaraokeSongId, Singer>>(emptyMap())
+
     private val startsAt = MutableStateFlow<Map<KaraokeSongId, Duration>>(emptyMap())
 
     /**
@@ -60,7 +63,11 @@ class Karaoke(
 
     fun setSinger(singer: Singer) = choices.setSinger(singer)
 
-    fun setVolumes(volumes: TrackVolumes?) = choices.setVolumes(volumes)
+    fun setVolumes(volumes: TrackVolumes?, singerBackAt: Float? = null) = choices.setVolumes(volumes, singerBackAt)
+
+    /** Whether the page has another file of [song] for what is chosen now than the one that was last given out. */
+    fun hasAnotherFileNow(song: KaraokeSongId): Boolean =
+        song in withBothVersions.value && pickedFor.value[song] != settings.value.singer
 
     /**
      * Always asks the page. When the address was changed meanwhile, the answer is dropped
@@ -108,6 +115,7 @@ class Karaoke(
         val found = answer.orNull()?.takeIf { asked == settings.value.address } ?: return null
         remember(listOf(found.song))
         _withBothVersions.update { if (found.choice.canSwitch) it + route.song else it - route.song }
+        pickedFor.update { it + (route.song to singer) }
         startsAt.update { it + (route.song to found.choice.file.songStartsAt) }
         _withParts.update { songs -> found.tracks?.let { songs + (route.song to it) } ?: (songs - route.song) }
         val item = route.playable.item.copy(mediaUrl = found.choice.file.address, thumbnailUrl = found.song.picture)

@@ -156,7 +156,10 @@ class AKaraokeFilmPlaysFromThePageTest {
         }
         assertTrue("$before $after", after.positionMs < before.positionMs + STARTS_MS)
         assertEquals("a TV would get the page's file", page.host + MadeUpKaraokePage.WITH_SINGER, source())
-        compose.runOnUiThread { container.songVolumes.set(TrackVolumes(voice = 0f, piano = 1f, guide = 0f)) }
+        compose.runOnUiThread {
+            container.songVolumes.set(TrackVolumes(voice = 0f, piano = 1f, guide = 0f))
+            container.songVolumes.letGo(requireNotNull(song.item.karaokeSong), container.applicationScope)
+        }
         await("a volume stopped the film") { it.isPlaying && it.positionMs > after.positionMs + PLAYS_ON_MS }
         assertEquals("the voice at 0 is no other file", page.host + MadeUpKaraokePage.WITH_SINGER, source())
     }

@@ -30,9 +30,12 @@ over mobile data. When they are here the song starts again at its place with the
 has them from its first moment.
 
 **One at a time.** Cancel cannot stop a decoder in the middle of a piece, so the next try waits for the end of the one before: both would write to
-the same half-made file. A decoder in which nothing moves for five seconds is given up. After Cancel or a failure only a person begins again.
+the same half-made file. A decoder in which nothing moves for five seconds is given up. After Cancel or a failure only a person
+begins again, also when other songs played in between.
 
-**The singer switched off is the voice at 0.** The switch and the slider are one fact. The voice comes back as loud as it was.
+**The singer switched off is the voice at 0.** The switch and the slider are one fact. The voice comes back as loud as it was before the
+finger came down on the slider. Where the parts do not play, only the page's other file takes the singer away: the song starts again with it when the
+slider reaches 0 without them, when they do not come, and when a film goes to a TV after the singer was switched off here.
 
 **The item keeps the page's address**, and the film keeps its picture. A TV or a loudspeaker gets the page's file, and has no volumes.
 

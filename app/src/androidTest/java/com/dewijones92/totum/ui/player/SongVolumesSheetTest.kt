@@ -29,6 +29,7 @@ class SongVolumesSheetTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var looks = 0
+    private var letGo = 0
     private var control by mutableStateOf(
         VolumesControl(
             now = TrackVolumes.AS_ON_THE_PAGE,
@@ -37,6 +38,7 @@ class SongVolumesSheetTest {
             state = PartsState.Coming(0.4f),
             onLook = { looks++ },
             onSet = ::set,
+            onLetGo = { letGo++ },
         ),
     )
 
@@ -66,6 +68,7 @@ class SongVolumesSheetTest {
         turn(SongPart.VOICE, 0.25f)
         turn(SongPart.GUIDE, 0f)
         assertEquals(TrackVolumes(voice = 0.25f, piano = 1f, guide = 0f), control.now)
+        assertEquals("the end of each turn is told", 2, letGo)
         compose.onNodeWithText(text(R.string.karaoke_percent, 25)).assertExists()
         compose.runOnIdle { control = control.copy(state = PartsState.Here) }
         compose.onNodeWithText(text(R.string.karaoke_parts_coming, 40)).assertDoesNotExist()
@@ -73,6 +76,7 @@ class SongVolumesSheetTest {
 
         compose.onNodeWithText(text(R.string.karaoke_volumes_reset)).assertIsEnabled().performClick()
         assertEquals(TrackVolumes.AS_ON_THE_PAGE, control.now)
+        assertEquals("the way back is a turn too", 3, letGo)
     }
 
     @Test

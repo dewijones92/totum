@@ -35,6 +35,7 @@ class SongVolumesTest {
 
     private val tinBoat = requireNotNull(KaraokeSongId.parse("tin-boat"))
     private val id = KaraokeIds.id(tinBoat)
+    private val woolLamp = requireNotNull(KaraokeSongId.parse("wool-lamp"))
     private val quiet = TrackVolumes(voice = 0.4f, piano = 1f, guide = 0f)
 
     private inner class Player : SongPlayer {
@@ -43,6 +44,7 @@ class SongVolumesTest {
         private var fromParts: MediaItemId? = null
         var loud: TrackVolumes? = null
         var startedAgain = 0
+        var lookUp: suspend (MediaItemId) -> Unit = {}
 
         override fun offer(item: MediaItemId, file: File?) {
             if (file == null) offered -= item else offered[item] = file
@@ -57,6 +59,7 @@ class SongVolumesTest {
         override suspend fun startAgain(item: MediaItemId) {
             if (playing.value != item) return
             startedAgain++
+            lookUp(item)
             begin(item)
         }
 
@@ -82,6 +85,9 @@ class SongVolumesTest {
         /** A decoder that is at work does not stop for a cancel. */
         @Volatile var decoder = CountDownLatch(0)
         val decoding = AtomicInteger()
+
+        /** The file of the page that was given out last. */
+        var file = ""
         val volumes = SongVolumes(
             karaoke,
             SongTracksMaker(folder.root, ".wav", ::fetch, ::decode, room = { Long.MAX_VALUE }),
@@ -92,6 +98,7 @@ class SongVolumesTest {
         )
 
         init {
+            player.lookUp = { lookUp(requireNotNull(KaraokeIds.parse(it))) }
             volumes.start(test.backgroundScope)
             test.runCurrent()
         }
@@ -109,13 +116,25 @@ class SongVolumesTest {
             return DecodedSound(ShortArray(SAMPLES * channels) { 9 }, channels, RATE)
         }
 
-        suspend fun play() {
+        private suspend fun lookUp(song: KaraokeSongId) {
+            val found = karaoke.lookUp(requireNotNull(routeTo(karaoke, song)))
+            file = requireNotNull(found).playable.item.mediaUrl?.value.orEmpty().substringAfter("/songs/")
+        }
+
+        suspend fun play(song: KaraokeSongId = tinBoat) {
             player.playing.value = null
             settle()
-            karaoke.lookUp(requireNotNull(routeTo(karaoke)))
-            volumes.beforeItStarts(tinBoat)
-            player.begin(id)
-            player.playing.value = id
+            lookUp(song)
+            volumes.beforeItStarts(song)
+            player.begin(KaraokeIds.id(song))
+            player.playing.value = KaraokeIds.id(song)
+            settle()
+        }
+
+        /** One finger on a slider, from its first step to where it is taken off. */
+        fun turn(vararg steps: TrackVolumes?) {
+            steps.forEach(volumes::set)
+            volumes.letGo(tinBoat, test.backgroundScope)
             settle()
         }
 
@@ -154,9 +173,12 @@ class SongVolumesTest {
         }
     }
 
-    private suspend fun routeTo(karaoke: Karaoke) = karaoke.songs().orNull()?.single()?.toPlayable()?.let {
-        PlayRoute.KaraokeStream(it, tinBoat, soundOnly = false)
-    }
+    private suspend fun routeTo(karaoke: Karaoke, song: KaraokeSongId) =
+        karaoke.songs().orNull()?.single { it.id == song }?.toPlayable()?.let {
+            PlayRoute.KaraokeStream(it, song, soundOnly = false)
+        }
+
+    private fun voice(volume: Float) = TrackVolumes.AS_ON_THE_PAGE.copy(voice = volume)
 
     private fun rig(body: suspend TestScope.(Rig) -> Unit) = runTest { body(Rig(this)) }
 
@@ -315,8 +337,8 @@ class SongVolumesTest {
 
     @Test
     fun `the singer switched off is the voice at 0, and comes back as loud as it was`() = rig { rig ->
-        rig.volumes.set(quiet)
-        rig.volumes.set(quiet.copy(voice = 0f))
+        rig.turn(quiet)
+        rig.turn(quiet.copy(voice = 0f))
         assertEquals(Singer.OFF, rig.karaoke.settings.value.singer)
         assertEquals(0f, rig.karaoke.settings.value.heard.voice)
 
@@ -324,8 +346,92 @@ class SongVolumesTest {
         assertEquals(quiet, rig.karaoke.settings.value.heard)
 
         rig.karaoke.setSinger(Singer.OFF)
-        rig.volumes.set(null)
+        rig.turn(null)
         assertEquals(TrackVolumes.AS_ON_THE_PAGE, rig.karaoke.settings.value.heard)
+    }
+
+    @Test
+    fun `a slider that is pulled down to 0 step by step keeps how loud the singer was before`() = rig { rig ->
+        rig.turn(voice(0.6f), voice(0.2f), voice(0.02f), voice(0f))
+        rig.karaoke.setSinger(Singer.ON)
+        assertEquals(1f, rig.karaoke.settings.value.heard.voice)
+
+        rig.turn(voice(0.5f))
+        rig.turn(voice(0.3f), voice(0f), voice(0.1f), voice(0f))
+        rig.turn(voice(0.05f), voice(0f))
+        rig.karaoke.setSinger(Singer.ON)
+        assertEquals("a second pull from 0 changes nothing", 0.5f, rig.karaoke.settings.value.heard.voice)
+    }
+
+    @Test
+    fun `without the parts the singer at 0 brings the page's file without a singer, and the reset the other`() =
+        rig { rig ->
+            rig.gone = true
+            rig.play()
+            rig.look()
+            rig.await("the refusal") { rig.volumes.states.value[tinBoat] is PartsState.Failed }
+            assertEquals("r7/with.mp4" to 0, rig.file to rig.player.startedAgain)
+
+            rig.turn(voice(0.5f))
+            assertEquals("the page has no file for half a singer", 0, rig.player.startedAgain)
+            rig.turn(voice(0.2f), voice(0f))
+            assertEquals("r7/without.mp4" to 1, rig.file to rig.player.startedAgain)
+
+            rig.pause()
+            rig.turn(null)
+            assertEquals("it is paused", 1, rig.player.startedAgain)
+            rig.goOn()
+            assertEquals("r7/with.mp4" to 2, rig.file to rig.player.startedAgain)
+        }
+
+    @Test
+    fun `a singer turned to 0 while the parts are fetched is gone when they do not come`() = rig { rig ->
+        rig.play()
+        rig.gate = CompletableDeferred()
+        rig.gone = true
+        rig.look()
+        rig.await("the first question") { rig.fetched > 0 }
+        rig.turn(voice(0f))
+        assertEquals("the parts can still come", 0, rig.player.startedAgain)
+
+        rig.gate?.complete(Unit)
+
+        rig.await("the other file") { rig.file == "r7/without.mp4" }
+        assertEquals(1, rig.player.startedAgain)
+    }
+
+    @Test
+    fun `parts that a person cancelled do not come by themselves after another song either`() = rig { rig ->
+        rig.volumes.set(quiet)
+        rig.gate = CompletableDeferred()
+        rig.play()
+        rig.await("the first question") { rig.fetched > 0 }
+        rig.operations.cancel(rig.operations.running.value.single().id)
+        rig.await("the stop") { rig.volumes.states.value[tinBoat] == PartsState.Stopped }
+        rig.gate = null
+        rig.play(woolLamp)
+        rig.await("the parts of the other") { rig.player.playsParts(KaraokeIds.id(woolLamp)) }
+        val asked = rig.fetched
+
+        rig.play()
+
+        assertEquals(asked, rig.fetched)
+        assertEquals(PartsState.Stopped, rig.volumes.states.value[tinBoat])
+    }
+
+    @Test
+    fun `parts that made room for another song's may come by themselves the next time`() = rig { rig ->
+        rig.volumes.set(quiet)
+        rig.gate = CompletableDeferred()
+        rig.play()
+        rig.await("the first question") { rig.fetched > 0 }
+
+        rig.play(woolLamp)
+        assertNull(rig.volumes.states.value[tinBoat])
+        rig.gate = null
+        rig.play()
+
+        rig.await("the parts") { rig.player.playsParts(id) }
     }
 
     private companion object {
@@ -333,14 +439,19 @@ class SongVolumesTest {
         const val SAMPLES = 900
 
         const val INDEX = """{"format":1,"songs":[{"id":"tin-boat","title":{"zh":"錫船","en":"Tin boat"},
-            "credit":{"zh":"無名","en":"Nobody"},"seconds":60,"picture":"r7/a.jpg","data":"r7/a.json"}]}"""
+            "credit":{"zh":"無名","en":"Nobody"},"seconds":60,"picture":"r7/a.jpg","data":"r7/a.json"},
+            {"id":"wool-lamp","title":{"zh":"毛燈","en":"Wool lamp"},
+            "credit":{"zh":"無名","en":"Nobody"},"seconds":60,"picture":"r8/a.jpg","data":"r8/a.json"}]}"""
 
         fun part(name: String, channels: Int) = """{"content":"$name","speed":"normal","key":"original",
             "type":"audio/mpeg","samples":$SAMPLES,"sampleRate":$RATE,"channels":$channels,"cutAtStart":0,
             "pieces":[{"address":"$name.mp3","from":0,"samples":$SAMPLES}]}"""
 
-        val SONG = """{"format":1,"files":[{"address":"a.mp4","bytes":9,"type":"video/mp4","seconds":60,"kind":"film",
-            "content":"withSinger","speed":"normal","key":"original"}],
+        fun film(content: String, address: String) = """{"address":"$address","bytes":9,"type":"video/mp4",
+            "seconds":60,"kind":"film","content":"$content","speed":"normal","key":"original"}"""
+
+        val SONG = """{"format":1,"files":[${film("withSinger", "with.mp4")},
+            ${film("withoutSinger", "without.mp4")}],
             "tracks":[${part("voice", 1)},${part("piano", 2)},${part("guide", 1)}]}"""
     }
 }

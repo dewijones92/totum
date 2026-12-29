@@ -130,5 +130,6 @@ internal fun volumesControl(container: AppContainer, playing: PlayableItem?): Vo
         state = states[song],
         onLook = { container.songVolumes.lookAt(song, container.applicationScope) },
         onSet = container.songVolumes::set,
+        onLetGo = { container.songVolumes.letGo(song, container.applicationScope) },
     )
 }

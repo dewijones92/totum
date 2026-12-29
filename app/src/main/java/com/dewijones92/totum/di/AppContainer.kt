@@ -2302,6 +2302,7 @@ class DefaultAppContainer(
             tallestHere = { playbackController.tallestWhereItPlays(tallestHere) },
             decodesAtAll = { height -> phoneCodecs.decodesAtAll(height) },
             lookUpKaraoke = { route -> karaoke.lookUp(route)?.also { songVolumes.beforeItStarts(route.song) } },
+            playsTheOtherFile = { id -> songVolumes.playsTheOtherFile(id) },
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.
             offline = ::isOffline,

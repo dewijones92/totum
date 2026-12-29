@@ -70,6 +70,9 @@ class SongVolumes(
     private var lookedAt: KaraokeSongId? = null
     private var making: Making? = null
 
+    /** What was set when the finger came down on a slider; null when none is on one. */
+    private var held: KaraokeSettings? = null
+
     private class Making(val song: KaraokeSongId) {
         lateinit var job: Job
     }
@@ -82,7 +85,11 @@ class SongVolumes(
             combine(player.playing, changed) { item, _ -> item }.collect { item ->
                 val song = item?.let(KaraokeIds::parse) ?: return@collect
                 val gaveUp = _states.value[song].let { it is PartsState.Failed || it is PartsState.Stopped }
-                if (isWanted(song) && !gaveUp && !player.playsParts(item)) prepare(song, scope, asked = false)
+                if (isWanted(song) && !gaveUp && !player.playsParts(item)) {
+                    prepare(song, scope, asked = false)
+                } else {
+                    scope.launch { followTheSinger(song) }
+                }
             }
         }
     }
@@ -99,12 +106,35 @@ class SongVolumes(
     /** A person looks at the volumes of [song], so that its parts are fetched on mobile data too. */
     fun lookAt(song: KaraokeSongId, scope: CoroutineScope) {
         lookedAt = song
+        held = null
         if (!player.playsParts(KaraokeIds.id(song))) prepare(song, scope, asked = true)
     }
 
     fun playsParts(item: MediaItemId): Boolean = player.playsParts(item)
 
-    fun set(volumes: TrackVolumes?) = karaoke.setVolumes(volumes)
+    /** Whether [item] plays from a file of the page that is not the one for the singer as it is chosen now. */
+    fun playsTheOtherFile(item: MediaItemId): Boolean =
+        !player.playsParts(item) && KaraokeIds.parse(item)?.let(karaoke::hasAnotherFileNow) == true
+
+    /** Each step of a finger on a slider. Until [letGo] the singer comes back as loud as before the first step. */
+    fun set(volumes: TrackVolumes?) {
+        val before = held ?: karaoke.settings.value.also { held = it }
+        karaoke.setVolumes(volumes, singerBackAt = before.voiceOfTheSinger)
+    }
+
+    fun letGo(song: KaraokeSongId, scope: CoroutineScope) {
+        held = null
+        scope.launch { followTheSinger(song) }
+    }
+
+    /** Without its parts only the page's other file takes the singer away, or brings one back. */
+    private suspend fun followTheSinger(song: KaraokeSongId) {
+        val item = KaraokeIds.id(song)
+        val partsAreComing = making?.let { it.song == song && it.job.isActive } == true
+        if (held != null || partsAreComing || !playsTheOtherFile(item)) return
+        Diag.log("karaoke", "dewidebug ${item.value} has no parts here; singer=${karaoke.settings.value.singer}")
+        player.startAgain(item)
+    }
 
     private fun prepare(song: KaraokeSongId, scope: CoroutineScope, asked: Boolean) {
         val busy = making?.takeIf { it.job.isActive }
@@ -112,7 +142,12 @@ class SongVolumes(
         busy?.job?.cancel()
         val mine = Making(song)
         mine.job = scope.launch(start = CoroutineStart.LAZY) { mine.bring(asked) }
-        synchronized(this) { making = mine }
+        mine.job.invokeOnCompletion { scope.launch { followTheSinger(song) } }
+        synchronized(this) {
+            making = mine
+            // It is cancelled for another song, and nobody gave it up: it may begin by itself when it plays again.
+            if (busy != null) _states.value -= busy.song
+        }
         mine.job.start()
     }
 
@@ -160,7 +195,7 @@ class SongVolumes(
 
     /** Of the newest one only: an older one, which was cancelled, can come to its end after the newer one began. */
     private fun Making.say(state: PartsState) = synchronized(this@SongVolumes) {
-        if (making === this) _states.value = mapOf(song to state)
+        if (making === this) _states.value += song to state
     }
 
     private companion object {

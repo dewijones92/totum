@@ -21,6 +21,7 @@ import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PictureRule
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.RefusedTap
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.settings.PlaybackMode
@@ -72,6 +73,7 @@ class KaraokeOnThePhoneTest {
             clock = { nowMs },
             pictureRule = rule,
             lookUpKaraoke = karaoke::lookUp,
+            playsTheOtherFile = { id -> KaraokeIds.parse(id)?.let(karaoke::hasAnotherFileNow) == true },
         )
 
         init {
@@ -197,6 +199,28 @@ class KaraokeOnThePhoneTest {
         rig.queue.switchCurrentMode(song.item.id)
 
         assertEquals("r7/media/without.mp4", rig.plays)
+        assertEquals(1, rig.queue.state.value.entries.size)
+    }
+
+    @Test
+    fun `a singer switched off while the parts played is off on a TV too`() = rig { rig ->
+        val song = rig.songs().first()
+        val notices = mutableListOf<QueueNotice>()
+        backgroundScope.launch { rig.queue.notices.collect { notices += it } }
+        rig.queue.playNow(song)
+        rig.karaoke.setSinger(Singer.OFF)
+        assertEquals("the parts need no other file here", "r7/media/with.mp4", rig.plays)
+
+        rig.playback.playsOnFlow.value = PlaysOn("Living room", showsPictures = true)
+        rig.pageAnswers = false
+        assertFalse("the page is silent", rig.queue.followTheDevice("Living room"))
+        runCurrent()
+        assertEquals("the film still has its picture", emptyList<QueueNotice>(), notices)
+
+        rig.pageAnswers = true
+        assertTrue(rig.queue.followTheDevice("Living room"))
+        assertEquals("r7/media/without.mp4", rig.plays)
+        assertFalse("the right file is not sent again", rig.queue.followTheDevice("Living room"))
         assertEquals(1, rig.queue.state.value.entries.size)
     }
 
