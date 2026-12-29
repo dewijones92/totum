@@ -36,7 +36,7 @@ Every round began at the easiest again. A child who knew all the animals was sti
 
 **What is kept**: the levels, and for each word whether it was heard and whether the last five searches found it at the first try. No totals, minutes, days in a row or charts. A round tells what happened as an `Effort`; `Progress` decides what follows. It is kept under a driver's key, though there is one driver now.
 
-**It stays on this device.** It has its own file, which is in no backup of Android's or Totum's, no report and no state dump. A log line says that a level moved, never which. A new device begins at the first level, and the page says so.
+**It stays on this device.** It has its own file, which is in no backup of Android's or Totum's, no report and no state dump. A log line says that a level moved, never which. A new device begins at the first level, and the page says so. (Since [ADR 352](0352-the-kids-story-grows-with-the-child.md) what a grown-up holds with 📌 is in Totum's own backup; how a child plays still is not.)
 
 **The grown-up's page is six groups**: how it is going, games, languages and words, how long a visit lasts, start again, credits. *How it is going* shows the levels as pennants with − and +, a 📌 to hold one, and the words as facts: "found at the first try 4 of the last 5 times". A word can be heard there, practised more (eight for each language) or left out.
 

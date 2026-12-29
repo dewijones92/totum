@@ -1,13 +1,13 @@
 ---
 title: The kids' story grows with the child, for each kind of movement by itself
 kind: adr
-status: proposed
+status: accepted
 updated: 2026-12-29
 ---
 
 # 352. The kids' story grows with the child, for each kind of movement by itself
 
-- Status: Proposed (part of the full game Dewi asked for on 28 Dec 2026; the design is Claude's). Not built yet, and no child has played it.
+- Status: Accepted (part of the full game Dewi asked for on 28 Dec 2026; the design is Claude's). No child has played it.
 - Date: 2026-12-29
 - Replaces: one line of [ADR 317](0317-each-chapter-of-the-kids-story-is-a-world-with-its-own-map.md), "They do not move a level themselves: a stop has no way to do badly", and where its places take their size from.
 - Changes: [ADR 306](0306-the-kids-games-remember-on-this-device-how-it-goes.md) in one point: what a grown-up holds is in Totum's backup. How a child plays still is not.

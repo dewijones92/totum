@@ -336,4 +336,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 329 | [The kids' games wait for a small hand, and show what they mean](0329-the-kids-games-wait-for-a-small-hand-and-show-what-they-mean.md) | Accepted |
 | 331 | [A jump made during a rescue is kept](0331-a-jump-made-during-a-rescue-is-kept.md) | Accepted |
 | 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |
-| 352 | [The kids' story grows with the child, for each kind of movement by itself](0352-the-kids-story-grows-with-the-child.md) | Proposed |
+| 352 | [The kids' story grows with the child, for each kind of movement by itself](0352-the-kids-story-grows-with-the-child.md) | Accepted |
