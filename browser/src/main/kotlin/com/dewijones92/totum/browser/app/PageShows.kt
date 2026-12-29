@@ -11,6 +11,7 @@ internal class PageShows(
     private val onTitle: (String) -> Unit,
     private val onClose: () -> Unit,
     private val onStopped: () -> Unit,
+    private val onBackOnTheDoorstep: () -> Unit,
 ) : GeckoSession.ContentDelegate, GeckoSession.ProgressDelegate {
     override fun onTitleChange(session: GeckoSession, title: String?) = onTitle(title.orEmpty())
 
@@ -45,8 +46,9 @@ internal class PageShows(
     override fun onPageStop(session: GeckoSession, success: Boolean) {
         page.isLoading = false
         if (page.goesOn()) return
+        if (page.standing.isBack) return onBackOnTheDoorstep()
         val wantedTheHome = page.note == R.string.note_home || page.note == R.string.note_this_device
-        if ((page.isOnTheDoorstep || !page.hasPage) && wantedTheHome) page.isStoppedAtTheHome()
+        if ((page.standing.isThere || !page.hasPage) && wantedTheHome) page.isStoppedAtTheHome()
         onStopped()
     }
 
@@ -64,6 +66,7 @@ internal class PageShows(
     private fun gone() {
         BrowserLog.happened(Happened.PAGE_CRASHED)
         page.isLoading = false
+        page.standing.goesElsewhere()
         page.isFullScreen = false
         page.leaveWishes()
         page.questions.clear()

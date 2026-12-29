@@ -29,9 +29,11 @@ internal class PageGoes(
         perms: List<ContentPermission>,
         hasUserGesture: Boolean,
     ) {
-        page.isOnTheDoorstep = url == guard.doorstep.address
-        if (page.isOnTheDoorstep) return
-        page.address = PageAddress.read(url)
+        if (guard.doorstep.isAt(url)) {
+            page.standing.arrivesAt(guard.doorstep.numberIn(url) ?: UNKNOWN)
+            return
+        }
+        page.isAt(PageAddress.read(url))
         page.hasPage = !url.isNullOrEmpty() && url != NOTHING
         onPlace()
     }
@@ -48,7 +50,8 @@ internal class PageGoes(
         session: GeckoSession,
         request: NavigationDelegate.LoadRequest,
     ): GeckoResult<AllowOrDeny> {
-        if (request.isDirectNavigation && request.uri == guard.doorstep.address) return GeckoResult.allow()
+        val isOurOwn = request.isDirectNavigation && page.standing.waitsFor(guard.doorstep.numberIn(request.uri))
+        if (isOurOwn) return GeckoResult.allow()
         val from = PageAddress.read(request.triggerUri) ?: page.lastAsked
         if (!mayGo(Asked(request.uri, from, request.isDirectNavigation))) return GeckoResult.deny()
         val to = PageAddress.read(request.uri)
@@ -63,7 +66,7 @@ internal class PageGoes(
             return GeckoResult.deny()
         }
         val asked = Asked(request.uri, from, byThePerson = request.isDirectNavigation)
-        val isFirstInAWindow = page.isWindow && !page.hasPage && !page.isOnTheDoorstep
+        val isFirstInAWindow = page.isWindow && !page.hasPage && !page.standing.isThere
         val isLookedUp = isFirstInAWindow && Walls().mustBeLookedUp(asked, page.typed)
         return if (isLookedUp) onlyOnTheInternet(to) else GeckoResult.allow()
     }
@@ -112,12 +115,20 @@ internal class PageGoes(
 
     override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
         page.trouble = Trouble.of(error)
+        page.failed(PageAddress.read(uri).takeUnless { guard.doorstep.isAt(uri) })
         page.isLoading = false
         BrowserLog.happened(Happened.PAGE_FAILED, error.code.toLong())
         return null
     }
 
-    private fun mayGo(asked: Asked): Boolean = when (val passage = Walls(guard.ublock.place).judge(asked)) {
+    private fun judge(asked: Asked): Passage =
+        if (guard.doorstep.isAt(asked.to)) {
+            Passage.Refused(WhyNot.HOME_NETWORK)
+        } else {
+            Walls(guard.ublock.place).judge(asked)
+        }
+
+    private fun mayGo(asked: Asked): Boolean = when (val passage = judge(asked)) {
         Passage.Open -> true
         is Passage.Refused -> {
             BrowserLog.happened(passage.why.happened)
@@ -134,5 +145,6 @@ internal class PageGoes(
 
     companion object {
         const val NOTHING = "about:blank"
+        private const val UNKNOWN = 0
     }
 }

@@ -34,6 +34,29 @@ class TabsTest {
     }
 
     @Test
+    fun `closing a window shows the tab it was opened from, and the one beside it when that is gone`() {
+        val (one, two, last) = three.all.map(Tab::id)
+        val window = three.chosen(one).opened(TabKind.ORDINARY, from = one)
+        val inFront = checkNotNull(window.chosen)
+        assertEquals(one, window.closed(inFront).chosen)
+        assertEquals(last, window.closed(one).closed(inFront).chosen)
+        assertEquals("another one is in front", two, window.chosen(two).closed(inFront).chosen)
+    }
+
+    @Test
+    fun `a private window shows an ordinary tab again only when it was opened over that one`() {
+        val mixed = Tabs().opened(TabKind.ORDINARY, page("one")).opened(TabKind.PRIVATE, page("secret"))
+            .opened(TabKind.ORDINARY, page("two"))
+        val (one, secret, _) = mixed.all.map(Tab::id)
+        listOf(one, secret).forEach { front ->
+            val window = mixed.chosen(front).opened(TabKind.PRIVATE, from = front)
+            assertEquals(front, window.closed(checkNotNull(window.chosen)).chosen)
+        }
+        val alone = mixed.chosen(one).opened(TabKind.PRIVATE, from = one)
+        assertEquals("its opener is gone", secret, alone.closed(one).closed(checkNotNull(alone.chosen)).chosen)
+    }
+
+    @Test
     fun `closing an ordinary tab does not bring a private one to the front while an ordinary one is there`() {
         val mixed = Tabs().opened(TabKind.ORDINARY, page("one")).opened(TabKind.PRIVATE, page("secret"))
             .opened(TabKind.ORDINARY, page("two"))

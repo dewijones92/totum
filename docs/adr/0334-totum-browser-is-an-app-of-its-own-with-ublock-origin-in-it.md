@@ -46,8 +46,12 @@ hides, brings back and survives its own update inside an app of ours, and that t
 - **A new tab first stands on a blank page that counts as the internet.** The engine compares each address it connects to with the page that the
   tab shows. It stops a step from the internet into the home after it knows the address and before it sends anything. A new tab shows nothing
   yet, so there it stopped nothing: a name handed over by another app that stands for a home address opened. Now every page that the person did not type
-  is loaded from a blank page of the browser itself (`Doorstep`), on a port of this device that the engine is told to count as public. The blank page
-  leaves no trace in the tab's history. Without it no page opens at all, and "Try again" tries it again too. The port counts as public for every page,
+  is loaded from a blank page of the browser itself (`Doorstep`), on a port of this device that the engine is told to count as public. When the page opens, it
+  takes the blank page's place in the tab's history. When it does not, the blank page stays there, so each has a number in its address and the tab
+  remembers in memory which page it stood for. Going back or forward to it loads that page again in the same place, once, as from outside, never as typed.
+  "Try again" uses the same place too, so ⬅️ always leads on.
+  No page gets there: a link, a redirect, a frame or a window to the blank page is refused, also from a page inside the home, and a number that this tab did not
+  give out shows the start page. No site hears the number. Without the blank page no page opens at all, and "Try again" tries it again too. The port counts as public for every page,
   not only for a new tab. It gives the same blank page to whatever is asked and repeats nothing of it, so a page or an app that finds it learns
   that this browser runs and no more. **It costs time**: the first page of a tab from a link, another app or last time opens later; a typed address does not.
   On emulators without a graphics chip the middle of seven tries was 2.1 s instead of 0.9 s (Android 8), 5.2 instead of 2.1 (Android 14) and 6.2 instead of 1.7 (Android 16)
@@ -58,6 +62,7 @@ hides, brings back and survives its own update inside an app of ours, and that t
   hostile name server had only to fail the first question. 🔄 then goes over the blank page, where the engine looks and compares by itself. What this
   leaves open: in a window that has no tie to the page that opened it, a name can give a public address when it is looked up and a home one a moment
   later. The page that opened it cannot read what comes, but the request is sent. In a window with a tie the engine's own block stands behind it.
+- **A window that closes leads back to the tab that was in front when it opened**, and to the one beside it when that tab is gone.
 - **Only what the person typed counts as the person.** The engine trusts an address that the app itself gives it, also when its name turns out to be in
   the home. So a page from another app, from a tab of last time or after 🔄 is loaded as if it came from outside, and the engine stops it there. When a
   typed site sends the person on to another site, that one is loaded anew as from outside too, as soon as the engine
@@ -148,3 +153,7 @@ no file of the browser holds anything a private tab's site was given or kept (co
 "Clear everything", with uBlock's filters saved on purpose at each of these moments; what another app can do at the door; and that every way in stays shut when the kid lock is on. The build
 that is shrunk for a release is opened once on Android 14, because shrinking can break what the other tests see working. The kid lock's answer is tested in Totum. Every one of these
 devices is an emulator with the chip of a PC: they say nothing about ARM, real speed or protected films.
+
+Totum's own count of the emulator tests leaves the browser's out, as it does the TV app's, because each runs in a workflow of its own; a test checks that
+this workflow runs them. **Not covered:** `browser.yml` does not count its tests against a list of all there are. It runs them unsplit, in one Gradle
+task, so none can fall between two halves, but nothing would go red if that task left one out.

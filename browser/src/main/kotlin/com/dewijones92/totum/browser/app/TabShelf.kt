@@ -73,6 +73,7 @@ internal class TabShelf(
 
     fun go(page: Page, address: PageAddress) {
         page.lastAsked = address
+        page.isOnItsWay = true
         page.askAgain = null
         guard.ask(page.tab, address)
     }
@@ -80,8 +81,11 @@ internal class TabShelf(
     fun load(tab: TabId, address: PageAddress) {
         val page = pages[tab] ?: return
         BrowserLog.happened(Happened.PAGE_OPENED)
-        if (!page.session.isOpen) page.session.open(runtime)
-        page.open(address, guard.doorstep.address)
+        if (!page.session.isOpen) {
+            page.standing.goesElsewhere()
+            page.session.open(runtime)
+        }
+        page.open(address, guard.doorstep)
     }
 
     private fun newPage(kind: TabKind, isWindow: Boolean = false): Page? {
@@ -91,7 +95,7 @@ internal class TabShelf(
             return null
         }
         BrowserLog.happened(if (kind == TabKind.PRIVATE) Happened.PRIVATE_TAB_OPENED else Happened.TAB_OPENED)
-        change(tabs.opened(kind))
+        change(tabs.opened(kind, from = tabs.chosen.takeIf { isWindow }))
         return make(checkNotNull(tabs.chosen), kind, isWindow)
     }
 
@@ -104,9 +108,15 @@ internal class TabShelf(
         val page = Page(id, GeckoSession(settings), isWindow)
         val shows = PageShows(
             page = page,
-            onTitle = { if (!page.isOnTheDoorstep) note(page, it) },
+            onTitle = { if (!page.standing.isThere) note(page, it) },
             onClose = { close(id) },
             onStopped = { page.askAgain?.takeIf { pages[id] === page }?.let { go(page, it) } },
+            onBackOnTheDoorstep = {
+                page.isBackOnTheDoorstep()?.let {
+                    note(page, title = "")
+                    go(page, it)
+                }
+            },
         )
         page.session.navigationDelegate = PageGoes(
             page = page,

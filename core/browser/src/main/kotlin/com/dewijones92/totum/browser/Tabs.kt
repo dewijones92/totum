@@ -10,6 +10,7 @@ public data class Tab(
     val kind: TabKind,
     val address: PageAddress? = null,
     val title: String = "",
+    val openedFrom: TabId? = null,
 ) {
     override fun toString(): String = "tab ${id.number} (${kind.name.lowercase()})"
 }
@@ -25,9 +26,15 @@ public data class Tabs(
 
     public fun of(kind: TabKind): List<Tab> = all.filter { it.kind == kind }
 
-    public fun opened(kind: TabKind, address: PageAddress? = null, title: String = "", inFront: Boolean = true): Tabs {
+    public fun opened(
+        kind: TabKind,
+        address: PageAddress? = null,
+        title: String = "",
+        inFront: Boolean = true,
+        from: TabId? = null,
+    ): Tabs {
         if (isFull) return this
-        val tab = Tab(TabId(next), kind, address, title)
+        val tab = Tab(TabId(next), kind, address, title, from)
         val beside = if (inFront) all.size else all.indexOfFirst { it.id == chosen } + 1
         return Tabs(
             all = all.take(beside) + tab + all.drop(beside),
@@ -47,9 +54,10 @@ public data class Tabs(
         val gone = all[place]
         val left = all - gone
         if (chosen != id) return copy(all = left)
+        val opener = left.firstOrNull { it.id == gone.openedFrom }
         val alike = left.withIndex().filter { it.value.kind == gone.kind }
             .minByOrNull { (at, _) -> distance(at, place) }
-        return copy(all = left, chosen = (alike?.value ?: left.lastOrNull())?.id)
+        return copy(all = left, chosen = (opener ?: alike?.value ?: left.lastOrNull())?.id)
     }
 
     public fun closedAll(kind: TabKind): Tabs = of(kind).fold(this) { tabs, tab -> tabs.closed(tab.id) }

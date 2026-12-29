@@ -65,7 +65,7 @@ internal class BrowserHome(app: Application) {
 
     fun again() {
         val page = shelf.current ?: return
-        val next = page.refused ?: page.lastAsked.takeIf { page.trouble != null || page.address == null }
+        val next = page.refused ?: page.lastAsked.takeIf { page.isToBeAskedAgain }
         when {
             next != null -> {
                 page.goesTo(next)

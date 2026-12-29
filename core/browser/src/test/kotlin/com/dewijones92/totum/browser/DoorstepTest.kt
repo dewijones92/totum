@@ -1,6 +1,7 @@
 package com.dewijones92.totum.browser
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,6 +32,22 @@ class DoorstepTest {
         val (head, body) = said.single().split("\r\n\r\n")
         assertEquals("<!doctype html>", body)
         assertTrue(head.startsWith("HTTP/1.1 200 OK") && "Content-Length: ${body.length}" in head)
+        assertTrue("where a page comes from is told to nobody", "Referrer-Policy: no-referrer" in head)
+    }
+
+    @Test
+    fun `it knows its own address, and only a plain number in it`() {
+        val doorstep = Doorstep()
+        assertFalse(doorstep.isAt(doorstep.address))
+        doorstep.stand()
+        listOf("", "1", "99", "x", "?1", "1#2").forEach { assertTrue(it, doorstep.isAt(doorstep.address + it)) }
+        listOf(null, "about:blank", "http://${doorstep.place}1/", "http://news.example/?${doorstep.address}1")
+            .forEach { assertFalse("$it", doorstep.isAt(it)) }
+        assertEquals(12, doorstep.numberIn(doorstep.address + "12"))
+        listOf("", "x", "-1", "+1", "1/", "1?", "1#2", "\u0661", "99999999999").forEach {
+            assertEquals(it, null, doorstep.numberIn(doorstep.address + it))
+        }
+        assertEquals(null, doorstep.numberIn("http://news.example/1"))
     }
 
     @Test

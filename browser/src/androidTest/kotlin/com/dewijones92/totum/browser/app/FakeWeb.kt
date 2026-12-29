@@ -4,6 +4,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import java.net.InetAddress
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -49,6 +50,8 @@ internal class FakeWeb(private val answer: (String) -> MockResponse) : AutoClose
 
         fun goesTo(address: String): MockResponse =
             MockResponse.Builder().code(MOVED).addHeader("Location", address).build()
+
+        fun hangsUp(): MockResponse = MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
 
         fun nothing(): MockResponse = MockResponse.Builder().code(NOT_THERE).build()
 

@@ -8,8 +8,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dewijones92.totum.browser.BrowserLog
+import com.dewijones92.totum.browser.Doorstep
 import com.dewijones92.totum.browser.Happened
 import com.dewijones92.totum.browser.PageAddress
+import com.dewijones92.totum.browser.StandingOnTheDoorstep
 import com.dewijones92.totum.browser.TabId
 import org.mozilla.geckoview.GeckoSession
 
@@ -26,7 +28,8 @@ internal class Page(val tab: TabId, val session: GeckoSession, val isWindow: Boo
     var typed: PageAddress? = null
     var isTrusted = false
     var askAgain: PageAddress? = null
-    var isOnTheDoorstep = false
+    val standing = StandingOnTheDoorstep()
+    var isOnItsWay = false
     private var next: PageAddress? = null
     private var openedAt = 0L
     var refused: PageAddress? = null
@@ -41,33 +44,62 @@ internal class Page(val tab: TabId, val session: GeckoSession, val isWindow: Boo
 
     val isStuck: Boolean get() = trouble != null && trouble != Trouble.CRASHED && hasPage
 
-    val mayGoBack: Boolean get() = isStuck || canGoBack
+    val isToBeAskedAgain: Boolean get() = trouble != null || address == null || standing.isThere
 
-    fun open(address: PageAddress, doorstep: String) {
+    val mayGoBack: Boolean get() = canGoBack || isStuck && !standing.isThere
+
+    fun open(address: PageAddress, doorstep: Doorstep) {
         isTrusted = address == typed || address.isHome
-        next = address.takeUnless { isTrusted }
-        isOnTheDoorstep = false
-        openedAt = SystemClock.elapsedRealtime()
-        session.loadUri(if (isTrusted) address.whole else doorstep)
+        next = null
+        when {
+            isTrusted -> {
+                standing.goesElsewhere()
+                session.loadUri(address.whole)
+            }
+            standing.takesUp(address) -> session.loadFromOutside(address)
+            else -> {
+                val flags = if (standing.hasAPlaceFor(address)) GeckoSession.LOAD_FLAGS_REPLACE_HISTORY else 0
+                next = address
+                openedAt = SystemClock.elapsedRealtime()
+                val blank = doorstep.address + standing.numberFor(address)
+                session.load(GeckoSession.Loader().uri(blank).flags(flags))
+            }
+        }
     }
 
     fun goesOn(): Boolean {
-        val address = next?.takeIf { isOnTheDoorstep } ?: return false
+        val address = next?.takeIf { it == standing.standsFor } ?: return false
         next = null
         BrowserLog.happened(Happened.DOORSTEP_PASSED_AFTER_MS, SystemClock.elapsedRealtime() - openedAt)
-        val asFromOutside = GeckoSession.LOAD_FLAGS_EXTERNAL or GeckoSession.LOAD_FLAGS_REPLACE_HISTORY
-        session.load(GeckoSession.Loader().uri(address.whole).flags(asFromOutside))
+        session.loadFromOutside(address)
         return true
     }
 
-    fun isStoppedAtTheHome() {
-        trouble = Trouble.HOME
-        note = null
-        isLoading = false
+    fun isBackOnTheDoorstep(): PageAddress? {
+        val stoodFor = standing.standsFor
+        typed = null
+        address = stoodFor
+        lastAsked = stoodFor
+        if (stoodFor == null) hasPage = false
+        return stoodFor
+    }
+
+    fun isAt(place: PageAddress?) {
+        standing.leaves(forAPage = place != null)
+        address = place
+        if (place == null || isOnItsWay && place.host != lastAsked?.host) return
+        lastAsked = place
+        isOnItsWay = false
+    }
+
+    fun failed(place: PageAddress?) {
+        if (!isOnItsWay && place != null) lastAsked = place
+        isOnItsWay = false
     }
 
     fun goesTo(next: PageAddress?) {
         lastAsked = next
+        isOnItsWay = true
         askAgain = null
         refused = null
         trouble = null
@@ -80,12 +112,11 @@ internal class Page(val tab: TabId, val session: GeckoSession, val isWindow: Boo
     }
 
     fun back() {
-        note = null
-        next = null
+        leavesWhatWasAsked()
         if (isStuck) {
             trouble = null
             lastAsked = address
-            if (isOnTheDoorstep) session.goBack()
+            if (standing.isThere) session.goBack()
         } else {
             isTrusted = true
             session.goBack()
@@ -93,11 +124,17 @@ internal class Page(val tab: TabId, val session: GeckoSession, val isWindow: Boo
     }
 
     fun forward() {
-        note = null
-        next = null
+        leavesWhatWasAsked()
         trouble = null
         isTrusted = true
         session.goForward()
+    }
+
+    private fun leavesWhatWasAsked() {
+        note = null
+        next = null
+        refused = null
+        isOnItsWay = false
     }
 
     fun ask(question: Question) {
@@ -119,4 +156,15 @@ internal class Page(val tab: TabId, val session: GeckoSession, val isWindow: Boo
             answered(it)
         }
     }
+}
+
+internal fun Page.isStoppedAtTheHome() {
+    trouble = Trouble.HOME
+    note = null
+    isLoading = false
+}
+
+private fun GeckoSession.loadFromOutside(address: PageAddress) {
+    val asFromOutside = GeckoSession.LOAD_FLAGS_EXTERNAL or GeckoSession.LOAD_FLAGS_REPLACE_HISTORY
+    load(GeckoSession.Loader().uri(address.whole).flags(asFromOutside))
 }

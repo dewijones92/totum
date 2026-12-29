@@ -21,6 +21,11 @@ public class Doorstep(private val open: () -> ServerSocket = { onThisDeviceOnly(
 
     public val address: String get() = "http://$place/"
 
+    public fun isAt(url: String?): Boolean = url != null && place != null && url.startsWith(address)
+
+    public fun numberIn(url: String?): Int? =
+        url?.takeIf(::isAt)?.removePrefix(address)?.takeIf { it.all { digit -> digit in '0'..'9' } }?.toIntOrNull()
+
     public fun stand(): String? {
         if (place != null) return place
         val server = try {
@@ -75,6 +80,7 @@ public class Doorstep(private val open: () -> ServerSocket = { onThisDeviceOnly(
             "Content-Type: text/html; charset=utf-8",
             "Content-Length: ${BODY.length}",
             "Cache-Control: no-store",
+            "Referrer-Policy: no-referrer",
             "Connection: close",
             "",
             BODY,
