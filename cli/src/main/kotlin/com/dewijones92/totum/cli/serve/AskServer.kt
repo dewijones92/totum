@@ -322,6 +322,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
         overnightDigestsFrom(home, completer),
         PhoneInboxRoutes(PhoneInboxStore(File(home.dataDir, "phone-inbox/inbox.json"))),
         PlaylistRoutes(sharedPlaylists),
+        DeviceRoutes(DeviceBookFile(File(home.dataDir, "devices/known.json"))),
         castOutFromEnv(this, streams, jellyfin, home::fileOf),
         jellyfinRoutesFrom(jellyfin),
         AskStateRoutes(states),

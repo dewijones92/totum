@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.diagnostics
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.data.ask.state.StateTestData
+import com.dewijones92.totum.data.backup.BackupLabel
 import com.dewijones92.totum.data.backup.BackupPlaylist
 import com.dewijones92.totum.data.backup.BackupProgress
 import com.dewijones92.totum.data.backup.BackupQueueGroup
@@ -176,6 +177,16 @@ class StateDumpTest {
         assertEquals(StateTestData.backup.groups.map { it.name }, backup.groups.map { it.name })
         assertFalse(backup.settings.containsKey("homeServerToken"))
         assertEquals("true", backup.settings["autoPlayNext"])
+    }
+
+    @Test
+    fun `which show or item a hand has labelled is not in the dump`() {
+        val given = StateTestData.inputs()
+        val labels = listOf(BackupLabel("https://example.com/made-up-feed", ofMaker = true, voices = "SEVERAL"))
+        val dump = StateDump.build(given.copy(backup = given.backup.copy(labels = labels)), preferences).gzipped
+
+        assertFalse("made-up-feed" in gunzip(dump))
+        assertEquals(emptyList<BackupLabel>(), StateDump.backupOf(StateDump.unpack(dump))!!.labels)
     }
 
     @Test
