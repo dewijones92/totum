@@ -2,7 +2,7 @@
 title: Downloads keep their sponsor segments; playback skips them live from the latest list
 kind: adr
 status: accepted
-updated: 2026-10-07
+updated: 2026-12-29
 ---
 
 # 16. Downloads keep their sponsor segments; playback skips them live from the latest list
@@ -46,3 +46,15 @@ chose **not cutting**, and to leave files already cut alone.
 ## Update 2026-12-24: targets skip too
 
 The same live skipping now happens on the TV and the speakers, by the Pi; see [ADR 259](0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md).
+
+## Update 2026-12-29: SponsorBlock is not told which video it is
+
+Every lookup sent the whole video id, so SponsorBlock could see what was played and downloaded. The one seam, `SponsorBlockSegmentSource`,
+now sends the **first five letters of the id's SHA-256 hash** (`/api/skipSegments/<letters>`) and gets every video that shares them, about
+ten at a time. This holds for playing, downloads, the Pi's targets and whatever asks next.
+
+- Only the entry with **exactly** the id counts. An answer without it means "none", as a 404 does; a call that fails, or an answer of another
+  shape, is still "not known", and what is stored stays. The other videos in an answer are neither logged nor kept.
+- The categories asked for are the same. On 29 December both ways were asked about 19 public videos, each with all categories and with the
+  default ones: 38 pairs of answers, all the same.
+- Five letters are the fewest their API takes, and what it recommends.
