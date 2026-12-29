@@ -15,7 +15,6 @@ import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 @OptIn(markerClass = [UnstableApi::class])
 @Suppress("TooManyFunctions")
@@ -139,20 +138,10 @@ internal class AudioTranscode(
         if (decodedDone) return 0
         val drained = codec.drain { sound -> stereo(sound)?.let { atTheRate(it, sound.sampleRate) }?.let(::processed) }
         if (codec.isDone) {
-            finish()
+            pending += lastSoundOf(listOfNotNull(resampler) + chain)
             decodedDone = true
         }
         return drained
-    }
-
-    private fun finish() {
-        var tail: ByteBuffer? = null
-        (listOfNotNull(resampler) + chain).forEach { processor ->
-            tail?.let(processor::queueInput)
-            processor.queueEndOfStream()
-            tail = copy(processor.output)
-        }
-        tail?.takeIf { it.hasRemaining() }?.let(pending::add)
     }
 
     private fun atTheRate(pcm: ByteBuffer, rate: Int): ByteBuffer? {
@@ -160,7 +149,7 @@ internal class AudioTranscode(
         val sonic = resampler ?: resamplerFrom(rate)
         check(rate == resampledFrom) { "the sound went from ${resampledFrom}Hz to ${rate}Hz halfway" }
         sonic.queueInput(pcm)
-        return copy(sonic.output).takeIf { it.hasRemaining() }
+        return sonic.taken().takeIf { it.hasRemaining() }
     }
 
     private fun resamplerFrom(rate: Int) = SonicAudioProcessor().apply {
@@ -187,7 +176,7 @@ internal class AudioTranscode(
         timed(PROCESS) {
             chain.forEach { processor ->
                 processor.queueInput(buffer)
-                buffer = copy(processor.output)
+                buffer = processor.taken()
             }
         }
         if (buffer.hasRemaining()) pending.add(buffer)
@@ -313,9 +302,6 @@ internal class AudioTranscode(
         }
         return PcmDownmix.toChannels(pcm, channels, plan.format.channels)
     }
-
-    private fun copy(b: ByteBuffer): ByteBuffer =
-        ByteBuffer.allocateDirect(b.remaining()).order(ByteOrder.nativeOrder()).put(b).apply { flip() }
 
     private fun close() {
         decoder?.close()
