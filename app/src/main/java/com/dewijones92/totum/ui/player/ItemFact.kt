@@ -80,7 +80,7 @@ fun itemFacts(
     )
 
 private fun theFile(state: PlaybackState, offline: DownloadState, download: DownloadFacts?): ItemFact? {
-    val told = offline.told(state.kind, download) ?: return null
+    val told = (offline as? DownloadState.Downloaded)?.told(state.kind, download) ?: return null
     return told.fileLine()?.let { file -> told.facts.came?.let { ItemFact.TheFile(file, it.route) } }
 }
 

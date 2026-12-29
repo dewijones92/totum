@@ -46,7 +46,7 @@ private fun offeredText(resources: Resources, offered: OfferedFormats): String {
 }
 
 internal fun fileFacts(resources: Resources, file: FactLine.File): String {
-    val kbps = file.kbps?.let { resources.getString(R.string.download_fact_kbps, it) }
+    val kbps = file.kbps?.let { resources.getString(R.string.download_fact_kbps, it.toString()) }
     val id = file.id?.let { resources.getString(R.string.download_fact_format_id, it) }
     return (file.codecs + listOfNotNull(kbps, file.container, id)).joinToString(", ")
 }

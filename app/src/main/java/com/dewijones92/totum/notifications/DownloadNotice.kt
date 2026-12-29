@@ -1,12 +1,17 @@
 package com.dewijones92.totum.notifications
 
 import com.dewijones92.totum.data.download.DownloadEvent
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.isPaused
 import com.dewijones92.totum.domain.percentOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 /** What the shade should currently say about downloads. Rendered by [DownloadNotifier]. */
 internal data class DownloadNotice(
@@ -34,6 +39,31 @@ internal data class RunningDownload(
     val phase: DownloadPhase = DownloadPhase.Receiving,
 ) {
     val percent: Int? get() = percentOf(downloadedBytes, totalBytes)
+}
+
+internal data class Shade(
+    val notice: DownloadNotice = DownloadNotice(),
+    val facts: Map<MediaItemId, DownloadFacts> = emptyMap(),
+) {
+    fun lostASpeedSince(before: Shade): Boolean = notice.running.any {
+        val id = it.item.id
+        before.facts[id]?.pace != null && facts[id]?.pace == null
+    }
+}
+
+/** What to draw: at every event, and when a speed is gone, as a download that stands still has no events. */
+internal fun shades(events: Flow<DownloadEvent>, facts: Flow<Map<MediaItemId, DownloadFacts>>): Flow<Shade> = flow {
+    val tracker = DownloadNoticeTracker()
+    var shade = Shade()
+    val news: Flow<(Shade) -> Shade> = merge(
+        events.map { event -> { now: Shade -> now.copy(notice = tracker.onEvent(event)) } },
+        facts.map { known -> { now: Shade -> now.copy(facts = known) } },
+    )
+    news.collect { change ->
+        val before = shade
+        shade = change(before)
+        if (shade.notice !== before.notice || shade.lostASpeedSince(before)) emit(shade)
+    }
 }
 
 /**

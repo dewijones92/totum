@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,6 +31,9 @@ import com.dewijones92.totum.common.Carries
 import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.OfferedFormats
+import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.AskedBy
 import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadFailureCause
@@ -41,6 +45,8 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.NOT_FETCHED_BY_ITSELF
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StorageUsage
 import com.dewijones92.totum.domain.TriesSoFar
@@ -59,11 +65,13 @@ import com.dewijones92.totum.ui.common.DownloadRoom
 import com.dewijones92.totum.ui.common.DownloadSheetContent
 import com.dewijones92.totum.ui.common.LocalDownloadFacts
 import com.dewijones92.totum.ui.common.LocalDownloadRoom
+import com.dewijones92.totum.ui.common.LocalHomeJobs
 import com.dewijones92.totum.ui.common.Recompositions
 import com.dewijones92.totum.ui.common.told
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicLong
 
 class ADownloadSaysWhatItIsOnItsPageTest {
 
@@ -109,6 +117,10 @@ class ADownloadSaysWhatItIsOnItsPageTest {
     private val onlyAFilm = "🎬 There was only the whole film, ${formatBytes(1_050_000_000)}. Only its sound " +
         "was wanted (at most ${formatBytes(123_000_000)}), $NOT_FETCHED_BY_ITSELF"
     private val retried = mutableListOf<MediaItemId>()
+    private val behindTwo = DownloadState.Downloading(0, null, DownloadPhase.WaitingForSlot(2, 0))
+    private val waitingState = mutableStateOf<DownloadState.Downloading?>(behindTwo)
+    private val room = AtomicLong(12_000_000_000)
+    private val atHome = mutableStateOf(emptyMap<MediaItemId, HomeJob>())
 
     private fun show(section: DownloadsSection, letters: Float = 1f) = shown(letters) { Page(section) }
 
@@ -117,7 +129,8 @@ class ADownloadSaysWhatItIsOnItsPageTest {
         CompositionLocalProvider(
             LocalDensity provides Density(density.density, letters),
             LocalDownloadFacts provides facts,
-            LocalDownloadRoom provides DownloadRoom({ 12_000_000_000 }),
+            LocalDownloadRoom provides DownloadRoom(room::get),
+            LocalHomeJobs provides atHome,
         ) {
             TotumTheme { Surface(content = content) }
         }
@@ -126,12 +139,9 @@ class ADownloadSaysWhatItIsOnItsPageTest {
     @Composable
     private fun Page(section: DownloadsSection) = DownloadsContent(
         downloaded = emptyList(),
-        inProgress = listOf(
+        inProgress = listOfNotNull(
             LibraryViewModel.InProgress(running, DownloadState.Downloading(18_000_000, 41_000_000)),
-            LibraryViewModel.InProgress(
-                waiting,
-                DownloadState.Downloading(0, null, DownloadPhase.WaitingForSlot(2, 0)),
-            ),
+            waitingState.value?.let { LibraryViewModel.InProgress(waiting, it) },
         ),
         failed = listOf(
             LibraryViewModel.Failed(failed, onlyAFilm, cause = DownloadFailureCause.TOO_BIG_FOR_SOUND),
@@ -198,6 +208,47 @@ class ADownloadSaysWhatItIsOnItsPageTest {
             "📁 Kept on: 📱 Phone · $ROOM free",
         ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
         TestShots.take("download-facts-sheet")
+    }
+
+    @Test
+    fun theDetailsStayOpenWhenTheDownloadGoesToAnotherSectionAndCloseWhenItIsGone() {
+        show(DownloadsSection.IN_PROGRESS)
+        onThePage(hasTestTag(details(waiting))).performClick()
+        compose.onNodeWithTag(DOWNLOAD_SHEET_TAG).assertIsDisplayed()
+
+        compose.runOnIdle { waitingState.value = DownloadState.Downloading(5_000_000, 90_000_000) }
+        compose.mainClock.advanceTimeBy(LONGER_THAN_A_SECOND_MS)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(DOWNLOAD_SHEET_TAG).assertExists()
+        compose.onNode(hasText("${formatBytes(5_000_000)} of", substring = true) and inTheSheet).assertExists()
+
+        compose.runOnIdle { waitingState.value = null }
+        compose.mainClock.advanceTimeBy(LONGER_THAN_A_SECOND_MS)
+        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(DOWNLOAD_SHEET_TAG).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun theFreeSpaceGoesDownWhileADownloadFillsIt() {
+        show(DownloadsSection.IN_PROGRESS)
+        onThePage(hasTestTag(DOWNLOADS_SUM_TAG)).assert(hasText("💾 $ROOM free on the phone"))
+
+        room.set(7_000_000_000)
+
+        val less = hasText("💾 ${formatBytes(7_000_000_000)} free on the phone")
+        compose.waitUntil(WAIT_MS) {
+            compose.mainClock.advanceTimeBy(READ_THE_SPACE_EVERY_MS)
+            compose.onAllNodes(hasTestTag(DOWNLOADS_SUM_TAG) and less).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun oneThatWaitsToBeCopiedFromThePiSaysSo() {
+        val copy = HomeJob("waiting", PlayableItem(waiting, PlayHandle.Podcast()).toBackup(), HomeJobState.DONE, true)
+        atHome.value = mapOf(waiting.id to copy)
+        show(DownloadsSection.IN_PROGRESS)
+
+        onThePage(hasText("🏠 Pi → 📱 Phone · ⏳ Waiting for a slot (2 ahead)", substring = true))
     }
 
     @Test
@@ -298,6 +349,8 @@ class ADownloadSaysWhatItIsOnItsPageTest {
 
     private companion object {
         const val TICKS = 5
+        const val LONGER_THAN_A_SECOND_MS = 1_500L
+        const val WAIT_MS = 10_000L
         val ROOM = formatBytes(12_000_000_000)
         val MAIN = "🎧 Sound only · Opus 128 kbit/s\n${formatBytes(18_000_000)} of ${formatBytes(41_000_000)} · " +
             "${formatBytes(2_100_000)}/s · about 11 s left"

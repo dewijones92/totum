@@ -524,8 +524,11 @@ for `recoverStranded()`.
 - **ℹ️ Details:** codec, bitrate, container and format number, language, the route, what was tried before it, what there was to choose from, who asked,
   when it began and ended, which try this is and what stopped the last one, the network it may use, where it is kept and the space left there. 📋 Copy takes
   it all as text.
-- **On top of the page:** how many run, wait and failed, what is still to come, the space left on the phone and the mobile data used today.
+  They stay open while the download goes from one section to the next.
+- **On top of the page:** how many run, wait and failed, on the phone and on the Pi, what is still to come, the space left on the phone and the mobile data
+  used today. What waits for Wi-Fi, for signal or for its next try counts as waiting.
+- **While a new copy is on its way** the finished row still tells the older one, and so it does when the new one fails or is cancelled.
 - **📱 On this phone:** the row names the file; Details are in the row's menu. A copy from before this change says nothing of it.
 - **🏠 On the Pi:** the same, from the Pi. A Pi that is not updated yet says only what it always said.
-- What is known outlives a restart (`download-facts.json`, the newest 1,000). A deleted download takes its facts along.
+- What is known outlives a restart (`download-facts.json`, the newest 1,000 that have ended). A deleted download takes its facts along.
 - Not tried on a phone. Tests: [the list](../tests/_index.md).

@@ -38,8 +38,8 @@ private fun kindText(resources: Resources, told: ToldDownload): String? {
 /** The codec as people know it: that of the picture for a film, and otherwise that of the sound with its bitrate. */
 private fun formatText(resources: Resources, told: ToldDownload): String? {
     val format = told.facts.came?.format ?: return null
-    if (format.carries != Carries.SOUND && told.pillar == MediaKind.VIDEO) return format.videoCodec?.let(::codecName)
-    val kbps = format.kbps?.let { resources.getString(R.string.download_fact_kbps, it) }
+    if (format.carries != Carries.SOUND && told.pillar != MediaKind.PODCAST) return format.videoCodec?.let(::codecName)
+    val kbps = format.kbps?.let { resources.getString(R.string.download_fact_kbps, it.toString()) }
     return listOfNotNull(format.audioCodec?.let(::codecName), kbps).takeIf { it.isNotEmpty() }?.joinToString(" ")
 }
 

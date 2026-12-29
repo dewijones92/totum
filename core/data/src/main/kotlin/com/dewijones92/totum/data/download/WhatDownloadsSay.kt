@@ -17,6 +17,7 @@ internal class WhatDownloadsSay(
     private val upgrades: Upgrades,
     private val book: DownloadFactsBook,
     private val automaticMayUse: (Signal) -> Boolean,
+    private val ruleChanges: Flow<Any>,
 ) {
     fun states(): Flow<Map<MediaItemId, DownloadState>> =
         combine(store.observeAll(), phases.byItem, upgrades.failed) { states, phase, failed ->
@@ -39,9 +40,11 @@ internal class WhatDownloadsSay(
             }
         }
 
-    /** The rule for mobile data is asked again each time a download changes its phase. */
+    /** The rule for mobile data is asked again when it changes, and each time a download changes its phase. */
     fun facts(): Flow<Map<MediaItemId, DownloadFacts>> =
-        combine(book.byItem, phases.tries, phases.byItem) { known, tries, _ -> known.mapValues { it.withTries(tries) } }
+        combine(book.byItem, phases.tries, phases.byItem, ruleChanges) { known, tries, _, _ ->
+            known.mapValues { it.withTries(tries) }
+        }
             .untilTheSpeedIsOld(book)
             .distinctUntilChanged()
 

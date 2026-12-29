@@ -59,6 +59,7 @@ class ADownloadSaysWhatItIsTest {
         OfferedFormats(sounds = 0, films = 3, pictures = 0),
         passedOver = listOf("no sound by itself"),
     )
+    private val theSoundIsNamed = DownloadState.Downloading(0, null, came = theSound)
     private val store = InMemoryDownloadStore()
     private var strategy = DownloadStrategy { _, _, _ -> flow { awaitCancellation() } }
 
@@ -211,12 +212,13 @@ class ADownloadSaysWhatItIsTest {
     private fun TestScope.secondsGoBy(seconds: Int) = advanceTimeBy(seconds * DownloadFactsBook.WRITE_EVERY_MS + 1)
 
     @Test
-    fun `the file has a limit, and the oldest go first`() = runTest {
+    fun `the file has a limit for those that ended, and the oldest go first`() = runTest {
         var now = 0L
         val book = book(clockMs = { now })
         repeat(DownloadFactsBook.MOST_KEPT + 2) {
             now = it.toLong()
             book.began(MediaItemId("$it"), DownloadOrigin.HAND, soundOnly = true)
+            book.ended(MediaItemId("$it"))
         }
         secondsGoBy(1)
 
@@ -236,7 +238,7 @@ class ADownloadSaysWhatItIsTest {
         repeat(200) {
             val one = MediaItemId("$it")
             book.began(one, DownloadOrigin.HAND, soundOnly = true)
-            book.came(one, theSound)
+            book.heard(one, theSoundIsNamed)
             assertEquals("known at once", theSound, book.byItem.value[one]?.came)
             advanceTimeBy(10)
         }
@@ -262,7 +264,7 @@ class ADownloadSaysWhatItIsTest {
         runCurrent()
         assertEquals(1, written.size)
 
-        book.came(id, theSound)
+        book.heard(id, theSoundIsNamed)
         book.ended(id)
         advanceTimeBy(DownloadFactsBook.WRITE_EVERY_MS - 1)
         assertEquals("not again within the second", 1, written.size)
@@ -323,6 +325,7 @@ class ADownloadSaysWhatItIsTest {
             pace = DownloadPace(3, 4),
             tries = TriesSoFar(2, 5, "gone"),
             mostHeight = 1080,
+            copyHeld = DownloadFacts(AskedBy.THE_APP, 5, 6, soundOnly = true, came = theSound),
         )
 
         assertEquals(all, all.kept().asFacts())

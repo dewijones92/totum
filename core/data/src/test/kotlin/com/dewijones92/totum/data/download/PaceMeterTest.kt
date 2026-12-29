@@ -37,6 +37,15 @@ class PaceMeterTest {
     }
 
     @Test
+    fun `one burst does not say how long the rest will take`() {
+        val paces = listOf(0L, 1_000, 2_000, 3_000, 4_000, 1_000_000)
+            .mapIndexed { second, bytes -> meter.saw(second * 1_000L, bytes, 2_000_000) }
+
+        assertEquals(200_000L, paces.last()?.bytesPerSecond)
+        assertNull("five seconds would be a guess", paces.last()?.secondsLeft)
+    }
+
+    @Test
     fun `fewer bytes than before is another file, so it is measured afresh`() {
         steady(0L..10L)
 

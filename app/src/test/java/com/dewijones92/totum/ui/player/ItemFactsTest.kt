@@ -1,8 +1,12 @@
 package com.dewijones92.totum.ui.player
 
+import com.dewijones92.totum.common.Carries
+import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.AlbumRef
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPhase
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaContentKind
@@ -11,6 +15,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.WhatCame
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.targets.DeviceMark
@@ -106,6 +111,18 @@ class ItemFactsTest {
 
         assertEquals(emptyList<ItemFact>(), finished.filterIsInstance<ItemFact.Downloading>())
         assertEquals(emptyList<ItemFact>(), none.filterIsInstance<ItemFact.Downloading>())
+    }
+
+    @Test
+    fun `the file is told of a copy that is here, and not of one that failed`() {
+        val came = WhatCame(DownloadRoute.YT_DLP, FetchedFormat(Carries.SOUND, "251", "webm", "opus", kbps = 128))
+        val facts = DownloadFacts(soundOnly = true, endedAtMs = 5, came = came)
+
+        fun files(offline: DownloadState) =
+            itemFacts(listed, state, offline, null, download = facts).filterIsInstance<ItemFact.TheFile>()
+
+        assertEquals(1, files(DownloadState.Downloaded("/x/v1.media", audioOnly = true)).size)
+        assertEquals(emptyList<ItemFact>(), files(DownloadState.Failed("no space")))
     }
 
     @Test

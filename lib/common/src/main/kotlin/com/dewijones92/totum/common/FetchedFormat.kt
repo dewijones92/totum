@@ -37,6 +37,17 @@ public data class FetchedFormat(
     ).joinToString(", ")
 }
 
+/** The film that this picture and [sound] become. The container is not known when theirs differ. */
+public fun FetchedFormat.withSound(sound: FetchedFormat): FetchedFormat = copy(
+    carries = Carries.FILM,
+    id = listOfNotNull(id, sound.id).takeIf { it.isNotEmpty() }?.joinToString("+"),
+    container = container.takeIf { it == sound.container || (it == "mp4" && sound.container == "m4a") },
+    audioCodec = sound.audioCodec,
+    kbps = kbps?.let { picture -> sound.kbps?.let { picture + it } },
+    sizeBytes = sizeBytes?.let { picture -> sound.sizeBytes?.let { picture + it } },
+    language = sound.language ?: language,
+)
+
 /** How many formats a site had to choose from, by what is inside them. */
 public data class OfferedFormats(public val sounds: Int, public val films: Int, public val pictures: Int) {
     public fun inWords(): String =

@@ -517,7 +517,7 @@ class HomeDownloads(
     fun runningAmong(ids: Collection<MediaItemId>): List<MediaItemId> = acts.runningAmong(ids)
 
     fun cancelRunning(ids: Collection<MediaItemId>, why: String) =
-        acts.cancelRunning(ids, why, phoneDownloads::rememberCancelled, phoneDownloads::cancelsWritten)
+        acts.cancelRunning(ids, why, phoneDownloads)
 
     val copiesByItself: Boolean get() = phone.copyOnWifi()
 

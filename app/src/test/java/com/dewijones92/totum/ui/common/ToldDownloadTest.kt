@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.common
 
 import com.dewijones92.totum.common.Carries
 import com.dewijones92.totum.common.FetchedFormat
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.OfferedFormats
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.download.kept
@@ -12,7 +13,10 @@ import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.TriesSoFar
 import com.dewijones92.totum.domain.WhatCame
@@ -28,7 +32,7 @@ class ToldDownloadTest {
     private val film = FetchedFormat(Carries.FILM, "91", "mp4", "mp4a.40.2", "avc1.4d400c", height = 144)
     private val running = DownloadState.Downloading(18, 41)
 
-    private fun DownloadState.kind(facts: DownloadFacts?, pillar: MediaKind = MediaKind.VIDEO) =
+    private fun DownloadState.kind(facts: DownloadFacts?, pillar: MediaKind? = MediaKind.VIDEO) =
         told(pillar, facts)?.kind
 
     private fun came(format: FetchedFormat) = WhatCame(DownloadRoute.YT_DLP, format)
@@ -117,15 +121,52 @@ class ToldDownloadTest {
         assertTrue(FactLine.Ended(9, failed = true) in failed.lines())
     }
 
+    private val item = BackupItem("a", "s", "Made up", contentKind = "STANDARD", playbackType = "VIDEO")
+
     @Test
     fun `a download on the Pi is told the same way, and an older Pi tells what it can`() {
-        val item = BackupItem("a", "s", "Made up", contentKind = "STANDARD", playbackType = "VIDEO")
         val facts = DownloadFacts(AskedBy.A_PERSON, soundOnly = true, came = came(sound))
-        val job = HomeJob("a", item, HomeJobState.DOWNLOADING, audioOnly = true, facts = facts.kept())
+        val job = HomeJob("a", item, HomeJobState.DOWNLOADING, audioOnly = false, facts = facts.kept())
 
         assertEquals(FetchedKind.SOUND, job.told(MediaKind.VIDEO).kind)
         assertEquals(FactLine.Kept(TransferPlace.PI, 7), job.told(MediaKind.VIDEO).lines(7).last())
-        assertEquals(FetchedKind.SOUND_ASKED, job.copy(facts = null).told(MediaKind.VIDEO).kind)
+        assertNull("it does not say what was asked for", job.copy(facts = null).told(MediaKind.VIDEO).kind)
+    }
+
+    @Test
+    fun `while a new copy is on its way, the one that is there is told, on the phone and on the Pi`() {
+        val held = DownloadFacts(soundOnly = true, endedAtMs = 5, came = came(sound))
+        val facts = DownloadFacts(soundOnly = false, came = came(film), copyHeld = held)
+        val job = HomeJob("a", item, HomeJobState.DONE, audioOnly = true, facts = facts.kept())
+
+        assertEquals(FetchedKind.SOUND, DownloadState.Downloaded("/a").kind(facts))
+        assertEquals(FetchedKind.SOUND, job.told(MediaKind.VIDEO).kind)
+        assertNull("nobody knows", job.copy(facts = facts.copy(copyHeld = null).kept()).told(MediaKind.VIDEO).kind)
+    }
+
+    @Test
+    fun `what the home server keeps is no episode, and a video without a media address is a video`() {
+        fun item(id: String, source: String, url: String?) = MediaItem(
+            MediaItemId(id),
+            SourceId(source),
+            "Made up",
+            publishedAt = null,
+            duration = null,
+            mediaUrl = url?.let(HttpUrl::of),
+        )
+        fun kind(item: MediaItem) = running.kind(DownloadFacts(soundOnly = false), item.toldPillar)
+
+        assertNull(kind(item("torrent:aaa:1", "torrents", "https://home.test/aaa/1")))
+        assertNull(kind(item("jellyfin:aaa", "jellyfin:films", "https://home.test/aaa")))
+        assertEquals(FetchedKind.FILM_ASKED, kind(item("a", "yt", null)))
+        assertEquals(FetchedKind.EPISODE, kind(item("b", "feed", "https://feed.test/b.mp3")))
+    }
+
+    @Test
+    fun `a file of which only its number is known is told too`() {
+        val told = running.told(MediaKind.VIDEO, DownloadFacts(came = came(FetchedFormat(Carries.SOUND, "251"))))!!
+
+        assertEquals(FactLine.File(emptyList(), null, null, "251"), told.fileLine())
     }
 
     @Test
@@ -143,7 +184,8 @@ class ToldDownloadTest {
         assertNull(ready.toSay(0, null))
         assertEquals(100_000L, ready.toSay(0, 100))
         assertEquals("a second later it says the same", 100_000L, ready.toSay(1_000, 97))
-        assertEquals("and while the speed is not known", 100_000L, ready.toSay(2_000, null))
+        assertNull("no time while the speed is not known", ready.toSay(2_000, null))
+        assertEquals("and then the same as before", 100_000L, ready.toSay(2_000, 97))
         assertEquals(400_000L, ready.toSay(3_000, 397))
     }
 }

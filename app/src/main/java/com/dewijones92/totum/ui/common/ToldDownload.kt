@@ -11,12 +11,15 @@ import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPhase
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.TriesSoFar
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.domain.keptOnTheHomeServer
+import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.plainName
 import com.dewijones92.totum.domain.transfer
 import kotlin.math.abs
@@ -29,7 +32,7 @@ enum class FetchedKind { SOUND, FILM, FILM_FOR_ITS_SOUND, EPISODE, SOUND_ASKED, 
  * [transfer] is null when it is finished.
  */
 data class ToldDownload(
-    val pillar: MediaKind,
+    val pillar: MediaKind?,
     val place: TransferPlace,
     val facts: DownloadFacts = DownloadFacts(),
     val transfer: Transfer? = null,
@@ -43,6 +46,7 @@ data class ToldDownload(
 
     val kind: FetchedKind?
         get() = when {
+            pillar == null -> null
             pillar == MediaKind.PODCAST -> FetchedKind.EPISODE
             facts.came?.format?.carries == Carries.SOUND -> FetchedKind.SOUND
             facts.came != null -> if (facts.soundOnly == true) FetchedKind.FILM_FOR_ITS_SOUND else FetchedKind.FILM
@@ -60,12 +64,22 @@ data class ToldDownload(
 
 fun DownloadFacts?.orNone(): DownloadFacts = this ?: DownloadFacts()
 
-fun DownloadState.told(pillar: MediaKind, facts: DownloadFacts?, fromPi: Boolean = false): ToldDownload? {
+/**
+ * The pillar whose words fit a download of this. What the home server keeps has none: it is a film or music, and nobody
+ * said which. An item found by a search has no media address, and is a video.
+ */
+val MediaItem.toldPillar: MediaKind?
+    get() = when {
+        keptOnTheHomeServer -> null
+        mediaUrl == null -> MediaKind.VIDEO
+        else -> pillar
+    }
+
+fun DownloadState.told(pillar: MediaKind?, facts: DownloadFacts?, fromPi: Boolean = false): ToldDownload? {
     val known = facts.orNone()
     return when (this) {
         DownloadState.NotDownloaded -> null
-        is DownloadState.Downloaded ->
-            ToldDownload(pillar, TransferPlace.PHONE, known.takeIf { it.endedAtMs != null } ?: DownloadFacts())
+        is DownloadState.Downloaded -> ToldDownload(pillar, TransferPlace.PHONE, known.ofTheCopy().orNone())
         is DownloadState.Failed -> ToldDownload(pillar, TransferPlace.PHONE, known, fault = reason)
         is DownloadState.Downloading -> ToldDownload(
             pillar,
@@ -78,11 +92,13 @@ fun DownloadState.told(pillar: MediaKind, facts: DownloadFacts?, fromPi: Boolean
     }
 }
 
-fun HomeJob.told(pillar: MediaKind): ToldDownload {
-    val known = facts?.asFacts() ?: DownloadFacts(soundOnly = audioOnly)
-    return ToldDownload(pillar, TransferPlace.PI, known, transfer(), bytes, totalBytes, error).let {
-        if (state == HomeJobState.DONE) it.copy(fault = null) else it
+/** An older Pi sends no facts, and its [HomeJob.audioOnly] is only true to the file once that is there. */
+fun HomeJob.told(pillar: MediaKind?): ToldDownload {
+    val known = facts?.asFacts()
+    if (state == HomeJobState.DONE) {
+        return ToldDownload(pillar, TransferPlace.PI, known?.ofTheCopy().orNone(), transfer(), bytes, totalBytes)
     }
+    return ToldDownload(pillar, TransferPlace.PI, known.orNone(), transfer(), bytes, totalBytes, error)
 }
 
 /** One line of what is known, in the order of the page: what holds it up, which file, how it came, who and when. */
@@ -134,7 +150,7 @@ fun ToldDownload.fileLine(): FactLine.File? {
     val format = facts.came?.format ?: return null
     val codecs = listOfNotNull(format.videoCodec, format.audioCodec).map(::codecName)
     return FactLine.File(codecs, format.kbps, format.container, format.id)
-        .takeIf { codecs.isNotEmpty() || it.kbps != null || it.container != null }
+        .takeIf { codecs.isNotEmpty() || it.kbps != null || it.container != null || it.id != null }
 }
 
 fun codecName(codec: String): String =
@@ -153,13 +169,14 @@ private val SOUND_CODECS = mapOf(
 
 /**
  * When a download will be ready, for a screen reader: said once as a clock time, and again only when the estimate has
- * moved by more than a minute. The seconds left would be read out at every change (ADR 346).
+ * moved by more than a minute. The seconds left would be read out at every change (ADR 346). While they are not known,
+ * no time is said.
  */
 class ReadyAt {
     private var said: Long? = null
 
     fun toSay(nowMs: Long, secondsLeft: Long?): Long? {
-        if (secondsLeft == null) return said
+        if (secondsLeft == null) return null
         val now = nowMs + secondsLeft * MS_PER_S
         if (said?.let { abs(now - it) > SAID_AGAIN_MS } != false) said = now
         return said

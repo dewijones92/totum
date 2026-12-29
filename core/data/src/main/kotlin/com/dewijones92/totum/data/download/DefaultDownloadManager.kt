@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
@@ -67,6 +68,7 @@ public class DefaultDownloadManager(
     private val captions: CaptionKeeper = CaptionKeeper.NONE,
     private val tellTooBig: (TooBigForItsSound) -> Unit = {},
     disk: CoroutineContext = EmptyCoroutineContext,
+    ruleChanges: Flow<Any> = flowOf(Unit),
 ) : DownloadManager {
 
     private val notes = DownloadNotes(File(downloadDir, NOTES_FILE), scope, disk)
@@ -84,7 +86,7 @@ public class DefaultDownloadManager(
     private val book =
         DownloadFactsBook(DownloadFactsFile(File(downloadDir, DownloadFactsFile.NAME)), clockMs, nowMs, scope, disk)
 
-    private val told = WhatDownloadsSay(store, phases, upgrades, book, automaticMayUse)
+    private val told = WhatDownloadsSay(store, phases, upgrades, book, automaticMayUse, ruleChanges)
 
     override fun facts(): Flow<Map<MediaItemId, DownloadFacts>> = told.facts()
 
@@ -152,7 +154,7 @@ public class DefaultDownloadManager(
         states.sayingWhatCame(media.id, audioOnly).flowOn(context).collect { emitted ->
             val state = emitted.measured(media).within(height).over(upgrades.copyKeptFor(media.id), audioOnly)
             if (state is DownloadState.Downloading) {
-                book.came(media.id, state.came)
+                book.heard(media.id, state)
                 moved.seen(state)
                 bytesKept = maxOf(bytesKept, state.downloadedBytes)
                 totalBytes = state.totalBytes ?: totalBytes
@@ -288,6 +290,8 @@ public class DefaultDownloadManager(
             claim(request.item, request.audioOnly, height, origin, asItWas = true)
         },
         tell = { event ->
+            val id = event.item.id
+            if (id in upgrades.failed.value) book.backToTheCopyHeld(id) else book.ended(id)
             gaveUpInRecovery += event
             _events.tryEmit(event)
         },
@@ -753,6 +757,7 @@ public class DefaultDownloadManager(
         file?.let { files.deleteIfOurs(id, it) }
         captions.forget(id)
         store.put(request.item, DownloadState.Failed(why), request.audioOnly)
+        book.ended(id)
         Diag.warn(
             "download",
             "\"${request.item.item.title}\" (${bytes}B, audioOnly=${request.audioOnly}) " +

@@ -1,7 +1,9 @@
 package com.dewijones92.totum.video
 
+import com.dewijones92.totum.common.Carries
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadStrategy
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -69,6 +71,7 @@ class ABlockedVideoDownloadsWithPictureTest {
         height = 1080,
         videoUrl = HttpUrl.of(server.url("/video?clen=25").toString()),
         audioUrl = HttpUrl.of(server.url("/audio?clen=7").toString()),
+        codec = "avc1.640028",
     )
 
     private fun strategy(merge: suspend (File, File, File) -> String?) = PlayerBackedDownloadStrategy(
@@ -96,6 +99,25 @@ class ABlockedVideoDownloadsWithPictureTest {
         assertArrayEquals(videoBytes + audioBytes, target.readBytes())
         assertEquals(listOf("/audio 0-6", "/video 0-9", "/video 10-19", "/video 20-24"), ranges)
         assertTrue(states.any { it is DownloadState.Downloading && it.downloadedBytes == 32L })
+    }
+
+    private fun List<DownloadState>.lastNamed() = filterIsInstance<DownloadState.Downloading>().last().came
+
+    @Test
+    fun `the film says what it is, and when only its sound is kept it says that`() = runTest {
+        val film = strategy { video, _, out -> null.also { video.copyTo(out) } }
+            .download(item, temp.newFile("film.media"), audioOnly = false).toList().lastNamed()
+
+        assertEquals(DownloadRoute.SIGNED_IN, film?.route)
+        assertEquals(Carries.FILM, film?.format?.carries)
+        assertEquals(1080, film?.format?.height)
+        assertEquals("avc1.640028", film?.format?.videoCodec)
+        assertEquals(32L, film?.format?.sizeBytes)
+
+        val sound = strategy { _, _, _ -> "ffmpeg exited 1" }
+            .download(item, temp.newFile("sound.media"), audioOnly = false).toList().lastNamed()
+
+        assertEquals(Carries.SOUND, sound?.format?.carries)
     }
 
     @Test

@@ -13,7 +13,6 @@ import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPlace
-import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
@@ -21,6 +20,7 @@ import com.dewijones92.totum.ui.common.FACT_SEPARATOR
 import com.dewijones92.totum.ui.common.ToldDownload
 import com.dewijones92.totum.ui.common.mainFacts
 import com.dewijones92.totum.ui.common.orNone
+import com.dewijones92.totum.ui.common.toldPillar
 import com.dewijones92.totum.ui.common.transferRoute
 import com.dewijones92.totum.ui.common.transferText
 
@@ -64,7 +64,7 @@ internal class RunningDownloadNotifications(
     }
 
     private fun RunningDownload.told(transfer: Transfer) = ToldDownload(
-        item.pillar,
+        item.toldPillar,
         TransferPlace.PHONE,
         factsOf(item.id).orNone(),
         transfer,

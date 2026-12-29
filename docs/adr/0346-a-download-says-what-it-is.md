@@ -27,9 +27,20 @@ null and is not shown.** Until the file is known the row says what was asked for
 not known yet.
 
 **`DownloadFactsBook` keeps them**, in the download manager, so the phone and the Pi do it alike. The facts that outlive a restart are in one small
-file beside the downloads, `download-facts.json`: not in Room, because losing them loses nothing but words. It holds the newest 1,000. Deleting or
-cancelling a download takes its facts along. The speed is measured over the last ten seconds and is never written down; the time left is told only
-once the speed has been steady for five seconds. When nothing comes for five seconds, the speed goes.
+file beside the downloads, `download-facts.json`: not in Room, because losing them loses nothing but words. It holds the newest 1,000 that have ended,
+and all that have not. Deleting or cancelling a download takes its facts along.
+
+**The speed is measured over the last ten seconds, from the first byte on**: the time a site takes to answer, and what was on the disk before, are no part
+of it. It is never written down. The time left is told only once five seconds are measured and the newer half of them goes about as fast as the whole, so
+one burst promises nothing. When nothing comes for five seconds the speed goes, on every page, in the notification and in what a screen reader says.
+
+**While a new copy is on its way, the older one is still what is there.** Its facts stay inside those of the new one (`copyHeld`), in the file too. So the
+finished row tells the older copy, and when the new one fails, is cancelled or is given up, also after a restart, the older facts are back.
+
+**yt-dlp fetches a film as a picture and then its sound, and names each by itself.** The book joins them into one film: the picture's height and codec, the
+sound's codec and language, and the size of both. It counts their bytes one after the other, so the size on the row is that of the file that comes now.
+Until the sound has begun there is no time left, and the sum on top says "at least". When bytes come by a route that names no file, the file that was
+named before is no longer told.
 
 **Nobody waits for that file.** The manager is built on the main thread, and a tap on a row starts a download there. So what is told is known in memory at
 once, and the file is read and written beside it: at most one write a second, always of the newest state, and never two at the same time. What is told
@@ -78,8 +89,17 @@ download draws one line.
 **A screen reader hears when it is ready, not the seconds left.** `ready at about 14:05` is said once, and again only when the estimate moved by more
 than a minute.
 
+While the time left is not known, a screen reader is told no time.
+
 **The Pi tells its facts with each job** (`HomeJob.facts`, all optional). An older Pi leaves them out and an older phone passes over them. A word this
-version does not know is read as "not known".
+version does not know is read as "not known". Without facts the phone does not say what was asked for: the job's own `audioOnly` is only right once
+the file is there.
+
+**A torrent and what Jellyfin keeps have no kind on the row.** They have one file, a film or music, and nobody says which.
+
+**The details belong to the page, not to the row**, so they stay open when the download goes from waiting to running to finished. They close when it is gone.
+
+**A download that is asked for again while its cancel at home is being written is not stopped**: the newest wish counts.
 
 **The state dump has them too**, through the same redactor as everything else in it.
 
@@ -87,7 +107,9 @@ version does not know is read as "not known".
 
 - Which device asked for a download on the Pi. The Pi does not know: a job says nothing about who sent it, and nothing new is collected for this.
 - The network rule of a download on the Pi: it has one network.
-- A percentage for each of a film's two files. The size told is that of both together, and the time left waits until that is so.
+- One percentage for both files of a film. yt-dlp tells the size of the sound only when it begins.
+- What is still to come of a download that waits after a restart. Its state says 0 bytes although a part may be on the disk, so the sum says
+  "size not known" and "at least", and does not count the whole again.
 
 ## Not known
 

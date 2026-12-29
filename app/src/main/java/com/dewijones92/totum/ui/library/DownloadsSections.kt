@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.download.Folded
+import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItem
@@ -83,14 +84,15 @@ internal fun LazyListScope.waitingSection(
         keyOf = { it.id.value },
         group = { group, spot -> ActiveGroupCard(group, spot, groups, onCancelMany) },
         row = { entry ->
-            val told = entry.told(downloadFactsOf(entry.id), fromPi = false)
+            val fromPi = comesFromPi(entry.id)
+            val told = entry.told(downloadFactsOf(entry.id), fromPi)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .rowCard(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
                     .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             ) {
-                DownloadCardHeader(entry.item, status = transferText(entry.transferWords(fromPi = false)))
+                DownloadCardHeader(entry.item, status = transferText(entry.transferWords(fromPi)))
                 DownloadFactsLine(entry.id, told)
                 FlowRow {
                     TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
@@ -100,6 +102,10 @@ internal fun LazyListScope.waitingSection(
         },
     )
 }
+
+/** Whether the phone copies what the Pi has already. */
+@Composable
+internal fun comesFromPi(id: MediaItemId): Boolean = homeJobOf(id)?.state == HomeJobState.DONE
 
 internal fun LazyListScope.inProgressBody(
     inProgress: List<ActiveDownload>,

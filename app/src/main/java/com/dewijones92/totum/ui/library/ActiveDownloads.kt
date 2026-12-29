@@ -18,12 +18,12 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.percentOf
-import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.ui.common.ListPlace
 import com.dewijones92.totum.ui.common.ToldDownload
 import com.dewijones92.totum.ui.common.orNone
 import com.dewijones92.totum.ui.common.told
+import com.dewijones92.totum.ui.common.toldPillar
 
 internal sealed interface ActiveDownload {
     val item: MediaItem
@@ -42,7 +42,7 @@ internal sealed interface ActiveDownload {
         override fun transferWords(fromPi: Boolean): Transfer = entry.state.transfer(fromPi)
 
         override fun told(facts: DownloadFacts?, fromPi: Boolean): ToldDownload =
-            checkNotNull(entry.state.told(item.pillar, facts, fromPi)) { "a running download is always told" }
+            checkNotNull(entry.state.told(item.toldPillar, facts, fromPi)) { "a running download is always told" }
 
         override val item: MediaItem get() = entry.item
         override val waiting: Boolean get() = entry.isWaiting()
@@ -55,7 +55,7 @@ internal sealed interface ActiveDownload {
         override fun transferWords(fromPi: Boolean): Transfer =
             job.transfer() ?: Transfer.waiting(TransferPlace.WEB, TransferPlace.PI)
 
-        override fun told(facts: DownloadFacts?, fromPi: Boolean): ToldDownload = job.told(item.pillar)
+        override fun told(facts: DownloadFacts?, fromPi: Boolean): ToldDownload = job.told(item.toldPillar)
 
         override val item: MediaItem = job.mediaItem()
         override val waiting: Boolean get() = job.state == HomeJobState.WAITING
@@ -76,17 +76,22 @@ internal class RetryRow(
     val atMs: Long,
     val reason: String,
     val atHome: Boolean,
+    val bytes: Long = 0,
+    val totalBytes: Long? = null,
 ) {
     val id: MediaItemId get() = item.id
 
-    fun told(facts: DownloadFacts?, onPi: HomeJob?): ToldDownload = onPi?.takeIf { atHome }?.told(item.pillar)
+    fun told(facts: DownloadFacts?, onPi: HomeJob?): ToldDownload = onPi?.takeIf { atHome }?.told(item.toldPillar)
         ?: ToldDownload(
-            item.pillar,
+            item.toldPillar,
             if (atHome) TransferPlace.PI else TransferPlace.PHONE,
             facts.takeUnless { atHome }.orNone(),
             fault = reason,
         )
 }
+
+internal fun LibraryViewModel.Failed.told(facts: DownloadFacts?): ToldDownload =
+    ToldDownload(item.toldPillar, TransferPlace.PHONE, facts.orNone(), fault = reason)
 
 internal val HomeJob.inFlight: Boolean get() = busy || retrying
 
@@ -112,7 +117,16 @@ internal fun retryRows(
     val atHome = home.mapNotNull { job ->
         val retry = job.retry ?: return@mapNotNull null
         if (MediaItemId(job.id) in phoneIds) return@mapNotNull null
-        RetryRow(job.mediaItem(), retry.attempt, retry.of, retry.atEpochMs, job.error.orEmpty(), atHome = true)
+        RetryRow(
+            job.mediaItem(),
+            retry.attempt,
+            retry.of,
+            retry.atEpochMs,
+            job.error.orEmpty(),
+            atHome = true,
+            job.bytes,
+            job.totalBytes ?: job.facts?.sizeBytes,
+        )
     }
     return phone + atHome
 }

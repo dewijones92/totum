@@ -41,6 +41,7 @@ public data class KeptFacts(
     val triesOf: Int? = null,
     val lastFault: String? = null,
     val mostHeight: Int? = null,
+    val copyHeld: KeptFacts? = null,
 )
 
 public fun DownloadFacts.kept(): KeptFacts {
@@ -70,6 +71,7 @@ public fun DownloadFacts.kept(): KeptFacts {
         triesOf = tries?.of,
         lastFault = tries?.lastFault,
         mostHeight = mostHeight,
+        copyHeld = copyHeld?.kept(),
     )
 }
 
@@ -82,6 +84,7 @@ public fun KeptFacts.asFacts(): DownloadFacts = DownloadFacts(
     pace = bytesPerSecond?.let { DownloadPace(it, secondsLeft) },
     tries = tries?.let { attempt -> triesOf?.let { TriesSoFar(attempt, it, lastFault.orEmpty()) } },
     mostHeight = mostHeight,
+    copyHeld = copyHeld?.asFacts(),
 )
 
 private fun KeptFacts.whatCame(): WhatCame? {

@@ -19,7 +19,6 @@ import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
@@ -43,13 +42,10 @@ internal class DownloadNotifier(
 
     private val manager = NotificationManagerCompat.from(context)
     private val children by lazy { RunningDownloadNotifications(context, manager, fromHome, { facts[it] }) { base() } }
-    private val tracker = DownloadNoticeTracker()
-
     @Volatile
     private var facts: Map<MediaItemId, DownloadFacts> = emptyMap()
 
     fun start(screenShown: StateFlow<Boolean>) {
-        scope.launch { downloads.facts().collect { facts = it } }
         scope.launch {
             askAgainWhenAScreenShows(
                 screenShown,
@@ -60,9 +56,10 @@ internal class DownloadNotifier(
             )
         }
         scope.launch {
-            downloads.events()
-                .onEach { event -> render(tracker.onEvent(event)) }
-                .collect {}
+            shades(downloads.events(), downloads.facts()).collect { shade ->
+                facts = shade.facts
+                render(shade.notice)
+            }
         }
         Diag.log("downloads", "notifier started")
     }

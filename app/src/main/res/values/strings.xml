@@ -311,7 +311,7 @@
     <string name="download_fact_fault">❌ %1$s</string>
     <string name="download_fact_not_known_yet">❔ Which file comes is not known yet</string>
     <string name="download_fact_file">🎛️ %1$s</string>
-    <string name="download_fact_kbps">%1$d kbit/s</string>
+    <string name="download_fact_kbps">%1$s kbit/s</string>
     <string name="download_fact_format_id">format %1$s</string>
     <string name="download_fact_language">🗣️ %1$s</string>
     <string name="download_fact_route">🛣️ Came %1$s</string>
@@ -345,9 +345,18 @@
     <string name="download_fact_any_network">📶 May use Wi-Fi and mobile data</string>
     <string name="download_fact_kept">📁 Kept on: %1$s</string>
     <string name="download_fact_kept_free">📁 Kept on: %1$s · %2$s free</string>
-    <string name="downloads_sum_running">⬇️ %1$d running</string>
-    <string name="downloads_sum_waiting">⏳ %1$d waiting</string>
-    <string name="downloads_sum_failed">❌ %1$d failed</string>
+    <plurals name="downloads_sum_running">
+        <item quantity="one">⬇️ %1$d running</item>
+        <item quantity="other">⬇️ %1$d running</item>
+    </plurals>
+    <plurals name="downloads_sum_waiting">
+        <item quantity="one">⏳ %1$d waiting</item>
+        <item quantity="other">⏳ %1$d waiting</item>
+    </plurals>
+    <plurals name="downloads_sum_failed">
+        <item quantity="one">❌ %1$d failed</item>
+        <item quantity="other">❌ %1$d failed</item>
+    </plurals>
     <string name="downloads_sum_to_come">📦 %1$s still to come</string>
     <plurals name="downloads_sum_to_come_at_least">
         <item quantity="one">📦 At least %1$s still to come (%2$d size not known yet)</item>

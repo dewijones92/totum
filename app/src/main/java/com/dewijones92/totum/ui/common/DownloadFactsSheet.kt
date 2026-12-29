@@ -27,8 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -88,12 +86,13 @@ internal fun DownloadFactsLine(id: MediaItemId, told: ToldDownload, modifier: Mo
     )
 }
 
-/** Opens everything that is known about one download. [onFetchAnyway] is there when only a film was to be had. */
+/** Opens everything that is known about one download. The page does it, so that it stays when the row moves. */
+internal val LocalOpensDetails = staticCompositionLocalOf<(MediaItemId, ToldDownload) -> Unit> { { _, _ -> } }
+
 @Composable
-internal fun DownloadDetailsButton(item: MediaItem, told: ToldDownload, onFetchAnyway: (() -> Unit)? = null) =
-    OpensDetails(item, told, onFetchAnyway) { open, modifier ->
-        TextButton(onClick = open, modifier = modifier) { Text(stringResource(R.string.download_details)) }
-    }
+internal fun DownloadDetailsButton(item: MediaItem, told: ToldDownload) = OpensDetails(item, told) { open, modifier ->
+    TextButton(onClick = open, modifier = modifier) { Text(stringResource(R.string.download_details)) }
+}
 
 /** The same as an icon, for a row that has no line of buttons. */
 @Composable
@@ -107,21 +106,19 @@ internal fun DownloadDetailsIcon(item: MediaItem, told: ToldDownload) = OpensDet
 private fun OpensDetails(
     item: MediaItem,
     told: ToldDownload,
-    onFetchAnyway: (() -> Unit)? = null,
     button: @Composable (open: () -> Unit, modifier: Modifier) -> Unit,
 ) {
-    var isOpen by rememberSaveable(item.id.value) { mutableStateOf(false) }
+    val opens = LocalOpensDetails.current
     val open = {
         Diag.log("download", "the details of ${item.id.value} opened: $told")
-        isOpen = true
+        opens(item.id, told)
     }
     button(open, Modifier.testTag("$DOWNLOAD_DETAILS_TAG-${item.id.value}"))
-    if (isOpen) DownloadFactsSheet(item, told, onFetchAnyway) { isOpen = false }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DownloadFactsSheet(
+internal fun DownloadFactsSheet(
     item: MediaItem,
     told: ToldDownload,
     onFetchAnyway: (() -> Unit)?,

@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -59,11 +60,9 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.domain.StorageUsage
-import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.carryOn
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.isPaused
-import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.downloads.AnswerDownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
@@ -76,10 +75,10 @@ import com.dewijones92.totum.ui.common.DownloadDetailsIcon
 import com.dewijones92.totum.ui.common.DownloadFactsLine
 import com.dewijones92.totum.ui.common.ListPlace
 import com.dewijones92.totum.ui.common.ListThenDetail
+import com.dewijones92.totum.ui.common.LocalOpensDetails
 import com.dewijones92.totum.ui.common.LocalPlayStates
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.SelectableMediaList
-import com.dewijones92.totum.ui.common.ToldDownload
 import com.dewijones92.totum.ui.common.TrackPlace
 import com.dewijones92.totum.ui.common.downloadFactsOf
 import com.dewijones92.totum.ui.common.fileLineOf
@@ -87,9 +86,7 @@ import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filterOutcome
 import com.dewijones92.totum.ui.common.filteredByItems
 import com.dewijones92.totum.ui.common.headersSlide
-import com.dewijones92.totum.ui.common.homeJobOf
 import com.dewijones92.totum.ui.common.isDownloadLocked
-import com.dewijones92.totum.ui.common.orNone
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rowCard
@@ -469,34 +466,39 @@ internal fun DownloadsContent(
             sections.onSection(it)
         }
     }
-    Column(modifier = modifier.fillMaxSize()) {
-        SelectableMediaList("downloads", downloaded, shown, { it.item }, Modifier.weight(1f)) {
-            Column(Modifier.fillMaxSize()) {
-                BackHeader(stringResource(R.string.library_downloads), onBack)
-                if (slides) Column(Modifier.scrollsAway().fillMaxWidth()) { actions() }
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = listState) {
-                    if (!slides) item(key = "actions") { Column(Modifier.fillMaxWidth()) { actions() } }
-                    downloadsSum(sumOf(running, stopped, storage.freeBytes, mobileBytesToday))
-                    activeBody(
-                        current,
-                        lists,
-                        sections,
-                        Handlers(onCancel, onCancelAll, onRetry, onDismiss, onCancelMany),
-                    )
-                    if (current != DownloadsSection.ON_THE_PHONE) {
-                        Unit
-                    } else if (downloaded.isEmpty()) {
-                        item { DownloadsEmpty() }
-                    } else {
-                        item { StorageSummary(storage) }
-                        cleanupSection(cleanup) { reviewing = it }
-                        filterOutcome(listFilter, shown.size, downloaded.size)
-                        finishedRows(shown, groups) { FinishedRow(it, onPlay, onDelete, onAddToPlaylist) }
+    val sum = sumNow(running, stoppedAll, home.live, storage.freeBytes, mobileBytesToday)
+    val opened = rememberOpenedDetails()
+    CompositionLocalProvider(LocalOpensDetails provides opened.open) {
+        Column(modifier = modifier.fillMaxSize()) {
+            SelectableMediaList("downloads", downloaded, shown, { it.item }, Modifier.weight(1f)) {
+                Column(Modifier.fillMaxSize()) {
+                    BackHeader(stringResource(R.string.library_downloads), onBack)
+                    if (slides) Column(Modifier.scrollsAway().fillMaxWidth()) { actions() }
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = listState) {
+                        if (!slides) item(key = "actions") { Column(Modifier.fillMaxWidth()) { actions() } }
+                        downloadsSum(sum)
+                        activeBody(
+                            current,
+                            lists,
+                            sections,
+                            Handlers(onCancel, onCancelAll, onRetry, onDismiss, onCancelMany),
+                        )
+                        if (current != DownloadsSection.ON_THE_PHONE) {
+                            Unit
+                        } else if (downloaded.isEmpty()) {
+                            item { DownloadsEmpty() }
+                        } else {
+                            item { StorageSummary(storage) }
+                            cleanupSection(cleanup) { reviewing = it }
+                            filterOutcome(listFilter, shown.size, downloaded.size)
+                            finishedRows(shown, groups) { FinishedRow(it, onPlay, onDelete, onAddToPlaylist) }
+                        }
                     }
                 }
             }
         }
     }
+    OpenedDetailsSheet(opened, EveryDownload(running, stoppedAll, downloaded, home, onRetry))
     CleanupReviewOf(cleanup, reviewing, downloaded) { reviewing = null }
 }
 
@@ -638,15 +640,14 @@ private fun FailedRow(
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(top = 2.dp),
         )
-        val facts = downloadFactsOf(entry.id).orNone()
-        val told = ToldDownload(entry.item.pillar, TransferPlace.PHONE, facts, fault = entry.reason)
+        val told = entry.told(downloadFactsOf(entry.id))
         DownloadFactsLine(entry.id, told)
         FlowRow {
             val again =
                 if (entry.fetchesAnyway) R.string.downloads_fetch_anyway else R.string.downloads_retry
             TextButton(onClick = onRetry) { Text(stringResource(again)) }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.downloads_remove_failed)) }
-            DownloadDetailsButton(entry.item, told, onRetry.takeIf { entry.fetchesAnyway })
+            DownloadDetailsButton(entry.item, told)
         }
         if (onHandOff != null) {
             TextButton(onClick = onHandOff) { Text(stringResource(R.string.downloads_hand_off_home)) }
@@ -665,7 +666,7 @@ private fun FailedRow(
 @Composable
 private fun DownloadingRow(active: ActiveDownload, onCancel: () -> Unit, onRetryNow: () -> Unit) {
     val fraction = active.fraction
-    val fromPi = homeJobOf(active.id)?.state == HomeJobState.DONE
+    val fromPi = comesFromPi(active.id)
     Column(
         modifier = Modifier
             .fillMaxWidth()

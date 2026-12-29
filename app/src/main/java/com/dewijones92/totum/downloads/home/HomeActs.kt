@@ -2,6 +2,7 @@ package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.titleOf
+import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobsApi
@@ -69,12 +70,7 @@ internal class HomeActs(
         }
     }
 
-    fun cancelRunning(
-        ids: Collection<MediaItemId>,
-        why: String,
-        remember: (Collection<MediaItemId>) -> Unit,
-        remembered: suspend () -> Unit,
-    ) {
+    fun cancelRunning(ids: Collection<MediaItemId>, why: String, phone: DownloadManager) {
         val running = runningAmong(ids)
         val lastHeardRunning = ids.filter { it !in live.value && heardOf(it)?.busy == true }
         if (running.isEmpty() && lastHeardRunning.isEmpty()) {
@@ -84,14 +80,13 @@ internal class HomeActs(
             )
             return
         }
-        remember(running + lastHeardRunning)
+        phone.rememberCancelled(running + lastHeardRunning)
         val runningWhenAsked = running.mapNotNull(::heardOf)
         scope.launch {
-            remembered()
+            phone.cancelsWritten()
             if (lastHeardRunning.isNotEmpty()) readAgain("cancel ($why), some known only from the list as last heard")
-            val sent = (runningWhenAsked + runningAmong(lastHeardRunning).mapNotNull(::heardOf)).map { job ->
-                job to client?.cancel(job.id)
-            }
+            val sent = (runningWhenAsked + runningAmong(lastHeardRunning).mapNotNull(::heardOf))
+                .mapNotNull { job -> if (job.isStillCancelled(phone, why)) job to client?.cancel(job.id) else null }
             val unsent = lastHeardRunning.filter { it !in live.value }.mapNotNull(::heardOf).map { it to unreachable }
             val tally = (sent + unsent).groupingBy { it.second.toString() }.eachCount()
             Diag.log(
@@ -102,6 +97,13 @@ internal class HomeActs(
             tell(HomeAct.CANCEL, sent + unsent)
             readAgain("after cancel ($why)")
         }
+    }
+
+    /** Asked for again while the cancel was being written: the new wish is the one that counts. */
+    private fun HomeJob.isStillCancelled(phone: DownloadManager, why: String): Boolean {
+        val still = MediaItemId(id) in phone.cancelledByUser.value
+        if (!still) Diag.log(TAG, "dewidebug cancel at home ($why): $id was asked for again meanwhile, so it goes on")
+        return still
     }
 
     private fun tell(act: HomeAct, answers: List<Pair<HomeJob, HomeAnswer<Unit>?>>) {

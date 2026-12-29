@@ -1,8 +1,11 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Carries
+import com.dewijones92.totum.common.withSound
 import com.dewijones92.totum.domain.AskedBy
 import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPhase
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.WhatCame
@@ -14,7 +17,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
@@ -33,20 +35,15 @@ internal class DownloadFactsBook(
     private val scope: CoroutineScope,
     private val io: CoroutineContext,
 ) {
-    /** What was told before the file was read, so that what the file says does not undo it. */
-    private class BeforeTheRead {
-        val forgotten = HashSet<MediaItemId>()
-        val replacing = HashSet<MediaItemId>()
-    }
-
     private class Measured(val meter: PaceMeter = PaceMeter(), @Volatile var atMs: Long = Long.MIN_VALUE) {
         fun isQuiet(now: Long) = now - atMs >= QUIET_AFTER_MS
     }
 
     private val measured = HashMap<MediaItemId, Measured>()
-    private val ofTheCopyHeld = HashMap<MediaItemId, DownloadFacts>()
     private val facts = MutableStateFlow(emptyMap<MediaItemId, DownloadFacts>())
-    private var beforeTheRead: BeforeTheRead? = BeforeTheRead()
+
+    /** What was told before the file was read. It is done again on what the file says. Null once that is done. */
+    private var beforeTheRead: MutableList<(KnownFacts) -> KnownFacts>? = mutableListOf()
     private var hasNews = false
 
     /** Only one coroutine reads or writes at a time, and it ends when there is no news. */
@@ -59,7 +56,7 @@ internal class DownloadFactsBook(
         }
     }
 
-    val byItem: StateFlow<Map<MediaItemId, DownloadFacts>> = facts.asStateFlow()
+    val byItem: StateFlow<KnownFacts> = facts.asStateFlow()
 
     @Synchronized
     fun began(
@@ -70,89 +67,85 @@ internal class DownloadFactsBook(
         replaces: Boolean = false,
     ) {
         measured.remove(id)
-        if (replaces) beforeTheRead?.replacing?.add(id)
-        val before = facts.value[id]
-        before?.takeIf { replaces && it.endedAtMs != null }?.let { ofTheCopyHeld[id] = it }
         val height = mostHeight.takeUnless { soundOnly }
         val now = DownloadFacts(origin.askedBy(), clockMs(), soundOnly = soundOnly, mostHeight = height)
-        put(id, now.goingOnFrom(before))
-        save()
+        change(id) { before -> now.goingOnFrom(before).copy(copyHeld = before?.ofTheCopy().takeIf { replaces }) }
     }
 
+    /** Which file comes. Bytes of a file that nobody named are not those of the file that was named before. */
     @Synchronized
-    fun came(id: MediaItemId, came: WhatCame?) {
-        val known = facts.value[id] ?: return
-        if (came == null || known.came == came) return
-        put(id, known.copy(came = came))
-        save()
-    }
+    fun heard(id: MediaItemId, state: DownloadState.Downloading) = change(id) { it?.hearing(state) }
 
+    /** Before the first byte there is no speed: the site is still being asked, or a part is found on the disk. */
     @Synchronized
     fun moved(id: MediaItemId, state: DownloadState.Downloading) {
+        if (state.phase != DownloadPhase.Receiving || state.downloadedBytes == 0L) return stopped(id)
         val known = facts.value[id] ?: return
-        if (state.phase != DownloadPhase.Receiving) return stopped(id)
         val here = measured.getOrPut(id) { Measured() }
         here.atMs = nowMs()
-        val pace = here.meter.saw(here.atMs, state.downloadedBytes, state.totalBytes?.takeIf { it.isAllOf(known) })
-        if (pace != known.pace) put(id, known.copy(pace = pace))
+        val moreComesAfterIt = (state.came ?: known.came)?.format?.carries == Carries.PICTURE
+        val pace = here.meter.saw(here.atMs, state.downloadedBytes, state.totalBytes.takeUnless { moreComesAfterIt })
+        change(id, isNews = false) { it?.copy(pace = pace) }
     }
 
     /** Nothing moves now, so there is no speed to tell. */
     @Synchronized
     fun stopped(id: MediaItemId) {
         measured.remove(id)
-        val known = facts.value[id] ?: return
-        if (known.pace != null) put(id, known.copy(pace = null))
+        change(id, isNews = false) { it?.copy(pace = null) }
     }
 
     /** A new copy did not come, so what is told is about the old one again, or nothing when that is not known. */
     @Synchronized
     fun backToTheCopyHeld(id: MediaItemId) {
-        val held = ofTheCopyHeld.remove(id) ?: return forget(id)
         measured.remove(id)
-        put(id, held)
-        save()
+        change(id) { it?.ofTheCopy() }
     }
 
     @Synchronized
     fun ended(id: MediaItemId) {
         measured.remove(id)
-        ofTheCopyHeld.remove(id)
-        val known = facts.value[id] ?: return
-        put(id, known.copy(pace = null, endedAtMs = clockMs()))
-        save()
+        val at = clockMs()
+        change(id) { it?.copy(pace = null, endedAtMs = at, copyHeld = null) }
     }
 
     @Synchronized
     fun forget(id: MediaItemId) {
         measured.remove(id)
-        ofTheCopyHeld.remove(id)
-        beforeTheRead?.forgotten?.add(id)
-        if (id !in facts.value && beforeTheRead == null) return
-        facts.update { it - id }
-        save()
+        change(id) { null }
     }
 
     /** [all] without the speed of a download that has said nothing for a while. */
     @Synchronized
-    fun withoutOldSpeeds(all: Map<MediaItemId, DownloadFacts>): Map<MediaItemId, DownloadFacts> {
+    fun withoutOldSpeeds(all: KnownFacts): KnownFacts {
         val now = nowMs()
         val quiet = all.filter { (id, known) -> known.pace != null && (measured[id]?.isQuiet(now) ?: true) }
         return if (quiet.isEmpty()) all else all + quiet.mapValues { it.value.copy(pace = null) }
     }
 
-    private fun put(id: MediaItemId, known: DownloadFacts) = facts.update { it + (id to known) }
-
-    /** What was told while the file was being read is newer than the file, so it wins. */
+    /** How long until the next speed in [all] is too old to be told, or null when there is none left. */
     @Synchronized
-    private fun add(written: Map<MediaItemId, DownloadFacts>) {
-        val told = beforeTheRead ?: return
+    fun untilASpeedIsOld(all: KnownFacts): Long? {
+        val now = nowMs()
+        return all.filterValues { it.pace != null }.keys
+            .mapNotNull { id -> measured[id]?.takeUnless { it.isQuiet(now) }?.let { it.atMs + QUIET_AFTER_MS - now } }
+            .minOrNull()
+    }
+
+    /** Called with the lock held. */
+    private fun change(id: MediaItemId, isNews: Boolean = true, how: (DownloadFacts?) -> DownloadFacts?) {
+        val before = facts.value[id]
+        val after = how(before)
+        beforeTheRead?.add { all -> all.with(id, how(all[id])) }
+        if (after != before) facts.value = facts.value.with(id, after)
+        if (isNews && (after != before || beforeTheRead != null)) save()
+    }
+
+    @Synchronized
+    private fun add(written: KnownFacts) {
+        val told = beforeTheRead.orEmpty()
         beforeTheRead = null
-        val known = written - told.forgotten
-        told.replacing.filter { facts.value[it]?.endedAtMs == null }.forEach { id ->
-            known[id]?.takeIf { it.endedAtMs != null }?.let { ofTheCopyHeld[id] = it }
-        }
-        facts.update { now -> known + now.mapValues { (id, one) -> one.goingOnFrom(known[id]) } }
+        facts.value = told.fold(written) { all, how -> how(all) }
     }
 
     /** Called with the lock held. */
@@ -172,13 +165,13 @@ internal class DownloadFactsBook(
     }
 
     @Synchronized
-    private fun takeTheNews(): Map<MediaItemId, DownloadFacts>? {
+    private fun takeTheNews(): KnownFacts? {
         if (!hasNews) {
             atWork = false
             return null
         }
         hasNews = false
-        if (facts.value.size > MOST_KEPT) facts.update { it.newest(MOST_KEPT) }
+        facts.value = facts.value.withoutTheOldest(MOST_KEPT)
         return facts.value
     }
 
@@ -189,8 +182,17 @@ internal class DownloadFactsBook(
     }
 }
 
-private fun Map<MediaItemId, DownloadFacts>.newest(most: Int) =
-    entries.sortedByDescending { it.value.beganAtMs ?: 0L }.take(most).associate { it.key to it.value }
+internal typealias KnownFacts = Map<MediaItemId, DownloadFacts>
+
+private fun KnownFacts.with(id: MediaItemId, known: DownloadFacts?): KnownFacts =
+    if (known == null) this - id else this + (id to known)
+
+/** Only those that have ended are counted: the oldest that has not is the one that runs now. */
+private fun KnownFacts.withoutTheOldest(mostEnded: Int): KnownFacts {
+    val ended = filterValues { it.endedAtMs != null }
+    if (ended.size <= mostEnded) return this
+    return this - ended.entries.sortedByDescending { it.value.beganAtMs ?: 0L }.drop(mostEnded).map { it.key }.toSet()
+}
 
 /** The same download as [before], begun again after a stop: it keeps the time it began and the file it had found. */
 private fun DownloadFacts.goingOnFrom(before: DownloadFacts?): DownloadFacts {
@@ -199,25 +201,33 @@ private fun DownloadFacts.goingOnFrom(before: DownloadFacts?): DownloadFacts {
     return copy(beganAtMs = before.beganAtMs ?: beganAtMs, came = came ?: before.came)
 }
 
-/** The speed goes when a download has said nothing for a while, though no other news comes. */
-@OptIn(ExperimentalCoroutinesApi::class)
-internal fun Flow<Map<MediaItemId, DownloadFacts>>.untilTheSpeedIsOld(
-    book: DownloadFactsBook,
-): Flow<Map<MediaItemId, DownloadFacts>> = transformLatest { all ->
-    emit(book.withoutOldSpeeds(all))
-    if (all.values.any { it.pace != null }) {
-        delay(DownloadFactsBook.QUIET_AFTER_MS)
-        emit(book.withoutOldSpeeds(all))
+private fun DownloadFacts.hearing(state: DownloadState.Downloading): DownloadFacts {
+    val named = state.came
+    val bytesOfAnother = named == null && state.phase == DownloadPhase.Receiving && state.downloadedBytes > 0
+    return if (bytesOfAnother) copy(came = null) else copy(came = named?.joinedTo(came) ?: came)
+}
+
+/** yt-dlp fetches a film as a picture and then its sound, and names each by itself. Together they are the film. */
+private fun WhatCame.joinedTo(before: WhatCame?): WhatCame {
+    val known = before?.format ?: return this
+    if (route != DownloadRoute.YT_DLP || before.route != route) return this
+    val isAPartOfIt = known.carries == Carries.FILM && format.carries != Carries.FILM &&
+        format.id != null && format.id in known.id.orEmpty().split('+')
+    return when {
+        isAPartOfIt -> before
+        known.carries == Carries.PICTURE && format.carries == Carries.SOUND -> copy(format = known.withSound(format))
+        else -> this
     }
 }
 
-/** The bytes that are counted are those of one file. A film in two files tells the size of both together. */
-private fun Long.isAllOf(known: DownloadFacts): Boolean {
-    val whole = known.came?.format?.sizeBytes ?: return true
-    return whole <= this + this / A_LITTLE
+/** A speed goes when its download has said nothing for a while, though no other news comes. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun Flow<KnownFacts>.untilTheSpeedIsOld(book: DownloadFactsBook): Flow<KnownFacts> = transformLatest { all ->
+    while (true) {
+        emit(book.withoutOldSpeeds(all))
+        delay(book.untilASpeedIsOld(all) ?: return@transformLatest)
+    }
 }
-
-private const val A_LITTLE = 20
 
 internal fun DownloadOrigin.askedBy(): AskedBy = when (this) {
     DownloadOrigin.HAND -> AskedBy.A_PERSON

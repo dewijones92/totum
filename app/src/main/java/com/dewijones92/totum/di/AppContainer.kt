@@ -1698,6 +1698,7 @@ class DefaultAppContainer(
             captions = downloadedCaptions,
             tellTooBig = { tellBigForItsSound(context, it) },
             disk = Dispatchers.IO,
+            ruleChanges = appPreferences.settings.map { it.autoDownloadWifiOnly }.distinctUntilChanged(),
         )
     }
 
