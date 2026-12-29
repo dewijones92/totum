@@ -1564,6 +1564,8 @@ class PlaybackQueue(
             rescueIntent.dropped(askedBy, expected, item.item.id)
             return true
         }
+        // It has been played to its end, so what was jumped to before that is over.
+        if (reason == PlayReason.RepeatOne) controller.jumps.startedAfresh(item.item.id)
         return rescueIntent.keeping(item.item.id, "replay", askedBy, playsOn) { replayNow(item, positionMs, reason) }
     }
 
