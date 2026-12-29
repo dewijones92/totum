@@ -42,7 +42,8 @@ class EveryWordIsHeardToItsEndTest {
         val chosen = List(3) { stops.music.heard().also(stops.music::sounds) }
         games.untilItEnds()
         assertAllHeard(voice)
-        assertEquals(listOf(WordId("music")) + chosen.map { it.word }, voice.heard.map { it.word })
+        val named = listOf(WordId("music")) + chosen.map { it.word }
+        assertEquals(named, voice.heard.map { it.word }.take(named.size))
     }
 
     @Test

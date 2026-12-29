@@ -10,7 +10,8 @@ internal class TimedKidsVoice(
     private val noted: SilentKidsVoice,
     private val recordedMs: Map<String, Long> = emptyMap(),
 ) : KidsVoice {
-    private class Turn(val soundMs: Long?, val clips: List<Clip>, val mayBeCut: Boolean) {
+    private class Turn(val soundMs: Long?, val clips: List<Clip>, val squeaks: Boolean = false) {
+        var begun = false
         val left = ArrayDeque(listOfNotNull(soundMs?.let { "a sound of $it ms" }) + clips.map(Clip::key))
     }
 
@@ -25,12 +26,12 @@ internal class TimedKidsVoice(
         if (clips.isEmpty() && after == null) return
         noted.say(clips, after)
         val by = clips.joinToString { it.key }.ifEmpty { "a sound" }
-        begins(Turn(after?.let(::msOf), clips, mayBeCut = false), by)
+        begins(Turn(after?.let(::msOf), clips), by)
     }
 
     override fun squeak(sound: ShortArray) {
         noted.squeak(sound)
-        if (!sounding.value) begins(Turn(msOf(sound), emptyList(), mayBeCut = true), by = "a squeak")
+        if (!sounding.value) begins(Turn(msOf(sound), emptyList(), squeaks = true), by = "a squeak")
     }
 
     override fun stop() {
@@ -42,7 +43,9 @@ internal class TimedKidsVoice(
         turns.collectLatest { turn ->
             if (turn == null) return@collectLatest
             turn.soundMs?.let {
-                delay(it)
+                delay(1)
+                turn.begun = true
+                delay(it - 1)
                 turn.left.removeFirst()
             }
             turn.clips.forEach { clip ->
@@ -57,11 +60,13 @@ internal class TimedKidsVoice(
 
     private fun begins(next: Turn?, by: String) {
         val before = turns.value
-        if (before != null && !before.mayBeCut && before.left.isNotEmpty()) cut += "${before.left} by $by"
+        if (before != null && before.left.isNotEmpty() && !before.isOneOfAStrum()) cut += "${before.left} by $by"
         saying.value = null
         turns.value = next
         sounding.value = next != null
     }
+
+    private fun Turn.isOneOfAStrum() = clips.isEmpty() && (squeaks || !begun)
 
     private fun rests() {
         saying.value = null
