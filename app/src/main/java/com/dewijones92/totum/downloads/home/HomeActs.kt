@@ -14,6 +14,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 enum class HomeAct { DELETE, CANCEL, RETRY }
 
@@ -30,6 +31,7 @@ internal class HomeActs(
     private val readAgain: suspend (String) -> Unit,
 ) {
     private val undone = mutableMapOf<HomeAct, LinkedHashSet<String>>()
+    private val askedSinceItsCancel = ConcurrentHashMap.newKeySet<MediaItemId>()
 
     fun heardOf(id: MediaItemId): HomeJob? =
         live.value[id] ?: (knowledge.value as? PiKnowledge.Heard)?.jobs?.get(id)
@@ -70,6 +72,12 @@ internal class HomeActs(
         }
     }
 
+    /** A wish by hand is newer than any cancel before it, also one that is still on its way to the Pi. */
+    fun askedByHand(id: MediaItemId, phone: DownloadManager) {
+        phone.forgetCancelled(listOf(id))
+        askedSinceItsCancel += id
+    }
+
     fun cancelRunning(ids: Collection<MediaItemId>, why: String, phone: DownloadManager) {
         val running = runningAmong(ids)
         val lastHeardRunning = ids.filter { it !in live.value && heardOf(it)?.busy == true }
@@ -80,13 +88,14 @@ internal class HomeActs(
             )
             return
         }
+        askedSinceItsCancel -= (running + lastHeardRunning).toSet()
         phone.rememberCancelled(running + lastHeardRunning)
         val runningWhenAsked = running.mapNotNull(::heardOf)
         scope.launch {
             phone.cancelsWritten()
             if (lastHeardRunning.isNotEmpty()) readAgain("cancel ($why), some known only from the list as last heard")
             val sent = (runningWhenAsked + runningAmong(lastHeardRunning).mapNotNull(::heardOf))
-                .mapNotNull { job -> if (job.isStillCancelled(phone, why)) job to client?.cancel(job.id) else null }
+                .mapNotNull { job -> if (job.isStillCancelled(why)) job to client?.cancel(job.id) else null }
             val unsent = lastHeardRunning.filter { it !in live.value }.mapNotNull(::heardOf).map { it to unreachable }
             val tally = (sent + unsent).groupingBy { it.second.toString() }.eachCount()
             Diag.log(
@@ -99,9 +108,9 @@ internal class HomeActs(
         }
     }
 
-    /** Asked for again while the cancel was being written: the new wish is the one that counts. */
-    private fun HomeJob.isStillCancelled(phone: DownloadManager, why: String): Boolean {
-        val still = MediaItemId(id) in phone.cancelledByUser.value
+    /** The memory of the cancel does not say it: the queue forgets that too, when the item leaves it. */
+    private fun HomeJob.isStillCancelled(why: String): Boolean {
+        val still = MediaItemId(id) !in askedSinceItsCancel
         if (!still) Diag.log(TAG, "dewidebug cancel at home ($why): $id was asked for again meanwhile, so it goes on")
         return still
     }

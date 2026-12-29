@@ -218,7 +218,7 @@ class HomeDownloads(
     }
 
     fun start(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean = false) {
-        if (client != null && !automatic) phoneDownloads.forgetCancelled(listOf(item.item.id))
+        if (client != null && !automatic) acts.askedByHand(item.item.id, phoneDownloads)
         scope.launch { startNow(item, choice, automatic) }
     }
 
@@ -227,7 +227,7 @@ class HomeDownloads(
             Diag.warn(TAG, "\"${item.item.title}\": no home server; not sent home")
             return Started.NoHomeServer
         }
-        if (!automatic) phoneDownloads.forgetCancelled(listOf(item.item.id))
+        if (!automatic) acts.askedByHand(item.item.id, phoneDownloads)
         if (item.handle is PlayHandle.Video) handover.ensure(home)
         val request = HomeJobRequest(
             item.toBackup(),

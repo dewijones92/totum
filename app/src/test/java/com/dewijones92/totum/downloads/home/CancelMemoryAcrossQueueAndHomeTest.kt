@@ -203,6 +203,27 @@ class CancelMemoryAcrossQueueAndHomeTest {
     }
 
     @Test
+    fun `one whose cancel the queue forgets, as it left the queue, is stopped all the same`() = runTest(dispatcher) {
+        val disk = CompletableDeferred<Unit>()
+        val phone = object : DownloadManager by local {
+            override suspend fun cancelsWritten() = disk.await()
+        }
+        val home = home(backgroundScope, phone)
+        api.listed = listOf(job(film, HomeJobState.DOWNLOADING))
+        home.refresh("running")
+        home.start(playable(film), DownloadChoice.Sound)
+        runCurrent()
+
+        home.cancelRunning(listOf(film), "a test")
+        runCurrent()
+        phone.forgetCancelled(listOf(film))
+        disk.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf(film.value), api.cancelled)
+    }
+
+    @Test
     fun `cancelling a running home download from the strip is remembered like any other cancel`() =
         runTest(dispatcher) {
             val operations = Operations()

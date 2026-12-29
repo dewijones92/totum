@@ -100,6 +100,7 @@ the file is there.
 **The details belong to the page, not to the row**, so they stay open when the download goes from waiting to running to finished. They close when it is gone.
 
 **A download that is asked for again while its cancel at home is being written is not stopped**: the newest wish counts.
+Only a new wish by hand does that. The queue forgets a cancel when the item leaves it, and that is no wish.
 
 **The state dump has them too**, through the same redactor as everything else in it.
 
