@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -274,13 +275,22 @@ class SendingCardTest {
         show(converted(SoundOffer.SEND_THE_ORIGINAL), forAPicture = true)
 
         compose.onNodeWithText("The surround sound is lost.", substring = true).assertExists()
-        compose.onNodeWithTag(SENDING_SOUND_TAG).performClick()
-        assertEquals(listOf(SoundSent.ORIGINAL), control.nearbySounds)
+        compose.onNodeWithTag(SENDING_SOUND_TAG).assertExists()
         drawing.keep("the-card-converted-surround")
+    }
+
+    /** At the size it has on a phone: enlarged for a picture, the button stands below the edge of a small screen. */
+    @Test
+    fun theSoundIsChosenWithATapAlsoOnASmallScreen() {
+        folds.set(Fold.SENDING, true)
+        show(converted(SoundOffer.SEND_THE_ORIGINAL), width = 320.dp)
+
+        compose.onNodeWithTag(SENDING_SOUND_TAG).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf(SoundSent.ORIGINAL), control.nearbySounds)
 
         sending = converted(SoundOffer.CONVERT_IT)
         compose.waitForIdle()
-        compose.onNodeWithTag(SENDING_SOUND_TAG).performClick()
+        compose.onNodeWithTag(SENDING_SOUND_TAG).performScrollTo().assertIsDisplayed().performClick()
         assertEquals(listOf(SoundSent.ORIGINAL, SoundSent.CONVERTED), control.nearbySounds)
     }
 

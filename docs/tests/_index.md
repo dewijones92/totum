@@ -2680,7 +2680,7 @@ and the tests of that have not been run against the older code), and on the emul
 | Connecting to a nearby device is in the progress strip until it answers, with and without an item; Cancel gives it up and lets go of the item, for DLNA and AirPlay, and a TV that answers after it gets nothing; a failure is said once in the TV's words and Try again sends the same item, also from an older message, and each of two TVs that failed gets its own; a TV given up for another that answers after all takes nothing from it | JVM unit | `:app` `AnItemForASlowTvTest` (12 new) |
 | A nearby TV that does not connect is said on the screen with Try again; picture `a-nearby-tv-that-does-not-connect` | instrumented | `:app` `ATvThatDoesNotConnectIsSaidTest` (1 new) |
 | A report has the line for the phone and for each target | JVM unit | `:app` `FeatureDiagnosticsTest` (1 new) |
-| The card: closed, open, open for the next item, a failure with what to try, steps that hang, nothing cut off in the largest letters, buttons below on a narrow screen; pictures `the-card-*` | instrumented | `:app` `SendingCardTest` |
+| The card: closed, open, open for the next item, a failure with what to try, steps that hang, nothing cut off in the largest letters, buttons below on a narrow screen, the choice about the sound tapped on a small one; pictures `the-card-*` | instrumented | `:app` `SendingCardTest` |
 | The words of a button on a strip stand out from it, light and dark | JVM unit | `:app` `AButtonOnAStripCanBeReadTest` |
 | The strip of a device of the Pi says the same sentence | instrumented | `:app` `RemoteQueueTest` (1 new) |
 
