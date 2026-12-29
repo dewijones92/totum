@@ -345,6 +345,31 @@ class KaraokeOnThePisDevicesTest {
     }
 
     @Test
+    fun `a song stays with its own page while the choice of the singer is always the one named last`() {
+        val rig = Rig()
+        val other = "http://other.$HOST:${page.port}/sing"
+        rig.play()
+        rig.control(TargetControl(TargetAction.JUMP, index = 0, karaoke = KaraokePageAsk(other, singer = false)))
+
+        assertEquals("$address/songs/r7/media/without.mp4", rig.player.requests.last().url)
+    }
+
+    @Test
+    fun `a song goes over to another page only once a file of that page may play`() {
+        val rig = Rig()
+        val other = "http://other.$HOST:${page.port}/sing"
+        rig.play()
+        goneFrom = HOST
+        filmIsAt = "http://boathouse/with.mp4"
+        rig.control(TargetControl(TargetAction.JUMP, index = 0, karaoke = KaraokePageAsk(other)))
+        goneFrom = null
+        filmIsAt = null
+        rig.control(TargetControl(TargetAction.JUMP, index = 0))
+
+        assertEquals(List(2) { "$address/songs/r7/media/with.mp4" }, rig.player.requests.map { it.url })
+    }
+
+    @Test
     fun `the Pi says that it can play karaoke, and tells no phone which page it was given`() {
         val rig = Rig()
         rig.play()

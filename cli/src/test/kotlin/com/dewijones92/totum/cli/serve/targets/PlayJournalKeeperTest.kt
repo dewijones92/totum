@@ -83,6 +83,26 @@ class PlayJournalKeeperTest {
     }
 
     @Test
+    fun `nothing more is written where others can read it, and it is all there once the file can be replaced`() {
+        open().noteOne(playing("a"))
+        Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rw-rw-rw-"))
+        val before = file.readText()
+        val inTheWay = File(dir, "plays.jsonl.next/full").apply { mkdirs() }.parentFile
+        val anothers = object : File(file.path) {
+            override fun setReadable(readable: Boolean, ownerOnly: Boolean) = false
+        }
+
+        val keeper = PlayJournalKeeper.open(anothers) { now }
+        keeper.noteOne(playing("b"))
+        assertEquals(before, file.readText())
+
+        inTheWay.deleteRecursively()
+        keeper.noteOne(playing("c"))
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file.toPath())))
+        assertEquals(listOf("a", "b", "c"), ids(open()))
+    }
+
+    @Test
     fun `a restart keeps the plays and carries on from the next number`() {
         val first = open()
         first.noteOne(playing("a"))

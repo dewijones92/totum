@@ -47,7 +47,7 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
         },
     ).build()
     private val texts = OkHttpTextFetcher(http.outsideOnly(mayReach))
-    private val pageOf = ConcurrentHashMap<String, KaraokePageAsk>()
+    private val pageOf = ConcurrentHashMap<String, String>()
     private val whyNot = ConcurrentHashMap<String, String>()
 
     @Volatile
@@ -60,7 +60,7 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
         val ask = request.karaoke?.inOneWay() ?: return NO_PAGE
         val why = refusal(ask)
         Diag.log("targets", "dewidebug ${songs.size} karaoke song(s) sent with $ask -> ${why ?: "taken"}")
-        if (why == null) songs.forEach { pageOf[it.itemId] = ask }
+        if (why == null) songs.forEach { pageOf[it.itemId] = ask.address }
         return why
     }
 
@@ -98,9 +98,10 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
         val song = item.item.karaokeSong ?: return null
         val id = item.item.id.value
         val kind = if (picture) KaraokeFileKind.FILM else KaraokeFileKind.SOUND
-        val (singer, answer) = onItsPageOrTheNewest(id) { ask ->
-            val singer = if (ask?.singer == false) Singer.OFF else Singer.ON
-            singer to KaraokePage({ ask?.address.orEmpty() }, KaraokeReader(::read)).lookUp(song, kind, singer)
+        val latest = newest
+        val singer = if (latest?.singer == false) Singer.OFF else Singer.ON
+        val (page, answer) = onItsPageOrTheNewest(id, latest?.address) { address ->
+            KaraokePage({ address.orEmpty() }, KaraokeReader(::read)).lookUp(song, kind, singer)
         }
         val found = (answer as? KaraokeAnswer.Ok)?.value?.choice?.file
         val why = when {
@@ -109,26 +110,29 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
             else -> null
         }
         Diag.log("targets", "dewidebug $id: $kind, asked for singer=$singer -> ${why ?: "singer=${found?.singer}"}")
-        if (why == null) whyNot.remove(id) else whyNot[id] = why
-        return found?.address?.value.takeIf { why == null }?.also(KaraokeHidden::file)
+        if (why != null) {
+            whyNot[id] = why
+            return null
+        }
+        whyNot.remove(id)
+        page?.let { pageOf[id] = it }
+        return found?.address?.value?.also(KaraokeHidden::file)
     }
 
     /** A song can wait in a queue for days. When its page is not there any more, the one named last is asked. */
     private suspend fun <T> onItsPageOrTheNewest(
         id: String,
-        lookUp: suspend (KaraokePageAsk?) -> Pair<Singer, KaraokeAnswer<T>>,
-    ): Pair<Singer, KaraokeAnswer<T>> {
-        val latest = newest
-        val own = pageOf[id]?.takeIf { it.address != latest?.address } ?: return lookUp(latest)
+        latest: String?,
+        lookUp: suspend (String?) -> KaraokeAnswer<T>,
+    ): Pair<String?, KaraokeAnswer<T>> {
+        val own = pageOf[id]?.takeIf { it != latest } ?: return latest to lookUp(latest)
         val first = lookUp(own)
-        val why = (first.second as? KaraokeAnswer.No)?.why
-        if (latest == null || why !in MOVED_PERHAPS) return first
+        val why = (first as? KaraokeAnswer.No)?.why
+        if (latest == null || why !in MOVED_PERHAPS) return own to first
         val second = lookUp(latest)
-        val isThere = second.second is KaraokeAnswer.Ok
+        val isThere = second is KaraokeAnswer.Ok
         Diag.log("targets", "dewidebug $id is not on the page it came with ($why); on the newest one=$isThere")
-        if (!isThere) return first
-        pageOf[id] = latest
-        return second
+        return if (isThere) latest to second else own to first
     }
 
     fun whyNone(item: PlayableItem): String = whyNot[item.item.id.value] ?: wordsFor(KaraokeProblem.NO_ANSWER)

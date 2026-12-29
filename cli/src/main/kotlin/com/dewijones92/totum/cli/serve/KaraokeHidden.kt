@@ -17,7 +17,9 @@ internal object KaraokeHidden {
     /** Not inside another name, but also after `%2F` or the two characters `\n` of a text in JSON. */
     private const val A_NAME_BEGINS =
         """(?:(?<![\p{L}\p{N}.\\-])|(?<=%[0-9a-f]{2})|(?<=\\[nrt])|(?<=\\u[0-9a-f]{4}))"""
-    private const val NAMES_BELOW_IT = """(?:[\p{L}\p{N}_-]*\.)*"""
+
+    /** One run and no repeated group: Java's matcher calls itself for each round of a group, and a line can be long. */
+    private const val NAMES_BELOW_IT = """(?:[\p{L}\p{N}_.-]*\.)?"""
     private const val SALT_BYTES = 16
     private const val SHOWN_BYTES = 4
 

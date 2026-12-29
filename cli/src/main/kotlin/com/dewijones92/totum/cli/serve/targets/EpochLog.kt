@@ -15,6 +15,10 @@ internal class EpochLog<T>(
     private val what: String,
     private val ownerOnly: Boolean = false,
 ) {
+    /** From the moment that this file's rights could not be changed until it is written anew. */
+    @Volatile
+    private var othersCanRead = false
+
     @Serializable
     private data class Header(val epoch: String, val highWater: Long)
 
@@ -27,6 +31,7 @@ internal class EpochLog<T>(
     )
 
     fun append(rows: List<T>, orElse: () -> Unit) {
+        if (othersCanRead) return orElse()
         runCatching { file.appendText(rows.joinToString("") { line(it) + "\n" }) }
             .onFailure {
                 Diag.warn(
@@ -44,6 +49,7 @@ internal class EpochLog<T>(
             rows.forEach { append(line(it)).append('\n') }
         }
         runCatching { file.writeTextReplacing(text, ownerOnly = ownerOnly) }
+            .onSuccess { othersCanRead = false }
             .onFailure { Diag.warn("targets", "dewidebug $what: could not rewrite ${file.name}: $it") }
     }
 
@@ -51,7 +57,7 @@ internal class EpochLog<T>(
 
     fun open(): Opened<T> {
         if (!file.exists()) return fresh("no file yet, so a new log starts")
-        val othersCanRead = ownerOnly && !(file.setReadable(false, false) && file.setReadable(true, true))
+        othersCanRead = ownerOnly && !(file.setReadable(false, false) && file.setReadable(true, true))
         val text = runCatching { file.readText() }.getOrElse {
             file.keepAsideUnreadable("targets", "the $what could not be read")
             return fresh("the file could not be read, kept aside, a new log starts")

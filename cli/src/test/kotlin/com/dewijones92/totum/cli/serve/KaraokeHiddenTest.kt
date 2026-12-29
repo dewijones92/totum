@@ -55,6 +55,15 @@ class KaraokeHiddenTest {
     }
 
     @Test
+    fun `a very long line with a dot after each letter is read to its end`() {
+        KaraokeHidden.host("flutes.example")
+        val long = "a.".repeat(50_000)
+
+        assertEquals("${long}elsewhere.test", KaraokeHidden.hide("${long}elsewhere.test"))
+        assertEquals("$long ${KaraokeHidden.PAGE}", KaraokeHidden.hide("$long ${long}flutes.example/sing"))
+    }
+
+    @Test
     fun `what nobody caught in a thread is told with its place in the code, and without the song or its page`() {
         KaraokeHidden.host("kites.example")
         val said = mutableListOf<String>()
