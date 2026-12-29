@@ -664,8 +664,8 @@ video" from "SponsorBlock never ran". It now says `<id>: N segment(s) to skip` o
 
 ## One send path, and a hold in the corner (2026-11-27)
 
-Every hand-sent report now goes through `ReportSubmitter` (Settings row, Quick Settings tile and shortcut, speech-boost
-feedback, and the corner hold), which reports the upload's real outcome by toast and the progress strip, and which never
+Every hand-sent report now goes through `ReportSubmitter` (Settings row, Quick Settings tile and shortcut,
+and the corner hold), which reports the upload's real outcome by toast and the progress strip, and which never
 disables itself: the Settings row used to lock after one send (a saved flag never reset), so a second report needed an app
 restart. Holding the top-right corner of any `MainActivity` screen for 1.5 s takes a window screenshot (PixelCopy) and opens
 a bottom sheet with a note box, screenshot previews, Add screenshots and Send. Setting: "Hold the top-right corner to send a
