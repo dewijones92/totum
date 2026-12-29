@@ -71,10 +71,18 @@ class SongVolumesTest {
 
     private inner class Rig(private val test: TestScope) {
         val player = Player()
+        var silent = false
         val karaoke = Karaoke(
             InMemoryKaraokeChoices(KaraokeSettings(address = "https://songs.example/sing/")),
-            { address -> FetchResult.Success(if (address.value.endsWith("index.json")) INDEX else SONG) },
+            { address ->
+                when {
+                    silent -> FetchResult.Failure("no answer", httpStatus = null)
+                    address.value.endsWith("index.json") -> FetchResult.Success(INDEX)
+                    else -> FetchResult.Success(SONG)
+                }
+            },
         )
+        private val routes = mutableMapOf<KaraokeSongId, PlayRoute.KaraokeStream>()
         val operations = Operations()
         var metered = false
         var gone = false
@@ -117,8 +125,8 @@ class SongVolumesTest {
         }
 
         private suspend fun lookUp(song: KaraokeSongId) {
-            val found = karaoke.lookUp(requireNotNull(routeTo(karaoke, song)))
-            file = requireNotNull(found).playable.item.mediaUrl?.value.orEmpty().substringAfter("/songs/")
+            val found = karaoke.lookUp(routes.getOrPut(song) { requireNotNull(routeTo(karaoke, song)) }) ?: return
+            file = found.playable.item.mediaUrl?.value.orEmpty().substringAfter("/songs/")
         }
 
         suspend fun play(song: KaraokeSongId = tinBoat) {
@@ -382,6 +390,27 @@ class SongVolumesTest {
             assertEquals("it is paused", 1, rig.player.startedAgain)
             rig.goOn()
             assertEquals("r7/with.mp4" to 2, rig.file to rig.player.startedAgain)
+        }
+
+    @Test
+    fun `a page that does not answer is asked once for each choice, however often the song has to load`() =
+        rig { rig ->
+            rig.gone = true
+            rig.play()
+            rig.look()
+            rig.await("the refusal") { rig.volumes.states.value[tinBoat] is PartsState.Failed }
+            rig.silent = true
+
+            rig.turn(voice(0f))
+            repeat(3) { rig.pauseAndGoOn() }
+            assertEquals("r7/with.mp4" to 1, rig.file to rig.player.startedAgain)
+            assertEquals("it plays on", id, rig.player.playing.value)
+
+            rig.silent = false
+            rig.turn(null)
+            assertEquals("the file with the singer plays already", 1, rig.player.startedAgain)
+            rig.turn(voice(0f))
+            assertEquals("a new choice asks again", "r7/without.mp4" to 2, rig.file to rig.player.startedAgain)
         }
 
     @Test

@@ -36,6 +36,7 @@ begins again, also when other songs played in between.
 **The singer switched off is the voice at 0.** The switch and the slider are one fact. The voice comes back as loud as it was before the
 finger came down on the slider. Where the parts do not play, only the page's other file takes the singer away: the song starts again with it when the
 slider reaches 0 without them, when they do not come, and when a film goes to a TV after the singer was switched off here.
+A page that does not answer is asked once for each choice, and the song plays on as it was.
 
 **The item keeps the page's address**, and the film keeps its picture. A TV or a loudspeaker gets the page's file, and has no volumes.
 

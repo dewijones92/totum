@@ -86,7 +86,7 @@ Decision: [ADR 322](../adr/0322-the-parts-of-a-karaoke-song-lie-side-by-side-in-
 | What may be typed, and what is taken out of a report | `:core:karaoke` `KaraokeAddressTest` |
 | The list, a song's files, a new release, unknown words, each thing that can be wrong | `:core:karaoke` `KaraokePageTest` |
 | A song written down and read back, its route, its share, what an older version does | `:core:domain` `KaraokeTest` |
-| The real queue and picture rule with a made-up page: modes, mobile data, TV, speaker, the singer (also when a film moves to a TV), a moved page, a silent page, a report | `:app` `KaraokeOnThePhoneTest`, `PictureRuleTest` |
+| The real queue and picture rule with a made-up page: modes, mobile data, TV, speaker, the singer (also when a film moves to a TV; to a Chromecast: `AfterTheMoveTest`), a moved page, a silent page, a report | `:app` `KaraokeOnThePhoneTest`, `PictureRuleTest` |
 | The neutral name in every list of Ask and of a state dump, and an ordinary video of the same band that keeps its name | `:core:data` `AKaraokeSongIsNotNamedTest` |
 | A short name in free text goes only where it is told as a name | `:lib:common` `ReportRedactorTest`, `SkippedRulesChangeNothingTest`; `:app` `RedactionOnThePhoneTest` |
 | Not sent to the Pi | `:app` `TargetsRepositoryTest` |
@@ -106,7 +106,7 @@ Decision: [ADR 322](../adr/0322-the-parts-of-a-karaoke-song-lie-side-by-side-in-
 | The parts as the page lists them, and those that do not fit together | `:core:karaoke` `KaraokeTracksTest`, `KaraokePageTest` |
 | Each sample of each part in its place, the overlaps, little room, the last four songs | `:core:karaoke` `SongTracksMakerTest`, `FourTracksWriterTest` |
 | The volumes glide, and are not over full scale | `:core:karaoke` `TrackMixTest` |
-| When the parts are fetched, mobile data, a pause, a failure, Cancel (also after another song) and Try again at once, the singer's switch with and without the parts, a slider pulled down step by step | `:app` `SongVolumesTest` |
+| When the parts are fetched, mobile data, a pause, a failure, Cancel (also after another song) and Try again at once, the singer's switch with and without the parts, a slider pulled down step by step, a page that is silent | `:app` `SongVolumesTest` |
 | A decoder that stands still is given up; a cancel does not wait for a server that says nothing or stops in the middle | `:core:playback` `UntilFinishedTest`; `:core:data` `HttpBytesTest` |
 | On an emulator: the parts stay together after a pause, 50 jumps and three speeds | `:core:playback` `ThePartsOfASongStayTogetherTest` |
 | On an emulator: real MP3 pieces lie where they were made, to the sample | `:core:playback` `RealPiecesAreLaidSampleForSampleTest` |

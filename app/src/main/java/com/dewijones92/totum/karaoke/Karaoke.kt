@@ -40,6 +40,9 @@ class Karaoke(
     /** The choice that the file which was last given out for a song was picked by. */
     private val pickedFor = MutableStateFlow<Map<KaraokeSongId, Singer>>(emptyMap())
 
+    /** The choice for which the page was last asked for a file, whatever it said; empty after a new choice. */
+    private val askedFor = MutableStateFlow<Map<KaraokeSongId, Singer>>(emptyMap())
+
     private val startsAt = MutableStateFlow<Map<KaraokeSongId, Duration>>(emptyMap())
 
     /**
@@ -61,13 +64,23 @@ class Karaoke(
         _withParts.value = emptyMap()
     }
 
-    fun setSinger(singer: Singer) = choices.setSinger(singer)
+    fun setSinger(singer: Singer) = choosing { choices.setSinger(singer) }
 
-    fun setVolumes(volumes: TrackVolumes?, singerBackAt: Float? = null) = choices.setVolumes(volumes, singerBackAt)
+    fun setVolumes(volumes: TrackVolumes?, singerBackAt: Float? = null) =
+        choosing { choices.setVolumes(volumes, singerBackAt) }
+
+    private fun choosing(choose: () -> Unit) {
+        val before = settings.value.singer
+        choose()
+        if (settings.value.singer != before) askedFor.value = emptyMap()
+    }
 
     /** Whether the page has another file of [song] for what is chosen now than the one that was last given out. */
     fun hasAnotherFileNow(song: KaraokeSongId): Boolean =
         song in withBothVersions.value && pickedFor.value[song] != settings.value.singer
+
+    /** Whether the page was asked for that file already since the choice was made, and did not give it. */
+    fun wasAskedForIt(song: KaraokeSongId): Boolean = askedFor.value[song] == settings.value.singer
 
     /**
      * Always asks the page. When the address was changed meanwhile, the answer is dropped
@@ -102,6 +115,7 @@ class Karaoke(
         val chosen = settings.value
         val asked = chosen.address
         val singer = chosen.singer
+        askedFor.update { it + (route.song to singer) }
         val answer = KaraokePage({ asked }, reader).lookUp(route.song, kind, singer)
         Diag.log(
             "karaoke",

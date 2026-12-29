@@ -30,6 +30,7 @@ class SongVolumesSheetTest {
 
     private var looks = 0
     private var letGo = 0
+    private var isThere by mutableStateOf(true)
     private var control by mutableStateOf(
         VolumesControl(
             now = TrackVolumes.AS_ON_THE_PAGE,
@@ -49,7 +50,7 @@ class SongVolumesSheetTest {
     private fun text(id: Int, vararg with: Any) = compose.activity.getString(id, *with)
 
     private fun open() {
-        compose.setContent { TotumTheme { SongVolumesTile(control) } }
+        compose.setContent { TotumTheme { if (isThere) SongVolumesTile(control) } }
         compose.onNodeWithText(text(R.string.karaoke_volumes)).performClick()
         compose.waitForIdle()
     }
@@ -85,6 +86,15 @@ class SongVolumesSheetTest {
         open()
         compose.onNodeWithTag(SONG_VOLUME_TAG + SongPart.VOICE.name).assertDoesNotExist()
         compose.onNodeWithTag(SONG_VOLUME_TAG + SongPart.PIANO.name).assertExists()
+    }
+
+    @Test
+    fun aSheetThatGoesAwayUnderTheFingerLetsTheSliderGo() {
+        open()
+        assertEquals(0, letGo)
+        compose.runOnIdle { isThere = false }
+        compose.waitForIdle()
+        assertEquals(1, letGo)
     }
 
     @Test

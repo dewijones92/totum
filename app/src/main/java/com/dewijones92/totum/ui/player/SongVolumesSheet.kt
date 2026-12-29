@@ -17,10 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -55,6 +57,9 @@ internal fun SongVolumesTile(volumes: VolumesControl, modifier: Modifier = Modif
 @Composable
 private fun SongVolumesSheet(volumes: VolumesControl, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { volumes.onLook() }
+    // A sheet that closes under the finger does not tell that a slider was let go.
+    val letGo by rememberUpdatedState(volumes.onLetGo)
+    DisposableEffect(Unit) { onDispose { letGo() } }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

@@ -203,6 +203,23 @@ class KaraokeOnThePhoneTest {
     }
 
     @Test
+    fun `a switch that the page does not answer leaves the song playing as it was`() = rig { rig ->
+        val song = rig.songs().first()
+        rig.queue.playNow(song)
+        rig.karaoke.setSinger(Singer.OFF)
+        rig.pageAnswers = false
+        val before = rig.playback.state.value to rig.playback.played.toList()
+
+        assertFalse(rig.queue.switchCurrentMode(song.item.id))
+        runCurrent()
+
+        assertEquals(before, rig.playback.state.value to rig.playback.played.toList())
+        assertEquals("r7/media/with.mp4", rig.plays)
+        assertEquals(true, rig.playback.state.value?.isPlaying)
+        assertEquals(song.item.id, rig.queue.nowPlaying.value?.item?.id)
+    }
+
+    @Test
     fun `a singer switched off while the parts played is off on a TV too`() = rig { rig ->
         val song = rig.songs().first()
         val notices = mutableListOf<QueueNotice>()

@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -72,6 +74,7 @@ class SongVolumes(
 
     /** What was set when the finger came down on a slider; null when none is on one. */
     private var held: KaraokeSettings? = null
+    private val following = Mutex()
 
     private class Making(val song: KaraokeSongId) {
         lateinit var job: Job
@@ -127,13 +130,18 @@ class SongVolumes(
         scope.launch { followTheSinger(song) }
     }
 
-    /** Without its parts only the page's other file takes the singer away, or brings one back. */
-    private suspend fun followTheSinger(song: KaraokeSongId) {
+    /**
+     * Without its parts only the page's other file takes the singer away, or brings one back. A page that does not
+     * answer is asked once for each choice, and not again each time the song plays on after it had to load.
+     */
+    private suspend fun followTheSinger(song: KaraokeSongId) = following.withLock {
         val item = KaraokeIds.id(song)
         val partsAreComing = making?.let { it.song == song && it.job.isActive } == true
-        if (held != null || partsAreComing || !playsTheOtherFile(item)) return
-        Diag.log("karaoke", "dewidebug ${item.value} has no parts here; singer=${karaoke.settings.value.singer}")
-        player.startAgain(item)
+        val isDue = playsTheOtherFile(item) && !karaoke.wasAskedForIt(song)
+        if (isDue && held == null && !partsAreComing) {
+            Diag.log("karaoke", "dewidebug ${item.value} has no parts here; singer=${karaoke.settings.value.singer}")
+            player.startAgain(item)
+        }
     }
 
     private fun prepare(song: KaraokeSongId, scope: CoroutineScope, asked: Boolean) {
