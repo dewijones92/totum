@@ -84,7 +84,7 @@ internal fun BoxScope.Followed(
                 drag(down.id) { change ->
                     val from = last
                     val by = change.position - from
-                    (1..BETWEEN).forEach { nth ->
+                    for (nth in 1..BETWEEN) {
                         val to = if (nth == BETWEEN) change.position else from + by * (nth / BETWEEN.toFloat())
                         finger(last, to)
                         last = to
