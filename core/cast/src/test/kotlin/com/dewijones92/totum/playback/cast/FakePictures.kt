@@ -13,11 +13,16 @@ internal class WorkClock {
     }
 }
 
-/** Makes 25 pictures a second that are a few bytes each. [speed] is how many times faster than real time it is. */
+/**
+ * Makes 25 pictures a second that are a few bytes each. [speed] is how many times faster than real time it is, and
+ * [readShare] how much of its time it waits for the source. The film has pictures up to [lastsUs].
+ */
 internal class FakePictureEngine(
     private val source: PictureProbe = PictureProbe("video/hevc", 3840, 2160, 20_000_000L),
     private val clock: WorkClock = WorkClock(),
     private val keyAfter: Int = 0,
+    private val lastsUs: Long = Long.MAX_VALUE,
+    private val readShare: Double = 0.0,
     private val speed: (ConvertPlan, atUs: Long) -> Double = { _, _ -> 10.0 },
 ) : PictureEngine {
     val plans = CopyOnWriteArrayList<ConvertPlan>()
@@ -47,14 +52,23 @@ internal class FakePictureEngine(
         val pps = if (changesItsMind && plans.size > 1) OTHER_PPS else PPS
         sink.parameters(START + SPS + START + pps)
         var late = 0
-        var atUs = plan.startUs
-        while (atUs < plan.endUs && !sink.stale()) {
-            clock.works((FRAME_US / 1_000 / speed(plan, atUs)).toLong())
+        val schedule = FrameSchedule(plan.startUs, plan.endUs, mostFps = 30)
+        val film = sequence {
+            for (atUs in plan.startUs until minOf(plan.endUs, lastsUs) step FRAME_US) {
+                schedule.takes(atUs)
+                yield(atUs)
+            }
+            yieldAll(schedule.rest())
+        }
+        for (atUs in film) {
+            if (sink.stale()) return
+            val tookMs = (FRAME_US / 1_000 / speed(plan, atUs)).toLong()
+            clock.works(tookMs)
+            sink.hasRead((tookMs * readShare * 1_000_000).toLong())
             val due = atUs >= sink.nextKeyUs
             val key = due && late++ >= keyAfter || atUs == plan.startUs
             if (key) late = 0
             sink.picture(atUs, key, START + if (key) KEY else OTHER)
-            atUs += FRAME_US
             sink.waitWhileAhead()
         }
     }

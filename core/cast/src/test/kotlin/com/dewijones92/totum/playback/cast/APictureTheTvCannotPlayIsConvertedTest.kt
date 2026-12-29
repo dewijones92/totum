@@ -125,6 +125,22 @@ class APictureTheTvCannotPlayIsConvertedTest {
     }
 
     @Test
+    fun `a refused film that is started afresh goes as it is again, and once refused it stays converted`() {
+        val item = film("avc-bframes-moov-faststart.mp4")
+        fun height() = Regex("height=\"(\\d+)\"").find(sent(item).second)?.groupValues?.get(1)
+        val original = height()
+        assertEquals("converted", server.refusedThere("film"))
+        assertEquals("1080", height())
+
+        assertEquals("started afresh", original, height())
+        assertEquals(1, pictures.opened.size)
+        assertEquals("converted", server.refusedThere("film"))
+        assertEquals("1080", height())
+        assertEquals(720, server.stepDown("film")?.toHeight)
+        assertEquals("720", height())
+    }
+
+    @Test
     fun `a phone that is too slow sends the sound alone, and the card says that it is too slow`() {
         speed = { _, _ -> 0.3 }
 

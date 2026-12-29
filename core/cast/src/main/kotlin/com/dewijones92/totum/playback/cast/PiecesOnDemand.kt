@@ -99,6 +99,7 @@ internal class PiecesOnDemand(
         var found = store.get(n)
         while (found == null) {
             failure?.let { throw IllegalStateException("$name failed: ${it.message}", it) }
+            if (n > lastReal) return making.pastTheEnd(n, lastReal)
             val left = deadline - System.currentTimeMillis()
             check(left > 0) { "$name segment $n not ready in ${waitMs}ms (produced=$produced)" }
             lock.wait(left)

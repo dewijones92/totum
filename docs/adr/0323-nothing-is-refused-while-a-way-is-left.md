@@ -75,9 +75,13 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
   come out one height lower than it could, for that one time, because the film that plays is still being made.
 - *A size the encoder refuses* is followed by the next smaller one. That is not remembered either: an encoder also refuses while others hold what
   it needs. When it takes no size at all, the card does not call the phone slow.
+- *The end.* Sound often lasts a little longer than the picture. A rest of less than half a second is no piece of its own, because no picture
+  need be in it, and the last piece is that much longer. Whoever waits for a piece that turns out not to exist hears so at once.
+- *A film that was refused and is started afresh* goes as it is again. Only what is sent once more is converted.
 - *A slow or hot phone.* The first piece is made before the device hears of the film. Slower than 1.2 times real time means one height lower. So do,
   while it plays, three slow pieces in a row or a phone that Android calls severely hot, from the same place. Below 480p the sound goes alone, and
-  the card says that the phone is too slow. It never just stops.
+  the card says that the phone is too slow. It never just stops. Where three quarters of the time or more went into reading the film, the source
+  was slow and not the phone. A smaller picture would read just as much, so nothing is stepped down then. The three quarters are Claude's choice.
 - *A decoder that breaks down.* One that says it takes the film comes before one that does not say so. When it breaks before the first picture,
   the next one is tried.
 - *A film Android has no decoder for,* or on which all of Android's broke down, goes to the FFmpeg that is in the app for playing. It reads MPEG-2

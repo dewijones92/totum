@@ -1007,7 +1007,7 @@ public class CastStreamServer(
 
     public fun urlFor(item: CastItem, format: CastFormat = CastFormat.DASH): String? {
         if (!resent.soundOnlyNext.remove(item.mediaId)) {
-            return pieces(item, format, mayConvert = conversions.allowedFor(item, item.mediaId in resent.converted))
+            return pieces(item, format, mayConvert = conversions.allowedFor(item, resent.wasRefused(item.mediaId)))
         }
         return pieces(item.soundOnly(), format)
             ?.also { facts.about(item.mediaId) { copy(picture = Part.LeftOut(Why(Reason.REFUSED))) } }

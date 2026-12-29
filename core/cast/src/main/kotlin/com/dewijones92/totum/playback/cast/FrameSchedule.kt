@@ -16,7 +16,7 @@ public class FrameSchedule(private val startUs: Long, private val endUs: Long, m
     public fun holesBefore(untilUs: Long): List<Long> {
         val last = lastUs
         val until = untilUs.coerceAtMost(endUs)
-        if (until - (last ?: startUs) <= (if (last == null) LATE_US else HOLE_US)) return emptyList()
+        if (until - (last ?: startUs) <= (if (last == null) LATE_US else LONGEST_HOLE_US)) return emptyList()
         val holes = generateSequence(if (last == null) startUs else nextSecond(last), ::nextSecond)
             .takeWhile { it <= until - gapUs }
             .toList()
@@ -36,12 +36,13 @@ public class FrameSchedule(private val startUs: Long, private val endUs: Long, m
 
     private fun nextSecond(us: Long): Long = (us / SECOND_US + 1) * SECOND_US
 
-    private companion object {
-        const val SECOND_US = 1_000_000L
-        const val GAP_PARTS = 3
-        const val WHOLE_PARTS = 4
-        const val HOLE_US = 500_000L
-        const val LATE_US = 100_000L
+    public companion object {
+        /** So long a picture simply stays up. Only what is longer than this is sure to get a picture of its own. */
+        public const val LONGEST_HOLE_US: Long = 500_000L
+        private const val SECOND_US = 1_000_000L
+        private const val GAP_PARTS = 3
+        private const val WHOLE_PARTS = 4
+        private const val LATE_US = 100_000L
     }
 }
 

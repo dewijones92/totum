@@ -23,6 +23,15 @@ internal class ConvertPace(
 
     fun forget() = tooMuch.clear()
 
+    /**
+     * What a stretch of work took. The codecs go on while the film is read, so with the time for reading simply taken
+     * off a slow phone would look fast. But where it is nearly all of the time, the codecs waited for the source.
+     */
+    class Took(val ms: Long, private val readNs: Long) {
+        val readMs: Long get() = readNs / NANOS_PER_MILLI
+        val isTheSource: Boolean get() = readMs * PERCENT >= ms * NEARLY_ALL
+    }
+
     /** Films are opened together, as with a queue, and side by side each would find the phone too slow. */
     fun <T> oneByOne(trial: () -> T): T = synchronized(trials, trial)
 
@@ -59,18 +68,32 @@ internal class ConvertPace(
     inner class Trial(private val isLast: Boolean, private val turn: Turn) {
         private var began: Long? = null
         private var firstUs = 0L
+        private var readNs = 0L
+
+        fun hasRead(ns: Long) {
+            readNs += ns
+        }
 
         fun made(atUs: Long) {
             val from = began ?: now().also {
                 began = it
                 firstUs = atUs
+                readNs = 0
             }
             val tookMs = now() - from
             val madeMs = (atUs - firstUs) / MICROS_PER_MILLI
             val enough = if (isLast) REAL_TIME else WITH_ROOM
             if (tookMs >= TRIAL_MS && madeMs * PERCENT < tookMs * enough) {
                 val wasAlone = turn.wasAlone()
-                if (!isLast || wasAlone) throw TooSlow("${madeMs}ms of the film took ${tookMs}ms", wasAlone)
+                val took = Took(tookMs, readNs)
+                if (!took.isTheSource && (!isLast || wasAlone)) {
+                    throw TooSlow("${madeMs}ms of the film took ${tookMs}ms, ${took.readMs}ms of it to read", wasAlone)
+                }
+                Diag.log(
+                    "cast",
+                    "dewidebug a trial goes on: ${madeMs}ms of the film took ${tookMs}ms " +
+                        "[to read=${took.readMs}ms, alone=$wasAlone]",
+                )
                 began = null
             }
         }
@@ -83,19 +106,19 @@ internal class ConvertPace(
         private var told = false
 
         @Synchronized
-        fun made(pieceMs: Long, tookMs: Long, wasAlone: Boolean) {
+        fun made(pieceMs: Long, took: Took, wasAlone: Boolean) {
             pieces++
-            val percent = pieceMs * PERCENT / tookMs.coerceAtLeast(1)
+            val percent = pieceMs * PERCENT / took.ms.coerceAtLeast(1)
             slowInARow = when {
                 percent >= REAL_TIME -> 0
-                wasAlone -> slowInARow + 1
+                wasAlone && !took.isTheSource -> slowInARow + 1
                 else -> slowInARow
             }
             if (pieces <= LOG_FIRST || pieces % LOG_EVERY == 0 || percent < REAL_TIME) {
                 Diag.log(
                     "cast",
-                    "dewidebug $label: a piece was made in ${tookMs}ms, $percent% of real time " +
-                        "[too hot=${tooHot()}, alone=$wasAlone]",
+                    "dewidebug $label: a piece was made in ${took.ms}ms, $percent% of real time " +
+                        "[to read=${took.readMs}ms, too hot=${tooHot()}, alone=$wasAlone]",
                 )
             }
             val why = when {
@@ -111,6 +134,8 @@ internal class ConvertPace(
 
     private companion object {
         const val MICROS_PER_MILLI = 1_000L
+        const val NANOS_PER_MILLI = 1_000_000L
+        const val NEARLY_ALL = 75
         const val PERCENT = 100
         const val REAL_TIME = 100
         const val WITH_ROOM = 120

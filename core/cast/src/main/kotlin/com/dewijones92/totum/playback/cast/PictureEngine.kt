@@ -41,6 +41,9 @@ public interface ConvertSink {
     public fun stale(): Boolean
     public fun waitWhileAhead()
 
+    /** How long a read from the source took. A slow source is no slow phone. */
+    public fun hasRead(ns: Long): Unit = Unit
+
     /** What the encoder says before its first picture. */
     public fun parameters(bytes: ByteArray)
     public fun picture(atUs: Long, key: Boolean, bytes: ByteArray)

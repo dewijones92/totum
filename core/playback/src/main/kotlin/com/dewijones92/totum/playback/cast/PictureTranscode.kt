@@ -73,7 +73,8 @@ internal class PictureTranscode(
     private fun feed(): Int {
         if (sourceDone) return 0
         val room = asked { room() } ?: return 0
-        val bytes = extractor.readSampleData(room, 0)
+        val bytes: Int
+        sink.hasRead(measureNanoTime { bytes = extractor.readSampleData(room, 0) })
         if (bytes < 0) {
             if (mayBreakOff && EarlyEnds.isTooSoon(lastFedUs, plan.endUs, plan.trustedEndUs)) {
                 throw EarlyEnd(lastFedUs, "the picture ended at ${lastFedUs / MILLI}ms of ${plan.endUs / MILLI}ms")
@@ -85,7 +86,7 @@ internal class PictureTranscode(
             if (!inHalves && isMpeg2 && Mpeg2Fields.areIn(room, bytes)) takeOneHalf()
             val isLonger = isMpeg2 && Mpeg2Fields.areThreeIn(room, bytes)
             asked { queue(bytes, order.marked(lastFedUs, isLonger)) }
-            extractor.advance()
+            sink.hasRead(measureNanoTime { extractor.advance() })
         }
         return 1
     }

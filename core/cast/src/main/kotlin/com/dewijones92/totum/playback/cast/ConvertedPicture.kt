@@ -32,7 +32,7 @@ internal class ConvertedPicture(
     override val durationMs: Long get() = made.endUs / MICROS_PER_MILLI
     override val timeline: List<VideoSegment> get() = (0 until made.pieces).map {
         val startMs = it * PIECE_MS
-        VideoSegment(startMs, minOf(PIECE_MS, durationMs - startMs))
+        VideoSegment(startMs, if (it == made.pieces - 1) durationMs - startMs else PIECE_MS)
     }
     override val describe: String get() = "$codecs $shape, converted from $source by ${engine.summary}"
 
@@ -98,7 +98,9 @@ internal class ConvertedPicture(
 
         val config: ByteArray get() = AvcBytes.config(checkNotNull(parameters) { "no picture was made yet" })
 
-        override val pieces: Int get() = ((endUs + PIECE_US - 1) / PIECE_US).toInt()
+        /** Sound often lasts a bit longer than the picture. A rest so short may have no picture, so it is no piece. */
+        override val pieces: Int
+            get() = ((endUs + PIECE_US - FrameSchedule.LONGEST_HOLE_US) / PIECE_US).toInt().coerceAtLeast(1)
 
         fun keepsUp(): Boolean = try {
             val began = now()
@@ -145,8 +147,14 @@ internal class ConvertedPicture(
             private var frames = ArrayList<VideoFrame>()
             private var ahead: AvcBytes.Parameters? = null
             private var busySince = now()
+            private var readNs = 0L
 
-            override val nextKeyUs: Long get() = placeUs(if (frames.isEmpty()) piece else piece + 1)
+            override val nextKeyUs: Long
+                get() = when {
+                    frames.isEmpty() -> placeUs(piece)
+                    piece == pieces - 1 -> Long.MAX_VALUE
+                    else -> placeUs(piece + 1)
+                }
 
             override fun stale(): Boolean = run.stale()
 
@@ -154,6 +162,11 @@ internal class ConvertedPicture(
                 val before = now()
                 run.waitWhileAhead(piece)
                 busySince += now() - before
+            }
+
+            override fun hasRead(ns: Long) {
+                readNs += ns
+                trial?.hasRead(ns)
             }
 
             override fun parameters(bytes: ByteArray) {
@@ -183,9 +196,10 @@ internal class ConvertedPicture(
                 run.publish(piece, Fmp4.videoSegment(piece + 1, frames, lastFor, FrameClock.MILLISECONDS))
                 // The first piece of a run waits for the source and the codecs, so it says nothing of the pace.
                 val wasAlone = turn.wasAlone()
-                if (piece > first) watch.made(PIECE_MS, now() - busySince, wasAlone)
+                if (piece > first) watch.made(PIECE_MS, ConvertPace.Took(now() - busySince, readNs), wasAlone)
                 trial = null
                 busySince = now()
+                readNs = 0
                 frames = ArrayList()
                 piece++
             }

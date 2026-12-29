@@ -93,6 +93,27 @@ class ConvertedPictureTest {
     }
 
     @Test
+    fun `every piece that is told can be had, however little longer the sound lasts`() {
+        listOf(0L, 20, 100, 400, 499, 500, 501, 900, 3_999).forEach { longerMs ->
+            val soundUs = 20_000_000 + longerMs * 1_000
+            val film = { picture(FakePictureEngine(lastsUs = 20_000_000)).ready(soundUs = soundUs) }
+            val told = film().timeline
+            assertEquals("$longerMs", 20_000 + longerMs, told.sumOf { it.durationMs })
+
+            film().run { told.indices.forEach { assertEquals(it * 4_000L, times(segment(it, none)).first) } }
+            film().run { assertEquals(told.last().startMs, times(segment(told.lastIndex, none)).first) }
+        }
+    }
+
+    @Test
+    fun `pictures in a last bit that is too short for a piece go with the one before`() {
+        val picture = picture(FakePictureEngine()).ready(soundUs = 20_280_000)
+
+        assertEquals(listOf(4_000L, 4_000, 4_000, 4_000, 4_280), picture.timeline.map { it.durationMs })
+        assertEquals(List(4) { it * 4_000L to 100 } + (16_000L to 107), List(5) { times(picture.segment(it, none)) })
+    }
+
+    @Test
     fun `with no length at all it says so`() {
         val picture = picture(FakePictureEngine(PictureProbe("video/hevc", 1920, 1080, UNKNOWN_US)))
 
@@ -168,6 +189,25 @@ class ConvertedPictureTest {
         val again = FakePictureEngine(clock = WorkClock(), speed = slowAt1080)
         assertEquals(720, picture(again).ready().height)
         assertEquals(listOf(720), again.plans.map { it.shape.rung })
+    }
+
+    @Test
+    fun `a slow source is not taken for a slow phone`() {
+        val slowly = { FakePictureEngine(clock = clock, readShare = 0.95) { _, _ -> 0.6 } }
+        val picture = picture(slowly()).ready()
+        assertEquals(1080, picture.height)
+        List(5) { picture.segment(it, none) }
+        assertEquals(emptyList<String>(), fellBehind.toList())
+        picture.close()
+
+        assertEquals("and nothing is remembered", 1080, picture(slowly()).ready().height)
+    }
+
+    @Test
+    fun `a slow phone is found out also where reading takes half of the time`() {
+        val slowAt1080 = { plan: ConvertPlan, _: Long -> if (plan.shape.rung == 1080) 0.5 else 2.0 }
+
+        assertEquals(720, picture(FakePictureEngine(clock = clock, readShare = 0.5, speed = slowAt1080)).ready().height)
     }
 
     @Test

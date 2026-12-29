@@ -9,12 +9,15 @@ internal class SentOnceMore {
     val steppingDown: MutableSet<String> = ConcurrentHashMap.newKeySet()
     val soundOnlyNext: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** Refused as it was, so its picture is converted from now on. */
+    /** Refused as it was, so its picture is converted until it starts afresh. */
     val converted: MutableSet<String> = ConcurrentHashMap.newKeySet()
     val ceilings = ConcurrentHashMap<String, PictureCeiling>()
     val codecSteps = ConcurrentHashMap<String, Int>()
     val triedAfterwards = ConcurrentHashMap<String, Pair<String, VideoCodecFamily>>()
     val versions = ConcurrentHashMap<String, Int>()
+
+    /** Of what opens next. One that starts afresh goes as it is, because [isWhatOpens] forgets this too. */
+    fun wasRefused(mediaId: String): Boolean = mediaId in converted && mediaId in steppingDown
 
     /** Asked once for every session: whether it is the same item once more. */
     fun isWhatOpens(mediaId: String): Boolean {
