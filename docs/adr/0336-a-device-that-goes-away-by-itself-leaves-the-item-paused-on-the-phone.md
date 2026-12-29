@@ -42,7 +42,7 @@ still hears it go on, and a move from one device to another is no loss.
   place counts, because the TV may have played on for a minute. An item that was started on the phone meanwhile keeps the phone's place, also when it
   is paused again (`OnlyWaitsHere`). An answer that comes after another device was chosen is dropped (`LinkIsBack`).
   A link that is back when another device already has the item is let go, and the TV plays on: it would else count as chosen, and choosing that TV
-  later would do nothing.
+  later would do nothing. The end of that session moves nothing to the phone (`anotherDeviceHas`), so the other device plays on undisturbed.
 - **Play that is pressed here at once counts.** The session tells of the loss before the player says that it is paused, so for up to 2 s the app shows
   the item as waiting (`WaitsHere`). Play ends that. Whoever connects after a loss knows of it too, but the place is saved only once (`GoneDevices`).
 - **A page that comes back** finds the item paused on the phone and offers "▶️ Watch here".
@@ -111,4 +111,4 @@ The same song had ended with auto-play next off, so nothing followed. Only the l
 `APageThatGoesAwayTest`, `CastLinkTest`, `WaitsHereTest`, `GoneDevicesTest` and `TimeMappedCastPlayerTest` on the JVM; `ADeviceThatGoesAwayPausesHereTest` with the real service, a stand-in page and a stand-in Totum TV;
 `AnItemThatIsOverIsFollowedAgainTest` plays an item twice over the real bridge and the real DLNA code against a made-up renderer, and
 tries every order of three commands out of sixteen; `UnheardFetchesTest` has the log line. `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest` and `AutoAdvanceLoopTest` have the queue that stays. `page-goodbye-check.py` closes and reloads the real page in a real browser and measures how long it is away. A Chromecast was not tried, and
-no test ends the link that is back.
+no test ends the link that is back; `AfterTheMoveTest` has the rule that this moves nothing.
