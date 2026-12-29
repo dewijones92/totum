@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -35,7 +36,10 @@ internal fun Sponge(board: Board, at: () -> Offset) {
             }
             .size(side)
             .testTag(KIDS_SPONGE_TAG)
-            .graphicsLayer { rotationZ = sin(at().x / size.width * 5f) * 9f }
+            .graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+                rotationZ = sin(at().x / size.width * 5f) * 9f
+            }
             .drawBehind { soapySponge() },
     )
 }

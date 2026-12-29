@@ -18,11 +18,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
@@ -95,6 +97,7 @@ private fun Planned(wide: Float, tall: Float, corner: Offset, modifier: Modifier
     Modifier.offset { IntOffset(corner.x.roundToInt(), corner.y.roundToInt()) }
         .sized(wide, tall)
         .then(modifier)
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithCache {
             val thick = size.height * 0.07f
             val shape = battlements(Size(size.width - thick, size.height - thick))
