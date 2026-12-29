@@ -10,10 +10,10 @@ import java.util.concurrent.ConcurrentHashMap
 /** All that was chosen and that is worked into what a device is sent, at the moment when it was given some of it. */
 internal data class MadeWith(
     val settings: SoundSettings,
-    val gate: SpeechGate,
     val silenceMode: SilenceMode = SilenceMode.DEFAULT,
     /** Which of its captions is shown. */
     val caption: Int? = null,
+    val gate: SpeechGate = SpeechGate.OFF,
 ) {
 
     /** Null when it is the same there. Without the boost nobody listens for speech, and what is not cut has no mode. */

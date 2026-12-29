@@ -87,7 +87,7 @@ internal class CastStreams(
     )
 
     val held: HeldThere =
-        HeldThere(server, silences) { MadeWith(SoundSettings(boost = boostNow()), gateNow(), silenceMode()) }
+        HeldThere(server, silences) { MadeWith(SoundSettings(boost = boostNow()), silenceMode(), gate = gateNow()) }
             .also { server.firstSound = it }
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?

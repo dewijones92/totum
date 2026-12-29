@@ -29,7 +29,7 @@ class HeardAtOnceTest {
         }
     }
 
-    private var wanted = MadeWith(SoundSettings(), SpeechGate.OFF)
+    private var wanted = MadeWith(SoundSettings())
 
     /** Null until a device asked for the first piece: then it is made as it is wanted at that moment. */
     private var has: Held? = Held.MadeHere(wanted)
@@ -68,8 +68,8 @@ class HeardAtOnceTest {
         }.takeUnless { isThePhone }
     }
 
-    private fun chooses(boost: VolumeBoost, gate: SpeechGate = wanted.gate) {
-        wanted = MadeWith(SoundSettings(boost = boost), gate)
+    private fun chooses(boost: VolumeBoost) {
+        wanted = wanted.copy(settings = SoundSettings(boost = boost))
         heard.changed("the boost is $boost now")
     }
 
@@ -188,7 +188,7 @@ class HeardAtOnceTest {
         passes(5_000)
         assertNull(news)
 
-        has = Held.MadeHere(MadeWith(SoundSettings(), SpeechGate.OFF))
+        has = Held.MadeHere(MadeWith(SoundSettings()))
         isThePhone = true
         chooses(VolumeBoost.EVEN_OUT)
         passes(5_000)
@@ -276,7 +276,7 @@ class HeardAtOnceTest {
 
     @Test
     fun `skip silences and how they are cut are sent again too, and are told on that button`() {
-        val cut = MadeWith(SoundSettings(skipSilence = true), SpeechGate.OFF, SilenceMode.SMART)
+        val cut = MadeWith(SoundSettings(skipSilence = true), SilenceMode.SMART)
         for (choice in listOf(cut, cut.copy(silenceMode = SilenceMode.STANDARD), cut.withSilencesCut(false))) {
             done.clear()
             wanted = choice
@@ -332,7 +332,7 @@ class HeardAtOnceTest {
     @Test
     fun `a page is sent it again for its silences, because every place on its clock moves`() {
         isAPage = true
-        wanted = MadeWith(SoundSettings(skipSilence = true), SpeechGate.OFF)
+        wanted = MadeWith(SoundSettings(skipSilence = true))
         heard.changed("silences")
         passes(HeardAtOnce.QUIET_MS)
 
@@ -341,13 +341,15 @@ class HeardAtOnceTest {
 
     @Test
     fun `listening for speech counts only with the boost, and has no word on the boost button`() {
-        chooses(VolumeBoost.OFF, SpeechGate.LIFT)
+        wanted = MadeWith(SoundSettings(), gate = SpeechGate.LIFT)
+        heard.changed("speech")
         passes(5_000)
         assertEquals(emptyList<String>(), done)
 
-        val boosted = MadeWith(SoundSettings(boost = VolumeBoost.AUTO), SpeechGate.OFF)
+        val boosted = MadeWith(SoundSettings(boost = VolumeBoost.AUTO))
         has = Held.MadeHere(boosted)
-        chooses(VolumeBoost.AUTO, SpeechGate.LIFT)
+        wanted = boosted.copy(gate = SpeechGate.LIFT)
+        heard.changed("speech")
         passes(HeardAtOnce.QUIET_MS)
 
         assertEquals(sentOnce, done)

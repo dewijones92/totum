@@ -2,7 +2,6 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.playback.SoundSettings
-import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,7 +21,7 @@ class HeldThereTest {
     private var mode = SilenceMode.SMART
     private val silences = SilencesChosen()
     private val news = mutableListOf<String>()
-    private val held = HeldThere(sent, silences) { MadeWith(SoundSettings(boost = boost), SpeechGate.OFF, mode) }
+    private val held = HeldThere(sent, silences) { MadeWith(SoundSettings(boost = boost), mode) }
         .apply { onChosen = { news += it } }
 
     private val twoLanguages = listOf("en", "cy").map { CastSubtitleSource("https://example.com/$it.vtt", it, it) }
