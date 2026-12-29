@@ -1,5 +1,6 @@
 package com.dewijones92.totum.browser.app
 
+import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,13 +18,13 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.StorageController
 import java.time.LocalDate
 
-internal class BrowserHome(context: Context) {
+internal class BrowserHome(private val app: Application) {
     enum class Clearing { NOT_ASKED, ASKED, BUSY, DONE, FAILED }
 
-    private val prefs = context.getSharedPreferences("totum-browser", Context.MODE_PRIVATE)
-    private val runtime = Engine.runtime(context)
+    private val prefs = app.getSharedPreferences("totum-browser", Context.MODE_PRIVATE)
+    private val runtime = Engine.runtime(app)
     val guard: Guard = Guard(runtime, ::load, ::sessions, ::newWindow)
-    val shelf: TabShelf = TabShelf(runtime, prefs, guard, isTablet = isTablet(context))
+    val shelf: TabShelf = TabShelf(runtime, prefs, guard, isTablet = isTablet(app))
     val engineAge: Long? = EngineAge.daysOld(BuildConfig.ENGINE, LocalDate.now())
     val engineIsOld: Boolean = EngineAge.isOld(BuildConfig.ENGINE, LocalDate.now())
 
@@ -74,6 +75,7 @@ internal class BrowserHome(context: Context) {
         prefs.edit(commit = true) { clear() }
         runtime.storageController.clearData(StorageController.ClearFlags.ALL).whenDone(
             {
+                letGoOfClosedPages()
                 BrowserLog.happened(Happened.CLEARED)
                 clearing = Clearing.DONE
             },
@@ -84,6 +86,9 @@ internal class BrowserHome(context: Context) {
             },
         )
     }
+
+    @Suppress("DEPRECATION")
+    private fun letGoOfClosedPages() = app.onLowMemory()
 
     private fun load(tab: TabId, address: PageAddress) = shelf.load(tab, address)
 

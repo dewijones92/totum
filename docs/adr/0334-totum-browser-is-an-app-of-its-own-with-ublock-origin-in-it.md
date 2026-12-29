@@ -44,6 +44,10 @@ hides, brings back and survives its own update inside an app of ours, and that t
   Protected films and cookies inside another site's page: asked, each time. A page opens no other app.
 - **Private tabs** keep nothing on the device, and uBlock works in them. **"Clear everything"** closes the tabs and forgets every sign-in, cookie
   and permission; what somebody hid stays.
+- **"Forgets" means on the disk too.** Left alone, the engine keeps a cleared cookie readable in its log for as long as the app runs and often longer,
+  and the file of a page that was just closed for over a minute. So the cookie log is overwritten by the next write (two settings that the
+  engine takes only at its start, from a file: `Engine.kt`), and after clearing the engine is told that memory is short, which makes it let
+  go of closed pages at once. If the browser is killed in that moment, the engine deletes such files itself when it next starts.
 - **Nothing is kept of where somebody went.** There is no history and there are no saved passwords. The ordinary tabs that are open come back
   asleep after a restart, and load when they are opened.
 - **The log has counts only**, never an address, a title or a typed word.
@@ -103,6 +107,7 @@ never finishes half of an older browser, because the old file is gone from its a
 ## How it is tested
 
 `:core:browser` on the JVM: addresses, walls, tabs, the door, the age of the engine. On Android 8, 14 and 16, against small made-up sites on the
-device itself: the walls and the private tab, each once with uBlock Origin and once without, where the same advert must then be seen; the files left on
-the device after a private tab; "Clear everything"; and what another app can do at the door. The kid lock's answer is tested in Totum. Every one of these
+device itself: the walls and the private tab, each once with uBlock Origin and once without, where the same advert must then be seen; that
+no file on the device holds a private tab's cookie, or an ordinary one's after "Clear everything"; and what another app can do at the door. The build
+that is shrunk for a release is opened once on Android 14, because shrinking can break what the other tests see working. The kid lock's answer is tested in Totum. Every one of these
 devices is an emulator with the chip of a PC: they say nothing about ARM, real speed or protected films.
