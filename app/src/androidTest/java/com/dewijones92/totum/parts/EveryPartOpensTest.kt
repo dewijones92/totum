@@ -31,7 +31,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ApplicationProvider
 import com.dewijones92.totum.R
 import com.dewijones92.totum.SharedLink
 import com.dewijones92.totum.common.HttpUrl
@@ -71,7 +70,7 @@ class EveryPartOpensTest {
         },
     )
 
-    private val everything = EverythingSetUp(ApplicationProvider.getApplicationContext(), container)
+    private val everything = EverythingSetUp(container)
     private var shown: AppContainer = container
 
     @After

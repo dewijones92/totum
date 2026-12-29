@@ -8,6 +8,7 @@ import com.dewijones92.totum.dailyalarms.SharedPrefsDailyAlarmStore
 import com.dewijones92.totum.support.StoresOfTheirOwn
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 import java.time.Instant
 
@@ -44,6 +45,9 @@ class TheStoresOnThePhoneKeepWhatWasChosenTest {
 
         assertEquals(emptyList<DailyAlarm>(), alarmsFromTheStore().view.value.alarms)
     }
+
+    @Test
+    fun aStoreThatAsksForTheApplicationStaysOutOfTheRealOnesToo() = assertSame(stores, stores.applicationContext)
 
     private fun alarmsFromTheStore() = DailyAlarmController(
         SharedPrefsDailyAlarmStore(stores),
