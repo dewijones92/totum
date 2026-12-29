@@ -34,14 +34,14 @@ object SilentWav {
 
 object GappedWav {
 
-    fun bytes(bursts: Int, toneMs: Int, gapMs: Int): ByteArray {
+    fun bytes(bursts: Int, toneMs: Int, gapMs: Int, amplitude: Double = AMPLITUDE): ByteArray {
         val toneSamples = SAMPLE_RATE * toneMs / MILLIS
         val gapSamples = SAMPLE_RATE * gapMs / MILLIS
         val samples = bursts * (toneSamples + gapSamples)
         val body = ByteBuffer.allocate(samples * BYTES_PER_SAMPLE).order(ByteOrder.LITTLE_ENDIAN)
         repeat(bursts) {
             for (i in 0 until toneSamples) {
-                body.putShort((AMPLITUDE * sin(2 * PI * TONE_HZ * i / SAMPLE_RATE)).toInt().toShort())
+                body.putShort((amplitude * sin(2 * PI * TONE_HZ * i / SAMPLE_RATE)).toInt().toShort())
             }
             repeat(gapSamples) { body.putShort(0) }
         }
