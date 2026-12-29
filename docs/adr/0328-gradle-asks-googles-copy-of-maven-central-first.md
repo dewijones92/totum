@@ -8,7 +8,7 @@ updated: 2026-12-29
 # 328. Gradle asks Google's copy of Maven Central first, and goes on when it fails
 
 - Status: Accepted
-- Date: 2026-12-29 (Claude's choice while Dewi is away)
+- Date: 2026-12-29 (Claude's choice)
 
 ## Context
 

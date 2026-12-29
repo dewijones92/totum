@@ -7,7 +7,7 @@ updated: 2026-12-26
 
 # 291. A message is told where every word of it can be read
 
-- Status: Accepted (the design and the words are Claude's while Dewi is away)
+- Status: Accepted (the design and the words are Claude's)
 - Date: 2026-12-26
 - Amends: [ADR 128](0128-undo-already-queued-and-not-for-me-share-the-queue-entry-seam.md) (its one snackbar is now this
   bar, on every page) and [ADR 101](0101-torrent-results-carry-trust-badges.md) (a warning no longer has to come first

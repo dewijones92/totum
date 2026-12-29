@@ -194,7 +194,7 @@ private fun HomeButtons(job: HomeJob, local: DownloadState, home: HomeSection) {
         }
         if (offers.retry) {
             TextButton(onClick = { home.onRetry(id) }) {
-                Text(stringResource(if (job.retrying) R.string.downloads_retry_now else R.string.downloads_retry))
+                Text(stringResource(offers.retryWords))
             }
         }
         TextButton(onClick = { home.removeOrStop(job) }) { Text(stringResource(offers.remove)) }

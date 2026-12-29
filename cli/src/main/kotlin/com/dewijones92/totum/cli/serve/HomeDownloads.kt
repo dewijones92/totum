@@ -12,10 +12,12 @@ import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DefaultDownloadManager
+import com.dewijones92.totum.data.download.DownloadOrigin
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.data.download.JsonDownloadStore
 import com.dewijones92.totum.data.download.RetryPlan
+import com.dewijones92.totum.data.download.withDownloadOrigin
 import com.dewijones92.totum.data.home.AccountHandover
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobRequest
@@ -109,7 +111,7 @@ internal interface Home {
     suspend fun start(request: HomeJobRequest): Started
     suspend fun jobs(since: String? = null): HomeJobs
     suspend fun cancel(id: String)
-    suspend fun retry(id: String)
+    suspend fun retry(id: String, oneOfMany: Boolean)
     suspend fun fileOf(id: String): File?
     suspend fun receive(id: String, audioOnly: Boolean, declaredBytes: Long, body: InputStream): Received
     suspend fun signIn(handover: AccountHandover): Admission
@@ -291,7 +293,9 @@ internal class HomeDownloads(
                 "maxHeight=${request.maxHeight} decoders=${request.decoders.size} free=${free() / GB}GB " +
                 "byHand=${request.byHand}",
         )
-        manager.download(item, request.audioOnly, request.maxHeight)
+        withDownloadOrigin(if (request.byHand) DownloadOrigin.HAND else DownloadOrigin.AUTOMATIC) {
+            manager.download(item, request.audioOnly, request.maxHeight)
+        }
         if (item.item.thumbnailUrl == null) scope.launch { posters.repair(manager.observeRecords().first()) }
         return Started.Accepted(item.item.id.value)
     }
@@ -332,7 +336,10 @@ internal class HomeDownloads(
 
     override suspend fun cancel(id: String): Unit = manager.delete(MediaItemId(id))
 
-    override suspend fun retry(id: String): Unit = manager.retry(MediaItemId(id))
+    override suspend fun retry(id: String, oneOfMany: Boolean) {
+        val item = MediaItemId(id)
+        if (oneOfMany) manager.retryMany(listOf(item)) else manager.retry(item)
+    }
 
     override suspend fun fileOf(id: String): File? = manager.observeDownloaded().first()
         .firstOrNull { it.playable.item.id.value == id }?.localPath?.let(::File)?.takeIf { it.isFile }

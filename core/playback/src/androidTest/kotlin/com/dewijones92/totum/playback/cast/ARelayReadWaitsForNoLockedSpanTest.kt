@@ -90,12 +90,12 @@ class ARelayReadWaitsForNoLockedSpanTest {
         "https://rr1.googlevideo.com/videoplayback?id=$id&itag=251&clen=$size&mime=audio%2Fwebm"
 
     @Test
-    fun a_range_whose_span_another_reader_holds_is_read_from_upstream_at_once_by_the_relay_factory() {
+    fun a_range_whose_span_another_reader_holds_is_read_from_upstream_at_once_by_the_relay() {
         val id = "lock${System.nanoTime()}"
         val data = ByteArray(DATA_BYTES) { (it % 251).toByte() }
         val (store, held) = lockedStore(id, "yt:$id:251:${data.size}:")
         assertNotNull("the test holds the span the relay will ask for", held)
-        val relay = CachedUpstream(PlaybackCache.relayFactory(store, Upstream(data)), Upstream(data))
+        val relay = CachedUpstream(PlaybackCache.factory(store, Upstream(data)), Upstream(data))
 
         val (took, _) = answered(relay, urlOf(id, data.size), data)
 
@@ -110,7 +110,7 @@ class ARelayReadWaitsForNoLockedSpanTest {
         val (store, held) = lockedStore(id, "yt:$id:251:${data.size}:")
         assertNotNull("the test holds the span the relay will ask for", held)
         val relay = CachedUpstream(
-            PlaybackCache.factory(store, Upstream(data)),
+            PlaybackCache.waiting(store, Upstream(data)),
             Upstream(data),
             BudgetedOpen(budgetMs = SHORT_BUDGET_MS),
         )

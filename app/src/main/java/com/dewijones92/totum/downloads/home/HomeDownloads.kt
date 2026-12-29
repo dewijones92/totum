@@ -601,9 +601,9 @@ class HomeDownloads(
         scope.launch { phoneDownloads.delete(id) }
     }
 
-    fun retry(id: MediaItemId) = acts.retry(listOf(id))
+    fun retry(id: MediaItemId) = acts.retry(listOf(id), oneOfMany = false)
 
-    fun retryMany(ids: Collection<MediaItemId>) = acts.retry(ids)
+    fun retryMany(ids: Collection<MediaItemId>) = acts.retry(ids, oneOfMany = true)
 
     fun forgetAccount() {
         handover.forget()

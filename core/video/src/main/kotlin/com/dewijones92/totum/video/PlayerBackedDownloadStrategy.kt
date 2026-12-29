@@ -88,19 +88,17 @@ class PlayerBackedDownloadStrategy(
         // which fetched the SABR endpoint with a GET and wrote the 2KB refusal as a "download":
         // a file that existed, played nothing, and reported success. Caught by the instrumented
         // test on 2026-08-06. One call decides, the same one playback uses.
-        val sabrBytes = sabr.bytes(url, item, target)
-        val ranged = fetch
-        if (sabrBytes == null && ranged != null) {
-            emitAll(rangedSound(ranged, url, item, target))
-            return@flow
-        }
-        if (sabrBytes == null) {
-            Diag.log("download", "fetching \"${item.item.title}\" from its resolved audio URL")
-            http.download(item.item.copy(mediaUrl = url).let { PlayableItem(it, PlayHandle.Podcast()) }, target, true)
-                .collect { emit(if (it is DownloadState.Downloaded) it.copy(audioOnly = true) else it) }
-            return@flow
-        }
-        emitAll(sabrBytes)
+        val came = soundBehind(url)
+        val bytes = sabr.bytes(url, item, target) ?: overHttp(url, item, target)
+        emitAll(bytes.map { if (it is DownloadState.Downloading) it.copy(came = came) else it })
+    }
+
+    private fun overHttp(url: HttpUrl, item: PlayableItem, target: File): Flow<DownloadState> {
+        fetch?.let { return rangedSound(it, url, item, target) }
+        Diag.log("download", "fetching \"${item.item.title}\" from its resolved audio URL")
+        val sound = PlayableItem(item.item.copy(mediaUrl = url), PlayHandle.Podcast())
+        return http.download(sound, target, true)
+            .map { if (it is DownloadState.Downloaded) it.copy(audioOnly = true) else it }
     }
 
     private suspend fun bothStreams(

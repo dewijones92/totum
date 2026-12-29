@@ -40,7 +40,8 @@ internal class HomeActs(
         each(act, listOf(id)) { client?.cancel(it) }
     }
 
-    fun retry(ids: Collection<MediaItemId>) = each(HomeAct.RETRY, ids) { client?.retry(it) }
+    fun retry(ids: Collection<MediaItemId>, oneOfMany: Boolean) =
+        each(HomeAct.RETRY, ids) { client?.retry(it, oneOfMany) }
 
     private fun each(act: HomeAct, ids: Collection<MediaItemId>, call: suspend (String) -> HomeAnswer<Unit>?) {
         if (ids.none { heardOf(it) != null }) return
