@@ -78,6 +78,10 @@ internal class LyricsLoader(
         words?.choose(song(lengthMs), taken)
     }
 
+    suspend fun chooseNone(lengthMs: Long?) {
+        words?.chooseNone(song(lengthMs))
+    }
+
     suspend fun nudge(shown: WordsShown.Shown, lengthMs: Long?) {
         words?.nudge(song(lengthMs), shown.words, shown.nudgeMs)
     }
@@ -149,7 +153,17 @@ internal fun LyricsSection(state: PlaybackState, onSeekTo: (SeekAsk) -> Unit) {
                 LyricsNote(stringResource(R.string.lyrics_failed), open)
                 OthersToChoose(shown.others, take)
             }
-            is LyricsState.Ask -> WordsToChoose(R.string.lyrics_ask, shown.among, take)
+            is LyricsState.Ask -> {
+                WordsToChoose(R.string.lyrics_ask, shown.among, take)
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            loader.chooseNone(state.durationMs)
+                            now = LyricsState.Loading
+                        }
+                    },
+                ) { Text(stringResource(R.string.lyrics_ask_none)) }
+            }
             is LyricsState.Timed -> TimedWords(shown.shown, state, onSeekTo, take) { nudged ->
                 now = LyricsState.Timed(nudged)
                 scope.launch { loader.nudge(nudged, state.durationMs) }

@@ -39,6 +39,14 @@ class LrcTest {
     }
 
     @Test
+    fun `rows with one time are one line, and none is lost`() {
+        val two = Lrc.parse("[00:01.00]la one\n[00:01.00]la two\n[00:04.00]la three", 9_000)
+        assertEquals(listOf(Cue(1_000, 4_000, "la one\nla two"), Cue(4_000, 14_000, "la three")), two)
+
+        assertEquals("la\nli", Lrc.parse("[00:00.00]la\n[00:00.00]\n[00:00.00]li", 9_000).single().text)
+    }
+
+    @Test
     fun `the times of single words are left out of the words`() {
         assertEquals("la one two", Lrc.parse("[00:01.00] <00:01.00> la <00:02.00>one <00:03>two", 9_000).single().text)
     }

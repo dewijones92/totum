@@ -167,6 +167,17 @@ class TheWordsFollowTheSongTest {
     }
 
     @Test
+    fun whenNoneOfTheWordsFitTheyAreOnlyOffered() {
+        open(listOf(words(3, "Longer", "a spoon is singing in the rain", lengthMs = SONG_MS + 6_000)), letters = 1f)
+        compose.waitForNode(hasText(text(R.string.lyrics_ask)), WAIT_MS)
+
+        compose.onNodeWithText(text(R.string.lyrics_ask_none)).performClick()
+
+        compose.waitForNode(hasText(text(R.string.lyrics_none)), WAIT_MS)
+        compose.onNodeWithText(text(R.string.lyrics_others)).assertExists()
+    }
+
+    @Test
     fun wordsOfQuiteAnotherLengthAreOfferedUnderNoLyrics() {
         val far = words(5, "Long opening", "a button dances on the stairs", lengthMs = SONG_MS + 40_000)
         open(listOf(far), letters = 1f)

@@ -21,6 +21,7 @@ class SongVersionsTest {
         assertEquals("Lampo of Soup", titleForASearch("Lampo - Lampo of Soup [Official Video]", "Lampo"))
         assertEquals("Café & Bucket", titleForASearch("Nobody – Café & Bucket ft. Somebody", "Nobody"))
         assertEquals("錫船", titleForASearch("錫船 (Live)", "Nobody"))
+        assertEquals("a last vowel sign is part of the word", "लाल नदी", titleForASearch("लाल नदी (Live)", "Nobody"))
         assertEquals("(((", titleForASearch("(((", "Nobody"))
     }
 

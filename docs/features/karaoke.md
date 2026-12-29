@@ -33,8 +33,8 @@ and nobody is asked about them.
 
 - **Details → Show lyrics** in the player, for music of any kind. With times, the sung line is marked and the list goes along with it. A tap on a line
   goes there.
-- When Totum is not sure which words belong to this recording, it asks. **🔀 Wrong words?** offers others. **⏪ 0.1 s sooner** and **⏩ 0.1 s later** move them.
-  Totum remembers both.
+- When Totum is not sure which words belong to this recording, it asks. **🚫 None of these** brings the text, or says that there is none.
+  **🔀 Wrong words?** offers others. **⏪ 0.1 s sooner** and **⏩ 0.1 s later** move them. Totum remembers what a person chose.
 - Without timed words that fit there is YouTube Music's text, or the text alone. Timed words of a
   recording of quite another length are offered under it.
 

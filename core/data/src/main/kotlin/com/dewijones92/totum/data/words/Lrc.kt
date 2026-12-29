@@ -4,7 +4,8 @@ import com.dewijones92.totum.data.transcript.Cue
 
 /**
  * Words with a time before each line, `[01:02.34]words`. A line may have several times (a chorus), a time with
- * nothing after it ends the line before, and `[offset:+200]` says that all of it comes 200 ms sooner.
+ * nothing after it ends the line before, and `[offset:+200]` says that all of it comes 200 ms sooner. Rows with the
+ * same time, such as two singers or a translation, are one line of several rows.
  */
 public object Lrc {
     private const val STAMP = """(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?"""
@@ -20,10 +21,12 @@ public object Lrc {
         val sooner = rows.firstNotNullOfOrNull { OFFSET.matchEntire(it) }?.groupValues?.get(1)?.toLong() ?: 0
         val starts = rows.flatMap(::startsOf)
             .map { (at, words) -> (at - sooner).coerceAtLeast(0) to words }
-            .sortedBy { it.first }
-        return starts.mapIndexedNotNull { i, (at, words) ->
+            .groupBy({ it.first }, { it.second })
+            .toSortedMap().toList()
+        return starts.mapIndexedNotNull { i, (at, rowsThen) ->
+            val words = rowsThen.filter { it.isNotEmpty() }.joinToString("\n")
             val end = starts.getOrNull(i + 1)?.first ?: maxOf(songMs ?: 0, at + LAST_LINE_MS)
-            Cue(at, end, words).takeIf { words.isNotEmpty() && end > at }
+            Cue(at, end, words).takeIf { words.isNotEmpty() }
         }
     }
 

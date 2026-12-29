@@ -31,11 +31,11 @@ class LrcLibIsAskedPolitelyTest {
     private val song = SongAsked("Nobody - Don't Fold the Map (Official Video)", "Nobody & Friend", lengthMs = 61_000)
 
     @Test
-    fun `it is told the title and the artist, and nothing else`() = runTest {
+    fun `it is told the title and the first artist, and nothing else`() = runTest {
         service().search(song)
 
         assertEquals(
-            listOf("https://lrclib.net/api/search?track_name=Don%27t+Fold+the+Map&artist_name=Nobody+%26+Friend"),
+            listOf("https://lrclib.net/api/search?track_name=Don%27t+Fold+the+Map&artist_name=Nobody"),
             asked,
         )
     }

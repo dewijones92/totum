@@ -21,7 +21,7 @@ public fun titleForASearch(title: String, artist: String?): String {
         isNext
     }
     if (wanted.isNotEmpty()) return title.trim()
-    return kept.joinToString(" ").trim { !it.isLetterOrDigit() }.ifEmpty { title.trim() }
+    return kept.joinToString(" ").replace(AROUND_WORDS, "").ifEmpty { title.trim() }
 }
 
 public val MusicSong.songKey: String? get() = songKey(title, artist)
@@ -127,4 +127,5 @@ private val LATIN_ACCENTS = Regex("(?<=[a-z])[\\u0300-\\u036F]+")
 private val APOSTROPHES = Regex("['’‘`´ʼ]")
 private val SHARP_NOTE = Regex("(?<![a-z0-9])([a-g])[#♯]")
 private val BETWEEN_WORDS = Regex("[^\\p{L}\\p{M}\\p{N}]+")
+private val AROUND_WORDS = Regex("^$BETWEEN_WORDS|$BETWEEN_WORDS$")
 private val SPACES = Regex("\\s+")

@@ -183,6 +183,7 @@
     <string name="lyrics_loading">⏳ Loading the lyrics</string>
     <string name="lyrics_none">📭 No lyrics were found for this song</string>
     <string name="lyrics_ask">🤔 Totum is not sure which words fit this recording. Which ones?</string>
+    <string name="lyrics_ask_none">🚫 None of these</string>
     <string name="lyrics_others">📜 Other words for this song</string>
     <string name="lyrics_wrong">🔀 Wrong words?</string>
     <string name="lyrics_sooner">⏪ 0.1 s sooner</string>

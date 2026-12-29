@@ -22,7 +22,7 @@ public sealed interface WordsShown {
     public data class Failed(val detail: String, val retryAfterS: Long?) : WordsShown
 }
 
-/** What a person said about the words of one song. */
+/** What a person said about the words of one song. Without [id] none of the timed ones fit. */
 @Serializable
 public data class WordsChoice(val id: Long? = null, val nudgeMs: Long = 0)
 
@@ -52,8 +52,12 @@ public class SongWordsFinder(private val source: WordsSource, private val choice
         }
         val said = choices.of(key)
         val chosen = found.firstOrNull { it.id == said?.id }
-        val pick = if (chosen != null) WordsPick.Sure(chosen) else found.pickFor(song)
-        val before = if (said == null) "no" else "yes, nudged ${said.nudgeMs} ms, still there=${chosen != null}"
+        val pick = when {
+            chosen != null -> WordsPick.Sure(chosen)
+            said != null && said.id == null -> found.filterNot { it.isTimed }.pickFor(song)
+            else -> found.pickFor(song)
+        }
+        val before = said.told(stillThere = chosen != null)
         val timed = found.count { it.isTimed }
         log(song, "${found.size} by name, $timed timed -> ${pick.told(song)} [chosen before: $before]")
         return when (pick) {
@@ -73,6 +77,12 @@ public class SongWordsFinder(private val source: WordsSource, private val choice
         log(song, "a person chose ${words.told(song)}")
     }
 
+    /** None of the timed ones fit, so Totum does not ask again. */
+    public suspend fun chooseNone(song: SongAsked) {
+        keep(song, WordsChoice())
+        log(song, "a person said that none fit")
+    }
+
     public suspend fun nudge(song: SongAsked, words: SongWords, nudgeMs: Long) {
         keep(song, WordsChoice(words.id, nudgeMs))
         log(song, "${words.told(song)} now come $nudgeMs ms later")
@@ -81,6 +91,12 @@ public class SongWordsFinder(private val source: WordsSource, private val choice
     private suspend fun keep(song: SongAsked, choice: WordsChoice) {
         val key = song.key ?: return
         oneAfterAnother.withLock { withContext(Dispatchers.IO) { choices.put(key, choice) } }
+    }
+
+    private fun WordsChoice?.told(stillThere: Boolean): String = when {
+        this == null -> "no"
+        id == null -> "none of them"
+        else -> "yes, nudged $nudgeMs ms, still there=$stillThere"
     }
 
     private fun WordsPick.told(song: SongAsked): String = when (this) {

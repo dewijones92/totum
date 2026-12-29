@@ -127,6 +127,18 @@ class LyricsLoaderTest {
     }
 
     @Test
+    fun `when none of the words fits YouTube Music's text comes, with the others under it`() = runTest {
+        val near = words(1, 206)
+        val withText = FakeYouTubeMusicCatalogue(lyricsById = mapOf(ON_YOUTUBE to text))
+        val loader = loader(ON_YOUTUBE, withText) { WordsAnswer.Found(listOf(near)) }
+        assertEquals(LyricsState.Ask(listOf(near)), loader.load(null))
+
+        loader.chooseNone(null)
+
+        assertEquals(LyricsState.Shown(text, listOf(near)), loader.load(null))
+    }
+
+    @Test
     fun `a failed look is a failure to retry, not a song without lyrics`() = runTest {
         assertEquals(LyricsState.Failed("HTTP 503"), loader(ON_YOUTUBE, failing).load(null))
         assertEquals(

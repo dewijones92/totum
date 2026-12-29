@@ -118,6 +118,19 @@ class SongWordsFinderTest {
     }
 
     @Test
+    fun `when a person says that none fits it is not asked again, and the others stay on offer`() = runTest {
+        val near = words(1, 205)
+        val plain = words(2, 200, timed = false)
+        finder(near).chooseNone(song)
+
+        assertEquals(WordsShown.Nothing(others = listOf(near)), finder(near).find(song))
+        assertEquals(WordsShown.Shown(plain, 0, others = listOf(near)), finder(near, plain).find(song))
+
+        finder(near).choose(song, near)
+        assertEquals(WordsShown.Shown(near, 0, emptyList()), finder(near).find(song))
+    }
+
+    @Test
     fun `a chosen one that is gone gives way to the usual pick`() = runTest {
         finder(words(2, 205)).nudge(song, words(2, 205), 300)
 

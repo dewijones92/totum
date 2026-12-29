@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.words
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
+import com.dewijones92.totum.data.radio.leadArtist
 import com.dewijones92.totum.data.radio.titleForASearch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -22,13 +23,16 @@ public fun interface WordsSource {
     public suspend fun search(song: SongAsked): WordsAnswer
 }
 
-/** lrclib.net, where people share the timed words of songs. It is told the title and the artist, and nothing else. */
+/**
+ * lrclib.net, where people share the timed words of songs. It is told the title and the first artist, and nothing
+ * else: it only finds a song that has every name it is given.
+ */
 public class LrcLib(private val fetcher: HttpTextFetcher) : WordsSource {
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun search(song: SongAsked): WordsAnswer {
         val title = titleForASearch(song.title, song.artist).encoded()
-        val url = HttpUrl.of("$SEARCH?track_name=$title&artist_name=${song.artist.encoded()}")
+        val url = HttpUrl.of("$SEARCH?track_name=$title&artist_name=${leadArtist(song.artist).encoded()}")
         return when (val answer = fetcher.fetch(url)) {
             is FetchResult.Success -> read(answer.body)
             is FetchResult.Failure ->
