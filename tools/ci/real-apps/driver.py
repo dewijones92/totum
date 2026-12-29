@@ -25,6 +25,7 @@ LOOK_S = 0.2
 GONE = "Song that is gone was passed over: its file is no longer on this phone"
 CELLS = 9
 HEADER_PX = 380
+SWIPE_AGAIN_S = 2.0
 FILM_S = 120
 HANDED_OVER = "Back to phone$"
 
@@ -332,13 +333,30 @@ class Bench:
             self.out_of_the_header()
 
     def out_of_the_header(self):
-        """The window of the second screen starts over the phone's list of devices, and takes every touch there."""
-        left, top, right, bottom = wait_for("the second screen has no window", self.second_window)
-        x, y = (left + right) // 2, (top + bottom) // 2
-        shell(f"input -d 0 swipe {x} {y} {x + 200} {y + 700} 600")
-        moved = wait_for(lambda: f"the second screen's window lies over the phone's header, at {self.second_window()}",
-                         lambda: (self.second_window() or (0, 0))[1] > HEADER_PX and self.second_window())
-        self.note(f"the second screen's window went from {(left, top, right, bottom)} to {moved}")
+        """The window of the second screen starts over the phone's list of devices, and takes every touch there.
+
+        Just after it came it may take none yet. A swipe then goes through it and pulls down the phone's notifications,
+        so it is swiped again, from where it lies by then, and the notifications are shut."""
+        start = wait_for("the second screen has no window", self.second_window)
+        swipes, again_at = 0, 0.0
+
+        def moved():
+            nonlocal swipes, again_at
+            window = self.second_window()
+            if not window or window[1] > HEADER_PX:
+                return window
+            if time.monotonic() >= again_at:
+                left, top, right, bottom = window
+                x, y = (left + right) // 2, (top + bottom) // 2
+                shell(f"input -d 0 swipe {x} {y} {x + 200} {y + 700} 600")
+                swipes += 1
+                again_at = time.monotonic() + SWIPE_AGAIN_S
+            return None
+        end = wait_for(lambda: f"the second screen's window lies over the phone's header, at {self.second_window()}, "
+                               f"after {swipes} swipes", moved)
+        if swipes > 1:
+            shell("cmd statusbar collapse")
+        self.note(f"the second screen's window went from {start} to {end}; swipes: {swipes}")
 
     @staticmethod
     def second_window():

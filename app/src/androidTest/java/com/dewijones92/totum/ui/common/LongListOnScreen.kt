@@ -1,7 +1,11 @@
 package com.dewijones92.totum.ui.common
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsNode
@@ -96,5 +100,13 @@ internal fun OnASmallScreenWithLargeLetters(content: @Composable () -> Unit) {
 /** A page whose headers slide, whatever the emulator says about animations. */
 @Composable
 internal fun WithHeadersThatSlide(slide: Boolean = true, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalHeadersFixed provides !slide) { HeaderScrollHost("test", content = content) }
+    CompositionLocalProvider(LocalHeadersFixed provides !slide) {
+        BelowTheStatusBar { HeaderScrollHost("test", content = content) }
+    }
+}
+
+/** Where the shell puts every page. Without it the clock lies over what stays at the top, which no phone shows. */
+@Composable
+internal fun BelowTheStatusBar(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().statusBarsPadding()) { content() }
 }

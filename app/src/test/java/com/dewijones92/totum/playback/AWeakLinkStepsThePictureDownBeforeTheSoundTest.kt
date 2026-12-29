@@ -29,10 +29,7 @@ class AWeakLinkStepsThePictureDownBeforeTheSoundTest {
         failures = failures,
         onSabrStalled = {},
         replay = { true },
-        moveOn = {
-            movedOn++
-            true
-        },
+        nothingIsLeft = { movedOn++ },
         playWithoutTheStream = { at ->
             if (diskHasIt) rungs += "disk@$at"
             diskHasIt

@@ -169,7 +169,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 154 | [Jellyfin is browsed and streamed through the Pi, with the key kept there](0154-jellyfin-is-browsed-and-streamed-through-the-pi.md) | Accepted |
 | 155 | [A target repeats, plays sound files on the Pi, and says why it could not play](0155-a-target-repeats-plays-files-on-the-pi-and-says-why-it-could-not-play.md) | Accepted |
 | 156 | [One casting brain, the Pi casts with the phone's own code](0156-one-casting-brain-the-pi-casts-with-the-phones-own-code.md) | Accepted |
-| 157 | [A player error with no recovery tells the user why, and offers Listen when the picture is the problem](0157-a-player-error-with-no-recovery-tells-the-user-and-offers-listen.md) | Accepted |
+| 157 | [A player error with no recovery tells the user why, and offers Listen when the picture is the problem](0157-a-player-error-with-no-recovery-tells-the-user-and-offers-listen.md) | Accepted, in part superseded by 327 |
 | 158 | [Targets, end-of-batch fixes: loops, ids, a loopback listener, slow answers, a TV that is switched off, resume, structured problems](0158-targets-end-of-batch-fixes.md) | Accepted |
 | 159 | [A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report](0159-a-crash-screen-and-a-state-dump-for-every-report.md) | Accepted |
 | 160 | [Phone use is read from Android's own history, and the unlock nudge only asks](0160-phone-use-is-read-from-androids-own-history-and-the-nudge-only-asks.md) | Accepted |
@@ -328,4 +328,6 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 324 | [Totum TV decodes for itself, and says what it can and cannot play](0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md) | Accepted |
 | 325 | [The heading of the queue group you are in stays at the top](0325-the-heading-of-the-queue-group-you-are-in-stays-at-the-top.md) | Accepted |
 | 326 | [The actions of a whole list come back with a small scroll up](0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md) | Accepted |
+| 327 | [A picture that fails here never stops the queue](0327-a-picture-that-fails-here-never-stops-the-queue.md) | Accepted |
+| 328 | [Gradle asks Google's copy of Maven Central first, and goes on when it fails](0328-gradle-asks-googles-copy-of-maven-central-first.md) | Accepted |
 | 332 | [A Totum TV away from home plays its own queue, straight from the Pi](0332-a-totum-tv-away-from-home-plays-its-own-queue-from-the-pi.md) | Accepted |
