@@ -188,7 +188,7 @@ private fun CompactTile(
 @Composable
 internal fun onOrOff(isOn: Boolean): String = stringResource(if (isOn) R.string.control_on else R.string.control_off)
 
-/** [note] stands where the state does, and says it too. A switch that is on is not [lit] where it counts for nothing. */
+/** [note] stands where the state does, and says it too. Switched on, it is not [lit] where it counts for nothing. */
 @Composable
 internal fun ToggleTile(
     icon: ImageVector,

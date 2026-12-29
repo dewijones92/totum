@@ -624,7 +624,7 @@ class Bench:
             raise Red(f"the boost was pressed at second {second} of the film and only heard at second {heard_at}, "
                       f"after what {self.receiver.name} had fetched before")
         first = self.film_runs(max(second - 2, 0), int(second + took + 10))
-        self.note(f"the film went on at second {first}")
+        self.note(f"the film went on at second {first}, at {self.loudness() or quiet:.1f} dB")
         self.is_shown("video", "Film with a quiet sound")
         self.sound_runs("the sound is gone after the boost")
         wait_for(lambda: f"the button still says {self.hands.says(TOTUM, 'Boost · ')}",
