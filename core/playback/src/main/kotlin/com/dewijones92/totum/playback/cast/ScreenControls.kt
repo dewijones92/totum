@@ -31,14 +31,19 @@ internal class ScreenControls(
             Util.handlePlayPauseButtonAction(target)
         }
 
-        override fun back() = target.seekBack()
+        override fun back() = jump(target::seekBack)
 
-        override fun forward() = target.seekForward()
+        override fun forward() = jump(target::seekForward)
 
-        override fun seekTo(positionMs: Long) = target.seekTo(positionMs)
+        override fun seekTo(positionMs: Long) = jump { target.seekTo(positionMs) }
 
         override fun skip(next: Boolean) =
             session.skip(if (next) SkipDirection.NEXT else SkipDirection.PREVIOUS, "the PC screen page")
+    }
+
+    private fun jump(move: () -> Unit) {
+        move()
+        session.jumped()
     }
 
     private companion object {

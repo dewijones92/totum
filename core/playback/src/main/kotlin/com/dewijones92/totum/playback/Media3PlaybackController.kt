@@ -555,15 +555,17 @@ public class Media3PlaybackController(
         // leave the player on one item with another's source/segments/chapters.
         val generation = ++playGeneration
         requestedContext = ItemContext.of(item, kind, skipSegments, subtitles)
+        val follows = followsThePlayer(item.id.value, uri, audioUrl, startPositionMs)
         val media3Item = media3ItemFor(item, kind, uri, audioUrl, subtitles, 0, audioOnly, pinnedPicture, picture)
             .withLadder(videoLadder)
+        jumps.began(item.id)
         // Resume where this item was left (both pillars). Fetched first so we
         // can hand the start position straight to the player — no jump from 0.
         scope.launch {
             // An explicit position wins: a re-resolved stream knows exactly where the dead
             // one stopped, which is finer-grained than the periodically-saved progress.
             val tuned = tuningFor(item.contentKind, PlaybackChoices(speedStore.speed(), skipSilence))
-            val start = when {
+            val chosen = when {
                 LocalManifests.isLive(uri) -> StartChoice(
                     0,
                     "live: from the edge of the stream, never a kept place (asked ${startPositionMs}ms)",
@@ -575,10 +577,12 @@ public class Media3PlaybackController(
             logTuning(item, tuned)
             val boost = boostStore.boost()
             withController { controller ->
+                val jump = jumps.of(item.id)
+                jumps.ended(item.id)
                 // A newer play() superseded this one while we were loading — drop it,
                 // so its media item and state never clobber the current item.
                 if (generation != playGeneration) return@withController
-                if (adopting(controller, item.id.value, uri, audioUrl, startPositionMs)) {
+                if (follows && controller.currentMediaItem?.mediaId == item.id.value) {
                     itemContext = requestedContext
                     applyChoices(controller, tuned, boost, audioOnly, item.id.value)
                     if (startPaused) controller.pause()
@@ -586,7 +590,8 @@ public class Media3PlaybackController(
                     return@withController
                 }
                 nextInLine.forgetOnRebuild(item.id.value)
-                if (startPositionMs > 0) resumeRewind.replacedBy(item.id.value) else resumeRewind.forget()
+                val start = startAfter(jump, startPositionMs, LocalManifests.isLive(uri), chosen)
+                noteForTheRewind(item.id.value, placeIsGiven = startPositionMs > 0 || jump != null)
                 Diag.log("playback", "${item.id.value} starts at ${start.positionMs}ms: ${start.why}")
                 saveOutgoingPlace(controller, item.id.value)
                 noteItemEnd(controller, ItemEndWatch.Reason.REPLACED)
@@ -599,6 +604,9 @@ public class Media3PlaybackController(
             }
         }
     }
+
+    private fun noteForTheRewind(id: String, placeIsGiven: Boolean) =
+        if (placeIsGiven) resumeRewind.replacedBy(id) else resumeRewind.forget()
 
     private fun startOnceLengthKnown(player: Player) {
         val id = player.currentMediaItem?.mediaId?.ifBlank { null } ?: return
@@ -651,8 +659,12 @@ public class Media3PlaybackController(
         if (boost != volumeBoost) setVolumeBoost(boost) else sendBoost(controller)
     }
 
-    private fun adopting(controller: MediaController, id: String, uri: String, audioUrl: HttpUrl?, startMs: Long) =
-        startMs <= 0 && nextInLine.adopt(id, uri, audioUrl?.value) && controller.currentMediaItem?.mediaId == id
+    /**
+     * Asked as the play begins, not once it has loaded: only the first play after a crossover is the queue that follows
+     * the player. The next one is a rescue, also when it starts from 0 ms, and that needs the item built again.
+     */
+    private fun followsThePlayer(id: String, uri: String, audioUrl: HttpUrl?, startMs: Long): Boolean =
+        startMs <= 0 && nextInLine.adopt(id, uri, audioUrl?.value)
 
     private fun Media3MediaItem.withLadder(ladder: List<VideoRung>): Media3MediaItem {
         if (ladder.isEmpty()) return this
@@ -755,6 +767,17 @@ public class Media3PlaybackController(
         heldPaused = itemId
     }
 
+    override val jumps: JumpsDuringRestarts = JumpsDuringRestarts()
+
+    /**
+     * Before each seek that a person asked for; Totum's own, past a segment say, do not come here. The place is worked
+     * out and not read back: a [MediaController] sent to the place it was last told of still gives the one before.
+     */
+    private fun MediaController.personJumps(command: Int, toMs: Long) {
+        val id = namedId(this)?.takeIf { isCommandAvailable(command) } ?: return
+        jumps.jumped(MediaItemId(id), toMs.coerceIn(0, duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
+    }
+
     override fun togglePlayPause() {
         val asker = requestedFrom()
         withController {
@@ -792,6 +815,7 @@ public class Media3PlaybackController(
             resetSeekGuard.clear()
             controller.noteIfRefused(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, "a seek to ${positionMs}ms")
             val max = controller.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+            controller.personJumps(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, positionMs)
             controller.seekTo(positionMs.coerceIn(0, max))
             _state.value = controller.currentPlaybackState()
         }
@@ -814,6 +838,7 @@ public class Media3PlaybackController(
             resumeRewind.forget()
             segmentSkips.reset()
             if (wasState == Player.STATE_ENDED) controller.pause()
+            controller.personJumps(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, 0)
             controller.seekTo(0L)
             _state.value = controller.currentPlaybackState()
             Diag.log(
@@ -828,6 +853,7 @@ public class Media3PlaybackController(
         withController {
             resetSeekGuard.clear()
             it.noteIfRefused(Player.COMMAND_SEEK_BACK, "seek back")
+            it.personJumps(Player.COMMAND_SEEK_BACK, it.currentPosition - it.seekBackIncrement)
             it.seekBack()
             _state.value = it.currentPlaybackState()
         }
@@ -837,6 +863,7 @@ public class Media3PlaybackController(
         withController {
             resetSeekGuard.clear()
             it.noteIfRefused(Player.COMMAND_SEEK_FORWARD, "seek forward")
+            it.personJumps(Player.COMMAND_SEEK_FORWARD, it.currentPosition + it.seekForwardIncrement)
             it.seekForward()
             _state.value = it.currentPlaybackState()
         }
@@ -1223,6 +1250,11 @@ public class Media3PlaybackController(
                 )
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
+            if (command.customAction == ACTION_JUMPED_OUTSIDE) {
+                val id = args.getString(EXTRA_JUMPED_ITEM)?.ifBlank { null } ?: namedId(controller)
+                id?.let { jumps.jumped(MediaItemId(it), args.getLong(EXTRA_JUMPED_TO_MS)) }
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
             if (command.customAction == ACTION_QUEUE_SKIP_REQUEST) {
                 val direction = args.getString(EXTRA_SKIP_DIRECTION)
                     ?.let { name -> SkipDirection.entries.firstOrNull { it.name == name } }
@@ -1557,7 +1589,7 @@ public class Media3PlaybackController(
             return
         }
         val problem = error.problem()
-        val hasSound = connected.currentTracks.containsType(C.TRACK_TYPE_AUDIO)
+        val hasSound = connected.currentTracks.hasSoundForThisDevice()
         val format = error.erroredFormat()
         Diag.warn(
             "playback",

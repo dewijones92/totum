@@ -155,6 +155,9 @@ import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.GitHubLatestRelease
 import com.dewijones92.totum.data.update.ReleaseSource
+import com.dewijones92.totum.data.words.FileWordsChoices
+import com.dewijones92.totum.data.words.LrcLib
+import com.dewijones92.totum.data.words.SongWordsFinder
 import com.dewijones92.totum.database.RoomAccountProgressOutbox
 import com.dewijones92.totum.database.RoomChannelLatestStore
 import com.dewijones92.totum.database.RoomDownloadStore
@@ -303,6 +306,9 @@ import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.SharedPrefsLastRunStore
 import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.karaoke.PrefsKaraokeChoices
+import com.dewijones92.totum.karaoke.SongVolumes
+import com.dewijones92.totum.karaoke.songTracksDir
+import com.dewijones92.totum.karaoke.songVolumesFor
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.KidMode
 import com.dewijones92.totum.kidlock.KidRules
@@ -627,6 +633,8 @@ interface AppContainer {
     val sendToTarget: SendToTarget
     val jellyfin: JellyfinApi?
     val karaoke: Karaoke
+    val songWords: SongWordsFinder
+    val songVolumes: SongVolumes
     val phoneMedia: PhoneMediaServices
     val trail: TrailNavigation
     val askCopies: AskCopies
@@ -1593,6 +1601,17 @@ class DefaultAppContainer(
 
     override val karaoke: Karaoke by lazy { Karaoke(PrefsKaraokeChoices(context), textFetcher) }
 
+    override val songVolumes: SongVolumes by lazy {
+        songVolumesFor(this, context, transferClient).also { it.start(applicationScope) }
+    }
+
+    override val songWords: SongWordsFinder by lazy {
+        SongWordsFinder(
+            LrcLib.askedBy(BuildConfig.VERSION_NAME, httpClient, File(context.cacheDir, "song-words")),
+            FileWordsChoices(File(context.filesDir, "song-words-choices.json")),
+        )
+    }
+
     override val kidsCorner: KidsCorner by lazy { kidsCornerFor(this, context) }
 
     override val ownVoice: OwnVoice by lazy { ownVoiceFor(this, context) }
@@ -1919,6 +1938,8 @@ class DefaultAppContainer(
             sleepsAfter = sleepTimer::firesAfter,
             explore = { ended -> KidRules.explores(kidLock.playsForKids.value) && exploreMode.afterEnded(ended) },
             otherKindLeft = playbackQueue::onlyOtherKindAhead,
+            nothingLeftOf = playbackQueue.nothingLeftOf,
+            isStillPlaying = { failed -> playbackQueue.nowPlaying.value?.item?.id == failed },
         )
     }
 
@@ -2034,7 +2055,6 @@ class DefaultAppContainer(
             playbackController,
             videoResolver,
             networkStatus,
-            autoPlayNextEnabled,
             prefetchOne,
             applicationScope,
             dropUnreadableCopy = downloadManager::markUnreadable,
@@ -2106,6 +2126,7 @@ class DefaultAppContainer(
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
+                songTracksBytes = { songTracksDir(context).listFiles().orEmpty().sumOf { it.length() } },
                 features = {
                     featureDiagnostics(
                         morning = aiFeatures.morningStore.state.value,
@@ -2283,7 +2304,8 @@ class DefaultAppContainer(
             atHome = homeDownloads::atHome,
             tallestHere = { playbackController.tallestWhereItPlays(tallestHere) },
             decodesAtAll = { height -> phoneCodecs.decodesAtAll(height) },
-            lookUpKaraoke = karaoke::lookUp,
+            lookUpKaraoke = { route -> karaoke.lookUp(route)?.also { songVolumes.beforeItStarts(route.song) } },
+            playsTheOtherFile = { id -> songVolumes.playsTheOtherFile(id) },
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.
             offline = ::isOffline,
@@ -2310,6 +2332,7 @@ class DefaultAppContainer(
             liveRadioGroup = { musicRadio.activeGroupId },
             limitOf = ::pictureLimitOf,
             pictureIsElsewhere = ::playsOnAScreen,
+            youTubeAsksToWait = { polite.asksToWait },
             repeatOneOffForRun = RepeatOneRule(
                 chosen = { appPreferences.settings.value.repeatMode },
                 kidLocked = { kidLock.playsForKids.value },

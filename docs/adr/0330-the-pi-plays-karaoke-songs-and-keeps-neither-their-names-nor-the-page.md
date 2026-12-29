@@ -7,7 +7,7 @@ updated: 2026-12-29
 
 # 330. The Pi plays karaoke songs, and keeps neither their names nor the page
 
-- Status: Accepted (the choices are Claude's while Dewi is away)
+- Status: Accepted (the choices are Claude's)
 - Date: 2026-12-29
 - Extends: [ADR 305](0305-a-karaoke-song-is-kept-by-its-id-and-looked-up-when-it-plays.md),
   [ADR 152](0152-a-target-is-anything-the-pi-plays-to-and-each-has-its-own-queue.md) (each device of the Pi has its own queue),

@@ -19,15 +19,16 @@ class AStreamThatLostItsConnectionSaysSoTest {
 
     private var online = false
     private var viewerStopsWaiting = false
+    private var replayStarts = true
 
     private fun TestScope.recovery(): StreamRecovery = StreamRecovery(
         failures = failures,
         onSabrStalled = {},
         replay = { at ->
             events += "replay@$at"
-            true
+            replayStarts
         },
-        moveOn = { true },
+        nothingIsLeft = { events += "nothing is left" },
         isOnline = { online },
         holdThePlace = { at, wait ->
             events += "hold@$at"
@@ -89,5 +90,36 @@ class AStreamThatLostItsConnectionSaysSoTest {
         runCurrent()
 
         assertEquals(listOf("hold@754000"), events)
+    }
+
+    @Test
+    fun `an item that starts nothing while there is no connection holds the place, and is not given up on`() = runTest {
+        replayStarts = false
+        recovery()
+        runCurrent()
+
+        failures.emit(StreamFailure(MediaItemId("jNQXAC9IVRw"), 754_000, StreamFailure.Reason.Rejected))
+        runCurrent()
+        assertEquals(listOf("replay@754000", "hold@754000", "waiting"), events)
+
+        events.clear()
+        replayStarts = true
+        online = true
+        networkBack.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("held-over", "replay@754000"), events)
+    }
+
+    @Test
+    fun `stopping that wait from the strip gives nothing up either`() = runTest {
+        replayStarts = false
+        viewerStopsWaiting = true
+        recovery()
+        runCurrent()
+
+        failures.emit(StreamFailure(MediaItemId("jNQXAC9IVRw"), 754_000, StreamFailure.Reason.Rejected))
+        runCurrent()
+
+        assertEquals(listOf("replay@754000", "hold@754000"), events)
     }
 }

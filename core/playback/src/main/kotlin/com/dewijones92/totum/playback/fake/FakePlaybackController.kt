@@ -13,6 +13,7 @@ import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.ItemActionRequest
+import com.dewijones92.totum.playback.JumpsDuringRestarts
 import com.dewijones92.totum.playback.NearbyConnection
 import com.dewijones92.totum.playback.NearbyMiss
 import com.dewijones92.totum.playback.PlaybackContext
@@ -231,10 +232,30 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         _events.tryEmit(PlaybackEvent.CouldNotPlay(current.itemId, current.positionMs, problem, hasSound))
     }
 
-    /** The sound goes on: unlike [failToPlay], the player itself does not stop. */
-    public fun leaveThePictureOut(problem: PlaybackProblem.CannotDecode) {
+    /** Its sound goes on, if it has one: unlike [failToPlay], the player itself does not stop. */
+    public fun leaveThePictureOut(problem: PlaybackProblem.CannotDecode, hasSound: Boolean = true) {
         val current = checkNotNull(_state.value) { "leaveThePictureOut() while nothing is playing" }
-        _events.tryEmit(PlaybackEvent.PictureLeftOut(current.itemId, current.positionMs, problem))
+        val leftOut = PlaybackEvent.PictureLeftOut(current.itemId, current.positionMs, problem, hasSound)
+        silence = leftOut.takeUnless { hasSound }
+        _events.tryEmit(leftOut)
+    }
+
+    /** A sound with no decoder, and no picture: the player runs on to the end without an error. */
+    public fun runInSilence(problem: PlaybackProblem.CannotDecode) {
+        val current = checkNotNull(_state.value) { "runInSilence() while nothing is playing" }
+        val silent = PlaybackEvent.CouldNotPlay(current.itemId, current.positionMs, problem, hasSound = false)
+        silence = silent
+        _events.tryEmit(silent)
+    }
+
+    /** What the player says of an item that nothing is left of, and says again when it is started again with play. */
+    private var silence: PlaybackEvent? = null
+
+    /** Whatever plays runs on to its real end, heard or not. False when the player was stopped: then no end comes. */
+    public fun runToTheEnd(): Boolean {
+        if (_state.value?.isPlaying != true) return false
+        endCurrent()
+        return true
     }
 
     public fun refuseThere(
@@ -282,6 +303,16 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     public var lastStartPositionMs: Long = 0
         private set
 
+    /** The jump that the most recent [play] started at, in place of the position it was given. */
+    public var lastJump: JumpsDuringRestarts.Jump? = null
+        private set
+
+    override val jumps: JumpsDuringRestarts = JumpsDuringRestarts()
+
+    private fun personJumped() {
+        _state.value?.let { jumps.jumped(it.itemId, it.positionMs) }
+    }
+
     public var lastAudioOnly: Boolean = false
 
     public var lastVideoLadder: List<VideoRung> = emptyList()
@@ -312,6 +343,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         pinnedPicture: PictureRung?,
         picture: Picture,
     ) {
+        silence = null
         lastPicture = picture
         lastVideoLadder = videoLadder
         lastPinnedPicture = pinnedPicture
@@ -326,7 +358,8 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         lastSkipSegments = skipSegments
         lastLocalPath = localPath
         lastAudioUrl = audioUrl
-        lastStartPositionMs = startPositionMs
+        lastJump = jumps.of(item.id)
+        lastStartPositionMs = lastJump?.toMs ?: startPositionMs
         lastAudioOnly = audioOnly
         _state.value = PlaybackState(
             itemId = item.id,
@@ -378,6 +411,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
                 it.copy(wantsToPlay = wants, isPlaying = wants && !it.isBuffering)
             }
         }
+        if (_state.value?.wantsToPlay == true) silence?.let(_events::tryEmit)
     }
 
     private var heldPaused: MediaItemId? = null
@@ -397,10 +431,12 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     override fun seekTo(positionMs: Long) {
         _state.update { it?.copy(positionMs = positionMs.coerceAtLeast(0)) }
+        personJumped()
     }
 
     override fun resetToStart(itemId: MediaItemId) {
         resetItems += itemId
+        if (_state.value?.itemId == itemId) jumps.jumped(itemId, 0)
         if (armedNext == itemId) disarmNext("${itemId.value} was marked unplayed")
         _state.update { state ->
             if (state?.itemId != itemId) {
@@ -418,10 +454,12 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     override fun seekBackward() {
         _state.update { it?.copy(positionMs = (it.positionMs - SeekSteps.BACK_MS).coerceAtLeast(0)) }
+        personJumped()
     }
 
     override fun seekForward() {
         _state.update { it?.copy(positionMs = it.positionMs + SeekSteps.FORWARD_MS) }
+        personJumped()
     }
 
     public val savedSpeeds: MutableList<Float> = CopyOnWriteArrayList()
@@ -506,6 +544,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         val from = checkNotNull(_state.value) { "crossOver() while nothing is playing" }
         val next = checkNotNull(armedItem) { "crossOver() with nothing armed" }
         armedItem = null
+        silence = null
         adoptable = next
         _state.value = from.copy(
             itemId = next.id,

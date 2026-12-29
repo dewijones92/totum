@@ -73,6 +73,7 @@ internal class DiagnosticSnapshot(
         val features: () -> Map<String, String> = { emptyMap() },
         val home: () -> Map<String, String> = { emptyMap() },
         val firstUses: () -> Map<String, String> = { emptyMap() },
+        val songTracksBytes: () -> Long = { 0 },
     )
 
     fun capture(): Map<String, String> = buildMap {
@@ -147,6 +148,7 @@ internal class DiagnosticSnapshot(
         block("home") { putAll(live.home()) }
         block("firstUses") { putAll(live.firstUses()) }
         block("playbackCache") { putAll(PlaybackCacheReport.state()) }
+        block("cache.songTracksMb") { put("cache.songTracksMb", (live.songTracksBytes() shr MB_SHIFT).toString()) }
     }
 
     private fun MutableMap<String, String>.putPictureCeiling(state: PlaybackState?) {
@@ -356,6 +358,8 @@ internal fun groupRunsAround(groups: List<String?>, current: Int, before: Int, a
     }
     return "[items ${from + 1}-$to of ${groups.size}] $listed"
 }
+
+private const val MB_SHIFT = 20
 
 private fun toldTitleOf(state: PlaybackState?): String =
     if (state == null) "nothing" else KaraokeIds.toldName(state.itemId.value, state.title)

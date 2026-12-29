@@ -10,9 +10,11 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.cast.SessionAvailabilityListener
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -21,6 +23,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.FilteringMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
@@ -165,6 +168,9 @@ public class PlaybackService : MediaSessionService() {
     private val handoffTick = Handler(Looper.getMainLooper())
     private var settingItems = false
 
+    @UnstableApi
+    private val outsideJumps = OutsideJumps({ mediaSession }, controllers)
+
     @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
     override fun onCreate() {
         super.onCreate()
@@ -194,6 +200,7 @@ public class PlaybackService : MediaSessionService() {
         player.addAnalyticsListener(SubtitleTrail())
         player.addAnalyticsListener(SeekLoadTrail())
         player.addListener(UnaskedRewindGuard { player })
+        player.addListener(outsideJumps)
         silentTail.start()
         currentPlayer = player
         player.addListener(
@@ -521,6 +528,7 @@ public class PlaybackService : MediaSessionService() {
                 mediaSession?.let { queueSkip.skip(it, direction, source) }
                     ?: Diag.warn("screen", "queue $direction from $source: no media session to tell the app through")
             },
+            jumped = outsideJumps::jumpedOnAPage,
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen ->
@@ -534,6 +542,7 @@ public class PlaybackService : MediaSessionService() {
             screens?.onRefused = watch::refused
             screens?.onBroke = watch::broke
             screen.addListener(SendingWatch(castStatus::sendings))
+            screen.addListener(outsideJumps)
         }
         val nearbySession = NearbyCastSession(
             streams = streams,
@@ -544,6 +553,7 @@ public class PlaybackService : MediaSessionService() {
         )
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
         nearbySession.player.addListener(SendingWatch(castStatus::sendings))
+        nearbySession.player.addListener(outsideJumps)
         screens?.observe(nearbySession.player)
         nearby = nearbySession
         setUpChromecast(streams, localPlayer)
@@ -607,6 +617,7 @@ public class PlaybackService : MediaSessionService() {
         onCastRefusal = castWatch::refused
         onCastFault = castWatch::broke
         cast.addListener(castWatch)
+        cast.addListener(outsideJumps)
         cast.addListener(SendingWatch(castStatus::sendings, sentItem = { handoff.item }))
         streams.onTvNotStarting = { id, step -> castMain.post { castWatch.tvDidNotStart(id, step) } }
         screens?.observe(cast)
@@ -1146,11 +1157,18 @@ internal class MergingAudioVideoFactory(
     private fun sourceFor(mediaItem: MediaItem): MediaSource {
         val audioUrl = mediaItem.requestMetadata.extras?.getString(EXTRA_AUDIO_URL)
         PlaybackTee.handed(mediaItem.mediaId, mediaItem.localConfiguration?.uri?.toString(), audioUrl)
+        SongTracks.soundFor(mediaItem.mediaId)?.let { return withSound(mediaItem, it) }
         heldSourceFor(mediaItem)?.let { return it }
         val video = default.createMediaSource(mediaItem)
         if (audioUrl.isNullOrEmpty()) return video
         val audio = default.createMediaSource(MediaItem.fromUri(audioUrl))
         return MergingMediaSource(video, audio)
+    }
+
+    /** The picture and the words of [item] with [sound]; the item stays what it was, also when it has no picture. */
+    private fun withSound(item: MediaItem, sound: File): MediaSource {
+        val silent = FilteringMediaSource(default.createMediaSource(item), setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_TEXT))
+        return MergingMediaSource(silent, default.createMediaSource(MediaItem.fromUri(sound.toUri())))
     }
 }
 

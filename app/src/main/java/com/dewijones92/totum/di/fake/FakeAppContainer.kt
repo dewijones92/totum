@@ -71,6 +71,9 @@ import com.dewijones92.totum.data.torrent.TorrentsSeen
 import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.ReleaseLookup
+import com.dewijones92.totum.data.words.SongWordsFinder
+import com.dewijones92.totum.data.words.WordsAnswer
+import com.dewijones92.totum.data.words.fake.InMemoryWordsChoices
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.MediaItemId
@@ -118,6 +121,9 @@ import com.dewijones92.totum.jobs.InMemoryLastRunStore
 import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.karaoke.InMemoryKaraokeChoices
 import com.dewijones92.totum.karaoke.Karaoke
+import com.dewijones92.totum.karaoke.NoSongPlayer
+import com.dewijones92.totum.karaoke.SongTracksMaker
+import com.dewijones92.totum.karaoke.SongVolumes
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kids.InMemoryKidsStore
 import com.dewijones92.totum.kids.KidsCorner
@@ -297,6 +303,8 @@ class FakeAppContainer(
         scope = applicationScope,
     ),
     override val karaoke: Karaoke = Karaoke(InMemoryKaraokeChoices(), { FetchResult.Failure("no page here") }),
+    override val songWords: SongWordsFinder =
+        SongWordsFinder({ WordsAnswer.Found(emptyList()) }, InMemoryWordsChoices()),
     override val kidsCorner: KidsCorner = KidsCorner(InMemoryKidsStore(), kidLock, SilentKidsVoice(), ownVoice),
     override val dailyAlarms: DailyAlarmController = DailyAlarmController(InMemoryDailyAlarmStore(), NoDailyAlarmPorts),
     override val phoneUse: PhoneUse = PhoneUse(
@@ -411,6 +419,15 @@ class FakeAppContainer(
     }
 
     override val operations: Operations = Operations()
+    override val songVolumes: SongVolumes = SongVolumes(
+        karaoke,
+        SongTracksMaker(File("nowhere"), ending = ".wav", fetch = { null }, decode = { null }),
+        NoSongPlayer,
+        operations,
+        metered = { false },
+        label = "the parts",
+    )
+
     override val sharedPages: SharedPages by lazy { sharedPagesOf(this) }
 
     override val homeServerSignIn: HomeServerSignIn by lazy {

@@ -7,8 +7,11 @@ import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Gets playback going again after a stream stops for a reason the app can still act on, and
@@ -45,15 +48,13 @@ import kotlinx.coroutines.launch
  * "re-resolving" lines between them. Choosing something by hand has to mean starting over.
  *
  * @param replay plays the current item from a position, returning whether it started.
- * @param moveOn starts the next queue entry, for when re-resolving has stopped helping.
+ * @param nothingIsLeft told when every way to play the item was tried. The queue tells the person and goes on, by the
+ *   one rule for an item that will not play here (ADR 327): auto-play, the sleep timer and a pause are asked there.
  * @param playWithoutTheStream plays the current item from a copy on the disk, tried BEFORE moving
  *   on. An audio-only download does not stand in while you are watching a working stream — Dewi's
  *   call — but once the stream has failed every retry there is no working stream to prefer, and
  *   report 0.1.383 skipped past a video whose audio was already downloaded. Returns false when
  *   there is nothing on the disk, which is when moving on is the right answer.
- * @param autoPlayNext the user's "auto-play next" setting. Giving up on a stream moves the queue on
- *   only if it is on: end-of-item advance and the stall watchdog both honoured it, and this did not,
- *   so a failed stream walked down the queue for someone who had asked it not to.
  * @param freshStarts every play the queue began that recovery did not ask for — a tap, an
  *   auto-advance, a peek. Each one is a new stuck point: the budget resets and any retry still
  *   waiting out its backoff is abandoned.
@@ -76,7 +77,7 @@ import kotlinx.coroutines.launch
 internal class StreamRecovery(
     private val failures: Flow<StreamFailure>,
     private val replay: suspend (Long) -> Boolean,
-    private val moveOn: suspend () -> Boolean,
+    private val nothingIsLeft: (MediaItemId) -> Unit,
     private val playWithoutTheStream: suspend (Long) -> Boolean = { false },
     private val dropUnreadableCopy: suspend (MediaItemId, String) -> Unit = { _, _ -> },
     /**
@@ -121,8 +122,10 @@ internal class StreamRecovery(
      * such copy or it was tried, so it cannot loop.
      */
     private val playTallerCopy: suspend (positionMs: Long, beforeTheSound: Boolean) -> Boolean = { _, _ -> false },
-    /** Whether that copy is what plays now. Its server gets one more chance: the stream's sound may be left. */
-    private val playsTheTallerCopy: () -> Boolean = { false },
+    /** Goes on from the item's own stream, picture and all, when a copy at home was the first choice. Answers once. */
+    private val playItsStream: suspend (Long) -> Boolean = { false },
+    /** Whether a copy at home is what plays now. Its server gets one more chance: the stream may be left. */
+    private val playsFromHome: () -> Boolean = { false },
     private val linkQuality: () -> LinkQuality = { LinkQuality.GOOD },
     private val playOneHeightLower: suspend (Long) -> Boolean = { false },
     private val noteTrouble: (LinkTrouble) -> Unit = {},
@@ -131,9 +134,14 @@ internal class StreamRecovery(
         wait()
         true
     },
+    /** Around all that is done for one failure: its place is taken when it fails, and the waits come after that. */
+    private val keepingJumps: suspend (MediaItemId, suspend () -> Unit) -> Unit = { _, recovering -> recovering() },
+    /** Where an item that failed at a place will start: there, or where a person has jumped to since. */
+    private val startsAt: (MediaItemId, Long) -> Long = { _, failedAt -> failedAt },
     private val freshStarts: Flow<MediaItemId> = emptyFlow(),
-    private val autoPlayNext: () -> Boolean = { true },
     private val isPlaying: (MediaItemId) -> Boolean = { false },
+    /** Whether the player is on this item, playing or not: after a crossover it is there before the queue is. */
+    private val playerIsOn: (MediaItemId) -> Boolean = { false },
     private val forgetResolved: (MediaItemId) -> Unit = {},
     /**
      * Drops the SABR conversations this item left behind, so a REPLAY opens a cold one.
@@ -189,7 +197,7 @@ internal class StreamRecovery(
      * Its own counter, because `attempts` is deliberately reset by a successful rescue and therefore
      * cannot bound one. Both network rungs zeroed the budget -- copying the disk rung, where it is safe
      * because a local file cannot 403 -- and neither emits `freshStarts` nor bumps `generation`, so every
-     * failure of a rescue walked the ladder again from the top and [moveOn] was unreachable. In AUDIO or
+     * failure of a rescue walked the ladder again from the top and [nothingIsLeft] was unreachable. In AUDIO or
      * metered AUTO mode the failing stream IS the audio-only one, so the rung replayed the identical dead
      * URL at a 10-25s re-extraction per cycle: the queue parked on one item, re-fetching in the person's
      * pocket, never advancing.
@@ -221,23 +229,22 @@ internal class StreamRecovery(
      * acts on the current item — and so replayed the NEW item at the OLD item's dead position (the
      * 2026-08-31 CI cross-item leak).
      */
-    @Volatile
-    private var currentStartedItem: MediaItemId? = null
+    private val currentStartedItem = MutableStateFlow<MediaItemId?>(null)
 
     fun start() {
         scope.launch {
-            failures.collect(::recover)
+            failures.collect { failure -> keepingJumps(failure.itemId) { recover(failure) } }
         }
         scope.launch {
             freshStarts.collect { itemId ->
                 generation++
                 attempts = 0
                 lastItem = itemId
-                currentStartedItem = itemId
                 lastPositionMs = 0
                 rescues = 0
                 steppedDownAtThisStuckPoint = false
                 soundKeptAtThisStuckPoint = false
+                currentStartedItem.value = itemId
                 runCatching { forgetHeldStreams(itemId) }
                     .onFailure { Diag.warn("playback", "could not drop held streams for ${itemId.value}", it) }
                 Diag.log("playback", "fresh start of ${itemId.value} — recovery starts over")
@@ -245,9 +252,15 @@ internal class StreamRecovery(
         }
     }
 
-    private fun isStale(failure: StreamFailure): Boolean {
-        val current = currentStartedItem ?: return false
+    private suspend fun isStale(failure: StreamFailure): Boolean {
+        val current = currentStartedItem.value ?: return false
         if (failure.itemId == current) return false
+        // The player crossed to it and it failed in one go: the queue's own start of it is on its way.
+        if (playerIsOn(failure.itemId) &&
+            withTimeoutOrNull(QUEUE_FOLLOWS_WITHIN_MS) { currentStartedItem.first { it == failure.itemId } } != null
+        ) {
+            return false
+        }
         Diag.log(
             "playback",
             "ignoring a stale failure for ${failure.itemId.value} at ${failure.positionMs}ms — " +
@@ -263,8 +276,9 @@ internal class StreamRecovery(
             "${failure.itemId.value}: the copy on disk cannot be read; it is marked failed and the item streams",
         )
         dropUnreadableCopy(failure.itemId, UNREADABLE_COPY)
-        attempts++
-        if (!replay(failure.positionMs)) Diag.warn("playback", "could not stream ${failure.itemId.value} instead")
+        if (attempts++ < maxAttempts && replay(failure.positionMs)) return true
+        Diag.warn("playback", "could not stream ${failure.itemId.value} instead of its copy on disk")
+        giveUpOnTheStream(failure, attempts, generation)
         return true
     }
 
@@ -340,7 +354,7 @@ internal class StreamRecovery(
 
         val budget = failure.budget()
         if (attempts >= budget) {
-            giveUpOnTheStream(failure, attempts)
+            giveUpOnTheStream(failure, attempts, generationAtFailure)
             return
         }
         attempts++
@@ -375,7 +389,31 @@ internal class StreamRecovery(
         }
         if (!replay(failure.positionMs)) {
             Diag.warn("playback", "could not replay after ${failure.reason} — nothing current, or it would not resolve")
+            // No failure follows a play that never started, so nothing else would ask for the ways that are left.
+            if (!overtaken(failure, generationAtFailure)) giveUpOnTheStream(failure, attempts, generationAtFailure)
         }
+    }
+
+    /**
+     * The copy on the disk, and without one the network: while there is none, no other way is worth trying, and the
+     * queue has nothing better further on. The place is held until it is back. True when that is the end of it.
+     */
+    private suspend fun playsFromTheDiskOrWaits(failure: StreamFailure, generationAtFailure: Int): Boolean {
+        val at = failure.positionMs
+        // A copy that cannot be read would fail the same way again, and nothing counts that.
+        if (failure.reason != StreamFailure.Reason.UnreadableCopy && playWithoutTheStream(at)) {
+            Diag.log("playback", "playing ${failure.itemId.value} from the copy on disk instead")
+            attempts = 0
+            // NOT counted as a rescue: a local file cannot 403, so it cannot loop.
+            return true
+        }
+        var waits = 0
+        while (!isOnline()) {
+            if (!waitedForTheNetwork(failure) || overtaken(failure, generationAtFailure)) return true
+            delay(backoffMs * ++waits)
+            if (overtaken(failure, generationAtFailure) || replay(at)) return true
+        }
+        return false
     }
 
     /**
@@ -386,7 +424,7 @@ internal class StreamRecovery(
      * disk costs no data and cannot stall, the sound without the picture keeps the item playing, and
      * moving on is what is left.
      */
-    private suspend fun giveUpOnTheStream(failure: StreamFailure, spent: Int) {
+    private suspend fun giveUpOnTheStream(failure: StreamFailure, spent: Int, generationAtFailure: Int) {
         // Giving up on THIS item is the point — re-resolving forever against something
         // genuinely gone would be the same infinite loop wearing a different hat. But
         // giving up on the whole queue is not: a real report had the player dead on one
@@ -396,10 +434,10 @@ internal class StreamRecovery(
         // audio-only copy must not silently replace a video you are watching assumes a working
         // stream to prefer; once there is not one, the choice is audio or nothing, and report
         // 0.1.383 had the audio sitting downloaded through three failed attempts and a skip.
-        if (playWithoutTheStream(failure.positionMs)) {
-            Diag.log("playback", "playing ${failure.itemId.value} from the copy on disk instead")
+        if (playsFromTheDiskOrWaits(failure, generationAtFailure)) return
+        // A copy at home was the first choice and does not answer. Its stream was never refused, so it comes next.
+        if (playItsStream(failure.positionMs)) {
             attempts = 0
-            // NOT counted as a rescue: a local file cannot 403, so it cannot loop.
             return
         }
         // The ladder's own budget, checked AFTER the disk rung. Above it, a copy that finished
@@ -415,9 +453,9 @@ internal class StreamRecovery(
                 Diag.warn(
                     "playback",
                     "already rescued ${failure.itemId.value} $rescues time(s) at this stuck point and it " +
-                        "keeps failing; moving on rather than rescuing it again",
+                        "keeps failing; giving up rather than rescuing it again",
                 )
-                abandon()
+                nothingIsLeft(failure.itemId)
             }
             return
         }
@@ -457,10 +495,11 @@ internal class StreamRecovery(
                     "[reason=${failure.reason}]",
             )
         }
-        if (failure.positionMs > SABR_START_WINDOW_MS) {
+        val start = startsAt(failure.itemId, failure.positionMs)
+        if (start > SABR_START_WINDOW_MS) {
             Diag.log(
                 "playback",
-                "not trying SABR for ${failure.itemId.value} at ${failure.positionMs}ms — " +
+                "not trying SABR for ${failure.itemId.value} at ${start}ms (failed at ${failure.positionMs}ms) — " +
                     "it cannot start mid-item, and restarting would lose your place",
             )
         } else if (playOverSabr(failure.positionMs)) {
@@ -478,8 +517,8 @@ internal class StreamRecovery(
             rescues++
             return
         }
-        Diag.warn("playback", "nothing on disk for ${failure.itemId.value} either; skipping it")
-        abandon()
+        Diag.warn("playback", "nothing on disk for ${failure.itemId.value} either; no way to play it is left")
+        nothingIsLeft(failure.itemId)
     }
 
     private suspend fun rescuedBelowSabr(failure: StreamFailure): Boolean {
@@ -504,20 +543,6 @@ internal class StreamRecovery(
                 "stream was refused and no copy is on disk",
         )
         return true
-    }
-
-    /** Steps to the next item, saying so when there is nothing to step to — or when asked not to. */
-    private suspend fun abandon() {
-        if (!autoPlayNext()) {
-            Diag.log(
-                "playback",
-                "not moving on from the failed stream — auto-play next is off, so the queue stops here"
-            )
-            return
-        }
-        if (!moveOn()) {
-            Diag.warn("playback", "nothing left in the queue to move on to")
-        }
     }
 
     /**
@@ -569,15 +594,16 @@ internal class StreamRecovery(
      * An [StreamFailure.Reason.Expired] keeps the full budget — 0.1.170, paused overnight and
      * resumed in the morning, is genuinely fixed by a fresh URL.
      *
-     * The taller copy at home gets one too: its address never changes, so a server that does not answer is only waited
-     * for, a connection timeout at a time, while the stream's own sound may still play.
+     * A copy at home gets one too: its address never changes, so a server that does not answer is only waited for, a
+     * connection timeout at a time, while the item's own stream may still play.
      */
     private fun StreamFailure.budget(): Int =
-        if (reason == StreamFailure.Reason.Rejected || playsTheTallerCopy()) REFUSED_MAX_ATTEMPTS else maxAttempts
+        if (reason == StreamFailure.Reason.Rejected || playsFromHome()) REFUSED_MAX_ATTEMPTS else maxAttempts
 
     private companion object {
         const val UNREADABLE_COPY = "⚠️ the saved file could not be read; try again to fetch it fresh"
         const val MAX_ATTEMPTS = 3
+        const val QUEUE_FOLLOWS_WITHIN_MS = 1_000L
 
         /** One, so a bad CDN node is covered and a refusing client is not argued with. */
         const val REFUSED_MAX_ATTEMPTS = 1
@@ -586,7 +612,7 @@ internal class StreamRecovery(
          * How many times the rungs below a working stream may rescue ONE stuck point.
          *
          * Two, so a genuinely re-resolved audio URL gets a second chance while a dead one cannot loop.
-         * The ladder must always be able to reach [moveOn]; this is what guarantees it.
+         * The ladder must always be able to reach [nothingIsLeft]; this is what guarantees it.
          */
         const val MAX_RESCUES = 2
 

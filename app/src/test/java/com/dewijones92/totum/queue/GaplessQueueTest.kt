@@ -103,7 +103,6 @@ class GaplessQueueTest {
         q.armNext(allowStream = true)
 
         controller.crossOver(finished = true)
-        assertTrue(q.adoptCrossover(MediaItemId("b")))
         advanceUntilIdle()
 
         assertEquals(1, q.state.value.currentIndex)
@@ -148,11 +147,10 @@ class GaplessQueueTest {
         advanceUntilIdle()
         controller.crossOver(finished = true)
 
-        val adopting = launch { slowDecisions.adoptCrossover(MediaItemId("b")) }
         advanceTimeBy(DECIDING_MS / 2)
+        assertEquals("the adoption has begun", "b", slowDecisions.nowPlaying.value?.item?.id?.value)
         launch { slowDecisions.playNow(podcast("a")) }
         advanceUntilIdle()
-        adopting.join()
 
         assertEquals("a", controller.state.value?.itemId?.value)
         assertEquals("a", slowDecisions.nowPlaying.value?.item?.id?.value)
@@ -181,11 +179,10 @@ class GaplessQueueTest {
             val replaying = launch { q.replayCurrent(positionMs = REPLAY_AT_MS, expected = MediaItemId("a")) }
             advanceTimeBy(DECIDING_MS + DECIDING_MS / 2)
             controller.crossOver(finished = true)
-            val adopted = q.adoptCrossover(MediaItemId("b"))
             advanceUntilIdle()
             replaying.join()
 
-            assertTrue("the crossover to b was refused though no newer choice was made", adopted)
+            assertEquals("no newer choice was made, so b is followed", listOf("b"), controller.adopted)
             assertEquals("b", q.nowPlaying.value?.item?.id?.value)
             assertEquals(1, q.state.value.currentIndex)
         }

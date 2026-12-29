@@ -162,6 +162,9 @@ public interface PlaybackController {
     /** The next [play] of [itemId] prepares it paused instead of starting it; null cancels. */
     public fun holdPausedForNextPlay(itemId: MediaItemId?)
 
+    /** What a person jumps to while an item is being started again. */
+    public val jumps: JumpsDuringRestarts
+
     /** Seeks the current item to [positionMs] (clamped to [0, duration]). */
     public fun seekTo(positionMs: Long)
 

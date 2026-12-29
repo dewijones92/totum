@@ -24,7 +24,6 @@ internal fun PlaybackQueue.startStreamRecovery(
     controller: PlaybackController,
     resolver: VideoResolver,
     network: NetworkStatus,
-    autoPlayNext: () -> Boolean,
     prefetchOne: suspend (PlayableItem) -> Unit,
     scope: CoroutineScope,
     dropUnreadableCopy: suspend (MediaItemId, String) -> Unit = { _, _ -> },
@@ -35,8 +34,7 @@ internal fun PlaybackQueue.startStreamRecovery(
     StreamRecovery(
         failures = controller.streamFailures,
         replay = this::replayCurrent,
-        moveOn = { playNextInQueue() },
-        autoPlayNext = autoPlayNext,
+        nothingIsLeft = this::nothingIsLeftOfTheStream,
         // The last thing to try before abandoning the item: the copy already on the disk.
         playWithoutTheStream = this::playCurrentWithoutItsStream,
         dropUnreadableCopy = dropUnreadableCopy,
@@ -53,12 +51,15 @@ internal fun PlaybackQueue.startStreamRecovery(
             playCurrentFromItsWholeFile(at).also { if (it) tellOfTheWholeFile(title.orEmpty()) }
         },
         playTallerCopy = this::playCurrentFromTallerCopy,
-        playsTheTallerCopy = this::playsTheTallerCopy,
+        playItsStream = this::playCurrentFromItsStream,
+        playsFromHome = this::playsFromHome,
         linkQuality = { health.now().quality },
         playOneHeightLower = { at -> playCurrentOneHeightLower(at) },
         noteTrouble = health::noteTrouble,
         isOnline = { health.now().online },
         holdThePlace = { at, wait -> operations.holdingThePlace(controller.state.value?.itemId, at, wait) },
+        keepingJumps = { id, recovering -> controller.jumps.during(id, "recovery of its stream", recovering) },
+        startsAt = { id, failedAt -> controller.jumps.of(id)?.toMs ?: failedAt },
         // Choosing something by hand is a new stuck point. Without this the budget carried
         // over from the give-up, and report 0.1.383's two hand-taps of a failed video were
         // each refused on their first error, with no retry and no re-resolve.
@@ -66,6 +67,7 @@ internal fun PlaybackQueue.startStreamRecovery(
         isPlaying = { id ->
             controller.state.value?.let { it.itemId == id && it.isPlaying } == true
         },
+        playerIsOn = { id -> controller.state.value?.itemId == id },
         forgetResolved = this::forgetResolved,
         forgetHeldStreams = { forgetLiveSabrStreamsFor(it.value) },
         // A SABR stall must stop that item being resolved over SABR again. Without this, recovery

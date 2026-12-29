@@ -3,7 +3,7 @@ title: Permanent vs transient failure, and playback that goes nowhere
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Knowing when to stop asking
@@ -83,7 +83,7 @@ counted: a pass's one `dewidebug pass skips:` line gives a count per reason ([AD
 - `core/domain/…/DownloadState.kt` — `isPermanent` and the marker list
 - `app/…/queue/QueueAutoDownloader.kt` — `skipReason`, `failureSkip`, the attempt budget, and the
   retry loop that finally spends it
-- `app/…/playback/ExpiredStreamRecovery.kt` — `moveOn` when the budget is spent
+- `app/…/playback/StreamRecovery.kt` — `nothingIsLeft` when the budget is spent
 
 ## Tests
 
@@ -259,19 +259,19 @@ unnoticed.
 
 End-of-item advance and the stall watchdog both read the "auto-play next" setting; `StreamRecovery`'s
 last rung did not, so a stream that failed every retry walked on down the queue for someone who had
-asked it to stop. `abandon()` now checks the same one reading of the setting (`autoPlayNextEnabled`
-in the container, shared by all three) and logs `not moving on from the failed stream — auto-play
-next is off` instead. Guarded by `StreamRecoveryTest`.
+asked it to stop. Since 28 December recovery does not move the queue on at all: it says that nothing is left,
+and `AutoAdvancer.goPast` asks the setting, the sleep timer and the kids' rule, as for any item that will not play
+(below). Guarded by `AStreamThatIsGoneNeverStopsTheQueueTest`.
 
 ## A player error nothing can recover is told to the user (2026-11-07)
 
 The emulator cannot decode 10-bit HEVC, so a Jellyfin film failed with `ERROR_CODE_DECODING_FAILED` and the app showed a
 Play button that did nothing: `onPlayerError` logged "player error with no recovery for it" and stopped. It is now a
 `PlaybackEvent.CouldNotPlay`, shown as "❌ Couldn't play “21 Quill Street”: this phone can't play this video (HEVC
-10-bit)" through the refused-tap message, with 🎧 Listen offered when the picture is what failed and the item has sound
+10-bit)" through the refused-tap message. Until 28 December 🎧 Listen was offered there; now its sound plays by itself (below)
 ([ADR 157](../adr/0157-a-player-error-with-no-recovery-tells-the-user-and-offers-listen.md)). Retryable failures are
 untouched. Files: `core/playback/…/PlaybackProblem.kt`, `ErroredFormats.kt`, `Media3PlaybackController.kt`
-(`announceCouldNotPlay`), `app/…/queue/PlaybackQueue.kt` (`announceCouldNotPlay`), `PlayAttempts.kt`,
+(`announceCouldNotPlay`), `app/…/queue/PlaybackQueue.kt` (`goOnWithWhatIsLeft`), `PlayAttempts.kt`,
 `ui/common/TellRefusedTaps.kt`.
 
 ## A stopped decoder is not an unsupported format, and a failure offers a way out (2026-11-27)
@@ -288,15 +288,43 @@ could not play E-AC-3, which it had on 7 November. `ErroredFormat`/`CannotDecode
 | the picture plays, its sound has no decoder | "🔇 “X” plays without sound: no decoder for AC-4 on this phone", and a strip while it plays ([ADR 258](../adr/0258-a-sound-with-no-decoder-and-a-container-a-tv-cannot-be-sent-both-say-so.md)) |
 | that sound has no decoder, another track plays | "🔇 No decoder for AC-4 on this phone, so “X” plays its AAC sound track instead" |
 
-Way out (`wayOutOf`, `targets/WayOut.kt`; since 28 Dec up to two buttons, so 🎧 Listen never hides
-the other one; for a picture, a TV that is on or a smaller copy comes first, then 🎧 Listen, then the rest, and never a speaker): a torrent, Jellyfin item or Pi file is
+Way out (`wayOutOf`, `targets/WayOut.kt`; the one button of such a message, and never a speaker for a picture): a torrent, Jellyfin item or Pi file is
 offered "▶️ Play on <first Pi device that is on>" through the Play on… seam; a downloaded video beyond the reach is offered
 "⬇️ Get a 1080p copy" (deletes the undecodable file, downloads again capped, [ADR 194](../adr/0194-best-means-the-best-this-device-decodes-and-a-failure-says-why-and-offers-a-way-out.md)).
 The doubled toast: the same item's problem within a second is dropped in `PlayAttempts`, identical words of
 a failure within a second in `MessageBoard`, each logging why. Many failures in a row do not hold the bar for minutes:
 at most three wait as themselves, and from the fourth on it is the newest and "⚠️ 7 more could not be played", which
-has no button: only the newest keeps its Listen or its way out. An Undo comes before all of them (`WaitingLine`). Tests: `PlaybackProblemTest`, `WayOutTest`, `RefusalButtonsTest`,
+has no button: only the newest keeps its way out. An Undo comes before all of them (`WaitingLine`). Tests: `PlaybackProblemTest`, `WayOutTest`,
 `ADuplicateProblemIsToldOnceTest`, `MessageBoardTest`, `AnUnplayableVideoSaysWhyWordsTest` (instrumented).
+
+## A picture that fails here never stops the queue (2026-12-28)
+
+A decoder that fails is no stream failure, so no recovery heard of it, and the auto-advance only knew an end: the queue stood still. A picture
+that no decoder takes played its sound over a black screen and said nothing. Both now go one way for every item
+(`PlaybackQueue.goOnWithWhatIsLeft`, [ADR 327](../adr/0327-a-picture-that-fails-here-never-stops-the-queue.md)), from the same place:
+
+1. another picture of the same stream: another codec at that height, else a lower one (`VideoPlaybackLauncher.playAnotherPicture`,
+   `PicturesThatFailed`). At most three, without a message. A file has none;
+2. its stream, when a copy at home was what played;
+3. its sound: "🎧 Only the sound plays: this phone can't play this video (HEVC 10-bit). “21 Quill Street”", with the way out as its button;
+4. the next item (`PlaybackQueue.nothingLeftOf`, which `AutoAdvancer` follows), not with auto-play off, a sleep timer that ends with this item,
+   or a pause.
+
+The picture is tried again after a fresh start, Watch, a height picked by hand or a finished download, and a TV always gets it
+(`SoundWhy.PICTURE_NOT_SHOWN_HERE`). Items that follow by themselves and fail in the same way are told once in ten minutes
+(`PlayAttempts`); a tap is always answered. An item that failed is not marked as played.
+
+A stream that is given up on ends in the same way (`PlaybackQueue.nothingIsLeftOfTheStream`), and so does one that does not resolve any more on
+a retry, which used to leave the queue standing still. The message gives the stream's own reason, so a signed-out phone is still told to sign
+in. With no network the place is held instead. While YouTube asks to wait, one more item is asked for, and after that only what needs no asking
+plays. A sound that no decoder takes, in a file with no picture, is reported as `CannotDecode` and goes the same way.
+
+An item that nothing is left of is stopped, because a track with no decoder is no error to the player, which would run on in silence to an end
+that counts. ▶️ tries it again. When the player crosses to an item by itself (the gapless queue), the queue adopts that before it judges
+anything else the player says of the item (`PlaybackQueue.follow`).
+
+Tests: `APictureThatFailsNeverStopsTheQueueTest`, `AStreamThatIsGoneNeverStopsTheQueueTest`, `WhatFailsRightAfterACrossoverTest`,
+`WhatIsGivenUpOnDoesNotRunOnInSilenceTest`, `AutoAdvancerTest`; on the emulator `APictureNoDecoderTakesGoesOnAsSoundTest`.
 
 ## Dolby and DTS sound decoded in software via FFmpeg (2026-11-29)
 
@@ -310,6 +338,16 @@ FLAC and video stay on `MediaCodec` ([ADR 200](../adr/0200-software-ffmpeg-audio
 `core/playback/consumer-rules.pro` keeps `FfmpegAudioDecoder.growOutputBuffer` under R8, and
 `PlaybackAnalytics.onAudioDecoderInitialized` logs the chosen audio decoder and publishes `playback.audioDecoder` in
 `Vitals`. Tests: `AudioDecoderRoutingTest`.
+
+## A jump made during a rescue is kept (2026-12-29)
+
+A rescue takes the place first and starts later, half a minute later on a bad link. What a person jumps to in between is where the item then
+starts ([ADR 331](../adr/0331-a-jump-made-during-a-rescue-is-kept.md)). `JumpsDuringRestarts`, in `PlaybackController.jumps`, remembers it from
+`began` to `ended`; `RescueIntent.keeping` says both for every rescue, `StreamRecovery` for its waits, and the controller's own `play` for the
+moment before the player has the item. Jumps from the notification, a headset or a watch come through `OutsideJumps`. Playing on, and
+Totum's own moves (past a segment, say), are no jumps.
+
+Logged: `<item> starts at <jump>ms: jumped there during its <rescue>, which had taken the place <place>ms`.
 
 ## A rescue that comes back late is dropped when you have moved on (2026-12-04)
 

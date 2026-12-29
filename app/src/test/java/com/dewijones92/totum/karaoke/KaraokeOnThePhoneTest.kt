@@ -22,6 +22,7 @@ import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PictureRule
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.RefusedTap
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.settings.PlaybackMode
@@ -31,6 +32,7 @@ import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -72,6 +74,7 @@ class KaraokeOnThePhoneTest {
             clock = { nowMs },
             pictureRule = rule,
             lookUpKaraoke = karaoke::lookUp,
+            playsTheOtherFile = { id -> KaraokeIds.parse(id)?.let(karaoke::hasAnotherFileNow) == true },
         )
 
         init {
@@ -168,6 +171,26 @@ class KaraokeOnThePhoneTest {
     }
 
     @Test
+    fun `the words start where the song starts in the file that was given out, on a TV and after a switch too`() =
+        rig { rig ->
+            val song = rig.songs().first()
+            suspend fun startsAt() = rig.karaoke.startsAtMs(tinBoat).first()
+            assertEquals("nothing was given out", 0L, startsAt())
+
+            rig.playback.playsOnFlow.value = PlaysOn("Living room", showsPictures = true)
+            rig.queue.playNow(song)
+            assertEquals("r7/media/with.mp4" to 2_500L, rig.plays to startsAt())
+
+            rig.playback.playsOnFlow.value = PlaysOn("Kitchen", showsPictures = false)
+            rig.queue.switchCurrentMode(song.item.id)
+            assertEquals("r7/media/with.mp3" to 0L, rig.plays to startsAt())
+
+            rig.playback.playsOnFlow.value = PlaysOn("Living room", showsPictures = true)
+            rig.queue.switchCurrentMode(song.item.id)
+            assertEquals("r7/media/with.mp4" to 2_500L, rig.plays to startsAt())
+        }
+
+    @Test
     fun `the singer is switched off for the same entry of the queue`() = rig { rig ->
         val song = rig.songs().first()
         rig.queue.playNow(song)
@@ -178,6 +201,66 @@ class KaraokeOnThePhoneTest {
 
         assertEquals("r7/media/without.mp4", rig.plays)
         assertEquals(1, rig.queue.state.value.entries.size)
+    }
+
+    @Test
+    fun `a switch that the page does not answer leaves the song playing as it was`() = rig { rig ->
+        val song = rig.songs().first()
+        rig.queue.playNow(song)
+        rig.karaoke.setSinger(Singer.OFF)
+        rig.pageAnswers = false
+        val before = rig.playback.state.value to rig.playback.played.toList()
+
+        assertFalse(rig.queue.switchCurrentMode(song.item.id))
+        runCurrent()
+
+        assertEquals(before, rig.playback.state.value to rig.playback.played.toList())
+        assertEquals("r7/media/with.mp4", rig.plays)
+        assertEquals(true, rig.playback.state.value?.isPlaying)
+        assertEquals(song.item.id, rig.queue.nowPlaying.value?.item?.id)
+    }
+
+    @Test
+    fun `a singer switched off while the parts played is off on a TV too`() = rig { rig ->
+        val song = rig.songs().first()
+        val notices = mutableListOf<QueueNotice>()
+        backgroundScope.launch { rig.queue.notices.collect { notices += it } }
+        rig.queue.playNow(song)
+        rig.karaoke.setSinger(Singer.OFF)
+        assertEquals("the parts need no other file here", "r7/media/with.mp4", rig.plays)
+
+        rig.playback.playsOnFlow.value = PlaysOn("Living room", showsPictures = true)
+        rig.pageAnswers = false
+        assertFalse("the page is silent", rig.queue.followTheDevice("Living room"))
+        runCurrent()
+        assertEquals("the film still has its picture", emptyList<QueueNotice>(), notices)
+
+        rig.pageAnswers = true
+        assertTrue(rig.queue.followTheDevice("Living room"))
+        assertEquals("r7/media/without.mp4", rig.plays)
+        assertFalse("the right file is not sent again", rig.queue.followTheDevice("Living room"))
+        assertEquals(1, rig.queue.state.value.entries.size)
+    }
+
+    @Test
+    fun `a jump made while the page is asked for another file is where that file starts`() = rig { rig ->
+        val song = rig.songs().first()
+        rig.queue.playNow(song)
+        rig.karaoke.setSinger(Singer.OFF)
+        rig.playback.playsOnFlow.value = PlaysOn("Living room", showsPictures = true)
+
+        assertTrue(
+            rig.whileThePageIsAsked({ rig.queue.followTheDevice("Living room") }) { rig.playback.seekTo(40_000) },
+        )
+        assertEquals("r7/media/without.mp4", rig.plays)
+        assertEquals("after a change of device", 40_000L, rig.playback.lastStartPositionMs)
+
+        rig.karaoke.setSinger(Singer.ON)
+        assertTrue(
+            rig.whileThePageIsAsked({ rig.queue.switchCurrentMode(song.item.id) }) { rig.playback.seekTo(15_000) },
+        )
+        assertEquals("r7/media/with.mp4", rig.plays)
+        assertEquals("after the singer is back", 15_000L, rig.playback.lastStartPositionMs)
     }
 
     @Test
@@ -420,7 +503,7 @@ class KaraokeOnThePhoneTest {
     private companion object {
         fun file(kind: String, type: String, content: String, name: String) =
             """{"address":"media/$name","bytes":9,"type":"$type","seconds":60,"kind":"$kind","content":"$content",
-                "speed":"normal","key":"original"}"""
+                "speed":"normal","key":"original","songStartsAt":${if (kind == "film") 2.5 else 0.0}}"""
 
         val MADE_UP_SONG = """{"format":1,"id":"tin-boat","files":[
             ${file("film", "video/mp4", "withSinger", "with.mp4")},
