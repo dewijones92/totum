@@ -61,6 +61,7 @@ internal fun ControlTile(
     longClickLabel: String? = null,
     description: String? = null,
     disabledReason: String? = null,
+    isOn: Boolean = active,
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = LocalTileAccent.current
@@ -74,7 +75,7 @@ internal fun ControlTile(
         return
     }
     val interaction = when {
-        onToggle != null -> Modifier.toggleable(value = active, role = Role.Switch, onValueChange = onToggle)
+        onToggle != null -> Modifier.toggleable(value = isOn, role = Role.Switch, onValueChange = onToggle)
         onClick != null && onLongClick != null -> Modifier.combinedClickable(
             role = Role.Button,
             onClick = onClick,
@@ -187,7 +188,7 @@ private fun CompactTile(
 @Composable
 internal fun onOrOff(isOn: Boolean): String = stringResource(if (isOn) R.string.control_on else R.string.control_off)
 
-/** [note] stands where the state does, and says it too. */
+/** [note] stands where the state does, and says it too. A switch that is on is not [lit] where it counts for nothing. */
 @Composable
 internal fun ToggleTile(
     icon: ImageVector,
@@ -199,17 +200,19 @@ internal fun ToggleTile(
     shortLabel: String? = null,
     disabledReason: String? = null,
     note: String? = null,
+    lit: Boolean = checked,
 ) {
     val state = onOrOff(checked)
     ControlTile(
         icon = icon,
         label = label,
         value = note ?: detail?.let { "$state · $it" } ?: state,
-        active = checked,
+        active = lit,
         onToggle = onCheckedChange,
         modifier = modifier,
         shortLabel = shortLabel,
         disabledReason = disabledReason,
+        isOn = checked,
     )
 }
 

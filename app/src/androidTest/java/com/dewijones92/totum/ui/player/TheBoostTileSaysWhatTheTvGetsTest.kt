@@ -7,7 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -178,6 +181,38 @@ class TheBoostTileSaysWhatTheTvGetsTest {
     }
 
     @Test
+    fun allOfThemAreLitOnlyWhereTheChoiceCounts() {
+        val settings = VideoSettings(QualityControl.None, 1f, {}, listOf(SubtitleChoice("cy", "Cymraeg")), "cy")
+        state = state.copy(castDeviceName = "Plain TV", skipSilence = true, subtitleLanguage = "cy")
+        state = state.copy(sending = Sending(to = tv))
+        compose.setContent {
+            Column {
+                BoostTile(state.volumeBoost, {}, there = state.boostThere())
+                SkipSilenceTile(state.skipSilence, {}, there = state.silencesThere())
+                SubtitleTile(settings, there = state.captionsThere())
+            }
+        }
+        val lit = coloursOfTheTiles()
+        assertEquals("$lit", 1, lit.size)
+
+        for (comes in Comes.entries) {
+            val news = NewChoice(comes, boost = true, silences = true, captions = true)
+            state = state.copy(sending = Sending(to = tv, newChoice = news))
+            val colours = coloursOfTheTiles()
+            assertEquals("$comes: $colours", 1, colours.size)
+            val comesNow = comes == Comes.ON_ITS_WAY || comes == Comes.UNKNOWN
+            assertEquals("$comes: lit is $lit and it is $colours", comesNow, colours == lit)
+            compose.onNodeWithText(text(R.string.skip_silence)).assertIsOn()
+        }
+    }
+
+    private fun coloursOfTheTiles(): Set<Color> =
+        listOf(R.string.volume_boost, R.string.skip_silence, R.string.subtitles).map { label ->
+            val pixels = compose.onNodeWithText(text(label)).captureToImage().toPixelMap()
+            pixels[EDGE, pixels.height / 2]
+        }.toSet()
+
+    @Test
     fun aPlayerOfThePiIsNotToldAboutThisPhone() {
         state = state.copy(sending = original)
         val pi = PlayerDestination("pi-tv", "Plain player", "📺", TargetKind.TV, Color.Blue)
@@ -207,4 +242,8 @@ class TheBoostTileSaysWhatTheTvGetsTest {
 
     private fun text(id: Int, device: String = "", boost: String = ""): String =
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id, device, boost)
+
+    private companion object {
+        const val EDGE = 4
+    }
 }

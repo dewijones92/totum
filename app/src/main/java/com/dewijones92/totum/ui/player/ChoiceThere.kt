@@ -22,6 +22,10 @@ internal sealed interface ChoiceThere {
     data class NotYet(override val device: String, val comes: Comes) : ChoiceThere
 }
 
+/** A control is lit where its choice counts, and that is so for all of them. A new choice may light up right away. */
+internal val ChoiceThere?.counts: Boolean
+    get() = this == null || this is ChoiceThere.NotYet && (comes == Comes.ON_ITS_WAY || comes == Comes.UNKNOWN)
+
 /** Null when the boost that was chosen is what is heard. */
 @Composable
 internal fun PlaybackState.boostThere(): ChoiceThere? =

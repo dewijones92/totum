@@ -51,6 +51,7 @@ and it too could be given pieces made before. The players of the Pi did it right
   [nothing tries it once more](../todos/a-tv-that-lost-the-item-over-a-new-choice-is-not-tried-again.md).
 - **The button that was pressed says how far it is**: `⏳ On its way to <TV>`, `⏸️ … when you press play`, `⏭️ … with the next`. "On its
   way" ends when the device has asked for a new piece and plays. When it has not after 45 s, the button says `⚠️ <TV> did not take this yet`.
+  Each of these controls is lit only where its choice counts, or is on its way.
 - **A control that changes nothing there says so.** `Sending.unavailable(feature)` answers from the facts of the sending, with the type that
   the players of the Pi use for it (`PlayerFeature`, `Unavailable`), so there is one list of reasons. The control can still be pressed: the
   choice is this phone's, and goes with the next item or device. It says it for the speed over DLNA and AirPlay, and above 2x on Google Cast; for

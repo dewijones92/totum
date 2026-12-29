@@ -238,7 +238,7 @@ internal fun SubtitleTile(settings: VideoSettings, modifier: Modifier = Modifier
             icon = if (active) Icons.Filled.ClosedCaption else Icons.Outlined.ClosedCaptionOff,
             label = stringResource(R.string.subtitles),
             value = there?.words(chosen) ?: chosen,
-            active = active && there !is ChoiceThere.LeftOut,
+            active = active && there.counts,
             onClick = { open = true },
             iconDescription = stringResource(R.string.subtitles),
             modifier = if (LocalCompactTiles.current) Modifier else Modifier.fillMaxSize(),

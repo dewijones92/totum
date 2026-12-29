@@ -68,6 +68,7 @@ internal fun SkipSilenceTile(
         modifier,
         disabledReason = unavailableReason(PlayerFeature.SKIP_SILENCE),
         note = there?.words(onOrOff(checked)),
+        lit = checked && there.counts,
     )
 }
 
@@ -203,7 +204,7 @@ internal fun SpeedTile(
         options = PlaybackSpeeds,
         optionLabel = { speedLabel(it) },
         onSelect = onSetSpeed,
-        active = speed != 1f && there == null,
+        active = speed != 1f && there.counts,
         modifier = modifier,
         disabledReason = unavailableReason(PlayerFeature.SPEED),
         note = there?.words(speedLabel(speed)),
