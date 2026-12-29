@@ -101,6 +101,7 @@ public class SendingWalk internal constructor(
         first = open()
     }
 
+    public val mediaId: String get() = item.mediaId
     public val url: String? get() = first?.url
     public val picture: Boolean get() = first?.picture == true
 

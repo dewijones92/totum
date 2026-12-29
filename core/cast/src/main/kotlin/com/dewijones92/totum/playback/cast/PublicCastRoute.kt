@@ -115,6 +115,9 @@ public class PublicCastRoute(
         return PublicCastPick.Public(url, sessionId, answer.expiresAtMs)
     }
 
+    /** Whether the home server would be asked for it. It is not asked here. */
+    public fun mayServe(item: CastItem): Boolean = phoneReason(item) == null
+
     public fun endAll() {
         val ids = minted.values.toList()
         minted.clear()
