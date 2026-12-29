@@ -59,9 +59,11 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
 - *HDR.* The decoder is asked for plain light. Where it leaves the picture as PQ or HLG, Totum maps it itself.
 - *Where a piece begins.* A piece needs a key frame at its beginning, and asking an encoder for one is only a wish. So the encoder may empty first
   (it is waited for at most half a second, and once only for an encoder that always keeps pictures back), and when the picture it was asked for
-  is no key frame it is asked again at once. Such a piece begins a few pictures late. Nothing shifts, because every picture carries its own time:
-  the piece before is that much longer, the list goes on saying four seconds, and a jump to just there begins at the key frame. Media3's player
-  played one that was a whole second late, over HLS and over DASH. No TV was tried. The log says how often it happened and how long was waited.
+  is no key frame it is asked again at once. Such a piece begins a few pictures late. The piece before is that much longer, the list goes on
+  saying four seconds, and every picture carries its own time, so a film that plays through shows nothing of it. A jump to just there begins at
+  the key frame. After such a jump over HLS, Media3's player counts from what the list says, so its place is behind by as much as the piece
+  was late, until the next jump. Picture and sound move together: they share one offset (read in Media3's source, not measured). Seen with a
+  piece that was a whole second late, over HLS and DASH; no TV was tried. The log says how often it happened and how long was waited.
 - *Jumps and pauses.* A jump starts the converter at that piece. It stays three pieces ahead and then waits. When nobody has asked for half a
   minute it ends and gives its decoder and encoder back, because a phone has few. The next piece that is missing begins it again. That is no
   jump. The first piece of a run does not count as slow, because the source and the codecs open for it.
