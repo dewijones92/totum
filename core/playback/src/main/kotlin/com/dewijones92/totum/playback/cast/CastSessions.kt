@@ -10,6 +10,8 @@ import com.google.android.gms.cast.CastDevice
 import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.SessionManager
 import com.google.android.gms.cast.framework.SessionManagerListener
+import com.google.android.gms.cast.framework.media.RemoteMediaClient
+import java.util.concurrent.TimeUnit
 
 /** Google Cast's sessions as they come and go, and what plays with them. */
 @UnstableApi
@@ -17,8 +19,8 @@ internal class CastSessions(
     private val status: CastStatus,
     private val receivers: CastReceiverWatch,
     private val isElsewhere: () -> Boolean,
-    /** What plays is to play there, on or paused as it was here unless this says. */
-    private val there: (goesOn: Boolean?) -> Unit,
+    /** What plays is to play there. After a link that broke it says what the TV still has. */
+    private val there: (OnTheTv?) -> Unit,
     /** Why it went away by itself, or null when somebody ended it. */
     private val gone: (lost: String?) -> Unit,
 ) : SessionAvailabilityListener {
@@ -49,7 +51,22 @@ internal class CastSessions(
             CastTv(name, screen, showsPictures),
             Receiver(name, SendWay.CHROMECAST, device?.modelName, plays = screen.plays()),
         )
-        there(if (link.isBack(playsThere = now?.remoteMediaClient?.isPlaying == true)) true else null)
+        val client = now?.remoteMediaClient
+        if (link.isBack() && client != null) askWhatItHas(now, client) else there(null)
+    }
+
+    /** Its last word is from before the link broke, and the client only reckons on from that. */
+    private fun askWhatItHas(asked: CastSession, client: RemoteMediaClient) {
+        client.requestStatus().setResultCallback(
+            { answer ->
+                if (session !== asked) return@setResultCallback
+                val has = OnTheTv(client.mediaInfo?.contentId, client.approximateStreamPosition, client.isPlaying)
+                Diag.log("cast", "dewidebug the link to the TV is back: answered=${answer.status.isSuccess} $has")
+                there(has.takeIf { answer.status.isSuccess })
+            },
+            ASK_S,
+            TimeUnit.SECONDS,
+        )
     }
 
     override fun onCastSessionUnavailable() {
@@ -58,7 +75,9 @@ internal class CastSessions(
             return
         }
         receivers.detach()
-        gone(link.lost(isSuspended = session?.isSuspended == true, isEnding = session?.isDisconnecting == true))
+        val lost = link.lost(isSuspended = session?.isSuspended == true, isEnding = session?.isDisconnecting == true)
+        session = null
+        gone(lost)
     }
 
     private val starts = object : SessionManagerListener<CastSession> {
@@ -71,5 +90,9 @@ internal class CastSessions(
         override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = Unit
         override fun onSessionResumeFailed(session: CastSession, error: Int) = Unit
         override fun onSessionSuspended(session: CastSession, reason: Int) = Unit
+    }
+
+    private companion object {
+        const val ASK_S = 5L
     }
 }

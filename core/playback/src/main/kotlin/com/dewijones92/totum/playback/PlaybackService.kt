@@ -150,7 +150,10 @@ public class PlaybackService : MediaSessionService() {
         castStatus,
         receiverWatch,
         isElsewhere = { currentPlayer === screens?.player || currentPlayer === nearby?.player },
-        there = { goesOn -> castPlayer?.let { switchTo(it, goesOn) } },
+        there = { has ->
+            val goesOn = true.takeIf { has?.isPlaying == true }
+            castPlayer?.let { switchTo(it, goesOn, atMs = it.placeOf(has, currentPlayer)) }
+        },
         gone = { lost -> if (lost == null) backHere() else wentAway(lost, heard = null) },
     )
     private var currentPlayer: Player? = null
@@ -701,7 +704,7 @@ public class PlaybackService : MediaSessionService() {
 
     /** Hands the current item + position to [target] and points the session at it (local ↔ cast). */
     @UnstableApi
-    private fun switchTo(target: Player, goesOn: Boolean? = null) {
+    private fun switchTo(target: Player, goesOn: Boolean? = null, atMs: Long? = null) {
         val previous = currentPlayer ?: return
         if (previous === target) return
         hiddenPicture.handOver(targetKind(target))
@@ -709,7 +712,7 @@ public class PlaybackService : MediaSessionService() {
         // currentMediaItem is null — fall back to the item/position kept current while casting,
         // so ending a cast resumes locally where the TV was instead of dying.
         val item = handoff.itemFor(previous.currentMediaItem)
-        val position = previous.currentMediaItem?.let { previous.currentPosition } ?: handoff.positionMs
+        val position = atMs ?: previous.currentMediaItem?.let { previous.currentPosition } ?: handoff.positionMs
         val plays = goesOn ?: if (previous === nearby?.player) previous.goesOnElsewhere else previous.playWhenReady
         item?.let {
             target.playWhenReady = plays

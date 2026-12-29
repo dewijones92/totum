@@ -18,15 +18,8 @@ internal class CastLink {
         isEndedHere = true
     }
 
-    /**
-     * Whether it is to play on. A link that broke for a moment comes back to a TV that may have played all the while,
-     * and that one is not to be stopped.
-     */
-    fun isBack(playsThere: Boolean): Boolean {
-        val goesOn = brokeOff && playsThere
-        starts()
-        return goesOn
-    }
+    /** Whether this is the link that broke for a moment, and not a new one. The TV may have played all the while. */
+    fun isBack(): Boolean = brokeOff.also { starts() }
 
     /** Why it went away, or null when somebody chose to end it. */
     fun lost(isSuspended: Boolean, isEnding: Boolean): String? {
@@ -38,3 +31,6 @@ internal class CastLink {
         }
     }
 }
+
+/** What a TV has loaded when a link that broke is back. [atMs] is in the TV's own time. */
+internal data class OnTheTv(val itemId: String?, val atMs: Long, val isPlaying: Boolean)

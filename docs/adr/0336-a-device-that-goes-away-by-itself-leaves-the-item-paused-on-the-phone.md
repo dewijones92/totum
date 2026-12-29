@@ -36,7 +36,8 @@ still hears it go on, and a move from one device to another is no loss.
   nothing is saved, counted or skipped.
 - **"⏏️ Disconnect" on the page** does the same at once, while a video plays there. The page stays open and offers "▶️ Watch here".
 - **Google Cast** says "ending" only when the session is ended from Totum or its dialog (`CastLink`). A link that breaks for a moment
-  pauses the item here; when it comes back to a TV that still plays, it plays on there.
+  pauses the item here. When it is back, the TV is asked what it has. If it still plays, it plays on there. If it has the same item, its own
+  place counts, because the TV may have played on for a minute. An item that was started on the phone meanwhile keeps the phone's place.
 - **A page that comes back** finds the item paused on the phone and offers "▶️ Watch here".
 
 ## Not chosen
@@ -49,11 +50,12 @@ still hears it go on, and a move from one device to another is no loss.
 
 - After a laptop falls asleep without a goodbye the phone waits 30 s before it says so. The item goes back by those seconds, not forward.
 - For Google Cast the place is the one the framework gives. Until it notices that the link is lost it counts on.
+- A TV that went on to the next item of its queue while the link was broken is given back the item that waits here, at the phone's place.
 - The Pi's own targets already hold their place and do not go on (`TargetDeck.lostLocked`); nothing changed there.
 - `ScreenSession.wentAway` has no default: whoever adds a kind of device must say what happens when it is lost.
 - In the log: `… went away by itself: its page was closed [last report 60000ms, 1400ms ago, playing=true]; … waits here, paused, at 60400ms`.
 
 ## How it is tested
 
-`APageThatGoesAwayTest` and `CastLinkTest` on the JVM; `ADeviceThatGoesAwayPausesHereTest` with the real service, a stand-in page and a stand-in Totum TV;
+`APageThatGoesAwayTest`, `CastLinkTest` and `TimeMappedCastPlayerTest` on the JVM; `ADeviceThatGoesAwayPausesHereTest` with the real service, a stand-in page and a stand-in Totum TV;
 `page-goodbye-check.py` closes and reloads the real page in a real browser and measures how long it is away. A Chromecast was not tried.

@@ -2793,5 +2793,6 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | ⏏️ Disconnect on the page is asked for by the page that pressed it, ends the video there and brings ▶️ Watch here back | JVM and browser | `:core:cast` `ScreenLinkQueueAndControlsTest` (1 new); `tools/cast-bench/screen/queue-screen-check.py` |
 | Until the player itself says that it is paused, a lost device's item is seen as waiting | JVM unit | `:core:playback` `WaitsHereTest` (4) |
 | Whether a Cast session was ended here or went away, and a link that broke for a moment | JVM unit | `:core:playback` `CastLinkTest` (6) |
+| Where an item goes on when the link to its TV is back: the TV's place, unless it has another item or it was played here | JVM unit | `:core:playback` `TimeMappedCastPlayerTest` |
 | With the real service: a page that is closed and a Totum TV that is closed leave the item paused here at its place, a page that is fetched again goes on, and one's own choice of the phone plays on; ⏏️ Disconnect on the page | instrumented | `ADeviceThatGoesAwayPausesHereTest` (5) |
 | The real page says goodbye when it is closed and not when it is hidden, and is back in time when it is fetched again, over a slow link too | browser | `tools/cast-bench/screen/page-goodbye-check.py`, in the job "PC screen page (browser)" |
