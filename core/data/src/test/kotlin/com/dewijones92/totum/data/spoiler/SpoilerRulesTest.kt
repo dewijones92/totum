@@ -121,7 +121,8 @@ class SpoilerRulesTest {
         ).forEach { assertEquals(it, SpoilerRules.decide(it, false, it).title) }
         val tour = "Behind the scenes at the ATP Finals"
         assertEquals(tour, rewritten("Epic day behind the scenes at the ATP Finals", tour))
-        assertEquals("Tollan reads the final chapter", rewritten("Tollan wins", "Tollan reads the final chapter"))
+        val reading = "Tollan reads the final chapter"
+        assertEquals(reading, rewritten("Tollan wins hearts and reads the final chapter", reading))
     }
 
     @Test
