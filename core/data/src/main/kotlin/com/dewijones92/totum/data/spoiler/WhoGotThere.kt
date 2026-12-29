@@ -33,10 +33,13 @@ internal object WhoGotThere {
     private const val NOT_A_MATCH =
         """chapter|fantasy|cut|thoughts?|words?|episode|season|boss|day|week|hour|minutes?|version|call|part|lap|""" +
             """stretch|hurdle|answer|step|touch(?:es)?|report|exams?|year|goodbye|farewell|destination|frontier"""
+    private const val A_STRETCH =
+        """seconds?|minutes?|mins?|hours?|days?|weeks?|months?|years?|seasons?|episodes?|laps?|games|miles?|times"""
     private const val STAGE =
         """(?:semi|quarter)[- ]?finals?|(?<!\b(?:ATP|WTA) )finals?(?!\s+(?:$NOT_A_MATCH)\b)|""" +
             """semis?(?!-?\s?[a-z])|quarters|""" +
-            """last (?:\d+|four|eight|sixteen)|round of \d+|r(?:16|32|64|128)|qf|sf|""" +
+            """last[- ](?:4|8|16|32|64|128|four|eight|sixteen)(?!\s+(?:$A_STRETCH)\b)|""" +
+            """round of \d+|r(?:16|32|64|128)|qf|sf|""" +
             """(?:first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th) round|round \d+"""
     private const val WHOSE = """(?:the|a|an|his|her|their)"""
     private val SIDES = Regex("""[\p{L}\d][.)]?\s+(?:v|vs|VS|Vs|versus)\.?\s+\p{L}""")

@@ -77,7 +77,8 @@ class SpoilerRulesTest {
         val original = "Miri Tollan Survives Five-Set Epic To Reach Final!"
         listOf("Miri Tollan - Final", "Miri Tollan Final", "Miri Tollan, in the final", "Miri Tollan (Final)")
             .forEach { assertEquals(it, "Miri Tollan", rewritten(original, it)) }
-        listOf("semi-final", "Semis", "quarter finals", "R16", "last 16", "second round", "round 2").forEach {
+        val rounds = listOf("R16", "last 16", "last-16", "second round", "round 2")
+        (listOf("semi-final", "Semis", "quarter finals") + rounds).forEach {
             assertEquals(it, "Almstedt", rewritten("Almstedt through to third straight semi", "Almstedt, $it"))
         }
         assertEquals("Corvane's speech", rewritten("Corvane in tears after win", "Corvane's speech after the final"))
@@ -118,9 +119,13 @@ class SpoilerRulesTest {
             "Reaching the final chapter",
             "Harrow Bay Open: quarter-final order of play",
             "Semi truck pull",
+            "A walk through the last 20 years of Harrow Bay",
+            "Through the last four days of the harvest",
         ).forEach { assertEquals(it, SpoilerRules.decide(it, false, it).title) }
         val tour = "Behind the scenes at the ATP Finals"
         assertEquals(tour, rewritten("Epic day behind the scenes at the ATP Finals", tour))
+        val minutes = "Tollan: last 10 minutes"
+        assertEquals(minutes, rewritten("Tollan beats Rell: epic last 10 minutes", minutes))
         val reading = "Tollan reads the final chapter"
         assertEquals(reading, rewritten("Tollan wins hearts and reads the final chapter", reading))
     }
