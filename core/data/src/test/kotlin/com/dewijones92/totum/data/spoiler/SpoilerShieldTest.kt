@@ -186,6 +186,28 @@ class SpoilerShieldTest {
     }
 
     @Test
+    fun `titles stored by older rules are judged again, once`() = runTest {
+        val store = InMemoryShieldStore(
+            ShieldState(
+                channels = listOf(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub")),
+                safe = mapOf(
+                    "a" to StoredTitle("Tollan - Final", spoils = true, at = 1),
+                    "b" to StoredTitle("Almstedt v Corvane | Final", spoils = true, at = 2),
+                    "c" to StoredTitle("Corvane's speech after the final", spoils = false, at = 3),
+                    "d" to StoredTitle(SpoilerRules.NEUTRAL, spoils = true, at = 4),
+                ),
+            ),
+        )
+        val shield = shield(store)
+        val shown = listOf("a", "b", "c", "d").map { shield.face(item(it, "Tollan reaches final")).title }
+        assertEquals(listOf("Tollan", "Almstedt v Corvane | Final", "Corvane's speech", SpoilerRules.NEUTRAL), shown)
+        assertEquals("Tollan", shield.safeTitleOf("a"))
+        assertEquals(SpoilerRules.VERSION, store.load().rules)
+        assertEquals("Tollan", store.load().safe.getValue("a").title)
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test
     fun `switching a channel off shows its titles again`() = runTest {
         val shield = shield()
         val channel = ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub")
