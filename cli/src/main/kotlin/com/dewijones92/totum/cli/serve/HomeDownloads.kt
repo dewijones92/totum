@@ -12,10 +12,12 @@ import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DefaultDownloadManager
+import com.dewijones92.totum.data.download.DownloadOrigin
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.data.download.JsonDownloadStore
 import com.dewijones92.totum.data.download.RetryPlan
+import com.dewijones92.totum.data.download.withDownloadOrigin
 import com.dewijones92.totum.data.home.AccountHandover
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobRequest
@@ -289,7 +291,9 @@ internal class HomeDownloads(
                 "maxHeight=${request.maxHeight} decoders=${request.decoders.size} free=${free() / GB}GB " +
                 "byHand=${request.byHand}",
         )
-        manager.download(item, request.audioOnly, request.maxHeight)
+        withDownloadOrigin(if (request.byHand) DownloadOrigin.HAND else DownloadOrigin.AUTOMATIC) {
+            manager.download(item, request.audioOnly, request.maxHeight)
+        }
         if (item.item.thumbnailUrl == null) scope.launch { posters.repair(manager.observeRecords().first()) }
         return Started.Accepted(item.item.id.value)
     }

@@ -1,14 +1,19 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Carries
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.domain.DownloadFailureCause
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.HomeCopy
 import com.dewijones92.totum.domain.NO_SMALLER_COPY
 import com.dewijones92.totum.domain.ONLY_ITS_SOUND
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.WhatCame
 import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.domain.comesInOneSize
+import com.dewijones92.totum.domain.hadNoSoundOfItsOwn
 import com.dewijones92.totum.domain.pictureStoppedAt
 import com.dewijones92.totum.domain.playedFromHome
 import kotlinx.coroutines.flow.Flow
@@ -47,10 +52,26 @@ public class HomeCopyFirst(
             when {
                 pick == Pick.NO_SMALLER -> emit(DownloadState.Failed("$NO_SMALLER_COPY: it comes in one size"))
                 home == null || pick == Pick.ELSEWHERE -> emitAll(next.download(item, target, audioOnly, maxHeight))
-                pick == Pick.HOME -> emitAll(fromHome(item, home, target, audioOnly, asked))
+                pick == Pick.HOME && audioOnly -> homeUnlessItIsAFilm(item, home, target)
+                pick == Pick.HOME -> emitAll(fromHome(item, home, target, audioOnly = false, asked))
                 else -> elsewhereOrHome(item, home, target, asked)
             }
         }
+
+    /** What the app fetches by itself is not a whole film from home either: its sound is looked for elsewhere. */
+    private suspend fun FlowCollector<DownloadState>.homeUnlessItIsAFilm(
+        item: PlayableItem,
+        home: HomeCopy,
+        target: File,
+    ) {
+        var tooBig: DownloadState.Failed? = null
+        fromHome(item, home, target, audioOnly = true, asked = null).braked(item, target, audioOnly = true)
+            .collect { state ->
+                val stopped = (state as? DownloadState.Failed)?.takeIf { it.hadNoSoundOfItsOwn }
+                if (stopped == null) emit(state) else tooBig = stopped
+            }
+        if (tooBig != null) emitAll(next.download(item, target, audioOnly = true, maxHeight = null))
+    }
 
     private suspend fun FlowCollector<DownloadState>.elsewhereOrHome(
         item: PlayableItem,
@@ -112,11 +133,17 @@ public class HomeCopyFirst(
         audioOnly: Boolean,
         asked: AskedHeight?,
     ): Flow<DownloadState> = http.download(item.playedFromHome(home), target, audioOnly).map { state ->
+        if (state is DownloadState.Downloading) return@map state.copy(came = home.asWhatCame())
         if (state !is DownloadState.Downloaded) return@map state
         val held = home.height
         if (held != null && asked != null && held > asked.most) tellLarger(LargerThanAsked(item, held, asked.most))
         state.copy(audioOnly = home.audioOnly)
     }
+
+    private fun HomeCopy.asWhatCame() = WhatCame(
+        DownloadRoute.FROM_HOME,
+        FetchedFormat(if (audioOnly) Carries.SOUND else Carries.FILM, height = height),
+    )
 
     private enum class Pick(val words: String) {
         HOME("copying the finished copy from home"),

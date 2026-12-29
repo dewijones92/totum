@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 # Testing
@@ -2675,3 +2675,19 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 | The PC screen page a tablet serves says "tablet" | JVM and browser | `:core:cast` `ScreenOnThePiTest` (1 new); `tools/cast-bench/screen/queue-screen.sh`, whose relay path is a tablet |
 
 Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.
+
+## A sound-only download never fetches a film by itself (29 Dec 2026, ADR 345)
+
+The tests missed the 1.05 GB film because each looked at one part: the selector was asserted word for word, `/b` included; the second route was tested with
+a first one that failed; and the copy from the playing stream was tested over a cache source no shipped code used. So the main test here runs the whole
+chain, from the download manager down, over a site that has only films.
+
+| What | Kind | Where |
+|---|---|---|
+| Films only at yt-dlp and a sound at the signed-in route: the sound lands and no byte of a film is asked for. Nobody has a sound: the 144p film. One small file: that file. Only a film of 1.05 GB: stopped, nothing kept, 🎬 Fetch it anyway fetches it and tells its size once, Try all again does not. The size told late, a site that ignores the selector, your language or any other, a copy from the stream that fails, a film at home | JVM, end to end | `:core:video` `SoundOnlyNeverFetchesAFilmByItselfTest` (10), over `AMadeUpSite` |
+| The size a sound can have, and both new reasons read back after a restart | JVM unit | `:core:domain` `HowMuchASoundCanWeighTest` (4) |
+| A podcast of 900 MB is fetched as ever; a video's sound of that size only when a person asked | JVM | `:core:data` `APodcastIsNeverAFilmInDisguiseTest` (2) |
+| What yt-dlp picked, told as typed facts before the first byte; films only is told as that; the smallest is the smallest; a sound is told as one | contract, real yt-dlp, on the JVM and on the emulator | `:lib:ytdlp` `YtDlpEngineContract` (3 new) |
+| The bridge's half of it, without yt-dlp | Python | `totum_ytdlp_test.py` `WhatCameTest` (4); JVM `WhatWasChosenTest` (3), `ProcessYtDlpEngineTest` (1 new) |
+| No selector for a sound, anywhere in the repository, goes on to a best film | preflight | `check_sound_never_ends_in_a_best_film`, `preflight_sound_selector_test.py` (5); `:lib:ytdlp` `SoundIsNeverTheBestFilmTest` (2) |
+| The player's real sources (`playbackSources`) make a download from the stream that plays, with no network | instrumented | `:core:playback` `ThePlayersOwnSourcesMakeADownloadTest` (1) |

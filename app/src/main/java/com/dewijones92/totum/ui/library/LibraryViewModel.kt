@@ -142,6 +142,9 @@ class LibraryViewModel(
     ) {
         val id: MediaItemId get() = item.id
 
+        /** The app stopped at a file far too big to be only sound; a tap on this one row is the yes to it. */
+        val fetchesAnyway: Boolean get() = cause == DownloadFailureCause.TOO_BIG_FOR_SOUND
+
         val canGoHome: Boolean get() = playable != null && retry == null && cause != DownloadFailureCause.PERMANENT
     }
 
@@ -300,9 +303,16 @@ class LibraryViewModel(
     }
 
     fun retryAll() {
-        val stopped = failed.value.filter { it.retry == null }.map { it.id }
-        Diag.log("download", "retry all: ${stopped.size} failed download(s) started again")
-        viewModelScope.launch { stopped.forEach { downloads.retry(it) } }
+        val (tooBig, others) = failed.value.filter { it.retry == null }.partition { it.fetchesAnyway }
+        Diag.log(
+            "download",
+            "retry all: ${others.size} failed download(s) started again, and ${tooBig.size} too big to be only sound " +
+                "looked for again without fetching a film",
+        )
+        viewModelScope.launch {
+            others.forEach { downloads.retry(it.id) }
+            downloads.retryMany(tooBig.map { it.id })
+        }
     }
 
     fun clearFailed() {

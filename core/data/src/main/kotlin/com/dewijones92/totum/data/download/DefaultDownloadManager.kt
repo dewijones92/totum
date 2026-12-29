@@ -36,6 +36,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -60,6 +61,7 @@ public class DefaultDownloadManager(
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
     private val captions: CaptionKeeper = CaptionKeeper.NONE,
+    private val tellTooBig: (TooBigForItsSound) -> Unit = {},
 ) : DownloadManager {
 
     private val notes = DownloadNotes(File(downloadDir, NOTES_FILE))
@@ -94,6 +96,8 @@ public class DefaultDownloadManager(
     // whether anyone is listening to notifications.
     private val _events = MutableSharedFlow<DownloadEvent>(extraBufferCapacity = EVENT_BUFFER)
 
+    private val toldTooBig = ConcurrentHashMap.newKeySet<MediaItemId>()
+
     private val gaveUpInRecovery = CopyOnWriteArrayList<DownloadEvent>()
 
     override fun events(): Flow<DownloadEvent> = _events.onSubscription { gaveUpInRecovery.forEach { emit(it) } }
@@ -127,8 +131,12 @@ public class DefaultDownloadManager(
         var retryable: DownloadState.Failed? = null
         val writes = DownloadWrites(store, item)
         if (retryLoop.rightNow(origin) == FetchRight.ALLOWED) notes.restarts.beganToFetch(media.id)
-        val context = PoliteGate.background() + FetchPermit { retryLoop.rightNow(origin) } + height.mark()
-        strategy.download(item, target, audioOnly, height?.most).flowOn(context).collect { emitted ->
+        val brake = SoundBrake(stops = origin == DownloadOrigin.AUTOMATIC) { big ->
+            if (toldTooBig.add(media.id)) tellTooBig(big)
+        }
+        val context = PoliteGate.background() + FetchPermit { retryLoop.rightNow(origin) } + height.mark() + brake
+        val states = strategy.download(item, target, audioOnly, height?.most).braked(item, target, audioOnly)
+        states.sayingWhatCame(media.id, audioOnly).flowOn(context).collect { emitted ->
             val state = emitted.measured(media).within(height).over(upgrades.copyKeptFor(media.id), audioOnly)
             if (state is DownloadState.Downloading) {
                 moved.seen(state)

@@ -1158,6 +1158,35 @@ def check_metered_reads_go_through_network_health() -> int:
     return problems
 
 
+# A yt-dlp selector that begins with a sound. `[...]` may hold a Kotlin template, and a `/` starts the next alternative.
+SOUND_SELECTOR = re.compile(r'"((?:ba|bestaudio)\*?(?:\[[^"\]]*\])*(?:/[^"\s]*)?)"')
+BEST_FILM = re.compile(r"(?:b|best|bv|bestvideo)\*?(?:$|[\[+])")
+SELECTORS_ARE_IN = (".kt", ".py", ".sh", ".yml")
+
+
+def sound_selectors_that_take_a_film(source: str) -> list[tuple[int, str]]:
+    return [
+        (source.count("\n", 0, found.start()) + 1, found[1])
+        for found in SOUND_SELECTOR.finditer(source)
+        if any(BEST_FILM.match(step) for step in found[1].split("/")[1:])
+    ]
+
+
+def check_sound_never_ends_in_a_best_film() -> int:
+    problems = 0
+    for path in repo_text_files():
+        if path.suffix not in SELECTORS_ARE_IN or path.name.startswith("preflight"):
+            continue
+        for line, selector in sound_selectors_that_take_a_film(path.read_text(errors="replace")):
+            problems += fail(
+                f"{path.relative_to(ROOT)}:{line}: \"{selector}\" asks for a sound and takes the best film there is when "
+                "there is none, which is a silent 1 GB. Use `SoundSelector` (ADR 345)."
+            )
+    if not problems:
+        print("  ok: no yt-dlp selector for a sound ends in a best film")
+    return problems
+
+
 APP_SOURCES = ROOT / "app/src/main/java/com/dewijones92/totum"
 A_TOAST = re.compile(r"\bandroid\.widget\.Toast\b|\bToast\.makeText\b")
 MAKES_A_TOAST = {
@@ -1691,6 +1720,7 @@ def main() -> int:
     problems += check_metered_reads_go_through_network_health()
     problems += check_session_getters_are_asked_on_the_main_thread()
     problems += check_toasts_are_made_in_one_place()
+    problems += check_sound_never_ends_in_a_best_film()
     problems += check_small_screen_script_stays_safe()
     problems += check_index_statuses_agree_with_their_files()
     problems += check_architecture_names_every_module()

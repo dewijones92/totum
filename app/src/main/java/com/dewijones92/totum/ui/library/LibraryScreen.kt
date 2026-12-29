@@ -607,7 +607,9 @@ private fun FailedRow(
             modifier = Modifier.padding(top = 2.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.downloads_retry)) }
+            val again =
+                if (entry.fetchesAnyway) R.string.downloads_fetch_anyway else R.string.downloads_retry
+            TextButton(onClick = onRetry) { Text(stringResource(again)) }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.downloads_remove_failed)) }
         }
         if (onHandOff != null) {
