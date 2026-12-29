@@ -110,8 +110,7 @@ internal class PictureEncoder(
         .fold(ByteArray(0), ByteArray::plus)
 
     fun close() {
-        runCatching { codec.stop() }
-        runCatching { codec.release() }
+        codec.letGo()
         input.release()
     }
 

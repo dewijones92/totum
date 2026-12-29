@@ -6,8 +6,6 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.MediaFormatUtil
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.decoder.DecoderException
-import androidx.media3.decoder.DecoderInputBuffer
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.FFMPEG_PREFERRED_AUDIO_MIME_TYPES
 import com.dewijones92.totum.playback.safeFfmpegSupports
@@ -19,16 +17,11 @@ import java.nio.ByteOrder
 /** 16-bit sound, only good until the next piece is asked for. */
 internal class DecodedSound(val pcm: ByteBuffer, val timeUs: Long, val sampleRate: Int, val channels: Int)
 
-internal interface CastSoundDecoder {
+internal interface CastSoundDecoder : PacketsIn {
     val name: String
 
     /** True once the last piece has been given. */
     val isDone: Boolean
-
-    /** Where the next packet goes, or null while there is no room for one. */
-    fun room(): ByteBuffer?
-    fun queue(bytes: Int, timeUs: Long)
-    fun end()
 
     /** Gives each piece that is ready, and says how much was done. */
     fun drain(each: (DecodedSound) -> Unit): Int
@@ -43,10 +36,10 @@ internal object CastSoundDecoders {
         val mime = checkNotNull(format.getString(MediaFormat.KEY_MIME)) { "a sound without a kind in $label" }
         val bundled = safeFfmpegSupports(mime)
         val decoder = if (bundled && mime in FFMPEG_PREFERRED_AUDIO_MIME_TYPES) {
-            BundledDecoder(format)
+            ffmpegFor(format)
         } else {
             try {
-                PlatformDecoder(format, mime)
+                PlatformDecoder(MediaCodec.createDecoderByType(mime).startedWith(format))
             } catch (e: IOException) {
                 insteadOf(e, format, bundled)
             } catch (e: IllegalArgumentException) {
@@ -58,42 +51,20 @@ internal object CastSoundDecoders {
     }
 
     private fun insteadOf(noDecoder: Exception, format: MediaFormat, bundled: Boolean): CastSoundDecoder =
-        if (bundled) BundledDecoder(format) else throw noDecoder
+        if (bundled) ffmpegFor(format) else throw noDecoder
+
+    private fun ffmpegFor(format: MediaFormat): CastSoundDecoder =
+        BundledDecoder(askFfmpeg { BundledSoundDecoder(MediaFormatUtil.createFormatFromMediaFormat(format)) })
 }
 
-private class PlatformDecoder(format: MediaFormat, mime: String) : CastSoundDecoder {
-    private val codec = MediaCodec.createDecoderByType(mime).also { made ->
-        try {
-            made.configure(format, null, null, 0)
-            made.start()
-        } catch (e: IllegalArgumentException) {
-            made.release()
-            throw e
-        } catch (e: IllegalStateException) {
-            made.release()
-            throw e
-        }
-    }
+private class PlatformDecoder(private val codec: MediaCodec) :
+    CastSoundDecoder,
+    PacketsIn by PacketsForAndroid(codec) {
     private val info = MediaCodec.BufferInfo()
-    private var at = -1
 
     override val name: String get() = codec.name
     override var isDone = false
         private set
-
-    override fun room(): ByteBuffer? {
-        if (at < 0) at = codec.dequeueInputBuffer(0)
-        return if (at < 0) null else codec.getInputBuffer(at)
-    }
-
-    override fun queue(bytes: Int, timeUs: Long) = give(bytes, timeUs, flags = 0)
-
-    override fun end() = give(0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-
-    private fun give(bytes: Int, timeUs: Long, flags: Int) {
-        codec.queueInputBuffer(at, 0, bytes, timeUs, flags)
-        at = -1
-    }
 
     override fun drain(each: (DecodedSound) -> Unit): Int {
         var drained = 0
@@ -131,10 +102,7 @@ private class PlatformDecoder(format: MediaFormat, mime: String) : CastSoundDeco
         else -> PcmKind.BITS_16
     }
 
-    override fun close() {
-        runCatching { codec.stop() }
-        runCatching { codec.release() }
-    }
+    override fun close() = codec.letGo()
 
     private companion object {
         const val PCM = MediaFormat.KEY_PCM_ENCODING
@@ -142,37 +110,18 @@ private class PlatformDecoder(format: MediaFormat, mime: String) : CastSoundDeco
 }
 
 @OptIn(markerClass = [UnstableApi::class])
-private class BundledDecoder(format: MediaFormat) : CastSoundDecoder {
-    private val decoder = asked { BundledSoundDecoder(MediaFormatUtil.createFormatFromMediaFormat(format)) }
-    private var packet: DecoderInputBuffer? = null
+private class BundledDecoder(private val decoder: BundledSoundDecoder) :
+    CastSoundDecoder,
+    PacketsIn by PacketsForFfmpeg(decoder::room, decoder::queue) {
 
-    override val name = "the bundled ffmpeg"
+    override val name = BUNDLED_FFMPEG
     override var isDone = false
         private set
-
-    override fun room(): ByteBuffer? {
-        val free = packet ?: asked { decoder.room() }?.also { packet = it }
-        return free?.data?.apply { clear() }
-    }
-
-    override fun queue(bytes: Int, timeUs: Long) = give { free ->
-        free.timeUs = timeUs
-        checkNotNull(free.data).position(0).limit(bytes)
-    }
-
-    override fun end() = give { free -> free.addFlag(C.BUFFER_FLAG_END_OF_STREAM) }
-
-    private fun give(filled: (DecoderInputBuffer) -> Unit) {
-        val free = checkNotNull(packet) { "there was no room for this packet" }
-        filled(free)
-        packet = null
-        asked { decoder.queue(free) }
-    }
 
     override fun drain(each: (DecodedSound) -> Unit): Int {
         var drained = 0
         while (!isDone) {
-            val out = asked { decoder.decoded() } ?: break
+            val out = askFfmpeg { decoder.decoded() } ?: break
             drained++
             isDone = out.isEndOfStream
             val pcm = out.data
@@ -186,10 +135,4 @@ private class BundledDecoder(format: MediaFormat) : CastSoundDecoder {
     }
 
     override fun close() = decoder.release()
-
-    private inline fun <T> asked(what: () -> T): T = try {
-        what()
-    } catch (e: DecoderException) {
-        throw IllegalStateException("the bundled sound decoder failed: ${e.message}", e)
-    }
 }

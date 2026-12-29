@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import android.media.MediaCodec
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.view.Surface
@@ -31,13 +32,13 @@ internal class PictureDecoders {
         val format = asked(source)
         val inside = if (mime == MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION) theHevcIn(format) else null
         val androids = listOfNotNull(format, inside).flatMap { film ->
-            namesFor(film).map { name -> Choice(name) { AndroidPictureDecoder(name, source, film, paintsOn) } }
+            namesFor(film).map { name -> Choice(name) { android(name, source, film, paintsOn) } }
         }
         val tries = (androids + listOfNotNull(bundled(inside ?: format, paintsOn))).sortedBy { it.name in broken }
         var refused: Exception? = null
         for (choice in tries) {
             try {
-                return choice.start().also { if (it.name == BundledPictureDecoder.NAME) sayWhy(label, mime, androids) }
+                return choice.start().also { if (it.name == BUNDLED_FFMPEG) sayWhy(label, mime, androids) }
             } catch (e: IOException) {
                 refused = e
             } catch (e: IllegalArgumentException) {
@@ -50,18 +51,21 @@ internal class PictureDecoders {
         throw IllegalStateException("this phone decodes no $mime (${tries.size} decoder(s) tried)", refused)
     }
 
+    private fun android(name: String, source: MediaFormat, film: MediaFormat, paintsOn: Surface) =
+        AndroidPictureDecoder(MediaCodec.createByCodecName(name).startedWith(film, paintsOn), source)
+
     private fun sayWhy(label: String, mime: String, androids: List<Choice>) {
         val why = when {
             androids.isEmpty() -> "Android has no decoder for $mime"
             else -> "none of Android's took it (${androids.joinToString { it.name }}; broke down: $broken)"
         }
-        Diag.log("cast", "dewidebug picture $label: decoded by ${BundledPictureDecoder.NAME}, because $why")
+        Diag.log("cast", "dewidebug picture $label: decoded by ${BUNDLED_FFMPEG}, because $why")
     }
 
     @OptIn(markerClass = [UnstableApi::class])
     private fun bundled(film: MediaFormat, paintsOn: Surface): Choice? =
         if (safeFfmpegSupports(film.getString(MediaFormat.KEY_MIME).orEmpty())) {
-            Choice(BundledPictureDecoder.NAME) { BundledPictureDecoder(film, paintsOn, ROOM) }
+            Choice(BUNDLED_FFMPEG) { BundledPictureDecoder.of(film, paintsOn, ROOM) }
         } else {
             null
         }

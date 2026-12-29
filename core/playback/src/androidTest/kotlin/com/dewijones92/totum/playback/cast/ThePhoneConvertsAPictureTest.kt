@@ -79,8 +79,8 @@ class ThePhoneConvertsAPictureTest {
     fun anOldAviArrivesToo() = assertTheFilm(converted("odd-mpeg4.avi"), 320 to 180)
 
     /**
-     * Android has no decoder for it on most phones, and none here. It writes down the time of few pictures, so once in a
-     * film its place is put right with one longer step.
+     * Android has no decoder for it on most phones, and none here. It writes down the time of few pictures, so
+     * once in a film its place is put right with one longer step.
      */
     @Test(timeout = 120_000)
     fun aFilmFromADvdArrives() = assertTheFilm(converted("odd-mpeg2.mpg"), 320 to 180, longerSteps = 1)

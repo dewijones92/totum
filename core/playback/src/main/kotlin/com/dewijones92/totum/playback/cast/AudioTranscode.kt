@@ -319,10 +319,7 @@ internal class AudioTranscode(
 
     private fun close() {
         decoder?.close()
-        encoder?.let { codec ->
-            runCatching { codec.stop() }
-            runCatching { codec.release() }
-        }
+        encoder?.letGo()
         extractor.release()
     }
 
