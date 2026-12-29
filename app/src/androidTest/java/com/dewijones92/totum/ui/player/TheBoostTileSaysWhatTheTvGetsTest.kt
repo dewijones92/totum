@@ -113,8 +113,8 @@ class TheBoostTileSaysWhatTheTvGetsTest {
 
     @Test
     fun skipSilencesSaysItTooAndOnlyForItself() {
-        val onItsWay = NewChoice(Comes.ON_ITS_WAY, silences = true)
-        state = state.copy(castDeviceName = "Plain TV", skipSilence = true, sending = Sending(tv, newChoice = onItsWay))
+        val onItsWay = Sending(to = tv, newChoice = NewChoice(Comes.ON_ITS_WAY, silences = true))
+        state = state.copy(castDeviceName = "Plain TV", skipSilence = true, sending = onItsWay)
         compose.setContent {
             SkipSilenceTile(state.skipSilence, { state = state.copy(skipSilence = it) }, there = state.silencesThere())
         }
@@ -123,31 +123,32 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         compose.onNodeWithText(text(R.string.skip_silence)).performClick()
         says(text(R.string.choice_on_its_way, "Plain TV", text(R.string.control_off)))
 
-        state = state.copy(sending = Sending(tv, newChoice = NewChoice(Comes.ON_ITS_WAY, boost = true)))
+        state = state.copy(sending = Sending(to = tv, newChoice = NewChoice(Comes.ON_ITS_WAY, boost = true)))
         says(text(R.string.control_off))
     }
 
     @Test
     fun theCaptionsSayItToo() {
         val onItsWay = NewChoice(Comes.ON_ITS_WAY, captions = true)
-        state = state.copy(castDeviceName = "Plain TV", sending = Sending(tv, newChoice = onItsWay))
+        state = state.copy(castDeviceName = "Plain TV", sending = Sending(to = tv, newChoice = onItsWay))
         val settings = VideoSettings(QualityControl.None, 1f, {}, listOf(SubtitleChoice("cy", "Cymraeg")), "cy")
         compose.setContent { SubtitleTile(settings, there = state.captionsThere()) }
 
         says(text(R.string.choice_on_its_way, "Plain TV", "Cymraeg"))
-        state = state.copy(sending = Sending(tv))
+        state = state.copy(sending = Sending(to = tv))
         says("Cymraeg")
     }
 
     @Test
     fun theSpeedSaysWhereItIsNotPlayed() {
-        state = state.copy(speed = 1.5f, castDeviceName = "Plain TV", sending = Sending(tv.copy(way = SendWay.DLNA)))
+        val overDlna = Sending(to = tv.copy(way = SendWay.DLNA))
+        state = state.copy(speed = 1.5f, castDeviceName = "Plain TV", sending = overDlna)
         compose.setContent { SpeedTile(state.speed, { state = state.copy(speed = it) }, there = state.speedThere()) }
 
         says(notThere(R.string.player_unavailable_not_offered, "1.5x"))
         TestShots.take("speed-not-on-this-tv")
 
-        state = state.copy(sending = Sending(tv.copy(way = SendWay.CHROMECAST)))
+        state = state.copy(sending = Sending(to = tv.copy(way = SendWay.CHROMECAST)))
         says("1.5x")
         state = state.copy(speed = 3f)
         says(notThere(R.string.player_unavailable_that_speed, "3x"))
@@ -158,7 +159,7 @@ class TheBoostTileSaysWhatTheTvGetsTest {
 
     @Test
     fun silencesAndCaptionsSayWhyTheyAreNotThere() {
-        val film = Sending(tv.copy(way = SendWay.TOTUM_TV), picture = Part.Sent(Shape("AVC")))
+        val film = Sending(to = tv.copy(way = SendWay.TOTUM_TV), picture = Part.Sent(Shape("AVC")))
         state = state.copy(castDeviceName = "Plain TV", skipSilence = true, subtitleLanguage = "cy", sending = film)
         val settings = VideoSettings(QualityControl.None, 1f, {}, listOf(SubtitleChoice("cy", "Cymraeg")), "cy")
         compose.setContent {
@@ -171,7 +172,7 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         says(notThere(R.string.player_unavailable_picture, text(R.string.control_on)))
         says(notThere(R.string.player_unavailable_not_offered, "Cymraeg"))
 
-        state = state.copy(sending = Sending(tv))
+        state = state.copy(sending = Sending(to = tv))
         says(text(R.string.control_on))
         says("Cymraeg")
     }

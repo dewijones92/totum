@@ -60,7 +60,7 @@ class WhatAControlSaysOnASmallPhoneTest {
     val compose = createComposeRule()
 
     private val tv = Receiver("Living room television", SendWay.DLNA)
-    private val film = Sending(tv, picture = Part.Sent(Shape("AVC")))
+    private val film = Sending(to = tv, picture = Part.Sent(Shape("AVC")))
     private val leftOut = film.copy(without = listOf(Without(Extra.BOOST, Why(Reason.THE_ORIGINAL_IS_SENT))))
     private var compact by mutableStateOf(true)
     private var state by mutableStateOf(
@@ -94,7 +94,7 @@ class WhatAControlSaysOnASmallPhoneTest {
         show()
         for (comes in listOf(Comes.ON_ITS_WAY, Comes.WITH_THE_NEXT_ITEM, Comes.NOT_TAKEN)) {
             val news = NewChoice(comes, boost = true, silences = true, captions = true)
-            state = state.copy(speed = 1f, sending = Sending(tv, newChoice = news))
+            state = state.copy(speed = 1f, sending = Sending(to = tv, newChoice = news))
             val words = mapOf(
                 Comes.ON_ITS_WAY to "On its way to",
                 Comes.WITH_THE_NEXT_ITEM to "gets it with the next",
