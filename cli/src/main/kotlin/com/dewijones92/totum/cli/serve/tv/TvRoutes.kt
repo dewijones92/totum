@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicLong
 internal class TvRoutes(
     private val tvs: FarTvs,
     private val door: TvDoor,
+    private val lookAt: (tv: String) -> Unit,
     private val serve: (HttpRequest) -> HttpReply,
 ) : Routes {
     private val refusals = AtomicLong()
@@ -52,7 +53,10 @@ internal class TvRoutes(
                 Diag.warn(FarTvs.TAG, "dewidebug ${asked.tv} said over $MOST_SAID bytes with ${asked.call}; refused")
                 HttpReply.Bytes(TOO_LARGE, "application/json", """{"error":"too long"}""".toByteArray())
             } else {
+                val greets = asked.call == "hello"
+                if (greets) lookAt(asked.tv)
                 tvs.link.replyToGuest(asked.tv, asked.call, said.toString(Charsets.UTF_8), asked.tv)
+                    .also { if (greets && tvs.markOf(asked.tv) == null) lookAt(asked.tv) }
             }
         }
         is TvAddress.Stream -> {

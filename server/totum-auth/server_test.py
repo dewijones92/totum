@@ -641,9 +641,16 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(204, self.call(f"/auth/revoke?id={TV}", "POST", {"X-Totum-Token": second})[0])
         self.assertEqual(401, self.check(tv, f"/fetch/tv/{TV}/screen/poll"))
 
+    def what_it_says_of(self, tv_id):
+        with self.assertRaises(urllib.error.HTTPError) as answer:
+            urllib.request.urlopen(f"{self.base}/standing?tv={tv_id}")
+        return answer.exception.code, json.loads(answer.exception.read())
+
     def test_standing_tells_the_pi_when_a_tv_was_taken_back_or_let_in_anew(self):
         phone = self.sign_in()
-        self.assertEqual(404, self.call(f"/standing?tv={TV}")[0])
+        self.assertEqual((410, {"over": True}), self.what_it_says_of(TV))
+        for no_tv in ("/standing", "/standing?tv=", "/standing?tv=x", f"/standing?tv={TV}x"):
+            self.assertEqual((404, ""), self.call(no_tv), "only a TV can be over")
         first = self.let_in(phone)["token"]
         said = json.loads(self.call(f"/standing?tv={TV}")[1])
         self.assertEqual({"mark", "stay", "leftS"}, said.keys())
@@ -652,7 +659,7 @@ class HttpTest(unittest.TestCase):
         self.let_in(phone)
         self.assertNotEqual(said["mark"], json.loads(self.call(f"/standing?tv={TV}")[1])["mark"])
         self.call(f"/auth/revoke?id={TV}", "POST", {"X-Totum-Token": phone})
-        self.assertEqual(404, self.call(f"/standing?tv={TV}")[0])
+        self.assertEqual((410, {"over": True}), self.what_it_says_of(TV))
 
     def finish_in_the_browser(self, verifier="v" * 64, name="Pixel%207"):
         path = f"/signin?device={name}&state={'s' * 22}&challenge={challenge_of(verifier)}"

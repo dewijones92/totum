@@ -52,11 +52,10 @@ internal class FarTvControl private constructor(
         load(CastLoad(url, contentType, title, startAtMs, picture))
 
     override fun load(what: CastLoad) {
-        val path = tvs.give(tv, what.url)
-        if (path == null) Diag.warn(FarTvs.TAG, "dewidebug $tv: \"${what.title}\" is at no address a far TV can fetch")
+        val path = checkNotNull(tvs.give(tv, what.url)) { NOT_FROM_THE_PI }
         there.load(
             CastLoad(
-                path ?: what.url,
+                path,
                 what.contentType,
                 what.title,
                 what.startAtMs,
@@ -66,7 +65,7 @@ internal class FarTvControl private constructor(
         )
     }
 
-    override val outOfTouch: Boolean get() = there.reading()?.isOld() == true
+    override val outOfTouch: Boolean get() = there.reading()?.let { it.isOld() && it !== lostAt } == true
 
     override fun reading(): CastReading? {
         val last = there.reading()
@@ -84,6 +83,7 @@ internal class FarTvControl private constructor(
 
     companion object {
         const val OLD_AFTER_MS = 15_000L
+        const val NOT_FROM_THE_PI = "its address is not one a TV away from home can fetch"
         const val SOUND_ONLY = "📶 Only the sound for now: films straight from home come later"
     }
 }

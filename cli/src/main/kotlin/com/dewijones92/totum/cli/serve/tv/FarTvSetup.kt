@@ -23,18 +23,19 @@ internal fun CoroutineScope.farTvRoutes(
     val work = guarded(FarTvs.TAG, "what a far TV asked for")
     tvs.link.onCommand = { tv, command -> work.launch { targets.deck(tv)?.obey(command) } }
     tvs.keepWatching(this, targets::sourcesChanged)
-    val watch = TvWatch(tvs, door, standing) { tv ->
-        targets.sourcesChanged()
-        targets.forget(tv, over = "it is no longer let in")
+    val queues = object : TvQueues {
+        override fun saved() = targets.queues
+        override fun end(keptAs: String, why: String) = targets.forget(keptAs, over = why)
     }
+    val watch = TvWatch(tvs, door, standing, queues)
     launch(Dispatchers.IO) {
         while (true) {
-            delay(lookEveryMs)
             runCatching { runInterruptible { watch.look() } }.onFailure { e ->
                 if (e is CancellationException) throw e
                 Diag.warn(FarTvs.TAG, "dewidebug looking whether the far TVs are still let in failed", e)
             }
+            delay(lookEveryMs)
         }
     }
-    return TvRoutes(tvs, door, streams::serveSession)
+    return TvRoutes(tvs, door, { tv -> watch.lookAt(tv, asks = Thread.currentThread()) }, streams::serveSession)
 }

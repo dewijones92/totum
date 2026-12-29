@@ -15,7 +15,7 @@ internal class TvDoor {
     }
 
     inner class Call(val tv: String, val kind: Kind) {
-        private val thread = Thread.currentThread()
+        val thread: Thread = Thread.currentThread()
         private var over = false
         private var isCut = false
 
@@ -62,8 +62,8 @@ internal class TvDoor {
     }
 
     @Synchronized
-    fun cutAll(tv: String, why: String) {
-        val cut = inside.filter { it.tv == tv }.count { it.cut() }
+    fun cutAll(tv: String, why: String, besides: Thread? = null) {
+        val cut = inside.filter { it.tv == tv && it.thread !== besides }.count { it.cut() }
         if (cut > 0) Diag.warn(TAG, "dewidebug $tv: $cut running call(s) ended, because $why")
     }
 

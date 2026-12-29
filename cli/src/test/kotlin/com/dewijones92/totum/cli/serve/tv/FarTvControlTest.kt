@@ -88,6 +88,7 @@ class FarTvControlTest {
 
         assertEquals(listOf("the TV has not been heard from for 5 minutes"), lost)
         assertEquals(60_000L, placeWhenLost)
+        assertFalse("that place was heard, and is no guess", control.outOfTouch)
         assertFalse(runBlocking { control.reachable() })
     }
 
@@ -99,6 +100,19 @@ class FarTvControlTest {
 
         assertEquals(false, control.reading()?.playsNow)
         assertEquals(60_000L, place())
+    }
+
+    @Test
+    fun `what it cannot fetch is not sent to it, so it learns no other address`() {
+        val before = say("poll", "after=0")
+        val addresses = listOf("https://feeds.example/private/a.m3u8?key=k", "http://pi:8771/y/abc.webm")
+
+        addresses.forEach { address ->
+            val refusal = runCatching { control.load(address, "audio/mpeg", "B", 0, picture = false) }.exceptionOrNull()
+            assertEquals(FarTvControl.NOT_FROM_THE_PI, refusal?.message)
+        }
+
+        assertEquals(before, say("poll", "after=0"))
     }
 
     @Test

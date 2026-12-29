@@ -15,8 +15,11 @@ internal sealed interface TvAddress {
         const val START = "/tv"
         private const val TV = "tv-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
         private const val FILE = "[A-Za-z0-9_-][A-Za-z0-9._-]{0,80}"
+
+        /** The pieces of a live stream are the only ones two folders deep. */
+        private const val LIVE_PIECE = "live/[0-9]{1,2}/(?:[0-9]{1,12}(?:\\.m4s)?|init\\.mp4)"
         private val SCREEN = Regex("$START/($TV)/screen/(hello|poll|state|do|bye)")
-        private val STREAM = Regex("$START/($TV)(/c/([0-9a-f]{16,64})/$FILE(?:/$FILE)?)")
+        private val STREAM = Regex("$START/($TV)(/c/([0-9a-f]{16,64})/(?:$FILE(?:/$FILE)?|$LIVE_PIECE))")
 
         fun read(asSent: String): TvAddress? {
             SCREEN.matchEntire(asSent)?.let {

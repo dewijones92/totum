@@ -94,6 +94,9 @@ internal class TargetDeck(
     private var queue = QueueSnapshot()
 
     @Volatile
+    private var closed = false
+
+    @Volatile
     private var playing = false
     private var ended = false
     private var destination: String? = null
@@ -270,7 +273,15 @@ internal class TargetDeck(
         carriedOn = startPlaces.carriedOn(queue.current?.itemId()).takeIf { destination != null },
     )
 
-    private fun positionNow(): Long = (if (queue.current != null) playerPlace() else null) ?: placeMs
+    private fun positionNow(): Long {
+        val place = (if (queue.current != null) playerPlace() else null) ?: placeMs
+        return if (player.outOfTouch) place.coerceAtMost(lengthNow() ?: place) else place
+    }
+
+    /** While the device is out of touch its place is a guess. That is shown, and never kept or reported. */
+    private fun heardPlace(): Long? = if (player.outOfTouch) null else playerPlace()
+
+    private fun keptPlace(): Long = queue.current?.let { heardPlace() } ?: placeMs
 
     private class PlayerRead(val itemId: String, val placeMs: Long)
 
@@ -308,7 +319,7 @@ internal class TargetDeck(
 
     private fun playerPlace(): Long? {
         val read = player.positionMs
-        notePlayerRead(read)
+        if (!player.outOfTouch) notePlayerRead(read)
         val wasLoading = loadingPlace.isLoading
         val place = loadingPlace.place(read, playing)
         val holdJustEnded = wasLoading && !loadingPlace.isLoading
@@ -540,6 +551,7 @@ internal class TargetDeck(
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun startGuarded(index: Int, asked: StartAsk, because: String, acceptedAtMs: Long? = null) {
+        if (closed) return Diag.log("targets", "dewidebug ${target.id}: closed, so nothing is started ($because)")
         attemptedIndex = null
         startTimes.begin(acceptedAtMs)
         try {
@@ -964,7 +976,7 @@ internal class TargetDeck(
     private fun noteWhereItBrokeOff() {
         val item = queue.current?.item ?: return
         val remembered = lastReadOf(item.item.id.value)
-        val place = playerPlace() ?: remembered ?: placeMs
+        val place = heardPlace() ?: remembered ?: placeMs
         val heard = player.soundCutShort || remembered != null
         if (player.soundCutShort) tries.played()
         brokenOff.brokeOff(SoundBreak(item, place, lengthNow(), isLive(), heard, player.sourceUnreachable))
@@ -980,7 +992,7 @@ internal class TargetDeck(
         val current = queue.current?.takeIf { pending == null && resolving == null } ?: return
         val itemId = current.itemId()
         val remembered = lastReadOf(itemId)
-        val read = playerPlace() ?: remembered ?: placeMs
+        val read = heardPlace() ?: remembered ?: placeMs
         val place = if (finished) maxOf(read, remembered ?: 0) else read
         val entry = provenance.stamp(current.toTargetEntry())
         val sight = PlaceSight(current.item, entry, place, lengthNow(), isLive(), startPlaces.startOf(itemId))
@@ -1337,7 +1349,7 @@ internal class TargetDeck(
         if (!playing) return
         volumeControl?.refresh()
         lock.withLock {
-            if (playing && resolving == null) {
+            if (playing && resolving == null && !player.outOfTouch) {
                 reportProgress(finished = false)
                 captureThePlace()
                 save()
@@ -1570,6 +1582,15 @@ internal class TargetDeck(
 
     suspend fun lost(reason: String) = lock.withLock { lostLocked(reason) }
 
+    /** For good: what plays stops, its timer goes, nothing starts any more, and nothing is saved from now on. */
+    suspend fun close(reason: String) {
+        closed = true
+        lock.withLock {
+            lostLocked(reason)
+            sleep.release(reason)
+        }
+    }
+
     private suspend fun lostLocked(reason: String) {
         cancelPending("connection lost: $reason")
         supersedeStart("connection lost: $reason")
@@ -1630,7 +1651,7 @@ internal class TargetDeck(
     private fun captureThePlace() {
         val current = queue.current ?: return
         if (isLive() || current.item.item.contentKind == MediaContentKind.LIVE) return
-        playerPlace()?.let { placeMs = it }
+        heardPlace()?.let { placeMs = it }
     }
 
     private fun forgetPlace() {
@@ -1936,7 +1957,7 @@ internal class TargetDeck(
         val index = queue.currentIndex
         val entry = state().entries.getOrNull(index) ?: return
         val duration = if (isLive()) null else player.durationMs ?: entry.item.durationMs
-        val position = if (finished && duration != null) duration else positionNow()
+        val position = if (finished && duration != null) duration else keptPlace()
         val videoId = TargetReporting.videoIdToReport(entry, signedIn = true)
         Diag.log(
             "targets",
@@ -2049,37 +2070,41 @@ internal class TargetDeck(
 
     private fun heldPlaceOf(itemId: String): Long? = brokenOff.placeOf(itemId) ?: startPlaces.nextOf(itemId)
 
-    private fun save() = store.save(
-        state().copy(
-            revision = 0,
-            playing = false,
-            problem = null,
-            volume = null,
-            volumeMode = null,
-            keepAwake = null,
-            live = false,
-            power = TargetPower.ON,
-            switchedOnByHand = false,
-            starting = false,
-            trouble = null,
-            sleep = null,
-            startsApp = false,
-            canSwitchOff = false,
-            powerNote = null,
-            captions = TargetCaptions(captionChoice.on, captionChoice.language),
-            ranOut = ended,
-            skips = skips.saved(),
-            lastStart = null,
-            startsAt = emptyMap(),
-            carriedOn = null,
-        ),
-        target.id,
-        DeckExtras(
-            brokenOff.saved(),
-            provenance.phonesOf(queue.entries.map { it.itemId() }),
-            startPlaces.saved(queue.itemIds()),
-        ),
-    )
+    private fun save() {
+        if (closed) return
+        store.save(
+            state().copy(
+                positionMs = keptPlace(),
+                revision = 0,
+                playing = false,
+                problem = null,
+                volume = null,
+                volumeMode = null,
+                keepAwake = null,
+                live = false,
+                power = TargetPower.ON,
+                switchedOnByHand = false,
+                starting = false,
+                trouble = null,
+                sleep = null,
+                startsApp = false,
+                canSwitchOff = false,
+                powerNote = null,
+                captions = TargetCaptions(captionChoice.on, captionChoice.language),
+                ranOut = ended,
+                skips = skips.saved(),
+                lastStart = null,
+                startsAt = emptyMap(),
+                carriedOn = null,
+            ),
+            target.id,
+            DeckExtras(
+                brokenOff.saved(),
+                provenance.phonesOf(queue.entries.map { it.itemId() }),
+                startPlaces.saved(queue.itemIds()),
+            ),
+        )
+    }
 
     private fun restore() {
         val saved = store.restore(target.id) ?: return

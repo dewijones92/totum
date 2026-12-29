@@ -15,7 +15,8 @@ import java.util.concurrent.TimeUnit
 internal sealed interface Standing {
     data class LetIn(val mark: String, val stay: TvStay) : Standing
 
-    data object TakenBack : Standing
+    /** Only what the gate itself says is over counts as over: the Pi deletes a queue on it. */
+    data object Over : Standing
 
     data class NotKnown(val why: String) : Standing
 }
@@ -30,7 +31,12 @@ internal class TotumAuthStanding(
     private val clock: () -> Long = System::currentTimeMillis,
 ) : TvStanding {
     @Serializable
-    private data class Said(val mark: String, val stay: String? = null, val leftS: Long? = null)
+    private data class Said(
+        val mark: String? = null,
+        val stay: String? = null,
+        val leftS: Long? = null,
+        val over: Boolean = false,
+    )
 
     private val address = base.toHttpUrlOrNull()
 
@@ -41,9 +47,13 @@ internal class TotumAuthStanding(
 
     private fun asked(url: HttpUrl): Standing = try {
         http.newCall(Request.Builder().url(url).build()).execute().use { answer ->
+            val knows = answer.isSuccessful || answer.code == GONE
+            val said = if (knows) TargetsJson.decodeFromString(Said.serializer(), answer.body.string()) else null
+            val mark = said?.mark?.takeIf(IS_A_MARK::matches)
             when {
-                answer.code == GONE -> Standing.TakenBack
-                answer.isSuccessful -> letIn(answer.body.string())
+                said?.over == true && answer.code == GONE -> Standing.Over
+                mark != null && answer.isSuccessful ->
+                    Standing.LetIn(mark, TvStay.of(said.stay, said.leftS, clock()))
                 else -> Standing.NotKnown("the sign-in service answered ${answer.code}")
             }
         }
@@ -53,19 +63,22 @@ internal class TotumAuthStanding(
         Standing.NotKnown("the sign-in service said something else: ${e.javaClass.simpleName}")
     }
 
-    private fun letIn(answer: String): Standing {
-        val said = TargetsJson.decodeFromString(Said.serializer(), answer)
-        return Standing.LetIn(said.mark, TvStay.of(said.stay, said.leftS, clock()))
-    }
-
     companion object {
         const val ADDRESS = "TOTUM_AUTH_URL"
-        private const val GONE = 404
+        private const val GONE = 410
+        private val IS_A_MARK = Regex("[0-9a-f]{1,64}")
         private const val ANSWERS_WITHIN_S = 5L
 
         fun fromEnv(env: (String) -> String? = System::getenv) =
             TotumAuthStanding(env(ADDRESS)?.ifBlank { null } ?: "http://totum-auth:8097")
     }
+}
+
+/** The queues that are kept for far TVs, each under [FarTv.keptAs]. */
+internal interface TvQueues {
+    fun saved(): Set<String>
+
+    fun end(keptAs: String, why: String)
 }
 
 /**
@@ -76,35 +89,53 @@ internal class TvWatch(
     private val tvs: FarTvs,
     private val door: TvDoor,
     private val standing: TvStanding,
-    private val onTakenBack: (String) -> Unit,
+    private val queues: TvQueues,
 ) {
-    private val marks = HashMap<String, String>()
     private val unknownSince = HashMap<String, Long>()
 
-    fun look() = (tvs.known().map { it.id } + door.tvsInside()).distinct().forEach(::lookAt)
+    fun look() {
+        (tvs.called() + door.tvsInside()).distinct().forEach { lookAt(it) }
+        queues.saved().forEach(::lookAtQueue)
+    }
 
-    private fun lookAt(tv: String) {
+    /** One look at a time, so that no older answer comes after a newer one. [asks] is the call that is not ended. */
+    @Synchronized
+    fun lookAt(tv: String, asks: Thread? = null) {
         when (val now = standing.of(tv)) {
             is Standing.LetIn -> {
                 unknownSince -= tv
-                val before = marks.put(tv, now.mark)
-                if (before != now.mark) Diag.log(FarTvs.TAG, "dewidebug $tv is let in: ${now.stay}")
-                if (before != null && before != now.mark) door.cutAll(tv, "it was let in anew, with another token")
+                letIn(tv, now, asks)
             }
-            Standing.TakenBack -> {
+            Standing.Over -> {
                 unknownSince -= tv
-                marks -= tv
-                door.cutAll(tv, "its token was taken back, or its visit is over")
-                if (tvs.forget(tv)) {
-                    Diag.warn(FarTvs.TAG, "dewidebug $tv is no longer let in, so it is no place to play any more")
-                    onTakenBack(tv)
-                }
+                door.cutAll(tv, "its token was taken back, or its visit is over", asks)
+                val keptAs = tvs.forget(tv) ?: return
+                Diag.warn(FarTvs.TAG, "dewidebug $tv is no longer let in, so it is no place to play any more")
+                queues.end(keptAs, "it is no longer let in")
             }
-            is Standing.NotKnown -> notKnown(tv, now.why)
+            is Standing.NotKnown -> notKnown(tv, now.why, asks)
         }
     }
 
-    private fun notKnown(tv: String, why: String) {
+    private fun letIn(tv: String, now: Standing.LetIn, asks: Thread?) {
+        val before = tvs.markOf(tv)
+        if (before == now.mark || tv !in tvs.called()) return
+        if (before != null) door.cutAll(tv, "it was let in anew, with another token", asks)
+        val over = tvs.letIn(tv, now.mark, isMine = now.stay == TvStay.Mine)
+        Diag.log(FarTvs.TAG, "dewidebug $tv is let in: ${now.stay} [an earlier stay ended=${over != null}]")
+        if (over != null) queues.end(over, "that stay is over, and another one began")
+    }
+
+    /** One that nothing points to any more: the Pi stopped between the end of a stay and the end of its queue. */
+    @Synchronized
+    private fun lookAtQueue(keptAs: String) {
+        val tv = FarTvs.ownerOf(keptAs) ?: return
+        val known = tvs.known().firstOrNull { it.id == tv }
+        if (known?.keptAs == keptAs) return
+        if (known != null || standing.of(tv) == Standing.Over) queues.end(keptAs, "its stay ended a while ago")
+    }
+
+    private fun notKnown(tv: String, why: String, asks: Thread?) {
         val now = tvs.clock()
         val since = unknownSince.getOrPut(tv) {
             Diag.warn(FarTvs.TAG, "dewidebug whether $tv is still let in is not known: $why")
@@ -112,7 +143,7 @@ internal class TvWatch(
         }
         if (now - since < DOUBT_MS) return
         unknownSince -= tv
-        door.cutAll(tv, "nobody could say for ${DOUBT_MS / MS_PER_S}s whether it is still let in ($why)")
+        door.cutAll(tv, "nobody could say for ${DOUBT_MS / MS_PER_S}s whether it is still let in ($why)", asks)
     }
 
     companion object {

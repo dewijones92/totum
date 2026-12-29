@@ -50,6 +50,7 @@ internal class RecordingPlayer : TargetPlayer {
     override var soundCutShort: Boolean = false
     override var failure: String? = null
     override var playsNow: Boolean? = null
+    override var outOfTouch: Boolean = false
 }
 
 internal class ConnectingLink(var sink: String? = "bar-sink") : TargetLink {

@@ -18,6 +18,12 @@
     "/fetch/tv/{tv}/c/{session}/audio/12.m4s",
     "/fetch/tv/{tv}/c/{session}/subtitles/0.vtt",
     "/fetch/tv/{tv}/c/{session}/video/r0.mp4",
+    "/fetch/tv/{tv}/c/{session}/live.mpd",
+    "/fetch/tv/{tv}/c/{session}/live/0/123456789",
+    "/fetch/tv/{tv}/c/{session}/live.m3u8",
+    "/fetch/tv/{tv}/c/{session}/live/0.m3u8",
+    "/fetch/tv/{tv}/c/{session}/live/12/init.mp4",
+    "/fetch/tv/{tv}/c/{session}/live/12/7.m4s",
     "/fetch/tv/{tv}/c/{session}{session}{session}{session}/manifest.mpd"
   ],
   "not": {
@@ -111,6 +117,27 @@
       "/fetch/tv/{tv}/c/{session cut short}/manifest.mpd",
       "/fetch/tv/{tv}/c/{SESSION}/manifest.mpd",
       "/fetch/tv/{tv}/c/{session}/a/b/c"
+    ],
+    "more than the pieces of a live stream": [
+      "/fetch/tv/{tv}/c/{session}/live/0/1/2",
+      "/fetch/tv/{tv}/c/{session}/live/0/1/",
+      "/fetch/tv/{tv}/c/{session}/live/0/",
+      "/fetch/tv/{tv}/c/{session}/live/0/ask",
+      "/fetch/tv/{tv}/c/{session}/live/0/7.mp4",
+      "/fetch/tv/{tv}/c/{session}/live/0/..",
+      "/fetch/tv/{tv}/c/{session}/live/../7",
+      "/fetch/tv/{tv}/c/{session}/live/0%2f7",
+      "/fetch/tv/{tv}/c/{session}/live%2f0/7",
+      "/fetch/tv/{tv}/c/{session}/live/0/%37",
+      "/fetch/tv/{tv}/c/{session}/live//7",
+      "/fetch/tv/{tv}/c/{session}/live/x/7",
+      "/fetch/tv/{tv}/c/{session}/live/100/7",
+      "/fetch/tv/{tv}/c/{session}/live/0/1234567890123",
+      "/fetch/tv/{tv}/c/{session}/live/0/\u0661",
+      "/fetch/tv/{tv}/c/{session}/live/0/7\n",
+      "/fetch/tv/{tv}/c/{session}/audio/0/7",
+      "/fetch/tv/{tv}/live/0/7",
+      "/fetch/tv/{other}/c/{session}/live/0/7"
     ],
     "ways out of the path, and things written another way": [
       "/fetch/tv/{tv}/../../ask",

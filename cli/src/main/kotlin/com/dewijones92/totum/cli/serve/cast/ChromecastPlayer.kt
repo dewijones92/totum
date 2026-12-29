@@ -40,6 +40,8 @@ internal class ChromecastPlayer(
     private val streams: PiStreams,
     private val wake: DevicePower? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** What tells its streams from those of every other device. Two devices can have one [label]. */
+    private val receiver: String = label,
     private val watch: (check: () -> Boolean) -> Unit = ::watchWhileTrue,
 ) : TargetPlayer, TellsWhatItSends {
 
@@ -226,7 +228,7 @@ internal class ChromecastPlayer(
         val wanted = request.cast ?: CastItem(request.title, request.url, listening = !request.picture)
         liveNow = LocalManifests.isLive(wanted.uri)
         val named = wanted.copy(
-            mediaId = "$label|${wanted.mediaId}",
+            mediaId = "$receiver|${wanted.mediaId}",
             skipsSilence = request.sound.skipSilence,
             defaultSubtitleLanguage = wantedCaptions,
         )
@@ -246,7 +248,7 @@ internal class ChromecastPlayer(
         val format = control.format
         val wanted = WantedThere(
             item,
-            receiver = label,
+            receiver,
             format,
             takes = control,
             showsAPicture = { url -> sendsPicture(request, url, format) },

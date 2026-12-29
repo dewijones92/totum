@@ -24,10 +24,10 @@ internal class FarTvSource(private val tvs: FarTvs, private val streams: PiStrea
     override suspend fun find(fresh: Boolean): List<FoundTarget> {
         if (!streams.available) return emptyList()
         return tvs.known().toldApart({ it.name }, { it.id }).map { (tv, label) ->
-            FoundTarget(Target(tv.id, label, TargetKind.TV)) {
+            FoundTarget(Target(tv.id, label, TargetKind.TV), checkNotNull(tv.keptAs)) {
                 val control = OriginalFirst(label, FarTvControl(tv.id, tvs))
                 TargetKit(
-                    ChromecastPlayer(label, control, streams, clock = tvs.clock),
+                    ChromecastPlayer(label, control, streams, clock = tvs.clock, receiver = tv.id),
                     FarTvLink(tv.id, tvs, CastLink(label, control)),
                 )
             }
