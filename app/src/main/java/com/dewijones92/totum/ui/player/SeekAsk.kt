@@ -15,6 +15,7 @@ internal enum class SeekSource(val words: String) {
     TIME_LINK("a time link in the description"),
     COMMENT_TIME_LINK("a time link in a comment"),
     TRANSCRIPT_LINE("a transcript line"),
+    SONG_LINE("a line of the song"),
     OTHER_PLACE("the other place on the item's page"),
 }
 
