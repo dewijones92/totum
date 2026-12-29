@@ -383,7 +383,9 @@ private fun PlayerDetails(
     val state = controls.state
     val settings = controls.settings
     Spacer(Modifier.height(if (state.hasVideo) 16.dp else 32.dp))
-    val subtitleMenu: @Composable () -> Unit = { if (settings.subtitles.isNotEmpty()) SubtitleMenu(settings) }
+    val captionsThere = state.captionsThere()
+    val subtitleMenu: @Composable () -> Unit =
+        { if (settings.subtitles.isNotEmpty()) SubtitleMenu(settings, captionsThere) }
     val destinationStrip = LocalDestinationStrip.current
     if (destinationStrip != null) {
         destinationStrip(Modifier.padding(bottom = 12.dp), subtitleMenu)
@@ -392,6 +394,7 @@ private fun PlayerDetails(
         NoSoundStrip(state, Modifier.padding(bottom = 12.dp))
         QueueStaysStrip(state, Modifier.padding(bottom = 12.dp))
     }
+    WhereTheCaptionsAre(settings, captionsThere, Modifier.padding(bottom = 12.dp))
     TitleBlock(state)
 
     // Audio: seek + transport sit below the artwork (video has them overlaid).

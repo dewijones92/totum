@@ -687,8 +687,8 @@ device plays the new sound. The PC page plays on and fetches the sound anew.
 
 Skip silences, and the way they are cut, do the same where only the sound is sent. With a picture no silences are cut on a TV.
 
-Captions, another language or off, are sent again too for DLNA and AirPlay, where they are part of what is sent. The caption button says how
-far it is. A Chromecast and the PC page are told while they play.
+Captions, another language or off, are sent again too for DLNA and AirPlay, where they are part of what is sent. A line below the TV's strip
+says how far they are. A Chromecast and the PC page are told while they play.
 
 Some choices do nothing on some devices, and the control says so (you can still press it, for this phone): the speed over DLNA and AirPlay, and
 above 2x on a Chromecast; Skip silences with a picture; captions in the Totum app on a TV; the boost with an original file or a live stream.

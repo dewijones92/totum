@@ -13,18 +13,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,17 +37,18 @@ import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.SubtitleChoice
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import com.dewijones92.totum.ui.isReadWhole
+import com.dewijones92.totum.ui.says
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The longest sentences on a phone of 360 by 640, with the largest letters Android has, in both shapes of a tile. */
+/** The longest sentences on a phone of 360 by 640 with the largest letters: each shape of a tile, and the player's page. */
 @RunWith(AndroidJUnit4::class)
 class WhatAControlSaysOnASmallPhoneTest {
 
@@ -86,7 +82,7 @@ class WhatAControlSaysOnASmallPhoneTest {
     fun whatIsLeftOutIsReadWhole() {
         state = state.copy(sending = leftOut)
         show()
-        bothShapes("left-out", "it gets the original", "silences aren't cut", "can't do this")
+        bothShapes("left-out", listOf("it gets the original", "silences aren't cut", "can't do this"))
     }
 
     @Test
@@ -101,49 +97,83 @@ class WhatAControlSaysOnASmallPhoneTest {
                 Comes.NOT_TAKEN to "did not take this yet",
             )
             val name = comes.name.lowercase().replace('_', '-')
-            bothShapes(name, "${words[comes]}.*Even out$", "${words[comes]}.*: 🟢 On$")
+            bothShapes(name, CHOICES.map { "${words[comes]}.*$it" })
         }
     }
 
-    private fun bothShapes(name: String, vararg sentences: String) {
+    @Test
+    fun allOfItIsReadWholeOnThePageOfThePlayer() {
+        val news = NewChoice(Comes.WITH_THE_NEXT_ITEM, boost = true, silences = true, captions = true)
+        state = state.copy(
+            speed = 1f,
+            onCastDevice = true,
+            subtitleChoices = CYMRAEG,
+            sending = Sending(to = tv, newChoice = news),
+        )
+        compose.setContent { SmallPhone { Page() } }
+        CHOICES.map { "gets it with the next.*$it" }.forEachIndexed { nth, sentence ->
+            compose.isReadWhole(sentence)
+            TestShots.take("small-page-$nth")
+        }
+    }
+
+    private fun bothShapes(name: String, sentences: List<String>) {
         for (shape in listOf(true, false)) {
             compact = shape
             compose.waitForIdle()
-            sentences.forEach(::isReadWhole)
+            sentences.forEach(compose::isReadWhole)
             compose.onNode(says("[Bb]oost"), useUnmergedTree = true).performScrollTo()
             TestShots.take("small-$name-${if (shape) "strip" else "tiles"}")
         }
     }
 
-    private fun says(sentence: String) = SemanticsMatcher("says $sentence") { node ->
-        node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { Regex(sentence).containsMatchIn(it.text) }
-    }
-
-    private fun isReadWhole(sentence: String) {
-        val node = compose.onNode(says(sentence), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        val laidOut = mutableListOf<TextLayoutResult>()
-        val asks = node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
-        assertTrue("$sentence was not laid out", asks?.invoke(laidOut) == true)
-        assertFalse("$sentence is cut off", laidOut.single().hasVisualOverflow)
-    }
-
     @OptIn(ExperimentalLayoutApi::class)
     private fun show() = compose.setContent {
-        val pxPerDp = LocalWindowInfo.current.containerSize.width / WIDTH
-        CompositionLocalProvider(LocalDensity provides Density(pxPerDp, LARGEST), LocalCompactTiles provides compact) {
-            TotumTheme {
-                Surface(Modifier.size(WIDTH.dp, HEIGHT.dp)) {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                        FlowRow(horizontalArrangement = GAP, verticalArrangement = GAP) { Tiles() }
-                    }
+        SmallPhone {
+            CompositionLocalProvider(LocalCompactTiles provides compact) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                    FlowRow(horizontalArrangement = GAP, verticalArrangement = GAP) { Tiles() }
                 }
             }
         }
     }
 
     @Composable
+    private fun SmallPhone(content: @Composable () -> Unit) {
+        val pxPerDp = LocalWindowInfo.current.containerSize.width / WIDTH
+        CompositionLocalProvider(LocalDensity provides Density(pxPerDp, LARGEST)) {
+            TotumTheme { Surface(Modifier.size(WIDTH.dp, HEIGHT.dp)) { content() } }
+        }
+    }
+
+    @Composable
+    private fun Page() = FullPlayerOverlay(
+        state = state,
+        player = null,
+        comments = WatchViewModel.CommentsState.Loaded(emptyList()),
+        replies = CommentReplies.None,
+        related = WatchViewModel.RelatedState.Loaded(emptyList()),
+        watchActions = WatchActions.ReadOnly,
+        quality = QualityControl.None,
+        sleepTimer = remember { mutableStateOf(SleepTimerState.Off) },
+        onDismiss = {},
+        onPlayRelated = {},
+        onStartSleep = {},
+        onStopSleepAfterItem = {},
+        onCancelSleep = {},
+        onTogglePlayPause = {},
+        onSeekTo = {},
+        onSeekBackward = {},
+        onSeekForward = {},
+        onSetSpeed = {},
+        onSetSubtitleLanguage = {},
+        onMore = {},
+        toggles = PlaybackToggles(skipSilence = true),
+    )
+
+    @Composable
     private fun Tiles() {
-        val settings = VideoSettings(QualityControl.None, 1f, {}, listOf(SubtitleChoice("cy", "Cymraeg")), "cy")
+        val settings = VideoSettings(QualityControl.None, 1f, {}, CYMRAEG, "cy")
         BoostTile(state.volumeBoost, {}, there = state.boostThere())
         SpeedTile(state.speed, {}, there = state.speedThere())
         SkipSilenceTile(state.skipSilence, {}, there = state.silencesThere())
@@ -154,6 +184,8 @@ class WhatAControlSaysOnASmallPhoneTest {
         const val WIDTH = 360f
         const val HEIGHT = 640
         const val LARGEST = 2f
+        val CYMRAEG = listOf(SubtitleChoice("cy", "Cymraeg"))
+        val CHOICES = listOf("Even out$", ": 🟢 On$", ": Cymraeg$")
         val GAP = Arrangement.spacedBy(8.dp)
     }
 }
