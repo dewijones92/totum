@@ -80,7 +80,7 @@ class NextLineShieldTest {
         val queue = listOf(entry("a", "A"), entry("b", "B"))
 
         assertEquals(
-            NextLine.Unknown("the queue reshuffles for its next round"),
+            NextLine.Reshuffles("the queue reshuffles for its next round"),
             line(inputs(queue, at = 1, repeat = RepeatMode.QUEUE_SHUFFLED)),
         )
     }

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.jellyfin
 
 import com.dewijones92.totum.cli.serve.filing.Jellyfin
+import com.dewijones92.totum.data.home.NotSetUpAnswer
 import com.dewijones92.totum.data.jellyfin.JellyfinProgress
 import com.dewijones92.totum.data.jellyfin.JellyfinProgressList
 import com.dewijones92.totum.data.targets.TargetsJson
@@ -54,7 +55,7 @@ class JellyfinProgressSyncTest {
         fun json(code: Int, text: String) =
             builder.code(code).message("x").body(text.toResponseBody("application/json".toMediaType())).build()
         when {
-            path == "/Users" -> json(200, users)
+            path == "/Users" -> json(if (users.isEmpty()) 500 else 200, users)
             path == "/Items" && !itemsAnswer -> json(500, "")
             path == "/Items" -> {
                 val ids = request.url.queryParameter("Ids").orEmpty().split(',')
@@ -220,6 +221,24 @@ class JellyfinProgressSyncTest {
                 .post("""{"id":"../x","positionMs":5}""".toRequestBody("application/json".toMediaType())).build()
         ).execute().use { it.code }
         assertEquals(400, bad)
+    }
+
+    /** The phone stops asking for a while once it hears that nobody is set up, so nothing else may say that. */
+    @Test
+    fun `a Jellyfin that does not answer yet is no Jellyfin without a user`() {
+        fun answer() = OkHttpClient().newCall(
+            Request.Builder().url("http://127.0.0.1:${server.value.address.port}/jellyfin/progress?ids=$film").build(),
+        ).execute().use { it.code to NotSetUpAnswer.isSaidIn(it.body.string()) }
+        val home = users
+
+        users = ""
+        assertEquals("it is down", 502 to false, answer())
+        users = "starting"
+        assertEquals("it answers something else", 502 to false, answer())
+        users = "[]"
+        assertEquals("it has no user", 503 to true, answer())
+        users = home
+        assertEquals(200 to false, answer())
     }
 
     private companion object {

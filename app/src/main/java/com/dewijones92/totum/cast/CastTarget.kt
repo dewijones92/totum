@@ -243,10 +243,16 @@ private class CastMoves(private val container: AppContainer, private val moving:
         }
         container.applicationScope.launch {
             CastTarget.screens.map { it != null }.distinctUntilChanged().drop(1).collect { onTv ->
-                container.operations.showingEach(CAST_MOVE_KEY, moving(onTv)) { moved(onTv) }
+                if (!onTv && anotherDeviceHas(states.value)) {
+                    Diag.log("cast", "dewidebug the Chromecast's session ended while ${on()} plays, so nothing moves")
+                } else {
+                    container.operations.showingEach(CAST_MOVE_KEY, moving(onTv)) { moved(onTv) }
+                }
             }
         }
     }
+
+    private fun on() = states.value?.sending?.to?.way
 
     private suspend fun moved(onTv: Boolean) {
         val before = (if (onTv) lastOnPhone else lastOnTv).get() ?: return movedFrom(onTv, before = null)
