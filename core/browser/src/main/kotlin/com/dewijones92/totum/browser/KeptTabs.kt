@@ -22,10 +22,9 @@ public object KeptTabs {
         } catch (_: SerializationException) {
             return Tabs()
         }
-        val tabs = kept.fold(Tabs()) { tabs, one ->
-            PageAddress.read(one.address)?.let { tabs.opened(TabKind.ORDINARY, it, one.title) } ?: tabs
-        }
-        val front = kept.firstOrNull { it.chosen }?.address
-        return tabs.all.firstOrNull { it.address?.whole == front }?.let { tabs.chosen(it.id) } ?: tabs
+        val pages = kept.mapNotNull { one -> PageAddress.read(one.address)?.let { one to it } }
+        val tabs = pages.fold(Tabs()) { tabs, (one, address) -> tabs.opened(TabKind.ORDINARY, address, one.title) }
+        val front = tabs.all.getOrNull(pages.indexOfFirst { (one, _) -> one.chosen })
+        return front?.let { tabs.chosen(it.id) } ?: tabs
     }
 }

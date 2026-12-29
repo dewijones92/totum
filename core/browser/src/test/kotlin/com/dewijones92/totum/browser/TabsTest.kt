@@ -70,6 +70,14 @@ class TabsTest {
     }
 
     @Test
+    fun `the tab that was in front comes back in front, also when another one has the same page`() {
+        val twice = Tabs().opened(TabKind.ORDINARY, page("one"), "first").opened(TabKind.ORDINARY, page("one"), "second")
+        twice.all.forEach { front ->
+            assertEquals(front.title, KeptTabs.read(KeptTabs.write(twice.chosen(front.id))).current?.title)
+        }
+    }
+
+    @Test
     fun `a damaged note is no tabs, and an address that is no page is left out`() {
         assertEquals(Tabs(), KeptTabs.read(null))
         assertEquals(Tabs(), KeptTabs.read("{oops"))
