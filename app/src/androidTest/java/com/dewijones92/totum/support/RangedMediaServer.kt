@@ -3,6 +3,7 @@ package com.dewijones92.totum.support
 import java.io.Closeable
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
 /**
@@ -26,6 +27,8 @@ class RangedMediaServer(
     private val contentType: String = "audio/wav",
     /** True: a range at or past the end answers with no bytes. False: it refuses with 416. */
     private val pastTheEndIsEmpty: Boolean = true,
+    /** Nothing is answered before this is open, as from a server that is slow to begin. */
+    private val opens: CountDownLatch = CountDownLatch(0),
 ) : Closeable {
 
     private val socket = ServerSocket(0)
@@ -68,6 +71,7 @@ class RangedMediaServer(
             line = input.readLine()
         }
         synchronized(asked) { asked += range ?: "(no range)" }
+        opens.await()
 
         val out = client.getOutputStream()
         val requested = range?.let(::parse)

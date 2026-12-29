@@ -118,17 +118,20 @@ class HomePiCallTest {
     }
 
     @Test
-    fun `not set up is the home server's own word where a 503 means that, and nowhere else`() {
-        val jellyfin = HomePiCall(OkHttpClient(), { "device" }, "test", misses, unavailableIsNotSetUp = true)
-        fun askedOf(code: Int, body: String, pi: HomePiCall = jellyfin): HomeAnswer.No {
+    fun `not set up is only what the home server says in so many words, and an older one never does`() {
+        fun askedOf(code: Int, body: String): HomeAnswer.No {
             server.enqueue(MockResponse.Builder().code(code).body(body).build())
-            return runBlocking { pi.call("GET /x", get("/x")) { it } } as HomeAnswer.No
+            return runBlocking { pi().call("GET /x", get("/x")) { it } } as HomeAnswer.No
         }
 
-        assertTrue(askedOf(503, """{"error":"ℹ️ no user is set up"}""").notSetUp)
+        val said = askedOf(NotSetUpAnswer.CODE, NotSetUpAnswer.of("ℹ️ no \"user\" is set up"))
+        assertTrue(said.notSetUp)
+        assertEquals("ℹ️ no \"user\" is set up", said.reason)
+        assertFalse("an older one", askedOf(503, """{"error":"ℹ️ no user is set up"}""").notSetUp)
         assertFalse(askedOf(503, "<html>Service Temporarily Unavailable</html>").notSetUp)
+        assertFalse("nothing at all", askedOf(503, "").notSetUp)
         assertFalse(askedOf(502, """{"error":"❌ Jellyfin did not answer"}""").notSetUp)
-        assertFalse(askedOf(503, """{"error":"the server's background work has stopped"}""", pi()).notSetUp)
+        assertFalse(askedOf(503, """{"error":"❌ x","notSetUp":"yes"}""").notSetUp)
     }
 
     @Test

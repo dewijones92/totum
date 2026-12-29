@@ -306,6 +306,41 @@ class JellyfinResumeStoreTest {
     }
 
     @Test
+    fun `ten minutes later it is asked again, so who sets it up need do nothing on the phone`() = runTest {
+        pi.refusal = nobody
+        val store = store()
+        store.save(film, 40_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+
+        pi.refusal = null
+        now += JellyfinResumeStore.RETRY_REFUSED_MS - 1
+        store.sendUnsent("the network is back")
+        assertEquals("not yet", 1, pi.reports.size)
+
+        now += 1
+        store.save(film, 50_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        assertEquals(listOf(40_000L, 50_000L), pi.reports.map { it.positionMs })
+        assertTrue(UnsentPositions.decode(disk).isEmpty())
+    }
+
+    @Test
+    fun `an item that got no answer has not been asked for yet`() = runTest {
+        val other = MediaItemId("jellyfin:cccccccccccccccccccccccccccccccc")
+        pi.answer = nobody
+        val store = store()
+        store.resumePositionMs(film)
+
+        pi.hang = CompletableDeferred()
+        store.resumePositionMs(other)
+        pi.hang = null
+        pi.answer = null
+        store.resumePositionMs(other)
+
+        assertEquals("the film, the read without an answer, and the one after it", 3, pi.reads)
+    }
+
+    @Test
     fun `a new sign-in asks again, and so does an app start`() = runTest {
         pi.refusal = nobody
         val store = store()

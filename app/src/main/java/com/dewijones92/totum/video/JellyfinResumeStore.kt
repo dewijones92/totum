@@ -34,7 +34,7 @@ internal class JellyfinResumeStore(
 
     private val scheduled = ConcurrentHashMap.newKeySet<String>()
     private val sendingUnsent = Mutex()
-    private val nobodyKeepsPlaces = NobodyKeepsPlaces(signIn)
+    private val nobodyKeepsPlaces = NobodyKeepsPlaces(signIn, clock, askAgainMs = RETRY_REFUSED_MS)
 
     /** From when a position that goes through is a reason to try the waiting ones too. Null: none is known to wait. */
     @Volatile
