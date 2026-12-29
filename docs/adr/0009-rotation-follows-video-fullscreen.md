@@ -44,3 +44,5 @@ exit are logged so a phone report can explain an unexpected transition.
   reel, and the full player then opened over the page. A closing reel is not a turned phone: `OpenVideoOnLandscape` now says
   which of the two it was, and after a reel the player opens only when no page took its place (`TabNavigation.anyPageOpen`,
   the one question for every kind of page over a tab, and the shell's own pages). Turning the phone is as it was.
+- Downloads and a playlist are shown by the Library itself, so no page says that they are open. The shell therefore notes that something
+  asked for took the reel's place (`ReelsPlace`). It answers once, and the next reel starts without it.

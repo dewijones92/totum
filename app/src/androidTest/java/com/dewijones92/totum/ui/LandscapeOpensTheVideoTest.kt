@@ -9,13 +9,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.downloads.DownloadsRequests
+import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.ui.common.MusicPage
+import com.dewijones92.totum.ui.playlist.PlaylistRequests
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -29,13 +37,28 @@ class LandscapeOpensTheVideoTest {
     private var reelOpen by mutableStateOf(true)
     private val tabs = TabNavigation()
     private val pages = ShellPages()
+    private val place = ReelsPlace()
+    private val sharedPages = FakeAppContainer().sharedPages
     private var opened = 0
 
+    @Before
+    @After
+    fun nothingIsAskedFor() {
+        DownloadsRequests.consumed()
+        PlaylistRequests.consumed()
+    }
+
+    /** As the shell puts the two together. */
     private fun show() {
         compose.setContent {
             val turned = Configuration(LocalConfiguration.current).also { it.orientation = orientation }
             CompositionLocalProvider(LocalConfiguration provides turned) {
-                LandscapeOpensTheVideo(VIDEO, reelOpen, tabs, pages) { opened++ }
+                LandscapeOpensTheVideo(VIDEO, reelOpen, place, tabs, pages) { opened++ }
+                val uncover = { _: String ->
+                    place.askedFor(reelOpen)
+                    reelOpen = false
+                }
+                AnswerShellRequests(sharedPages, tabs, pages, uncover) {}
             }
         }
         compose.waitForIdle()
@@ -78,6 +101,39 @@ class LandscapeOpensTheVideoTest {
     fun aChannelInThePlaceOfAReelIsNotCovered() = aPageTakesTheReelsPlace {
         val url = HttpUrl.of("https://www.youtube.com/@walking")
         pages.openSource(MediaSource.VideoChannel(SourceId(url.value), "The Walking Channel", url))
+    }
+
+    /** The Library shows these two itself, so there is no page of the shell's to be asked. */
+    private fun theLibraryTakesTheReelsPlace(ask: () -> Unit) {
+        show()
+
+        assertEquals("the player opened over the Library", 0, after(ask))
+        assertFalse("the reel is still in front", reelOpen)
+        after { reelOpen = true }
+        assertEquals("the next reel closes with nothing in its place", 1, after { reelOpen = false })
+    }
+
+    @Test
+    fun downloadsInThePlaceOfAReelAreNotCovered() = theLibraryTakesTheReelsPlace {
+        DownloadsRequests.open(DownloadsSection.ON_THE_PHONE, "test")
+    }
+
+    @Test
+    fun aPlaylistInThePlaceOfAReelIsNotCovered() = theLibraryTakesTheReelsPlace {
+        PlaylistRequests.open(PlaylistId("a-made-up-playlist"), "test")
+    }
+
+    @Test
+    fun whatTookAReelsPlaceOnAnUprightPhoneSaysNothingAboutTheNextReel() {
+        orientation = Configuration.ORIENTATION_PORTRAIT
+        show()
+        after { DownloadsRequests.open(DownloadsSection.ON_THE_PHONE, "test") }
+
+        after { reelOpen = true }
+        after { orientation = Configuration.ORIENTATION_LANDSCAPE }
+        assertEquals("a reel is in front", 0, opened)
+
+        assertEquals(1, after { reelOpen = false })
     }
 
     @Test

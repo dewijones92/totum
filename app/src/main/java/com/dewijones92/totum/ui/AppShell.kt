@@ -31,6 +31,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.AnswerSharedPages
 import com.dewijones92.totum.R
+import com.dewijones92.totum.SharedPages
 import com.dewijones92.totum.cast.DeviceSends
 import com.dewijones92.totum.cast.words
 import com.dewijones92.totum.common.Diag
@@ -153,7 +154,8 @@ fun AppShell(
 
     val messages = rememberPlaceOfTheShell(container)
     val openPlayer = remember { { showFullPlayer = !container.kidLock.locked.value } }
-    LandscapeOpensTheVideo(shell, reelOpen = shortsReel != null, tabs, pages, openPlayer)
+    val reelsPlace = remember { ReelsPlace() }
+    LandscapeOpensTheVideo(shell, reelOpen = shortsReel != null, reelsPlace, tabs, pages, openPlayer)
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     AnswerCastStarts(container.nearbyDevices.sends, container.teller)
     val uncover: (String) -> Unit = remember {
@@ -161,11 +163,12 @@ fun AppShell(
                 why ->
             Diag.log("nav", "$why: closing player=$showFullPlayer shorts=${shortsReel != null} tab=${selected.name}")
             showFullPlayer = false
+            reelsPlace.askedFor(reelWasOpen = shortsReel != null)
             shortsReel = null
             container.orderPicks.closeRefine(why)
         }
     }
-    AnswerShellRequests(container, tabs, pages, uncover) { selected = TopLevelDestination.Library }
+    AnswerShellRequests(container.sharedPages, tabs, pages, uncover) { selected = TopLevelDestination.Library }
 
     ProvideShellLocals(container, videoBounds, openPlayer, tabs, selected, offers, { showFullPlayer = false }) {
         val openSource: (MediaSource) -> Unit = remember {
@@ -219,25 +222,46 @@ fun AppShell(
 
 /**
  * The callback, not the gate, looks at the pages: gating on them would open the player when a page closes, because the
- * gate flipping back on reads as a fresh request. When a page took the place of the reel, the page was asked for.
+ * gate flipping back on reads as a fresh request. What took the place of the reel was asked for, a page or a tab.
  */
 @Composable
 internal fun LandscapeOpensTheVideo(
     shell: ShellPlayback?,
     reelOpen: Boolean,
+    reelsPlace: ReelsPlace,
     tabs: TabNavigation,
     pages: ShellPages,
     openPlayer: () -> Unit,
 ) {
+    LaunchedEffect(reelOpen) { if (reelOpen) reelsPlace.reelOpened() }
     OpenVideoOnLandscape(shell?.hasVideo == true, shell?.itemId?.value, enabled = !reelOpen) { turned ->
-        val pageInFront = if (turned) tabs.showSearch else tabs.anyPageOpen || pages.open
+        val wasTaken = reelsPlace.wasTaken()
+        val pageInFront = if (turned) tabs.showSearch else wasTaken || tabs.anyPageOpen || pages.open
         if (!pageInFront) openPlayer()
     }
 }
 
+/**
+ * Whether something that was asked for took the place of the reel. Asked for each time and answered once, because
+ * Downloads and a playlist are shown by the Library tab itself, so no page says that they are open.
+ */
+internal class ReelsPlace {
+    private var taken = false
+
+    fun askedFor(reelWasOpen: Boolean) {
+        if (reelWasOpen) taken = true
+    }
+
+    fun reelOpened() {
+        taken = false
+    }
+
+    fun wasTaken(): Boolean = taken.also { taken = false }
+}
+
 @Composable
-private fun AnswerShellRequests(
-    container: AppContainer,
+internal fun AnswerShellRequests(
+    sharedPages: SharedPages,
     tabs: TabNavigation,
     pages: ShellPages,
     uncover: (String) -> Unit,
@@ -249,7 +273,7 @@ private fun AnswerShellRequests(
         onLibrary()
         pages.clear()
     }
-    AnswerSharedPages(container.sharedPages) { page ->
+    AnswerSharedPages(sharedPages) { page ->
         uncover("shared page asked for")
         pages.show(page, tabs)
     }
