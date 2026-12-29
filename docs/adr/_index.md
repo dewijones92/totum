@@ -241,7 +241,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 227 | [One network health says how good the connection is, and weak is judged, not guessed](0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md) | Accepted |
 | 230 | [A video credited to several channels asks which one, and subscribes per channel](0230-a-video-credited-to-several-channels-asks-which-one-and-subscribes-per-channel.md) | Accepted |
 | 231 | [A stream the server holds back is a fact about its route, so the next rescue uses another and the link is not blamed](0231-a-stream-the-server-holds-back-is-a-fact-about-its-route.md) | Accepted |
-| 233 | [Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device](0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md) | Accepted; amended 2026-12-18 (choose a number) |
+| 233 | [Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device](0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md) | Accepted; amended 2026-12-18 (choose a number) and 2026-12-29 (Refine; the numbers outlive the tab) |
 | 232 | [A download keeps its captions, and a second caption language is a line under the first](0232-a-download-keeps-its-captions-and-a-second-caption-language-is-a-line-under-the-first.md) | Accepted |
 | 236 | [The notification offers Play next, Add and Download; the sleep timer can stop at a chapter's end; a moment is saved from the player or the notification](0236-notification-actions-an-end-of-chapter-sleep-and-moments.md) | Accepted |
 | 234 | [A feature proves itself on its first use, and the Stats page reports play quality and TV time](0234-a-feature-proves-itself-on-its-first-use-and-the-stats-page-reports-play-quality-and-tv-time.md) | Accepted |
@@ -338,4 +338,6 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 335 | [The speech-aware settings go, and Even out stays as it is](0335-the-speech-aware-settings-go-and-even-out-stays.md) | Accepted |
 | 336 | [A device that goes away by itself leaves the item paused on the phone](0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md) | Accepted |
 | 337 | [A clock that can be read across a table](0337-a-clock-that-can-be-read-across-a-table.md) | Accepted |
+| 341 | [My devices: who is signed in, and a way to end it](0341-my-devices-who-is-signed-in-and-a-way-to-end-it.md) | Accepted |
+| 343 | [A label says who talks and what is a clip, and who says so](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) | Accepted |
 | 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |

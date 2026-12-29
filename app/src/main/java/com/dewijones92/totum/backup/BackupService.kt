@@ -12,11 +12,13 @@ import com.dewijones92.totum.data.backup.BackupSubscription
 import com.dewijones92.totum.data.backup.groupsForBackup
 import com.dewijones92.totum.data.backup.queueEntries
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.backup.toLabels
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.data.history.HistoryEntry
 import com.dewijones92.totum.data.history.PlayHistoryStore
+import com.dewijones92.totum.data.labels.LabelBook
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -69,6 +71,7 @@ class BackupService(
         val restoredOnANewPhone: (settings: Map<String, String>) -> Unit = {},
         /** Its list belongs to this device alone, so it goes back as itself and not as a playlist to share. */
         val forYouName: String? = null,
+        val labels: LabelBook? = null,
     )
 
     companion object {
@@ -115,6 +118,7 @@ class BackupService(
         extras.groups?.let { "groups" to it.observeGroups() },
         extras.history?.let { "history" to it.observe() },
         extras.downloads?.let { "cancelledDownloads" to it.cancelledByUser },
+        extras.labels?.let { "labels" to it.observeByHand() },
     ) + extras.others
 
     /** [reading] is told the name of each list before it is read. */
@@ -143,6 +147,7 @@ class BackupService(
                 BackupGroup(group.name, group.sources.map { it.toBackup(subscribedAtEpochMs = null) }, group.id.value)
             },
             cancelledDownloads = extras.downloads?.cancelledByUser?.value.orEmpty().map { it.value }.sorted(),
+            labels = extras.labels?.observeByHand()?.first()?.toBackup().orEmpty(),
         ).also { Diag.log("backup", "created: ${it.summary()}") }
     }
 
@@ -200,6 +205,7 @@ class BackupService(
             groupMembers = groups.membersAdded,
             history = restoreHistory(backup.history),
             cancelledDownloads = restoreCancelled(backup.cancelledDownloads),
+            labels = extras.labels?.addFromABackup(backup.labels.toLabels()) ?: 0,
             queue = restoreQueue(backup),
         ).also { Diag.log("backup", "restored: $it") }
     }
@@ -291,6 +297,7 @@ class BackupService(
         val groupMembers: Int = 0,
         val history: Int = 0,
         val cancelledDownloads: Int = 0,
+        val labels: Int = 0,
         val keptNewer: Int = 0,
         val queue: QueueRestored? = null,
     )
@@ -299,7 +306,7 @@ class BackupService(
 private fun Backup.summary() =
     "${subscriptions.size} subs, ${playlists.size} playlists, ${queue.size} queued in ${queueGroups.size} groups, " +
         "${progress.size} progress, ${groups.size} groups, ${history.size} history, " +
-        "${cancelledDownloads.size} cancelled downloads"
+        "${cancelledDownloads.size} cancelled downloads, ${labels.size} labels set by hand"
 
 private fun Subscription.toBackup() = source.toBackup(subscribedAt.toEpochMilli())
 

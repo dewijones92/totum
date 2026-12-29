@@ -1,0 +1,52 @@
+package com.dewijones92.totum.support
+
+/**
+ * Whether a film's picture stayed with its sound while the player cut the pauses out of it.
+ *
+ * [drawn] are the numbers of the frames that reached the screen, [log] is what the player said meanwhile. The film is
+ * made of equal parts of [framesPerPart] frames: first [framesPerTone] with sound, and then a pause.
+ *
+ * The share of drawn frames that come from the sound does not tell this. A slow machine draws fewer frames of the sound
+ * and one more in most pauses, so its share falls although the picture is where the sound is. A picture that is behind
+ * plays the pause instead, which is ten times as many frames.
+ */
+class PictureWithTheSound(drawn: List<Int>, log: List<String>, framesPerPart: Int, framesPerTone: Int) {
+
+    /** How many frames of each pause were drawn, from the first pause to the last. */
+    val inEachPause: List<Int> = (0..(drawn.maxOrNull() ?: 0) / framesPerPart).map { part ->
+        drawn.count { it / framesPerPart == part && it % framesPerPart >= framesPerTone }
+    }
+
+    /** The player's own count of the frames it left out because the sound had already cut their pause. */
+    val leftOut: Int = log.mapNotNull { LEFT_OUT.find(it)?.groupValues?.get(1)?.toInt() }.maxOrNull() ?: 0
+
+    /** What is wrong, or null when the picture stayed with the sound. */
+    val fault: String?
+        get() {
+            // Nothing follows the last pause, so there the picture has nothing to catch up with.
+            val crossed = inEachPause.dropLast(1)
+            val first = crossed.take(COMPARED).sum()
+            val last = crossed.takeLast(COMPARED).sum()
+            return when {
+                inEachPause.any { it > MOST_IN_ONE_PAUSE } ->
+                    "the picture played a pause that the sound had cut: over $MOST_IN_ONE_PAUSE frames of it were drawn"
+                last > 2 * maxOf(first, COMPARED) ->
+                    "the picture falls further behind at each pause: $first frames of the first $COMPARED pauses " +
+                        "were drawn, and $last of the last $COMPARED"
+                leftOut < LEAST_LEFT_OUT ->
+                    "the player left out $leftOut frames of the pauses it had cut, and $LEAST_LEFT_OUT is the least"
+                else -> null
+            }
+        }
+
+    private companion object {
+        val LEFT_OUT = Regex("(\\d+) such frame\\(s\\) since this renderer started")
+
+        // Two are drawn before a cut is heard, and three on a slow machine. A pause that is played has thirty.
+        const val MOST_IN_ONE_PAUSE = 7
+        const val COMPARED = 3
+
+        // The player says it at the first frame and at every 50th. It says 100 in this film, on fast and slow machines.
+        const val LEAST_LEFT_OUT = 50
+    }
+}
