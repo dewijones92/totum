@@ -61,8 +61,10 @@ TV_ID = r"tv-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 IS_A_TV_ID = re.compile(TV_ID)
 IS_A_HASH = re.compile(r"[0-9a-f]{64}")
 FILE = r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,80}"
+LIVE_PIECE = r"live/[0-9]{1,2}/(?:[0-9]{1,12}(?:\.m4s)?|init\.mp4)"
 IS_A_TVS_OWN = re.compile(
-    rf"/fetch/tv/(?P<tv>{TV_ID})/(?:screen/(?:hello|poll|state|do|bye)|c/[0-9a-f]{{16,64}}/{FILE}(?:/{FILE})?)"
+    rf"/fetch/tv/(?P<tv>{TV_ID})/"
+    rf"(?:screen/(?:hello|poll|state|do|bye)|c/[0-9a-f]{{16,64}}/(?:{FILE}(?:/{FILE})?|{LIVE_PIECE}))"
 )
 SECRET_LOOKING = re.compile(r"[0-9a-f]{16,}")
 
@@ -540,8 +542,7 @@ def handler_for(gate, devices, signin_secret, prowlarr_key, codes=None):
                     return self._send(403)
                 return self._send(204, headers=[("X-Totum-Device", device["id"] if device else outcome)])
             if url.path == "/standing":
-                standing = gate.tvs.standing(query.get("tv", [""])[0])
-                return self._answer(standing) if standing else self._send(404)
+                return self._standing(query.get("tv", [""])[0])
             if url.path == "/signin":
                 offered = self.headers.get("X-Totum-Signin-Gate", "")
                 if not signin_secret or not hmac.compare_digest(offered, signin_secret):
@@ -600,8 +601,15 @@ def handler_for(gate, devices, signin_secret, prowlarr_key, codes=None):
             tv = gate.tvs.stay_longer((self._form() or {}).get("id", [""])[0])
             return self._answer({"id": tv["id"], **gate.tvs.how_long(tv)}) if tv else self._send(404)
 
-        def _answer(self, what):
-            return self._send(200, json.dumps(what).encode(), "application/json")
+        def _standing(self, tv_id):
+            """The Pi deletes the queue of a TV that is over, so it is said in words that no older gate and no proxy says."""
+            if not IS_A_TV_ID.fullmatch(tv_id):
+                return self._send(404)
+            standing = gate.tvs.standing(tv_id)
+            return self._answer(standing) if standing else self._answer({"over": True}, 410)
+
+        def _answer(self, what, code=200):
+            return self._send(code, json.dumps(what).encode(), "application/json")
 
         def _exchange(self):
             form = self._form()
