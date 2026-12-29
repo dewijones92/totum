@@ -88,6 +88,7 @@ internal class Landing(
         holds?.invoke(board.dot(to))?.let { return Aim(it, arrived = true) }
         val inUnits = goals.map { it.copy(at = board.unit(board.spot(it.at))) }
         return Aim.of(board.unit(from + middle), board.unit(to + middle), inUnits, reach)
+            ?.takeIf { it.sure || fits(it.goal) }
     }
 }
 
@@ -124,7 +125,6 @@ internal fun Carried(
         val start = board.spot(at)
         val middle = with(density) { Offset(0f, -side.toPx() / 2) }
         val aim = landing.aim(board, from = start, to = start + moved.value, middle)
-            ?.takeIf { it.sure || landing.fits(it.goal) }
         fun ends(there: Offset, meant: Aim?) {
             val taken = meant != null && landing.takes(meant.goal, board.dot(there))
             if (!taken && meant != null) practice.missed()
