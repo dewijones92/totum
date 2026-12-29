@@ -53,8 +53,13 @@ internal class ConvertedPicture(
             }
             refused = trying.refused
         }
-        refused?.let { throw CannotConvert(Reason.CANNOT_BE_READ, "no size of $source is taken: ${it.message}", it) }
-        throw CannotConvert(Reason.TOO_SLOW, "this phone is too slow for $source, even at ${offered.last()}")
+        throw noneWillDo(refused, offered.last())
+    }
+
+    private fun noneWillDo(refused: ShapeRefused?, smallest: ConvertedShape) = if (refused == null) {
+        CannotConvert(Reason.TOO_SLOW, "this phone is too slow for $source, even at $smallest")
+    } else {
+        CannotConvert(Reason.CANNOT_BE_READ, "no size of $source is taken: ${refused.message}", refused)
     }
 
     override fun init(): ByteArray {
