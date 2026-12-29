@@ -34,6 +34,8 @@ still hears it go on, and a move from one device to another is no loss.
 - **The place** (`PagePlace`): the last report, and what ran since then, but not past the goodbye, not past the length, and never more than 5 s. After
   30 s of silence it is the last report itself. While a page is silent for more than 5 s, or has said goodbye, the player does not count as playing, so
   nothing is saved, counted or skipped.
+- **A song that needs its other file here** (the singer was taken away while the TV played, ADR 322) is loaded again by itself, and stays
+  paused too.
 - **"⏏️ Disconnect" on the page** does the same at once, while a video plays there. The page stays open and offers "▶️ Watch here".
 - **Google Cast** says "ending" only when the session is ended from Totum or its dialog (`CastLink`). A link that breaks for a moment
   pauses the item here. When it is back, the TV is asked what it has. If it still plays, it plays on there. If it has the same item, its own

@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.karaoke.Singer
 import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
@@ -21,6 +22,7 @@ import com.dewijones92.totum.playback.cast.tv.TvFacts
 import com.dewijones92.totum.playback.cast.tv.TvReceiver
 import com.dewijones92.totum.playback.cast.tv.TvTimings
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import com.dewijones92.totum.support.MadeUpKaraokePage
 import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.SilentWav
 import kotlinx.coroutines.Dispatchers
@@ -145,6 +147,43 @@ class ADeviceThatGoesAwayPausesHereTest {
         assertNull(controller.wentAway.value)
     }
 
+    /** The singer was taken away while the page played, so the phone needs the other file, and loads it by itself. */
+    @Test
+    fun aSongThatNeedsItsOtherFileHereStaysPausedToo(): Unit = runBlocking<Unit>(Dispatchers.Main) {
+        val film = InstrumentationRegistry.getInstrumentation().context.assets.open("clip.mp4").use { it.readBytes() }
+        val before = container.karaoke.settings.value
+        val songs = MadeUpKaraokePage(film, picture = ByteArray(0))
+        val withoutTheSinger = songs.address.removeSuffix("/sing") + MadeUpKaraokePage.WITHOUT_SINGER
+        try {
+            container.karaoke.setAddress(songs.address)
+            container.karaoke.setVolumes(null)
+            container.karaoke.setSinger(Singer.ON)
+            val song = requireNotNull(container.karaoke.songs().orNull()).single().toPlayable()
+            container.playbackQueue.playNow(song)
+            until("the song plays") {
+                controller.state.value?.let { it.itemId == song.item.id && it.isPlaying } == true
+            }
+            goesToThePage()
+            until("the page is given the song") { page.loadedAt() >= 0 }
+            calls { page.says(IN_THE_SONG_MS) }
+            until("the phone knows the place") { (controller.state.value?.positionMs ?: 0) >= IN_THE_SONG_MS }
+            container.karaoke.setSinger(Singer.OFF)
+
+            calls { page.closes() }
+
+            until("the phone hears that it is gone") { controller.wentAway.value?.itemId == song.item.id }
+            until("the phone has the other file") { source() == withoutTheSinger }
+            assertStaysPausedAt(IN_THE_SONG_MS)
+            controller.setPlaying(true)
+            until("a touch plays it here") { controller.state.value?.isPlaying == true }
+        } finally {
+            container.karaoke.setAddress(before.address)
+            container.karaoke.setVolumes(before.volumes)
+            container.karaoke.setSinger(before.singer)
+            songs.close()
+        }
+    }
+
     @Test
     fun aTvThatIsClosedLeavesTheItemPausedHere(): Unit = runBlocking<Unit>(Dispatchers.Main) {
         val player = FakeTvPlayer()
@@ -197,12 +236,16 @@ class ADeviceThatGoesAwayPausesHereTest {
     }
 
     private suspend fun itPlaysOnThePage() {
+        goesToThePage()
+        until("the page is given the item") { page.loadedAt() >= STARTS_AT_MS }
+    }
+
+    private suspend fun goesToThePage() {
         until("the page has an address") { controller.screens.value.pageUrl != null }
         page = StandInPage(controller.screens.value.pageUrl!!)
         calls { page.opens() }
         until("the page is offered") { controller.screens.value.present.any { it.id == page.id } }
         controller.playOnScreen(page.id)
-        until("the page is given the item") { page.loadedAt() >= STARTS_AT_MS }
     }
 
     /** Paused, silent and at the place that was heard there, now and some seconds later. */
@@ -215,16 +258,22 @@ class ADeviceThatGoesAwayPausesHereTest {
             assertEquals("the app says that it plays. ${trail()}", false, controller.state.value?.isPlaying)
             controller.player?.playWhenReady == false
         }
+        assertStaysPausedAt(THERE_MS)
+        val saved = container.playbackProgressStore.resumePositionMs(item.id)
+        assertNotNull("no place saved. ${trail()}", saved)
+        assertTrue("saved $saved", saved!! in THERE_MS..THERE_MS + COUNTED_ON_MS)
+    }
+
+    private fun source() = controller.player?.currentMediaItem?.localConfiguration?.uri?.toString()
+
+    private suspend fun assertStaysPausedAt(thereMs: Long) {
         repeat(LISTEN_S) {
             val now = controller.state.value
             assertEquals("it plays aloud. ${trail()}", false, now?.isPlaying)
             assertEquals("it is to play. ${trail()}", false, controller.player?.playWhenReady)
-            assertTrue("not where it was: $now", (now?.positionMs ?: 0) in THERE_MS..THERE_MS + COUNTED_ON_MS)
+            assertTrue("not where it was: $now", (now?.positionMs ?: 0) in thereMs..thereMs + COUNTED_ON_MS)
             delay(1_000)
         }
-        val saved = container.playbackProgressStore.resumePositionMs(item.id)
-        assertNotNull("no place saved. ${trail()}", saved)
-        assertTrue("saved $saved", saved!! in THERE_MS..THERE_MS + COUNTED_ON_MS)
     }
 
     private fun pairWith(port: Int) {
@@ -296,6 +345,7 @@ class ADeviceThatGoesAwayPausesHereTest {
         const val SECONDS = 300
         const val STARTS_AT_MS = 20_000L
         const val THERE_MS = 120_000L
+        const val IN_THE_SONG_MS = 45_000L
 
         /** A page and a TV are believed to have played on this long after their last report, up to their goodbye. */
         const val COUNTED_ON_MS = 6_000L
