@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Playback queue
@@ -168,6 +168,19 @@ decisions", and none was put to Dewi.
   Z3, hold W, pick 2: X1 W2 Y3 Z4; hold Z, pick 1: Z1 X2 W3 Y4). Cancel on the chooser changes nothing. Outside the mode a hold
   does what it did (a bulk selection on the phone's list, the row's menu on a device's list); while numbering it used to open
   the row's menu, which is still on the ⋮ button.
+- **Refine (29 Dec 2026):** from two numbers on, **↕️ Refine** on the bar opens a page over the whole app with only the numbered
+  rows, small, in their order. Drag a row by its grip, or hold it and drag. Touch its number to choose another. ✕ takes its
+  number away. **Done** places them as the bar's Done does, with the same Undo; Back and the arrow return to the numbering with
+  the new order. A screen reader hears the number and can move a row up, down, to the top and to the end. The list is the one
+  that rearranges the pins, `ui/common/RearrangeList.kt`. About ten rows fit on a phone of 360x800 dp. With
+  the large letters the rows have no picture, so that the title has more width.
+- **A tap numbers every row (29 Dec 2026),** also one that cannot play here, such as a file on another device. Before, only holding
+  such a row did.
+- **Little height (29 Dec 2026):** on a phone on its side, or a small one with the largest letters, the bar is the count and the
+  buttons only, and the header of the page makes way while you number, so that a row still shows.
+- **The numbers stay (29 Dec 2026):** another tab, another queue, the player or the app in the background keeps them, for each
+  queue on its own (`OrderPicksOfQueues`). They go with Done, Cancel, Back while the queue is in front, when the queue has nothing
+  left, or when the app's process ends. Before, leaving the tab cancelled them.
 - **Where the numbered rows go:** straight after the queue's place (the playing item; after a peek or a removal, the
   remembered place; with neither, the very top), in number order. The playing item is never moved, so it keeps playing; you may
   number it (it stays and the rest follow it). Everything not numbered keeps its relative order behind them. A numbered item
@@ -184,15 +197,15 @@ decisions", and none was put to Dewi.
   so Done has nothing to switch to "manual order".
 - **Logged:** `dewidebug put in order on <queue>: placed N of M numbered, after the playing item <id> | after the remembered
   place <id> | at the top [newFirst= oldPositions= left= size= cursor=]`, a `cancelled (<why>) with N numbered` line, and a line
-  for each tap, start, Clear, send and undo; a hold logs `<id> (row #i) held, offering numbers 1..N [its number= numbered=]`,
+  for each tap, start, Clear, send and undo; a hold logs `<id> (row #i) asked for its number, offering 1..N [its number= numbered=]`,
   and a pick `<id> chose number k (had number j | no number), m other row(s) moved [numbered=]`, `is already number k, nothing
   moved`, `asked for number k, outside 1..N, so it takes …` or `chose no number, nothing changed`.
 - **At Dewi's scale (about 5,860 queued):** the operation is one pass over the list and one diff save. With gapped positions
   (ADR 239, 12 Dec 2026) the save writes only the rows whose position had to change: the numbered rows that moved, not every row
   between the place and the furthest numbered row as it did while positions were dense; it was not timed on a device. Numbering
   itself is a list of ids, and a row's number is one lookup in a list as long as the numbers given.
-- **Tests:** `PlacingInOrderTest` (`:core:data`), `PutInOrderOnThePhoneTest` and `PutInOrderChooseANumberTest` (`:app`), `TargetDeckPutInOrderTest` (`:cli`),
-  `PutInOrderTest` (instrumented, compiled by the gate, not run by the builder).
+- **Tests:** `PlacingInOrderTest` (`:core:data`), `PutInOrderOnThePhoneTest`, `PutInOrderChooseANumberTest` and `RefineTheOrderRulesTest` (`:app`),
+  `TargetDeckPutInOrderTest` (`:cli`), `PutInOrderTest`, `RefineTheOrderTest` and `ARowHeldAtTheEdgeTest` (instrumented).
 
 ## Gapless hand-over
 

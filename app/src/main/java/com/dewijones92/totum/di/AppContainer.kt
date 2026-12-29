@@ -497,6 +497,7 @@ import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.sharedPrefsGestureLockStore
+import com.dewijones92.totum.ui.queue.OrderPicksOfQueues
 import com.dewijones92.totum.ui.settings.signedInToHome
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.PrefsLastSeenVersion
@@ -684,6 +685,9 @@ interface AppContainer {
     val downloadChooser: DownloadChooser
     val collectionDownloads: CollectionDownloads
     val placementChooser: PlacementChooser
+
+    /** The numbers of "Put in order", which outlive the queue's page. */
+    val orderPicks: OrderPicksOfQueues
     val channelChooser: ChannelChooser
 
     /** Full backup / restore of everything that is not re-downloadable. */
@@ -1658,6 +1662,8 @@ class DefaultAppContainer(
     }
 
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
+
+    override val orderPicks = OrderPicksOfQueues()
 
     override val channelChooser: ChannelChooser by lazy {
         ChannelChooser(ChannelCredits(HttpYouTubeChannelCredits(innerTubeClient)), operations) { title ->

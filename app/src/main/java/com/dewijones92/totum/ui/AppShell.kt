@@ -92,6 +92,7 @@ import com.dewijones92.totum.ui.queue.DockShown
 import com.dewijones92.totum.ui.queue.GroupDownloadAsk
 import com.dewijones92.totum.ui.queue.GroupMenuInThePlayer
 import com.dewijones92.totum.ui.queue.QueueScreen
+import com.dewijones92.totum.ui.queue.refinesTheOrder
 import com.dewijones92.totum.ui.queue.rememberDockShown
 import com.dewijones92.totum.ui.queue.rememberPhoneSurface
 import com.dewijones92.totum.ui.settings.DriveBackupPrompt
@@ -170,6 +171,7 @@ fun AppShell(
             Diag.log("nav", "$why: closing player=$showFullPlayer shorts=${shortsReel != null} tab=${selected.name}")
             showFullPlayer = false
             shortsReel = null
+            container.orderPicks.closeRefine(why)
         }
     }
     AnswerShellRequests(container, tabs, pages, uncover) { selected = TopLevelDestination.Library }
@@ -184,7 +186,8 @@ fun AppShell(
         }
         ProvidePlayStates(container, onOpenSource = openSource) {
             Box(modifier = modifier.fillMaxSize()) {
-                val shellCovered = showFullPlayer || shortsReel != null || pages.open
+                val refining = refinesTheOrder(container)
+                val shellCovered = showFullPlayer || shortsReel != null || pages.open || refining
                 ShellScaffold(
                     container,
                     banners,
