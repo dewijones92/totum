@@ -27,7 +27,7 @@ internal object AddressSays {
     fun goesAsItIs(uri: String, separateAudio: String?, listening: Boolean): String? = when {
         MANIFEST_HINTS.any(uri::contains) -> "a live or adaptive manifest"
         listening -> null
-        separateAudio == null && uri.contains("googlevideo.com") && !uri.contains("mime=audio") ->
+        separateAudio == null && isYouTubes(uri) && !uri.contains("mime=audio") ->
             "a single muxed stream"
         else -> null
     }
