@@ -96,6 +96,21 @@ class LengthBackfillTest {
     }
 
     @Test
+    fun `a video that says shorts in its title is written back as a short once its length says so too`() = runTest {
+        answer = { video -> LengthCheck.Known(if ("1" in video.title) 40 else 1500, wasLive = false, via = "test") }
+        val fill = backfill(backgroundScope)
+
+        fill.rowShown(item(1).copy(title = "Tin boat 1 #shorts"))
+        fill.rowShown(item(2).copy(title = "Tin boat 2 #shorts"))
+        eventually("both write-backs") { written.size == 2 }
+
+        assertEquals(
+            mapOf("vid00000001" to MediaContentKind.SHORT, "vid00000002" to MediaContentKind.STANDARD),
+            written.associate { it.id.value to it.contentKind },
+        )
+    }
+
+    @Test
     fun `every ask goes through the polite gate`() = runTest {
         val fill = backfill(backgroundScope)
 

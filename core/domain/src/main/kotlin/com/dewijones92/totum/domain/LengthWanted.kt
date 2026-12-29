@@ -10,5 +10,8 @@ public val MediaItem.lengthWatchUrl: HttpUrl?
 public val MediaItem.wantsALength: Boolean
     get() = duration == null && contentKind != MediaContentKind.LIVE && lengthWatchUrl != null
 
-public fun MediaItem.withLength(length: Duration?): MediaItem =
-    if (duration != null || length == null || !length.isPositive()) this else copy(duration = length)
+/** Its kind is judged again with it: some shorts can be told only by their length. */
+public fun MediaItem.withLength(length: Duration?): MediaItem = when {
+    duration != null || length == null || !length.isPositive() -> this
+    else -> copy(duration = length).asAShortIfItIsOne()
+}

@@ -15,6 +15,7 @@ import com.dewijones92.totum.domain.describe
 import com.dewijones92.totum.domain.diagnosticName
 import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.domain.playsWithNoSignal
+import com.dewijones92.totum.domain.shortsToldInWords
 import com.dewijones92.totum.domain.toldTitle
 import com.dewijones92.totum.downloads.DownloadKeepAliveService
 import com.dewijones92.totum.playback.ActiveMode
@@ -123,6 +124,7 @@ internal class DiagnosticSnapshot(
                 "queue.items",
                 listedAround(entries, currentIndex, LISTED_BEFORE, LISTED_AFTER) { it.item.item.toldTitle }
             )
+            put("queue.shorts", entries.map { it.item.item }.shortsToldInWords())
             put(
                 "queue.groups",
                 groupRunsAround(entries.map { it.group?.title }, currentIndex, LISTED_BEFORE, LISTED_AFTER)

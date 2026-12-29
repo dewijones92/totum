@@ -129,4 +129,4 @@ public fun MediaItem.withStreamFrom(stream: MediaItem): MediaItem = copy(
     // membersOnly, contentKind — because a resolution has nothing to say about any of them. A null
     // from something that never had an opinion is silence, not news, and treating it as news is
     // exactly how these facts were being thrown away.
-)
+).asAShortIfItIsOne()

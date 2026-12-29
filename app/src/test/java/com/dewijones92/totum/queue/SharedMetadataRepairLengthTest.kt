@@ -5,6 +5,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -23,6 +24,7 @@ import java.time.Instant
 import java.util.Collections
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SharedMetadataRepairLengthTest {
@@ -79,6 +81,25 @@ class SharedMetadataRepairLengthTest {
             assertEquals(listOf(25.minutes), learned.map { it.duration })
             assertTrue(lines.toString(), lines.any { it.startsWith("pass:") && "length" in it })
         }
+    }
+
+    @Test
+    fun `a queued row that says shorts in its title is a short once its length says so too`() = runTest {
+        val row = withoutALength(1).let { it.copy(item = it.item.copy(title = "Tin boat #shorts")) }
+        val learned = mutableListOf<MediaItem>()
+        SharedMetadataRepair(
+            MutableStateFlow(QueueSnapshot(entries = listOf(QueueEntry(row)), currentIndex = 0)),
+            FakeDownloadManager(),
+            { null },
+            learned::add,
+            {},
+            backgroundScope,
+            io = EmptyCoroutineContext,
+            lengthOf = { 40.seconds },
+        ).start()
+        runCurrent()
+
+        assertEquals(listOf(MediaContentKind.SHORT), learned.map { it.contentKind })
     }
 
     @Test

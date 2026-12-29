@@ -6,11 +6,14 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.canonicalWatchUrl
 import com.dewijones92.totum.common.isYouTubeChannelId
+import com.dewijones92.totum.common.isYouTubeShortLink
 import com.dewijones92.totum.common.youTubeChannelUrl
 import com.dewijones92.totum.common.youTubeVideoId
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.afterSeeing
 import com.dewijones92.totum.domain.placeholderTitleFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -27,7 +30,11 @@ internal sealed interface SharedLink {
     val label: String
     val albumPlaylistId: String? get() = null
 
-    data class Video(val url: HttpUrl, override val albumPlaylistId: String?) : SharedLink {
+    data class Video(
+        val url: HttpUrl,
+        override val albumPlaylistId: String?,
+        val isShort: Boolean = false,
+    ) : SharedLink {
         override val label: String get() = url.value
     }
 
@@ -46,7 +53,9 @@ internal sealed interface SharedLink {
 
 internal fun sharedLinkIn(rawText: String?): SharedLink? {
     val album = sharedAlbumPlaylistId(rawText)
-    sharedWatchUrl(rawText)?.let { return SharedLink.Video(it, album) }
+    sharedVideoLink(rawText)?.let {
+        return SharedLink.Video(it.canonicalWatchUrl(), album, isShort = it.isYouTubeShortLink())
+    }
     album?.let { return SharedLink.Album(it) }
     return linksIn(rawText).firstNotNullOfOrNull { it.channelOrPlaylist() }
 }
@@ -95,8 +104,13 @@ private val PLAYLIST_ID = Regex("(?:PL|UU|FL)[A-Za-z0-9_-]{10,}|WL|LL|LM")
  * queue dedupes on — so a share sheet's `?si=` tracking parameter would make it a DIFFERENT video
  * from the same one already queued. Whether it should play at all is [shareArrival]'s question.
  */
-internal fun sharedWatchUrl(rawText: String?): HttpUrl? =
-    linksIn(rawText).firstOrNull { it.youTubeVideoId() != null }?.canonicalWatchUrl()
+internal fun sharedWatchUrl(rawText: String?): HttpUrl? = sharedVideoLink(rawText)?.canonicalWatchUrl()
+
+private fun sharedVideoLink(rawText: String?): HttpUrl? = linksIn(rawText).firstOrNull { it.youTubeVideoId() != null }
+
+/** The link that names a short loses that on its way to one watch address, so what it said is put on the item. */
+internal fun MediaItem.sharedAsAShort(link: SharedLink.Video): MediaItem =
+    if (link.isShort) copy(contentKind = contentKind.afterSeeing(MediaContentKind.SHORT)) else this
 
 internal fun whyNotPlayable(rawText: String?): String {
     val links = linksIn(rawText)

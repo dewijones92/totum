@@ -3,7 +3,7 @@ title: Shorts and live streams in the feed
 kind: feature
 status: shipped
 area: video
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # Shorts and live streams in the feed
@@ -92,6 +92,19 @@ items as its own line item and a "·" is neither a view count nor a date. **Caug
 a screenshot** — the scan that had just reported "0 wrong" was still only looking for view counts,
 which is the difference between checking the thing and checking the previous failure.
 
+## A short that no tile marks (2026-12-29)
+
+Only the tiles of YouTube's shorts lists say that a video is a short. In a channel's own list, or from a shared link, it came as an ordinary
+video, so Explore could play it and the row had no tag. `asAShortIfItIsOne` (`:core:domain`) judges it by two things:
+
+- a `/shorts/` link always counts, also a shared one, whose address becomes the ordinary watch address;
+- "#shorts" in the title counts only with a known length of 3 minutes or less, because people also write it on long videos.
+
+**Without a length nothing is guessed.** A length is asked only for rows on the screen and from 5 before to 30 after the place in the queue,
+and a look-up that failed is held for 15 minutes to 6 hours, so a row far down waits its turn. It is judged again when the length is
+learned, by either way in (`LengthBackfill`, `SharedMetadataRepair`), and no call is made for this alone. A marked one is left out where
+shorts already are; it is never taken out of the queue. A report says how many still wait (`queue.shorts`).
+
 ## Tapping one opens the reel (2026-08-16)
 
 Dewi, on whether a Short should open the vertical reel: *"open in a reel sorta view but keep
@@ -131,6 +144,7 @@ Tapping one: `[queue] play-all(19)` — the feed's 19 Shorts became the reel —
 
 ## Tests
 
+- `ShortByItsWordsTest`, `SharedLinkTest`, `LengthBackfillTest`, `SharedMetadataRepairLengthTest`: a short that no tile marks
 - `FeedWithShortsTest` — spacing, ordering, dedupe, overflow, a zero interval
 - `SubscriptionShortsTest` — which channels are asked, the caps, the author and views, one channel
   failing without costing the rest, and a Short that two channels list coming once (two rows with one id

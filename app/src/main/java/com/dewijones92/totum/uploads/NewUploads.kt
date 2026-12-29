@@ -3,6 +3,7 @@ package com.dewijones92.totum.uploads
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.Vitals
+import com.dewijones92.totum.common.isYouTubeShortLink
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -312,4 +313,4 @@ class NewUploads(
 }
 
 private val MediaItem.isShort: Boolean
-    get() = contentKind == MediaContentKind.SHORT || mediaUrl?.value?.contains("/shorts/") == true
+    get() = contentKind == MediaContentKind.SHORT || mediaUrl?.isYouTubeShortLink() == true
