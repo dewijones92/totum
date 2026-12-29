@@ -43,7 +43,8 @@ the rules. `LabelRulesExamTest` holds every rule to that, and a rule that does n
 | A link to the whole one ("Full episode: …") | 45 of 47 | 23 of 29 | 12 of 12 | no |
 | "Taken from: <link>" | 19 of 19, the sets it was chosen from | 11 of 17 | 5 of 5 | no |
 
-The numbers are those of the rules as they are now (run 52539536423, 29 Dec 2026). Set F was written after them, the others before.
+The numbers are those of the rules as they are now (`RULES` 2, run 52565515731, 29 Dec 2026). Set F was written after `RULES` 1, the others before.
+`RULES` 2 came after set F: it only says less than 1, and has the same numbers in every set (below).
 
 What these numbers are and are not:
 
@@ -95,6 +96,11 @@ C, D and F together: 14 of 14. The price is more silence: of the 122 items in F 
 
 The test for all sets together used to ask for 95 in 100 in each. In E the one known mistake now weighs 1 in 19 and not 1 in 22, which is just under it, so the
 run was red. The test now names that mistake and allows no other one in any set, which is stricter.
+
+**`RULES` 2, after set F.** A later review found "Taken from <a song>, stream now: <link>", which `RULES` 1 calls a clip. So "stream" alone is no recording,
+only "our stream" and the like, and a recording counts only before the next part of the sentence ("…, watch the video here" says nothing). Both only
+take answers away. No set was written for them, and every number in the table is what it was with `RULES` 1, so no example tests them; sentences in
+`LabelJudgeTest` do.
 
 ## Considered
 
