@@ -33,7 +33,12 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 @RunWith(Parameterized::class)
-class HalfwayIsFarEnoughTest(private val wide: Int, private val high: Int, private val goOn: Set<Stop>) {
+class HalfwayIsFarEnoughTest(
+    private val wide: Int,
+    private val high: Int,
+    private val goOn: Set<Stop>,
+    private val size: Step,
+) {
 
     @get:Rule
     val compose = createComposeRule()
@@ -89,6 +94,7 @@ class HalfwayIsFarEnoughTest(private val wide: Int, private val high: Int, priva
 
     private fun setsOut() {
         games.known = 0
+        games.progress = Progress().resize(Movement.DRAG, size, games.settings.languages)
         val everything = Voyage(train = Stop.FIREWORKS, stickers = Stop.entries.toSet(), candles = 1)
         games.showTheVoyage(everything, widthDp = wide, heightDp = high)
     }
@@ -112,14 +118,27 @@ class HalfwayIsFarEnoughTest(private val wide: Int, private val high: Int, priva
         games.pass(ms = 2 * LANDS_MS)
     }
 
+    private fun isNotTakenAt(stop: Stop): String? {
+        val (piece, goal) = theOneAskedFor(PIECES.getValue(stop))
+        val misses = games.misses
+        carried(piece, goal)
+        val taken = games.voice.said.isNotEmpty() && !nudged() && games.misses == misses
+        return "$stop: a piece carried all the way is not taken".takeUnless { taken }
+    }
+
     @Test
-    fun aPieceLetGoHalfwayGoesOnOrRollsBackAndIsNeverAMiss() = games.withAnimations(on = false) {
+    fun aPieceCarriedAllTheWayIsTaken() = everywhere(::isNotTakenAt)
+
+    @Test
+    fun aPieceLetGoHalfwayGoesOnOrRollsBackAndIsNeverAMiss() = everywhere(::wrongAt)
+
+    private fun everywhere(check: (Stop) -> String?) = games.withAnimations(on = false) {
         setsOut()
         val wrong = Chapter.entries.reversed().flatMap { chapter ->
             comesTo(chapter)
             chapter.stops.filter(PIECES::containsKey).mapNotNull { stop ->
                 stops.open(stop)
-                wrongAt(stop).also {
+                check(stop).also {
                     if (it != null) TestShots.take("kids-halfway-${stop.name.lowercase()}-$wide")
                     games.touch(KIDS_HOME_TAG)
                 }
@@ -202,11 +221,13 @@ class HalfwayIsFarEnoughTest(private val wide: Int, private val high: Int, priva
             setOf(Stop.BAKERY, Stop.TOWER, Stop.WHALES, Stop.STALL, Stop.PAINTS)
 
         @JvmStatic
-        @Parameterized.Parameters(name = "{0}x{1}")
+        @Parameterized.Parameters(name = "{0}x{1} {3}")
         fun screens() = listOf(
-            arrayOf(1280, 800, ONE_PLACE),
-            arrayOf(360, 800, PIECES.keys - Stop.BONES),
-            arrayOf(800, 360, ONE_PLACE),
+            arrayOf(1280, 800, ONE_PLACE, Step.FIRST),
+            arrayOf(360, 800, PIECES.keys - Stop.BONES, Step.FIRST),
+            arrayOf(800, 360, ONE_PLACE, Step.FIRST),
+            arrayOf(360, 640, ONE_PLACE, Step.SIXTH),
+            arrayOf(640, 360, ONE_PLACE, Step.SIXTH),
         )
     }
 }

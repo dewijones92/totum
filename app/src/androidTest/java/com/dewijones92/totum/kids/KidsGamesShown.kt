@@ -207,6 +207,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         did = { did += it },
     ).also { practice = it }
 
+    fun sizeOf(stop: Stop): Step = progress.sizeIn(stop, settings.languages)
+
     fun tap(spot: Int) {
         compose.onNodeWithTag("$KIDS_CARD_TAG$spot").performClick()
         compose.waitForIdle()
@@ -280,7 +282,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         }
     }
 
-    private fun sidesOf(tag: String): List<Float> = shown(tag).map { minOf(it.size.width, it.size.height) / pxPerDp }
+    fun sidesOf(tag: String): List<Float> = shown(tag).map { minOf(it.size.width, it.size.height) / pxPerDp }
 
     fun shown(tag: String, inside: Boolean = false): List<SemanticsNode> = compose.onAllNodes(
         SemanticsMatcher("is a $tag") {

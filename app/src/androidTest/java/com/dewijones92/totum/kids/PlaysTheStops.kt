@@ -17,7 +17,6 @@ import com.dewijones92.totum.ui.kids.KIDS_CANDLES_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_EGG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FIELD_TAG
-import com.dewijones92.totum.ui.kids.KIDS_FISH_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FOOD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_GO_ON_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HEIGHT_TAG
@@ -38,6 +37,7 @@ import org.junit.Assert.assertEquals
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 internal class PlaysTheStops(private val compose: ComposeContentTestRule, private val games: KidsGamesShown) {
 
@@ -77,26 +77,26 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
         Stop.BAKERY -> theBakery()
         Stop.FLIGHT -> theFlight()
         Stop.PARTY -> theParty()
-        Stop.DIG -> rubbed(KIDS_SAND_TAG)
-        Stop.BONES -> put(KIDS_BONE_TAG)
-        Stop.FEED -> put(KIDS_FOOD_TAG)
+        Stop.DIG -> rubbed(KIDS_SAND_TAG, Valley.digging(games.sizeOf(stop)))
+        Stop.BONES -> put(KIDS_BONE_TAG, Valley.bones(games.sizeOf(stop), Random))
+        Stop.FEED -> put(KIDS_FOOD_TAG, Valley.meal(games.sizeOf(stop), Random))
         Stop.EGG -> rubbed(KIDS_NEST_TAG)
-        Stop.BRIDGE -> put(KIDS_SHAPE_TAG)
-        Stop.BOATS -> put(KIDS_BOAT_TAG)
-        Stop.WASH -> rubbed(KIDS_MUD_TAG)
-        Stop.TOWER -> put(KIDS_BLOCK_TAG)
+        Stop.BRIDGE -> put(KIDS_SHAPE_TAG, Harbour.bridge(games.sizeOf(stop), Random))
+        Stop.BOATS -> put(KIDS_BOAT_TAG, Harbour.boats(games.sizeOf(stop), Random))
+        Stop.WASH -> rubbed(KIDS_MUD_TAG, Harbour.mud(games.sizeOf(stop)))
+        Stop.TOWER -> put(KIDS_BLOCK_TAG, Harbour.tower(games.sizeOf(stop), Random))
         Stop.PIANO -> music.thePiano()
-        Stop.GUITAR -> rubbed(KIDS_STRINGS_TAG)
+        Stop.GUITAR -> rubbed(KIDS_STRINGS_TAG, MusicMeadow.strums(games.sizeOf(stop)).strums)
         Stop.ECHO -> music.theEcho()
         Stop.SOUNDS -> music.theSounds()
-        Stop.WHALES -> many(times = 6, "${KIDS_FISH_TAG}0")
-        Stop.TRACE -> rubbed(KIDS_WATER_TAG, times = 8)
-        Stop.RINGS -> rubbed(KIDS_HEIGHT_TAG, times = 4)
-        Stop.STARS -> put(KIDS_STAR_TAG, things = 4)
+        Stop.WHALES -> market.theWhales()
+        Stop.TRACE -> rubbed(KIDS_WATER_TAG, times = 4 * SeaAndSky.ways(games.sizeOf(stop), ride = 0).size)
+        Stop.RINGS -> rubbed(KIDS_HEIGHT_TAG, SeaAndSky.rings(games.sizeOf(stop), Random).heights.size)
+        Stop.STARS -> put(KIDS_STAR_TAG, SeaAndSky.stars(games.sizeOf(stop), ride = 0).stars.size)
         Stop.STALL -> market.theStall()
         Stop.LANTERNS -> market.theLanterns()
         Stop.PAINTS -> market.thePaints()
-        Stop.FEELINGS -> put(KIDS_HELP_TAG)
+        Stop.FEELINGS -> put(KIDS_HELP_TAG, NightMarket.feelings(games.sizeOf(stop), Random))
         Stop.RAINBOW -> rubbed(KIDS_BOW_TAG, times = 7)
         Stop.FIREWORKS -> rubbed(KIDS_NIGHT_SKY_TAG, times = 6)
     }
@@ -112,12 +112,9 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
         compose.waitForIdle()
     }
 
-    private fun many(times: Int, tag: String) {
-        repeat(times) { games.touch(tag) }
-        games.untilItEnds()
-    }
+    private fun put(tag: String, sorting: Sorting) = put(tag, sorting.pieces.count { it.goesTo != null })
 
-    private fun put(tag: String, things: Int = EASIEST) {
+    private fun put(tag: String, things: Int) {
         repeat(things) { games.touch("$tag$it") }
         games.untilItEnds()
     }

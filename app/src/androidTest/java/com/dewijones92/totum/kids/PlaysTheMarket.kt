@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
+import com.dewijones92.totum.ui.kids.KIDS_FISH_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRUIT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LANTERN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAINT_BOWL_TAG
@@ -12,12 +13,23 @@ import com.dewijones92.totum.ui.kids.KIDS_POT_TAG
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 internal class PlaysTheMarket(private val compose: ComposeContentTestRule, private val games: KidsGamesShown) {
 
     fun theStall() {
-        (1..CUSTOMERS).forEach(::serve)
+        repeat(CUSTOMERS) { serve(many()) }
         games.untilItEnds()
+    }
+
+    fun theWhales() {
+        repeat(CUSTOMERS) { repeat(many()) { games.touch("${KIDS_FISH_TAG}0") } }
+        games.untilItEnds()
+    }
+
+    private fun many(): Int {
+        val number = games.voice.said.flatten().dropLast(1).last().word
+        return Words.numbers.indexOfFirst { it.id == number } + 1
     }
 
     fun serve(count: Int) {
@@ -28,7 +40,11 @@ internal class PlaysTheMarket(private val compose: ComposeContentTestRule, priva
     fun theLanterns() {
         val row = games.voice.said.last().map { it.word }
         val colours = Mixed.entries.map { it.word }.filter { it in row }
-        row.distinct().forEach { games.touch("$KIDS_LANTERN_TAG${colours.indexOf(it)}") }
+        val like = NightMarket.lanterns(games.sizeOf(Stop.LANTERNS), Random)
+        val named = like.row.zip(row).toMap()
+        like.row.drop(like.hung).map(named::getValue).forEach {
+            games.touch("$KIDS_LANTERN_TAG${colours.indexOf(it)}")
+        }
         games.untilItEnds()
     }
 
