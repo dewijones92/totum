@@ -1,8 +1,19 @@
 package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.cli.serve.KaraokeHidden
+import com.dewijones92.totum.cli.serve.cast.CastFixtures
+import com.dewijones92.totum.cli.serve.cast.PiStreams
+import com.dewijones92.totum.cli.serve.cast.StreamRelay
+import com.dewijones92.totum.cli.serve.cast.fetch
 import com.dewijones92.totum.cli.serve.logLine
+import com.dewijones92.totum.cli.serve.relay.BreakingHost
+import com.dewijones92.totum.cli.serve.relay.OrdinarySounds
+import com.dewijones92.totum.cli.serve.relay.SourceFetch
+import com.dewijones92.totum.cli.serve.sound.ProcessedSound
+import com.dewijones92.totum.cli.serve.tv.FarTvSource
+import com.dewijones92.totum.cli.serve.tv.FarTvs
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.targets.KaraokePageAsk
@@ -26,6 +37,8 @@ import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.SendingText
+import com.dewijones92.totum.playback.cast.HttpReply
+import com.dewijones92.totum.playback.cast.PatientUpstream
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +54,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,13 +83,19 @@ class KaraokeOnThePisDevicesTest {
     private var goneFrom: String? = null
     private var pageThereInstead: String? = null
     private var filmIsAt: String? = null
+    private var soundOfTheFilm: ByteArray? = null
     private val page = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =
-                if (request.url.host == goneFrom) gone() else answer(request.url.encodedPath)
+                if (request.url.host == goneFrom) gone() else answer(request.url.encodedPath, request.headers["Range"])
         }
     }
     private val address by lazy { "http://$HOST:${page.port}/sing" }
+    private val findsThePage = OkHttpClient.Builder().dns(
+        object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> = listOf(InetAddress.getLoopbackAddress())
+        },
+    ).build()
 
     init {
         Diag.sink = Diag.Sink { _, tag, message, error -> logged += logLine(tag, message, error) }
@@ -91,28 +111,39 @@ class KaraokeOnThePisDevicesTest {
 
     private fun gone() = pageThereInstead?.let { MockResponse(body = it) } ?: MockResponse(code = 404)
 
-    private fun answer(path: String): MockResponse = when {
+    private fun answer(path: String, range: String?): MockResponse = when {
         status != 200 -> MockResponse(code = status)
         path == "/sing/songs/index.json" -> MockResponse(body = INDEX)
         path.endsWith(".json") -> MockResponse(body = SONG)
         filmIsAt != null -> MockResponse(code = 302, headers = headersOf("Location", filmIsAt.orEmpty()))
-        else -> MockResponse(body = "sound and picture")
+        else -> soundOfTheFilm?.let { sent(it, range) } ?: MockResponse(body = "sound and picture")
+    }
+
+    private fun sent(bytes: ByteArray, range: String?): MockResponse {
+        val asked = BreakingHost.Asked("", listOfNotNull(range?.let { "range" to it }).toMap(), nth = 1)
+        val file = BreakingHost.file(bytes, asked)
+        val answer = MockResponse.Builder().code(file.status).body(Buffer().write(file.body))
+        file.headers.forEach { (name, value) -> answer.setHeader(name, value) }
+        return answer.build()
     }
 
     /** The Pi's side from one start to the next. What it saved is in [dir]. */
-    private inner class Rig(kind: TargetKind = TargetKind.TV, mayReach: (InetAddress) -> Boolean = { true }) {
+    private inner class Rig(
+        kind: TargetKind = TargetKind.TV,
+        mayReach: (InetAddress) -> Boolean = { true },
+        source: TargetSource? = null,
+    ) {
         val player = RecordingPlayer()
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        private val named = object : Dns {
-            override fun lookup(hostname: String): List<InetAddress> = listOf(InetAddress.getLoopbackAddress())
-        }
-        private val songs = KaraokeSongs(OkHttpClient.Builder().dns(named).build(), mayReach)
+        private val songs = KaraokeSongs(findsThePage, mayReach)
         private val decks = TargetDecks(
             dir,
             scope,
             TargetStreams({ item, _ -> "https://sound/${item.item.id.value}" }, null, karaoke = songs),
             listOf(
-                TargetSource { listOf(FoundTarget(Target("tv", "TV", kind)) { TargetKit(player, ConnectingLink()) }) },
+                source ?: TargetSource {
+                    listOf(FoundTarget(Target("tv", "TV", kind)) { TargetKit(player, ConnectingLink()) })
+                },
             ),
             plays = PlayJournalKeeper.open(File(dir, "plays.jsonl")),
         )
@@ -257,6 +288,39 @@ class KaraokeOnThePisDevicesTest {
             assertTellsNothing(it.name, it.readText(), NAMES_AND_PAGE)
             assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(it.toPath())))
         }
+    }
+
+    @Test
+    fun `a far TV gets a song from the Pi's own address, and the log and the list of far TVs do not have it`() {
+        soundOfTheFilm = CastFixtures().tone("song.wav", SECONDS).readBytes()
+        val port = TestPorts.free()
+        val streams = PiStreams(
+            ProcessedSound(weights = { null }),
+            "http://pi:$port",
+            port,
+            StreamRelay(ordinary = OrdinarySounds(SourceFetch({ true }, client = findsThePage))),
+            upstream = { url, range -> PatientUpstream().get(url.replace(HOST, "127.0.0.1"), range) },
+        )
+        val known = File(dir, "far-tvs.json")
+        val tvs = FarTvs(known, pollWaitMs = 0)
+        fun says(call: String, what: String): String =
+            String((tvs.link.replyToGuest("tv", call, what, "tv") as HttpReply.Bytes).body)
+        says("hello", "name=Attic&tab=t1")
+        val rig = Rig(source = FarTvSource(tvs, streams))
+
+        rig.send(listOf(song.copy(durationMs = SECONDS * 1_000L)), KaraokePageAsk(address))
+        var told = ""
+        waitFor("the song") { says("poll", "tab=t1&after=0").also { told = it }.contains("\"do\":\"load\"") }
+        val path = requireNotNull(Regex("\"url\":\"(/c/[^\"]+)/[^/\"]+\"").find(told)) { told }.groupValues[1]
+        val piece = fetch("http://127.0.0.1:$port$path/audio/0.m4s")
+        rig.control(TargetControl(TargetAction.STOP))
+
+        assertEquals("$logged", 200, piece.status)
+        assertEquals("moof", String(piece.body, 4, 4))
+        assertTellsNothing("what the TV is told", told)
+        assertTrue("the TV is not in it", "Attic" in known.readText())
+        assertTellsNothing(known.name, known.readText())
+        assertTheLogTellsNothing()
     }
 
     @Test
@@ -437,6 +501,7 @@ class KaraokeOnThePisDevicesTest {
 
     private companion object {
         const val HOST = "songs.example"
+        const val SECONDS = 9
         val TIN_BOAT = requireNotNull(KaraokeSongId.parse("tin-boat"))
         val NAMES_AND_PAGE = listOf("Tin boat", "錫船", "Nobody", "無名", HOST)
         val PRIVATE = NAMES_AND_PAGE + "tin-boat"
