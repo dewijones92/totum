@@ -36,6 +36,8 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.karaoke.SongPart
+import com.dewijones92.totum.karaoke.TrackVolumes
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.ScreenTarget
 import com.dewijones92.totum.playback.ScreenTargets
@@ -176,6 +178,12 @@ class FullscreenControlsParityTest {
                             onSetVolumeBoost = { boost -> playback = playback.copy(volumeBoost = boost) },
                             onKidLock = {},
                             singer = SingerSwitch(on = true) {},
+                            volumes = VolumesControl(
+                                TrackVolumes.AS_ON_THE_PAGE,
+                                changed = false,
+                                parts = SongPart.entries.toSet(),
+                                state = null,
+                            ),
                         ),
                         queue = QueueControls.None,
                         lock = if (withLock) {
@@ -216,6 +224,7 @@ class FullscreenControlsParityTest {
             R.string.audio_track,
             R.string.listen,
             R.string.karaoke_singer,
+            R.string.karaoke_volumes,
             R.string.quality,
             R.string.subtitles,
             R.string.sleep_timer,

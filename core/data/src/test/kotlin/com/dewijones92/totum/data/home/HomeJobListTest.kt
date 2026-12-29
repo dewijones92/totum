@@ -25,7 +25,7 @@ class HomeJobListTest {
         override suspend fun jobs(since: String?) = Asked(since).also { asked += it }.answer.await()
         override suspend fun start(job: HomeJobRequest): HomeAnswer<String> = notAsked()
         override suspend fun cancel(id: String): HomeAnswer<Unit> = notAsked()
-        override suspend fun retry(id: String): HomeAnswer<Unit> = notAsked()
+        override suspend fun retry(id: String, oneOfMany: Boolean): HomeAnswer<Unit> = notAsked()
         override suspend fun handOver(account: AccountHandover): HomeAnswer<Unit> = notAsked()
         override suspend fun forgetAccount(by: String?): HomeAnswer<Unit> = notAsked()
         override fun fileUrl(id: String): HttpUrl = notAsked()

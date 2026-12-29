@@ -44,7 +44,7 @@ internal class HomeRoutes(
                 exchange.reply(OK, """{"ok":true}""")
             }
             method == "POST" && path == "/jobs/retry" -> {
-                home.retry(id)
+                home.retry(id, oneOfMany = exchange.query("many") == "true")
                 exchange.reply(OK, """{"ok":true}""")
             }
             path == "/files" -> files(exchange, method, id)
