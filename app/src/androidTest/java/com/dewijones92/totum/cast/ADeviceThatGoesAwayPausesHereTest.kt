@@ -211,6 +211,10 @@ class ADeviceThatGoesAwayPausesHereTest {
         assertEquals(device, controller.wentAway.value?.device)
         assertEquals(item.id, controller.wentAway.value?.itemId)
         until("the phone has the item") { controller.castDevice.value == null && controller.state.value != null }
+        until("the player says that it is paused, as the app says already", SETTLES_MS) {
+            assertEquals("the app says that it plays. ${trail()}", false, controller.state.value?.isPlaying)
+            controller.player?.playWhenReady == false
+        }
         repeat(LISTEN_S) {
             val now = controller.state.value
             assertEquals("it plays aloud. ${trail()}", false, now?.isPlaying)
@@ -232,8 +236,8 @@ class ADeviceThatGoesAwayPausesHereTest {
 
     private suspend fun <T> calls(ask: () -> T): T = withContext(Dispatchers.IO) { ask() }
 
-    private suspend fun until(what: String, isTrue: suspend () -> Boolean) {
-        val came = withTimeoutOrNull(TIMEOUT_MS) {
+    private suspend fun until(what: String, withinMs: Long = TIMEOUT_MS, isTrue: suspend () -> Boolean) {
+        val came = withTimeoutOrNull(withinMs) {
             while (!isTrue()) delay(PlaybackWaits.POLL_MS)
             true
         }
@@ -296,6 +300,9 @@ class ADeviceThatGoesAwayPausesHereTest {
         /** A page and a TV are believed to have played on this long after their last report, up to their goodbye. */
         const val COUNTED_ON_MS = 6_000L
         const val RELOAD_MS = 2_000L
+
+        /** The controller hears that the device is gone before it hears that its player is paused: `WaitsHere`. */
+        const val SETTLES_MS = 2_000L
         const val STEADY_S = 10
         const val LISTEN_S = 5
         const val TRAIL = 40
