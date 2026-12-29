@@ -59,8 +59,9 @@ public class SmallerUpdate(
 
     @Volatile private var looked: Looked? = null
 
-    /** Attempts in a row that did not add a byte to what was here. */
+    /** Attempts in a row at [triedLast] that did not add a byte to what was here. */
     @Volatile private var broughtNothing = 0
+    @Volatile private var triedLast: Release? = null
 
     /** Null when the whole file is fetched. */
     public suspend fun sizeOf(release: Release): UpdateSize? = withContext(io) {
@@ -76,6 +77,8 @@ public class SmallerUpdate(
     override fun download(release: Release, item: PlayableItem, target: File): Flow<DownloadState> = flow {
         val built = target.inPieces()
         val before = built.length()
+        if (triedLast != release) broughtNothing = 0
+        triedLast = release
         val why = try {
             putTogether(release, target, built)
             broughtNothing = 0
@@ -95,6 +98,8 @@ public class SmallerUpdate(
         }
         if (why != null) {
             Diag.log(TAG, "dewidebug v${release.version} is fetched whole (${release.apk?.sizeBytes}B): $why")
+            // When that brings nothing either it was the connection, so the pieces get their two attempts again.
+            broughtNothing = 0
             whole.download(item, target, audioOnly = false).collect { step ->
                 if (step !is DownloadState.Failed) goOnWhole(release, built, why)
                 emit(step)
@@ -107,7 +112,6 @@ public class SmallerUpdate(
         if (looked?.release == release && looked?.plan == null) return
         built.delete()
         looked = Looked(release, null, why)
-        broughtNothing = 0
     }
 
     private fun look(release: Release): Looked {

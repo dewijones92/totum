@@ -210,6 +210,21 @@ class SmallerUpdateTest {
     }
 
     @Test
+    fun `a first request that breaks counts for its release alone, and not after a time without a connection`() {
+        silent = true
+        fetch()
+        val next = release().copy(version = AppVersion.parse("0.1.9")!!)
+        assertTrue(fetch(next).single() is DownloadState.Failed)
+        assertEquals("one attempt at each", 0, wholeAsked)
+
+        down = true
+        repeat(3) { fetch(next) }
+        down = false
+        assertTrue(fetch(next).single() is DownloadState.Failed)
+        assertEquals("the connection is back, and one request broke", 0, wholeAsked)
+    }
+
+    @Test
     fun `without any connection the pieces stay, however often it is tried`() {
         runBlocking { smaller.sizeOf(release()) }
         breaksAt = newBytes.lastIndex
