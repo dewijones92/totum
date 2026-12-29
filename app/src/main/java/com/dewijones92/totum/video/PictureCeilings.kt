@@ -13,6 +13,7 @@ internal class PictureCeilings(
     private val deviceCeiling: (VideoResolver.Resolved) -> PictureCeiling?,
     link: () -> LinkNow?,
     clockMs: () -> Long,
+    private val failed: PicturesThatFailed = PicturesThatFailed(),
 ) {
     private val linkCeilings = LinkCeilings(link, clockMs)
 
@@ -48,9 +49,13 @@ internal class PictureCeilings(
     fun playsUnderWhatIsHeld(resolved: VideoResolver.Resolved): VideoQuality? =
         under(resolved, ofTheLink(resolved.item.id.value))
 
+    /** What [resolved] offers, without the pictures that a decoder here failed on. */
+    fun showable(resolved: VideoResolver.Resolved): List<VideoQuality> =
+        failed.leftOf(resolved.item.id.value, resolved.qualities)
+
     fun offered(resolved: VideoResolver.Resolved): List<LinkRung> {
         val cap = maxHeight()
-        return resolved.qualities.filter { it.height <= cap }.flatMap { it.frameRateRungs }.map { it.onTheLink }
+        return showable(resolved).filter { it.height <= cap }.flatMap { it.frameRateRungs }.map { it.onTheLink }
     }
 
     fun lowerForTheJudge(
@@ -72,7 +77,7 @@ internal class PictureCeilings(
 
     private fun under(resolved: VideoResolver.Resolved, link: PictureCeiling?): VideoQuality? {
         val others = withoutTheLink(resolved)
-        return choices.qualityFrom(resolved.qualities, maxHeight(), link?.tighter(others) ?: others)
+        return choices.qualityFrom(showable(resolved), maxHeight(), link?.tighter(others) ?: others)
     }
 
     private fun withoutTheLink(resolved: VideoResolver.Resolved): PictureCeiling? {

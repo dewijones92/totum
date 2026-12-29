@@ -188,4 +188,22 @@ class PictureRuleTest {
         rule.wantsThePictureAgain(film.id)
         assertEquals(Picture(PictureWhy.ASKED_FOR), rule.of(film))
     }
+
+    @Test
+    fun `a picture this phone cannot show is still shown on a TV, and tried here again after a fresh start or Watch`() {
+        rule.cannotShowHere(film.id)
+        assertEquals(Sound(SoundWhy.PICTURE_NOT_SHOWN_HERE), rule.of(film))
+        assertEquals("of that item only", true, rule.of(song) != Sound(SoundWhy.PICTURE_NOT_SHOWN_HERE))
+
+        on = tv
+        assertEquals(Picture(PictureWhy.SCREEN_THERE), rule.of(film))
+
+        on = null
+        rule.wantsThePictureAgain(film.id)
+        assertEquals(Picture(PictureWhy.WATCHING), rule.of(film))
+
+        rule.cannotShowHere(film.id)
+        rule.startsAfresh()
+        assertEquals(Picture(PictureWhy.WATCHING), rule.of(film))
+    }
 }

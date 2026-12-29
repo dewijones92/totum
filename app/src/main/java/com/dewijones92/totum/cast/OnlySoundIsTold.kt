@@ -37,5 +37,5 @@ private fun SoundWhy.onTheCard(): Reason? = when (this) {
     SoundWhy.LISTEN_MODE, SoundWhy.LISTEN_PRESSED_THERE, SoundWhy.LISTEN_PRESSED_FOR_THIS_SONG ->
         Reason.ONLY_SOUND_WAS_ASKED_FOR
     SoundWhy.ONLY_THE_SOUND_IS_SAVED -> Reason.ONLY_THE_SOUND_IS_SAVED
-    SoundWhy.MUSIC_ON_THE_PHONE -> null
+    SoundWhy.MUSIC_ON_THE_PHONE, SoundWhy.PICTURE_NOT_SHOWN_HERE -> null
 }

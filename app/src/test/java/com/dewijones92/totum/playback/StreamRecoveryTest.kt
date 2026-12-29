@@ -37,8 +37,6 @@ class StreamRecoveryTest {
     private var playingNow: MediaItemId? = null
 
     /** The user's setting; on by default, as in the app. */
-    private var autoPlayNext = true
-
     /** Items whose cached resolution was dropped, in order. */
     private val forgotten = mutableListOf<MediaItemId>()
 
@@ -55,24 +53,34 @@ class StreamRecoveryTest {
 
     private val unreadable = mutableListOf<MediaItemId>()
 
+    /** False when the item does not resolve to anything that starts. */
+    private var replayStarts = true
+
+    /** Whether a copy at home is what plays, with the item's own stream not asked for yet. */
+    private var fromHome = false
+    private val playedFromItsStream = mutableListOf<Long>()
+
     private fun TestScope.recovery(maxAttempts: Int = 3, backoffMs: Long = 0): StreamRecovery =
         StreamRecovery(
             failures = failures,
             replay = { at ->
                 replayedFrom += at
                 stalledWhenReplayed += sabrStalled.toList()
-                true
+                replayStarts
             },
-            moveOn = {
-                movedOn++
-                true
-            },
+            nothingIsLeft = { movedOn++ },
             playWithoutTheStream = { at ->
                 if (diskHasIt) playedFromDisk += at
                 diskHasIt
             },
+            playItsStream = { at ->
+                fromHome.also {
+                    if (it) playedFromItsStream += at
+                    fromHome = false
+                }
+            },
+            playsFromHome = { fromHome },
             freshStarts = freshStarts,
-            autoPlayNext = { autoPlayNext },
             isPlaying = { it == playingNow },
             forgetResolved = { forgotten += it },
             forgetHeldStreams = { heldStreamsDropped += it },
@@ -103,6 +111,52 @@ class StreamRecoveryTest {
         assertEquals(listOf(0L), replayedFrom)
         assertEquals(0, waitedForNetwork)
         assertEquals(emptyList<Long>(), playedFromDisk)
+    }
+
+    @Test
+    fun `a saved copy that cannot be read, of an item with no stream either, moves on to the next item`() = runTest {
+        recovery()
+        runCurrent()
+        replayStarts = false
+        failures.emit(StreamFailure(MediaItemId("a"), 0, StreamFailure.Reason.UnreadableCopy))
+        runCurrent()
+
+        assertEquals(listOf(0L), replayedFrom)
+        assertEquals(1, movedOn)
+    }
+
+    @Test
+    fun `a copy at home that does not answer gets one more chance, and then the item's stream plays`() = runTest {
+        recovery()
+        runCurrent()
+        fromHome = true
+
+        failures.emit(expired("a", at = 5_000))
+        runCurrent()
+        assertEquals(listOf(5_000L), replayedFrom)
+        assertEquals(emptyList<Long>(), playedFromItsStream)
+
+        failures.emit(expired("a", at = 5_000))
+        runCurrent()
+        assertEquals(listOf(5_000L), playedFromItsStream)
+        assertEquals(listOf(5_000L), replayedFrom)
+        assertEquals(0, movedOn)
+    }
+
+    @Test
+    fun `the stream after a copy at home gets the full number of tries, and then the queue moves on`() = runTest {
+        recovery(maxAttempts = 3)
+        runCurrent()
+        fromHome = true
+
+        repeat(6) {
+            failures.emit(expired("a", at = 5_000))
+            runCurrent()
+        }
+
+        assertEquals("once from home, three times from its stream", 4, replayedFrom.size)
+        assertEquals("it answers once", listOf(5_000L), playedFromItsStream)
+        assertEquals(1, movedOn)
     }
 
     @Test
@@ -185,22 +239,6 @@ class StreamRecoveryTest {
         assertEquals(listOf(500L), replayedFrom)
     }
 
-    /**
-     * "Auto-play next: off" must mean OFF for a failed stream too. Both end-of-item advance and the
-     * stall watchdog honour the setting; recovery's give-up did not, so a stream that failed walked
-     * on down the queue for someone who had asked it not to.
-     */
-    @Test
-    fun `giving up on a stream does not move on when auto-play next is off`() = runTest {
-        autoPlayNext = false
-        recovery(maxAttempts = 1)
-        runCurrent()
-        repeat(3) { failures.emit(expired("a", at = 500)) }
-        runCurrent()
-
-        assertEquals("the queue must not advance for someone who switched auto-play off", 0, movedOn)
-    }
-
     @Test
     fun `stops after the retry budget, so a dead video cannot loop forever`() = runTest {
         recovery(maxAttempts = 3)
@@ -237,23 +275,28 @@ class StreamRecoveryTest {
     }
 
     @Test
-    fun `a replay that cannot start is survivable`() = runTest {
-        StreamRecovery(
-            failures = failures,
-            onSabrStalled = {},
-            replay = { false },
-            moveOn = {
-                movedOn++
-                true
-            },
-            awaitNetwork = {},
-            scope = backgroundScope,
-        ).start()
+    fun `a replay that starts nothing is the end of that stream, because no failure follows it`() = runTest {
+        recovery()
         runCurrent()
+        replayStarts = false
         failures.emit(expired("a", at = 1))
         runCurrent()
 
-        assertTrue("should not have thrown", true)
+        assertEquals(listOf(1L), replayedFrom)
+        assertEquals(1, movedOn)
+    }
+
+    @Test
+    fun `and a copy on the disk still comes before that end`() = runTest {
+        recovery()
+        runCurrent()
+        replayStarts = false
+        diskHasIt = true
+        failures.emit(expired("a", at = 500))
+        runCurrent()
+
+        assertEquals(listOf(500L), playedFromDisk)
+        assertEquals(0, movedOn)
     }
 
     /**

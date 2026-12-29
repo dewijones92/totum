@@ -108,4 +108,5 @@ emulator `TheDecoderIsAskedAboutTheProfileTest` and `ADownloadBeyondThisDeviceTe
 ## Amended 2026-12-28: [ADR 313](0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md)
 
 The cap holds for every download kept on this device, an explicit height included, and no longer for a copy meant for the Pi.
-A failure can show two buttons, and "⬇️ Get a 1080p copy" comes before 🎧 Listen.
+For some hours a failure could show two buttons. Since [ADR 327](0327-a-picture-that-fails-here-never-stops-the-queue.md) the sound goes on by itself,
+so 🎧 Listen is no button any more and the way out is the only one.

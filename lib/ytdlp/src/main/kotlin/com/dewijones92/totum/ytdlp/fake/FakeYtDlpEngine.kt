@@ -44,6 +44,11 @@ public class FakeYtDlpEngine : YtDlpEngine {
         mediaByUrl[url] = metadata
     }
 
+    /** Makes [url] unextractable again, like a video that was removed while it played. */
+    public fun forgetMedia(url: HttpUrl) {
+        mediaByUrl -= url
+    }
+
     /** Makes [query] return canned [entries]; unregistered queries return no hits. */
     public fun registerSearch(query: String, entries: List<VideoSearchEntry>) {
         searchResults[query] = entries

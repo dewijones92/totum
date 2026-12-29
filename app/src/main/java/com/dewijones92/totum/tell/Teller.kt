@@ -58,12 +58,6 @@ class Teller(
         if (change { board.end(shown.id, "its button was tapped") }) shown.message.button?.onTap?.invoke()
     }
 
-    fun secondaryButtonTapped(shown: Shown) {
-        if (change { board.end(shown.id, "its secondary button was tapped") }) {
-            shown.message.secondaryButton?.onTap?.invoke()
-        }
-    }
-
     override fun withdraw(about: String, why: String) =
         change { board.takeBack(why) { it.answersATap && it.about == about } }
 
@@ -108,7 +102,7 @@ class Teller(
         private fun Context.longerIfAskedFor(message: Message): Long {
             val reading = readingTimeMs(message)
             val asked = getSystemService(AccessibilityManager::class.java) ?: return reading
-            val controls = if (!message.hasButtons) 0 else AccessibilityManager.FLAG_CONTENT_CONTROLS
+            val controls = if (message.button == null) 0 else AccessibilityManager.FLAG_CONTENT_CONTROLS
             return asked.getRecommendedTimeoutMillis(
                 reading.toInt(),
                 AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_ICONS or controls,

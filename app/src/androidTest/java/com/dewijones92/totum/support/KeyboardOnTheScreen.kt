@@ -6,10 +6,12 @@ import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import org.junit.Assert.assertTrue
 import org.junit.rules.ExternalResource
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -19,7 +21,8 @@ import java.util.concurrent.TimeUnit
  *
  * It comes a few hundred ms after it was asked for, and Compose does not know that it is on its way: `waitForIdle` is
  * over before it. Hiding it in that time does not call it off. It then comes up and goes again, all that stands above
- * it moves, and a tap in that moment misses. So [close] waits for it to come before it closes it.
+ * it moves, and a tap in that moment misses. So [close] waits for it to come before it closes it, and [waitUntilUp] is
+ * for what is tapped while it stays.
  */
 class KeyboardOnTheScreen : ExternalResource() {
     private lateinit var found: String
@@ -37,6 +40,29 @@ class KeyboardOnTheScreen : ExternalResource() {
     fun topIn(root: View): Int? {
         val insets = ViewCompat.getRootWindowInsets(root)?.takeIf { it.isVisible(IME) } ?: return null
         return root.height - insets.getInsets(IME).bottom
+    }
+
+    /** Waits for the keyboard that a text field has asked for, and until the page has made room for it. */
+    fun waitUntilUp(compose: ComposeTestRule) {
+        compose.waitUntil("the keyboard to come up", WAIT_MS) { compose.isItUp() }
+        compose.waitUntilStill("the page to stand still above the keyboard") {
+            compose.whereAllIs().takeIf { compose.isItUp() }
+        }
+    }
+
+    /** Waits until the keyboard has gone by itself, as it does with its text field, and the page has its room back. */
+    fun waitUntilGone(compose: ComposeTestRule) {
+        compose.waitUntil("the keyboard to be gone", WAIT_MS) { !compose.isItUp() }
+        compose.waitUntilStill("the page to stand still with no keyboard") {
+            compose.whereAllIs().takeUnless { compose.isItUp() }
+        }
+    }
+
+    /** A tap from Compose goes through the keyboard, and a finger does not. */
+    fun assertItLeavesFree(compose: ComposeTestRule, node: SemanticsNodeInteraction) {
+        val top = compose.runOnUiThread { WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull(::topIn) }
+        val bottom = node.fetchSemanticsNode().boundsInWindow.bottom
+        assertTrue("it ends at $bottom and the keyboard starts at $top", top != null && bottom <= top)
     }
 
     /** Closes the keyboard that a text field has asked for, as Back does, once it is there. */
@@ -57,16 +83,26 @@ class KeyboardOnTheScreen : ExternalResource() {
 
     /** Waits until [node] has kept its place for [STILL_FOR_FRAMES] frames with no keyboard, so a tap lands on it. */
     fun waitUntilStill(compose: ComposeTestRule, node: SemanticsNodeInteraction) {
-        var was: Rect? = null
+        compose.waitUntilStill("what is to be tapped to stand still") {
+            listOf(node.fetchSemanticsNode().boundsInWindow).takeUnless { compose.isItUp() }
+        }
+    }
+
+    /** [places] is null for as long as it does not count. */
+    private fun ComposeTestRule.waitUntilStill(what: String, places: () -> List<Rect>?) {
+        var was: List<Rect>? = null
         var stillFor = 0
-        compose.waitUntil("what is to be tapped to stand still", WAIT_MS) {
-            compose.nextFrame()
-            val now = node.fetchSemanticsNode().boundsInWindow
-            stillFor = if (now == was && !compose.isItUp()) stillFor + 1 else 0
+        waitUntil(what, WAIT_MS) {
+            nextFrame()
+            val now = places()
+            stillFor = if (now != null && now == was) stillFor + 1 else 0
             was = now
             stillFor >= STILL_FOR_FRAMES
         }
     }
+
+    private fun ComposeTestRule.whereAllIs(): List<Rect> =
+        onAllNodes(SemanticsMatcher("anything") { true }).fetchSemanticsNodes().map { it.boundsInWindow }
 
     private fun ComposeTestRule.isItUp(): Boolean =
         runOnUiThread { WindowInspector.getGlobalWindowViews().any { topIn(it) != null } }

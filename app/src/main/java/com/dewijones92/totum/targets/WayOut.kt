@@ -16,9 +16,6 @@ internal sealed interface WayOut {
     data class FetchCopy(val maxHeight: Int) : WayOut
 }
 
-internal val WayOut.comesBeforeListen: Boolean
-    get() = (this is WayOut.PlayOn && option.power == TargetPower.ON) || this is WayOut.FetchCopy
-
 internal data class WayOutFacts(
     val heldAtHome: Boolean,
     val downloaded: Boolean,
