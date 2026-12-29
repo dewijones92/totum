@@ -50,7 +50,10 @@ class APartOpensLikeItsOwnAppTest {
         listOf(clockPages, mainPages).forEach((context as Application)::unregisterActivityLifecycleCallbacks)
     }
 
-    private fun goHome() = PhoneInHand.shell("input keyevent KEYCODE_HOME").let { }
+    private fun goHome() {
+        if (totumIsInFront) PhoneInHand.shell("input keyevent KEYCODE_HOME")
+        check(PhoneInHand.eventually { !totumIsInFront }) { "still not at home: ${PhoneInHand.inFront()}" }
+    }
 
     private fun back() = PhoneInHand.shell("input keyevent KEYCODE_BACK").let { }
 
