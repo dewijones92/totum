@@ -206,8 +206,9 @@ class ADownloadSaysWhatItIsOnItsPageTest {
             "🔁 Retry 2 of 5, last time: the connection broke",
             "📶 May use Wi-Fi only",
             "📁 Kept on: 📱 Phone · $ROOM free",
+            "📋 Copy",
         ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
-        TestShots.take("download-facts-sheet")
+        TestShots.take("download-facts-sheet", withoutToasts = true)
     }
 
     @Test
