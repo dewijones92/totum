@@ -32,7 +32,8 @@ and it too could be given pieces made before. The players of the Pi did it right
 - **Captions count too** where they are written into what is sent: into the pieces for DLNA and AirPlay, and beside an original. Another language,
   on or off is sent again with the same rule. A language the item does not have changes nothing. Google Cast and the PC page are told while they
   play, as before.
-- **The place is the one in the item**, not the one on the clock of the TV. The two differ once silences were cut.
+- **The place is the one in the item**, not the one on the clock of the TV. The two differ once silences were cut. A pause counts for the piece it
+  was in: the sound is made some seconds ahead, and a pause still to come was counted already, on the phone and on the Pi.
 - **Nothing made before is given out after.** The pieces made so far are dropped, and one that is being made at that moment is not given
   out either: whoever waits for it gets the new one.
 - **The PC page is not sent the item again** for the boost or the speech gate: it fetches the sound anew while it plays on. For its silences it

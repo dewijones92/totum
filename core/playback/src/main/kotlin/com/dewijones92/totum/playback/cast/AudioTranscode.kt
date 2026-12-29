@@ -243,7 +243,7 @@ internal class AudioTranscode(
             val bytes = Fmp4Aac.segment(segment + 1, segment * plan.segmentSamples, frames.subList(0, take).toList())
             frames.subList(0, take).clear()
             tvSamples += take.toLong() * Fmp4Aac.SAMPLES_PER_FRAME
-            val skipped = cutter?.skippedFrames ?: 0L
+            val skipped = cutter?.heard?.skippedBy(tvSamples) ?: 0L
             sink.publish(segment, bytes, tvEndUs(), plan.startUs + plan.samplesToUs(tvSamples + skipped))
             segment++
             pace()

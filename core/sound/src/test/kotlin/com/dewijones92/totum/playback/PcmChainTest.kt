@@ -52,6 +52,16 @@ class PcmChainTest {
     }
 
     @Test
+    fun `a pause counts from the place where it was, and not before`() {
+        val chain = PcmChain(rate, 1, skipSilence = true, boost = VolumeBoost.AUTO)
+
+        val out = run(chain, talk, 2_048)
+
+        assertEquals("in the middle of the talk before it", 0L, chain.skippedBefore(rate / 2L))
+        assertEquals("at the end", chain.skippedFrames, chain.skippedBefore(out.size.toLong()))
+    }
+
+    @Test
     fun `how the audio arrives does not change what comes out`() {
         val whole = run(PcmChain(rate, 1, true, VolumeBoost.AUTO), talk, talk.size)
         val chunked = run(PcmChain(rate, 1, true, VolumeBoost.AUTO), talk, 700)

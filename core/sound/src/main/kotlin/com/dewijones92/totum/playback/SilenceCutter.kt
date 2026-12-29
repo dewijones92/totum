@@ -260,18 +260,22 @@ public class HeardCuts {
     private var open: Cut? = null
     private var lastHeard: Cut? = null
 
+    @Synchronized
     public fun open(atOutputFrame: Long, skippedSoFar: Long) {
         open = Cut(atOutputFrame, skippedSoFar).also(cuts::addLast)
     }
 
+    @Synchronized
     public fun grow(skippedSoFar: Long) {
         open?.skippedAfter = skippedSoFar
     }
 
+    @Synchronized
     public fun close() {
         open = null
     }
 
+    @Synchronized
     public fun skippedBy(heardOutputFrames: Long): Long {
         while (cuts.isNotEmpty() && cuts.first().outputFrame <= heardOutputFrames) lastHeard = cuts.removeFirst()
         return lastHeard?.skippedAfter ?: 0L

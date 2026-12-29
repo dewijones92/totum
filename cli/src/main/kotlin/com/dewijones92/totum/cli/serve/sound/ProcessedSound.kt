@@ -27,6 +27,8 @@ internal class PcmPump(private val chain: PcmChain, private val channels: Int, p
 
     val skippedFrames: Long get() = chain.skippedFrames
 
+    fun skippedBefore(outputFrames: Long): Long = chain.skippedBefore(outputFrames)
+
     val skippedMs: Long get() = skippedFrames * MS_PER_S / rate
 
     @Volatile private var readFrames = 0L
@@ -113,6 +115,8 @@ internal class Pipeline(
     val skippedMs: Long get() = pump.skippedMs
 
     val skippedFrames: Long get() = pump.skippedFrames
+
+    fun skippedBefore(outputFrames: Long): Long = pump.skippedBefore(outputFrames)
 
     val readMs: Long get() = pump.readMs
 

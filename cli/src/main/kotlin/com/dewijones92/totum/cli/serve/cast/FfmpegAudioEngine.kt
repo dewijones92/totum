@@ -56,11 +56,11 @@ internal class FfmpegAudioEngine(
                 if (sink.stale()) return
                 frames.add(frame)
                 if (frames.size < plan.framesPerSegment) continue
-                segments.publish(frames, pipeline.skippedFrames)
+                segments.publish(frames, pipeline::skippedBefore)
                 sink.waitWhileAhead(segments.next)
             }
             if (sink.stale()) return
-            if (frames.isNotEmpty()) segments.publish(frames, pipeline.skippedFrames)
+            if (frames.isNotEmpty()) segments.publish(frames, pipeline::skippedBefore)
             if (segments.next == plan.first) failIfInputCouldNotBeRead(pipeline)
             sink.ended(segments.tvEndUs())
             Diag.log(
@@ -99,12 +99,13 @@ internal class FfmpegAudioEngine(
 
         fun tvEndUs(): Long = plan.samplesToUs(plan.first * plan.segmentSamples + tvSamples)
 
-        fun publish(frames: MutableList<ByteArray>, skippedFrames: Long) {
+        fun publish(frames: MutableList<ByteArray>, skippedBefore: (Long) -> Long) {
             val take = minOf(plan.framesPerSegment, frames.size)
             val bytes = Fmp4Aac.segment(next + 1, next * plan.segmentSamples, frames.subList(0, take).toList())
             frames.subList(0, take).clear()
             tvSamples += take.toLong() * Fmp4Aac.SAMPLES_PER_FRAME
-            sink.publish(next, bytes, tvEndUs(), plan.startUs + plan.samplesToUs(tvSamples + skippedFrames))
+            val sourceSamples = tvSamples + skippedBefore(tvSamples)
+            sink.publish(next, bytes, tvEndUs(), plan.startUs + plan.samplesToUs(sourceSamples))
             next++
         }
     }

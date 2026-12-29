@@ -22,14 +22,21 @@ class FfmpegAudioEngineTest {
 
     private class Published(val segment: Int, val bytes: ByteArray, val tvEndUs: Long, val sourceEndUs: Long)
 
-    private class RecordingSink(private val wantedAhead: Int = Int.MAX_VALUE) : TranscodeSink {
+    private class RecordingSink(
+        private val wantedAhead: Int = Int.MAX_VALUE,
+        private val atEachFrame: (Int) -> Unit = {},
+    ) : TranscodeSink {
         val published = mutableListOf<Published>()
         var endedAtUs: Long? = null
         var asked = 0
+        private var frames = 0
         override fun waitWhileAhead(segment: Int) {
             asked++
         }
-        override fun stale(): Boolean = published.size >= wantedAhead
+        override fun stale(): Boolean {
+            atEachFrame(++frames)
+            return published.size >= wantedAhead
+        }
         override fun publish(segment: Int, bytes: ByteArray, tvEndUs: Long, sourceEndUs: Long) {
             published += Published(segment, bytes, tvEndUs, sourceEndUs)
         }
@@ -97,6 +104,18 @@ class FfmpegAudioEngineTest {
         val last = sink.published.last()
         assertTrue("tv=${last.tvEndUs} source=${last.sourceEndUs}", last.sourceEndUs - last.tvEndUs > 1_000_000)
         assertTrue(sink.endedAtUs!! < 9_000_000)
+    }
+
+    @Test
+    fun `a pause after a piece is not counted in it, however far ahead the sound was made`() {
+        val sink = RecordingSink(atEachFrame = { if (it == 180) Thread.sleep(1_000) })
+        val clip = fixtures.toneSilenceTone("gap-later.wav", seconds = 5)
+
+        engine(clip, SoundSettings(skipSilence = true)).transcode(plan(durationUs = 14_000_000), sink)
+
+        val first = sink.published.first()
+        assertEquals("nothing was cut before the pause", first.tvEndUs, first.sourceEndUs)
+        assertEquals("all of it by the end", 14_000_000.0, sink.published.last().sourceEndUs.toDouble(), 100_000.0)
     }
 
     @Test
