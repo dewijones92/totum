@@ -28,6 +28,7 @@ import com.dewijones92.totum.playback.StreamFailure
 import com.dewijones92.totum.playback.VideoRung
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -138,6 +139,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     public var nearbyDisconnects: Int = 0
     public val nearbyAbandons: MutableList<String> = CopyOnWriteArrayList()
     public val nearbyVolumes: MutableList<Int> = CopyOnWriteArrayList()
+    public val nearbySounds: MutableList<SoundSent> = CopyOnWriteArrayList()
 
     override fun connectNearby(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean) {
         nearbyConnects += Triple(device, credentials, requestItemIfIdle)
@@ -159,6 +161,10 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     override fun setNearbyVolume(percent: Int) {
         nearbyVolumes += percent
+    }
+
+    override fun chooseNearbySound(choice: SoundSent) {
+        nearbySounds += choice
     }
 
     private val _streamFailures = MutableSharedFlow<StreamFailure>(extraBufferCapacity = 1)
@@ -231,11 +237,25 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         _events.tryEmit(PlaybackEvent.PictureLeftOut(current.itemId, current.positionMs, problem))
     }
 
-    public fun refuseThere(device: String?, reason: String, mayMoveOn: Boolean, fileIsGone: Boolean = false) {
+    public fun refuseThere(
+        device: String?,
+        reason: String,
+        mayMoveOn: Boolean,
+        fileIsGone: Boolean = false,
+        wantsANewAddress: Boolean = false,
+    ) {
         val current = checkNotNull(_state.value) { "refuseThere() while nothing is playing" }
         _state.update { it?.copy(isPlaying = false, isBuffering = false, wantsToPlay = false) }
         _events.tryEmit(
-            PlaybackEvent.RefusedThere(current.itemId, current.positionMs, device, reason, mayMoveOn, fileIsGone),
+            PlaybackEvent.RefusedThere(
+                current.itemId,
+                current.positionMs,
+                device,
+                reason,
+                mayMoveOn,
+                fileIsGone,
+                wantsANewAddress,
+            ),
         )
     }
 

@@ -81,13 +81,11 @@ internal class RescueIntent(
         id: MediaItemId,
         rescue: String,
         askedBy: String = rescue,
+        playsOn: Boolean = false,
         block: suspend () -> Boolean,
     ): Boolean {
         val current = Rescue(id, askedBy)
-        synchronized(guards) {
-            guards[id] = (guards[id] ?: 0) + 1
-            running += current
-        }
+        guard(current, playsOn)
         var holding: Boolean? = null
         fun observe(state: PlaybackState?) {
             if (state?.itemId != id) return
@@ -128,6 +126,12 @@ internal class RescueIntent(
                 if (release(id)) controller.holdPausedForNextPlay(null)
             }
         }
+    }
+
+    private fun guard(rescue: Rescue, playsOn: Boolean) = synchronized(guards) {
+        guards[rescue.id] = (guards[rescue.id] ?: 0) + 1
+        running += rescue
+        if (playsOn) overridden += rescue.id
     }
 
     private fun release(id: MediaItemId): Boolean = synchronized(guards) {

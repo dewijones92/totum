@@ -13,6 +13,7 @@ internal class Kodi(
     override val name: String,
     private val screen: (File) -> Unit,
     override val gaps: List<Gap>,
+    override val decoder: DecoderWatch,
 ) : Receiver {
     private val rpc = wanted("TOTUM_KODI_RPC")
 

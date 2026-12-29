@@ -78,5 +78,7 @@ public sealed interface PlaybackEvent {
         public val mayMoveOn: Boolean,
         /** It is not the device: the file was deleted from this phone. */
         public val fileIsGone: Boolean = false,
+        /** It is not the device: the address it was sent is good for some hours only. True once for an item. */
+        public val wantsANewAddress: Boolean = false,
     ) : PlaybackEvent
 }

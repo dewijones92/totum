@@ -28,6 +28,7 @@ import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.isLoading
 import com.dewijones92.totum.ui.common.Fold
 import com.dewijones92.totum.ui.common.FoldAway
@@ -71,10 +72,24 @@ fun CastStrip(
             WhatIsInTheWay(sending, words, device, sayWhy = whole)
             state.castVolume?.let { volume -> CastVolumeRow(volume, device, folds = !whole) }
             if (open && sending != null) {
-                SendingDetails(sending, words, paused, Modifier.padding(end = 8.dp, top = 4.dp, bottom = 6.dp))
+                SendingDetails(
+                    sending,
+                    words,
+                    paused,
+                    Modifier.padding(end = 8.dp, top = 4.dp, bottom = 6.dp),
+                    onSound = soundChooser(),
+                )
             }
         }
     }
+}
+
+/** Only the phone itself can send it again with another sound, so only for a device it sends to. */
+@Composable
+private fun soundChooser(): ((SoundSent) -> Unit)? {
+    val control = LocalScreenControl.current ?: return null
+    val nearbyName by control.nearbyDeviceName.collectAsStateWithLifecycle()
+    return if (nearbyName == null) null else control::chooseNearbySound
 }
 
 /** Why there is no picture, and the way to get it. The reason is left out while the sentence above says it. */

@@ -16,7 +16,19 @@ internal class SinkList(sink: String) {
         }
     }
 
+    fun hears(sound: String): Takes {
+        val names = SOUND_NAMES.firstOrNull { sound in it } ?: setOf(sound)
+        return if (listed.any { it.lowercase() in names }) Takes.YES else Takes.NOT_SAID
+    }
+
     companion object {
+        private val SOUND_NAMES = listOf(
+            setOf(Sounds.DTS, "audio/x-dts", "audio/dts"),
+            setOf(Sounds.DTS_HD, "audio/x-dts-hd", "audio/dts-hd"),
+            setOf(Sounds.TRUE_HD, "audio/truehd", "audio/x-truehd", "audio/vnd.dolby.mlp"),
+            setOf(Sounds.AC3, "audio/x-ac3", "audio/ac-3", "audio/vnd.dolby.dd-raw"),
+            setOf(Sounds.E_AC3, "audio/x-eac3", "audio/eac-3", "audio/e-ac-3"),
+        )
         val OTHER_NAMES = listOf(
             setOf("video/x-matroska", "video/matroska", "video/x-mkv", "video/mkv"),
             setOf("video/x-msvideo", "video/msvideo", "video/avi", "video/x-avi"),

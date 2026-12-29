@@ -9,10 +9,10 @@ import org.junit.Test
 
 class CodecRefusalsTest {
 
-    private class Store(var saved: Map<String, Set<VideoCodecFamily>> = emptyMap()) : RefusalStore {
+    private class Store(var saved: Map<String, Map<VideoCodecFamily, Long>> = emptyMap()) : RefusalStore {
         var saves = 0
         override fun load() = saved
-        override fun save(refusals: Map<String, Set<VideoCodecFamily>>) {
+        override fun save(refusals: Map<String, Map<VideoCodecFamily, Long>>) {
             saved = refusals
             saves++
         }
@@ -34,13 +34,22 @@ class CodecRefusalsTest {
     @Test
     fun `it is saved once another codec played, and a later run reads it back`() {
         val store = Store()
-        val refusals = CodecRefusals(store)
+        val refusals = CodecRefusals(store, now = { 1_000 })
         refusals.tried("Chromecast", VideoCodecFamily.VP9)
 
         refusals.worked("Chromecast", VideoCodecFamily.VP9)
 
-        assertEquals(mapOf("chromecast" to setOf(VideoCodecFamily.VP9)), store.saved)
-        assertEquals(setOf(VideoCodecFamily.VP9), CodecRefusals(store).refusedFor("Chromecast"))
+        assertEquals(mapOf("chromecast" to mapOf(VideoCodecFamily.VP9 to 1_000L)), store.saved)
+        assertEquals(setOf(VideoCodecFamily.VP9), CodecRefusals(store, now = { 2_000 }).refusedFor("Chromecast"))
+    }
+
+    @Test
+    fun `after two weeks it is asked again, because a device may have learnt it`() {
+        val store = Store(mapOf("chromecast" to mapOf(VideoCodecFamily.VP9 to 1_000L)))
+        val twoWeeks = SendingMemory.FORGOTTEN_AFTER_MS
+
+        assertEquals(1, CodecRefusals(store, now = { twoWeeks }).refusedFor("Chromecast").size)
+        assertTrue(CodecRefusals(store, now = { twoWeeks + 1_000 }).refusedFor("Chromecast").isEmpty())
     }
 
     @Test
@@ -56,7 +65,7 @@ class CodecRefusalsTest {
 
     @Test
     fun `ending the cast drops what was only tried, keeps what was confirmed`() {
-        val refusals = CodecRefusals(Store(mapOf("chromecast" to setOf(VideoCodecFamily.VP9))))
+        val refusals = CodecRefusals(Store(mapOf("chromecast" to mapOf(VideoCodecFamily.VP9 to 0L))), now = { 1_000 })
         refusals.tried("Chromecast", VideoCodecFamily.AVC)
 
         refusals.forgetTentative()
