@@ -27,7 +27,7 @@ What Gradle 9.9.4 does, from [its guide](https://docs.gradle.org/9.9.4/userguide
 Both lists in `settings.gradle.kts`, for plugins and for libraries, ask
 [Google's copy of Maven Central](https://storage-download.googleapis.com/maven-central/index.html) first and Maven Central after it.
 
-- **The copy goes on when it fails**, so with the copy away a build is what it was before.
+- **The copy may be passed over when it fails**, and then Central is asked.
 - **The copy is first, not last.** Behind Central it would not be asked after a 429 at all. With Central told to go on, it would, but every
   file whose POM had already come from Central would still fail.
 - **For plugins Central goes on too.** Most of ours are only on the Gradle Plugin Portal, which is asked after it, so a 429 from Central
@@ -51,8 +51,22 @@ Both lists in `settings.gradle.kts`, for plugins and for libraries, ask
 - The copy is some hours behind Central. A newer version is "not found" there and comes from Central, and Renovate waits 3 days.
 - **What still fails a build:** the copy giving out halfway, for files whose POM it had just given; and Central failing for what only
   Central has. Running the job again is still the answer.
-- Google calls the copy "not an officially supported product". If it goes away, builds get slower but work; then take it out.
+- **With the copy away a build is slow.** Gradle does not remember that such a repository is down: it tries three times again for every file
+  it has not got, about 3 seconds each. That is little for the few new files of a normal CI job. From an empty cache it did not end in 45
+  minutes, where 6 to 8 are normal. Google calls the copy "not an officially supported product", so if it goes away for good, take it out.
 
 ## How it is tested
 
-RESULTS
+By building on GitHub from an empty Gradle cache, once for each case, on 29 Dec 2026
+([run 52422446339](https://github.com/dewijones92/totum/actions/runs/52422446339)). What failed was a small server on the same machine.
+
+| `settings.gradle.kts` | What fails | Result |
+|---|---|---|
+| before | nothing | green; 772 files from Maven Central |
+| now | nothing | green; the same 772 from the copy, none from Central |
+| now | Central says 429 | green; Central was asked for 2 paths, both of a plugin that only the portal has |
+| now | Central says 404 | green, the same way |
+| before | Central says 429 | red after 21 seconds: three tries for the first file, and no other repository asked |
+| now | the copy says 429 | stopped by the 45-minute limit |
+
+All 1515 files of the four green builds have the same names and the same SHA-256. No test guards the order: whoever changes the two lists reads this first.
