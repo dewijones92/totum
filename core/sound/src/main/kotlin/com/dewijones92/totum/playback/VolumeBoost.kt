@@ -45,18 +45,11 @@ public enum class VolumeBoost {
             EVEN_OUT.name -> EVEN_OUT
             else -> AUTO
         }
-    }
-}
 
-public enum class SpeechGate {
-    OFF,
-    MEASURE,
-    LIFT,
-    ;
-
-    public companion object {
-        public fun fromStoredName(name: String?): SpeechGate = entries.firstOrNull { it.name == name } ?: OFF
+        private val SPEECH_AWARE = setOf("MEASURE", "LIFT")
     }
+
+    public fun afterSpeechAware(way: String?): VolumeBoost = if (this == AUTO && way in SPEECH_AWARE) EVEN_OUT else this
 }
 
 /**

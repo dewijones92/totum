@@ -31,7 +31,8 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 
-internal class OrderNumberChoice(val onLongPress: () -> Unit, val label: String)
+/** [ask] opens the choice: a hold on a row of the queue, a touch on the number of a row of the Refine page. */
+internal class OrderNumberChoice(val ask: () -> Unit, val label: String)
 
 @Composable
 internal fun OrderPicks.numberChoiceFor(id: String, row: String): OrderNumberChoice? {
@@ -54,10 +55,10 @@ internal fun OrderPicks.numberChoiceFor(id: String, row: String): OrderNumberCho
         )
     }
     return OrderNumberChoice(
-        onLongPress = {
+        ask = {
             Diag.log(
                 "queue",
-                "dewidebug put in order on $queueName: $id ($row) held, offering numbers ${choices(id)} " +
+                "dewidebug put in order on $queueName: $id ($row) asked for its number, offering ${choices(id)} " +
                     "[its number=${numberOf(id) ?: "none"} numbered=${ids.size}]",
             )
             asking = true

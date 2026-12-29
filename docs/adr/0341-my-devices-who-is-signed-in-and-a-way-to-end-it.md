@@ -58,8 +58,10 @@ maker and model as the name. Two tablets of one model therefore had one name, an
   network lets it, and the app may be closed meanwhile. Under a new name the server would not replace it, and it
   would stay on the list for 30 days as a device that nobody has.
 - **A sign-in belongs to the server that gave it.** Another address in the settings drops the token at once. Until then every call sent the
-  old token to the new address. Going back to the old address needs a sign-in there.
+  old token to the new address. Going back to the old address needs a sign-in there. The old server is not told: it keeps the sign-in until
+  that is ended there, or has not been used for a month. What was opened with the old address keeps it until the app is opened again.
 - **Signing this device out waits three seconds at most** for the home server to forget what it knew of it, and then goes on without.
+  The sign-out itself comes after that, and can take as long as the network lets it.
 - **No device name in the log or in the progress strip.** People name a device after themselves, and a log can leave the phone.
 
 ## What is known about a device

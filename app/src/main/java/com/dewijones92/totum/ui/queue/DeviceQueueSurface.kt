@@ -44,7 +44,12 @@ import com.dewijones92.totum.ui.player.asDestination
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
-internal fun DeviceQueuePage(container: AppContainer, id: String, modifier: Modifier = Modifier) {
+internal fun DeviceQueuePage(container: AppContainer, id: String, modifier: Modifier = Modifier) =
+    WithDeviceQueue(container, id) { QueuePage(container, it, modifier) }
+
+/** The queue of one device, in that device's colours. */
+@Composable
+internal fun WithDeviceQueue(container: AppContainer, id: String, content: @Composable (QueueSurface) -> Unit) {
     val targets = container.targets
     val states = targets.targets.collectAsStateWithLifecycle()
     val state = remember(id) { derivedStateOf { states.value.firstOrNull { it.target.id == id } } }
@@ -52,7 +57,7 @@ internal fun DeviceQueuePage(container: AppContainer, id: String, modifier: Modi
     val colours by targets.colours.collectAsStateWithLifecycle()
     val colour = TargetColours.of(colours, id).asColour()
     PlayerDestinationTheme(target?.asDestination(colour)) {
-        QueuePage(container, rememberDeviceSurface(targets, id, state, colour), modifier)
+        content(rememberDeviceSurface(targets, id, state, colour))
     }
 }
 
@@ -92,6 +97,7 @@ internal fun rememberDeviceSurface(
             }.orEmpty()
         },
         onPlayNext = { entry -> byId[entry.item.item.id.value]?.let { targets.playNextOn(id, it) } },
+        known = deck != null,
     )
 }
 

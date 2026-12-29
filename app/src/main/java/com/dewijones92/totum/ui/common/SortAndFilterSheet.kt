@@ -75,7 +75,7 @@ internal fun <T> SortAndFilterSheet(
 }
 
 @Composable
-private fun FilterSections(filters: ItemFilters, onFilters: (ItemFilters) -> Unit) {
+internal fun FilterSections(filters: ItemFilters, onFilters: (ItemFilters) -> Unit) {
     val set = { changed: ItemFilters ->
         Diag.log("filter", "filters now $changed (were $filters)")
         onFilters(changed)
@@ -101,6 +101,12 @@ private fun FilterSections(filters: ItemFilters, onFilters: (ItemFilters) -> Uni
     ChoiceRow(R.string.filter_kind, KindFilter.entries, filters.kind, ::kindLabel) { set(filters.copy(kind = it)) }
     ChoiceRow(R.string.filter_published, PublishedWithin.entries, filters.within, ::withinLabel) {
         set(filters.copy(within = it))
+    }
+    ChoiceRow(R.string.filter_voices, listOf(false, true), filters.onlyConversations, ::conversationsLabel) {
+        set(filters.copy(onlyConversations = it))
+    }
+    ChoiceRow(R.string.filter_clips, listOf(false, true), filters.hideClips, ::clipsLabel) {
+        set(filters.copy(hideClips = it))
     }
 }
 
@@ -146,6 +152,10 @@ private fun kindLabel(value: KindFilter): Int = when (value) {
     KindFilter.VIDEO -> R.string.filter_video
     KindFilter.LIVE -> R.string.filter_live
 }
+
+private fun conversationsLabel(only: Boolean) = if (only) R.string.filter_conversations else R.string.filter_any
+
+private fun clipsLabel(hide: Boolean) = if (hide) R.string.filter_hide_clips else R.string.filter_any
 
 private fun withinLabel(value: PublishedWithin): Int = when (value) {
     PublishedWithin.ANY -> R.string.filter_any_time
