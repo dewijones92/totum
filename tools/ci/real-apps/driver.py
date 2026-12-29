@@ -31,6 +31,8 @@ FILM_S = 120
 HANDED_OVER = "Back to phone$"
 LOOKS_BACK = 20
 CLEARLY_LOUDER_DB = 8
+# A receiver has two pieces of four seconds ahead, so what it gets without being sent the film again is heard later.
+HEARD_WITHIN_S = 8
 
 
 class Covered(Exception):
@@ -598,24 +600,30 @@ class Bench:
         self.hands.press(TOTUM, "Film with a quiet sound", "the bar at the bottom, to open the player")
         self.hands.press_further_down(TOTUM, "^(Volume boost$|Boost · )", "the boost button", lambda: None)
         self.keep("the choices of the boost")
-        second, pressed = self.film_second(), time.monotonic()
+        second, pressed = wait_for("the film shows no second", self.film_second), time.monotonic()
         self.hands.press(TOTUM, "^🔊 Auto$", "the choice Auto")
-        loudest, said = quiet, set()
+        loudest, said, heard_at = quiet, set(), None
 
         def is_louder():
-            nonlocal loudest
+            nonlocal loudest, heard_at
             loudest = max(loudest, self.loudness() or quiet)
+            if loudest >= quiet + CLEARLY_LOUDER_DB:
+                heard_at = self.film_second()
+                return True
             said.update(text for text in self.hands.texts(TOTUM) if "Boost · " in text)
-            return loudest >= quiet + CLEARLY_LOUDER_DB
+            return False
         try:
             wait_for(lambda: f"the film was at {quiet:.1f} dB before the boost and never louder than {loudest:.1f} dB "
                      f"after it; the button said {sorted(said)}", is_louder, 40)
         finally:
             (self.out / "how-loud-after.txt").write_text(shell("dumpsys media.audio_flinger"))
         took = time.monotonic() - pressed
-        self.note(f"{quiet:.1f} dB before the boost, {loudest:.1f} dB {took:.1f} s after it was pressed at second {second}; "
-                  f"the button said {sorted(said)}")
-        first = self.film_runs(max((second or 0) - 2, 0), int((second or 0) + took + 10))
+        self.note(f"{quiet:.1f} dB before the boost, {loudest:.1f} dB {took:.1f} s after it was pressed at second {second}, "
+                  f"and the film was at second {heard_at}; the button said {sorted(said)}")
+        if heard_at is None or heard_at > second + HEARD_WITHIN_S:
+            raise Red(f"the boost was pressed at second {second} of the film and only heard at second {heard_at}, "
+                      f"after what {self.receiver.name} had fetched before")
+        first = self.film_runs(max(second - 2, 0), int(second + took + 10))
         self.note(f"the film went on at second {first}")
         self.is_shown("video", "Film with a quiet sound")
         self.sound_runs("the sound is gone after the boost")
