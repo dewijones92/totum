@@ -34,8 +34,10 @@ Two builds one after the other with what is decided here differ in four files, 1
   looks at it. After that come the checks there were: package, key, version, and Android's own.
 - **In any doubt the whole file, as before**, and the log says why: no checksum, an unknown list, a server that does not send parts, a sum that is not right, more than
   90 % new, more than 40 requests, or a whole file that is nearly here already.
-- **A connection that breaks is no doubt.** The file grows from start to end, so its length says where to go on. After two attempts in a row
-  that bring nothing, or a first one, the whole file is asked for.
+- **A connection that breaks is no doubt, and neither is a server that is busy** (408, 429, 5xx). The file grows from start to end, so its length says where to go on.
+  The attempt ends with the reason, also when it was the very first request: whoever tapped on 23 MB is not given 55. After two attempts in a row that bring nothing
+  the whole file is asked for. What was put together is thrown away only once the whole file really comes.
+- **Never two halves on the disk**: a part of the whole file goes when the pieces are begun, so the room that was looked at is enough for the one that is made.
 - **The banner says it**: "⬇️ Update 0.1.1976 · 17 MB instead of 55 MB". It asks for the list when the banner is on the screen, once for each release.
 - **Room is looked at first.** Without enough free space nothing is fetched, and the banner says how much is missing.
 - **The Python files are the same from build to build.** With `SOURCE_DATE_EPOCH` set, Python writes a sum of the source into a compiled file instead of a time. It is

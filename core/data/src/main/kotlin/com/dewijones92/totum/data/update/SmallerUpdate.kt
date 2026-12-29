@@ -15,12 +15,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
@@ -42,8 +42,8 @@ public data class UpdateSize(val version: AppVersion, val toFetch: Long, val who
  * Fetches only what is new in a release and takes the rest from the installed APK, which it only reads (ADR 348).
  *
  * The file it makes has to be the released one, byte for byte: its SHA-256 is compared with the one that GitHub gives
- * with the release. In any doubt it is fetched [whole], as before. A connection that breaks is no doubt: what is there
- * stays, and the next attempt goes on from it.
+ * with the release. In any doubt it is fetched [whole], as before. A connection that breaks and a server that is busy
+ * are no doubt: what is there stays, and the next attempt goes on from it.
  */
 public class SmallerUpdate(
     private val client: OkHttpClient,
@@ -78,25 +78,37 @@ public class SmallerUpdate(
         val before = built.length()
         val why = try {
             putTogether(release, target, built)
+            broughtNothing = 0
             null
         } catch (e: NotInPieces) {
             built.delete()
             looked = Looked(release, null, e.message)
-            e.message
+            e.message.orEmpty()
         } catch (e: IOException) {
             broughtNothing = if (built.length() > before) 0 else broughtNothing + 1
-            if (built.length() > 0 && broughtNothing < ATTEMPTS_WITHOUT_A_BYTE) {
+            if (broughtNothing < ATTEMPTS_WITHOUT_A_BYTE) {
                 Diag.warn(TAG, "dewidebug v${release.version} stopped with ${built.length()}B put together, kept: $e")
                 emit(downloadFailedBy(e))
                 return@flow
             }
-            "no piece of it came: $e"
+            "no piece of it came, $broughtNothing times in a row: $e"
         }
         if (why != null) {
             Diag.log(TAG, "dewidebug v${release.version} is fetched whole (${release.apk?.sizeBytes}B): $why")
-            emitAll(whole.download(item, target, audioOnly = false))
+            whole.download(item, target, audioOnly = false).collect { step ->
+                if (step !is DownloadState.Failed) goOnWhole(release, built, why)
+                emit(step)
+            }
         }
     }.flowOn(io)
+
+    /** Only once the whole file comes are the pieces of no use: without any connection they stay. */
+    private fun goOnWhole(release: Release, built: File, why: String) {
+        if (looked?.release == release && looked?.plan == null) return
+        built.delete()
+        looked = Looked(release, null, why)
+        broughtNothing = 0
+    }
 
     private fun look(release: Release): Looked {
         looked?.takeIf { it.release == release }?.let { return it }
@@ -134,6 +146,8 @@ public class SmallerUpdate(
         val apk = checkNotNull(release.apk)
         val part = target.partialDownload().length()
         if (part > 0 && plan.size - part <= plan.toFetch) notInPieces("${part}B of the whole file are here already")
+        // Never both beside each other: the room for one of them is what was looked at.
+        target.dropPartialDownload()
         if (built.length() > plan.size) built.delete()
         Diag.log(
             TAG,
@@ -142,7 +156,6 @@ public class SmallerUpdate(
         write(plan, apk.url, built)
         val sum = sha256(built)
         if (sum != apk.sha256) notInPieces("put together its SHA-256 is $sum, and the release says ${apk.sha256}")
-        target.dropPartialDownload()
         if (!built.renameTo(target)) {
             built.copyTo(target, overwrite = true)
             built.delete()
@@ -212,12 +225,16 @@ public class SmallerUpdate(
     private inline fun <T> ask(url: HttpUrl, from: Long, bytes: Long, size: Long, read: (InputStream) -> T): T {
         val range = "bytes=$from-${from + bytes - 1}"
         return client.newCall(Request.Builder().url(url.value).header("Range", range).build()).execute().use { answer ->
+            if (answer.isBusy) throw IOException("HTTP ${answer.code}")
             if (answer.code != PARTIAL_CONTENT) notInPieces("asked for a part, the server answered HTTP ${answer.code}")
             val sent = ContentRange.of(answer)
             if (sent != ContentRange(from, size)) notInPieces("asked for $range of $size, the server sent $sent")
             read(answer.body.byteStream())
         }
     }
+
+    /** Says nothing about whether it can send parts, unlike every other answer that is not one. */
+    private val Response.isBusy: Boolean get() = code >= SERVER_ERRORS || code == TIMED_OUT || code == TOO_MANY
 
     private fun openInstalled(): RandomAccessFile = try {
         RandomAccessFile(installed(), "r")
@@ -237,6 +254,9 @@ public class SmallerUpdate(
     private companion object {
         const val TAG = "update"
         const val PARTIAL_CONTENT = 206
+        const val TIMED_OUT = 408
+        const val TOO_MANY = 429
+        const val SERVER_ERRORS = 500
         const val BUFFER = 64 * 1024
         const val TELL_EVERY = 256 * 1024L
         const val PERCENT = 100

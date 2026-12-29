@@ -19,6 +19,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -58,6 +59,8 @@ class SmallerUpdateTest {
     private var sendsParts = true
     private var breaksAt: Int? = null
     private var silent = false
+    private var down = false
+    private var busyAt: Int? = null
     private val ranges = CopyOnWriteArrayList<IntRange>()
     private var wholeAsked = 0
     private val server = MockWebServer().apply {
@@ -68,7 +71,7 @@ class SmallerUpdateTest {
     }
 
     private fun answer(range: String?): MockResponse {
-        if (silent && range != null) {
+        if (down || (silent && range != null)) {
             return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
         }
         if (range == null || !sendsParts) {
@@ -78,6 +81,7 @@ class SmallerUpdateTest {
         val (from, to) = range.removePrefix("bytes=").split('-')
         val first = from.toInt()
         val last = to.toIntOrNull() ?: served.lastIndex
+        if (busyAt?.let { it in first..last } == true) return MockResponse.Builder().code(503).build()
         ranges += first..last
         val body = MockResponse.Builder().code(206)
             .addHeader("Content-Range", "bytes $first-$last/${served.size}")
@@ -170,6 +174,70 @@ class SmallerUpdateTest {
 
         assertEquals(1, wholeAsked)
         assertArrayEquals(newBytes, target.readBytes())
+        assertFalse("the pieces are of no use any more", target.inPieces().exists())
+    }
+
+    @Test
+    fun `a server that is busy for a moment turns nothing off, and the next attempt asks only for the rest`() {
+        busyAt = newBytes.lastIndex
+        assertNull(runBlocking { smaller.sizeOf(release()) })
+        busyAt = null
+        assertNotNull("the banner can say it a moment later", runBlocking { smaller.sizeOf(release()) })
+
+        busyAt = newBytes.lastIndex
+        val busy = fetch().last() as DownloadState.Failed
+        val kept = target.inPieces().length()
+        busyAt = null
+        ranges.clear()
+        fetch()
+
+        assertEquals("HTTP 503" to DownloadFailureCause.NETWORK, busy.reason to busy.cause)
+        assertTrue("kept $kept", kept > 1_400_000)
+        assertTrue("then asked for $ranges", ranges.size == 1 && ranges.single().first >= kept)
+        assertArrayEquals(newBytes, target.readBytes())
+        assertEquals(0, wholeAsked)
+    }
+
+    @Test
+    fun `a first request that breaks does not fetch the whole file`() {
+        silent = true
+        assertTrue(fetch().single() is DownloadState.Failed)
+        silent = false
+        fetch()
+
+        assertEquals(0, wholeAsked)
+        assertArrayEquals(newBytes, target.readBytes())
+    }
+
+    @Test
+    fun `without any connection the pieces stay, however often it is tried`() {
+        runBlocking { smaller.sizeOf(release()) }
+        breaksAt = newBytes.lastIndex
+        fetch()
+        val kept = target.inPieces().length()
+        down = true
+        repeat(4) { assertTrue(fetch().last() is DownloadState.Failed) }
+        assertEquals(kept, target.inPieces().length())
+
+        down = false
+        breaksAt = null
+        ranges.clear()
+        fetch()
+
+        assertEquals(1, ranges.size)
+        assertEquals(0, wholeAsked)
+        assertArrayEquals(newBytes, target.readBytes())
+    }
+
+    @Test
+    fun `a part of the whole file and the pieces are never both on the disk`() {
+        runBlocking { smaller.sizeOf(release()) }
+        target.partialDownload().writeBytes(newBytes.copyOf(300_000))
+        breaksAt = newBytes.lastIndex
+        fetch()
+
+        assertTrue(target.inPieces().exists())
+        assertFalse(target.partialDownload().exists())
     }
 
     @Test
@@ -177,6 +245,8 @@ class SmallerUpdateTest {
         val steps = fetch(release(sha256 = sha(installedBytes)))
 
         assertTrue("it did come in pieces first", ranges.size > 1)
+        val again = runBlocking { smaller.sizeOf(release(sha256 = sha(installedBytes))) }
+        assertNull("and they are not fetched again", again)
         assertEquals(1, wholeAsked)
         assertEquals(DownloadState.Downloaded(target.absolutePath), steps.last())
         assertArrayEquals(newBytes, target.readBytes())
