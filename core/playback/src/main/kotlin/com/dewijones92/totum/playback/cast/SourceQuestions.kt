@@ -35,19 +35,7 @@ internal class SourceQuestions(
             Diag.log("cast", "dewidebug $id: the source ${trouble?.why ?: "answers"}; a new address is asked for=$asks")
             trouble?.let { status.sendings(id)?.failed(StepKind.PLAYING, it.onTheCard, id) }
             if (asks && trouble != null) {
-                main.post {
-                    val wanted = now()
-                    status.nearbyRefused(
-                        NearbyRefusal(
-                            id,
-                            trouble.why,
-                            wanted.atMs,
-                            mayMoveOn = false,
-                            wantsANewAddress = true,
-                            isPaused = !wanted.playing,
-                        ),
-                    )
-                }
+                main.post { status.nearbyRefused(now().withANewAddress(id, trouble.why)) }
             }
         }
     }

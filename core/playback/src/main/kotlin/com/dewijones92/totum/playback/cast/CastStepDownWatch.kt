@@ -23,7 +23,10 @@ internal class CastStepDownWatch(
 ) : Player.Listener {
 
     /** Where a person wants the item, and whether playing, by the time that it is asked. */
-    data class Wanted(val atMs: Long, val playing: Boolean)
+    data class Wanted(val atMs: Long, val playing: Boolean) {
+        fun withANewAddress(id: String, why: String): NearbyRefusal =
+            NearbyRefusal(id, why, atMs, mayMoveOn = false, wantsANewAddress = true, isPaused = !playing)
+    }
 
     private data class Asked(val id: String, val positionMs: Long, val playing: Boolean)
 
@@ -237,7 +240,8 @@ internal class CastStepDownWatch(
             refusedNow = null
             val held = player.currentMediaItem ?: sentItem()
             when {
-                sent == null -> if (now.playing) looksAtTheSource(now)
+                // A pause since then does not take away a new address: with it the item waits, still paused.
+                sent == null -> if (refused.playing || now.playing) looksAtTheSource(now)
                 isStillOn(now.id, held, "the TV refused it") -> sendAgain(now, sent)
             }
         }

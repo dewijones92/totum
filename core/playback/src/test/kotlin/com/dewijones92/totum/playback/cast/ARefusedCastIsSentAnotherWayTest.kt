@@ -142,6 +142,22 @@ class ARefusedCastIsSentAnotherWayTest {
     }
 
     @Test
+    fun `a pause while another way is looked up still gets a new address, and the app hears that it is paused`() {
+        val answers = mutableListOf<() -> Unit>().also { answersLater = it }
+        answer = null
+        plays = true
+        becomes(Player.STATE_BUFFERING)
+        watch.refused("104")
+
+        watch.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        answers.single().invoke()
+
+        val told = looks.map { (id, now) -> now().withANewAddress(id, "it ran out") }
+        val paused = NearbyRefusal("film", "it ran out", 42_000, false, wantsANewAddress = true, isPaused = true)
+        assertEquals(listOf(paused), told)
+    }
+
+    @Test
     fun `where there is no other way nothing is sent, and it is asked once for each try`() {
         answer = null
         becomes(Player.STATE_BUFFERING)

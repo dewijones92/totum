@@ -37,6 +37,7 @@ of them has ended, nothing is left behind.
 - **A TV that refuses an item, or breaks off, counts too (added 2026-12-29).** Another way to send it, or its source, is looked up first, which can
   take seconds. A jump, play or pause made meanwhile is kept by `CastStepDownWatch` itself: that look-up is in the service, before the app's
   memory is asked. When the source needs a new address, the place and the pause go to the app with the refusal (`RefusedThere.isPaused`).
+  A pause does not stop the look at the source: the item gets its new address and waits there, still paused.
 - **What is not.** Playing on, and Totum's own moves: past a segment, past silence, to a start that waited for the length, or to where
   another device had got to.
 - **A jump to 0 is a place.** A start at 0 means "look up the saved place", so the jump is handed over as a jump and not as a number.
