@@ -61,6 +61,7 @@ public class SmallerUpdate(
 
     /** Attempts in a row at [triedLast] that did not add a byte to what was here. */
     @Volatile private var broughtNothing = 0
+
     @Volatile private var triedLast: Release? = null
 
     /** Null when the whole file is fetched. */
