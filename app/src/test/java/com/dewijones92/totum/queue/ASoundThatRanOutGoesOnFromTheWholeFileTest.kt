@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
+import com.dewijones92.totum.playback.BrokenStreams
 import com.dewijones92.totum.playback.StreamFailure
 import com.dewijones92.totum.playback.StreamFailure.Reason
 import com.dewijones92.totum.playback.StreamRecovery
@@ -46,8 +47,7 @@ class ASoundThatRanOutGoesOnFromTheWholeFileTest {
             audioPreferred = { listening },
         )
         StreamRecovery(
-            failures = controller.streamFailures,
-            jumps = controller.jumps,
+            broken = BrokenStreams(controller.streamFailures, controller.jumps),
             replay = { queue.replayCurrent(it) },
             nothingIsLeft = { movedOn++ },
             playWithoutTheStream = queue::playCurrentWithoutItsStream,
