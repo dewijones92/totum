@@ -1051,6 +1051,7 @@
     <string name="refused_way_fetch_copy">⬇️ Get a %1$dp copy</string>
     <string name="refused_player_error">playback failed (%1$s)</string>
     <string name="refused_no_track_list">this file\'s track list is at its end, so this phone can\'t read it</string>
+    <string name="sound_of_the_taller_copy">🎧 Only the sound plays: this device can\'t show the copy at home (%2$s). “%1$s”</string>
     <string name="sound_no_decoder_silent">🔇 “%1$s” plays without sound: no decoder for %2$s on this phone</string>
     <string name="sound_no_decoder_another_track">🔇 No decoder for %2$s on this phone, so “%1$s” plays its %3$s sound track instead</string>
     <string name="sound_no_decoder_strip">🔇 No sound: no decoder for %1$s on this phone</string>

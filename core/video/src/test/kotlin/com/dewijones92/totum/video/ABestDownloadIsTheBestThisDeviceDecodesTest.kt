@@ -22,7 +22,9 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -121,6 +123,8 @@ class ABestDownloadIsTheBestThisDeviceDecodesTest {
 
         assertEquals(1080, hw1080WithSw4k.reach(VideoCodecFamily.VP9))
         assertEquals(1080, hw1080WithSw4k.bestHeight())
+        assertTrue("it can show 4K, though not well", hw1080WithSw4k.decodesAtAll(2160))
+        assertFalse(hw1080WithSw4k.decodesAtAll(4320))
         assertEquals(
             "bv*[height<=1080]$noAv1+ba/b[height<=1080]/bv*$noAv1+ba/b",
             selectorFor(hw1080WithSw4k),
@@ -148,6 +152,10 @@ class ABestDownloadIsTheBestThisDeviceDecodesTest {
         )
 
         assertEquals(1080, tallOnlyInOthers.bestHeight())
+        assertFalse(
+            "HEVC and AVC decoders do not help with a YouTube copy",
+            PhoneCodecs(listOf(PhoneDecoder("avc", 2160, true), PhoneDecoder("hevc", 2160, true))).decodesAtAll(2160),
+        )
         assertEquals(
             "bv*[height<=1080]$noAv1+ba/b[height<=1080]/bv*$noAv1+ba/b",
             selectorFor(tallOnlyInOthers),

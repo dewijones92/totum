@@ -57,6 +57,7 @@ import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
+import com.dewijones92.totum.playback.PlaybackProblem
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.video.PictureLimit
@@ -138,6 +139,11 @@ class PlaybackQueue(
     private val localCopy: suspend (MediaItemId) -> LocalCopy? = { null },
     private val atHome: (PlayableItem) -> HomeCopy? = { null },
     private val tallestHere: () -> Int? = { null },
+    /**
+     * Whether this device decodes a picture this tall at all, in software too: [tallestHere] is what it does well. It
+     * only orders the ways that are left, because the height kept with an older copy can be its longer side.
+     */
+    private val decodesAtAll: (height: Int) -> Boolean = { true },
     private val lookUpKaraoke: suspend (PlayRoute.KaraokeStream) -> PlayRoute.AudioStream? = { null },
     /**
      * Whether there is no usable network right now.
@@ -245,6 +251,14 @@ class PlaybackQueue(
     /** Why the item that was started last plays with or without its picture. */
     val soundOrPicture: StateFlow<Pair<MediaItemId, SoundOrPicture>?> = _soundOrPicture.asStateFlow()
     private val soundOnlyGivenUpOn = mutableSetOf<MediaItemId>()
+
+    private class TallerCopy(val id: MediaItemId, val height: Int, val asSound: Boolean = false)
+
+    /** Set while a copy at home taller than [tallestHere] plays, because its stream would not play. */
+    private var fromTallerCopy: TallerCopy? = null
+
+    /** The item whose copy at home recovery gave up on: nothing goes back to it until the item is started again. */
+    private var homeGivenUpOn: MediaItemId? = null
     val pictureOffers = PictureOffers(clock, pictureRule) { controller.playsOn.value != null }
 
     /** Forgets the refusal for [id] — the person has asked for the picture back. */
@@ -288,7 +302,27 @@ class PlaybackQueue(
             Diag.log("queue", "${event.itemId.value} carried on from ${event.fromMs}ms to ${event.toMs}ms, saying so")
             _notices.tryEmit(QueueNotice.CarriedOn(event.toMs, origins.of(event.itemId, event.toMs)))
         }.launchIn(scope)
-        controller.events.filterIsInstance<PlaybackEvent.CouldNotPlay>().onEach(::announceCouldNotPlay).launchIn(scope)
+        controller.events.filterIsInstance<PlaybackEvent.CouldNotPlay>()
+            .onEach { if (!keepsTheSoundOfTheTallerCopy(it.itemId, it.atMs, it.problem)) announceCouldNotPlay(it) }
+            .launchIn(scope)
+        controller.events.filterIsInstance<PlaybackEvent.PictureLeftOut>()
+            .onEach { keepsTheSoundOfTheTallerCopy(it.itemId, it.atMs, it.problem) }
+            .launchIn(scope)
+    }
+
+    /** A decoder that fails is not a stream that fails, so no recovery hears of it, and the queue would stop there. */
+    private fun keepsTheSoundOfTheTallerCopy(id: MediaItemId, atMs: Long, problem: PlaybackProblem): Boolean {
+        val taller = fromTallerCopy?.takeIf { it.id == id && !it.asSound }
+        val item = playingNow?.takeIf { it.item.id == id }
+        val pictureMayBeAtFault = problem.isPicture || problem is PlaybackProblem.Failed
+        if (taller == null || item == null || !pictureMayBeAtFault) return false
+        fromTallerCopy = TallerCopy(id, taller.height, asSound = true)
+        scope.launch {
+            rescueIntent.keeping(id, "rescue by the sound of the copy at home") {
+                playSoundOfTaller(item, taller.height, atMs, problem)
+            }
+        }
+        return true
     }
 
     private fun announceCouldNotPlay(event: PlaybackEvent.CouldNotPlay) {
@@ -1462,6 +1496,7 @@ class PlaybackQueue(
         retry: Boolean = false,
         streamRefused: Boolean = false,
         forceAudio: Boolean = false,
+        takeTaller: Boolean = false,
         reason: PlayReason? = null,
     ): Boolean {
         if (retry && !rescueIntent.stillWanted(queued.item.id, playingNow?.item?.id)) return true
@@ -1469,7 +1504,7 @@ class PlaybackQueue(
         becameCurrent(queued, fresh = !retry, reason = reason)
         if (!retry && startPositionMs <= 0) origins.starting(queued.item.id)
         if (!retry && !forceAudio) warnIfBeyondThisDevice(queued)
-        return route(queued, startPositionMs, streamRefused, forceAudio)
+        return route(queued, startPositionMs, streamRefused, forceAudio, takeTaller = takeTaller)
     }
 
     private fun warnIfBeyondThisDevice(queued: PlayableItem) {
@@ -1505,6 +1540,8 @@ class PlaybackQueue(
         _nowPlaying.value = queued
         if (reason != null) controller.setPlayReason(queued.item.id, reason)
         if (fresh) {
+            fromTallerCopy = null
+            homeGivenUpOn = null
             rescueIntent.freshPlay(queued.item.id)
             _freshStarts.tryEmit(queued.item.id)
         }
@@ -1572,9 +1609,9 @@ class PlaybackQueue(
             )
             return false
         }
-        val kept = launcher.listenIfPossible(item.item.id, positionMs)
+        val kept = launcher.listenIfPossible(item.item.id, positionMs) || playItsSoundAfterHome(item, positionMs)
         // STICKY, or the next automatic route undoes it -- see [PictureChoices].
-        if (kept) {
+        if (kept && playingNow?.item?.id == item.item.id) {
             pictureRule.gaveUpOn(item.item.id)
             _soundOrPicture.value = item.item.id to SoundOrPicture.Sound(SoundWhy.PICTURE_GIVEN_UP)
         }
@@ -1588,6 +1625,18 @@ class PlaybackQueue(
             },
         )
         return kept
+    }
+
+    /**
+     * The stream's own sound once the copy at home was given up on. That copy did not come through the launcher, which
+     * then holds nothing to take the sound from, so the stream is looked up again, here and once: from then on the
+     * launcher holds it.
+     */
+    private suspend fun playItsSoundAfterHome(item: PlayableItem, positionMs: Long): Boolean {
+        val id = item.item.id
+        if (homeGivenUpOn != id || launcher.holds(id) || offline()) return false
+        Diag.log("playback", "dewidebug ${id.value}: the copy at home will not play; asking its stream for the sound")
+        return play(item, positionMs, retry = true, forceAudio = true)
     }
 
     /**
@@ -1685,7 +1734,65 @@ class PlaybackQueue(
 
     private suspend fun playCurrentWithoutItsStreamNow(positionMs: Long): Boolean {
         val item = playingNow ?: return false
+        giveUpOnTheCopyAtHome(item.item.id)
         return play(item, positionMs, retry = true, streamRefused = true)
+    }
+
+    /** Recovery asks for the disk first of all, when it is done with what plays. Here that is a copy at home. */
+    private fun giveUpOnTheCopyAtHome(id: MediaItemId) {
+        if (_playedFrom.value != id to PlayedFrom.PI) return
+        homeGivenUpOn = id
+        fromTallerCopy = null
+        Diag.log("playback", "dewidebug ${id.value}: the copy at home is given up on until it is started again")
+    }
+
+    /** Whether what plays is a copy at home that is only there because the stream would not play. */
+    fun playsTheTallerCopy(): Boolean =
+        fromTallerCopy?.let { _playedFrom.value == it.id to PlayedFrom.PI } == true
+
+    /**
+     * Plays the current item from a copy at home that was passed over as too tall, always with its picture: only
+     * trying tells whether this device shows it. [decodesAtAll] says when it is tried: [beforeTheSound] of the stream,
+     * or after it. False for the other of the two, and when there is no such copy or it was tried.
+     */
+    suspend fun playCurrentFromTallerCopy(positionMs: Long, beforeTheSound: Boolean): Boolean {
+        val item = playingNow ?: return false
+        val height = decide(item).tallerAtHome
+        val likelyShown = height?.let(decodesAtAll)
+        Diag.log(
+            "playback",
+            "dewidebug the taller copy at home of ${item.item.id.value} is asked for, beforeTheSound=$beforeTheSound " +
+                "[height=${height ?: "none left to try"} decodesAtAll=${likelyShown ?: "-"}]",
+        )
+        if (likelyShown != beforeTheSound) return false
+        return rescueIntent.keeping(item.item.id, "rescue from the taller copy at home") {
+            play(item, positionMs, retry = true, streamRefused = true, takeTaller = true)
+        }
+    }
+
+    /**
+     * The sound of a copy at home whose picture this device could not show, by the route that Listen takes. The picture
+     * is given up on for this item until Watch is tapped, as after any other rescue by sound.
+     */
+    private suspend fun playSoundOfTaller(
+        item: PlayableItem,
+        height: Int,
+        positionMs: Long,
+        problem: PlaybackProblem,
+    ): Boolean {
+        val id = item.item.id
+        pictureRule.gaveUpOn(id)
+        val plays = play(item, positionMs, retry = true)
+        Diag.warn(
+            "playback",
+            "dewidebug ${id.value}: this device cannot show the ${height}p copy at home, so its sound plays from " +
+                "${positionMs}ms [started=$plays problem=$problem]",
+        )
+        if (plays) {
+            val title = shield.titleOf(item.item)
+            refusals.announceProblem(title, id, problem, listen = null, item = item, soundOfHeight = height)
+        }
+        return plays
     }
 
     /**
@@ -1796,6 +1903,8 @@ class PlaybackQueue(
         val offline: Boolean,
         val audio: Boolean,
         val sound: SoundOrPicture,
+        /** How tall the copy at home is that was passed over, or is taken now, as taller than [tallestHere]. */
+        val tallerAtHome: Int?,
     )
 
     private suspend fun decide(
@@ -1803,6 +1912,7 @@ class PlaybackQueue(
         streamRefused: Boolean = false,
         forceAudio: Boolean = false,
         forceVideo: Boolean = false,
+        takeTaller: Boolean = false,
     ): Decision {
         val onDisk = localCopy(queued.item.id)
         val offlineNow = offline()
@@ -1813,8 +1923,8 @@ class PlaybackQueue(
             else -> pictureRule.of(queued.item, overTheNetwork)
         }
         val audioNow = asked.isSound
-        val home = atHome(queued).takeIf { onDisk == null }
-        val tallest = if (home == null) null else tallestHere()
+        val home = homeCopyOf(queued, onDisk, leftToItsOwnRung = streamRefused && !takeTaller)
+        val tallest = tallestFor(queued, home)
         val offered = if (queued.item.id in soundOnlyGivenUpOn) queued.fromItsWholeFile() else queued
         val route = offered.routeNow(
             onDisk,
@@ -1824,12 +1934,13 @@ class PlaybackQueue(
             atHome = home,
             tallestHere = tallest,
         )
+        val tallerAtHome = home?.takeIf { !audioNow && !offlineNow && offered.isTooTallAtHome(it, tallest) }?.height
         if (home != null) {
             Diag.log(
                 "queue",
                 "dewidebug ${queued.item.id.value}: a finished copy at home is offered (${home.url}) " +
                     "[height=${home.height ?: "not known"} tallestHere=${tallest ?: "any"} audio=$audioNow " +
-                    "tooTall=${offered.isTooTallAtHome(home, tallest)}]",
+                    "tooTall=${tallerAtHome != null} streamRefused=$streamRefused]",
             )
         }
         val sound = if (!asked.isSound && offlineNow && (route as? PlayRoute.File)?.audioOnly == true) {
@@ -1838,7 +1949,26 @@ class PlaybackQueue(
             asked
         }
         Diag.log("playback", "dewidebug ${queued.item.id.value} as $sound [${pictureRule.inputs(overTheNetwork)}]")
-        return Decision(route, onDisk, offlineNow, audioNow, sound)
+        return Decision(route, onDisk, offlineNow, audioNow, sound, tallerAtHome)
+    }
+
+    private fun homeCopyOf(queued: PlayableItem, onDisk: LocalCopy?, leftToItsOwnRung: Boolean): HomeCopy? =
+        if (onDisk != null || leftToItsOwnRung || queued.item.id == homeGivenUpOn) null else atHome(queued)
+
+    private fun tallestFor(queued: PlayableItem, home: HomeCopy?): Int? {
+        val taken = fromTallerCopy?.takeIf { it.id == queued.item.id && !it.asSound }
+        return if (home == null || taken != null) null else tallestHere()
+    }
+
+    /** From here on this play treats the copy at home like any other: it is replayed, and then given up on. */
+    private fun takeTallerCopy(id: MediaItemId, decision: Decision) {
+        val height = decision.tallerAtHome?.takeIf { decision.route.playedFrom() == PlayedFrom.PI } ?: return
+        fromTallerCopy = TallerCopy(id, height)
+        Diag.warn(
+            "playback",
+            "dewidebug ${id.value}: its stream will not play, so the copy at home plays, though it is taller than " +
+                "this device decodes well [height=$height tallestHere=${tallestHere() ?: "any"}]",
+        )
     }
 
     private suspend fun route(
@@ -1848,6 +1978,7 @@ class PlaybackQueue(
         /** Forces the audio-only route, for the rescue rung that IS "play this without its picture". */
         forceAudio: Boolean = false,
         forceVideo: Boolean = false,
+        takeTaller: Boolean = false,
     ): Boolean {
         val queued = listed.withSourceArtwork(sourceArtwork()).labelledForPlay(_state.value, liveRadioGroup())
         // Claimed for EVERY route, before anything is chosen. A route to a file reaches the
@@ -1856,7 +1987,7 @@ class PlaybackQueue(
         // 0.1.390 did, ten seconds after the downloaded audio had started playing.
         val request = launcher.beginPlay()
         val startedAt = plays
-        val decision = decide(queued, streamRefused, forceAudio, forceVideo)
+        val decision = decide(queued, streamRefused, forceAudio, forceVideo, takeTaller)
         if (startedAt != plays) {
             Diag.log(
                 "queue",
@@ -1865,6 +1996,7 @@ class PlaybackQueue(
             return true
         }
         val route = decision.route
+        takeTallerCopy(queued.item.id, decision)
         refusals.note((route as? PlayRoute.Refused)?.reason)
         val onDisk = decision.onDisk
         val offlineNow = decision.offline
@@ -1892,11 +2024,14 @@ class PlaybackQueue(
             )
         }
         streamingIntent.decided(queued.item.id.takeIf { streams })
-        try {
-            return startRoute(decision, queued, startPositionMs, request, forceVideo)
+        val started = try {
+            startRoute(decision, queued, startPositionMs, request, forceVideo)
         } finally {
             streamingIntent.handedOver(queued.item.id)
         }
+        // A video that is gone from its site never gets as far as the player, so no recovery would bring the copy back.
+        if (started || route !is PlayRoute.VideoStream || decision.tallerAtHome == null) return started
+        return route(listed, startPositionMs, streamRefused = true, forceVideo = forceVideo, takeTaller = true)
     }
 
     private suspend fun startRoute(
@@ -1932,7 +2067,7 @@ class PlaybackQueue(
                     route.watchUrl,
                     startPositionMs,
                     request,
-                    audioOnly = pictureRule.of(queued.item).isOfTheItemItself,
+                    audioOnly = decision.sound.isOfTheItemItself || pictureRule.of(queued.item).isOfTheItemItself,
                     forceVideo = forceVideo,
                 )
             is PlayRoute.AudioStream -> {

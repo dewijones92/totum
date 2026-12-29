@@ -63,6 +63,13 @@ public sealed interface PlaybackEvent {
         public val hasSound: Boolean,
     ) : PlaybackEvent
 
+    /** Its sound plays, and the player left the picture out without an error, because no decoder here takes it. */
+    public data class PictureLeftOut(
+        override val itemId: MediaItemId,
+        public val atMs: Long,
+        public val problem: PlaybackProblem.CannotDecode,
+    ) : PlaybackEvent
+
     public data class RefusedThere(
         override val itemId: MediaItemId,
         public val atMs: Long,
