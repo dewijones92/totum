@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve
 
+import com.dewijones92.totum.playback.cast.HttpReply
 import com.sun.net.httpserver.HttpExchange
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
@@ -46,6 +47,35 @@ private class FastGzip(out: OutputStream) : GZIPOutputStream(out) {
 internal const val COMPRESS_FROM_BYTES = 8 * 1024
 
 private const val EXPECTED_SHRINK = 4
+
+/** Sends on what the cast server answered. A known length is always said, so a stream cut short is seen to be. */
+internal fun HttpExchange.answer(reply: HttpReply) {
+    val length = when (reply) {
+        is HttpReply.Bytes -> reply.body.size.toLong()
+        is HttpReply.Stream -> reply.length
+    }
+    val (status, type, extra) = when (reply) {
+        is HttpReply.Bytes -> Triple(reply.status, reply.type, reply.extra)
+        is HttpReply.Stream -> Triple(reply.status, reply.type, reply.extra)
+    }
+    responseHeaders.add("Content-Type", type)
+    extra.forEach { (name, value) -> responseHeaders.set(name, value) }
+    val onlyTheHead = requestMethod == "HEAD"
+    if (onlyTheHead || length == 0L) {
+        if (onlyTheHead && length != null) responseHeaders.set("Content-Length", "$length")
+        return sendResponseHeaders(status, NO_BODY)
+    }
+    sendResponseHeaders(status, length ?: IN_CHUNKS)
+    when (reply) {
+        is HttpReply.Bytes -> responseBody.write(reply.body)
+        is HttpReply.Stream -> reply.open().use { it.copyTo(responseBody, COPY_BYTES) }
+    }
+    responseBody.close()
+}
+
+private const val NO_BODY = -1L
+private const val IN_CHUNKS = 0L
+private const val COPY_BYTES = 64 * 1024
 
 internal fun HttpExchange.queryAll(name: String): List<String> =
     requestURI.rawQuery.orEmpty().split('&').filter { it.startsWith("$name=") }

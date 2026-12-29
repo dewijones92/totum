@@ -87,17 +87,27 @@ internal class PyCastControl(
         problem = null
         return try {
             val command = listOfNotNull(python, helper, host, stateFile?.path)
-            val started = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+            val started = ProcessBuilder(command).start()
             process = started
             writer = started.outputStream.bufferedWriter()
             Diag.log("cast-target", "$label: helper ${started.pid()} started for $host")
             thread(name = "cast-reader-$label", isDaemon = true) { read(started) }
+            thread(name = "cast-errors-$label", isDaemon = true) { logErrors(started) }
             writer
         } catch (e: IOException) {
             Diag.warn("cast-target", "$label: helper could not start ($python $helper)", e)
             problem = "the $kind helper could not start: ${e.message}"
             null
         }
+    }
+
+    /** Through the one log, which leaves out what is private, and not straight to the terminal. */
+    private fun logErrors(started: Process) = try {
+        started.errorStream.bufferedReader().forEachLine {
+            Diag.warn("cast-target", "$label: helper ${started.pid()} says: $it")
+        }
+    } catch (e: IOException) {
+        Diag.log("cast-target", "$label: helper ${started.pid()} was stopped while it spoke: ${e.message}")
     }
 
     private fun read(started: Process) {

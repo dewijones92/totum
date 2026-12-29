@@ -100,7 +100,7 @@ public class CastStreamServer(
 
     private val server = CastHttpServer(
         handle = { request ->
-            alsoServes(request) ?: live.replyTo(request) ?: relayedHls(request) ?: originals.replyTo(request)
+            alsoServes(request) ?: withoutASession(request)
                 ?: sharedFile(request)
                 ?: screens?.replyTo(request) ?: handle(request)
         },
@@ -1027,7 +1027,10 @@ public class CastStreamServer(
         return OpenedCast(open(item, sources, "(session)", format), format.file)
     }
 
-    public fun serve(request: HttpRequest): HttpReply = handle(request)
+    public fun serve(request: HttpRequest): HttpReply = withoutASession(request) ?: handle(request)
+
+    private fun withoutASession(request: HttpRequest): HttpReply? =
+        live.replyTo(request) ?: relayedHls(request) ?: originals.replyTo(request)
 
     public fun relayLive(item: CastItem, base: String): String? {
         val manifest = LocalManifests.manifestAt(item.uri) ?: return null

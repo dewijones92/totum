@@ -2,20 +2,10 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.domain.VideoCodecFamily
-import com.dewijones92.totum.domain.mimeType
-import com.dewijones92.totum.domain.sending.Reason
-import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.ScreenListeners
 import com.dewijones92.totum.playback.cast.ScreenWords
-import com.dewijones92.totum.playback.cast.control.CastControl
-import com.dewijones92.totum.playback.cast.control.FileKind
-import com.dewijones92.totum.playback.cast.control.NoOriginal
-import com.dewijones92.totum.playback.cast.control.Says
 import com.dewijones92.totum.playback.cast.control.ScreenControl
-import com.dewijones92.totum.playback.cast.control.Takes
-import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -52,7 +42,7 @@ public class TotumTvControl private constructor(
     private val phone: PhoneForTvs,
     private val helloWithinMs: Long,
     private val there: ScreenControl,
-) : CastControl by there {
+) : TvOnALink(there) {
 
     public constructor(
         tvId: String,
@@ -85,30 +75,7 @@ public class TotumTvControl private constructor(
         }
     }
 
-    override val way: SendWay get() = SendWay.TOTUM_TV
-
     override val playsOnlyFromThePhone: Boolean get() = true
-
-    override val showsStills: Boolean get() = false
-
-    override val takesNone: NoOriginal?
-        get() = NoOriginal.THIS_WAY_CANNOT_CARRY_IT.takeIf { canPlay == null }
-
-    override fun takes(file: FileKind): TakesFile {
-        val picture = VideoCodecFamily.of(file.codec)?.mimeType
-        val said = picture?.let { canPlay?.picture(it) }
-        return if (said == Says.No) TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) else TakesFile.As(file.type)
-    }
-
-    override fun hears(sound: String): Takes = when (canPlay?.sound(sound)) {
-        is Says.Yes -> Takes.YES
-        Says.No -> Takes.NO
-        Says.Nothing, null -> Takes.NOT_SAID
-    }
-
-    override val saysItTakes: String? get() = canPlay?.onTheWire()
-
-    override val playsWhatItCan: Boolean get() = canPlay != null
 
     override suspend fun reachable(): Boolean {
         val refusal = come()
@@ -199,18 +166,6 @@ public class TotumTvControl private constructor(
 
         private fun tooMany(waitS: Int) = "too many wrong PINs. Try again in $waitS seconds"
 
-        public fun wordsFor(failure: TvFailure): WhyItFailed =
-            failure.words(TvTeller.THE_PHONE).let { WhyItFailed(it.why, it.helps, failure.kind.reason) }
+        public fun wordsFor(failure: TvFailure): WhyItFailed = failure.whyItFailed(TvTeller.THE_PHONE)
     }
 }
-
-private val TvFailure.Kind.reason: Reason
-    get() = when (this) {
-        TvFailure.Kind.PICTURE, TvFailure.Kind.SOUND, TvFailure.Kind.PROTECTED -> Reason.CANNOT_PLAY_THIS_FORMAT
-        TvFailure.Kind.FILE -> Reason.CANNOT_BE_READ
-        TvFailure.Kind.NOT_REACHED -> Reason.DID_NOT_FETCH_IT
-        TvFailure.Kind.NOT_FROM_THE_PHONE, TvFailure.Kind.NOT_TAKEN -> Reason.REFUSED
-        TvFailure.Kind.NOT_ON_SCREEN -> Reason.DID_NOT_START
-        TvFailure.Kind.DECODER, TvFailure.Kind.NOT_THERE, TvFailure.Kind.BROKE_OFF, TvFailure.Kind.OTHER ->
-            Reason.STOPPED_WITH_AN_ERROR
-    }

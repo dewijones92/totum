@@ -2,7 +2,6 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.CastHttpServer
-import com.dewijones92.totum.playback.cast.control.JdkUpnpHttp
 import com.dewijones92.totum.playback.cast.tv.dlna.NobodyElse
 import com.dewijones92.totum.playback.cast.tv.dlna.OtherApps
 import com.dewijones92.totum.playback.cast.tv.dlna.Sender
@@ -188,13 +187,7 @@ public class TvReceiver(
         lost = null
         pairing.cancel()
         val next = TvSession(
-            line = TvLine(
-                invitation = invitation,
-                facts = facts(),
-                polls = JdkUpnpHttp(POLL_READ_MS, CONNECT_MS, followsRedirects = false),
-                calls = JdkUpnpHttp(CALL_READ_MS, CONNECT_MS, followsRedirects = false),
-                canPlay = player::canPlay,
-            ),
+            line = TvLine(PhoneWay(invitation), facts(), player::canPlay),
             player = player,
             timings = timings,
             clock = clock,
@@ -249,8 +242,5 @@ public class TvReceiver(
         private const val MS_PER_MIN = 60_000L
         private const val NOTES_USE_MS = 10 * MS_PER_MIN
         const val LOOKS_MS = MS_PER_MIN
-        private const val CONNECT_MS = 5_000
-        private const val CALL_READ_MS = 5_000
-        private const val POLL_READ_MS = 30_000
     }
 }

@@ -112,7 +112,7 @@ class TvPortTest {
     @Test
     fun `a call signed too long ago is refused`() {
         val call = come()
-        now += TvPort.ONCE_LASTS_MS
+        now += OneUseNumbers.LASTS_MS
 
         refused(call, why = "TOO_LATE")
     }

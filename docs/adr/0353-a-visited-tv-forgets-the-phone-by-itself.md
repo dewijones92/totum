@@ -51,8 +51,7 @@ was just switched on may not know the time yet. A clock that jumps forward ends 
 
 ## To be joined with other work
 
-- **The far TV (ADR 332)** has the same rule at the Pi's gate, and a `TvStay` with the same two kinds. When it comes in, one `TvStay` stays: the file here is a part
-  of the one there.
+- **The far TV (ADR 332)** has the same rule at the Pi's gate. Both use one `TvStay`, one reading of the word and one number for the 24 hours.
 - **"📱 My devices" (ADR 341)** gets the TVs as rows, with "Stay longer" and "Sign out". Until then a phone cannot end a visit or change its answer: that is done on
   the TV, with "Forget". No second page is made here.
 

@@ -79,6 +79,8 @@ class FixedWordsFitAToastTest {
             // Another app comes to the front.
             "external_opening_iplayer", "external_opening_browser", "external_nothing_opens",
             "failures_more", "failures_more_plays",
+            // Work that may end after its page was left.
+            "devices_ended",
         )
     }
 }

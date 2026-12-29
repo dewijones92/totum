@@ -90,6 +90,12 @@ public interface CastControl : TakesFiles {
     public val format: CastFormat get() = CastFormat.DASH
     public val showsPictures: Boolean get() = true
     public val showsStills: Boolean get() = false
+
+    /** What a person is told when only the sound is sent. Null when the device itself lists no picture. */
+    public val whySoundOnly: String? get() = null
+
+    /** It may be playing on, but has said nothing for a while: where it is now is a guess. */
+    public val outOfTouch: Boolean get() = false
     public var startsPaused: Boolean
         get() = false
         set(value) {}

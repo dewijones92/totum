@@ -110,13 +110,20 @@ public class ScreenLink(
 
     public fun evictGone(afterMs: Long): List<String> = lock.withLock {
         val gone = screens.values.filter { clock() - it.seenAtMs >= afterMs }.map { it.id }
-        gone.forEach { id ->
+        drop(gone)
+        if (gone.isNotEmpty()) Diag.log(TAG, "screens not heard from for ${afterMs / MS_PER_S}s forgotten: $gone")
+        gone
+    }
+
+    /** As if it had never said hello. */
+    public fun forget(screenId: String): Unit = lock.withLock { drop(listOf(screenId)) }
+
+    private fun drop(ids: List<String>) {
+        ids.forEach { id ->
             screens.remove(id)
             sent.remove(id)
         }
-        pictures.forget(gone)
-        if (gone.isNotEmpty()) Diag.log(TAG, "screens not heard from for ${afterMs / MS_PER_S}s forgotten: $gone")
-        gone
+        pictures.forget(ids)
     }
 
     public fun heardWithin(id: String, ms: Long): Boolean =
@@ -176,6 +183,16 @@ public class ScreenLink(
         }
         if (key == null && !ScreenCaller.isThePage(request)) return notThePage(request, path)
         return call(path, query, request.from)
+    }
+
+    /** For a caller whose id was proved before it came here. What it says of its own id or key counts for nothing. */
+    public fun replyToGuest(screenId: String, call: String, says: String, from: String): HttpReply {
+        val query = runCatching { queryOf("?$says") }.getOrNull()
+        if (query == null) {
+            Diag.warn(TAG, "dewidebug $from said something unreadable with $call; refused")
+            return json(Http.CLIENT_ERROR, """{"error":"unreadable"}""")
+        }
+        return guestCall(screenId, "/screen/$call", query - "key" + ("id" to screenId), from)
     }
 
     private fun guestCall(screenId: String, path: String, query: Map<String, String>, from: String): HttpReply {

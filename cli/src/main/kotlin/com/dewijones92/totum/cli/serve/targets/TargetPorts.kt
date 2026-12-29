@@ -58,6 +58,7 @@ internal interface TargetPlayer {
     val sourceUnreachable: Boolean get() = false
     val audioOutputFailed: Boolean get() = false
     val addressRanOut: Boolean get() = false
+    val outOfTouch: Boolean get() = false
     val soundCutShort: Boolean get() = false
     val notice: String? get() = null
     val live: Boolean get() = false

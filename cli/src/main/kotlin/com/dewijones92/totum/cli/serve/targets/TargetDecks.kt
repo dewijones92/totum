@@ -139,10 +139,20 @@ internal class TargetDecks(
         lookedAt = 0L
     }
 
-    fun forget(id: String) {
-        val held = decks.remove(id) != null
-        val what = if (held) "deck dropped from memory (its saved queue stays on disk)" else "no deck is held for it"
-        Diag.log("targets", "$id: forgotten, $what")
+    /** [over] is why nothing of it may stay, when nothing may: what plays there stops, and its saved queue goes. */
+    fun forget(id: String, over: String? = null) {
+        val deck = decks.remove(id)
+        if (over != null) {
+            guarded.launch {
+                try {
+                    deck?.lost(over)
+                } finally {
+                    DeckStore(savedQueueOf(id, dir)).erase(id, over)
+                }
+            }
+        }
+        val what = if (deck != null) "deck dropped from memory" else "no deck is held for it"
+        Diag.log("targets", "$id: forgotten, $what (its saved queue ${if (over == null) "stays on disk" else "goes"})")
     }
 
     fun startInBackground(deck: TargetDeck): Job = scope.launch {
@@ -195,7 +205,7 @@ internal class TargetDecks(
             kit.player,
             kit.link,
             sounds,
-            File(dir, "target-${found.target.id}.json"),
+            savedQueueOf(found.target.id, dir),
             lookAhead = { next ->
                 guarded.launch {
                     Diag.log("targets", "${found.target.id}: looking up ${next.item.id.value} ahead")
@@ -226,3 +236,5 @@ internal class TargetDecks(
         const val SHUTDOWN_SAVE_MS = 8_000L
     }
 }
+
+private fun savedQueueOf(id: String, dir: File) = File(dir, "target-$id.json")
