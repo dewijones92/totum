@@ -224,6 +224,8 @@ private fun BoxScope.Drops(board: Board, steps: FirstSteps, onTouch: (Int) -> Un
         },
     )
     val side = maxOf(board.share(0.24f), SIGN)
+    val sky = overTheSky(Size(board.wide, board.high))
+    val rainbow = board.dot(tipOf(sky, steps.done.size * A_DROP) + Offset(sky.width * 0.05f, 0f))
     repeat(Lesson.COLOUR.things) { nth ->
         if (nth in steps.done) return@repeat
         Carried(
@@ -232,18 +234,16 @@ private fun BoxScope.Drops(board: Board, steps: FirstSteps, onTouch: (Int) -> Un
             side = side,
             spoken = spoken,
             tag = "$KIDS_LESSON_TAG$nth",
-            onDrop = { there -> (there.y < 0.7f).also { if (it) onTouch(nth) } },
+            lands = above(0.7f, rainbow) { onTouch(nth) },
             onTap = { onTouch(nth) },
         ) { Spacer(Modifier.matchParentSize().drawBehind { drop(KidsRainbow.first()) }) }
     }
     val next = steps.asked ?: return
-    val sky = overTheSky(Size(board.wide, board.high))
-    val foot = tipOf(sky, steps.done.size * A_DROP)
     Helping(
         step = next,
         board = board,
         from = board.middleOf(dropAt(next), 0.24f),
-        to = board.dot(foot + Offset(sky.width * 0.05f, 0f)),
+        to = rainbow,
         act = null,
         around = Ringed(dropAt(next), side, thing = "$KIDS_LESSON_TAG$next"),
         movement = Movement.DRAG,

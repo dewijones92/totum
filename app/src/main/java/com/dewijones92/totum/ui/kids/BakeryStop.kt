@@ -39,6 +39,7 @@ import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Baking
 import com.dewijones92.totum.kids.BakingStep
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Goal
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Noise
@@ -172,7 +173,7 @@ private fun Eggs(board: Board, baking: Baking, onCrack: (Int) -> Unit) {
                 side = side,
                 spoken = egg,
                 tag = "$KIDS_EGG_TAG$nth",
-                onDrop = { there -> (there.y < 0.75f).also { if (it) onCrack(nth) } },
+                lands = above(0.75f, Dot(0.5f, 0.52f)) { onCrack(nth) },
                 onTap = { onCrack(nth) },
             ) { Drawn("🥚", side) }
         }
@@ -286,7 +287,14 @@ private fun Oven(board: Board, baking: Baking, onBaked: () -> Unit) {
         side = tray,
         spoken = stringResource(R.string.kids_into_the_oven),
         tag = KIDS_TRAY_TAG,
-        onDrop = { there -> (there.x > 0.42f).also { if (it) inside = true } },
+        lands = Landing(
+            goals = listOf(Goal(board.middleOf(OVEN, 0.5f))),
+            reach = 0f,
+            holds = { foot -> 0.takeIf { foot.x > 0.42f } },
+        ) { _, _ ->
+            inside = true
+            true
+        },
         onTap = { inside = true },
     ) { Mixture(tray, baking, turned = 0f) }
     Helping(

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Find
+import com.dewijones92.totum.kids.Goal
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Loading
 import com.dewijones92.totum.kids.Noise
@@ -190,6 +191,7 @@ private fun Wagons(board: Board, loading: Loading, travels: Travels, onPut: (Pum
             Spacer(Modifier.fillMaxSize().drawBehind { openWagon(KidsWagons[size.ordinal]) })
         }
     }
+    val wagons = PumpkinSize.entries.map { Goal(Dot(it.across, 0.88f), open = it !in loading.placed) }
     PumpkinSize.entries.filter { it !in loading.placed }.forEach { size ->
         key(size) {
             val side = board.share(size.share)
@@ -199,7 +201,7 @@ private fun Wagons(board: Board, loading: Loading, travels: Travels, onPut: (Pum
                 side = maxOf(side, 64.dp),
                 spoken = Words.written(travels.clip(size.spoken)),
                 tag = "$KIDS_PUMPKIN_TAG${size.name}",
-                onDrop = { there -> onPut(size, PumpkinSize.entries.minBy { abs(it.across - there.x) }) },
+                lands = Landing(wagons, 0.2f, ::wagonUnder) { wagon, _ -> onPut(size, PumpkinSize.entries[wagon]) },
                 onTap = { onPut(size, size) },
             ) { Drawn("pumpkin", side) }
         }
@@ -211,6 +213,9 @@ private fun Wagons(board: Board, loading: Loading, travels: Travels, onPut: (Pum
         Helping(loading.placed.size, board, middle, Dot(size.across, 0.88f), Act.LOAD, around) { onPut(size, size) }
     }
 }
+
+private fun wagonUnder(foot: Dot): Int? =
+    PumpkinSize.entries.firstOrNull { foot.y > 0.76f && abs(it.across - foot.x) < 0.14f }?.ordinal
 
 private fun DrawScope.openWagon(colours: List<Color>) {
     val brush = Brush.verticalGradient(colours, startY = size.height * 0.5f, endY = size.height * 0.85f)

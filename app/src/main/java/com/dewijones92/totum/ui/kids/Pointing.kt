@@ -90,6 +90,7 @@ internal fun Helping(
     if (movement != Movement.TOUCH && movement != Movement.LISTEN) {
         Spacer(Modifier.fillMaxSize().drawBehind { footsteps(way, board, share.value) })
     }
+    if (movement == Movement.DRAG) GoesThere(board, to)
     val side = board.share(HAND).coerceIn(SMALLEST_HAND, LARGEST_HAND)
     Drawn(
         "✋",
@@ -176,9 +177,18 @@ private fun DrawScope.footsteps(way: Way, board: Board, share: Float) {
         drawCircle(KidsLight, dot * 1.5f, board.spot(way.at(at)))
         drawCircle(KidsGold, dot, board.spot(way.at(at)), alpha = if (at <= share) 1f else 0.45f)
     }
-    if (way.movement != Movement.DRAG) return
-    drawCircle(KidsLight, board.side * 0.09f, board.spot(way.to), alpha = 0.9f, style = Stroke(dot))
-    drawCircle(KidsGold, board.side * 0.075f, board.spot(way.to), alpha = 0.9f, style = Stroke(dot))
+}
+
+@Composable
+private fun GoesThere(board: Board, goal: Dot) {
+    val side = board.share(GOAL)
+    Spacer(
+        Modifier.standing(board, side) { board.middleOf(goal, -GOAL) }.testTag(KIDS_GOAL_TAG).drawBehind {
+            val thick = board.side * 0.012f
+            drawCircle(KidsLight, size.width / 2, alpha = 0.9f, style = Stroke(thick))
+            drawCircle(KidsGold, size.width / 2 - thick * 1.25f, alpha = 0.9f, style = Stroke(thick))
+        },
+    )
 }
 
 @Composable
@@ -201,12 +211,14 @@ internal fun ShowMeAgain(side: Dp, modifier: Modifier = Modifier, onTouch: () ->
 
 internal const val KIDS_GLOW_TAG = "kids-glow"
 internal const val KIDS_HERO_TAG = "kids-hero"
+internal const val KIDS_GOAL_TAG = "kids-goal"
 internal const val KIDS_HAND_TAG = "kids-hand"
 internal const val KIDS_SHOW_AGAIN_TAG = "kids-show-again"
 internal const val SHOWS_MS = 1_600
 internal const val STAYS_MS = 700L
 private const val MANGO_AT = 0.8f
 private const val HAND = 0.19f
+private const val GOAL = 0.18f
 private val SMALLEST_HAND = 64.dp
 private val LARGEST_HAND = 140.dp
 private const val ROOM = 0.26f

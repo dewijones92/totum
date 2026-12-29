@@ -73,6 +73,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     var voyage = Voyage()
         private set
     private var travels: Travels? = null
+    private var practice: Practice? = null
+    val misses: Int get() = practice?.misses ?: 0
     var notPinned = false
     var progress = Progress()
     var known = Guide.KNOWN
@@ -186,7 +188,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
                     firstToPass = 0,
                     travels = travels,
                     endsInMs = { endsInMs },
-                    practice = remember { Practice(known = { known }, did = { did += it }) },
+                    practice = remember { Practice(known = { known }, did = { did += it }).also { practice = it } },
                 )
             }
             CompositionLocalProvider(LocalLifecycleOwner provides (owner ?: LocalLifecycleOwner.current)) {
