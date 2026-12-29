@@ -128,6 +128,8 @@ private object SeveralVoices {
     )
 }
 
+private fun MakersWords.lines() = description.orEmpty().trim().lines()
+
 private object CutFromALonger {
     private class Link(val id: String, val atMs: Long?, val line: Int)
 
@@ -156,8 +158,6 @@ private object CutFromALonger {
         val id = full.map { it.id }.distinct().singleOrNull() ?: return null
         return Clip.Of(MediaItemId(id), full.firstNotNullOfOrNull { it.atMs })
     }
-
-    private fun MakersWords.lines() = description.orEmpty().trim().lines()
 
     /** The words before a link say what it is; a link alone on its line has them on the line above. */
     private fun Link.saidBefore(lines: List<String>): String {

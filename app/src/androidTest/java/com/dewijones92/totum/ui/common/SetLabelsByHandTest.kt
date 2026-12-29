@@ -43,7 +43,14 @@ class SetLabelsByHandTest {
     @After
     fun stop() = scope.cancel()
 
-    private fun item(id: String) = MediaItem(MediaItemId(id), SourceId("show"), "Tide tables $id", author = "Lamp Room")
+    private fun item(id: String) = MediaItem(
+        MediaItemId(id),
+        SourceId("show"),
+        "Tide tables $id",
+        publishedAt = null,
+        duration = null,
+        author = "Lamp Room",
+    )
 
     private fun words(id: Int, vararg args: Any) = context.getString(id, *args)
 

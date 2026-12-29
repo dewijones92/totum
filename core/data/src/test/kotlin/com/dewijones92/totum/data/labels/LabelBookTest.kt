@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.labels
 
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
 import com.dewijones92.totum.domain.Clip
+import com.dewijones92.totum.domain.ItemLabels
 import com.dewijones92.totum.domain.LabelSource
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -31,7 +32,14 @@ class LabelBookTest {
     }
 
     private fun item(id: String, title: String = "Tide tables", source: String = "show-1") =
-        MediaItem(MediaItemId(id), SourceId(source), title, author = "The Lamp Room")
+        MediaItem(
+            MediaItemId(id),
+            SourceId(source),
+            title,
+            publishedAt = null,
+            duration = null,
+            author = "The Lamp Room",
+        )
 
     private fun TestScope.book(store: ItemLabelStore = InMemoryItemLabelStore()) =
         LabelBook(store, backgroundScope, UnconfinedTestDispatcher(testScheduler))
@@ -100,7 +108,7 @@ class LabelBookTest {
         val song = item("song", "Clip: Tide song")
             .copy(contentKind = MediaContentKind.MUSIC, description = "Clip from it")
         book.read(song, "a resolved video")
-        assertTrue(book.known.value.of(song).isEmpty)
+        assertEquals(ItemLabels(), book.known.value.of(song))
         val clip = item("clip", "Clip: the lamp goes out").copy(description = "A short one.")
         book.read(clip, "a resolved video")
         assertEquals(Clip.Of(), book.known.value.of(clip).clip?.answer)

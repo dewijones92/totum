@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.dewijones92.totum.domain.Clip
+import com.dewijones92.totum.domain.ItemLabels
 import com.dewijones92.totum.domain.KnownLabels
 import com.dewijones92.totum.domain.LabelSource
 import com.dewijones92.totum.domain.MediaItemId
@@ -50,7 +51,8 @@ class RoomItemLabelStoreTest {
 
     @Test
     fun everySourceKeepsItsOwnAnswerAndAnEmptyOneTakesItBack() {
-        val cut = Said(Voices.ONE, Clip.Of(MediaItemId("the-whole"), 61_000))
+        val whole = Clip.Of(MediaItemId("the-whole"), 61_000)
+        val cut = Said(Voices.ONE, whole)
         runBlocking {
             val store = RoomItemLabelStore(open().itemLabelDao())
             store.say(LabelSource.SHOW, mapOf(a to several))
@@ -59,7 +61,7 @@ class RoomItemLabelStoreTest {
         }
         val both = known()
         assertEquals(Told(Voices.ONE, LabelSource.YOU), both.ofItems[a]?.voices)
-        assertEquals(Told(cut.clip, LabelSource.YOU), both.ofItems[a]?.clip)
+        assertEquals(Told<Clip>(whole, LabelSource.YOU), both.ofItems[a]?.clip)
         assertEquals(several, both.ofSources["show-1"]?.byHand)
 
         runBlocking { RoomItemLabelStore(open().itemLabelDao()).say(LabelSource.YOU, mapOf(a to Said())) }
@@ -72,7 +74,7 @@ class RoomItemLabelStoreTest {
             val row = ItemLabelEntity("item", "a", "SHOW", "A_CHOIR", "remix", null, null, 9, 0)
             open().itemLabelDao().put(listOf(row, row.copy(id = "b", saidBy = "THE_TELLY", voices = "SEVERAL")))
         }
-        assertEquals(emptyMap<MediaItemId, Any>(), known().ofItems.filterValues { !it.isEmpty })
+        assertEquals(emptyMap<MediaItemId, ItemLabels>(), known().ofItems.filterValues { it != ItemLabels() })
     }
 
     @Test

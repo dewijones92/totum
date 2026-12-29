@@ -5,9 +5,9 @@ import com.dewijones92.totum.common.youTubeVideoId
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * YouTube marks a short only on its own tiles. Elsewhere a `/shorts/` link always says it. "#shorts" in a title says it
- * only with a length that a short can have: people also write it on long videos. Without a length nothing is guessed, so
- * this is asked again when the length is learned.
+ * YouTube marks a short only on its own tiles. Elsewhere a `/shorts/` link always says it. "#shorts" in a title says
+ * it only with a length that a short can have: people also write it on long videos. Without a length nothing is
+ * guessed, so this is asked again when the length is learned.
  */
 public fun MediaItem.asAShortIfItIsOne(): MediaItem =
     if (contentKind == MediaContentKind.STANDARD && isAShort) copy(contentKind = MediaContentKind.SHORT) else this

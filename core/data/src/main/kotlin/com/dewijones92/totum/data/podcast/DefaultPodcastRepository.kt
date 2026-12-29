@@ -72,11 +72,12 @@ public class DefaultPodcastRepository(
             items = items,
             sync = sync,
         )
+        onWords(loaded.words)
         return SubscribeResult.Subscribed(source)
     }
 
     override suspend fun preview(feedUrl: HttpUrl): PreviewResult =
-        when (val loaded = load(feedUrl, PREVIEW, remoteChapters = false)) {
+        when (val loaded = load(feedUrl, "preview", remoteChapters = false)) {
             is Loaded.Feed -> {
                 Diag.log(
                     "podcast",
@@ -91,7 +92,12 @@ public class DefaultPodcastRepository(
         }
 
     private sealed interface Loaded {
-        data class Feed(val source: MediaSource.PodcastFeed, val items: List<MediaItem>, val sync: FeedSync) : Loaded
+        data class Feed(
+            val source: MediaSource.PodcastFeed,
+            val items: List<MediaItem>,
+            val sync: FeedSync,
+            val words: List<MakersWords>,
+        ) : Loaded
         data class NotModified(val validators: FeedValidators) : Loaded
         data class Unreachable(val detail: String) : Loaded
         data class Invalid(val detail: String) : Loaded
@@ -165,8 +171,8 @@ public class DefaultPodcastRepository(
                         "[feed \"${source.title}\" $purpose]",
                 )
             }
-            if (purpose != PREVIEW) onWords(parsed.episodes.map { it.words(source) })
-            Loaded.Feed(source, items, FeedSync(received, PARSE_GENERATION, tally.urls))
+            val words = parsed.episodes.map { it.words(source) }
+            Loaded.Feed(source, items, FeedSync(received, PARSE_GENERATION, tally.urls), words)
         }
     }
 
@@ -273,7 +279,10 @@ public class DefaultPodcastRepository(
             items = items,
             sync = sync,
         )
-        if (saved) return FeedRefresh.Changed
+        if (saved) {
+            onWords(loaded.words)
+            return FeedRefresh.Changed
+        }
         Diag.log("podcast", "dewidebug \"$title\" was unsubscribed while it refreshed, so its ${items.size} item(s) go")
         return FeedRefresh.Unsubscribed
     }
@@ -325,19 +334,6 @@ public class DefaultPodcastRepository(
         return PodcastChaptersJson.parse(body)
     }
 
-    private fun ParsedEpisode.itemId(source: MediaSource.PodcastFeed) = MediaItemId(
-        guid ?: enclosureUrl ?: "${source.feedUrl.value}#$title${publishedAt?.let { "@$it" }.orEmpty()}"
-    )
-
-    private fun ParsedEpisode.words(source: MediaSource.PodcastFeed) = MakersWords(
-        id = itemId(source),
-        title = title,
-        description = description,
-        maker = source.title,
-        people = people,
-        isTrailer = isTrailer,
-    )
-
     /**
      * The show's name ALWAYS wins the maker line, and the publisher gets its own.
      *
@@ -388,8 +384,6 @@ public class DefaultPodcastRepository(
 
         /** Feeds are read in full once more when the reading changes, and the rules for labels are part of it. */
         const val PARSE_GENERATION = 1 + LabelJudge.RULES
-
-        private const val PREVIEW = "preview"
     }
 }
 
@@ -425,6 +419,19 @@ private fun ParsedFeed.namingDecision(decisions: List<PublisherChoice>): String 
         "episodes=${decisions.size} shown=${named.size} (${distinct.size} distinct) " +
         "droppedAsRepeatOfTheShow=${repeats.size} named-nobody=$silent$example"
 }
+
+private fun ParsedEpisode.itemId(source: MediaSource.PodcastFeed) = MediaItemId(
+    guid ?: enclosureUrl ?: "${source.feedUrl.value}#$title${publishedAt?.let { "@$it" }.orEmpty()}"
+)
+
+private fun ParsedEpisode.words(source: MediaSource.PodcastFeed) = MakersWords(
+    id = itemId(source),
+    title = title,
+    description = description,
+    maker = source.title,
+    people = people,
+    isTrailer = isTrailer,
+)
 
 private fun ParsedFeed.toMediaSource(id: SourceId, feedUrl: HttpUrl) = MediaSource.PodcastFeed(
     id = id,

@@ -9,11 +9,9 @@ import com.dewijones92.totum.common.isYouTubeChannelId
 import com.dewijones92.totum.common.isYouTubeShortLink
 import com.dewijones92.totum.common.youTubeChannelUrl
 import com.dewijones92.totum.common.youTubeVideoId
-import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
-import com.dewijones92.totum.domain.afterSeeing
 import com.dewijones92.totum.domain.placeholderTitleFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -107,10 +105,6 @@ private val PLAYLIST_ID = Regex("(?:PL|UU|FL)[A-Za-z0-9_-]{10,}|WL|LL|LM")
 internal fun sharedWatchUrl(rawText: String?): HttpUrl? = sharedVideoLink(rawText)?.canonicalWatchUrl()
 
 private fun sharedVideoLink(rawText: String?): HttpUrl? = linksIn(rawText).firstOrNull { it.youTubeVideoId() != null }
-
-/** The link that names a short loses that on its way to one watch address, so what it said is put on the item. */
-internal fun MediaItem.sharedAsAShort(link: SharedLink.Video): MediaItem =
-    if (link.isShort) copy(contentKind = contentKind.afterSeeing(MediaContentKind.SHORT)) else this
 
 internal fun whyNotPlayable(rawText: String?): String {
     val links = linksIn(rawText)
