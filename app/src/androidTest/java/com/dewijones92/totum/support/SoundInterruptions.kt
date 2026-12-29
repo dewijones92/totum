@@ -41,8 +41,11 @@ class SoundInterruptions(private val player: Player) : Player.Listener, AutoClos
     override fun close() = player.removeListener(this)
 }
 
-/** Holds the audio focus for [forMs] just as the system does while a notification sounds. */
-suspend fun soundANotification(context: Context, forMs: Long) {
+/**
+ * Holds the audio focus just as the system does while a notification sounds, for [forMs] after the player has [heard]
+ * it. On a slow machine that takes a while: the player deals with nothing else for as long as its output is not full.
+ */
+suspend fun soundANotification(context: Context, forMs: Long, heard: suspend () -> Unit) {
     val audio = context.getSystemService(AudioManager::class.java)
     val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
         .setAudioAttributes(
@@ -58,6 +61,7 @@ suspend fun soundANotification(context: Context, forMs: Long) {
         audio.requestAudioFocus(request),
     )
     try {
+        heard()
         delay(forMs)
     } finally {
         audio.abandonAudioFocusRequest(request)
