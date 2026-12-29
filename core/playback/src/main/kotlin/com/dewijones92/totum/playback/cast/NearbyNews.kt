@@ -5,10 +5,18 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.playback.NearbyConnection
 import com.dewijones92.totum.playback.NearbyMiss
 import com.dewijones92.totum.playback.PlaybackEvent
+import com.dewijones92.totum.playback.ScreenTarget
 import com.dewijones92.totum.playback.WentAway
 
 internal fun Bundle.nearbyConnection(): NearbyConnection? = getString(CastStatus.EXTRA_NEARBY_ID)?.let { id ->
     NearbyConnection(id, getInt(CastStatus.EXTRA_NEARBY_COUNT))
+}
+
+/** Null for a device without a screen. */
+internal fun Bundle.nearbyScreen(): ScreenTarget? {
+    val id = getString(CastStatus.EXTRA_NEARBY_ID) ?: return null
+    val name = getString(CastStatus.EXTRA_NEARBY_DEVICE) ?: return null
+    return ScreenTarget(id, name).takeIf { getBoolean(CastStatus.EXTRA_CAST_SHOWS_PICTURES, true) }
 }
 
 internal fun Bundle.nearbyMiss(): NearbyMiss? = getString(CastStatus.EXTRA_NEARBY_MISSED_ID)?.let { id ->

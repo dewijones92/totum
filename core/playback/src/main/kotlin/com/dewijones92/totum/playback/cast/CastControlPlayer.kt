@@ -74,6 +74,7 @@ internal class CastControlBridge<T>(
     private val onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     private val endsAtMs: (mediaId: String) -> Long? = { null },
     private val sendings: (mediaId: String) -> SendingRecorder? = { null },
+    onPhotoFailed: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val io: Executor = defaultIoExecutor(),
     private val scheduler: ScheduledExecutorService? = defaultPollScheduler(),
@@ -104,6 +105,7 @@ internal class CastControlBridge<T>(
     private val place = NearbyPlace(now)
     private val tries = DeviceTries()
     private val freshAddress = FreshAddressOnce(now)
+    private val photo = PhotoInstead(io, onPhotoFailed)
 
     fun attach(control: CastControl) {
         val previous: CastControl?
@@ -113,6 +115,7 @@ internal class CastControlBridge<T>(
             previous?.let { clearCallbacks(it) }
             if (loadedOn !== control) loadedOn = null
             activeControl = control
+            photo.forget()
             keepThePlaceLocked()
             tries.newConnection()
             ended = false
@@ -122,12 +125,7 @@ internal class CastControlBridge<T>(
             unheard.heard(now())
             followLocked()
         }
-        if (previous != null) {
-            io.execute {
-                runCatching { previous.stop() }
-                runCatching { previous.release() }
-            }
-        }
+        if (previous != null) io.execute { previous.letGo() }
         control.onEnded = { didFail -> handleEnded(control, didFail) }
         control.onLost = { reason -> handleLost(control, reason) }
         control.onStartMissed = { wantedMs -> handleStartMissed(control, wantedMs) }
@@ -145,6 +143,7 @@ internal class CastControlBridge<T>(
         synchronized(lock) {
             old = activeControl
             activeControl = null
+            photo.forget()
             keepThePlaceLocked()
             ended = false
             failed = false
@@ -157,12 +156,7 @@ internal class CastControlBridge<T>(
         }
         if (old != null) {
             clearCallbacks(old)
-            if (stopAndRelease) {
-                io.execute {
-                    runCatching { old.stop() }
-                    runCatching { old.release() }
-                }
-            }
+            if (stopAndRelease) io.execute { old.letGo() }
         }
         onVolumeChanged(null)
         onStateChanged()
@@ -210,6 +204,23 @@ internal class CastControlBridge<T>(
         if (shouldLoad) loadCurrent() else onStateChanged()
     }
 
+    /** A photo takes the place of the item, which waits here until it is played again. */
+    fun showInstead(name: String, make: (CastControl) -> CastLoad?) {
+        val control = synchronized(lock) {
+            val here = activeControl ?: return
+            keepThePlaceLocked()
+            if (prepared) waitHereLocked(place.askedMs)
+            loadGeneration++
+            photo.takesThePlaceOn(here)
+            followLocked()
+            here
+        }
+        onStateChanged()
+        photo.show(name, control, make)
+    }
+
+    fun clearWhatIsShownInstead() = photo.takeAway()
+
     fun sendAgain() {
         synchronized(lock) {
             if (!prepared || activeControl == null) return
@@ -238,8 +249,7 @@ internal class CastControlBridge<T>(
         if (controlToTell != null) {
             io.execute {
                 Diag.log(TAG, "dewidebug nearby pause(${!playWhenReady})")
-                runCatching { controlToTell.pause(!playWhenReady) }
-                    .onFailure { Diag.warn(TAG, "dewidebug nearby pause(${!playWhenReady}) failed: ${it.message}") }
+                controlToTell.tell("pause(${!playWhenReady})") { pause(!playWhenReady) }
             }
         }
         onStateChanged()
@@ -277,8 +287,7 @@ internal class CastControlBridge<T>(
         } else if (controlToSeek != null) {
             io.execute {
                 Diag.log(TAG, "dewidebug nearby seek(${targetPos}ms)")
-                runCatching { controlToSeek.seek(targetPos) }
-                    .onFailure { Diag.warn(TAG, "dewidebug nearby seek(${targetPos}ms) failed: ${it.message}") }
+                controlToSeek.tell("seek(${targetPos}ms)") { seek(targetPos) }
             }
             onStateChanged()
         } else {
@@ -293,8 +302,7 @@ internal class CastControlBridge<T>(
         } ?: return
         io.execute {
             Diag.log(TAG, "dewidebug nearby speed(${wanted}x)")
-            runCatching { control.rate(wanted) }
-                .onFailure { Diag.warn(TAG, "dewidebug nearby speed(${wanted}x) failed: ${it.message}") }
+            control.tell("speed(${wanted}x)") { rate(wanted) }
         }
     }
 
@@ -311,8 +319,7 @@ internal class CastControlBridge<T>(
         onStateChanged()
         io.execute {
             Diag.log(TAG, "dewidebug nearby volume($clamped%)")
-            runCatching { control.volume(clamped) }
-                .onFailure { Diag.warn(TAG, "dewidebug nearby volume($clamped%) failed: ${it.message}") }
+            control.tell("volume($clamped%)") { volume(clamped) }
         }
     }
 
@@ -332,8 +339,7 @@ internal class CastControlBridge<T>(
         if (controlToStop != null) {
             io.execute {
                 Diag.log(TAG, "dewidebug nearby stop()")
-                runCatching { controlToStop.stop() }
-                    .onFailure { Diag.warn(TAG, "dewidebug nearby stop() failed: ${it.message}") }
+                controlToStop.tell("stop()") { stop() }
             }
         }
         onStateChanged()
@@ -393,10 +399,7 @@ internal class CastControlBridge<T>(
             }
             refusal = refusedLocked(mediaId, FILE_IS_GONE, place.askedMs)
         }
-        io.execute {
-            runCatching { control.stop() }
-                .onFailure { Diag.warn(TAG, "dewidebug nearby stop() after a file was gone failed: ${it.message}") }
-        }
+        io.execute { control.tell("stop() after a file was gone") { stop() } }
         tellOf(refusal)
         onStateChanged()
     }
@@ -467,6 +470,7 @@ internal class CastControlBridge<T>(
             waiting = false
             startWasMissed = false
             goneFile = null
+            photo.forget()
             place.startsNow()
             reading = null
             ended = false
@@ -533,8 +537,7 @@ internal class CastControlBridge<T>(
         }
         if (playNow == null) return
         Diag.log(TAG, "dewidebug nearby pause(${!playNow}) immediately after its load")
-        runCatching { control.pause(!playNow) }
-            .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
+        control.tell("pause right after the load") { pause(!playNow) }
     }
 
     private fun replaced(control: CastControl, generation: Long, meta: NearbyItemMeta): Boolean {
@@ -593,6 +596,7 @@ internal class CastControlBridge<T>(
         val stoppedAtMs: Long?
         val refusal: NearbyRefusal?
         val byOurClock: Boolean
+        if (photo.isWhatEnded(control, didFail)) return
         val whyFailed = control.whyFailed
         synchronized(lock) {
             if (!endsWhatIsHereLocked(control, didFail)) return
@@ -733,6 +737,17 @@ internal class CastControlBridge<T>(
     }
 }
 
+/** An order that may fail without anything else changing. */
+internal fun CastControl.tell(what: String, order: CastControl.() -> Unit) {
+    runCatching { order() }
+        .onFailure { Diag.warn(CastControlBridge.TAG, "dewidebug nearby $what failed: ${it.message}") }
+}
+
+private fun CastControl.letGo() {
+    runCatching { stop() }
+    runCatching { release() }
+}
+
 internal val Player.goesOnElsewhere: Boolean get() = playWhenReady && playbackState != Player.STATE_ENDED
 
 /**
@@ -751,6 +766,7 @@ internal class CastControlPlayer(
     endsAtMs: (mediaId: String) -> Long? = { null },
     sendings: (mediaId: String) -> SendingRecorder? = { null },
     private val onSubtitleLanguageChanged: (String?) -> Unit = {},
+    onPhotoFailed: () -> Unit = {},
     now: () -> Long = System::currentTimeMillis,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
@@ -775,6 +791,7 @@ internal class CastControlPlayer(
         onStartMissed = onStartMissed,
         endsAtMs = endsAtMs,
         sendings = sendings,
+        onPhotoFailed = onPhotoFailed,
         now = now,
     )
 
@@ -791,6 +808,10 @@ internal class CastControlPlayer(
     fun fetched(mediaId: String, bytes: Long) = bridge.fetched(mediaId, bytes)
 
     fun sendAgain() = bridge.sendAgain()
+
+    fun showInstead(name: String, make: (CastControl) -> CastLoad?) = bridge.showInstead(name, make)
+
+    fun clearWhatIsShownInstead() = bridge.clearWhatIsShownInstead()
 
     fun shutdown() = bridge.shutdown()
 
