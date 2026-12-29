@@ -30,13 +30,15 @@ A phone and a Totum TV that were paired once knew each other for ever. On a TV t
   changes nothing, and it is asked again the next time. **Nothing is ever forgotten because nobody answered.**
 - **The TV ends the visit, and so does the phone**, each by its own clock (`TvVisit`, `PairedTvs`). The TV looks once a minute, when it starts, and at every
   call, so it does not matter that it was off. Playing counts as use, and so does each call. A call never makes a visit longer than its 24 hours.
-- **When it is over**, what the phone plays there stops, its name and key are gone from the TV, and the words "the connection to … was lost" with them. The
-  phone keeps the item, paused at its place ([ADR 336](0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)), and forgets the TV.
+- **When it is over**, what the phone plays there stops and its name and key are gone from the TV. The TV does not say "the connection to … was lost" either,
+  because that names the phone. The phone keeps the item, paused at its place
+  ([ADR 336](0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)), and forgets the TV.
 - **"👋 Forget everything here"** in the TV's settings, after a second press: every phone, and every device that other apps may send from. Each phone is
   also there by itself, with when its visit ends. This replaces the one button that forgot all phones.
 
-**How it is said.** `stay=mine` or `stay=visit` in the last step of pairing, and in each signed "come here". So nobody on the way can change it for longer than
-until the next call, and a TV that was paired before hears it with the first call after the answer. A word that is not known is a visit.
+**How it is said.** `stay=mine` or `stay=visit` in the last step of pairing, and in each signed "come here". The last step of pairing is not
+signed, so somebody on the way could change the word there; the next signed call puts it right. A TV that was paired before hears it with the
+first call after the answer. A word that is not known is a visit.
 
 **Old and new together.** The version of the messages stays 1.
 
