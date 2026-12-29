@@ -61,8 +61,8 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
   (it is waited for at most half a second, and once only for an encoder that always keeps pictures back), and when the picture it was asked for
   is no key frame it is asked again at once. Such a piece begins a few pictures late. The piece before is that much longer, the list goes on
   saying four seconds, and every picture carries its own time, so a film that plays through shows nothing of it. A jump to just there begins at
-  the key frame. After such a jump over HLS, Media3's player counts from what the list says, so its place is behind by as much as the piece
-  was late, until the next jump. Picture and sound move together: they share one offset (read in Media3's source, not measured). Seen with a
+  the key frame. After such a jump over HLS, Media3's player counts from what the list says, so its place can be behind by as much as the piece
+  was late. Picture and sound move together, because they share one offset (read in Media3's source, not measured). Seen with a
   piece that was a whole second late, over HLS and DASH; no TV was tried. The log says how often it happened and how long was waited.
 - *Jumps and pauses.* A jump starts the converter at that piece. It stays three pieces ahead and then waits. When nobody has asked for half a
   minute it ends and gives its decoder and encoder back, because a phone has few. The next piece that is missing begins it again. That is no

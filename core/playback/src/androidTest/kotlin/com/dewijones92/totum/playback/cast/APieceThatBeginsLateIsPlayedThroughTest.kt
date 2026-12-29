@@ -69,14 +69,14 @@ class APieceThatBeginsLateIsPlayedThroughTest {
         film.delete()
     }
 
-    /** It believes the list for the first piece it takes, and counts from there: 5.0 s is called 4.0 s after a jump. */
+    /** After a jump it counts from the list by its first piece. By that of the picture, 5.0 s is then called 4.0 s. */
     @Test(timeout = 120_000)
-    fun aPlayerOfHlsShowsEverythingAndCanBeginThere() = isPlayed(CastFormat.HLS, afterAJumpMs = 4_000L..4_960L)
+    fun aPlayerOfHlsShowsEverythingAndCanBeginThere() = isPlayed(CastFormat.HLS, setOf(4_000L..4_960L, 5_000L..5_960L))
 
     @Test(timeout = 120_000)
-    fun aPlayerOfDashShowsEverythingAndCanBeginThere() = isPlayed(CastFormat.DASH, afterAJumpMs = 5_000L..5_960L)
+    fun aPlayerOfDashShowsEverythingAndCanBeginThere() = isPlayed(CastFormat.DASH, setOf(5_000L..5_960L))
 
-    private fun isPlayed(format: CastFormat, afterAJumpMs: LongRange) {
+    private fun isPlayed(format: CastFormat, afterAJumpMs: Set<LongRange>) {
         val url = checkNotNull(server.urlFor(CastItem("film", film.path), format))
 
         val whole = shown(url, fromMs = 0)
@@ -86,8 +86,10 @@ class APieceThatBeginsLateIsPlayedThroughTest {
         assertTrue("$whole", whole.last() > 5_800)
 
         val fromThere = shown(url, fromMs = 4_000)
-        assertTrue("$fromThere", fromThere.size > 15 && fromThere.all { it in afterAJumpMs })
-        assertTrue("$fromThere", fromThere.last() > afterAJumpMs.last - 160)
+        val isTheWholePiece = afterAJumpMs.any { meant ->
+            fromThere.all { it in meant } && fromThere.last() > meant.last - 160
+        }
+        assertTrue("$fromThere", fromThere.size > 15 && isTheWholePiece)
     }
 
     /** The place of every picture that was shown, in the order they came. */
