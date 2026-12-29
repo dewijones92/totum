@@ -28,6 +28,7 @@ import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.LOCKED_SHEET_TAG
+import com.dewijones92.totum.ui.common.PadlockControls
 import com.dewijones92.totum.ui.common.UNLOCK_ICON_TAG
 import com.dewijones92.totum.ui.common.UNLOCK_STAYS_MS
 import com.dewijones92.totum.ui.common.UNLOCK_WORDS_TAG
@@ -95,8 +96,7 @@ class GestureLockStageTest {
                     onSeekBackward = {},
                     onSeekForward = {},
                     lock = GestureLockControls(
-                        locked = locked,
-                        toggle = { locked = !locked },
+                        padlock = PadlockControls(locked, tag = \"gesturelock\") { locked = !locked },
                         takeTip = { false },
                         swipesOff = swipesOff,
                         toggleSwipes = { swipesOff = !swipesOff },

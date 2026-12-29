@@ -51,6 +51,7 @@ import com.dewijones92.totum.ui.cast.LocalScreenControl
 import com.dewijones92.totum.ui.cast.SCREEN_BUTTON_TAG
 import com.dewijones92.totum.ui.common.LocalMoments
 import com.dewijones92.totum.ui.common.MomentsHost
+import com.dewijones92.totum.ui.common.PadlockControls
 import com.dewijones92.totum.ui.mainThreadScope
 import com.dewijones92.totum.video.VideoQuality
 import org.junit.After
@@ -179,8 +180,7 @@ class FullscreenControlsParityTest {
                         queue = QueueControls.None,
                         lock = if (withLock) {
                             GestureLockControls(
-                                locked = locked,
-                                toggle = { locked = !locked },
+                                padlock = PadlockControls(locked, tag = \"gesturelock\") { locked = !locked },
                                 takeTip = { false },
                                 swipesOff = swipesOff,
                                 toggleSwipes = { swipesOff = !swipesOff },
