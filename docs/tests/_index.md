@@ -2779,6 +2779,7 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | When YouTube asks to wait: a bot check until its back-off ends, too many requests | JVM unit | `:core:video` `PolitenessTest` (2) |
 | The player crosses to the next item and says in one go that it cannot play it: a picture left out, a decoder that fails, a sound with no decoder, a stream that fails; each is judged as the item that plays | JVM unit | `:app` `WhatFailsRightAfterACrossoverTest` (4) |
 | An item that nothing is left of is stopped, so it comes to no end: the sleep timer, repeat one, auto-play off; ▶️ tries it again and is answered | JVM unit | `:app` `WhatIsGivenUpOnDoesNotRunOnInSilenceTest` (5) |
+| An item that a TV refuses and that fails here too is passed over once, and the good one after it plays; while a TV plays, a failure here alone takes nothing from the queue; an address that ran out there is asked for again; back on the phone the next item has every way left | JVM unit | `:app` `ARefusalOnATvAndAFailureHereTest` (4) |
 | A sound with no decoder and no picture track is reported as nothing, at each start and at ▶️ | JVM unit | `:core:playback` `SoundDecoderWatchTest` (5 new) |
 | A picture left out is reported for an item that follows with the very same tracks, and at ▶️ when it has no sound | JVM unit | `:core:playback` `PictureDecoderWatchTest` (2 new) |
 | Sound only because this phone cannot show it: not on a TV, and tried again after a fresh start or Watch | JVM unit | `:app` `PictureRuleTest` (1 new) |
