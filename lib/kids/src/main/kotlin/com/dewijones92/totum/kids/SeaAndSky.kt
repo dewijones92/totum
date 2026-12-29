@@ -55,7 +55,7 @@ public object SeaAndSky {
     )
     private val PICTURES = listOf(
         listOf(0.06f to 0.5f, 0.3f to 0.24f, 0.62f to 0.28f, 0.95f to 0.12f, 0.8f to 0.62f, 0.4f to 0.8f),
-        listOf(0.5f to 0.06f, 0.82f to 0.5f, 0.55f to 0.55f, 0.94f to 0.66f, 0.72f to 0.92f, 0.24f to 0.9f),
+        listOf(0.5f to 0.06f, 0.8f to 0.42f, 0.55f to 0.55f, 0.95f to 0.72f, 0.72f to 0.92f, 0.24f to 0.9f),
         listOf(0.5f to 0.3f, 0.76f to 0.1f, 0.95f to 0.36f, 0.5f to 0.92f, 0.06f to 0.36f, 0.24f to 0.1f),
     ).map { stars -> stars.map { (x, y) -> Dot(x, y) } }
     private val HEIGHTS = listOf(0.25f, 0.5f, 0.78f)
