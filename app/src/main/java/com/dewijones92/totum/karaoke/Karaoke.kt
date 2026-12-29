@@ -150,10 +150,6 @@ class Karaoke(
         return answer.takeIf { asked == settings.value.address } ?: KaraokeAnswer.No(KaraokeProblem.SONG_IS_GONE)
     }
 
-    /** What the Pi needs to find the songs, or null while there is no page. */
-    fun page(): KaraokePageAsk? =
-        settings.value.takeIf { it.isOn }?.let { KaraokePageAsk(it.address, it.singer == Singer.ON) }
-
     /** A song read since the app started, with its name. */
     fun known(id: MediaItemId): PlayableItem? = KaraokeIds.parse(id)?.let(seen::get)?.toPlayable()
 
@@ -184,6 +180,10 @@ class Karaoke(
         const val NO_ANSWER_GOOD_FOR_MS = 30_000L
     }
 }
+
+/** What the Pi needs to find the songs, or null while there is no page. */
+fun Karaoke.page(): KaraokePageAsk? =
+    settings.value.takeIf { it.isOn }?.let { KaraokePageAsk(it.address, it.singer == Singer.ON) }
 
 private fun FetchResult.asAnswer(): KaraokeAnswer<String> = when (this) {
     is FetchResult.Success -> KaraokeAnswer.Ok(body)

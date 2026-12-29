@@ -307,6 +307,7 @@ import com.dewijones92.totum.jobs.SharedPrefsLastRunStore
 import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.karaoke.PrefsKaraokeChoices
 import com.dewijones92.totum.karaoke.SongVolumes
+import com.dewijones92.totum.karaoke.page
 import com.dewijones92.totum.karaoke.songTracksDir
 import com.dewijones92.totum.karaoke.songVolumesFor
 import com.dewijones92.totum.kidlock.KidLock

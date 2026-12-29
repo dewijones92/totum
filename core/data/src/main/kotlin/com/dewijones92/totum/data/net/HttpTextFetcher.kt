@@ -30,8 +30,8 @@ public sealed interface FetchResult {
     public data class Success(val body: String) : FetchResult
 
     /**
-     * [retryAfterS] is what the server asked for in `Retry-After`, when it said it in seconds. [kind] is the exception's
-     * class. Unlike [detail] it never names the host.
+     * [retryAfterS] is what the server asked for in `Retry-After`, when it said it in seconds. [kind] is the
+     * exception's class. Unlike [detail] it never names the host.
      */
     public data class Failure(
         val detail: String,

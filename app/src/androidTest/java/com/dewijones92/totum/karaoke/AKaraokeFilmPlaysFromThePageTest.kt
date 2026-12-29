@@ -184,10 +184,13 @@ class AKaraokeFilmPlaysFromThePageTest {
         TestShots.take(name, withoutToasts = true)
     }
 
-    /** From where to where the player went, each time that it did not simply play on. */
+    /**
+     * From where to where the player went, each time that it did not simply play on. The app's own copy of the
+     * player also tells of a place that stays the same, where the player itself logs nothing: that is no jump.
+     */
     private fun noting(jumps: MutableList<Pair<Long, Long>>) = object : Player.Listener {
         override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
-            jumps += old.positionMs to new.positionMs
+            if (old.positionMs != new.positionMs) jumps += old.positionMs to new.positionMs
         }
     }
 
