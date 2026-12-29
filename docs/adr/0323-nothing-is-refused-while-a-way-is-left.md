@@ -80,9 +80,9 @@ everything itself, so it counts as hearing everything.
 no other film. With a way left after a refusal, HEVC is cut too, in any size. An HEVC film with DTS, a common one, would otherwise have gone
 as the original and been silent.
 
-**What worked and what was refused is remembered** for one device and one kind of file (`SendingMemory`), and only changes the order. It is
-forgotten after 14 days, and as soon as the device lists something else. The codecs a Chromecast refused have the same end; they were
-kept for ever.
+**What worked and what was refused is remembered** for one device and one kind of file (`SendingMemory`), and only changes the order. The phone
+keeps it in its settings and the Pi in `refused.json` in its data folder, because the Pi restarts with every update. It is forgotten after 14
+days, and as soon as the device lists something else. The codecs a Chromecast refused have the same end; they were kept for ever.
 
 **Dolby, DTS and TrueHD are decoded by the bundled FFmpeg when a cast is converted**, the same choice the player makes. A rate that is no common
 one becomes 48 kHz, and 8, 24 and 32 bits and float become 16.
