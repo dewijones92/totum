@@ -34,6 +34,9 @@ updated: 2026-12-28
     (`AudioChain.kt`), the same waiting at a cut silence as `SilenceCutPauseVideoRenderer`, `PlatformVideoCodecSupport` that counts it, so a film is
     not turned away before, and a look at the battery and at a slow phone. It does not take the combs out of an interlaced picture.
 13. **Combs in H.264 from a TV broadcast.** Only MPEG-2 is looked at.
+14. **Tell Media3 that `MediaExtractorCompat` never ends an `.mpg`.** `PsExtractor.read` calls `endOfInputReached` each time it is at the end, and
+    `H262Reader` gives its last picture again for each. Seen in 1.11.1, not found on their tracker (29 Dec 2026). Dewi sees the issue before it
+    is posted. `StaysAtItsEnd` can go once it is mended.
 
 **On a real device, not tried:** which error a Chromecast gives for a sound or a container it does not take, and whether its next load comes
 through after one.

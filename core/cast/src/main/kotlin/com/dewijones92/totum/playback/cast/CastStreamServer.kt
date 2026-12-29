@@ -723,6 +723,8 @@ public class CastStreamServer(
             ifLatest { facts.picture(item.mediaId, Part.NotThere) }
         }
 
+        private fun staysBlack(codecs: String): Boolean = mayConvert != null && DeepAvc.bitsOf(codecs) != null
+
         private fun shows(
             codecs: String,
             height: Int?,
@@ -740,7 +742,7 @@ public class CastStreamServer(
                 )
                 return false
             }
-            if (mayConvert != null && DeepAvc.bitsOf(codecs) != null) {
+            if (staysBlack(codecs)) {
                 refuse(what, "hardly any TV shows it", Reason.OFTEN_STAYS_BLACK)
                 return false
             }

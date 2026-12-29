@@ -68,6 +68,8 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
   log says why it was taken. A phone that is too slow for it gets fewer lines, like any other.
 - *An MPEG-2 picture taken in two halves* (interlaced) loses every other line, so that nothing has the edge of a comb.
 - *Times that run backwards.* Old files write down the time of only some pictures. One whose time runs back comes a step after the one before it.
+- *An old film has to end.* Media3 1.11.1 hands out the last picture of an `.mpg` again each time its reader is asked at the end, so a converter never
+  saw one. `StaysAtItsEnd` in `:lib:extractors` reads the end once. Whatever a source does, the converter also stops where the sound ends.
 - *Nothing stands still in silence.* When neither the reader, the decoder nor the encoder moves for ten seconds, that counts as a decoder that broke
   down, and the log says how far each had come.
 - *The Pi never does it.* It has no such converter, and says so.

@@ -149,6 +149,7 @@ class TotumTvControlTest {
 
     @Test
     fun `only a TV that lists ten bits in so many words is said to show them`() {
+        pair()
         val film = FileKind("video/mp4", "avc1", bits = 10)
         fun lists(bits: Int?): Boolean {
             player.plays = CanPlay(picture = listOf(CanPlay.Picture("video/avc", DecodedBy.HARDWARE, bits = bits)))

@@ -113,7 +113,9 @@ internal class PictureTranscode(
 
     private fun show(picture: DecodedPicture) {
         val atUs = order.placeOf(picture.timeUs)
-        if (atUs < plan.startUs) return asked { picture.settle(false) }
+        if (atUs < plan.startUs || atUs >= plan.endUs) asked { picture.settle(false) }
+        if (atUs >= plan.endUs) return finish()
+        if (atUs < plan.startUs) return
         if (picture.light != light) lightIs(picture.light)
         val isFirst = schedule.nothingYet
         val holes = schedule.holesBefore(atUs)
@@ -128,9 +130,11 @@ internal class PictureTranscode(
         if (goesOut) sendOut(atUs)
     }
 
-    /** The last picture stays up until the sound ends. */
+    /** The last picture stays up until the sound ends. A film that goes on after its sound is not read any further. */
     private fun finish() {
+        if (decodedDone) return
         decodedDone = true
+        sourceDone = true
         val isBlack = schedule.nothingYet
         schedule.rest().forEach { paint(it, isBlack) }
         encoder.end()
