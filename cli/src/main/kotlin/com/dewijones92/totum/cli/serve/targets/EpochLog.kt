@@ -51,10 +51,7 @@ internal class EpochLog<T>(
 
     fun open(): Opened<T> {
         if (!file.exists()) return fresh("no file yet, so a new log starts")
-        if (ownerOnly) {
-            file.setReadable(false, false)
-            file.setReadable(true, true)
-        }
+        val othersCanRead = ownerOnly && !(file.setReadable(false, false) && file.setReadable(true, true))
         val text = runCatching { file.readText() }.getOrElse {
             file.keepAsideUnreadable("targets", "the $what could not be read")
             return fresh("the file could not be read, kept aside, a new log starts")
@@ -78,12 +75,13 @@ internal class EpochLog<T>(
             Diag.warn("targets", "dewidebug $what: $skipped unreadable line(s) in ${file.name} skipped")
         }
         val torn = !text.endsWith('\n')
-        val ending = if (torn) ", no newline at the end" else ""
+        val ending = (if (torn) ", no newline at the end" else "") +
+            if (othersCanRead) ", its rights could not be changed, so it is written anew" else ""
         return Opened(
             header.epoch,
             header.highWater,
             rows,
-            rewrite = skipped > 0 || torn,
+            rewrite = skipped > 0 || torn || othersCanRead,
             how = "read from the file, $skipped line(s) skipped$ending",
         )
     }

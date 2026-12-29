@@ -43,7 +43,7 @@ looks real and leads nowhere would be a trap for every place that reads one. A n
 | History | the id is written, whatever address the player held |
 | Share | the title alone |
 | Saving on the phone | not offered yet |
-| The Pi's devices | the Pi looks the song up itself ([ADR 330](0330-the-pi-plays-karaoke-songs-and-keeps-neither-their-names-nor-the-page.md)); an older Pi is not asked, and the song plays on the phone with a sentence |
+| The Pi's devices | the Pi looks the song up itself ([ADR 330](0330-the-pi-plays-karaoke-songs-and-keeps-neither-their-names-nor-the-page.md)); an older Pi is not asked, and the song plays on the phone with a sentence. Until 29 December 2026 the Pi refused these songs, because it could not look one up; ADR 330 changed that |
 | An older version of Totum | finds nothing to play, not a file called after the song |
 
 **`:core:karaoke` reads the page's format.** A file with a higher `format` is refused with "update Totum". A song, a file or a field that this

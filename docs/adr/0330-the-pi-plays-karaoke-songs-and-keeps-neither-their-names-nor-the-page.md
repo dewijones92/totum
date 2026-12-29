@@ -35,7 +35,8 @@ queue can wait for days.
 
 **One place leaves it out of the log.** Every line passes `KaraokeHidden`: an id becomes a short name, and an address of a page becomes
 `<karaoke page>`. So a line written later by somebody who does not know the rule is safe too. The cast helpers wrote their errors straight to the
-terminal; these now go through the same log. A request that cannot be read is not quoted when it is about karaoke. A failed look-up is told by its
+terminal; these now go through the same log. A request that cannot be read is not quoted when it is about karaoke, also in
+escapes, or when it is no JSON at all. A name below the page's own is hidden too; one that only ends in the same letters stays. A failed look-up is told by its
 kind, such as `SSLHandshakeException`, because the text of such an error names the host. What nobody caught in a thread of `serve` goes through the
 same place, because the JVM would print it itself.
 
@@ -53,7 +54,7 @@ has read a page with that song, and else "🎤 a karaoke song".
 **After a new start the Pi has forgotten the page.** The phone names it again by itself with whatever it next asks of a device that holds a song. A
 device that comes to such a song before that says that it does not know the page.
 
-**A page on the home network is refused with a sentence**, before anything is asked of it. The same goes for a song's file when the page sends the Pi
+**A page on the home network is refused with a sentence**, before anything is asked of it. A name without a dot is such a page. The same goes for a song's file when the page sends the Pi
 on into the home network. The song then plays on the phone, as it did before.
 
 **A Pi says that it can do this** (`TargetsAnswer.karaoke`). An older one is sent no karaoke song and no address: the song plays on the phone, as before.

@@ -39,6 +39,7 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
     private val http = client.newBuilder().dns(
         object : Dns {
             override fun lookup(hostname: String): List<InetAddress> {
+                if (!canLeadOutside(hostname)) throw UnknownHostException("a name without a dot")
                 KaraokeHidden.host(hostname)
                 return dns.lookup(hostname)
             }
@@ -55,7 +56,7 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
     suspend fun refusal(request: TargetQueueRequest): String? {
         val songs = request.items.filter { it.isKaraoke }
         if (songs.isEmpty()) return null
-        val ask = request.karaoke ?: return NO_PAGE
+        val ask = request.karaoke?.inOneWay() ?: return NO_PAGE
         val why = refusal(ask)
         Diag.log("targets", "dewidebug ${songs.size} karaoke song(s) sent with $ask -> ${why ?: "taken"}")
         if (why == null) songs.forEach { pageOf[it.itemId] = ask }
@@ -63,14 +64,19 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
     }
 
     /** A phone names its page again with what it asks of a device that holds a song: a new start had forgotten it. */
-    suspend fun hear(ask: KaraokePageAsk) {
+    suspend fun hear(named: KaraokePageAsk) {
+        val ask = named.inOneWay()
         if (ask == newest) return
         val why = refusal(ask)
         Diag.log("targets", "dewidebug a phone named $ask again -> ${why ?: "taken"}")
     }
 
+    /** The same page can be typed with a last slash or without one. */
+    private fun KaraokePageAsk.inOneWay() = copy(address = KaraokeAddress.parse(address)?.value ?: address)
+
     private suspend fun refusal(ask: KaraokePageAsk): String? {
         val host = KaraokeAddress.parse(ask.address)?.host ?: return NO_PAGE
+        if (!canLeadOutside(host)) return AT_HOME
         KaraokeHidden.host(host)
         if (isAtHome(host)) return AT_HOME
         newest = ask
@@ -145,6 +151,9 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
     }
 
     private companion object {
+        /** A name without a dot is one of the home network. As a hidden name it would take words out of other lines. */
+        fun canLeadOutside(host: String): Boolean = '.' in host.trimEnd('.') || ':' in host
+
         val MOVED_PERHAPS = setOf(KaraokeProblem.NOT_THERE, KaraokeProblem.NO_ANSWER, KaraokeProblem.SONG_IS_GONE)
         const val NO_PAGE = "🎤 the home server does not know the karaoke page; send the song again from the phone"
         const val AT_HOME = "🏠 the karaoke page is on the home network, where the home server does not go for songs"

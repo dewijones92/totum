@@ -21,6 +21,7 @@ import com.sun.net.httpserver.HttpExchange
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.serializer
 
 internal class TargetRoutes(
@@ -140,13 +141,19 @@ internal class TargetRoutes(
         return deck.control(control)
     }
 
-    /** What was sent can name a karaoke song and its page, and so can the error about it. */
+    /** What was sent can name a karaoke song and its page, also in escapes, and so can the error about it. */
     private fun noteUnreadable(path: String, text: String, error: Throwable) {
-        if (text.contains(KaraokeIds.SOURCE_NAME, ignoreCase = true)) {
-            Diag.warn("targets", "unreadable $path about karaoke: ${text.length} chars, ${error.javaClass.simpleName}")
-        } else {
-            Diag.warn("targets", "unreadable $path: ${text.take(LOGGED)}", error)
+        val json = try {
+            TargetsJson.parseToJsonElement(text).toString()
+        } catch (_: SerializationException) {
+            null
         }
+        val unquoted = when {
+            json == null -> "that is no JSON"
+            KARAOKE in text.lowercase() || KARAOKE in json.lowercase() -> "about karaoke"
+            else -> return Diag.warn("targets", "unreadable $path: ${text.take(LOGGED)}", error)
+        }
+        Diag.warn("targets", "unreadable $path $unquoted: ${text.length} chars, ${error.javaClass.simpleName}")
     }
 
     private fun stateFor(exchange: HttpExchange, state: TargetState): String {
@@ -170,6 +177,7 @@ internal class TargetRoutes(
         const val CONFLICT = 409
         const val UNPROCESSABLE = 422
         const val LOGGED = 300
+        const val KARAOKE = KaraokeIds.SOURCE_NAME
         const val LONGEST_ID = 100
         const val GRACE_MS = 1_500L
         const val OLD_PHONE_WAIT_MS = 55_000L

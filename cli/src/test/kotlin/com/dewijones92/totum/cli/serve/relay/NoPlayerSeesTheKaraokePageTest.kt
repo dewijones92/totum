@@ -111,7 +111,7 @@ class NoPlayerSeesTheKaraokePageTest {
         val player = MpvPlayer("bar", dir, mpv, processed, streams::forSpeaker, doneWith = streams::doneWith)
         val ended = CompletableFuture<Boolean>()
         player.onEnded = { ended.complete(it) }
-        player.play(PlayRequest(address, "none", sound, 0, picture = false, title = "Tin boat"))
+        player.play(PlayRequest(address, "none", sound, 0, picture = false, title = TITLE))
         return try {
             ended.get(LONGEST_S, TimeUnit.SECONDS)
         } finally {
@@ -126,7 +126,7 @@ class NoPlayerSeesTheKaraokePageTest {
         assertTrue("nothing was written", files.isNotEmpty())
         val said = files.map { it.name to it.readText() } + logged.map { "the log" to it }
         said.forEach { (where, text) ->
-            listOf(PAGE, "tin-boat").forEach { assertFalse("$where has $it: $text", text.contains(it, true)) }
+            listOf(PAGE, "tin-boat", TITLE).forEach { assertFalse("$where has $it: $text", text.contains(it, true)) }
         }
     }
 
@@ -204,6 +204,7 @@ class NoPlayerSeesTheKaraokePageTest {
 
     private companion object {
         const val PAGE = "tunes.example"
+        const val TITLE = "Tin boat"
         const val SECONDS = 9
         const val LONGEST_S = 60L
         val RELAYED = Regex("""http://127\.0\.0\.1:\d+/y/[0-9a-f]{32}\.wav""")

@@ -41,6 +41,20 @@ class KaraokeHiddenTest {
     }
 
     @Test
+    fun `a name below the page's own goes too, and a name that only ends like it stays`() {
+        KaraokeHidden.host("drums.example")
+        val page = KaraokeHidden.PAGE
+
+        assertEquals("from $page", KaraokeHidden.hide("from https://files.new.drums.example/sing/wool-drum.mp4"))
+        listOf("drums.example/sing", "new.drums.example/sing").forEach {
+            assertEquals("""{"why":"gone\n$page"}""", KaraokeHidden.hide("""{"why":"gone\n$it"}"""))
+        }
+        listOf("https://humdrums.example/a.mp3", "https://my-drums.example/a.mp3").forEach {
+            assertEquals(it, KaraokeHidden.hide(it))
+        }
+    }
+
+    @Test
     fun `what nobody caught in a thread is told with its place in the code, and without the song or its page`() {
         KaraokeHidden.host("kites.example")
         val said = mutableListOf<String>()

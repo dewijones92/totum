@@ -13,6 +13,11 @@ internal object KaraokeHidden {
     const val PAGE: String = "<karaoke page>"
 
     private const val NAMES_IT = """karaoke(?::|_|%3a)|karaoke\.totum\.invalid/|KaraokeSongId\(value="""
+
+    /** Not inside another name, but also after `%2F` or the two characters `\n` of a text in JSON. */
+    private const val A_NAME_BEGINS =
+        """(?:(?<![\p{L}\p{N}.\\-])|(?<=%[0-9a-f]{2})|(?<=\\[nrt])|(?<=\\u[0-9a-f]{4}))"""
+    private const val NAMES_BELOW_IT = """(?:[\p{L}\p{N}_-]*\.)*"""
     private const val SALT_BYTES = 16
     private const val SHOWN_BYTES = 4
 
@@ -21,10 +26,13 @@ internal object KaraokeHidden {
     private val hosts = ConcurrentHashMap<String, Regex>()
     private val files = ConcurrentHashMap.newKeySet<String>()
 
-    /** [host] served a page, a list or a song of it. From here on no line has it, or what follows it in an address. */
+    /**
+     * [host] served a page, a list or a song of it. From here on no line has it, a name below it, or what follows
+     * them in an address.
+     */
     fun host(host: String) {
         hosts.computeIfAbsent(host.lowercase()) {
-            Regex("(?i)(?:https?://)?${Regex.escape(it)}[^\\s\"'<>\\\\]*")
+            Regex("(?i)$A_NAME_BEGINS(?:https?://)?$NAMES_BELOW_IT${Regex.escape(it)}[^\\s\"'<>\\\\]*")
         }
     }
 

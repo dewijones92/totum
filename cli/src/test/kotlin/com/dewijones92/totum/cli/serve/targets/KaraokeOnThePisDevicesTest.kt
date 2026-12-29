@@ -22,6 +22,10 @@ import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.SendingText
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -203,6 +207,27 @@ class KaraokeOnThePisDevicesTest {
     }
 
     @Test
+    fun `the same page with a slash more is the same page, so its singer is left out from the next start`() {
+        val rig = Rig()
+        rig.play(KaraokePageAsk(address, singer = true))
+        rig.control(TargetControl(TargetAction.JUMP, index = 0, karaoke = KaraokePageAsk("$address/", singer = false)))
+
+        assertEquals(listOf("with.mp4", "without.mp4"), rig.player.requests.map { it.url.substringAfterLast('/') })
+    }
+
+    @Test
+    fun `a page whose name has no dot is refused as one at home, and takes no word out of anything else`() {
+        val sending = SendingText.write(Sending(to = Receiver("TV", SendWay.DLNA)))
+        assertTrue(sending, "\"to\"" in sending)
+
+        val (code, text) = Rig().send(listOf(song), KaraokePageAsk("http://to/"))
+
+        assertEquals(422, code)
+        assertTrue(text, "🏠 the karaoke page is on the home network" in text)
+        assertEquals(sending, KaraokeHidden.hide(sending))
+    }
+
+    @Test
     fun `play, jump, a failure and the end leave neither the song nor its page in the log, an answer or a file`() {
         val rig = Rig()
         rig.send(listOf(song, podcastItem("a")), KaraokePageAsk(address))
@@ -311,6 +336,20 @@ class KaraokeOnThePisDevicesTest {
 
         assertEquals(400, code)
         assertTrue(logged.any { "unreadable /targets/queue about karaoke" in it })
+        logged.forEach { assertTellsNothing("the log", it, PRIVATE + "never-seen") }
+    }
+
+    @Test
+    fun `a request that cannot be read is not written down when its karaoke is in escapes, or when it is no JSON`() {
+        val rig = Rig()
+        val about = """"k\u0061raoke":{"address":"https://never-seen.example/sing"}"""
+        rig.call("POST", "/targets/queue?id=tv", """{"items":"k\u0061raoke:tin-boat",$about}""")
+        rig.call("POST", "/targets/queue?id=tv", """{"items":["k\u0061raoke:tin-boat"],$about""")
+        rig.call("POST", "/targets/queue?id=tv", """{"items":"a podcast"}""")
+
+        assertTrue("$logged", logged.any { "unreadable /targets/queue about karaoke" in it })
+        assertTrue("$logged", logged.any { "unreadable /targets/queue that is no JSON" in it })
+        assertTrue("$logged", logged.any { """unreadable /targets/queue: {"items":"a podcast"}""" in it })
         logged.forEach { assertTellsNothing("the log", it, PRIVATE + "never-seen") }
     }
 
