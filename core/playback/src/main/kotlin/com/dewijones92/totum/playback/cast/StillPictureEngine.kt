@@ -31,6 +31,7 @@ internal class StillPictureEngine(private val path: String, private val label: S
             }
         } finally {
             encoder.close()
+            Diag.log("cast", "dewidebug picture $label: ${encoder.keys}")
         }
     }
 

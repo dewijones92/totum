@@ -57,6 +57,11 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
 - *How tall.* Never taller than the film, 1080p or what the device says of H.264, and what a measured link carries. Then 720p, then 480p. The
   frame rate stays; above 30 a second a 1080p picture is thinned out. The bit rate is twice the usual one, because a phone's encoder works in one pass.
 - *HDR.* The decoder is asked for plain light. Where it leaves the picture as PQ or HLG, Totum maps it itself.
+- *Where a piece begins.* A piece needs a key frame at its beginning, and asking an encoder for one is only a wish. So the encoder may empty first
+  (it is waited for at most half a second, and once only for an encoder that always keeps pictures back), and when the picture it was asked for
+  is no key frame it is asked again at once. Such a piece begins a few pictures late. Nothing shifts, because every picture carries its own time:
+  the piece before is that much longer, the list goes on saying four seconds, and a jump to just there begins at the key frame. Media3's player
+  played one that was a whole second late, over HLS and over DASH. No TV was tried. The log says how often it happened and how long was waited.
 - *Jumps and pauses.* A jump starts the converter at that piece. It stays three pieces ahead and then waits. When nobody has asked for half a
   minute it ends and gives its decoder and encoder back, because a phone has few. The next piece that is missing begins it again. That is no
   jump. The first piece of a run does not count as slow, because the source and the codecs open for it.

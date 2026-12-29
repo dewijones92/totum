@@ -35,6 +35,7 @@ internal class MediaCodecPictureEngine(
 ) : PictureEngine {
     /** Phones have few decoders and encoders, so a new run waits until the old one gave its own back. */
     private val oneAtATime = Any()
+    private var waitedMs = 0L
 
     override val summary: String get() = "this phone"
 
@@ -75,6 +76,8 @@ internal class MediaCodecPictureEngine(
             return false
         } finally {
             run.close()
+            waitedMs += run.keys.waitedMs
+            Diag.log("cast", "dewidebug picture $label: ${run.keys}; ${waitedMs}ms for this film so far")
         }
         return true
     }

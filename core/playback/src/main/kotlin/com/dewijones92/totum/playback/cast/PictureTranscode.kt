@@ -39,6 +39,8 @@ internal class PictureTranscode(
     private var sourceDone = false
     private var decodedDone = false
 
+    val keys: KeyFramesInPlace get() = encoder.keys
+
     /** Whether a new run could take the place of this one without the device seeing a picture twice. */
     val gaveNothing: Boolean get() = !encoder.gaveAny
 
