@@ -4,14 +4,18 @@ import hashlib
 import io
 import json
 import os
+import socket
+import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import ThreadingHTTPServer
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import server  # noqa: E402
@@ -21,60 +25,22 @@ def challenge_of(verifier):
     return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
 
 
-TV = "tv-0a1b2c3d-1111-4222-8333-444455556666"
-OTHER_TV = "tv-0a1b2c3d-1111-4222-8333-444455556667"
-SESSION = "0123456789abcdef"
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tv-addresses.json")) as table_file:
+    TABLE = json.load(table_file)
+TV, OTHER_TV, SESSION = TABLE["tv"], TABLE["other"], TABLE["session"]
 
-A_TVS_OWN = [
-    *(f"/fetch/tv/{TV}/screen/{call}" for call in ("hello", "poll", "state", "do", "bye")),
-    *(
-        f"/fetch/tv/{TV}/c/{SESSION}/{file}"
-        for file in (
-            "original.mp3", "original.x-m4a", "manifest.mpd", "hls.m3u8", "hls-audio.m3u8",
-            "audio/init.mp4", "audio/12.m4s", "subtitles/0.vtt", "video/r0.mp4",
-        )
-    ),
-    f"/fetch/tv/{TV}/c/{SESSION * 4}/manifest.mpd",
-]
 
-NOT_A_TVS_OWN = {
-    "everything a phone may ask for": [
-        "", "/", "/fetch", "/fetch/", "/fetch/ask", "/fetch/ask/jobs/1", "/fetch/ask-state", "/fetch/health", "/fetch/targets",
-        "/fetch/cast-out/session", f"/cast-out/{SESSION * 4}/manifest.mpd", "/ts/", "/ts/stream/a.mkv?play",
-        f"/audio/{SESSION}/0/index.m3u8", "/prowlarr/api/v1/search",
-    ],
-    "minting, listing, revoking and signing in or out": [
-        "/auth/tv", "/auth/devices", f"/auth/revoke?id={TV}", "/auth/revoke", "/auth/signout", "/auth/exchange", "/signin?device=x",
-        "/check", "/standing", f"/standing?tv={TV}",
-    ],
-    "another TV, or none": [
-        f"/fetch/tv/{OTHER_TV}/screen/poll", f"/fetch/tv/{OTHER_TV}/c/{SESSION}/manifest.mpd", "/fetch/tv//screen/poll",
-        "/fetch/tv/screen/poll", f"/fetch/tv/{TV.upper()}/screen/poll", f"/fetch/tv/{TV}x/screen/poll", f"/fetch/tv/x{TV}/screen/poll",
-    ],
-    "the rest of the screen link, and the rest of the cast server": [
-        f"/fetch/tv/{TV}", f"/fetch/tv/{TV}/", f"/fetch/tv/{TV}/screen", f"/fetch/tv/{TV}/screen/", f"/fetch/tv/{TV}/screen/queue",
-        f"/fetch/tv/{TV}/screen/watch", f"/fetch/tv/{TV}/screen/seek", f"/fetch/tv/{TV}/screen/poll/", f"/fetch/tv/{TV}/screen/polls",
-        f"/fetch/tv/{TV}/screen/poll/x", f"/fetch/tv/{TV}/y/x", f"/fetch/tv/{TV}/p/{SESSION}/a.jpg", f"/fetch/tv/{TV}/c/",
-        f"/fetch/tv/{TV}/c/{SESSION}", f"/fetch/tv/{TV}/c/{SESSION}/", f"/fetch/tv/{TV}/c/{SESSION[:-1]}/manifest.mpd",
-        f"/fetch/tv/{TV}/c/{SESSION.upper()}/manifest.mpd", f"/fetch/tv/{TV}/c/{SESSION}/a/b/c",
-    ],
-    "ways out of the path, and things written another way": [
-        f"/fetch/tv/{TV}/../../ask", f"/fetch/tv/{TV}/screen/../../../ask", f"/fetch/tv/{TV}/c/{SESSION}/..",
-        f"/fetch/tv/{TV}/c/{SESSION}/../../../../ask", f"/fetch/tv/{TV}/c/{SESSION}/../ask", f"/fetch/tv/{TV}/c/{SESSION}/audio/..",
-        f"/fetch/tv/{TV}/c/{SESSION}/./manifest.mpd", f"/fetch/tv/{TV}/c/{SESSION}/.hidden", f"/fetch/tv/{TV}/c/../screen/poll",
-        f"/fetch/tv/{TV}/%2e%2e/%2e%2e/ask", f"/fetch/tv/{TV}/c/{SESSION}/%2e%2e%2f%2e%2e", f"/fetch/tv/{TV}/c/{SESSION}/a%00",
-        f"/fetch/tv/{TV}/screen%2fpoll", f"/fetch/tv/{TV}/screen/pol%6c", f"/fetch/tv/{TV}/c/{SESSION}/..\\..\\ask",
-        f"//fetch/tv/{TV}/screen/poll", f"/fetch//tv/{TV}/screen/poll", f"/fetch/tv/{TV}//screen/poll", f"/fetch/tv/{TV}/screen//poll",
-        f"/fetch/./tv/{TV}/screen/poll", f"/ts/../fetch/tv/{TV}/screen/poll", f"/FETCH/tv/{TV}/screen/poll", f"fetch/tv/{TV}/screen/poll",
-        f"http://totum.example/fetch/tv/{TV}/screen/poll", f"/fetch/tv/{TV}/screen/poll;/../../ask", f"/fetch/tv/{TV}/screen/poll#x",
-        f"/fetch/tv/{TV}/screen/poll\n", f"/fetch/tv/{TV}/screen/poll\r\nX: y", f" /fetch/tv/{TV}/screen/poll",
-        f"/fetch/tv/{TV}/screen/poll ", f"/fetch/tv/{TV}/c/{SESSION}/manifest.mpd\n", f"/fetch/tv/{TV}/c/{SESSION}/\u0661.m4s",
-    ],
-    "anything after a question mark: what a TV says goes in the body": [
-        f"/fetch/tv/{TV}/screen/poll?", f"/fetch/tv/{TV}/screen/poll?after=3", f"/fetch/tv/{TV}/screen/poll?id={OTHER_TV}",
-        f"/fetch/tv/{TV}/c/{SESSION}/manifest.mpd?x=1", f"/fetch/ask?/fetch/tv/{TV}/screen/poll",
-    ],
-}
+def written_out(address):
+    for name, value in (
+        ("{tv}", TV), ("{TV}", TV.upper()), ("{other}", OTHER_TV),
+        ("{session}", SESSION), ("{SESSION}", SESSION.upper()), ("{session cut short}", SESSION[:-1]),
+    ):
+        address = address.replace(name, value)
+    return address
+
+
+A_TVS_OWN = [written_out(address) for address in TABLE["own"]]
+NOT_A_TVS_OWN = {kind: [written_out(address) for address in addresses] for kind, addresses in TABLE["not"].items()}
 
 
 class Clock:
@@ -233,6 +199,110 @@ class TvGateTest(unittest.TestCase):
         self.assertNotIn("ab" * 32, said.getvalue())
         self.assertNotIn(self.token, said.getvalue())
         self.assertEqual(1, len(said.getvalue().splitlines()))
+
+
+class DamagedTvFileTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, "tvs.json")
+        self.clock = Clock()
+        self.devices = server.Devices(os.path.join(self.dir, "devices.json"), clock=self.clock)
+        self.phone, _ = self.devices.mint("Pixel 7")
+        self.tv, _ = server.Tvs(self.path, clock=self.clock).mint(TV, "Living room", "Pixel 7")
+        with open(self.path) as f:
+            self.whole = f.read()
+
+    def damaged(self):
+        entry = json.loads(self.whole)[0]
+        yield "empty", ""
+        yield "half of it", self.whole[: len(self.whole) // 2]
+        yield "not text", b"\xff\xfe\x00"
+        yield "no list", json.dumps(entry)
+        yield "nothing", "null"
+        yield "an entry that is no TV", json.dumps([entry, "x"])
+        yield "an id that is no TV's", json.dumps([{**entry, "id": "x"}])
+        yield "a time that never ends", json.dumps([{**entry, "lastUsed": float("nan")}])
+        yield "a hash that is none", json.dumps([{**entry, "hash": "\u00e9"}])
+        for field in entry:
+            yield f"no {field}", json.dumps([entry, {k: v for k, v in entry.items() if k != field}])
+
+    def write(self, content):
+        with open(self.path, "wb") as f:
+            f.write(content if isinstance(content, bytes) else content.encode())
+        self.clock.now += 1
+        os.utime(self.path, ns=(int(self.clock.now), int(self.clock.now)))
+
+    def assert_phones_pass_and_a_tv_can_be_let_in(self, tvs):
+        gate = server.Gate(self.devices, tvs, "", lambda: True, clock=self.clock)
+        own = f"/fetch/tv/{TV}/screen/poll"
+        self.assertEqual("device", gate.check(self.phone, "/ts/x")[0])
+        self.assertEqual("refused", gate.check(self.tv, own)[0])
+        self.assertEqual([], tvs.listing())
+        anew, _ = tvs.mint(TV, "Living room", "Pixel 7")
+        self.assertEqual("tv", gate.check(anew, own)[0])
+        self.assertEqual("tv", server.Gate(self.devices, server.Tvs(self.path, clock=self.clock), "", lambda: True).check(anew, own)[0])
+
+    def test_a_damaged_file_at_the_start_keeps_no_phone_out_is_said_once_and_kept(self):
+        for kind, content in self.damaged():
+            with self.subTest(kind):
+                self.write(content)
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    tvs = server.Tvs(self.path, clock=self.clock)
+                    for _ in range(3):
+                        self.assertIsNone(tvs.find(self.tv))
+                self.assertEqual(1, len(said.getvalue().splitlines()), said.getvalue())
+                with open(f"{self.path}.unreadable-{int(self.clock.now)}", "rb") as f:
+                    self.assertEqual(content if isinstance(content, bytes) else content.encode(), f.read())
+                self.assert_phones_pass_and_a_tv_can_be_let_in(tvs)
+
+    def test_a_file_damaged_while_the_gate_runs_keeps_no_phone_out(self):
+        for kind, content in self.damaged():
+            with self.subTest(kind):
+                self.write(self.whole)
+                tvs = server.Tvs(self.path, clock=self.clock)
+                self.assertIsNotNone(tvs.find(self.tv))
+                self.write(content)
+                self.assert_phones_pass_and_a_tv_can_be_let_in(tvs)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a file whatever its permissions say")
+    def test_a_file_that_may_not_be_read_keeps_no_phone_out(self):
+        os.chmod(self.path, 0)
+        self.assert_phones_pass_and_a_tv_can_be_let_in(server.Tvs(self.path, clock=self.clock))
+
+    def test_a_file_that_cannot_even_be_put_aside_is_said_once_and_keeps_no_phone_out(self):
+        self.write("")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), mock.patch("server.os.replace", side_effect=PermissionError):
+            tvs = server.Tvs(self.path, clock=self.clock)
+            for _ in range(3):
+                self.assertIsNone(tvs.find(self.tv))
+        self.assertEqual(1, len(said.getvalue().splitlines()), said.getvalue())
+        self.assert_phones_pass_and_a_tv_can_be_let_in(tvs)
+
+    def test_the_service_itself_comes_up_with_a_damaged_file(self):
+        self.write(self.whole[:20])
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.py")
+        env = {**os.environ, "DATA": self.dir, "PORT": str(port), "TOKEN_DAYS": "36500"}
+        running = subprocess.Popen([sys.executable, script], env=env, stdout=subprocess.DEVNULL)
+        try:
+            request = urllib.request.Request(f"http://127.0.0.1:{port}/check", headers={"X-Totum-Token": self.phone})
+            for _ in range(100):
+                try:
+                    with urllib.request.urlopen(request, timeout=5) as reply:
+                        self.assertEqual(204, reply.status)
+                    return
+                except urllib.error.URLError as not_yet:
+                    self.assertNotIsInstance(not_yet, urllib.error.HTTPError)
+                    self.assertIsNone(running.poll(), "the service ended")
+                    time.sleep(0.05)
+            self.fail("the service did not come up")
+        finally:
+            running.kill()
+            running.wait()
 
 
 class HttpTest(unittest.TestCase):

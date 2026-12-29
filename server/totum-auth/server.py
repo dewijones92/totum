@@ -23,6 +23,7 @@ import hashlib
 import hmac
 import html
 import json
+import math
 import os
 import re
 import secrets
@@ -49,6 +50,7 @@ STATE = re.compile(r"[A-Za-z0-9_-]{16,128}")
 CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
 TV_ID = r"tv-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 IS_A_TV_ID = re.compile(TV_ID)
+IS_A_HASH = re.compile(r"[0-9a-f]{64}")
 FILE = r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,80}"
 IS_A_TVS_OWN = re.compile(
     rf"/fetch/tv/(?P<tv>{TV_ID})/(?:screen/(?:hello|poll|state|do|bye)|c/[0-9a-f]{{16,64}}/{FILE}(?:/{FILE})?)"
@@ -66,6 +68,16 @@ def digest(token):
 
 def clean_name(name, unnamed="a device"):
     return (name or "").strip()[:60] or unnamed
+
+
+def is_a_tv(entry):
+    return (
+        isinstance(entry, dict)
+        and all(isinstance(entry.get(k), str) for k in ("id", "name", "hash", "letInBy", "mark"))
+        and IS_A_TV_ID.fullmatch(entry["id"]) is not None
+        and IS_A_HASH.fullmatch(entry["hash"]) is not None
+        and all(type(entry.get(k)) in (int, float) and math.isfinite(entry[k]) for k in ("created", "lastUsed"))
+    )
 
 
 def is_the_tvs_own(tv_id, original_uri):
@@ -107,11 +119,14 @@ class TokenFile:
         if stamp == self.loaded and self.loaded is not None:
             return
         try:
-            with open(self.path) as f:
-                self.devices = json.load(f)
+            self.devices = self._read()
         except FileNotFoundError:
             self.devices = []
         self.loaded = stamp
+
+    def _read(self):
+        with open(self.path) as f:
+            return json.load(f)
 
     def _save(self):
         tmp = self.path + ".tmp"
@@ -209,6 +224,25 @@ class Devices(TokenFile):
 class Tvs(TokenFile):
     def __init__(self, path, clock=time.time, days=TV_DAYS):
         super().__init__(path, clock, days, MAX_TVS, "tv")
+
+    def _read(self):
+        """A file that cannot be used is put aside and counts as no TVs: it must never keep a phone out."""
+        try:
+            found = super()._read()
+            if not (isinstance(found, list) and all(is_a_tv(d) for d in found)):
+                raise ValueError("it does not hold a list of TVs")
+            return found
+        except FileNotFoundError:
+            raise
+        except (OSError, ValueError, RecursionError) as unusable:
+            aside = f"{self.path}.unreadable-{int(self.clock())}"
+            try:
+                os.replace(self.path, aside)
+                kept = f"kept as {os.path.basename(aside)}"
+            except OSError as stays:
+                kept = f"it could not be put aside ({type(stays).__name__})"
+            log(f"the TVs could not be read ({type(unusable).__name__}), so none is let in until a phone does: {kept}")
+            return []
 
     def mint(self, tv_id, name, let_in_by):
         return self._let_in(
@@ -479,7 +513,7 @@ def main(argv):
         return 0
     gate = Gate(devices, tvs, read_secret("token"), lambda: os.path.exists(retired_flag))
     server = ThreadingHTTPServer(("0.0.0.0", PORT), handler_for(gate, devices, read_secret("signin-gate"), read_secret("prowlarr-key")))
-    log(f"totum-auth on :{PORT}: {len(devices.listing())} device(s), {len(tvs.listing())} TV(s), "
+    log(f"totum-auth on :{PORT}: {len(devices.listing())} device(s), {len(tvs.devices)} TV(s), "
         f"old shared token {'retired' if os.path.exists(retired_flag) else 'still accepted'}")
     server.serve_forever()
     return 0

@@ -49,6 +49,10 @@ header, gives the TV a token of its own (`server/totum-auth`). A TV's token and 
 of its own because an older `totum-auth` would take a TV in `devices.json` for a device and open everything to it. If the old version is
 put back, the TVs' tokens stop working and the phones notice nothing.
 
+**A damaged `tvs.json` never keeps a phone out.** Empty, cut short, not allowed to be read or not of the form expected, it counts as no TVs,
+at the start and while the gate runs. The log says so once, the file is kept as `tvs.json.unreadable-<time>`, and a phone can let a TV
+in again. `devices.json` is read as before.
+
 **How long.** 180 days from its last call, since a TV may wait months for the next visit. At most 8 TVs; the one unused for longest
 makes room. TVs never push out a phone. Letting the same TV in again ends its older token; two TVs of one name are two TVs.
 
@@ -72,6 +76,10 @@ or any other service.
 
 - The gate knows the addresses a TV needs. A new kind of address for a TV needs `totum-auth` to be deployed again, by hand.
 - [ADR 90](0090-a-token-per-device-and-none-in-links.md)'s "only the Google sign-in mints" has one exception, for a token that opens far less.
+
+## Known limits
+
+- Photos do not go to a far TV: the gate does not open `/p/`, where they would come from.
 
 ## Not proven
 
