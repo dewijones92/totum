@@ -22,8 +22,8 @@ and it too could be given pieces made before. The players of the Pi did it right
 **What the pieces were made with is compared with what is wanted now. When they differ, the item is sent again from its place.**
 
 - **One place decides, `HeardAtOnce`**, for DLNA, AirPlay, Totum TV, Google Cast and the PC page. `HeldThere` remembers for each item the
-  settings its pieces were made with (`MadeWith`: the `SoundSettings` of the Pi's players, moved to `:core:sound`, the speech gate, and
-  how silences are cut).
+  settings its pieces were made with (`MadeWith`: the `SoundSettings` of the Pi's players, moved to `:core:sound`, and how
+  silences are cut).
 - **It compares, it does not count taps.** 0.7 s after the last change it looks once. Three quick taps are one sending, and a boost switched
   on and off again is none.
 - **Skip silences counts too**, and how they are cut (Settings), where only the sound is sent. Beside a picture none are cut. The choice of
@@ -39,7 +39,7 @@ and it too could be given pieces made before. The players of the Pi did it right
   was in: the sound is made some seconds ahead, and a pause still to come was counted already, on the phone and on the Pi.
 - **Nothing made before is given out after.** The pieces made so far are dropped, and one that is being made at that moment is not given
   out either: whoever waits for it gets the new one.
-- **The PC page is not sent the item again** for the boost or the speech gate: it fetches the sound anew while it plays on. For its silences it
+- **The PC page is not sent the item again** for the boost: it fetches the sound anew while it plays on. For its silences it
   is, because every place on its clock moves.
 - **Paused, it is sent when you press play.** Many devices cannot load without playing, and a paused TV should not make a sound.
 - **In the last 8 s nothing is sent**: a TV needs some seconds to begin again. The next item has the new sound.

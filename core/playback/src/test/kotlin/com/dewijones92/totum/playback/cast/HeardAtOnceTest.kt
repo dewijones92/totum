@@ -6,7 +6,6 @@ import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.playback.SoundSettings
-import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.Ticker
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
@@ -337,22 +336,5 @@ class HeardAtOnceTest {
         passes(HeardAtOnce.QUIET_MS)
 
         assertEquals(sentOnce, done)
-    }
-
-    @Test
-    fun `listening for speech counts only with the boost, and has no word on the boost button`() {
-        wanted = MadeWith(SoundSettings(), gate = SpeechGate.LIFT)
-        heard.changed("speech")
-        passes(5_000)
-        assertEquals(emptyList<String>(), done)
-
-        val boosted = MadeWith(SoundSettings(boost = VolumeBoost.AUTO))
-        has = Held.MadeHere(boosted)
-        wanted = boosted.copy(gate = SpeechGate.LIFT)
-        heard.changed("speech")
-        passes(HeardAtOnce.QUIET_MS)
-
-        assertEquals(sentOnce, done)
-        assertEquals(NewChoice(Comes.ON_ITS_WAY, boost = false), news)
     }
 }

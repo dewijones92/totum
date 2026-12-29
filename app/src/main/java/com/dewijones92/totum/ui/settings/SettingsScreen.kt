@@ -124,7 +124,6 @@ private fun MainSettings(
         FeedAndQueueSettings(settings, prefs, container.lastRuns)
         NewUploadsSettings(container, settings)
         SkipSilenceSection(container, settings.silenceMode, prefs::setSilenceMode)
-        SpeechBoostSection(container, settings.speechGate, prefs::setSpeechGate)
         CaptionSettings(settings, prefs)
         DownloadSettings(settings, prefs)
         MorningSettings(container)

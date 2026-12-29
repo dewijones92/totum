@@ -3,8 +3,6 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.playback.SoundSettings
-import com.dewijones92.totum.playback.SpeechGate
-import com.dewijones92.totum.playback.VolumeBoost
 import java.util.concurrent.ConcurrentHashMap
 
 /** All that was chosen and that is worked into what a device is sent, at the moment when it was given some of it. */
@@ -13,17 +11,15 @@ internal data class MadeWith(
     val silenceMode: SilenceMode = SilenceMode.DEFAULT,
     /** Which of its captions is shown. */
     val caption: Int? = null,
-    val gate: SpeechGate = SpeechGate.OFF,
 ) {
 
-    /** Null when it is the same there. Without the boost nobody listens for speech, and what is not cut has no mode. */
+    /** Null when it is the same there. What is not cut has no mode. */
     fun changedTo(now: MadeWith): WhatChanged? {
         val boost = settings.boost != now.settings.boost
-        val gate = gate != now.gate && now.settings.boost != VolumeBoost.OFF
         val cuts = settings.skipSilence != now.settings.skipSilence
         val silences = cuts || now.settings.skipSilence && silenceMode != now.silenceMode
         val captions = caption != now.caption
-        return WhatChanged(boost, silences, captions).takeIf { boost || gate || silences || captions }
+        return WhatChanged(boost, silences, captions).takeIf { boost || silences || captions }
     }
 
     /** [cuts] is null where silences are never cut. */

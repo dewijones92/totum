@@ -12,7 +12,6 @@ import com.dewijones92.totum.domain.pictureOf
 import com.dewijones92.totum.domain.sending.ComesFrom
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Unseen
-import com.dewijones92.totum.playback.BoostingAudioProcessor
 import com.dewijones92.totum.playback.EXTRA_AUDIO_ONLY
 import com.dewijones92.totum.playback.EXTRA_AUDIO_URL
 import com.dewijones92.totum.playback.EXTRA_SKIP_SILENCE
@@ -22,7 +21,6 @@ import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.playback.SoundSettings
-import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
@@ -40,8 +38,6 @@ internal class CastStreams(
     boost: () -> VolumeBoost,
     skipSilence: () -> Boolean,
     newCutter: () -> SilenceCuttingAudioProcessor,
-    newBooster: () -> BoostingAudioProcessor = { BoostingAudioProcessor() },
-    gate: () -> SpeechGate = { SpeechGate.OFF },
     silenceMode: () -> SilenceMode = { SilenceMode.DEFAULT },
     private val silences: SilencesChosen = SilencesChosen(),
     host: CastHost,
@@ -51,7 +47,6 @@ internal class CastStreams(
     private val publicRoute: PublicCastRoute? = null,
 ) {
     private val boostNow = boost
-    private val gateNow = gate
     private val tvPort = tvs
 
     private val server = CastStreamServer(
@@ -62,8 +57,6 @@ internal class CastStreams(
                 request.label,
                 boost,
                 newCutter.takeIf { request.cuts },
-                newBooster,
-                gate,
             )
         },
         skipSilence = skipSilence,
@@ -87,7 +80,7 @@ internal class CastStreams(
     )
 
     val held: HeldThere =
-        HeldThere(server, silences) { MadeWith(SoundSettings(boost = boostNow()), silenceMode(), gate = gateNow()) }
+        HeldThere(server, silences) { MadeWith(SoundSettings(boost = boostNow()), silenceMode()) }
             .also { server.firstSound = it }
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?

@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
+import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.innertube.feeds.SeenProgress
 import com.dewijones92.totum.playback.cast.CastItem
@@ -25,6 +26,7 @@ internal class TargetStreams(
     private val castFromHome: (suspend (PlayableItem, Boolean) -> CastItem?)? = null,
     private val skipsFromHome: (suspend (PlayableItem, String, Set<SkipCategory>) -> SegmentLookup)? = null,
     private val forgetAtHome: (PlayableItem) -> Unit = {},
+    private val karaoke: KaraokeSongs? = null,
 ) : TargetSounds {
 
     override fun forgetAddressOf(item: PlayableItem) = forgetAtHome(item)
@@ -88,6 +90,7 @@ internal class TargetStreams(
     }
 
     override suspend fun urlFor(item: PlayableItem, picture: Boolean): String? {
+        if (item.item.isKaraoke) return karaoke?.lookUp(item, picture)
         refusedUntil(item, picture)?.let {
             Diag.warn(
                 "targets",
@@ -120,6 +123,7 @@ internal class TargetStreams(
     override fun whyNone(item: PlayableItem): String {
         val file = files.resolve(item)
         return when {
+            item.item.isKaraoke && karaoke != null -> karaoke.whyNone(item)
             file is FileAnswer.Refused -> file.why
             refusedUntil(item) != null -> "YouTube is refusing the Pi for now"
             item.item.id.isJellyfin && jellyfin == null -> "Jellyfin is not set up on this Pi"

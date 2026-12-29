@@ -175,7 +175,7 @@ Report 20261120T211551 and the Pi's logs of 20 to 26 November: a cast to the LG 
 
 ## A generic Chromecast, and a TV that goes quiet (2026-11-20, [ADR 179](../adr/0179-a-silent-cast-moves-to-the-next-codec-and-an-unmeasured-tv-gets-h264-first.md))
 
-Reports of 14 to 17 November (v0.1.927): Kitchen TV and Living Room TV (model string "Chromecast", not the Ultra) fetched the
+Reports of 14 to 17 November (v0.1.927): two TVs (model string "Chromecast", not the Ultra) fetched the
 manifest and the VP9 video's init and index and then nothing; audio-only casts worked.
 
 - **H.264 first for a model `CastScreen.of` does not recognise** (`CastScreen.order`; the LG, the Ultra and a PC screen keep VP9
@@ -260,7 +260,7 @@ rows for "…" (…): asked from=… count=…; sent #…..#… of … (current=
 of picture and sound ahead (50 MB at most, 20 s at least), tells the phone when it waits, how much it has and how fast the link
 is, and has up to five lower pictures in its manifest. The phone tells it to go down after stalls, or before one when the link
 does not carry the picture and the buffer runs dry, and up again after a calm minute. Nothing starts again for that. The page
-adds up small pieces to measure the link, so 144p finds out too that it is better. A new boost or speech gate makes it fetch
+adds up small pieces to measure the link, so 144p finds out too that it is better. A new boost makes it fetch
 sound and picture again, all but the next 8 s (20 s while the picture is lowered), and the phone gives it none of the sound it made before (ADR 351). It says "⏳ Waiting for more of it to arrive: the link gives … Mbit/s now", and "🐢 The link is slow, so the picture is …p" for as
 long as it is lowered. When it stands still with film in hand (a PC that slept, for example) it says 😴 and starts itself again
 at the same place. Logs: `[screen] screen … flow: …` every 30 s, `… the picture goes down/up from … to … because …`, `… plays
@@ -307,13 +307,13 @@ If the phone will not open its VPN settings from the card, the app says so in a 
 
 ## Surround sound and downloads (2026-10-24)
 
-A 5.1 film (The Apprentice, AAC 5.1) and a downloaded copy (Ali G Indahouse) both failed to cast: the first because
+A 5.1 film ("The Brass Kettle", a made-up name, AAC 5.1) and a downloaded copy of another one both failed to cast: the first because
 the TV's stereo stream was fed six channels, the second because the cast audio path could not open a local file.
 Both fixed in ADR 68's consequences; the sound is mixed to stereo for the TV.
 
 ## A downloaded film starts at once, and the strip says what casting is doing (2026-10-31)
 
-Report 20261031T070822-6de9304d (v0.1.778): casting the downloaded Matrix (2.4 GB HEVC MKV, 5.1) waited 31 s before
+Report 20261031T070822-6de9304d (v0.1.778): casting the downloaded "Brass Kettle" (2.4 GB HEVC MKV, 5.1) waited 31 s before
 the TV got its manifest, and Dewi asked for *"a pop-up saying what it's doing, if it's repackaging"*. A downloaded file
 was repackaged whole by ffmpeg (MKV to MP4, the picture untouched) before anything was served, after a WebM attempt
 HEVC can never pass, while a torrent stream of the same film was already cut on demand by `MkvVideo`. Now both go
@@ -332,7 +332,7 @@ video requests are now logged (sampled), so the next report shows whether the pi
 
 ## The film's own subtitles on the TV (2026-10-31; single-pass & Pi pre-extraction 2026-11-29)
 
-Report 20261031T100318-068abf73: the Matrix's English subtitles worked on the phone and not on the TV ("on the TV: none
+Report 20261031T100318-068abf73: the English subtitles of the same film worked on the phone and not on the TV ("on the TV: none
 of 0 offered"). They are a track inside the MKV, which the phone's player reads, while the cast server only offered
 sidecar subtitle files. `EmbeddedSubtitles` lists a downloaded file's subtitle tracks with the bundled ffprobe, copies
 each SRT and WebVTT track out with ffmpeg (stream copy: the phone's bundled build has no decoders or encoders) and
@@ -342,7 +342,7 @@ image and ASS tracks are named in the log as not converted. A cast of a download
 background so a cast does not wait. A file not prepared yet starts it at the cast (logged "saving them now in one pass
 for the next cast"). Checked on the stand-in: a test MKV with an English SRT track showed its cue.
 
-Report 20261129T015018-eb628f80: casting a 55-track MKV (`Possible Love (2026)`) on the LG TV from the Pi gave 0
+Report 20261129T015018-eb628f80: casting a 55-track MKV (`A Kettle in the Rain`, a made-up name) on the LG TV from the Pi gave 0
 caption tracks because `EmbeddedSubtitles.prepareNow` ran a separate `ffmpeg` process per track — reading the multi-GB
 MKV off the USB disk 55 times (`2,130,377ms`, 35.5 minutes) — and the Pi had not pre-extracted it after filing.
 `EmbeddedSubtitles` now extracts all supported text tracks (`subrip` and `webvtt`) in **one single-pass `ffmpeg` call**
@@ -485,7 +485,7 @@ playlist read. Tests: `CastStreamServerHlsRelayTest`, `ChromecastHlsOnlyTest`. F
 
 Pi `totum serve` v0.1.984 on the LG and Kodi, 28 November. All three are in `:core:cast` or the Pi's wiring of it, so the phone's cast gets what is shared.
 
-- **An MKV with its Tracks beyond the first 64 KB** (Spinal Tap II from Jellyfin, 5.5 GB, played sound only). The MKV reader now follows the
+- **An MKV with its Tracks beyond the first 64 KB** ("Kettle Band", a made-up name, from Jellyfin, 5.5 GB, played sound only). The MKV reader now follows the
   SeekHead and fetches `Tracks` (and `Info`) with a `Range` request when they are not in the head, for any source that answers ranges (Jellyfin
   through the Pi, TorrServer, a plain HTTP file). Still refused, with the reason, when there is no SeekHead to say where they are or the source
   will not give the range. Logs: `MKV SeekHead (segment data starts at …) names Info at …, Tracks at …, Cues at …; the head holds 0x…`,
@@ -493,7 +493,7 @@ Pi `totum serve` v0.1.984 on the LG and Kodi, 28 November. All three are in `:co
   refusal `the TV gets sound only — its video is in a format Totum cannot read for a TV (MKV Tracks are not in its first 65536 bytes and …)`.
   Closes the "track list at its end" gap for ranged sources (see the 7 to 11 November section: that toast/strip message now appears only for the
   two refusals above). Tests: `MkvTracksBeyondTheHeadTest`, `CastStreamServerMkvTracksTest`.
-- **Captions on the relayed YouTube HLS** (3Uavv96zDkM had eight resolved tracks and the TV was offered none). The rewritten master playlist now
+- **Captions on the relayed YouTube HLS** (one video had eight resolved tracks and the TV was offered none). The rewritten master playlist now
   carries them as an `EXT-X-MEDIA:TYPE=SUBTITLES` group, each track a one-segment WebVTT playlist served by the relay (`subtitles/N.m3u8`,
   `subtitles/N.vtt`); the phone's relayed cast takes the same path. Logs: `HLS master now carries N caption track(s) as an EXT-X-MEDIA
   TYPE=SUBTITLES group …`, `HLS subtitle playlist N …`, `subtitles <lang> for <id>: upstream 200`. On the real LG the Pi's log should then
@@ -681,7 +681,7 @@ asked for. The device sees one address of ours, good for that item only.
 
 ## A new boost or Skip silences while a TV plays (2026-12-29, [ADR 351](../adr/0351-a-new-choice-is-heard-on-the-tv-at-once.md))
 
-Press the volume boost, or the setting that lifts only speech, while a device plays the sound that the phone works on, and it is heard there in
+Press the volume boost while a device plays the sound that the phone works on, and it is heard there in
 the same item. About a second after your last tap the item is sent again from its place, and the button says `⏳ On its way to <TV>` until the
 device plays the new sound. The PC page plays on and fetches the sound anew.
 
