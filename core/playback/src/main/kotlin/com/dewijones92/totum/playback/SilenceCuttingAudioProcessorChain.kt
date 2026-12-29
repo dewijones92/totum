@@ -14,9 +14,10 @@ internal class SilenceCuttingAudioProcessorChain(
     private val cutter: SilenceCuttingAudioProcessor,
     after: Array<AudioProcessor>,
     private val sonic: SonicAudioProcessor = SonicAudioProcessor(),
+    before: AudioProcessor? = null,
 ) : AudioProcessorChain {
 
-    private val processors: Array<AudioProcessor> = arrayOf<AudioProcessor>(cutter) + after + sonic
+    private val processors: Array<AudioProcessor> = listOfNotNull(before, cutter).toTypedArray() + after + sonic
 
     override fun getAudioProcessors(): Array<AudioProcessor> = processors
 

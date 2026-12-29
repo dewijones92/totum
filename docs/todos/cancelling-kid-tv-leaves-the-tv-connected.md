@@ -1,7 +1,7 @@
 ---
 title: Cancelling Kid TV while it starts leaves the TV connected
 kind: todo
-status: open 2026-12-25; waits until somebody can try it on a TV (January 2027)
+status: open 2026-12-25; waits until somebody can try it on a TV
 priority: medium
 updated: 2026-12-25
 ---

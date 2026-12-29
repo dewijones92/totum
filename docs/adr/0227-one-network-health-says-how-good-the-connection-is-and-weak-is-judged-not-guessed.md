@@ -81,8 +81,7 @@ Several places also asked the system directly ("is the network ok / metered"): `
 
 ## One look for everybody who listens (amended 25 December 2026)
 
-Found by reading the code, in a hunt for work done more often than needed; no battery use was measured. The choices are Claude's
-while Dewi is away.
+Found by reading the code, in a hunt for work done more often than needed; no battery use was measured. The choices are Claude's.
 
 Five parts of the app listen to `changes()` from launch to the end: the download manager, the sender of waiting reports, the
 play statistics, the automatic downloads and the saved pictures. Each had its own 15 s re-check, and each look asked the system

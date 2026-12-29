@@ -1207,6 +1207,35 @@ def check_metered_reads_go_through_network_health() -> int:
     return problems
 
 
+# A yt-dlp selector that begins with a sound. `[...]` may hold a Kotlin template, and a `/` starts the next alternative.
+SOUND_SELECTOR = re.compile(r'"((?:ba|bestaudio)\*?(?:\[[^"\]]*\])*(?:/[^"\s]*)?)"')
+BEST_FILM = re.compile(r"(?:b|best|bv|bestvideo)\*?(?:$|[\[+])")
+SELECTORS_ARE_IN = (".kt", ".py", ".sh", ".yml")
+
+
+def sound_selectors_that_take_a_film(source: str) -> list[tuple[int, str]]:
+    return [
+        (source.count("\n", 0, found.start()) + 1, found[1])
+        for found in SOUND_SELECTOR.finditer(source)
+        if any(BEST_FILM.match(step) for step in found[1].split("/")[1:])
+    ]
+
+
+def check_sound_never_ends_in_a_best_film() -> int:
+    problems = 0
+    for path in repo_text_files():
+        if path.suffix not in SELECTORS_ARE_IN or path.name.startswith("preflight"):
+            continue
+        for line, selector in sound_selectors_that_take_a_film(path.read_text(errors="replace")):
+            problems += fail(
+                f"{path.relative_to(ROOT)}:{line}: \"{selector}\" asks for a sound and takes the best film there is when "
+                "there is none, which is a silent 1 GB. Use `SoundSelector` (ADR 345)."
+            )
+    if not problems:
+        print("  ok: no yt-dlp selector for a sound ends in a best film")
+    return problems
+
+
 APP_SOURCES = ROOT / "app/src/main/java/com/dewijones92/totum"
 A_TOAST = re.compile(r"\bandroid\.widget\.Toast\b|\bToast\.makeText\b")
 MAKES_A_TOAST = {
@@ -1706,6 +1735,40 @@ def check_example_titles_are_made_up() -> int:
     return problems
 
 
+# The repo is public. When its owner is not at home is nobody's business, and it says nothing about a decision.
+OWNER_NOT_AT_HOME = re.compile(
+    r"\bDewi,?\s+(?:who\s+)?(?:is|was|will\s+be)\s+(?:still\s+)?(?:away|abroad|travelling|on\s+holiday|not\s+(?:at\s+)?home)\b"
+    r"|\b(?:when|until|once|while|after|before)\s+Dewi\s+(?:is|was|gets|comes|returns)\s+(?:back|home)\b", re.I,
+)
+
+
+def says_the_owner_is_away(text: str) -> list[int]:
+    """The line of each place, also where a line break falls inside it."""
+    return [text.count("\n", 0, found.start()) + 1 for found in OWNER_NOT_AT_HOME.finditer(text)]
+
+
+def texts_that_name_the_owner() -> dict[str, str]:
+    listed = subprocess.run(
+        ["git", "grep", "-lzIi", "--untracked", "-w", "-F", "Dewi"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split("\0")
+    return {name: (ROOT / name).read_text(errors="replace") for name in listed if name}
+
+
+def check_nothing_says_the_owner_is_away() -> int:
+    problems = 0
+    texts = texts_that_name_the_owner()
+    for path, text in sorted(texts.items()):
+        for number in says_the_owner_is_away(text):
+            problems += fail(
+                f"{path}:{number} says when the owner is not at home. This repo is public: write who chose "
+                "(\"the choices are Claude's\") or what it waits for (\"a real phone\"), and leave the rest out."
+            )
+    if not problems:
+        print(f"  ok: nothing says when the owner is not at home ({len(texts)} files name them)")
+    return problems
+
+
 def main() -> int:
     options = argparse.ArgumentParser(description="The parts of CI that the Gradle gate cannot see.")
     options.add_argument("--evidence", type=pathlib.Path, help="an existing folder for the names of some suites' tests")
@@ -1744,12 +1807,14 @@ def main() -> int:
     problems += check_metered_reads_go_through_network_health()
     problems += check_session_getters_are_asked_on_the_main_thread()
     problems += check_toasts_are_made_in_one_place()
+    problems += check_sound_never_ends_in_a_best_film()
     problems += check_small_screen_script_stays_safe()
     problems += check_index_statuses_agree_with_their_files()
     problems += check_architecture_names_every_module()
     problems += check_no_file_that_must_not_be_pushed()
     problems += check_required_checks_always_report()
     problems += check_example_titles_are_made_up()
+    problems += check_nothing_says_the_owner_is_away()
     problems += check_workflow_reach(workflow)
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")

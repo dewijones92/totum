@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.player
 
+import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.transcript.Cue
 import com.dewijones92.totum.data.words.SongAsked
 import com.dewijones92.totum.data.words.SongWords
@@ -18,6 +19,11 @@ import com.dewijones92.totum.innertube.music.Lyrics
 import com.dewijones92.totum.innertube.music.MusicResult
 import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
 import com.dewijones92.totum.innertube.music.fake.FakeYouTubeMusicCatalogue
+import com.dewijones92.totum.karaoke.InMemoryKaraokeChoices
+import com.dewijones92.totum.karaoke.Karaoke
+import com.dewijones92.totum.karaoke.KaraokeSettings
+import com.dewijones92.totum.karaoke.SungLine
+import com.dewijones92.totum.karaoke.SungPart
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -148,18 +154,42 @@ class LyricsLoaderTest {
     }
 
     @Test
-    fun `nobody is asked about a song of the karaoke page, nor about anything that is no music`() {
-        val catalogue = FakeYouTubeMusicCatalogue()
-        val finder = SongWordsFinder({ error("asked") }, InMemoryWordsChoices())
-        val madeUp = checkNotNull(KaraokeSongId.parse("made-up"))
+    fun `only the page is asked about a song of the karaoke page, and nobody about anything that is no music`() =
+        runTest {
+            val catalogue = FakeYouTubeMusicCatalogue()
+            val finder = SongWordsFinder({ error("asked") }, InMemoryWordsChoices())
+            val madeUp = song(KaraokeIds.id(checkNotNull(KaraokeSongId.parse("tin-boat"))).value)
+            val page = Karaoke(
+                InMemoryKaraokeChoices(KaraokeSettings(address = "https://songs.example/sing/")),
+                { address -> FetchResult.Success(if (address.value.endsWith("index.json")) INDEX else WORDS) },
+            )
 
-        assertNotNull(lyricsFor(song(ON_THE_PHONE), catalogue, finder))
-        assertNull(lyricsFor(song(KaraokeIds.id(madeUp).value), catalogue, finder))
-        assertNull(lyricsFor(song(ON_YOUTUBE).copy(contentKind = MediaContentKind.STANDARD), catalogue, finder))
+            val state = lyricsFor(madeUp, catalogue, finder, page)?.load(lengthMs = 9_000)
+
+            val lines = listOf(SungLine(listOf(SungPart("la", 1_000, 2_000))))
+            assertEquals(LyricsState.Sung(lines), state)
+            assertEquals(lines, state?.toSing(startsAtMs = 0))
+            assertEquals("in a film that starts sooner", listOf(3_500L), state?.toSing(2_500)?.map { it.startMs })
+            assertEquals(emptyList<String>(), catalogue.lyricsRequests)
+            assertNotNull(lyricsFor(song(ON_THE_PHONE), catalogue, finder, page))
+            val noMusic = song(ON_YOUTUBE).copy(contentKind = MediaContentKind.STANDARD)
+            assertNull(lyricsFor(noMusic, catalogue, finder, page))
+        }
+
+    @Test
+    fun `words with a time for each line are sung a line at a time, moved as the person moved them`() {
+        val shown = WordsShown.Shown(words(1, 200), nudgeMs = 300, others = emptyList())
+
+        assertEquals(listOf(SungLine.allAtOnce("la", 1_300)), LyricsState.Timed(shown).toSing(startsAtMs = 0))
+        assertNull(LyricsState.Shown(text).toSing(startsAtMs = 0))
     }
 
     private companion object {
         const val ON_YOUTUBE = "BNMKGYiJpvg"
         const val ON_THE_PHONE = "phone:audio:7.abc"
+        const val INDEX = """{"format":1,"songs":[{"id":"tin-boat","title":{"zh":"錫船","en":"Tin boat"},
+            "credit":{"zh":"無名","en":"Nobody"},"seconds":9,"picture":"a.jpg","data":"a.json"}]}"""
+        const val WORDS = """{"format":1,"files":[],"speeds":{"normal":{"lines":[
+            {"syllables":[{"char":"la","start":1,"end":2}]}]}}}"""
     }
 }

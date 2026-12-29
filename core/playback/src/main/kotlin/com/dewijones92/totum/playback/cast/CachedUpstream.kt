@@ -25,7 +25,7 @@ private fun plainHttp(context: Context): DataSource.Factory =
 
 @OptIn(markerClass = [UnstableApi::class])
 internal fun cachedHttpFactory(context: Context): DataSource.Factory =
-    PlaybackCache.relayFactory(context, plainHttp(context))
+    PlaybackCache.factory(context, plainHttp(context))
 
 @OptIn(markerClass = [UnstableApi::class])
 internal fun directHttpFactory(context: Context): DataSource.Factory = plainHttp(context)

@@ -32,7 +32,7 @@ for 4 to 12 s longer. How common spread-out titles are in real books is not know
 **The cure to try.** Wrap `Mp4Extractor` in our own extractor chain (`totumExtractors()`) and hide the chapter reference
 (`chap` inside `tref`) while the header is read, so that Media3 never sees a chapter list. An issue for Media3 goes with it.
 
-**Why it waits.** It is playback, and Dewi is away until mid-January 2027 and cannot check it on the phone.
+**Why it waits.** It is playback, and it has to be checked on a real phone.
 
 **What brings it forward:** a phone report with slow book starts. Look for these lines, for a book:
 

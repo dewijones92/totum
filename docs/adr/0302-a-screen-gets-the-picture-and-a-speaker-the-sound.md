@@ -7,7 +7,7 @@ updated: 2026-12-28
 
 # 302. A screen gets the picture, a speaker the sound, and one rule decides
 
-- Status: Accepted (26 Dec 2026; the choices are Claude's while Dewi is away). Tested with stand-ins. No real TV has been tried.
+- Status: Accepted (26 Dec 2026; the choices are Claude's). Tested with stand-ins. No real TV has been tried.
 - Date: 2026-12-26
 - Extends: [ADR 70](0070-listen-and-watch-follow-the-picture-not-the-pillar.md) (Listen and Watch),
   [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) (nearby devices)

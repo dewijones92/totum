@@ -7,7 +7,7 @@ updated: 2026-12-28
 
 # 314. The picture follows what the link carries
 
-- Status: Accepted (Dewi's two reports of 27 and 28 Dec 2026; the choices are Claude's while Dewi is away). Not yet seen on
+- Status: Accepted (Dewi's two reports of 27 and 28 Dec 2026; the choices are Claude's). Not yet seen on
   Dewi's phone or PC.
 - Date: 2026-12-28
 - Amends: [ADR 81](0081-the-pc-screen-is-a-page-the-phone-serves.md) (the page's reports and commands) and

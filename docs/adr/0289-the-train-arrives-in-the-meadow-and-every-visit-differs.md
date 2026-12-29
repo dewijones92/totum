@@ -7,7 +7,7 @@ updated: 2026-12-26
 
 # 289. The train arrives in the meadow, and every visit to the kids' corner is a little different
 
-- Status: Accepted (26 Dec 2026). The idea and the design are Claude's; the coordinating agent chose it for Dewi, who is away and had asked for the corner to be
+- Status: Accepted (26 Dec 2026). The idea and the design are Claude's; the coordinating agent chose it for Dewi, who had asked for the corner to be
   "very visually appealing" (decision 115). No child has played it.
 - Date: 2026-12-26
 - Amends: [ADR 285](0285-the-kids-corner-is-pictures-and-voices-kept-in-the-app-under-the-kid-lock.md) (how a round ends, and which language comes first)

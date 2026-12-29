@@ -7,7 +7,7 @@ updated: 2026-12-28
 
 # 323. Nothing is refused while a way is left
 
-- Status: Accepted (28 Dec 2026; Dewi asked that anything plays on any device, the choices are Claude's while Dewi is away). No real TV has been tried.
+- Status: Accepted (28 Dec 2026; Dewi asked that anything plays on any device, the choices are Claude's). No real TV has been tried.
 - Date: 2026-12-28
 - Extends: [ADR 304](0304-a-tv-that-plays-files-is-given-the-original.md) (the original first),
   [ADR 303](0303-one-card-says-what-is-happening-while-something-is-sent.md) (the card says what and why),

@@ -36,4 +36,4 @@ when the sound-only stream ends early, go on from the same place with the film's
 
 **B. The whole film from the sound-only stream. Open.** Near the end of what is made, drop the pieces well behind the listener and go on
 with a new ffmpeg; a seek back to a dropped piece makes it again. How the player takes a playlist that stands still and then grows
-again is not known; it needs the emulator. Waits for January, when Dewi is home.
+again is not known; it needs the emulator. Waits for a real phone.

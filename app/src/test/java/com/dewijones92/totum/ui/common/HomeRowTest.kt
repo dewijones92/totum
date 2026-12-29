@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.NOT_FETCHED_BY_ITSELF
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,5 +41,16 @@ class HomeRowTest {
     fun `no copy is offered while the copy is already running`() {
         assertFalse(HomeRow.offers(job(HomeJobState.DONE), DownloadState.Downloading(100, 1_000)).copyNow)
         assertTrue(HomeRow.offers(job(HomeJobState.DONE), DownloadState.Downloaded("/x.m4a", audioOnly = true)).copyNow)
+    }
+
+    @Test
+    fun `a file at home that is only a film offers to fetch it anyway, and any other failure to try again`() {
+        val aFilm = "🎬 Only a film of 1.05 GB was to be had, $NOT_FETCHED_BY_ITSELF"
+        val none = DownloadState.NotDownloaded
+        val failed = job(HomeJobState.FAILED)
+
+        assertEquals(R.string.downloads_fetch_anyway, HomeRow.offers(failed.copy(error = aFilm), none).retryWords)
+        assertEquals(R.string.downloads_retry, HomeRow.offers(failed.copy(error = "❌ gone"), none).retryWords)
+        assertEquals(R.string.downloads_retry, HomeRow.offers(failed, none).retryWords)
     }
 }
