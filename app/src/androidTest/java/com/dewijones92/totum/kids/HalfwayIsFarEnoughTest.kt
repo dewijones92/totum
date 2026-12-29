@@ -99,7 +99,7 @@ class HalfwayIsFarEnoughTest(private val wide: Int, private val high: Int, priva
 
     private fun isAt(stop: Stop): Pair<Offset, Offset> {
         setsOut()
-        comesTo(stop.chapter)
+        Chapter.entries.reversed().takeWhile { it >= stop.chapter }.forEach(::comesTo)
         stops.open(stop)
         return theOneAskedFor(PIECES.getValue(stop))
     }
