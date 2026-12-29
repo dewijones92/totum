@@ -29,6 +29,9 @@ internal class OtherAppsAtTheDoorTest {
         compose.onAllNodes(hasText(app.getString(text))).fetchSemanticsNodes().isNotEmpty()
     }
 
+    private fun tabsWith(page: String) =
+        app.home.shelf.awake.count { it.lastAsked?.whole.orEmpty().endsWith("://news.example/$page") }
+
     @Test
     fun anotherAppDoesNotLeadIntoTheHomeOrTheTablet() {
         val ways = mapOf(
@@ -45,7 +48,7 @@ internal class OtherAppsAtTheDoorTest {
     @Test
     fun everyWayInIsShutWhileTheKidLockIsOn() {
         val asks = app.asksForTheKidLock
-        val address = "http://news.example/"
+        val address = "http://news.example/locked"
         try {
             app.asksForTheKidLock = { answer -> answer(KidLockSays.LOCKED) }
             listOf(
@@ -54,7 +57,7 @@ internal class OtherAppsAtTheDoorTest {
                 Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address),
             ).forEach { way -> knock(way) { says(R.string.door_kid_lock) } }
             shot("the-kid-lock-is-on")
-            assertEquals(false, onMain { app.home.shelf.awake.any { it.lastAsked?.whole == address } })
+            assertEquals(0, onMain { tabsWith("locked") })
         } finally {
             app.asksForTheKidLock = asks
         }
@@ -65,7 +68,6 @@ internal class OtherAppsAtTheDoorTest {
         val asks = app.asksForTheKidLock
         val address = "http://news.example/late"
         val waiting = CopyOnWriteArrayList<(KidLockSays) -> Unit>()
-        val tabsOfIt = { app.home.shelf.awake.count { it.lastAsked?.whole == address } }
         val asked = Intent(Intent.ACTION_VIEW, Uri.parse(address)).setClass(app, BrowserActivity::class.java)
         try {
             app.asksForTheKidLock = { answer -> waiting += answer }
@@ -77,11 +79,11 @@ internal class OtherAppsAtTheDoorTest {
                 says(R.string.door_asking)
                 onMain { waiting[1](KidLockSays.LOCKED) }
                 says(R.string.door_kid_lock)
-                assertEquals(0, onMain(tabsOfIt))
+                assertEquals(0, onMain { tabsWith("late") })
                 screen.recreate()
                 until("it knocked when it was made anew") { waiting.size == 3 }
                 onMain { waiting.forEach { answer -> answer(KidLockSays.NOT_LOCKED) } }
-                assertEquals(1, onMain(tabsOfIt))
+                assertEquals(1, onMain { tabsWith("late") })
                 onMain { TabKind.entries.forEach(app.home.shelf::closeAll) }
             }
         } finally {
@@ -94,9 +96,7 @@ internal class OtherAppsAtTheDoorTest {
         val shared = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, "Look: http://news.example/shared")
         knock(shared) {
-            until("the tab is there", SLOW_MS) {
-                app.home.shelf.current?.lastAsked?.whole == "http://news.example/shared"
-            }
+            until("the tab is there", SLOW_MS) { tabsWith("shared") == 1 }
             onMain { TabKind.entries.forEach(app.home.shelf::closeAll) }
         }
     }

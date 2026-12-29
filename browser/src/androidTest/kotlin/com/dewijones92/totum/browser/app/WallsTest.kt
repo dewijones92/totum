@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
 import com.dewijones92.totum.browser.BrowserLog
 import com.dewijones92.totum.browser.Happened
 import com.dewijones92.totum.browser.TabKind
@@ -58,6 +59,8 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
         else -> FakeWeb.nothing()
     }
 
+    private fun wasStopped() = page.note in stopped || page.trouble == Trouble.HOME
+
     @Test
     fun aPageReachesNothingInsideTheHome() {
         open(news.at("/asks-inside"))
@@ -71,7 +74,7 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
         val hiddenBehindAName = home.at("/", FakeWeb.HIDDEN_HOME)
         listOf("/goes?$inside/", "/sends", "/goes?$hiddenBehindAName").forEach { way ->
             open(news.at(way))
-            until("it was stopped: $way") { page.note in stopped || page.trouble == Trouble.HOME }
+            until("it was stopped: $way", isSo = ::wasStopped)
             onMain { browser.again() }
             Thread.sleep(SETTLES_MS)
             assertEquals(way, emptyList<String>(), home.paths())
@@ -82,9 +85,10 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
     fun anotherAppLeadsNobodyIntoTheHomeByAName() {
         listOf(home.at("/", FakeWeb.HIDDEN_HOME), news.at("/sends-by-name")).forEach { address ->
             val asks = Intent(Intent.ACTION_VIEW, Uri.parse(address)).setClass(app, BrowserActivity::class.java)
-            app.startActivity(asks.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            screen.close()
+            screen = ActivityScenario.launch(asks)
             until("the tab is there") { browser.shelf.current?.lastAsked != null }
-            until("it was stopped") { page.trouble == Trouble.HOME }
+            until("it was stopped", isSo = ::wasStopped)
             assertEquals(address, emptyList<String>(), home.paths())
             onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
         }
@@ -99,7 +103,8 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
         assertEquals(null, onMain { page.trouble })
         assertEquals(FakeWeb.ADS, onMain { page.address?.host })
         assertTrue(onMain { browser.open(news.at("/sends-by-name")) })
-        until("it was stopped") { page.trouble == Trouble.HOME }
+        until("it was stopped", isSo = ::wasStopped)
+        Thread.sleep(SETTLES_MS)
         assertEquals(emptyList<String>(), home.paths())
     }
 

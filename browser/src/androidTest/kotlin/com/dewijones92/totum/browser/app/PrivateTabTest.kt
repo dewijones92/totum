@@ -31,7 +31,10 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
                 const stored = new Promise(done => { open.onsuccess = open.onerror = done; });
                 const asked = fetch('/me/again-$word');
                 const cached = caches.open('kept-$word').then(c => c.put('/kept-$word', new Response('kept-$word')));
-                Promise.allSettled([stored, asked, cached]).then(() => { document.title = 'signed in $word'; });
+                Promise.allSettled([stored, asked, cached]).then(() => {
+                    setInterval(() => fetch('/me/again-$word'), 100);
+                    document.title = 'signed in $word';
+                });
                 </script>""",
                 "Set-Cookie" to "signed-in=cookie-$word; Path=/; Max-Age=86400",
                 "Set-Cookie" to "for-now=cookie-$word; Path=/",
