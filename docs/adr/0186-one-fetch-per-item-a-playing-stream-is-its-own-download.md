@@ -302,7 +302,7 @@ code and the test, and has not been seen on a phone.
   is now kept for 12 hours in a report, because the wait can outlast the ordinary half hour.
 - **What the copy fetched is counted at the network**, for its own reads only. The completion line tells it apart from what was already there from the player.
 
-**The row says why it creeps** (added later the same day; the words are the coordinator's choice, Dewi was away):
+**The row says why it creeps** (added later the same day; the words are the coordinator's choice):
 `⬇️ Web → 📱 Phone · 43% · 🎧 saved as you play it`.
 
 - It is a kind of download state beside "Waiting for Wi-Fi" (`DownloadPhase.BehindThePlayer`), so the one function for these words

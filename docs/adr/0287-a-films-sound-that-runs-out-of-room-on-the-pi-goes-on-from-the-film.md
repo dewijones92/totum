@@ -7,7 +7,7 @@ updated: 2026-12-25
 
 # 287. A film's sound that runs out of room on the Pi goes on from the film
 
-- Status: Accepted (the coordinator's yes while Dewi is away). Not yet seen on a phone with the real Pi.
+- Status: Accepted (the coordinator's yes). Not yet seen on a phone with the real Pi.
 - Date: 2026-12-25
 - Extends: [ADR 70](0070-listen-and-watch-follow-the-picture-not-the-pillar.md) (Listen plays a torrent's sound-only stream)
 

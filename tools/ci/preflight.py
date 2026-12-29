@@ -1690,6 +1690,40 @@ def check_example_titles_are_made_up() -> int:
     return problems
 
 
+# The repo is public. When its owner is not at home is nobody's business, and it says nothing about a decision.
+OWNER_NOT_AT_HOME = re.compile(
+    r"\bDewi,?\s+(?:who\s+)?(?:is|was|will\s+be)\s+(?:still\s+)?(?:away|abroad|travelling|on\s+holiday|not\s+(?:at\s+)?home)\b"
+    r"|\b(?:when|until|once|while|after|before)\s+Dewi\s+(?:is|was|gets|comes|returns)\s+(?:back|home)\b", re.I,
+)
+
+
+def says_the_owner_is_away(text: str) -> list[int]:
+    """The line of each place, also where a line break falls inside it."""
+    return [text.count("\n", 0, found.start()) + 1 for found in OWNER_NOT_AT_HOME.finditer(text)]
+
+
+def texts_that_name_the_owner() -> dict[str, str]:
+    listed = subprocess.run(
+        ["git", "grep", "-lzIi", "--untracked", "-w", "-F", "Dewi"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split("\0")
+    return {name: (ROOT / name).read_text(errors="replace") for name in listed if name}
+
+
+def check_nothing_says_the_owner_is_away() -> int:
+    problems = 0
+    texts = texts_that_name_the_owner()
+    for path, text in sorted(texts.items()):
+        for number in says_the_owner_is_away(text):
+            problems += fail(
+                f"{path}:{number} says when Dewi is not at home. This repo is public: write who chose "
+                "(\"the choices are Claude's\") or what it waits for (\"a real phone\"), and leave the rest out."
+            )
+    if not problems:
+        print(f"  ok: nothing says when the owner is not at home ({len(texts)} files name them)")
+    return problems
+
+
 def main() -> int:
     options = argparse.ArgumentParser(description="The parts of CI that the Gradle gate cannot see.")
     options.add_argument("--evidence", type=pathlib.Path, help="an existing folder for the names of some suites' tests")
@@ -1734,6 +1768,7 @@ def main() -> int:
     problems += check_no_file_that_must_not_be_pushed()
     problems += check_required_checks_always_report()
     problems += check_example_titles_are_made_up()
+    problems += check_nothing_says_the_owner_is_away()
     problems += check_workflow_reach(workflow)
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")
