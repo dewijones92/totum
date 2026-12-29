@@ -382,3 +382,5 @@ command).
 - [🖼️ Photos on every nearby device, Totum TV first, and the album picture with a song](totum-tv-photos-and-album-pictures.md) — open, the first pull request after Totum TV (ADR 297)
 - [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open: written, to try on a real TV (ADR 324)
 - [📺 Totum TV receives more from other apps](totum-tv-receives-more-from-other-apps.md) — open: other people's apps to try, photos, no gaps (ADR 315)
+- [📌 The clock's padlock can also keep Totum open](clock-lock-can-also-keep-the-app-open.md) — open (ADR 337)
+- [📺 The big timer on Totum TV](clock-on-totum-tv.md) — open (ADR 337)

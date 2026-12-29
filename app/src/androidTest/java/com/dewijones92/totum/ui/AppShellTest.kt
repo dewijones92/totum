@@ -2,12 +2,14 @@ package com.dewijones92.totum.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -50,8 +52,8 @@ class AppShellTest {
     @Test
     fun tappingLibrary_showsLibraryPillar() {
         composeTestRule.onNodeWithText(text(R.string.destination_library)).performClick()
-        composeTestRule.onNodeWithText(text(R.string.stats_tile)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(text(R.string.library_downloads)).performClick()
+        composeTestRule.onNodeWithTag(LIBRARY_LIST_TAG).assertIsDisplayed()
+        composeTestRule.openDownloadsInLibrary()
         composeTestRule.onNodeWithText(text(R.string.library_empty_headline)).assertExists()
     }
 }

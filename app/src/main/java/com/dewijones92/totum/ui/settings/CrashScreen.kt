@@ -37,6 +37,7 @@ import com.dewijones92.totum.diagnostics.ReportFate
 import com.dewijones92.totum.diagnostics.fate
 import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.ui.common.rememberSuspendCopier
+import com.dewijones92.totum.ui.report.ReportStatusLine
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId

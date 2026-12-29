@@ -39,6 +39,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:lib:extractors` | Android | `totumExtractors()`: Media3's extractors with what real files need (MP3 in an AVI cut into whole frames, an MKV whose tracks come last, the frame rate). Both Android apps read files with it. Builds for Android 7. Kover-exempt ([ADR 87](adr/0087-mp3-in-an-avi-is-cut-into-whole-frames.md)). |
 | `:lib:media3-ffmpeg` | Android | Media3's own FFmpeg sound decoder, its files unchanged, for Totum TV. The native half is built from FFmpeg's source on GitHub and is not in the repo. Builds for Android 7. Kover-exempt ([ADR 324](adr/0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md)). |
 | `:lib:reminders` | pure JVM | The reminder kit shared by the side quests (ADR 17); its Android half is `app/…/reminders/kit/`. |
+| `:lib:clock` | pure JVM | The clock (ADR 337): timers counted in elapsed time, the stopwatch, ready-made timers, the rules of the big view. `explicitApi()`. Android half in `app/…/clock/`. |
 | `:lib:dailyalarms` | pure JVM | Daily alarms (ADR 18): `DailyAlarm` and the per-day state machine. Android half in `app/…/dailyalarms/`. |
 | `:lib:stats` | pure JVM | The stats log's events and every aggregation (ADR 44). |
 | `server/` | the Pi | What the app talks to on the home Pi, one compose project each (ADR 85). See `server/README.md`. |
@@ -300,6 +301,9 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   lock-screen helper and a JSON prefs store.
 - `:lib:stats` — the stats log's events and every aggregation, pure; `app/…/stats/` records them and
   `app/…/ui/stats/` shows them (ADR 44).
+- `:lib:clock` — **Clock** (ADR 337): one `ClockMachine` for every change to a timer, the stopwatch and the choices.
+  `app/…/clock/` holds the controller, `TimerEndService` (systemExempted foreground service that owns the end sound), the
+  notifications, receiver, tile, page and big view. The big view uses the player's padlock (`ui/common/PadlockStage.kt`).
 - `:lib:dailyalarms` — **Daily alarms** (ADR 18): `DailyAlarm` and the per-day state machine.
   `app/…/dailyalarms/` holds the controller, `RingService` (systemExempted foreground service that owns
   the ringing), the question and ring screens, notifications, receiver, tile and settings.
