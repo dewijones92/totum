@@ -90,7 +90,7 @@ public class TvPort(
             return no(TvNo(refusal.name))
         }
         val host = if (':' in request.from) "[${request.from}]" else request.from
-        Diag.log(TAG, "dewidebug \"${phone.name}\" asks this TV to come to $host:$port")
+        Diag.log(TAG, "dewidebug \"${phone.name}\" (${phone.inLogs}) asks this TV to come to $host:$port")
         val known = keepsWhatItSays(phone, query)
         onInvited(TvInvitation(known, "http://$host:$port", TvKeys.screenKey(phone.secret, once)))
         return yes("{}")

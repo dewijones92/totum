@@ -7,6 +7,9 @@ public class PairedPhone(
     public val secret: String,
     public val visit: TvVisit? = null,
 ) {
+    /** For the log, which outlives a visit: the name is said there only when it pairs or calls. */
+    internal val inLogs: String get() = "phone ${id.take(LETTERS_IN_LOGS)}"
+
     internal val known: KnownPhone get() = KnownPhone(id, name, visit?.stay ?: TvStay.Mine)
 
     internal fun with(visit: TvVisit?) = PairedPhone(id, name, secret, visit)
@@ -19,6 +22,10 @@ public class PairedPhone(
     }
 
     override fun toString(): String = "PairedPhone($id, $name, $visit)"
+
+    private companion object {
+        const val LETTERS_IN_LOGS = 8
+    }
 }
 
 /** The same phone for a screen, without its secret. */

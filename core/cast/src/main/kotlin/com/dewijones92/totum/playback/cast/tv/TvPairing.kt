@@ -84,12 +84,13 @@ public class TvPairing(
         current.attempt = null
         val accepted = attempt.srp.judge(phoneKey, proof) ?: return refuse(current, now)
         val secret = TvKeys.secret(accepted.sessionKey, current.phoneId, tvId())
-        memory.keep(PairedPhone(current.phoneId, current.phoneName, secret, visit))
+        val phone = PairedPhone(current.phoneId, current.phoneName, secret, visit)
+        memory.keep(phone)
         open = null
         wrong = 0
         locks = 0
         note(TvPairingShown.Paired(current.phoneName), now + NOTE_LASTS_MS)
-        Diag.log(TAG, "dewidebug paired with \"${current.phoneName}\" [visit=${visit != null}]")
+        Diag.log(TAG, "dewidebug paired with \"${phone.name}\" (${phone.inLogs}) [visit=${visit != null}]")
         return TvPairingAnswer.Paired(TvPairingProof(TvWire.hex(accepted.proof)))
     }
 

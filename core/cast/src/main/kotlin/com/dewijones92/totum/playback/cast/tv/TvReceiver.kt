@@ -130,7 +130,7 @@ public class TvReceiver(
 
     public fun forget(phoneId: String) {
         val phone = memory.phones().firstOrNull { it.id == phoneId } ?: return
-        Diag.log(TAG, "dewidebug \"${phone.name}\" is forgotten")
+        Diag.log(TAG, "dewidebug ${phone.inLogs} is forgotten")
         memory.forget(phoneId)
         session?.takeIf { it.phoneId == phoneId }?.leave()
         if (lost == phone.name) lost = null
@@ -147,7 +147,7 @@ public class TvReceiver(
                 visit.isOver(now) -> {
                     val began = (now - visit.beganMs) / MS_PER_MIN
                     val quiet = (now - visit.usedMs) / MS_PER_MIN
-                    Diag.log(TAG, "dewidebug the visit of \"${phone.name}\" is over [min=$began, quiet=$quiet]")
+                    Diag.log(TAG, "dewidebug the visit of ${phone.inLogs} is over [min=$began, quiet=$quiet]")
                     forget(phone.id)
                 }
                 visit.usedMs - before.usedMs >= NOTES_USE_MS -> memory.renew(phone.with(visit))

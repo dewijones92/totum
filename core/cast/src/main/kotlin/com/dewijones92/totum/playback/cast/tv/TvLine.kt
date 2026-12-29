@@ -24,6 +24,7 @@ internal class TvLine(
 
     val phoneId: String get() = invitation.phone.id
     val phone: String get() = invitation.phone.name
+    val inLogs: String get() = invitation.phone.inLogs
 
     fun hello(): UpnpAnswer? = call(
         "hello",
@@ -65,7 +66,7 @@ internal class TvLine(
         val inARow = unanswered.incrementAndGet()
         if (inARow == 1 || inARow % LOG_EVERY == 0) {
             val why = "${e.javaClass.simpleName}: ${e.message}"
-            Diag.warn(TAG, "dewidebug \"$phone\" did not answer $name ($why) [in a row=$inARow]")
+            Diag.warn(TAG, "dewidebug $inLogs did not answer $name ($why) [in a row=$inARow]")
         }
         null
     }

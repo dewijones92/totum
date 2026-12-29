@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.tv
 
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -144,6 +145,21 @@ class AVisitedTvForgetsTest {
         home.receiver.forgetEverything()
 
         assertNothingIsLeft()
+    }
+
+    @Test
+    fun `the log says which phone is forgotten by letters of its id, and its name no more`() {
+        home.pair(StayChoice.VISIT)
+        plays()
+        Breadcrumbs.clear()
+
+        home.hoursGoBy(24.1)
+        waits()
+
+        val said = Breadcrumbs.snapshot().filter { it.tag == "tv-receiver" }.map { it.message }
+        assertTrue("$said", said.any { "the visit of phone phone-1 is over" in it })
+        assertTrue("$said", said.any { "the link to phone phone-1 is over" in it })
+        assertEquals(emptyList<String>(), said.filter { home.paired.phoneName in it })
     }
 
     @Test

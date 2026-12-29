@@ -61,4 +61,7 @@ was just switched on may not know the time yet. A clock that jumps forward ends 
 - A visit of several days asks for a PIN each day.
 - A film that plays when the 24 hours are over is stopped. That is the price of "whatever happens".
 - After 6 quiet hours the phone does not know yet that the TV forgot it. The next tap says so, and the one after it asks for the PIN.
+- What else a visited TV keeps: only Totum TV's own settings, with no log file, no picture on its disk and no backup. Android's system log has the
+  phone's name from when it paired and called, until newer lines push it out. From then on, and when it is forgotten, the log says only the first
+  letters of the phone's id.
 - Android's own list of recent apps can show the last picture of Totum TV until it is used again. Nothing here clears it.
