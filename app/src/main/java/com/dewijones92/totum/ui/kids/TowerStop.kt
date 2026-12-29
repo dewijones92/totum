@@ -15,7 +15,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -42,9 +41,9 @@ import kotlin.random.Random
 @Composable
 internal fun TowerStop(travels: Travels, look: Look) {
     var tower by remember { mutableStateOf(Harbour.tower(travels.size, Random)) }
-    WholeStop(travels, look, "castle", tower.done, ground = { GroundAt(Place.SEASIDE, look) }) { board ->
-        val bench = remember(board) { Bench(board, tower.pieces.size, pairs = true) }
-        val walls = remember(board) { WallsIn(board, bench.room, tower.pieces.size) }
+    WholeStop(travels, look, "castle", tower.done, ground = { GroundAt(Place.SEASIDE, look, sand = true) }) { board ->
+        val bench = remember(board) { Bench(board, tower.pieces.size, low = true) }
+        val walls = remember(board) { WallsIn(board, bench, tower.pieces.size) }
         (tower.pieces.indices - tower.placed).forEach { nth ->
             Planned(walls.wide(nth), walls.tall, walls.corner(nth), Modifier.testTag("$KIDS_PLAN_TAG$nth"))
         }
@@ -52,7 +51,7 @@ internal fun TowerStop(travels: Travels, look: Look) {
             Block(nth, walls.wide(nth), walls.tall, walls.corner(nth), Modifier.testTag("$KIDS_WALL_TAG$nth"))
         }
         if (tower.done) {
-            val side = board.share(0.2f)
+            val side = board.share(walls.flag)
             Hopping("🚩", side, now = true, look, Modifier.standing(board, side) { walls.top(tower.pieces.size) })
         }
         val puzzle = PuzzleLook(
@@ -60,29 +59,32 @@ internal fun TowerStop(travels: Travels, look: Look) {
             tag = KIDS_BLOCK_TAG,
             word = { Words.numbers[it].id.value },
             goes = { walls.middle(tower.placed.size) },
-            reach = 0.6f,
+            reach = 0f,
+            holds = { foot -> 0.takeIf { board.spot(foot).x < walls.right } },
             asksOn = false,
             atLast = listOf("castle", "flag"),
         )
-        Puzzling(board, bench, tower, puzzle, travels, { tower = it }) { nth, side ->
-            val px = with(LocalDensity.current) { side.toPx() }
-            val scale = px / walls.wide(0)
-            Block(nth, walls.wide(nth) * scale, walls.tall * scale, corner = null, Modifier)
+        Puzzling(board, bench, tower, puzzle, travels, { tower = it }) { nth, _ ->
+            Block(nth, walls.wide(nth), walls.tall, corner = null, Modifier.testTag("$KIDS_LOOSE_TAG$nth"))
         }
     }
 }
 
-private class WallsIn(private val board: Board, private val room: Rect, private val many: Int) {
-    private val widest = minOf(room.width * 0.86f, board.side * 0.62f)
-    val tall = minOf(room.height * 0.74f / many, widest * 0.52f)
+private class WallsIn(private val board: Board, bench: Bench, private val many: Int) {
+    private val middle = bench.room.center.x
+    private val foot = board.high * Bench.FLOOR
+    val tall = bench.piece.height
+    val flag: Float = minOf(0.2f, (foot - tall * many) / board.side)
+    private val widest = bench.piece.width
+    val right = middle + widest / 2
 
     fun wide(nth: Int): Float = widest * (1f - 0.62f * nth / (many - 1))
 
-    fun corner(nth: Int) = Offset(room.center.x - wide(nth) / 2, room.bottom - board.high * 0.03f - tall * (nth + 1))
+    fun corner(nth: Int) = Offset(middle - wide(nth) / 2, foot - tall * (nth + 1))
 
     fun middle(nth: Int): Dot = board.dot(corner(nth) + Offset(wide(nth), tall) / 2f)
 
-    fun top(done: Int): Dot = board.dot(Offset(room.center.x, room.bottom - board.high * 0.03f - tall * done))
+    fun top(done: Int): Dot = board.dot(Offset(middle, foot - tall * done))
 }
 
 @Composable
@@ -144,6 +146,7 @@ private fun DrawScope.wall(nth: Int) {
 }
 
 internal const val KIDS_BLOCK_TAG = "kids-block-"
+internal const val KIDS_LOOSE_TAG = "kids-loose-"
 internal const val KIDS_WALL_TAG = "kids-wall-"
 internal const val KIDS_PLAN_TAG = "kids-plan-"
 private const val TOOTH = 0.2f

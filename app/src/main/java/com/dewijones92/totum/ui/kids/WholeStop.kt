@@ -52,8 +52,8 @@ private fun Modifier.noticesAHand(practice: Practice) = pointerInput(practice) {
 }
 
 @Composable
-internal fun GroundAt(place: Place, look: Look, night: Boolean = false) =
-    Scenery(place, airOfTheRide(night), look.clock, Modifier.fillMaxSize())
+internal fun GroundAt(place: Place, look: Look, night: Boolean = false, sand: Boolean = false) =
+    Scenery(place, airOfTheRide(night), look.clock, Modifier.fillMaxSize(), sand = sand)
 
 @Composable
 internal fun Hopping(drawn: String, side: Dp, now: Boolean, look: Look, modifier: Modifier = Modifier) =

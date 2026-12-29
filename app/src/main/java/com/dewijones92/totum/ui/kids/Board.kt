@@ -72,10 +72,10 @@ internal fun OnABoard(modifier: Modifier = Modifier, content: @Composable BoxSco
 @Composable
 internal fun Board.share(of: Float): Dp = with(LocalDensity.current) { (side * of).toDp() }
 
-internal fun Modifier.standing(board: Board, side: Dp, at: () -> Dot): Modifier = offset {
+internal fun Modifier.standing(board: Board, side: Dp, wide: Dp = side, at: () -> Dot): Modifier = offset {
     val foot = board.spot(at())
-    IntOffset((foot.x - side.toPx() / 2).roundToInt(), (foot.y - side.toPx()).roundToInt())
-}.size(side)
+    IntOffset((foot.x - wide.toPx() / 2).roundToInt(), (foot.y - side.toPx()).roundToInt())
+}.size(wide, side)
 
 internal class Landing(
     val goals: List<Goal>,
@@ -85,7 +85,7 @@ internal class Landing(
     val takes: (Int, Dot) -> Boolean,
 ) {
     fun aim(board: Board, from: Offset, to: Offset, middle: Offset, othersFly: Boolean): Aim? {
-        holds?.invoke(board.dot(to))?.let { return Aim(it, arrived = true) }
+        holds?.invoke(board.dot(to))?.let { return Aim(it, arrived = true).takeIf { !othersFly || fits(it.goal) } }
         val inUnits = goals.map { it.copy(at = board.unit(board.spot(it.at))) }
         return Aim.of(board.unit(from + middle), board.unit(to + middle), inUnits, reach)
             ?.takeIf { it.sure && !othersFly || fits(it.goal) }
@@ -111,6 +111,7 @@ internal fun Carried(
     lands: Landing,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
+    wide: Dp = side,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val moved = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
@@ -151,7 +152,7 @@ internal fun Carried(
     Box(
         contentAlignment = Alignment.BottomCenter,
         modifier = modifier
-            .standing(board, side) { at }
+            .standing(board, side, wide) { at }
             .graphicsLayer {
                 translationX = moved.value.x
                 translationY = moved.value.y

@@ -94,6 +94,13 @@ Six tunes instead of three, six star pictures instead of three (new: a rocket, a
 
 The largest size of all 19 places is played to its end by a test on 360 × 640 and 640 × 360 dp, with animations and without. If one does not fit, its layout changes, or it gets smaller on every screen: the story is the same everywhere.
 
+The pictures of that test changed one layout, the castle's. Its loose blocks lay under it, which left each floor 19 dp on the smallest screen and hung the castle in the air. The rule is now one for all loose pieces, `Bench`:
+
+- Things about as high as they are wide lie beside the scene on a board clearly wider than it is high, and below it on any other. They need width.
+- Low blocks need height, so they lie beside on every board. The scene has a third of the width there and the whole height, and a loose block is exactly as large as its place.
+
+The nine other places with loose pieces were worked out for the nearly square board of 640 × 360 dp as well. With the pieces beside it, the scene would be smaller, often by half; only the bones with four pieces missing would be as large as now. So they stay as they were.
+
 ## What follows from it
 
 - The rules are pure code in `lib/kids`. Tests play ten rounds of the story as a child who does well, one who struggles, one who changes in the middle, one who touches everything, and one who walked away.
