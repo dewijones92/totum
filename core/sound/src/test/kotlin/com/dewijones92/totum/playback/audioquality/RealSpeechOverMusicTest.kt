@@ -1,14 +1,10 @@
 package com.dewijones92.totum.playback.audioquality
 
 import com.dewijones92.totum.playback.LoudnessBoost
-import com.dewijones92.totum.playback.SpeechGate
-import com.dewijones92.totum.playback.SpeechModel
-import com.dewijones92.totum.playback.SpeechTrack
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.audioquality.RealSpeech.RATE
 import com.dewijones92.totum.playback.audioquality.RealSpeech.clip
 import com.dewijones92.totum.playback.audioquality.RealSpeech.gained
-import com.dewijones92.totum.playback.audioquality.RealSpeech.speechWeights
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,18 +33,12 @@ class RealSpeechOverMusicTest {
         return beat * listOf(220.0, 277.18, 329.63).sumOf { hz -> sin(2 * PI * hz * t) } / 3
     }
 
-    private fun run(gate: SpeechGate): ShortArray {
-        val track = SpeechTrack(SpeechModel(speechWeights), RATE)
-        val boost = LoudnessBoost(RATE).apply {
-            level = VolumeBoost.AUTO
-            speechGate = gate
-            speech = track::isSpeech
-        }
+    private fun run(way: VolumeBoost): ShortArray {
+        val boost = LoudnessBoost(RATE).apply { level = way }
         val out = ArrayList<Short>(mixed.size)
         var at = 0
         while (at < mixed.size) {
             val end = minOf(mixed.size, at + CHUNK)
-            for (k in at until end) track.push(mixed[k] / FULL.toFloat())
             val result = boost.process(mixed.copyOfRange(at, end), end - at)
             for (k in 0 until boost.outputSamples) out += result[k]
             at = end
@@ -64,44 +54,22 @@ class RealSpeechOverMusicTest {
         return sqrt(sum / (minOf(to, size) - from))
     }
 
-    private val bedWindow = RATE * 4 to RATE * MUSIC_SECONDS
-    private val voiceWindow = musicAlone + RATE * 5 to musicAlone + RATE * VOICE_SECONDS
-
     @Test
-    fun `lifting only speech leaves the music bed alone and lifts the voice over it`() {
-        val out = run(SpeechGate.LIFT)
-        val bed = out.rms(bedWindow.first, bedWindow.second) / mixed.rms(bedWindow.first, bedWindow.second)
-        val talk = out.rms(voiceWindow.first, voiceWindow.second) / mixed.rms(voiceWindow.first, voiceWindow.second)
-        println("dewidebug speech-over-music LIFT: bed ${"%.2f".format(bed)}x, voice section ${"%.1f".format(talk)}x")
-        assertEquals("the bed came out at ${"%.2f".format(bed)}x", 1.0, bed, BED_TOLERANCE)
-        assertTrue("the voice section came out at ${"%.1f".format(talk)}x", talk > LIFTED)
+    fun `after a loud music intro evening out has the quiet voice loud at once`() {
+        val auto = run(VolumeBoost.AUTO)
+        val even = run(VolumeBoost.EVEN_OUT)
+        val from = musicAlone + RATE / 2
+        val to = musicAlone + RATE * 3
+        val autoEarly = auto.rms(from, to)
+        val evenEarly = even.rms(from, to)
+        val heard = "first seconds AUTO ${autoEarly.toInt()}, EVEN_OUT ${evenEarly.toInt()}"
+        println("dewidebug speech after loud music: $heard")
+        assertTrue(heard, evenEarly > autoEarly * EARLY_ADVANTAGE)
     }
 
     @Test
-    fun `after a loud music intro, measuring only speech has the voice loud while measuring everything lags`() {
-        val today = run(SpeechGate.OFF)
-        val measured = run(SpeechGate.MEASURE)
-        val early = musicAlone + RATE / 2 to musicAlone + RATE * 3
-        val todayEarly = today.rms(early.first, early.second)
-        val measuredEarly = measured.rms(early.first, early.second)
-        val todayLate = today.rms(voiceWindow.first, voiceWindow.second)
-        val measuredLate = measured.rms(voiceWindow.first, voiceWindow.second)
-        println(
-            "dewidebug speech-over-music MEASURE: first seconds today ${todayEarly.toInt()} measured " +
-                "${measuredEarly.toInt()}; later today ${todayLate.toInt()} measured ${measuredLate.toInt()}",
-        )
-        assertTrue(
-            "first seconds: today ${todayEarly.toInt()}, measured ${measuredEarly.toInt()}; " +
-                "later: today ${todayLate.toInt()}, measured ${measuredLate.toInt()}",
-            measuredEarly > todayEarly * EARLY_ADVANTAGE && measuredLate >= todayLate,
-        )
-    }
-
-    @Test
-    fun `neither way clips`() {
-        listOf(SpeechGate.MEASURE, SpeechGate.LIFT).forEach { gate ->
-            assertEquals(gate.name, 0, run(gate).count { abs(it.toInt()) >= Short.MAX_VALUE - 1 })
-        }
+    fun `it does not clip`() {
+        assertEquals(0, run(VolumeBoost.EVEN_OUT).count { abs(it.toInt()) >= Short.MAX_VALUE - 1 })
     }
 
     private companion object {
@@ -113,8 +81,6 @@ class RealSpeechOverMusicTest {
         const val BEATS_PER_SECOND = 2.0
         const val FULL = 32_767.0
         const val CHUNK = 4_096
-        const val BED_TOLERANCE = 0.2
-        const val LIFTED = 3.0
         const val EARLY_ADVANTAGE = 2.0
     }
 }

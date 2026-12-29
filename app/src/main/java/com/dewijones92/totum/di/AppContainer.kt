@@ -89,6 +89,8 @@ import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.data.history.KnownItems
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayedOn
+import com.dewijones92.totum.data.home.DeviceBookClient
+import com.dewijones92.totum.data.home.DeviceTeller
 import com.dewijones92.totum.data.home.FileLastHeard
 import com.dewijones92.totum.data.home.FileOutbox
 import com.dewijones92.totum.data.home.HomeJobState
@@ -97,6 +99,7 @@ import com.dewijones92.totum.data.home.HomeSignIn
 import com.dewijones92.totum.data.home.HomeSignInClient
 import com.dewijones92.totum.data.home.JellyfinApi
 import com.dewijones92.totum.data.home.JellyfinClient
+import com.dewijones92.totum.data.home.SignedInDevicesClient
 import com.dewijones92.totum.data.home.TargetsClient
 import com.dewijones92.totum.data.home.seriesRunOf
 import com.dewijones92.totum.data.importexport.OpmlExporter
@@ -106,6 +109,7 @@ import com.dewijones92.totum.data.inbox.NewFromPhones
 import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.inbox.PhoneInboxClient
 import com.dewijones92.totum.data.inbox.PhoneInboxSync
+import com.dewijones92.totum.data.labels.LabelBook
 import com.dewijones92.totum.data.moments.FileMomentStore
 import com.dewijones92.totum.data.moments.Moments
 import com.dewijones92.totum.data.net.HttpTextFetcher
@@ -167,6 +171,7 @@ import com.dewijones92.totum.database.RoomAccountProgressOutbox
 import com.dewijones92.totum.database.RoomChannelLatestStore
 import com.dewijones92.totum.database.RoomDownloadStore
 import com.dewijones92.totum.database.RoomFeedCache
+import com.dewijones92.totum.database.RoomItemLabelStore
 import com.dewijones92.totum.database.RoomLocalPlaylistStore
 import com.dewijones92.totum.database.RoomPlayHistoryStore
 import com.dewijones92.totum.database.RoomPlaybackProgressStore
@@ -272,7 +277,17 @@ import com.dewijones92.totum.groups.GroupNewsNotifier
 import com.dewijones92.totum.groups.PublishDays
 import com.dewijones92.totum.groups.diagnostics
 import com.dewijones92.totum.homeserver.HomeServerSignIn
+import com.dewijones92.totum.homeserver.MyDevices
+import com.dewijones92.totum.homeserver.PrefsChosenName
 import com.dewijones92.totum.homeserver.PrefsHomeSignInStore
+import com.dewijones92.totum.homeserver.PrefsSeenSignIns
+import com.dewijones92.totum.homeserver.PrivateDeviceWords
+import com.dewijones92.totum.homeserver.SignInName
+import com.dewijones92.totum.homeserver.deviceLabelsKeptOn
+import com.dewijones92.totum.homeserver.factsOfThisDevice
+import com.dewijones92.totum.homeserver.modelOfThisDevice
+import com.dewijones92.totum.homeserver.nameGivenInAndroid
+import com.dewijones92.totum.homeserver.withDeviceLabels
 import com.dewijones92.totum.importexport.SubscriptionImporter
 import com.dewijones92.totum.inbox.PhoneInboxHub
 import com.dewijones92.totum.innertube.actions.HttpYouTubeActions
@@ -654,6 +669,12 @@ interface AppContainer {
 
     /** Signs this phone in to the home server. */
     val homeServerSignIn: HomeServerSignIn
+
+    /** What this device is called there. */
+    val signInName: SignInName
+
+    /** Every device signed in to the home server, and what is known about each. */
+    val myDevices: MyDevices
     val torrentSubtitles: TorrentSidecarSubtitles?
     val torrentsSeen: TorrentsSeen?
 
@@ -920,6 +941,7 @@ interface AppContainer {
     val itemNotificationActions: ItemNotificationActions
     val randomStarts: RandomStarts
     val albumYears: AlbumYears
+    val labelBook: LabelBook
 }
 
 // The count is the app's whole integration surface — every start*/install* entry point the
@@ -961,7 +983,12 @@ class DefaultAppContainer(
         DefaultPodcastRepository(
             fetcher = textFetcher,
             store = RoomSubscriptionStore(database.podcastDao(), RoomSubscriptionStore.SourceType.PODCAST),
+            onWords = { labelBook.read(it, "a feed") },
         )
+    }
+
+    override val labelBook: LabelBook by lazy {
+        LabelBook(RoomItemLabelStore(database.itemLabelDao()), applicationScope)
     }
 
     override val channelRepository: ChannelRepository by lazy {
@@ -1261,6 +1288,26 @@ class DefaultAppContainer(
             applicationScope,
             context.getString(R.string.home_server_signing_in),
         )
+    }
+
+    override val signInName: SignInName by lazy {
+        SignInName({ requesterIdentity.requester().id }, { nameGivenInAndroid(context) }, PrefsChosenName(context))
+    }
+
+    private val deviceLabels by lazy { deviceLabelsKeptOn(context) }
+
+    override val myDevices: MyDevices by lazy {
+        val base = { appPreferences.settings.value.homeServerBase }
+        val token = { appPreferences.settings.value.homeServerToken }
+        val signedIn = SignedInDevicesClient(httpClient, base, token)
+        val book = DeviceBookClient(httpClient, { "https://totum.${base()}/fetch" }, token)
+        val teller = DeviceTeller(signedIn, book, token, { requesterIdentity.requester().id }, {
+            val playsOn = playbackController.castDevice.value ?: playbackController.nearbyDeviceName.value
+            withContext(Dispatchers.IO) { factsOfThisDevice(context) }
+                .copy(waiting = playbackQueue.state.value.upNext.size, playsOn = playsOn.orEmpty())
+        })
+        val words = PrivateDeviceWords(modelOfThisDevice()) { deviceLabels.labels.value.words }
+        MyDevices(signedIn, book, teller, PrefsSeenSignIns(context), deviceLabels, words)
     }
     override val torrentsSeen: TorrentsSeen? by lazy { TorrentsSeen(File(context.filesDir, "torrents-seen.json")) }
 
@@ -1567,7 +1614,7 @@ class DefaultAppContainer(
                 .withDailyAlarms(dailyAlarms).withClock(clock).withRecorderChoices(RecorderChoiceStore(context))
                 .withKidTv(kidTv).withKidsCorner(kidsCorner).withTreat(treat).withPhoneUse(phoneUse)
                 .withPlayOn { targets }.withTargetColours { targets }.withMoments(moments)
-                .withPlayerChoices(playbackSpeedStore, volumeBoostStore),
+                .withPlayerChoices(playbackSpeedStore, volumeBoostStore).withDeviceLabels(deviceLabels),
             appVersion = BuildConfig.VERSION_NAME,
             extras = BackupService.Extras(
                 groups = sourceGroupStore,
@@ -1584,10 +1631,12 @@ class DefaultAppContainer(
                     "daily-alarms" to dailyAlarms.view.map { it.alarms }.distinctUntilChanged(),
                     "clock" to clock.view.map { ClockCodec.encodeKept(it) }.distinctUntilChanged(),
                     "target-colours" to flow { emitAll(targets.colourChoices) },
+                    "device-labels" to flow { emitAll(deviceLabels.labels) },
                     "player-choices" to playbackSpeedStore.saves.combine(volumeBoostStore.saves, ::Pair),
                 ),
                 alarmsUntouched = dailyAlarms::hasOnlyUntouchedReadyMade,
                 forYouName = context.getString(R.string.for_you_playlist_name),
+                labels = labelBook,
                 restoredOnANewPhone = dailyAlarms::restoredOnANewPhone,
             ),
         )
@@ -1984,6 +2033,7 @@ class DefaultAppContainer(
                     settings.homeServerToken,
                     settings.prowlarrApiKey,
                     karaoke = karaoke.settings.value,
+                    devices = myDevices.words.all,
                 ).redact(text)
             },
         )
@@ -2144,6 +2194,7 @@ class DefaultAppContainer(
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
+                labels = labelBook::summaryOf,
                 songTracksBytes = { songTracksDir(context).listFiles().orEmpty().sumOf { it.length() } },
                 features = {
                     featureDiagnostics(
@@ -2198,6 +2249,7 @@ class DefaultAppContainer(
                     settings.prowlarrApiKey,
                     keepIdentifiers = true,
                     karaoke = karaoke.settings.value,
+                    devices = myDevices.words.all,
                 )
             },
         )
@@ -2282,7 +2334,8 @@ class DefaultAppContainer(
                 videoPlaybackLauncher,
                 youTubeRelated,
                 musicCatalogue,
-                lengthBackfill
+                lengthBackfill,
+                labelBook,
             ) { homeTorrentServer },
             SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
@@ -2700,7 +2753,10 @@ class DefaultAppContainer(
                     ?: if (networkHealth.now().metered) settings.cellularMaxHeight else settings.wifiMaxHeight
             },
             choices = streamChoices,
-            onResolved = { playbackQueue.adoptFacts(it) },
+            onResolved = { resolved ->
+                playbackQueue.adoptFacts(resolved)
+                applicationScope.launch { labelBook.read(resolved, "a resolved video") }
+            },
             background = applicationScope,
             onPlayBegun = { applicationScope.launch { accountResumePositions.refreshAhead() } },
             sidecarSubtitles = { item -> torrentSubtitles?.forItem(item).orEmpty() },
@@ -3000,7 +3056,7 @@ class DefaultAppContainer(
                     val settings = appPreferences.settings.value
                     reportSecrets(settings.homeServerToken, settings.prowlarrApiKey, karaoke.settings.value)
                 },
-                names = { karaoke.settings.value.names.toList() },
+                names = { (karaoke.settings.value.names + myDevices.words.all).toList() },
                 hosts = { knownHomeHosts(appPreferences.settings.value.homeServerBase) },
                 titleFor = { id, title, author -> aiFeatures.spoilerShield.titleOf(MediaItemId(id), title, author) },
             ),

@@ -11,7 +11,6 @@ import com.dewijones92.totum.domain.decodeSourceSkips
 import com.dewijones92.totum.domain.encodeSourceSkips
 import com.dewijones92.totum.playback.CaptionChoice
 import com.dewijones92.totum.playback.SilenceMode
-import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.settings.DownloadChoice
 import com.dewijones92.totum.settings.DownloadPlace
@@ -39,7 +38,6 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 KEY_CELLULAR_MAX to cellularMaxHeight.toString(),
                 KEY_FEED_HIDDEN to feedHiddenUntilAsked.toString(),
                 KEY_GAPLESS to gaplessQueue.toString(),
-                KEY_SPEECH_GATE to speechGate.name,
                 KEY_EXPLORE to exploreByDefault.toString(),
                 KEY_EXPLORE_CAP to exploreCap.toString(),
                 KEY_REWIND to rewindOnResume.toString(),
@@ -102,7 +100,6 @@ private fun AppPreferences.restorePlayback(restore: SettingsRestore) {
     restore.key(KEY_WIFI_MAX, { it.toIntOrNull() }, ::setWifiMaxHeight)
     restore.key(KEY_CELLULAR_MAX, { it.toIntOrNull() }, ::setCellularMaxHeight)
     restore.key(KEY_GAPLESS, String::flag, ::setGaplessQueue)
-    restore.key(KEY_SPEECH_GATE, { SpeechGate.fromStoredName(it) }, ::setSpeechGate)
     restore.key(KEY_REWIND, String::flag, ::setRewindOnResume)
     restore.key(KEY_SILENT_TAIL, String::flag, ::setSilentTailEnds)
     restore.anyOf(KEY_CAPTIONS_ON, KEY_CAPTION_LANGUAGE) { values ->
@@ -267,7 +264,7 @@ private const val KEY_WIFI_MAX = "wifiMaxHeight"
 private const val KEY_CELLULAR_MAX = "cellularMaxHeight"
 private const val KEY_FEED_HIDDEN = "feedHiddenUntilAsked"
 private const val KEY_GAPLESS = "gaplessQueue"
-private const val KEY_SPEECH_GATE = "speechGate"
+internal const val KEY_SPEECH_GATE = "speechGate"
 private const val KEY_EXPLORE = "exploreByDefault"
 private const val KEY_EXPLORE_CAP = "exploreCap"
 private const val KEY_REWIND = "rewindOnResume"

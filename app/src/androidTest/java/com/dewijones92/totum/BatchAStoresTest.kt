@@ -89,6 +89,34 @@ class BatchAStoresTest {
         }
     }
 
+    @Test
+    fun aStoredSpeechAwareBoostBecomesEvenOutOnceAndIsNeverWrittenAgain() {
+        for (way in listOf("MEASURE", "LIFT")) for (was in listOf(null) + VolumeBoost.entries) {
+            val phone = PrefsOfTheirOwn(context, "speech-aware")
+            try {
+                assertUpgradedOnce(phone, way, was)
+            } finally {
+                phone.clear()
+            }
+        }
+    }
+
+    private fun assertUpgradedOnce(phone: Context, way: String, was: VolumeBoost?) {
+        val settings = phone.getSharedPreferences("totum_settings", Context.MODE_PRIVATE)
+        if (was != null) runBlocking { SharedPrefsVolumeBoostStore(phone).save(was) }
+        settings.edit().putString("speech_gate", way).commit()
+
+        val upgraded = SharedPrefsVolumeBoostStore(phone)
+
+        val expected = if (was == VolumeBoost.AUTO) VolumeBoost.EVEN_OUT else was
+        assertEquals("$was with $way", expected, upgraded.boostChosen())
+        assertFalse("the old value is gone", settings.contains("speech_gate"))
+
+        runBlocking { upgraded.save(VolumeBoost.AUTO) }
+        assertEquals("a later choice stays", VolumeBoost.AUTO, SharedPrefsVolumeBoostStore(phone).boostChosen())
+        assertFalse(settings.contains("speech_gate"))
+    }
+
     private fun playerChoicesOf(phone: Context) = object : BackupService.BackupSettings {
         override fun export(): Map<String, String> = emptyMap()
         override fun restore(values: Map<String, String>) = Unit

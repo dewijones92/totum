@@ -39,12 +39,16 @@ import com.dewijones92.totum.data.group.GroupFeed
 import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.home.DeviceFacts
+import com.dewijones92.totum.data.home.DeviceTeller
 import com.dewijones92.totum.data.home.HomeSignIn
 import com.dewijones92.totum.data.home.HomeSignInClient
 import com.dewijones92.totum.data.home.InMemoryHomeSignInStore
 import com.dewijones92.totum.data.home.PiKnowledge
 import com.dewijones92.totum.data.importexport.OpmlExporter
 import com.dewijones92.totum.data.importexport.SubscriptionImportParser
+import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore
@@ -95,7 +99,12 @@ import com.dewijones92.totum.exsurge.InMemoryExsurgeStore
 import com.dewijones92.totum.exsurge.NoExsurgePorts
 import com.dewijones92.totum.groups.GroupNews
 import com.dewijones92.totum.groups.InMemoryGroupNewsStore
+import com.dewijones92.totum.homeserver.DeviceLabelStore
 import com.dewijones92.totum.homeserver.HomeServerSignIn
+import com.dewijones92.totum.homeserver.InMemoryChosenName
+import com.dewijones92.totum.homeserver.InMemorySeenSignIns
+import com.dewijones92.totum.homeserver.MyDevices
+import com.dewijones92.totum.homeserver.SignInName
 import com.dewijones92.totum.importexport.SubscriptionImporter
 import com.dewijones92.totum.innertube.actions.YouTubeActions
 import com.dewijones92.totum.innertube.actions.fake.FakeYouTubeActions
@@ -448,6 +457,22 @@ class FakeAppContainer(
         )
     }
 
+    override val signInName: SignInName = SignInName({ "a3f9c1d2" }, { "Example Phone" }, InMemoryChosenName())
+
+    val signedInDevices: FakeSignedInDevices = FakeSignedInDevices()
+    val deviceBook: FakeDeviceBook = FakeDeviceBook()
+    var deviceFacts: DeviceFacts = DeviceFacts(kind = DeviceFacts.PHONE, model = "Example Phone", totum = "0.1.0")
+    override val myDevices: MyDevices by lazy {
+        val token = { appPreferences.settings.value.homeServerToken }
+        MyDevices(
+            signedInDevices,
+            deviceBook,
+            DeviceTeller(signedInDevices, deviceBook, token, { "a3f9c1d2" }, { deviceFacts }),
+            InMemorySeenSignIns(),
+            DeviceLabelStore(),
+        )
+    }
+
     override val trail: TrailNavigation by lazy {
         TrailNavigation(PlayTrail(), playbackQueue, CoroutineScope(SupervisorJob()))
     }
@@ -593,6 +618,7 @@ class FakeAppContainer(
         )
     }
     override val groupDownloads: GroupDownloads = GroupDownloads(null, applicationScope)
+    override val labelBook: LabelBook by lazy { LabelBook(InMemoryItemLabelStore(), applicationScope) }
     override val albumYears: AlbumYears by lazy { AlbumYears(musicCatalogue, applicationScope, null) }
     override val stars: Stars by lazy {
         Stars(localPlaylistStore) { id, title, liked -> musicFavourites.setSongLiked(id, title, liked) }
