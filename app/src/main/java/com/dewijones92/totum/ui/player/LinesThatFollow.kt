@@ -30,8 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.indexAt
 import com.dewijones92.totum.data.transcript.Cue
-import com.dewijones92.totum.data.transcript.indexAt
 
 internal const val TRANSCRIPT_LINE_TAG = "transcriptLine"
 

@@ -117,7 +117,7 @@ class AFilmFiledWhereAnOlderOneWasTest {
         until { saved()[NEWER] == filed.path }
 
         home.cancel(OLDER)
-        home.retry(OLDER)
+        home.retry(OLDER, oneOfMany = false)
 
         assertTrue("the newer film was deleted with the older one's id", filed.isFile)
         assertEquals("the newer film", filed.readText())

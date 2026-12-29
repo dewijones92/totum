@@ -33,10 +33,13 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.music.fake.FakeYouTubeMusicCatalogue
+import com.dewijones92.totum.karaoke.SungLine
+import com.dewijones92.totum.karaoke.SungPart
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.waitForNode
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -78,8 +81,12 @@ class TheWordsFollowTheSongTest {
 
     private fun open(all: List<SongWords>, letters: Float) {
         val finder = SongWordsFinder({ WordsAnswer.Found(all) }, InMemoryWordsChoices())
+        open(LyricsLoader(song, FakeYouTubeMusicCatalogue(), finder), letters)
+    }
+
+    private fun open(source: LyricsSource, letters: Float = 1f) {
         compose.setContent {
-            val links = remember { PlayerLinks(lyrics = LyricsLoader(song, FakeYouTubeMusicCatalogue(), finder)) }
+            val links = remember { PlayerLinks(itemId = song.id, lyrics = source) }
             CompositionLocalProvider(
                 LocalPlayerLinks provides links,
                 LocalDensity provides Density(LocalDensity.current.density, letters),
@@ -139,6 +146,26 @@ class TheWordsFollowTheSongTest {
         compose.onNodeWithText(text(R.string.lyrics_nudged_later, "0.1")).performScrollTo()
         compose.onNodeWithText(lamps.lines[1].text).performClick()
         compose.runOnIdle { assertEquals(listOf(LINE_MS + 100), asked.map { it.toMs }) }
+    }
+
+    /** The list was opened during the film, and then Listen was tapped. */
+    @Test
+    fun theOpenListOfAPagesSongFollowsASwitchToTheSound() {
+        val startsAt = MutableStateFlow(LINE_MS)
+        positionMs = LINE_MS + 50
+        open(
+            object : LyricsSource {
+                override val itemId = song.id
+                override val startsAtMs = startsAt
+                override suspend fun load(lengthMs: Long?) =
+                    LyricsState.Sung(lamps.lines.map { SungLine(listOf(SungPart(it.text, it.startMs, it.endMs))) })
+            },
+        )
+        compose.waitForNode(hasText(lamps.lines[0].text).and(isSelected()), WAIT_MS)
+
+        startsAt.value = 0
+
+        compose.waitForNode(hasText(lamps.lines[1].text).and(isSelected()), WAIT_MS)
     }
 
     @Test

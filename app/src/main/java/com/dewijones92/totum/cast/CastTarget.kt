@@ -8,7 +8,6 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.operations.showingEach
 import com.dewijones92.totum.playback.PlaybackState
@@ -227,9 +226,6 @@ fun startCastScreens(container: AppContainer, context: Context) {
     container.applicationScope.tellWhyOnlySound(container.playbackQueue, WhyOnlySound::tell)
 }
 
-private val PlaybackState.replayable: Boolean
-    get() = !hasEnded && !live && kind != MediaKind.PODCAST
-
 private class CastMoves(private val container: AppContainer, private val moving: (Boolean) -> String) {
     private val lastOnPhone = AtomicReference<PlaybackState?>(null)
     private val lastOnTv = AtomicReference<PlaybackState?>(null)
@@ -260,16 +256,20 @@ private class CastMoves(private val container: AppContainer, private val moving:
             states.first { it != null && it.onCastDevice == onTv && !it.castLoading }
         }
         val state = settled ?: states.value ?: before
-        when {
-            state == null -> Diag.log("cast", "moved to $where with nothing played yet; nothing to replay")
-            !state.replayable -> Diag.log(
+        if (state == null) {
+            Diag.log("cast", "moved to $where with nothing played yet; nothing to replay")
+            return
+        }
+        when (afterTheMove(state, onTv, container.songVolumes.playsTheOtherFile(state.itemId))) {
+            AfterTheMove.NOTHING -> Diag.log(
                 "cast",
                 "moved to $where with ${state.itemId.value} " +
                     "(${state.kind}, live=${state.live}, ended=${state.hasEnded}); " +
                     "nothing to replay",
             )
-            onTv && alreadyRightForTheTv(state.itemId) -> Unit
-            else -> replay(where, state, before, settled != null)
+            AfterTheMove.REPLAY -> replay(where, state, before, settled != null)
+            AfterTheMove.REPLAY_UNLESS_RIGHT ->
+                if (!alreadyRightForTheTv(state.itemId)) replay(where, state, before, settled != null)
         }
     }
 

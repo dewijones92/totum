@@ -8,7 +8,7 @@ updated: 2026-12-28
 # 303. One card says what is happening while something is sent to a TV or speaker, and why
 
 - Status: Accepted (26 Dec 2026). Dewi asked for it: *"things like casting or converting: I want the app to clearly say what is going on. Don't
-  worry about being verbose, I like lots of information. Where it makes sense, make it expandable."* How is Claude's while Dewi is away.
+  worry about being verbose, I like lots of information. Where it makes sense, make it expandable."* How is Claude's.
 - Date: 2026-12-26
 - Extends: [ADR 68](0068-cast-a-stream-the-phone-serves.md) and [ADR 156](0156-one-casting-brain-the-pi-casts-with-the-phones-own-code.md)
   (one casting brain), [ADR 294](0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md) (a TV that does not connect)

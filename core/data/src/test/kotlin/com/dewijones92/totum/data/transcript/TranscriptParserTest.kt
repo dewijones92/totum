@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.transcript
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.SubtitleFormat
 import com.dewijones92.totum.common.SubtitleTrack
+import com.dewijones92.totum.common.indexAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

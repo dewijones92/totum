@@ -534,6 +534,7 @@ private fun FullPlayerFor(
             container.sleepTimer,
             state.chapters,
             container.songWords,
+            container.karaoke,
         )
     ) {
         FullPlayerOverlay(
@@ -558,7 +559,7 @@ private fun FullPlayerFor(
             onPlayRelated = watchViewModel::playRelated,
             actions = actions,
             toggles = playbackToggles(state, actions, container, settings)
-                .copy(singer = singerSwitch(container, playing)),
+                .copy(singer = singerSwitch(container, playing), volumes = volumesControl(container, playing)),
             lock = lock,
             queue = upNextControls(container.playbackQueue, upNext).copy(
                 groupMenu = { group, open, onClose ->

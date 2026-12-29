@@ -151,7 +151,7 @@ that is not unreachable breaks the run, the last item of a short queue is not a 
 **What happened.** A failure that is not about reaching the source always sent the deck to the next item. A device that plays nothing went
 through its whole queue in a minute, and the test for it said so on purpose ("any number of ordinary failures never trips it").
 
-**Decision** (Claude's while Dewi is away; the same rule as for a TV the phone casts to, [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)).
+**Decision** (Claude's; the same rule as for a TV the phone casts to, [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)).
 One failure after something played is the item's: the deck goes on, and the failed item stays named with its reason. The first item after
 the device was taken, or a second in a row, is the device's: the deck stops there, keeps the place and hands the device back. Play tries
 that item again. The counting is `DeviceTries` in `:core:cast`, used by the phone's `CastControlPlayer` and the Pi's `TargetDeck`.
