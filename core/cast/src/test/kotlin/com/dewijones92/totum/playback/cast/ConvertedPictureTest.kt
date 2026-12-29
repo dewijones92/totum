@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.Reason
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -18,11 +19,16 @@ class ConvertedPictureTest {
     private val fellBehind = CopyOnWriteArrayList<String>()
     private val none = RangeReader { error("a converted picture reads nothing itself") }
 
-    @After
-    fun tearDown() = opened.forEach { it.close() }
+    private val before = Diag.sink
 
-    private fun picture(engine: PictureEngine) =
-        ConvertedPicture(engine, "film/1", pace, clock::now) { fellBehind += it }.also { opened += it }
+    @After
+    fun tearDown() {
+        opened.forEach { it.close() }
+        Diag.sink = before
+    }
+
+    private fun picture(engine: PictureEngine, idleMs: Long = 60_000) =
+        ConvertedPicture(engine, "film/1", pace, clock::now, idleMs) { fellBehind += it }.also { opened += it }
 
     private fun ConvertedPicture.ready(maxHeight: Int = 1080, soundUs: Long? = null) =
         apply { prepare(maxHeight, null, soundUs) }
@@ -100,6 +106,35 @@ class ConvertedPictureTest {
 
         Thread.sleep(300)
         assertTrue("it worked for ${clock.now()}ms", clock.now() < 5 * 400)
+    }
+
+    @Test
+    fun `when nobody asks for long it lets its codecs go, and goes on where it was`() {
+        val lines = CopyOnWriteArrayList<String>()
+        Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
+        val engine = FakePictureEngine(PictureProbe("video/hevc", 1920, 1080, 4_000_000_000), clock)
+        val picture = picture(engine, idleMs = 100).ready()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (engine.open.get() > 0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals("runs that hold codecs", 0, engine.open.get())
+
+        assertEquals(List(6) { it * 4_000L to 100 }, List(6) { times(picture.segment(it, none)) })
+        assertEquals(listOf(0L, 16_000_000L), engine.plans.map { it.startUs }.take(2))
+        assertTrue("$lines", lines.none { "seek served" in it })
+    }
+
+    @Test
+    fun `the first piece after a jump is not counted as slow, because the codecs open for it`() {
+        val film = PictureProbe("video/hevc", 1920, 1080, 4_000_000_000)
+        val engine = FakePictureEngine(film, clock) { plan, atUs ->
+            val isTheSecondPiece = atUs > plan.startUs + 4_000_000
+            if (plan.startUs > 0 && isTheSecondPiece) Thread.sleep(10_000)
+            if (plan.startUs > 0) 0.5 else 10.0
+        }
+        val picture = picture(engine).ready()
+
+        listOf(100, 200, 300, 400).forEach { picture.segment(it, none) }
+        assertEquals(emptyList<String>(), fellBehind.toList())
     }
 
     @Test

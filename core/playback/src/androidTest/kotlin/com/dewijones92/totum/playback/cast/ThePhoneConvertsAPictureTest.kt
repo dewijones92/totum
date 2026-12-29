@@ -236,9 +236,8 @@ class ThePhoneConvertsAPictureTest {
         assertTrue("the band is on top: ${seen.first()}", seen.all { frame -> frame.top.all { it > 190 } })
     }
 
-    private fun converted(asset: String, pieces: List<Int> = listOf(0, 1)): List<Seen> {
-        return framesSent(CastItem("film", kept(asset).path), pieces)
-    }
+    private fun converted(asset: String, pieces: List<Int> = listOf(0, 1)): List<Seen> =
+        framesSent(CastItem("film", kept(asset).path), pieces)
 
     private fun kept(asset: String): File = File(context.cacheDir, asset).also { file ->
         files += file

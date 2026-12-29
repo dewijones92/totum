@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /** Time that passes only when a fake engine works. */
@@ -23,6 +24,9 @@ internal class FakePictureEngine(
 
     @Volatile var closed = false
 
+    /** How many runs hold its codecs. */
+    val open = AtomicInteger()
+
     /** From the second run on the encoder says something else about itself. */
     var changesItsMind = false
 
@@ -31,6 +35,15 @@ internal class FakePictureEngine(
 
     override fun convert(plan: ConvertPlan, sink: ConvertSink) {
         plans += plan
+        open.incrementAndGet()
+        try {
+            makePictures(plan, sink)
+        } finally {
+            open.decrementAndGet()
+        }
+    }
+
+    private fun makePictures(plan: ConvertPlan, sink: ConvertSink) {
         val pps = if (changesItsMind && plans.size > 1) OTHER_PPS else PPS
         sink.parameters(START + SPS + START + pps)
         var late = 0

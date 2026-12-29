@@ -26,7 +26,8 @@ internal interface PieceRun {
 
 /**
  * Numbered pieces, made on a thread of their own from the one that is asked for. It keeps [ahead] pieces ahead of the
- * device and then waits. A piece from somewhere else begins a new run there.
+ * device and then waits. A piece from somewhere else begins a new run there. With nobody asking for [idleMs] the run
+ * ends, and the next piece that is missing begins another.
  */
 internal class PiecesOnDemand(
     private val what: String,
@@ -36,6 +37,7 @@ internal class PiecesOnDemand(
     private val ahead: Int = AHEAD,
     private val keepBehind: Int = KEEP_BEHIND,
     private val waitMs: Long = WAIT_MS,
+    private val idleMs: Long = Long.MAX_VALUE,
 ) {
     private val name = "$what $label"
     private val store = MadeSegments(name, keep)
@@ -49,12 +51,14 @@ internal class PiecesOnDemand(
     private var closed = false
     private var failure: Throwable? = null
     private var lastAsked = -1
+    private var lastAskedAt = System.nanoTime()
 
     @Volatile
     private var generation: Any? = null
 
     fun get(n: Int): ByteArray = synchronized(lock) {
         val askedAt = System.nanoTime()
+        lastAskedAt = askedAt
         wantedUpTo = maxOf(wantedUpTo, n + ahead)
         val before = lastAsked
         lastAsked = n
@@ -127,6 +131,12 @@ internal class PiecesOnDemand(
         producer = Thread({ produce(n, sourceUs, mine) }, "cast-$what-$label").apply { start() }
     }
 
+    private fun endUntilAsked() {
+        generation = null
+        producer = null
+        Diag.log("cast", "dewidebug $name: nobody asked for ${idleMs}ms, so it ends at segment $produced until they do")
+    }
+
     private fun runFor(mine: Any) = object : PieceRun {
         @Volatile
         private var metKept = false
@@ -134,7 +144,10 @@ internal class PiecesOnDemand(
         override fun stale() = generation !== mine || closed || metKept
 
         override fun waitWhileAhead(piece: Int) = synchronized(lock) {
-            while (!store.keeping && piece > wantedUpTo && !stale()) lock.wait(IDLE_WAIT_MS)
+            while (!store.keeping && piece > wantedUpTo && !stale()) {
+                lock.wait(minOf(IDLE_WAIT_MS, idleMs))
+                if ((System.nanoTime() - lastAskedAt) / NANOS_PER_MILLI >= idleMs && !stale()) endUntilAsked()
+            }
         }
 
         override fun publish(piece: Int, bytes: ByteArray, whenTaken: () -> Unit) = synchronized(lock) {

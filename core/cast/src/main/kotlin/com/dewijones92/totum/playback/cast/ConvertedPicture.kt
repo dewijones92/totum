@@ -15,6 +15,7 @@ internal class ConvertedPicture(
     private val label: String,
     private val pace: ConvertPace,
     private val now: () -> Long = System::currentTimeMillis,
+    private val idleMs: Long = IDLE_MS,
     private val fallsBehind: (why: String) -> Unit = {},
 ) : RemuxedVideo {
     private lateinit var made: Making
@@ -76,7 +77,7 @@ internal class ConvertedPicture(
     }
 
     private inner class Making(val shape: ConvertedShape, val endUs: Long, isLast: Boolean) : MadeInPieces {
-        val onDemand = PiecesOnDemand("picture", label, this, ahead = AHEAD, keepBehind = 1, waitMs = WAIT_MS)
+        val onDemand = PiecesOnDemand("picture", label, this, null, AHEAD, keepBehind = 1, WAIT_MS, idleMs)
         private val watch = pace.Watch("picture $label at $shape") { why ->
             pace.wasTooMuch(source, shape)
             fallsBehind(why)
@@ -125,7 +126,7 @@ internal class ConvertedPicture(
         override fun pastTheEnd(piece: Int, last: Int): ByteArray =
             error("picture $label ends with piece $last, there is no $piece")
 
-        private inner class Cutting(first: Int, private val run: PieceRun) : ConvertSink {
+        private inner class Cutting(private val first: Int, private val run: PieceRun) : ConvertSink {
             private var piece = first
             private var frames = ArrayList<VideoFrame>()
             private var ahead: AvcBytes.Parameters? = null
@@ -166,7 +167,9 @@ internal class ConvertedPicture(
             private fun publish(untilMs: Long) {
                 val lastFor = (untilMs - frames.last().ptsMs).coerceAtLeast(1)
                 run.publish(piece, Fmp4.videoSegment(piece + 1, frames, lastFor, FrameClock.MILLISECONDS))
-                if (trial == null) watch.made(PIECE_MS, now() - busySince) else trial = null
+                // The first piece of a run waits for the source and the codecs, so it says nothing of the pace.
+                if (piece > first) watch.made(PIECE_MS, now() - busySince)
+                trial = null
                 busySince = now()
                 frames = ArrayList()
                 piece++
@@ -179,6 +182,9 @@ internal class ConvertedPicture(
         const val PIECE_US = PIECE_MS * 1_000L
         private const val AHEAD = 3
         private const val WAIT_MS = 20_000L
+
+        /** A phone has few codecs, and the next film needs them. */
+        private const val IDLE_MS = 30_000L
         private const val MICROS_PER_MILLI = 1_000L
     }
 }
