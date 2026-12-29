@@ -19,10 +19,10 @@ class PictureWithTheSound(drawn: List<Int>, log: List<String>, framesPerPart: In
 
     /**
      * The player's own count of the frames it left out because the sound had already cut their pause. The count goes on
-     * from one film to the next, so only what came on top of the first one in [log] is of this film.
+     * from one film to the next, so only what came on top of the lowest one in [log] is of this film.
      */
     val leftOut: Int = log.mapNotNull { LEFT_OUT.find(it)?.groupValues?.get(1)?.toInt() }
-        .let { counts -> counts.lastOrNull()?.minus(counts.first()) ?: 0 }
+        .let { counts -> (counts.maxOrNull() ?: 0) - (counts.minOrNull() ?: 0) }
 
     /** What is wrong, or null when the picture stayed with the sound. */
     val fault: String?

@@ -33,6 +33,8 @@ class StateDumpTest {
     private val screenKey = "PC-SCREEN-ACCESS-KEY-zzzz4444"
     private val googlePhotosRefresh = "1//GOOGLE-PHOTOS-REFRESH-TOKEN-wwww5555"
 
+    private val deviceLabel = "Tablet on the kitchen shelf"
+
     private val preferences: Map<String, Map<String, Any?>> = mapOf(
         "totum_settings" to mapOf(
             "home_server" to homeHost,
@@ -46,6 +48,7 @@ class StateDumpTest {
         "totum_screen" to mapOf("key" to screenKey),
         "google_photos_auth" to mapOf("refresh" to googlePhotosRefresh),
         "totum_drive_backup" to mapOf("folder" to "content://com.google.android.apps.docs/tree/abcdef"),
+        "totum_my_devices" to mapOf("labels" to """[{"signIn":"b2","mark":{"label":"$deviceLabel"}}]"""),
         "exsurge" to mapOf("state.v1" to """{"phase":"IDLE","stepsToday":1200,"authToken":"$homeToken"}"""),
         "daily_alarms" to mapOf("alarms.v1" to """[{"id":"pickup","time":"17:30"}]"""),
         "totum_pins" to mapOf("tags" to setOf("a", "b")),
@@ -132,6 +135,8 @@ class StateDumpTest {
             googlePhotosRefresh,
             "totum_drive_backup",
             "content://com.google.android.apps.docs",
+            "totum_my_devices",
+            deviceLabel,
         ).forEach {
             assertFalse("\"$it\" is in the dump", text.contains(it))
         }
