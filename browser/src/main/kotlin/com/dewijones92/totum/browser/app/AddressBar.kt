@@ -40,12 +40,12 @@ internal fun AddressBar(home: BrowserHome, onTabs: () -> Unit, onMenu: () -> Uni
     val page = home.shelf.current
     val isPrivate = home.shelf.tabs.current?.kind == TabKind.PRIVATE
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        BarButton("⬅️", R.string.bar_back, page?.canGoBack == true) { page?.back() }
-        BarButton("➡️", R.string.bar_forward, page?.canGoForward == true) { page?.forward() }
+        BarButton("⬅️", R.string.bar_back, page?.mayGoBack == true, onClick = home::back)
+        BarButton("➡️", R.string.bar_forward, page?.canGoForward == true, onClick = home::forward)
         if (page?.isLoading == true) {
             BarButton("✖️", R.string.bar_stop) { page.session.stop() }
         } else {
-            BarButton("🔄", R.string.bar_reload, page?.lastAsked != null, home::again)
+            BarButton("🔄", R.string.bar_reload, page?.lastAsked != null && page.trouble != Trouble.HOME, home::again)
         }
         Box(Modifier.weight(1f)) {
             KeyboardThatForgets(isPrivate) {

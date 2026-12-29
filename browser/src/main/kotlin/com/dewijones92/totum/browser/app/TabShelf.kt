@@ -1,6 +1,8 @@
 package com.dewijones92.totum.browser.app
 
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -13,7 +15,6 @@ import com.dewijones92.totum.browser.PageAddress
 import com.dewijones92.totum.browser.TabId
 import com.dewijones92.totum.browser.TabKind
 import com.dewijones92.totum.browser.Tabs
-import com.dewijones92.totum.browser.Walls
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
@@ -26,6 +27,7 @@ internal class TabShelf(
     private val guard: Guard,
     private val isTablet: Boolean,
 ) {
+    private val main = Handler(Looper.getMainLooper())
     private val pages = mutableStateMapOf<TabId, Page>()
 
     var tabs by mutableStateOf(Tabs())
@@ -35,7 +37,7 @@ internal class TabShelf(
 
     val hasPrivateTabs: Boolean get() = tabs.of(TabKind.PRIVATE).isNotEmpty()
 
-    val sessions: List<GeckoSession> get() = pages.values.map(Page::session)
+    val awake: List<Page> get() = pages.values.toList()
 
     fun bringBack() {
         tabs = KeptTabs.read(prefs.getString(KEPT, null))
@@ -47,7 +49,7 @@ internal class TabShelf(
         show(it)
     }
 
-    fun newWindow(kind: TabKind): GeckoSession? = newPage(kind)?.also(::show)?.session
+    fun newWindow(kind: TabKind): GeckoSession? = newPage(kind, isWindow = true)?.also(::show)?.session
 
     fun choose(id: TabId) {
         val tab = tabs.all.firstOrNull { it.id == id } ?: return
@@ -81,10 +83,12 @@ internal class TabShelf(
         val page = pages[tab] ?: return
         BrowserLog.happened(Happened.PAGE_OPENED)
         if (!page.session.isOpen) page.session.open(runtime)
-        page.session.loadUri(address.whole)
+        page.isTrusted = address == page.typed || address.isHome
+        val flags = if (page.isTrusted) GeckoSession.LOAD_FLAGS_NONE else GeckoSession.LOAD_FLAGS_EXTERNAL
+        page.session.load(GeckoSession.Loader().uri(address.whole).flags(flags))
     }
 
-    private fun newPage(kind: TabKind): Page? {
+    private fun newPage(kind: TabKind, isWindow: Boolean = false): Page? {
         if (tabs.isFull) {
             BrowserLog.happened(Happened.TAB_REFUSED_TOO_MANY)
             current?.note = R.string.note_too_many_tabs
@@ -92,19 +96,24 @@ internal class TabShelf(
         }
         BrowserLog.happened(if (kind == TabKind.PRIVATE) Happened.PRIVATE_TAB_OPENED else Happened.TAB_OPENED)
         change(tabs.opened(kind))
-        return make(checkNotNull(tabs.chosen), kind)
+        return make(checkNotNull(tabs.chosen), kind, isWindow)
     }
 
-    private fun make(id: TabId, kind: TabKind): Page {
+    private fun make(id: TabId, kind: TabKind, isWindow: Boolean = false): Page {
         val settings = GeckoSessionSettings.Builder()
             .usePrivateMode(kind == TabKind.PRIVATE)
             .suspendMediaWhenInactive(true)
             .userAgentMode(if (isTablet) USER_AGENT_MODE_DESKTOP else USER_AGENT_MODE_MOBILE)
             .build()
-        val page = Page(id, GeckoSession(settings))
+        val page = Page(id, GeckoSession(settings), isWindow)
         val shows = PageShows(page, onTitle = { note(page, it) }, onClose = { close(id) })
-        page.session.navigationDelegate =
-            PageGoes(page, { Walls(guard.ublock.place) }, { note(page, null) }, { newWindow(kind) })
+        page.session.navigationDelegate = PageGoes(
+            page = page,
+            guard = guard,
+            onPlace = { note(page, null) },
+            onAskAgain = { address -> main.post { if (pages[id] === page) go(page, address) } },
+            onNewWindow = { newWindow(kind) },
+        )
         page.session.contentDelegate = shows
         page.session.progressDelegate = shows
         page.session.permissionDelegate = PageWishes(page)

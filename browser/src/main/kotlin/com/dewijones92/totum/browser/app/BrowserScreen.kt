@@ -145,6 +145,7 @@ private fun Notices(home: BrowserHome, page: Page?) {
     when {
         guard.goesOnWithout && guard.state != AdBlockerState.READY ->
             Notice(stringResource(R.string.blocker_is_off)) { Act(R.string.blocker_again, guard::start) }
+        guard.wallFailed -> Notice(stringResource(R.string.wall_failed)) { Act(R.string.blocker_again, guard::start) }
         guard.state == AdBlockerState.FAILED -> Notice(stringResource(R.string.blocker_failed)) {
             Act(R.string.blocker_again, guard::start)
             Act(R.string.blocker_without, guard::goOnWithout)

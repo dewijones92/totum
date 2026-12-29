@@ -39,35 +39,51 @@ internal class BrowserHome(app: Application) {
     }
 
     fun open(typed: String): Boolean {
-        val address = when (val understood = Typed.understand(typed)) {
+        val understood = Typed.understand(typed)
+        if (understood == Typed.Empty) return false
+        val page = shelf.current ?: shelf.newTab(TabKind.ORDINARY) ?: return false
+        val address = when (understood) {
             is Typed.Page -> understood.address
             is Typed.Search -> understood.address
-            Typed.Empty -> return false
-            Typed.NotForABrowser -> {
-                shelf.current?.note = R.string.note_not_a_page
+            Typed.Empty, Typed.NotForABrowser -> {
+                page.note = R.string.note_not_a_page
                 return false
             }
         }
-        val page = shelf.current ?: shelf.newTab(TabKind.ORDINARY) ?: return false
+        page.typed = address
         shelf.go(page, address)
         return true
     }
 
     fun openInNewTab(address: PageAddress) {
-        shelf.newTab(TabKind.ORDINARY)?.let { shelf.go(it, address) }
-    }
         if (clearing == Clearing.BUSY) {
             afterClearing = address
             return
         }
+        shelf.newTab(TabKind.ORDINARY)?.let { shelf.go(it, address) }
+    }
 
     fun again() {
         val page = shelf.current ?: return
-        val address = page.lastAsked ?: page.address
-        val failed = page.trouble != null
-        page.trouble = null
-        page.note = null
-        if (failed || page.address == null) address?.let { shelf.go(page, it) } else page.session.reload()
+        val next = page.refused ?: page.lastAsked.takeIf { page.trouble != null || page.address == null }
+        when {
+            next != null -> {
+                page.goesTo(next)
+                shelf.go(page, next)
+            }
+            guard.mayOpen -> page.session.reload()
+            else -> page.note = R.string.note_blocker_stopped
+        }
+    }
+
+    fun back() {
+        val page = shelf.current ?: return
+        if (page.isStuck || guard.mayOpen) page.back() else page.note = R.string.note_blocker_stopped
+    }
+
+    fun forward() {
+        val page = shelf.current ?: return
+        if (guard.mayOpen) page.forward() else page.note = R.string.note_blocker_stopped
     }
 
     fun isSeen(seen: Boolean) {
@@ -97,7 +113,11 @@ internal class BrowserHome(app: Application) {
 
     private fun load(tab: TabId, address: PageAddress) = shelf.load(tab, address)
 
-    private fun sessions(): List<GeckoSession> = shelf.sessions
+    private fun sessions(): List<GeckoSession> = shelf.awake.map(Page::session)
+
+    private fun closeTabOf(session: GeckoSession) {
+        shelf.awake.firstOrNull { it.session === session }?.let { shelf.close(it.tab) }
+    }
 
     private fun newWindow(): GeckoSession? = shelf.newWindow(TabKind.ORDINARY)
 

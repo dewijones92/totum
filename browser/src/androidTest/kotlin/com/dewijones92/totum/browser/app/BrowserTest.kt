@@ -53,14 +53,14 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
 
     protected fun titleIs(expected: String) = until("the title is $expected") { title == expected }
 
-    private fun uBlock(on: Boolean) {
+    protected fun uBlock(on: Boolean, goesOn: Boolean = true) {
         val controller = Engine.runtime(app).webExtensionController
         val found = await { controller.list() }.orEmpty().single { it.id == UBlock.ID }
         if (found.metaData.enabled == on) return
         val source = WebExtensionController.EnableSource.APP
         await { if (on) controller.enable(found, source) else controller.disable(found, source) }
         until("uBlock Origin is on: $on", SLOW_MS) { (browser.guard.state == AdBlockerState.READY) == on }
-        if (!on) onMain { browser.guard.goOnWithout() }
+        if (!on && goesOn) onMain { browser.guard.goOnWithout() }
     }
 
     private fun prefer(name: String, value: String) {

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.dewijones92.totum.browser.AdBlockerState
 import com.dewijones92.totum.common.Diag
 import org.json.JSONObject
+import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
@@ -18,6 +19,7 @@ internal class UBlock(
     private val runtime: GeckoRuntime,
     private val onState: (AdBlockerState) -> Unit,
     private val onNewTab: () -> GeckoSession?,
+    private val onCloseTab: (GeckoSession) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val tooLate = Runnable { settle(AdBlockerState.FAILED) }
@@ -140,7 +142,12 @@ internal class UBlock(
         popup = null
     }
 
-    private val closesTabs = object : WebExtension.SessionTabDelegate {}
+    internal val closesTabs = object : WebExtension.SessionTabDelegate {
+        override fun onCloseTab(source: WebExtension?, session: GeckoSession): GeckoResult<AllowOrDeny> {
+            main.post { onCloseTab(session) }
+            return GeckoResult.allow()
+        }
+    }
 
     private fun attach(found: WebExtension) {
         extension = found

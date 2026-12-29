@@ -18,18 +18,25 @@ internal class Guard(
     load: (TabId, PageAddress) -> Unit,
     private val sessions: () -> List<GeckoSession>,
     onNewTab: () -> GeckoSession?,
+    onCloseTab: (GeckoSession) -> Unit,
 ) {
     private val gate = WaitsForTheAdBlocker(load)
     private var blocker = AdBlockerState.STARTING
     private var wayHomeIsShut = false
-    val ublock = UBlock(runtime, ::blockerIs, onNewTab)
+    val ublock = UBlock(runtime, ::blockerIs, onNewTab, onCloseTab)
 
     var state by mutableStateOf(AdBlockerState.STARTING)
         private set
     var goesOnWithout by mutableStateOf(false)
         private set
 
+    var wallFailed by mutableStateOf(false)
+        private set
+
+    val mayOpen: Boolean get() = gate.mayOpen
+
     fun start() {
+        wallFailed = false
         settle(AdBlockerState.STARTING)
         Engine.shutTheWayHome().whenDone(
             {
@@ -38,7 +45,8 @@ internal class Guard(
             },
             {
                 Diag.warn("browser", "dewidebug the engine did not take the rule for the home network", it)
-                settle(AdBlockerState.FAILED)
+                wallFailed = true
+                settle(blocker)
             },
         )
         ublock.start()
@@ -49,6 +57,7 @@ internal class Guard(
     fun forget(tab: TabId) = gate.forget(tab)
 
     fun goOnWithout() {
+        if (!wayHomeIsShut) return
         BrowserLog.happened(Happened.WENT_ON_WITHOUT_AD_BLOCKER)
         gate.goOnWithout()
         goesOnWithout = gate.goesOnWithout
@@ -68,7 +77,11 @@ internal class Guard(
     }
 
     private fun settle(next: AdBlockerState) {
-        state = if (next == AdBlockerState.READY && !wayHomeIsShut) AdBlockerState.STARTING else next
+        state = when {
+            wallFailed -> AdBlockerState.FAILED
+            next == AdBlockerState.READY && !wayHomeIsShut -> AdBlockerState.STARTING
+            else -> next
+        }
         gate.now(state)
         goesOnWithout = gate.goesOnWithout
     }

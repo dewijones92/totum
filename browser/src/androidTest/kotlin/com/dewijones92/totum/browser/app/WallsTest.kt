@@ -1,8 +1,11 @@
 package com.dewijones92.totum.browser.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.lifecycle.Lifecycle
+import com.dewijones92.totum.browser.TabKind
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,6 +38,8 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
             "<h1>Made-up news</h1><script>location.href = decodeURIComponent(location.search.slice(1));</script>",
         )
         "/sends" -> FakeWeb.goesTo("$inside/sent")
+        "/sends-by-name" -> FakeWeb.goesTo(home.at("/sent", FakeWeb.HIDDEN_HOME))
+        "/moved" -> FakeWeb.goesTo(news.at("/quiet", FakeWeb.ADS))
         "/wants" -> FakeWeb.page(
             "wanting",
             """<h1>Made-up news</h1><script>
@@ -65,8 +70,45 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
         listOf("/goes?$inside/", "/sends", "/goes?$hiddenBehindAName").forEach { way ->
             open(news.at(way))
             until("it was stopped: $way") { page.note in stopped || page.trouble == Trouble.HOME }
+            onMain { browser.again() }
+            Thread.sleep(SETTLES_MS)
             assertEquals(way, emptyList<String>(), home.paths())
         }
+    }
+
+    @Test
+    fun anotherAppLeadsNobodyIntoTheHomeByAName() {
+        listOf(home.at("/", FakeWeb.HIDDEN_HOME), news.at("/sends-by-name")).forEach { address ->
+            val asks = Intent(Intent.ACTION_VIEW, Uri.parse(address)).setClass(app, BrowserActivity::class.java)
+            app.startActivity(asks.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            until("the tab is there") { browser.shelf.current?.lastAsked != null }
+            until("it was stopped") { page.trouble == Trouble.HOME }
+            assertEquals(address, emptyList<String>(), home.paths())
+            onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
+        }
+    }
+
+    @Test
+    fun aSiteThatThePersonTypedMaySendThemToAnotherSiteAndNotIntoTheHome() {
+        assertTrue(onMain { browser.open(news.at("/moved")) })
+        titleIs("quiet")
+        assertEquals(FakeWeb.ADS, onMain { page.address?.host })
+        assertTrue(onMain { browser.open(news.at("/sends-by-name")) })
+        until("it was stopped") { page.trouble == Trouble.HOME }
+        assertEquals(emptyList<String>(), home.paths())
+    }
+
+    @Test
+    fun backLeavesAPageThatCouldNotBeOpened() {
+        open(news.at("/quiet"))
+        titleIs("quiet")
+        assertTrue(onMain { browser.open("http://nobody.invalid/") })
+        until("it could not be opened") { page.trouble != null }
+        assertTrue(onMain { page.mayGoBack })
+        onMain { browser.back() }
+        assertEquals(null, onMain { page.trouble })
+        assertEquals("/quiet", onMain { page.address?.whole }?.substringAfter(news.port.toString()))
+        assertTrue(onMain { !page.isEmpty })
     }
 
     @Test
@@ -118,6 +160,8 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
     }
 
     companion object {
+        private const val SETTLES_MS = 1_500L
+
         @JvmStatic
         @Parameterized.Parameters(name = "with uBlock {0}")
         fun ways() = listOf(true, false)

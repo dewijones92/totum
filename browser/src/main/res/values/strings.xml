@@ -69,6 +69,7 @@
 
     <string name="blocker_starting">⏳ uBlock Origin is starting. The page opens when it is ready.</string>
     <string name="blocker_failed">⚠️ uBlock Origin did not start.</string>
+    <string name="wall_failed">⚠️ The wall around your home network did not start, so no page opens.</string>
     <string name="blocker_again">🔁 Try again</string>
     <string name="blocker_without">🚶 Go on without it</string>
     <string name="blocker_is_off">⚠️ uBlock Origin is not running</string>
@@ -77,6 +78,7 @@
     <string name="note_home">🏠 This page wanted something inside your home network. It was stopped.</string>
     <string name="note_another_app">📱 This page wanted to open another app. It was stopped.</string>
     <string name="note_not_a_page">🚫 This is not a web page, so it was not opened.</string>
+    <string name="note_blocker_stopped">⏳ uBlock Origin stopped, so this did not open. When it runs again, load again or do it once more. A form was not sent.</string>
     <string name="note_camera">📷 This page wanted the camera. This browser never gives it.</string>
     <string name="note_microphone">🎤 This page wanted the microphone. This browser never gives it.</string>
     <string name="note_notifications">🔔 This page wanted to send you messages. This browser never lets a page do that.</string>

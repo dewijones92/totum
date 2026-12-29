@@ -13,7 +13,7 @@ public class WaitsForTheAdBlocker(private val open: (TabId, PageAddress) -> Unit
 
     public val waits: Int get() = waiting.size
 
-    private val mayOpen: Boolean get() = state == AdBlockerState.READY || goesOnWithout
+    public val mayOpen: Boolean get() = state == AdBlockerState.READY || goesOnWithout
 
     public fun ask(tab: TabId, page: PageAddress) {
         if (mayOpen) open(tab, page) else waiting[tab] = page

@@ -17,9 +17,10 @@ import org.mozilla.geckoview.WebRequestError
 
 internal class PageGoes(
     private val page: Page,
-    private val walls: () -> Walls,
+    private val guard: Guard,
     private val onPlace: () -> Unit,
-    private val onNewWindow: (Page) -> GeckoSession?,
+    private val onAskAgain: (PageAddress) -> Unit,
+    private val onNewWindow: () -> GeckoSession?,
 ) : NavigationDelegate {
     override fun onLocationChange(
         session: GeckoSession,
@@ -28,6 +29,7 @@ internal class PageGoes(
         hasUserGesture: Boolean,
     ) {
         page.address = PageAddress.read(url)
+        page.hasPage = !url.isNullOrEmpty() && url != NOTHING
         onPlace()
     }
 
@@ -44,13 +46,28 @@ internal class PageGoes(
         request: NavigationDelegate.LoadRequest,
     ): GeckoResult<AllowOrDeny> {
         val from = PageAddress.read(request.triggerUri) ?: page.lastAsked
-        val goes = mayGo(Asked(request.uri, from, request.isDirectNavigation))
-        if (goes) {
-            page.lastAsked = PageAddress.read(request.uri)
-            page.trouble = null
-            page.note = null
+        if (!mayGo(Asked(request.uri, from, request.isDirectNavigation))) return GeckoResult.deny()
+        val to = PageAddress.read(request.uri)
+        if (to != null && !request.isDirectNavigation && !guard.mayOpen) {
+            page.refuse(to)
+            return GeckoResult.deny()
         }
-        return answer(goes)
+        page.goesTo(to)
+        if (to == null || !isTrustedAndSentElsewhere(request, from, to)) return GeckoResult.allow()
+        onAskAgain(to)
+        return GeckoResult.deny()
+    }
+
+    private fun isTrustedAndSentElsewhere(
+        request: NavigationDelegate.LoadRequest,
+        from: PageAddress?,
+        to: PageAddress,
+    ): Boolean {
+        if (request.isDirectNavigation) return false
+        val isElsewhere = from == null || !from.isHome && from.host != to.host
+        val isSentElsewhere = request.isRedirect && page.isTrusted && isElsewhere
+        if (request.triggerUri != null || isSentElsewhere) page.isTrusted = false
+        return isSentElsewhere
     }
 
     override fun onSubframeLoadRequest(
@@ -60,7 +77,11 @@ internal class PageGoes(
 
     override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
         if (uri.isNotEmpty() && !mayGo(Asked(uri, page.address, byThePerson = false))) return null
-        return onNewWindow(page)?.let { GeckoResult.fromValue(it) }
+        if (!guard.mayOpen) {
+            page.note = R.string.note_blocker_stopped
+            return null
+        }
+        return onNewWindow()?.let { GeckoResult.fromValue(it) }
     }
 
     override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
@@ -70,7 +91,7 @@ internal class PageGoes(
         return null
     }
 
-    private fun mayGo(asked: Asked): Boolean = when (val passage = walls().judge(asked)) {
+    private fun mayGo(asked: Asked): Boolean = when (val passage = Walls(guard.ublock.place).judge(asked)) {
         Passage.Open -> true
         is Passage.Refused -> {
             BrowserLog.happened(passage.why.happened)
@@ -84,4 +105,8 @@ internal class PageGoes(
     }
 
     private fun answer(goes: Boolean): GeckoResult<AllowOrDeny> = if (goes) GeckoResult.allow() else GeckoResult.deny()
+
+    private companion object {
+        const val NOTHING = "about:blank"
+    }
 }
