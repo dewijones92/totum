@@ -127,6 +127,7 @@ internal class CastStepDownWatch(
         judge.itemChanged(id)
         if (id != playedId) playedId = null
         if (id != null && id != asked?.id) asked = null
+        if (id != null && player.playbackState == Player.STATE_BUFFERING) nowWaitsFor(id)
         moved("item transition (reason $reason)", record = false)
     }
 

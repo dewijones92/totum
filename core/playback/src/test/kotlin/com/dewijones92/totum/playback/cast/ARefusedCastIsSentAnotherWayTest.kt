@@ -141,6 +141,20 @@ class ARefusedCastIsSentAnotherWayTest {
     }
 
     @Test
+    fun `an item chosen while the one before still buffers is walked too, though the player says nothing new`() {
+        becomes(Player.STATE_BUFFERING)
+        val next = MediaItem.Builder().setMediaId("next").build()
+        held = next
+        positionMs = 7_000
+        watch.onMediaItemTransition(next, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+
+        watch.refused("104")
+
+        assertEquals(listOf("next"), asked)
+        assertEquals(listOf("[next] at 0 from 7000", "play=false", "prepare"), told)
+    }
+
+    @Test
     fun `when another item is on by then, the answer comes too late`() {
         becomes(Player.STATE_BUFFERING)
         held = MediaItem.Builder().setMediaId("next").build()
