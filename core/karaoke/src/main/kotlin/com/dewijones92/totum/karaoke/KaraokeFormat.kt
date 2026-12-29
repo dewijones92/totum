@@ -29,6 +29,18 @@ internal object KaraokeFormat {
             song.files.mapNotNull { entry -> one(entry, FileEntry.serializer())?.toFile(from) }
         }
 
+    fun tracks(text: String, from: HttpUrl): KaraokeAnswer<KaraokeTracks> =
+        read(text, TracksFile.serializer()) { song ->
+            song.tracks.mapNotNull { entry -> one(entry, TrackEntry.serializer()) }
+                .filter { it.isOffered && it.type == MP3 && it.content in PARTS }
+        }.then { entries ->
+            val one = entries.firstOrNull() ?: return@then KaraokeAnswer.No(KaraokeProblem.NO_FILE_FOR_THIS)
+            val alike = entries.all { it.samples == one.samples && it.sampleRate == one.sampleRate }
+            entries.takeIf { alike }?.map { it.toTrack(from) }
+                ?.takeIf { null !in it }?.filterNotNull()?.sideBySide(one.sampleRate, one.samples)
+                ?.let { KaraokeAnswer.Ok(it) } ?: KaraokeAnswer.No(KaraokeProblem.NOT_UNDERSTOOD)
+        }
+
     /** The words at the normal speed; none when the song has none that can be read. */
     fun words(text: String): KaraokeAnswer<List<SungLine>> = read(text, WordsFile.serializer()) { song ->
         song.speeds[NORMAL]?.lines.orEmpty()
@@ -86,6 +98,13 @@ internal object KaraokeFormat {
         )
     }
 
+    private val TrackEntry.isOffered: Boolean get() = speed == NORMAL && key == ORIGINAL
+
+    private fun TrackEntry.toTrack(from: HttpUrl): KaraokeTrack? {
+        val files = pieces.map { TrackPiece(from.follow(it.address) ?: return null, it.from, it.samples) }
+        return KaraokeTrack(PARTS[content] ?: return null, channels, cutAtStart, files)
+    }
+
     private fun LineEntry.toLine(): SungLine? {
         val parts = syllables.map { it.toPart() }
         val inOrder = parts.zipWithNext().all { (one, next) -> one.startMs <= next.startMs }
@@ -104,9 +123,11 @@ internal object KaraokeFormat {
 
     private const val NORMAL = "normal"
     private const val ORIGINAL = "original"
+    private const val MP3 = "audio/mpeg"
+    private val PARTS = mapOf("voice" to SongPart.VOICE, "piano" to SongPart.PIANO, "guide" to SongPart.GUIDE)
     private val KINDS = mapOf(
         ("film" to "video/mp4") to KaraokeFileKind.FILM,
-        ("sound" to "audio/mpeg") to KaraokeFileKind.SOUND,
+        ("sound" to MP3) to KaraokeFileKind.SOUND,
     )
     private val SINGERS = mapOf("withSinger" to Singer.ON, "withoutSinger" to Singer.OFF)
 }
@@ -144,6 +165,25 @@ private data class FileEntry(
     val key: String,
     val songStartsAt: Double = 0.0,
 )
+
+@Serializable
+private data class TracksFile(val tracks: List<JsonElement> = emptyList())
+
+@Serializable
+private data class TrackEntry(
+    val content: String,
+    val speed: String,
+    val key: String,
+    val type: String,
+    val samples: Int,
+    val sampleRate: Int,
+    val channels: Int,
+    val cutAtStart: Int,
+    val pieces: List<PieceEntry>,
+)
+
+@Serializable
+private data class PieceEntry(val address: String, val from: Int, val samples: Int)
 
 @Serializable
 private data class WordsFile(val speeds: Map<String, SpeedEntry> = emptyMap())

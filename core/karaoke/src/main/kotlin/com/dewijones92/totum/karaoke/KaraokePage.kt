@@ -35,6 +35,10 @@ public class KaraokePage(private val typedAddress: () -> String, private val rea
     public suspend fun words(song: KaraokeSongId): KaraokeAnswer<List<SungLine>> =
         about(song) { _, text -> KaraokeFormat.words(text) }
 
+    /** The parts of [song] one by one, to be mixed here. */
+    public suspend fun tracks(song: KaraokeSongId): KaraokeAnswer<KaraokeTracks> =
+        about(song) { listed, text -> KaraokeFormat.tracks(text, listed.data) }
+
     private suspend fun <T> about(
         song: KaraokeSongId,
         take: (KaraokeSong, String) -> KaraokeAnswer<T>,
