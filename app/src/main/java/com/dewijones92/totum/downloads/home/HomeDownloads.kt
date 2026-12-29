@@ -219,15 +219,20 @@ class HomeDownloads(
 
     fun start(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean = false) {
         if (client != null && !automatic) acts.askedByHand(item.item.id, phoneDownloads)
-        scope.launch { startNow(item, choice, automatic) }
+        scope.launch { sendHome(item, choice, automatic) }
     }
 
     suspend fun startNow(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean = false): Started {
+        if (client != null && !automatic) acts.askedByHand(item.item.id, phoneDownloads)
+        return sendHome(item, choice, automatic)
+    }
+
+    /** The wish is noted when it is made and not here, as a cancel can come before this has its turn. */
+    private suspend fun sendHome(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean): Started {
         val home = client ?: run {
             Diag.warn(TAG, "\"${item.item.title}\": no home server; not sent home")
             return Started.NoHomeServer
         }
-        if (!automatic) acts.askedByHand(item.item.id, phoneDownloads)
         if (item.handle is PlayHandle.Video) handover.ensure(home)
         val request = HomeJobRequest(
             item.toBackup(),

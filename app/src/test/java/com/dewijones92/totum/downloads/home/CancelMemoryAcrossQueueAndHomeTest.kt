@@ -224,6 +224,20 @@ class CancelMemoryAcrossQueueAndHomeTest {
     }
 
     @Test
+    fun `a cancel right after a new wish is newer than it, though the wish is not sent yet`() = runTest(dispatcher) {
+        val home = home(backgroundScope)
+        api.listed = listOf(job(film, HomeJobState.DOWNLOADING))
+        home.refresh("running")
+
+        home.start(playable(film), DownloadChoice.Sound)
+        home.cancelRunning(listOf(film), "a test")
+        runCurrent()
+
+        assertEquals(listOf(film.value), api.cancelled)
+        assertEquals("and it is remembered", setOf(film), local.cancelledByUser.value)
+    }
+
+    @Test
     fun `cancelling a running home download from the strip is remembered like any other cancel`() =
         runTest(dispatcher) {
             val operations = Operations()
