@@ -73,6 +73,20 @@ class DoorKeeperTest {
     }
 
     @Test
+    fun `a thousand wrong knocks are dropped but for a few, and use up nobody's turn`() {
+        val open = "com.dewijones92.totum.doors.${Entrance.OPEN.entry}"
+        val wrong = List(500) {
+            listOf(knock(AppDoor.PLAY, entrance = open), keeper.turnsAway(null, open, kidLocked = false, allOn))
+        }.flatten()
+        assertEquals(DoorKeeper.MOST_STRAYS, wrong.count { it != TurnedAway.TOO_MANY })
+        assertEquals(1_000 - DoorKeeper.MOST_STRAYS, keeper.droppedSoFar)
+        repeat(DoorKeeper.MOST_FOR_A_DOOR) { assertNull(knock(AppDoor.PLAY)) }
+        now = 60_000
+        assertEquals(TurnedAway.WRONG_ENTRANCE, knock(AppDoor.PLAY, entrance = open))
+        assertEquals(TurnedAway.NO_DOOR, keeper.turnsAway(null, open, kidLocked = false, allOn))
+    }
+
+    @Test
     fun `each knock belongs to one door`() {
         AppDoor.entries.forEach { door ->
             val found = if (door.isLink) AppDoor.knockedOn("any", door.knock) else AppDoor.knockedOn(door.knock, null)

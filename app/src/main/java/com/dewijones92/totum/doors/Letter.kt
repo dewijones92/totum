@@ -1,6 +1,7 @@
 package com.dewijones92.totum.doors
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import com.dewijones92.totum.common.Diag
 
@@ -22,13 +23,16 @@ class Letter(val action: String?, val link: String?, private val held: Map<Strin
     fun numbers(name: String): List<Int> = (held[name] as? List<*>).orEmpty().filterIsInstance<Int>()
 
     companion object {
+        fun linkOf(intent: Intent): String? = totumLink(intent)?.let { "${it.scheme}://${it.host}" }
+
         fun from(intent: Intent): Letter {
-            val link = intent.data?.takeIf { it.scheme == "totum" }
-            val asked = link?.takeIf { it.isHierarchical }
+            val asked = totumLink(intent)?.takeIf { it.isHierarchical }
                 ?.let { uri -> uri.queryParameterNames.associateWith { uri.getQueryParameter(it).orEmpty() } }
                 .orEmpty()
-            return Letter(intent.action, link?.let { "${it.scheme}://${it.host}" }, asked + intent.extras.readable())
+            return Letter(intent.action, linkOf(intent), asked + intent.extras.readable())
         }
+
+        private fun totumLink(intent: Intent): Uri? = intent.data?.takeIf { it.scheme == "totum" }
 
         @Suppress("DEPRECATION")
         private fun Bundle?.readable(): Map<String, Any> = runCatching {

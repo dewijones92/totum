@@ -44,16 +44,18 @@ class PinIcons(private val container: AppContainer) {
     fun refuseTheOpenDoor(context: Context, key: String) {
         if (!container.kidLock.locked.value) PartRequests.open(LibraryPage.HOME)
         container.applicationScope.launch {
-            val renewed = container.homeScreenShortcuts?.moveOldIcons("an old way in was used").orEmpty()
+            val shortcuts = container.homeScreenShortcuts
+            val movedNow = shortcuts?.moveOldIcons("an old way in was used").orEmpty()
+            val renewed = shortcuts?.hasRenewed(key) == true
             val known = container.pinStore.find(key) != null || container.recentActions.find(key) != null
             Diag.log(
                 TAG,
                 "dewidebug a link for a pin came in by the open door; nothing started " +
-                    "(known here=$known, icons renewed=${renewed.size})",
+                    "(known here=$known, its icon renewed=$renewed, icons moved now=${movedNow.size})",
             )
             val words = when {
                 !known -> R.string.pin_gone
-                key in renewed -> R.string.pin_icon_renewed
+                renewed -> R.string.pin_icon_renewed
                 else -> R.string.pin_icon_old
             }
             container.teller.failed(context.getString(words), TAG)

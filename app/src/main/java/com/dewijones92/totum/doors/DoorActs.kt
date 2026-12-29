@@ -78,12 +78,13 @@ internal class DoorActs(
     }
 
     private fun quietTimers(): Answer {
+        if (container.clock.padlock.locked.value) return clockIsLocked()
         val sounding = container.clock.sounding.value
-        sounding.forEach { container.clock.tell(ClockEvent.Quiet(it), "another app") }
-        if (sounding.isEmpty()) {
+        val quieted = sounding.count { !container.clock.tell(ClockEvent.Quiet(it), "another app").refused }
+        if (quieted == 0) {
             container.teller.wentWell(context.getString(R.string.door_nothing_rings), DoorKeeper.TAG)
         }
-        return Answer(done = true, "quieted ${sounding.size} ended timers")
+        return Answer(done = quieted > 0, "quieted $quieted of ${sounding.size} ended timers")
     }
 
     private fun clockIsLocked(): Answer {
@@ -101,7 +102,7 @@ internal class DoorActs(
             Message.Plain(
                 context.getString(R.string.door_wanted_to_play, who),
                 DoorKeeper.TAG,
-                MessageButton(context.getString(R.string.door_let_them_play), LONG_OFFER_MS, ::letThemSteer),
+                MessageButton(context.getString(R.string.doors_steering), LONG_OFFER_MS, ::letThemSteer),
             ),
         )
         return Answer(done = true, "opened the search with ${words.length} characters; steering is off")

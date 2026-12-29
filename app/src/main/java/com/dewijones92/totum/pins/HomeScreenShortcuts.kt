@@ -19,9 +19,17 @@ import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.parts.HomeIconActivity
 import com.dewijones92.totum.ui.common.kindWords
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 class HomeScreenShortcuts(private val context: Context) {
+    private val moving = Mutex()
+    private val renewed = ConcurrentHashMap.newKeySet<String>()
+
+    fun hasRenewed(key: String): Boolean = key in renewed
+
 
     val canPin: Boolean get() = ShortcutManagerCompat.isRequestPinShortcutSupported(context)
 
@@ -94,12 +102,17 @@ class HomeScreenShortcuts(private val context: Context) {
 
     suspend fun moveOldIcons(why: String, among: Int = ShortcutManagerCompat.FLAG_MATCH_PINNED): Set<String> =
         withContext(Dispatchers.IO) {
-            val old = runCatching { ShortcutManagerCompat.getShortcuts(context, among) }.getOrDefault(emptyList())
-                .filter { keyFrom(it.intent.data) != null && it.intent.component?.className == OPEN_DOOR }
-            if (old.isEmpty()) return@withContext emptySet()
-            val moved = runCatching { ShortcutManagerCompat.updateShortcuts(context, old.map(::behindTheClosedDoor)) }
-            Diag.log("pin", "dewidebug ${old.size} home-screen icon(s) of an older Totum moved, $why: $moved")
-            if (moved.getOrDefault(false)) old.mapNotNull { keyFrom(it.intent.data) }.toSet() else emptySet()
+            moving.withLock {
+                val old = runCatching { ShortcutManagerCompat.getShortcuts(context, among) }.getOrDefault(emptyList())
+                    .filter { keyFrom(it.intent.data) != null && it.intent.component?.className == OPEN_DOOR }
+                if (old.isEmpty()) return@withLock emptySet()
+                val moved = runCatching {
+                    ShortcutManagerCompat.updateShortcuts(context, old.map(::behindTheClosedDoor))
+                }
+                Diag.log("pin", "dewidebug ${old.size} home-screen icon(s) of an older Totum moved, $why: $moved")
+                val keys = old.mapNotNull { keyFrom(it.intent.data) }.toSet()
+                if (moved.getOrDefault(false)) keys.also { renewed.addAll(it) } else emptySet()
+            }
         }
 
     private fun behindTheClosedDoor(old: ShortcutInfoCompat): ShortcutInfoCompat {

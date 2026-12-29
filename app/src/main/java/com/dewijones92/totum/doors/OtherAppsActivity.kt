@@ -11,8 +11,7 @@ class OtherAppsActivity : Activity() {
         super.onCreate(savedInstanceState)
         val reopened = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (savedInstanceState == null && !reopened) {
-            val asker = whoAsks()
-            (application as TotumApplication).container.appDoors.answer(this, intent, asker)
+            (application as TotumApplication).container.appDoors.answer(this, intent, ::whoAsks)
         } else {
             Diag.log(DoorKeeper.TAG, "dewidebug an old knock came again, reopened=$reopened; ignored")
         }

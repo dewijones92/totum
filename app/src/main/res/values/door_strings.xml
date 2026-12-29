@@ -31,9 +31,8 @@
     <string name="door_some_app">Another app</string>
     <string name="door_timer_started">⏳ %1$s started a timer of %2$s</string>
     <string name="door_nothing_rings">🔕 No timer is ringing</string>
-    <string name="door_clock_locked">🔒 Another app asked for a timer, but the clock is locked.</string>
+    <string name="door_clock_locked">🔒 Another app asked the clock for something, but the clock is locked.</string>
     <string name="door_wanted_to_play">🔌 %1$s wanted to play something. That is switched off, so here is the search.</string>
-    <string name="door_let_them_play">Let other apps start playback</string>
     <string name="door_steering_is_on">🎛️ Other apps may now steer what plays, the queue and downloads</string>
     <string name="door_added">➕ %1$s put this in the queue: %2$s</string>
     <string name="door_downloads">⬇️ %1$s asked for this download: %2$s</string>

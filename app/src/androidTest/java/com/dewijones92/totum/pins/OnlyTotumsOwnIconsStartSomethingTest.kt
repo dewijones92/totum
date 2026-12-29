@@ -44,7 +44,7 @@ class OnlyTotumsOwnIconsStartSomethingTest {
     private val episode = Pin.of(
         PlayableItem(
             item = MediaItem(
-                id = MediaItemId("made-up-pinned-episode"),
+                id = MediaItemId("made-up-pinned-episode-${System.nanoTime()}"),
                 sourceId = SourceId("test"),
                 title = TITLE,
                 publishedAt = null,
@@ -141,6 +141,19 @@ class OnlyTotumsOwnIconsStartSomethingTest {
         tapped(thatIcon())
         assertTrue("it does not play; Totum said \"$told\"", PhoneInHand.eventually(OPENS_IN_MS) { plays })
         assertFalse("it locked the phone", container.kidLock.locked.value)
+    }
+
+    @Test
+    fun anOldIconTappedAsItIsMovedIsToldToTapOnceMore() {
+        anIconOfTheVersionBefore(lock = true)
+        val asItWas = thatIcon()
+        val totums = checkNotNull(container.homeScreenShortcuts)
+        val moved = runBlocking { totums.moveOldIcons("Totum started", ShortcutManagerCompat.FLAG_MATCH_DYNAMIC) }
+        assertEquals(setOf(episode.key), moved)
+        tapped(asItWas)
+        val renewed = context.getString(R.string.pin_icon_renewed)
+        assertTrue("it said \"$told\"", PhoneInHand.eventually(OPENS_IN_MS) { told == renewed })
+        assertFalse("it started", plays)
     }
 
     @Test

@@ -14,7 +14,7 @@ install, no key. The app shows the same list under **Settings → 🔌 For other
 | Knock | What it does | Who may |
 |---|---|---|
 | `android.intent.action.SET_TIMER` | Starts a timer. `android.intent.extra.alarm.LENGTH` is the length in seconds, 1 to 86400; without it the clock opens so that a person chooses. `…alarm.MESSAGE` is its name. With `…alarm.SKIP_UI` only the notification shows it. | An app with the permission `com.android.alarm.permission.SET_ALARM`, while "Let other apps start timers" is on (it is, at first) |
-| `android.intent.action.DISMISS_TIMER` | Quiets timers that have ended and ring. One that still runs is left alone. | The same |
+| `android.intent.action.DISMISS_TIMER` | Quiets timers that have ended and ring. One that still runs is left alone. While the clock is locked it is refused, and the sound goes on. | The same |
 | `android.intent.action.SHOW_TIMERS` | Opens the clock | Any app |
 | `android.intent.action.SET_ALARM` | Fills in a new alarm from `…alarm.HOUR`, `…alarm.MINUTES`, `…alarm.DAYS` and `…alarm.MESSAGE`. A person saves it, also with `SKIP_UI`. | An app with the same permission |
 | `android.intent.action.SHOW_ALARMS` | Opens the alarms | Any app |
@@ -84,9 +84,10 @@ manifest. What plays is told by Android's own media controls, which every automa
 
 ## The rules
 
-- At most 10 calls a minute of a kind and 30 in all. What comes on top is dropped and counted.
+- At most 10 calls a minute of a kind and 30 in all. What comes on top is dropped and counted. Calls that Totum does not know, or that
+  are sent to the wrong place in it, have a limit of 3 a minute of their own.
 - A value out of range is refused, and Totum says so on the screen. A name is cut at 60 letters, to one line.
-- The kid lock shuts everything. The clock's own padlock shuts its timers.
+- The kid lock shuts everything. The clock's own padlock refuses to start, fill in or quiet a timer.
 - Totum says which app did something, when Android names it.
 - **Never, by any of these ways:** deleting, settings, signing in or out, reports, addresses of a home server, the history, or anything
   personal. An alarm that rings cannot be silenced from outside.

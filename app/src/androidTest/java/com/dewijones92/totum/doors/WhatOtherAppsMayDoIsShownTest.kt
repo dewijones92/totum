@@ -39,7 +39,7 @@ class WhatOtherAppsMayDoIsShownTest {
 
     private fun knock(door: AppDoor, fill: Intent.() -> Unit = {}) = compose.runOnUiThread {
         val intent = Intent(door.knock).setComponent(door.entrance.on(compose.activity)).apply(fill)
-        doors.answer(compose.activity, intent, Asker("org.example.automation", "An automation app"))
+        doors.answer(compose.activity, intent) { Asker("org.example.automation", "An automation app") }
     }
 
     @After

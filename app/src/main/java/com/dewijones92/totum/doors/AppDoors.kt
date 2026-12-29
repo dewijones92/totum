@@ -2,6 +2,7 @@ package com.dewijones92.totum.doors
 
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
@@ -19,7 +20,7 @@ class AppDoors(
     val switches: DoorSwitches,
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
-    private val keeper = DoorKeeper(nowMs)
+    private val keeper = DoorKeeper(SystemClock::elapsedRealtime)
     private val notes = MutableStateFlow<List<KnockNote>>(emptyList())
 
     val lately: StateFlow<List<KnockNote>> = notes.asStateFlow()
@@ -33,10 +34,8 @@ class AppDoors(
             "doors.dropped" to keeper.droppedSoFar.toString(),
         )
 
-    fun answer(context: Context, intent: Intent, asker: Asker?) {
-        val letter = Letter.from(intent)
-        val door = AppDoor.knockedOn(letter.action, letter.link)
-            ?: return Diag.warn(DoorKeeper.TAG, "dewidebug a knock on no door at all, from ${asker?.app}; ignored")
+    fun answer(context: Context, intent: Intent, whoAsks: () -> Asker?) {
+        val door = AppDoor.knockedOn(intent.action, Letter.linkOf(intent))
         val away = keeper.turnsAway(
             door,
             intent.component?.className,
@@ -44,7 +43,16 @@ class AppDoors(
             switches.choices.value,
         )
         if (away == TurnedAway.TOO_MANY) return
-        val answer = if (away == null) understand(context, door, letter, asker) else refuse(context, away)
+        val asker = whoAsks()
+        if (door == null) {
+            Diag.warn(DoorKeeper.TAG, "dewidebug a knock on no door at all, from ${asker?.app}; ignored")
+            return
+        }
+        val answer = if (away == null) {
+            understand(context, door, Letter.from(intent), asker)
+        } else {
+            refuse(context, away)
+        }
         notes.update { (listOf(KnockNote(nowMs(), door, asker, answered = answer.done)) + it).take(KEPT) }
         Diag.log(
             DoorKeeper.TAG,

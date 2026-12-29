@@ -11,6 +11,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.clock.ClockActivity
+import com.dewijones92.totum.clock.ClockEvent
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.dailyalarms.DailyAlarmsActivity
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.playback.SleepTimerState
@@ -57,7 +59,7 @@ class WhatAKnockDoesTest {
 
     private fun knock(door: AppDoor, fill: Intent.() -> Unit = {}) = instrumentation.runOnMainSync {
         val intent = Intent(door.knock).setComponent(door.entrance.on(context)).apply(fill)
-        doors.answer(context, intent, Asker("org.example.automation", "An automation app"))
+        doors.answer(context, intent) { Asker("org.example.automation", "An automation app") }
     }
 
     private fun letThemSteer() = doors.switches.choose(DoorChoices(steering = true), "a test")
@@ -75,7 +77,7 @@ class WhatAKnockDoesTest {
     fun aLinkFillsATimerInAndStartsNothing() {
         instrumentation.runOnMainSync {
             val link = Intent(Intent.ACTION_VIEW, Uri.parse("totum://timer?length=20m&name=Eggs"))
-            doors.answer(context, link.setComponent(Entrance.OPEN.on(context)), null)
+            doors.answer(context, link.setComponent(Entrance.OPEN.on(context))) { null }
         }
         assertEquals(emptyList<Any>(), timers)
         assertEquals(Knock.FillTimer(1_200_000, "Eggs"), FilledTimers.waiting.value)
@@ -88,6 +90,42 @@ class WhatAKnockDoesTest {
         knock(AppDoor.SET_TIMER) { putExtra(AlarmClock.EXTRA_LENGTH, 90) }
         assertEquals(emptyList<Any>(), timers)
         assertFalse(answered)
+    }
+
+    @Test
+    fun aRingingTimerIsQuietedButNotWhileTheClockIsLocked() {
+        val clock = container.clock
+        knock(AppDoor.DISMISS_TIMER)
+        assertFalse("nothing rang", answered)
+        knock(AppDoor.SET_TIMER) { putExtra(AlarmClock.EXTRA_LENGTH, 1).putExtra(AlarmClock.EXTRA_SKIP_UI, true) }
+        val rings = PhoneInHand.eventually {
+            clock.tell(ClockEvent.Look, "a test")
+            clock.sounding.value.isNotEmpty()
+        }
+        assertTrue("it does not ring", rings)
+        clock.padlock.set(true, "a test")
+        knock(AppDoor.DISMISS_TIMER)
+        assertFalse("it got past the padlock", answered)
+        assertEquals(1, clock.sounding.value.size)
+        clock.padlock.set(false, "a test")
+        knock(AppDoor.DISMISS_TIMER)
+        assertTrue("it was not quieted", answered)
+        assertEquals(emptySet<String>(), clock.sounding.value)
+    }
+
+    @Test
+    fun aThousandWrongKnocksLeaveAFewLinesAndARightOneIsStillAnswered() {
+        val wrong = listOf(AppDoor.PLAY.knock, "com.dewijones92.totum.action.DELETE")
+            .map { Intent(it).setComponent(Entrance.OPEN.on(context)) }
+        Breadcrumbs.clear()
+        instrumentation.runOnMainSync {
+            repeat(500) { wrong.forEach { knock -> doors.answer(context, knock) { null } } }
+        }
+        val lines = Breadcrumbs.snapshot().count { it.tag == DoorKeeper.TAG }
+        assertTrue("$lines lines", lines in 1..DoorKeeper.MOST_STRAYS + 1)
+        assertTrue("${doors.lately.value.size} notes", doors.lately.value.size <= DoorKeeper.MOST_STRAYS)
+        knock(AppDoor.SHOW_TIMERS)
+        assertTrue(answered)
     }
 
     @Test
