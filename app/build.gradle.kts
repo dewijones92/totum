@@ -161,7 +161,7 @@ androidComponents {
     onVariants { variant ->
         val tabletTexts = tasks.register<TabletTexts>("${variant.name}TabletTexts") {
             texts.from(fileTree("src/main/res/values") { include("*.xml") })
-            leftAlone.set(setOf("google_setup_body"))
+            leftAlone.set(setOf("google_setup_body", "devices_kind_phone"))
         }
         variant.sources.res?.addGeneratedSourceDirectory(tabletTexts, TabletTexts::outputDir)
     }
@@ -177,6 +177,7 @@ dependencies {
   implementation(project(":lib:ytdlp-chaquopy"))
   implementation(project(":lib:innertube"))
   implementation(project(":lib:exsurge"))
+  implementation(project(":lib:clock"))
   implementation(project(":lib:dailyalarms"))
   implementation(project(":core:karaoke"))
   implementation(project(":lib:kids"))

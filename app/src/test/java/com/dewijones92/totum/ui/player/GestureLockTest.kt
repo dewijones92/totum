@@ -139,7 +139,7 @@ class GestureLockTest {
     @Test
     fun `the names the flags are saved under are the ones already on people's devices`() {
         assertEquals(
-            listOf("locked", "tip-shown", "swipes-off"),
+            listOf("locked", "tip-shown", "swipes-off", "clock-locked"),
             GestureLockFlag.entries.map { it.key },
         )
     }

@@ -157,6 +157,9 @@ TV's token will travel in it. It is general, so that later messages between the 
 ## Known limits
 
 - Photos do not go to a far TV: the gate does not open `/p/`, where they would come from.
+- **Any signed-in device may let a TV in, make it "mine", give a visit more time and sign a TV out**, also a tablet with the kid lock on:
+  the Pi cannot tell which signed-in device is the main one. [ADR 341](0341-my-devices-who-is-signed-in-and-a-way-to-end-it.md) has the
+  same limit for phones, and proposes a main device. Until then the app hides these behind the kid lock.
 
 ## Not proven
 

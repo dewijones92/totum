@@ -86,6 +86,7 @@ internal class RescueIntent(
     ): Boolean {
         val current = Rescue(id, askedBy)
         guard(current, playsOn)
+        controller.jumps.began(id, if (askedBy == rescue) rescue else "$rescue ($askedBy)")
         var holding: Boolean? = null
         fun observe(state: PlaybackState?) {
             if (state?.itemId != id) return
@@ -122,6 +123,7 @@ internal class RescueIntent(
                 true
             } finally {
                 watcher.cancel()
+                controller.jumps.ended(id)
                 synchronized(guards) { running -= current }
                 if (release(id)) controller.holdPausedForNextPlay(null)
             }

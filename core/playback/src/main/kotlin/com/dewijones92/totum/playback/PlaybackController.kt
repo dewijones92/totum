@@ -78,6 +78,9 @@ public interface PlaybackController {
     /** Latest user-visible problem connecting to or playing on a nearby DLNA or AirPlay device. */
     public val nearbyProblem: StateFlow<String?> get() = NO_NEARBY
 
+    /** The device that went away by itself last, until something plays on another one (ADR 336). */
+    public val wentAway: StateFlow<WentAway?> get() = NOTHING_GONE
+
     public fun connectNearby(
         device: DiscoveredDevice,
         credentials: HapCredentials? = null,
@@ -162,6 +165,9 @@ public interface PlaybackController {
     /** The next [play] of [itemId] prepares it paused instead of starting it; null cancels. */
     public fun holdPausedForNextPlay(itemId: MediaItemId?)
 
+    /** What a person jumps to while an item is being started again. */
+    public val jumps: JumpsDuringRestarts
+
     /** Seeks the current item to [positionMs] (clamped to [0, duration]). */
     public fun seekTo(positionMs: Long)
 
@@ -181,6 +187,8 @@ public interface PlaybackController {
     public fun setCastVolume(fraction: Float)
 
     public fun setFadeLevel(level: Float)
+
+    public fun lowerForASound(): AutoCloseable
 
     /** Toggles skipping of near-silent stretches (trims dead air, podcast-style). */
     public fun setSkipSilence(enabled: Boolean)
@@ -380,6 +388,20 @@ private val NO_NEARBY: StateFlow<String?> = MutableStateFlow(null)
 private val NOWHERE_ELSE: StateFlow<PlaysOn?> = MutableStateFlow(null)
 
 private val NO_CONNECTION: StateFlow<NearbyConnection?> = MutableStateFlow(null)
+
+private val NOTHING_GONE: StateFlow<WentAway?> = MutableStateFlow(null)
+
+/**
+ * [itemId] is on the phone, paused, at [atMs]: the last place that was heard on [device]. One that [wasOver] there does
+ * not wait for anybody: nothing is told or saved, but it must not start here either.
+ */
+public data class WentAway(
+    public val device: String,
+    public val itemId: MediaItemId,
+    public val atMs: Long,
+    public val wasOver: Boolean,
+    public val count: Int,
+)
 
 private val NO_MISS: StateFlow<NearbyMiss?> = MutableStateFlow(null)
 

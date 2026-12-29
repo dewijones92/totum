@@ -37,6 +37,7 @@ import com.dewijones92.totum.diagnostics.ReportFate
 import com.dewijones92.totum.diagnostics.fate
 import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.ui.common.rememberSuspendCopier
+import com.dewijones92.totum.ui.report.ReportStatusLine
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -54,6 +55,7 @@ internal fun CrashScreen(record: CrashRecord, container: AppContainer, onContinu
             settings.homeServerToken,
             settings.prowlarrApiKey,
             karaoke = karaoke,
+            devices = container.myDevices.words.all,
         )
     }
     val note = remember(record) { CrashRecords.noteFor(record) }
@@ -105,6 +107,7 @@ internal fun CrashScreen(record: CrashRecord, container: AppContainer, onContinu
             onBack = { reporting = false },
             onDone = { reporting = false },
             trace = record.stackTrace,
+            devices = container.myDevices.words.all,
         )
     }
 }

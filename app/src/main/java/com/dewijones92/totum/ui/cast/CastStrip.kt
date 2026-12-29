@@ -36,7 +36,10 @@ import com.dewijones92.totum.ui.common.LocalFolds
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalSoundToSaveData
 import com.dewijones92.totum.ui.common.PlayerStrip
+import com.dewijones92.totum.ui.common.QueueStaysLine
 import com.dewijones92.totum.ui.common.rememberField
+
+internal val PlaybackState.hasCastStrip: Boolean get() = onCastDevice || castDeviceName != null
 
 /** [whole] is for the place with room for the card. Elsewhere it is one sentence, and a tap opens the player. */
 @Composable
@@ -46,7 +49,7 @@ fun CastStrip(
     whole: Boolean = false,
     actions: @Composable () -> Unit = {},
 ) {
-    if (!state.onCastDevice && state.castDeviceName == null) return
+    if (!state.hasCastStrip) return
     val device = state.castDeviceName ?: stringResource(R.string.cast_strip_unnamed_device)
     val words = rememberSendingWords()
     val folds = LocalFolds.current
@@ -68,6 +71,7 @@ fun CastStrip(
                 },
                 buttons = { StripButtons(actions) },
             )
+            QueueStaysLine(state)
             SoundToSaveData(state, words, paused)
             WhatIsInTheWay(sending, words, device, sayWhy = whole)
             state.castVolume?.let { volume -> CastVolumeRow(volume, device, folds = !whole) }

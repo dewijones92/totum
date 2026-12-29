@@ -10,6 +10,7 @@ public class ScreenListeners(
     private val tag: String,
     private val words: ScreenWords,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val byeGraceMs: Long = BYE_GRACE_MS,
     private val goneAfterMs: Long = GONE_AFTER_MS,
 ) {
     private class Listener(
@@ -52,7 +53,7 @@ public class ScreenListeners(
 
     private fun sweepOne(id: String, listener: Listener) {
         val byeAt = link.screen(id)?.byeAtMs ?: 0L
-        val pendingBye = byeAt != 0L && clock() - byeAt < BYE_GRACE_MS
+        val pendingBye = byeAt != 0L && clock() - byeAt < byeGraceMs
         val reason = when {
             pendingBye -> return
             byeAt != 0L -> words.closed

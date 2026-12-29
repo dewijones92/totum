@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.settings
 
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,13 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
-import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
-import com.dewijones92.totum.diagnostics.thisDevice
+import com.dewijones92.totum.homeserver.signInToTheHomeServer
 import com.dewijones92.totum.settings.AppPreferences
+import com.dewijones92.totum.ui.devices.DeviceNameField
 import kotlinx.coroutines.launch
 
 /**
@@ -102,6 +100,7 @@ private fun HomeServerDialog(
     val context = LocalContext.current
     var base by remember { mutableStateOf(initialBase) }
     var key by remember { mutableStateOf(initialKey) }
+    var name by remember { mutableStateOf(container.signInName.plain()) }
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(stringResource(R.string.settings_home_server)) },
@@ -120,10 +119,12 @@ private fun HomeServerDialog(
                     singleLine = true,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                DeviceNameField(name, Modifier.padding(top = 8.dp)) { name = it }
                 if (signedIn) {
                     TextButton(
                         onClick = {
                             container.applicationScope.launch {
+                                container.myDevices.teller.forget()
                                 container.homeTorrentServer?.signOut()
                                 container.appPreferences.setHomeServerToken("")
                             }
@@ -143,9 +144,8 @@ private fun HomeServerDialog(
                 container.appPreferences.setHomeServer(base, key.ifBlank { initialKey })
                 onDone()
                 if (base.isNotBlank()) {
-                    Diag.log("auth", "signing in to the home server as \"${thisDevice()}\"")
-                    val page = container.homeServerSignIn.begin(base, thisDevice())
-                    context.startActivity(Intent(Intent.ACTION_VIEW, page.toUri()))
+                    container.signInName.choose(name)
+                    context.signInToTheHomeServer(container, base)
                 }
             }) { Text(stringResource(R.string.settings_home_server_sign_in)) }
         },
@@ -154,6 +154,13 @@ private fun HomeServerDialog(
         },
     )
 }
+
+@Composable
+internal fun MyDevicesRow(onOpen: () -> Unit) = NavRow(
+    label = stringResource(R.string.devices_title),
+    summary = stringResource(R.string.devices_row_summary),
+    onClick = onOpen,
+)
 
 @Composable
 internal fun SharePlaylistsRow(settings: AppPreferences.Settings, prefs: AppPreferences) {

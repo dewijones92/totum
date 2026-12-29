@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="devices_title">📱 My devices</string>
+    <string name="devices_row_summary">Who is signed in to your home server, and a way to end it</string>
+    <string name="devices_intro">These are signed in to your home server. Touch one to see everything about it, and to give it a label.</string>
+    <string name="devices_asking">⏳ Asking your home server who is signed in…</string>
+    <string name="devices_this_one">✅ This device</string>
+    <string name="devices_others">Your other devices</string>
+    <string name="devices_no_others">📭 No other device is signed in.</string>
+    <string name="devices_last_used">Last used %1$s</string>
+    <string name="devices_signed_in_since">Signed in since %1$s</string>
+    <string name="devices_no_name">A device without a name</string>
+    <string name="devices_tv">📺 %1$s</string>
+    <string name="devices_open">Open the page of this device</string>
+    <string name="devices_new">🆕 New since you last looked</string>
+    <string name="devices_sent_name">Signed in as %1$s</string>
+    <string name="devices_note_shown">📝 %1$s</string>
+    <string name="devices_change_name">✏️ Change its name</string>
+    <string name="devices_sign_out">Sign out</string>
+    <string name="devices_signing_out">⏳ Signing it out…</string>
+    <string name="devices_stayed">⚠️ Still signed in. %1$s</string>
+    <string name="devices_sign_out_all">🚪 Sign out all the others</string>
+    <string name="devices_ending">Signing out of the home server</string>
+    <string name="devices_ended">🚪 Signed out of the home server</string>
+
+    <string name="devices_facts">🔎 About it</string>
+    <string name="devices_facts_asking">⏳ Asking your home server what it knows about them…</string>
+    <string name="devices_facts_too_old">⚠️ Your home server has to be updated before it can keep facts about your devices.</string>
+    <string name="devices_facts_not_now">📡 Your home server did not say what it knows about them this time.</string>
+    <string name="devices_facts_none">💤 This device has not told anything about itself yet. It does so when a new Totum on it is next open.</string>
+    <string name="devices_kind_phone">📱 Phone</string>
+    <string name="devices_kind_tablet">📲 Tablet</string>
+    <string name="devices_kind_tv">📺 TV</string>
+    <string name="devices_model">🏷️ Model: %1$s</string>
+    <string name="devices_android">🤖 Android %1$s</string>
+    <string name="devices_totum">🎧 Totum %1$s</string>
+    <string name="devices_totum_old">⬆️ Totum %1$s is out of date. There is %2$s.</string>
+    <string name="devices_totum_old_short">⬆️ Totum %1$s, out of date</string>
+    <string name="devices_battery">🔋 %1$d%%</string>
+    <string name="devices_battery_charging">🔌 %1$d%%, charging</string>
+    <string name="devices_battery_charging_short">🔌 %1$d%%</string>
+    <string name="devices_free">💾 %1$s free</string>
+    <string name="devices_on_wifi">📶 Wi-Fi</string>
+    <string name="devices_on_mobile">📡 Mobile data</string>
+    <string name="devices_home_address">🏠 Address on its Wi-Fi: %1$s</string>
+    <string name="devices_time_zone">🕰️ Time zone: %1$s</string>
+    <string name="devices_country">%1$s Mobile network in %2$s</string>
+    <plurals name="devices_waiting">
+        <item quantity="one">🎶 %1$d item waits</item>
+        <item quantity="other">🎶 %1$d items wait</item>
+    </plurals>
+    <string name="devices_plays_on">🔊 Plays on %1$s</string>
+    <string name="devices_told">💬 It told all this %1$s</string>
+    <string name="devices_internet_address">🌍 Internet address: after the next update of your Pi</string>
+    <string name="devices_mark">🏷️ Your label and note</string>
+    <string name="devices_label">Label</string>
+    <string name="devices_note">Note</string>
+    <string name="devices_mark_who_sees">🔒 This stays on this device and in its backup. It is sent to no other device and not to your home server.</string>
+    <string name="devices_mark_save">Save</string>
+    <string name="devices_marked">✅ Saved on this device</string>
+
+    <string name="devices_confirm_title">Sign out “%1$s”?</string>
+    <plurals name="devices_confirm_all_title">
+        <item quantity="one">Sign out %1$d other device?</item>
+        <item quantity="other">Sign out all %1$d other devices?</item>
+    </plurals>
+    <string name="devices_confirm_ends">🔚 What ends: its way to your home server. Searching, downloading and playing from home stop there.</string>
+    <string name="devices_confirm_stays">✋ What stays: what it has saved, its lists, and its own YouTube sign-in.</string>
+    <string name="devices_confirm_again">🔁 It can sign in again wherever your Google account is still open in its browser.</string>
+
+    <string name="devices_rename_title">✏️ The name of this device</string>
+    <string name="devices_rename_why">Your home server learns a name only from a sign-in. So this opens the sign-in page once more, and the sign-in with the old name ends.</string>
+    <string name="devices_name_label">Name of this device</string>
+    <string name="devices_rename_yes">Sign in with this name</string>
+
+    <string name="devices_none_set_up">⚪ No home server is set up here, so there is no list of devices. Add yours in Settings, Home server.</string>
+    <string name="devices_not_signed_in">🔒 This device is not signed in to your home server. Sign in to see which others are.</string>
+    <string name="devices_signed_out_there">🔒 Your home server does not know this sign-in any more. It was ended from another device, was not used for a month, or is of the old kind. Sign in again to see the list.</string>
+    <string name="devices_no_answer">📡 Your home server didn\'t answer. Look at the connection of this device, then try again.</string>
+    <string name="devices_server_too_old">⚠️ Your home server is too old to say which devices are signed in. It needs updating.</string>
+    <string name="devices_other_trouble">⚠️ There is no list this time. %1$s</string>
+    <string name="devices_sign_in">Sign in</string>
+    <string name="devices_try_again">Try again</string>
+
+    <string name="devices_youtube_title">▶️ YouTube is separate</string>
+    <string name="devices_youtube_own">Each device has its own YouTube sign-in, and that one is Google\'s. This page cannot see it, and signing a device out above does not end it. On the device itself: Library, Account, Sign out.</string>
+    <string name="devices_youtube_google">From here, only Google can end it, for every device at once. Totum signs in as “YouTube on TV”. Take away its access on Google\'s page, and Google signs out every Totum with your account, this one too, and also real TVs that use the YouTube app with it.</string>
+    <string name="devices_youtube_open">Open Google\'s page</string>
+</resources>

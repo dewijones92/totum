@@ -178,10 +178,22 @@
         <item quantity="other">Remove the %1$d songs of %2$s from this phone?</item>
     </plurals>
     <string name="lyrics_title">Lyrics</string>
+    <string name="sing_along">🎤 Sing along</string>
+    <string name="sing_along_close">Close the big words</string>
+    <string name="sing_along_no_times">🕐 These words have no times, so they do not follow the song</string>
     <string name="lyrics_show">Show lyrics</string>
     <string name="lyrics_hide">Hide lyrics</string>
     <string name="lyrics_loading">⏳ Loading the lyrics</string>
-    <string name="lyrics_none">📭 YouTube Music has no lyrics for this song</string>
+    <string name="lyrics_none">📭 No lyrics were found for this song</string>
+    <string name="lyrics_ask">🤔 Totum is not sure which words fit this recording. Which ones?</string>
+    <string name="lyrics_ask_none">🚫 None of these</string>
+    <string name="lyrics_others">📜 Other words for this song</string>
+    <string name="lyrics_wrong">🔀 Wrong words?</string>
+    <string name="lyrics_sooner">⏪ 0.1 s sooner</string>
+    <string name="lyrics_later">⏩ 0.1 s later</string>
+    <string name="lyrics_nudged_sooner">⏱️ The words come %1$s s sooner</string>
+    <string name="lyrics_nudged_later">⏱️ The words come %1$s s later</string>
+    <string name="lyrics_from_lrclib">Words and times: LRCLIB</string>
     <string name="lyrics_failed">❌ Couldn\'t load the lyrics. Tap to try again</string>
     <string name="notifications_title">New uploads</string>
     <string name="notifications_subtitle">📥 The newest from every channel you subscribe to, not one group</string>
@@ -226,6 +238,7 @@
     <string name="sort_smallest">🐭 Smallest first</string>
     <string name="downloads_cancel">Cancel download</string>
     <string name="downloads_retry">Try again</string>
+    <string name="downloads_fetch_anyway">🎬 Fetch it anyway</string>
     <string name="downloads_remove_failed">🗑️ Remove from list</string>
     <string name="downloads_failed_section">❌ Didn\'t finish</string>
     <string name="downloads_cancel_all">Cancel all</string>
@@ -1407,6 +1420,7 @@
     <string name="cast_start_failed">⚠️ Nothing was sent. Couldn\'t connect to %1$s</string>
     <string name="cast_start_failed_again">⚠️ Unplug the TV, plug it in, wait 2 min. Still can\'t connect to %1$s</string>
     <string name="cast_start_lost">⚠️ Lost the TV. Couldn\'t reconnect to %1$s</string>
+    <string name="cast_went_away">⏸️ Paused here. Disconnected: %1$s</string>
     <string name="cast_start_retry">Try again</string>
     <string name="cast_strip_volume">🔊 Volume %1$d%% on %2$s</string>
     <string name="cast_strip_muted">🔇 %1$s is muted</string>
@@ -1420,6 +1434,8 @@
     <string name="cast_vpn_search_continue">Search anyway</string>
     <string name="cast_strip_saving_data">📶 Sound only, to save mobile data</string>
     <string name="cast_strip_show_picture">Show the picture</string>
+    <string name="queue_stays">⏹️ Auto-play next is off, so the queue stays here</string>
+    <string name="queue_stays_go_on">Turn on and go on</string>
     <string name="library_starred">Starred</string>
     <string name="star">Star</string>
     <string name="unstar">Unstar</string>
@@ -1615,6 +1631,8 @@
     <string name="share_channel_unnamed">YouTube channel</string>
     <string name="playlist_unnamed">YouTube playlist</string>
     <string name="home_notice_larger">⚠️ Copied from 🏠 Pi at %1$s, not %2$s: there was no smaller one to be had · %3$s</string>
+    <string name="download_big_from_home">🎬 Copying the whole film of %1$s from the Pi for its sound (that would be %2$s at most). You can cancel it in Downloads · %3$s</string>
+    <string name="download_big_for_its_sound">🎬 Downloading a film of %1$s, because there is no sound by itself (that would be %2$s at most). You can cancel it in Downloads · %3$s</string>
     <string name="home_notice_no_room">⚠️ Not enough space on the phone (needs %1$s, has %2$s) · %3$s</string>
     <string name="ops_update">⬇️ Getting %1$s</string>
     <string name="ops_home_percent">⏳ %1$d%%</string>

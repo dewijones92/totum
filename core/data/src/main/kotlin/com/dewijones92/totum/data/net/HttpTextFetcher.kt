@@ -28,11 +28,20 @@ public fun interface HttpTextFetcher {
 
 public sealed interface FetchResult {
     public data class Success(val body: String) : FetchResult
-    public data class Failure(val detail: String, val httpStatus: Int? = null) : FetchResult
+
+    /** [retryAfterS] is what the server asked for in `Retry-After`, when it said it in seconds. */
+    public data class Failure(
+        val detail: String,
+        val httpStatus: Int? = null,
+        val retryAfterS: Long? = null,
+    ) : FetchResult
 }
 
-/** OkHttp-backed [HttpTextFetcher]. */
-public class OkHttpTextFetcher(private val client: OkHttpClient) : HttpTextFetcher {
+/** OkHttp-backed [HttpTextFetcher]. With [userAgent] it says who asks, for a service that wants to know. */
+public class OkHttpTextFetcher(
+    private val client: OkHttpClient,
+    private val userAgent: String? = null,
+) : HttpTextFetcher {
 
     override suspend fun fetch(url: HttpUrl): FetchResult =
         when (val fetched = fetchIfChanged(url, FeedValidators.NONE)) {
@@ -44,6 +53,7 @@ public class OkHttpTextFetcher(private val client: OkHttpClient) : HttpTextFetch
     override suspend fun fetchIfChanged(url: HttpUrl, known: FeedValidators): ConditionalFetch =
         withContext(Dispatchers.IO) {
             val request = Request.Builder().url(url.value).apply {
+                userAgent?.let { header("User-Agent", it) }
                 known.etag?.let { header("If-None-Match", it) }
                 known.lastModified?.let { header("If-Modified-Since", it) }
             }.build()
@@ -56,7 +66,11 @@ public class OkHttpTextFetcher(private val client: OkHttpClient) : HttpTextFetch
                             FeedValidators(response.header("ETag"), response.header("Last-Modified")),
                         )
                         else -> ConditionalFetch.Failed(
-                            FetchResult.Failure("HTTP ${response.code}", httpStatus = response.code)
+                            FetchResult.Failure(
+                                "HTTP ${response.code}",
+                                httpStatus = response.code,
+                                retryAfterS = response.header("Retry-After")?.toLongOrNull(),
+                            )
                         )
                     }
                 }

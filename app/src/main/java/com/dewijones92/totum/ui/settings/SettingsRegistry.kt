@@ -7,12 +7,14 @@ internal enum class SettingsSubPage {
     IMPORT_EXPORT,
     EXSURGE,
     DAILY_ALARMS,
+    CLOCK,
     WORK_APPS,
     BEDTIME,
     PHONE_USE,
     DIAGNOSTICS,
     NOT_FOR_ME,
     KID_TV,
+    MY_DEVICES,
 }
 
 internal enum class SettingsRow(
@@ -150,6 +152,13 @@ internal enum class SettingsRow(
         keywords = "alarm reminder pickup morning",
         page = SettingsSubPage.DAILY_ALARMS,
     ),
+    CLOCK(
+        R.string.clock_name,
+        R.string.clock_name,
+        R.string.clock_intro,
+        "timer countdown stopwatch laps meal keep screen on awake lock child big",
+        SettingsSubPage.CLOCK,
+    ),
     WORK_APPS(
         R.string.work_apps_name,
         R.string.work_apps_name,
@@ -220,6 +229,13 @@ internal enum class SettingsRow(
         R.string.settings_home_server,
         R.string.settings_diagnostics_section,
         keywords = "pi prowlarr sign in domain torrent",
+    ),
+    MY_DEVICES(
+        R.string.devices_title,
+        R.string.settings_diagnostics_section,
+        R.string.devices_row_summary,
+        "sign out tablet signed in home server youtube tv",
+        SettingsSubPage.MY_DEVICES,
     ),
     SHARE_PLAYLISTS(
         R.string.settings_share_playlists,

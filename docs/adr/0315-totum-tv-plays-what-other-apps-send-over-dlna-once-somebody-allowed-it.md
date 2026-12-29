@@ -12,7 +12,7 @@ updated: 2026-12-28
 - Extends: [ADR 297](0297-totum-tv-is-a-small-app-that-follows-the-phones-screen-link.md) (Totum TV follows the phone's own link)
 - Builds on: [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) (one Kotlin DLNA stack, so far only for sending)
 - Source: Dewi, 28 Dec 2026: "Maybe make this TV app receive any format? E.g. Chromecast, Apple TV, etc, any we have in our repo. Boot on
-  startup? Broadcasting its presence on the network?" How it is done is Claude's choice, while Dewi is away.
+  startup? Broadcasting its presence on the network?" How it is done is Claude's choice.
 
 ## Context
 

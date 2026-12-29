@@ -9,6 +9,8 @@
         <exclude domain="sharedpref" path="totum_home_sign_in.xml" />
         <exclude domain="sharedpref" path="totum_paired_tvs.xml" />
         <exclude domain="sharedpref" path="totum_karaoke.xml" />
+        <exclude domain="sharedpref" path="totum_clock.xml" />
+        <exclude domain="sharedpref" path="totum_my_devices.xml" />
         <exclude domain="sharedpref" path="totum_kids_progress.xml" />
         <exclude domain="sharedpref" path="totum_kids_voyage.xml" />
         <exclude domain="sharedpref" path="totum_phone_identity.xml" />
@@ -26,6 +28,8 @@
         <exclude domain="sharedpref" path="totum_home_sign_in.xml" />
         <exclude domain="sharedpref" path="totum_paired_tvs.xml" />
         <exclude domain="sharedpref" path="totum_karaoke.xml" />
+        <exclude domain="sharedpref" path="totum_clock.xml" />
+        <exclude domain="sharedpref" path="totum_my_devices.xml" />
         <exclude domain="sharedpref" path="totum_kids_progress.xml" />
         <exclude domain="sharedpref" path="totum_kids_voyage.xml" />
         <exclude domain="sharedpref" path="totum_phone_identity.xml" />

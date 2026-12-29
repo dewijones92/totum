@@ -31,6 +31,10 @@ import com.dewijones92.totum.cast.RememberingScanner
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.cast.settleCastHandOver
+import com.dewijones92.totum.clock.ClockCodec
+import com.dewijones92.totum.clock.ClockController
+import com.dewijones92.totum.clock.clockController
+import com.dewijones92.totum.clock.withClock
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
@@ -85,6 +89,8 @@ import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.data.history.KnownItems
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayedOn
+import com.dewijones92.totum.data.home.DeviceBookClient
+import com.dewijones92.totum.data.home.DeviceTeller
 import com.dewijones92.totum.data.home.FileLastHeard
 import com.dewijones92.totum.data.home.FileOutbox
 import com.dewijones92.totum.data.home.HomeJobState
@@ -93,6 +99,7 @@ import com.dewijones92.totum.data.home.HomeSignIn
 import com.dewijones92.totum.data.home.HomeSignInClient
 import com.dewijones92.totum.data.home.JellyfinApi
 import com.dewijones92.totum.data.home.JellyfinClient
+import com.dewijones92.totum.data.home.SignedInDevicesClient
 import com.dewijones92.totum.data.home.TargetsClient
 import com.dewijones92.totum.data.home.seriesRunOf
 import com.dewijones92.totum.data.importexport.OpmlExporter
@@ -155,6 +162,9 @@ import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.GitHubLatestRelease
 import com.dewijones92.totum.data.update.ReleaseSource
+import com.dewijones92.totum.data.words.FileWordsChoices
+import com.dewijones92.totum.data.words.LrcLib
+import com.dewijones92.totum.data.words.SongWordsFinder
 import com.dewijones92.totum.database.RoomAccountProgressOutbox
 import com.dewijones92.totum.database.RoomChannelLatestStore
 import com.dewijones92.totum.database.RoomDownloadStore
@@ -246,6 +256,7 @@ import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.downloads.home.PrefsKeptAtHome
 import com.dewijones92.totum.downloads.home.chosenForHome
 import com.dewijones92.totum.downloads.home.sendHome
+import com.dewijones92.totum.downloads.home.tellBigForItsSound
 import com.dewijones92.totum.downloads.home.tellLargerThanAsked
 import com.dewijones92.totum.downloads.observeStandings
 import com.dewijones92.totum.durations.LengthBackfill
@@ -263,7 +274,17 @@ import com.dewijones92.totum.groups.GroupNewsNotifier
 import com.dewijones92.totum.groups.PublishDays
 import com.dewijones92.totum.groups.diagnostics
 import com.dewijones92.totum.homeserver.HomeServerSignIn
+import com.dewijones92.totum.homeserver.MyDevices
+import com.dewijones92.totum.homeserver.PrefsChosenName
 import com.dewijones92.totum.homeserver.PrefsHomeSignInStore
+import com.dewijones92.totum.homeserver.PrefsSeenSignIns
+import com.dewijones92.totum.homeserver.PrivateDeviceWords
+import com.dewijones92.totum.homeserver.SignInName
+import com.dewijones92.totum.homeserver.deviceLabelsKeptOn
+import com.dewijones92.totum.homeserver.factsOfThisDevice
+import com.dewijones92.totum.homeserver.modelOfThisDevice
+import com.dewijones92.totum.homeserver.nameGivenInAndroid
+import com.dewijones92.totum.homeserver.withDeviceLabels
 import com.dewijones92.totum.importexport.SubscriptionImporter
 import com.dewijones92.totum.inbox.PhoneInboxHub
 import com.dewijones92.totum.innertube.actions.HttpYouTubeActions
@@ -303,6 +324,9 @@ import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.SharedPrefsLastRunStore
 import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.karaoke.PrefsKaraokeChoices
+import com.dewijones92.totum.karaoke.SongVolumes
+import com.dewijones92.totum.karaoke.songTracksDir
+import com.dewijones92.totum.karaoke.songVolumesFor
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.KidMode
 import com.dewijones92.totum.kidlock.KidRules
@@ -371,6 +395,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackTee
 import com.dewijones92.totum.playback.PlaybackVitals
+import com.dewijones92.totum.playback.QueueStays
 import com.dewijones92.totum.playback.SharedPrefsPlaybackSpeedStore
 import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.playback.SleepTimer
@@ -389,6 +414,7 @@ import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.playback.handOverFinishedDownloads
 import com.dewijones92.totum.playback.playRelatedAfterQueue
 import com.dewijones92.totum.playback.preloadableUrl
+import com.dewijones92.totum.playback.queueStaysAfter
 import com.dewijones92.totum.playback.startActiveModes
 import com.dewijones92.totum.playback.startPlaybackContext
 import com.dewijones92.totum.playback.startStreamRecovery
@@ -626,6 +652,8 @@ interface AppContainer {
     val sendToTarget: SendToTarget
     val jellyfin: JellyfinApi?
     val karaoke: Karaoke
+    val songWords: SongWordsFinder
+    val songVolumes: SongVolumes
     val phoneMedia: PhoneMediaServices
     val trail: TrailNavigation
     val askCopies: AskCopies
@@ -636,6 +664,12 @@ interface AppContainer {
 
     /** Signs this phone in to the home server. */
     val homeServerSignIn: HomeServerSignIn
+
+    /** What this device is called there. */
+    val signInName: SignInName
+
+    /** Every device signed in to the home server, and what is known about each. */
+    val myDevices: MyDevices
     val torrentSubtitles: TorrentSidecarSubtitles?
     val torrentsSeen: TorrentsSeen?
 
@@ -707,6 +741,7 @@ interface AppContainer {
 
     val exsurge: ExsurgeController
     val dailyAlarms: DailyAlarmController
+    val clock: ClockController
     val workApps: WorkAppsQuiet
     val phoneUse: PhoneUse
 
@@ -878,6 +913,7 @@ interface AppContainer {
     val recentActions: RecentActions
     val exploreMode: ExploreMode
     val activeModes: StateFlow<List<ActiveMode>>
+    val queueStays: QueueStays
     val lastRuns: LastRuns
     val queueTidy: QueueTidy
     val mobileData: MobileDataMeter
@@ -1240,6 +1276,26 @@ class DefaultAppContainer(
             context.getString(R.string.home_server_signing_in),
         )
     }
+
+    override val signInName: SignInName by lazy {
+        SignInName({ requesterIdentity.requester().id }, { nameGivenInAndroid(context) }, PrefsChosenName(context))
+    }
+
+    private val deviceLabels by lazy { deviceLabelsKeptOn(context) }
+
+    override val myDevices: MyDevices by lazy {
+        val base = { appPreferences.settings.value.homeServerBase }
+        val token = { appPreferences.settings.value.homeServerToken }
+        val signedIn = SignedInDevicesClient(httpClient, base, token)
+        val book = DeviceBookClient(httpClient, { "https://totum.${base()}/fetch" }, token)
+        val teller = DeviceTeller(signedIn, book, token, { requesterIdentity.requester().id }, {
+            val playsOn = playbackController.castDevice.value ?: playbackController.nearbyDeviceName.value
+            withContext(Dispatchers.IO) { factsOfThisDevice(context) }
+                .copy(waiting = playbackQueue.state.value.upNext.size, playsOn = playsOn.orEmpty())
+        })
+        val words = PrivateDeviceWords(modelOfThisDevice()) { deviceLabels.labels.value.words }
+        MyDevices(signedIn, book, teller, PrefsSeenSignIns(context), deviceLabels, words)
+    }
     override val torrentsSeen: TorrentsSeen? by lazy { TorrentsSeen(File(context.filesDir, "torrents-seen.json")) }
 
     override val torrentSubtitles: TorrentSidecarSubtitles? by lazy {
@@ -1540,10 +1596,10 @@ class DefaultAppContainer(
             progress = playbackProgressStore,
             settings = appPreferences.asBackupSettings().withPins(pinStore)
                 .withRecent(recentActions).withNotForMe(notForMe).withBedtime(bedtime).withWorkApps(workApps)
-                .withDailyAlarms(dailyAlarms).withRecorderChoices(RecorderChoiceStore(context))
+                .withDailyAlarms(dailyAlarms).withClock(clock).withRecorderChoices(RecorderChoiceStore(context))
                 .withKidTv(kidTv).withKidsCorner(kidsCorner).withTreat(treat).withPhoneUse(phoneUse)
                 .withPlayOn { targets }.withTargetColours { targets }.withMoments(moments)
-                .withPlayerChoices(playbackSpeedStore, volumeBoostStore),
+                .withPlayerChoices(playbackSpeedStore, volumeBoostStore).withDeviceLabels(deviceLabels),
             appVersion = BuildConfig.VERSION_NAME,
             extras = BackupService.Extras(
                 groups = sourceGroupStore,
@@ -1558,7 +1614,9 @@ class DefaultAppContainer(
                     "phone-use" to phoneUse.settings,
                     "work-apps" to workApps.settings,
                     "daily-alarms" to dailyAlarms.view.map { it.alarms }.distinctUntilChanged(),
+                    "clock" to clock.view.map { ClockCodec.encodeKept(it) }.distinctUntilChanged(),
                     "target-colours" to flow { emitAll(targets.colourChoices) },
+                    "device-labels" to flow { emitAll(deviceLabels.labels) },
                     "player-choices" to playbackSpeedStore.saves.combine(volumeBoostStore.saves, ::Pair),
                 ),
                 alarmsUntouched = dailyAlarms::hasOnlyUntouchedReadyMade,
@@ -1589,6 +1647,17 @@ class DefaultAppContainer(
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
 
     override val karaoke: Karaoke by lazy { Karaoke(PrefsKaraokeChoices(context), textFetcher) }
+
+    override val songVolumes: SongVolumes by lazy {
+        songVolumesFor(this, context, transferClient).also { it.start(applicationScope) }
+    }
+
+    override val songWords: SongWordsFinder by lazy {
+        SongWordsFinder(
+            LrcLib.askedBy(BuildConfig.VERSION_NAME, httpClient, File(context.cacheDir, "song-words")),
+            FileWordsChoices(File(context.filesDir, "song-words-choices.json")),
+        )
+    }
 
     override val kidsCorner: KidsCorner by lazy { kidsCornerFor(this, context) }
 
@@ -1676,6 +1745,7 @@ class DefaultAppContainer(
             automaticMayUse = { signal -> autoDownloadAllowedOn(metered = signal.metered) },
             health = networkHealth,
             captions = downloadedCaptions,
+            tellTooBig = { tellBigForItsSound(context, it) },
         )
     }
 
@@ -1802,6 +1872,8 @@ class DefaultAppContainer(
             exemptBecause = ::kidTvPlaying,
         )
     }
+    override val clock: ClockController by lazy { clockController(context, applicationScope) }
+
     override val dailyAlarms by lazy {
         dailyAlarmController(
             context,
@@ -1945,6 +2017,7 @@ class DefaultAppContainer(
                     settings.homeServerToken,
                     settings.prowlarrApiKey,
                     karaoke = karaoke.settings.value,
+                    devices = myDevices.words.all,
                 ).redact(text)
             },
         )
@@ -2084,6 +2157,7 @@ class DefaultAppContainer(
                 },
                 exsurge = {
                     exsurge.diagnostics + ExsurgeLiveUpdate.diagnostics(context) + dailyAlarms.diagnostics +
+                        clock.diagnostics +
                         OverAPin.diagnostics(context) +
                         workApps.diagnostics + bedtime.diagnostics + phoneUse.diagnostics +
                         RecorderDiagnostics.values(context) +
@@ -2104,6 +2178,7 @@ class DefaultAppContainer(
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
+                songTracksBytes = { songTracksDir(context).listFiles().orEmpty().sumOf { it.length() } },
                 features = {
                     featureDiagnostics(
                         morning = aiFeatures.morningStore.state.value,
@@ -2157,6 +2232,7 @@ class DefaultAppContainer(
                     settings.prowlarrApiKey,
                     keepIdentifiers = true,
                     karaoke = karaoke.settings.value,
+                    devices = myDevices.words.all,
                 )
             },
         )
@@ -2281,7 +2357,8 @@ class DefaultAppContainer(
             atHome = homeDownloads::atHome,
             tallestHere = { playbackController.tallestWhereItPlays(tallestHere) },
             decodesAtAll = { height -> phoneCodecs.decodesAtAll(height) },
-            lookUpKaraoke = karaoke::lookUp,
+            lookUpKaraoke = { route -> karaoke.lookUp(route)?.also { songVolumes.beforeItStarts(route.song) } },
+            playsTheOtherFile = { id -> songVolumes.playsTheOtherFile(id) },
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.
             offline = ::isOffline,
@@ -2833,6 +2910,14 @@ class DefaultAppContainer(
     override val activeModes: StateFlow<List<ActiveMode>> by lazy {
         activeModesFor(this).stateIn(applicationScope, SharingStarted.Eagerly, emptyList())
     }
+    override val queueStays: QueueStays by lazy {
+        QueueStays(
+            after = queueStaysAfter(this, autoAdvancer.staysAfter)
+                .stateIn(applicationScope, SharingStarted.WhileSubscribed(), null),
+            setAutoPlayNext = appPreferences::setAutoPlayNext,
+            goOn = autoAdvancer::goOnAfterAll,
+        )
+    }
 
     override val lastRuns: LastRuns by lazy {
         LastRuns(SharedPrefsLastRunStore(context.getSharedPreferences("totum_periodic_jobs", Context.MODE_PRIVATE)))
@@ -2950,7 +3035,7 @@ class DefaultAppContainer(
                     val settings = appPreferences.settings.value
                     reportSecrets(settings.homeServerToken, settings.prowlarrApiKey, karaoke.settings.value)
                 },
-                names = { karaoke.settings.value.names.toList() },
+                names = { (karaoke.settings.value.names + myDevices.words.all).toList() },
                 hosts = { knownHomeHosts(appPreferences.settings.value.homeServerBase) },
                 titleFor = { id, title, author -> aiFeatures.spoilerShield.titleOf(MediaItemId(id), title, author) },
             ),

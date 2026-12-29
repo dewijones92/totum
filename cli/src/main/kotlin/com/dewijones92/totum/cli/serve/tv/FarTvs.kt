@@ -32,7 +32,7 @@ internal class FarTvs private constructor(
             silent = "the TV has not been heard from for ${GONE_AFTER_MS / MS_PER_MIN} minutes",
         ),
         clock,
-        GONE_AFTER_MS,
+        goneAfterMs = GONE_AFTER_MS,
     ),
     TAG,
     called = "far TVs",

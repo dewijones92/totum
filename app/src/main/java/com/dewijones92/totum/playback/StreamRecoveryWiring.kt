@@ -32,7 +32,7 @@ internal fun PlaybackQueue.startStreamRecovery(
     tellOfTheWholeFile: (String) -> Unit = {},
 ) {
     StreamRecovery(
-        failures = controller.streamFailures,
+        broken = BrokenStreams(controller.streamFailures, controller.jumps),
         replay = this::replayCurrent,
         nothingIsLeft = this::nothingIsLeftOfTheStream,
         // The last thing to try before abandoning the item: the copy already on the disk.

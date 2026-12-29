@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
+import com.dewijones92.totum.clock.libraryClock
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.dailyalarms.DailyAlarmNotifications
 import com.dewijones92.totum.dailyalarms.DailyAlarmsActivity
@@ -210,7 +211,6 @@ private fun LibraryHome(
     val inProgress by viewModel.inProgress.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
     val homeView by container.homeDownloads.view.collectAsStateWithLifecycle()
-    val homeRows = homeView.liveJobs
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val alarmsView by container.dailyAlarms.view.collectAsStateWithLifecycle()
     val carryOnModel: CarryOnViewModel = viewModel(factory = CarryOnViewModel.factory(container))
@@ -243,6 +243,7 @@ private fun LibraryHome(
         onOpenStarred = onOpenStarred,
         modifier = modifier,
         jellyfin = LibraryJellyfin(onOpenJellyfin),
+        report = { ReportOnTop(container) },
         kidTv = {
             LibraryTiles(
                 container,
@@ -254,13 +255,14 @@ private fun LibraryHome(
             )
         },
         kidsCorner = { SingAndPlayTiles(container, onOpenKaraoke, onOpenKidsCorner) },
-        downloads = downloadsSummary(downloaded.size, inProgress, failed, homeRows),
+        downloads = downloadsSummary(downloaded.size, inProgress, failed, homeView.liveJobs),
         carryOn = LibraryCarryOn(carryOnItems, carryOnModel::play),
         phoneAlbums = PhoneAlbums(albums, { askWhereToPlay(container, viewModel, it) }, viewModel::deleteAlbum),
         alarms = LibraryAlarms(alarmsDetail) {
             Diag.log("library", "dewidebug alarms tile opened the alarms page")
             context.startActivity(DailyAlarmsActivity.intent(context))
         },
+        clock = libraryClock(container.clock),
         groups = LibraryGroups(
             groups = groupList.map {
                 LibraryGroup(it.id.value, it.name, it.members.size, news[it.id.value]?.fresh?.size ?: 0)
@@ -621,7 +623,9 @@ private fun FailedRow(
             modifier = Modifier.padding(top = 2.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.downloads_retry)) }
+            val again =
+                if (entry.fetchesAnyway) R.string.downloads_fetch_anyway else R.string.downloads_retry
+            TextButton(onClick = onRetry) { Text(stringResource(again)) }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.downloads_remove_failed)) }
         }
         if (onHandOff != null) {

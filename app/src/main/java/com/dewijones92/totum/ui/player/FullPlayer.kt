@@ -79,6 +79,7 @@ import com.dewijones92.totum.ui.common.KeepScreenOnForVideo
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.MomentsList
 import com.dewijones92.totum.ui.common.NoSoundStrip
+import com.dewijones92.totum.ui.common.QueueStaysStrip
 import com.dewijones92.totum.ui.common.SkipNextButton
 import com.dewijones92.totum.ui.common.SkipPreviousButton
 import com.dewijones92.totum.ui.common.rememberLinkOpener
@@ -152,9 +153,10 @@ internal fun FullPlayerOverlay(
 ) {
     var fullscreenMode by rememberFullscreenMode(state, gestureLocked = lock?.locked == true)
     val fullscreen = fullscreenMode != FullscreenMode.WINDOWED
+    val singing = rememberSinging(state)
     KeepScreenOnForVideo(
-        playing = state.hasVideo && state.isPlaying,
-        fullscreen = fullscreen,
+        playing = (state.hasVideo || singing.on) && state.isPlaying,
+        fullscreen = fullscreen || singing.on,
         where = "the player",
     )
     // `videoPlayer` is non-null only for a video; only a video can go fullscreen.
@@ -180,9 +182,16 @@ internal fun FullPlayerOverlay(
         onSetSpeed = onSetSpeed,
         onSeekTo = onSeekTo,
         onMore = onMore,
+        onSing = singing.open,
     )
-    BackHandler { if (fullscreen) fullscreenMode = FullscreenMode.WINDOWED else onDismiss() }
-    FullscreenEffect(active = fullscreen, lockLandscape = fullscreenMode == FullscreenMode.MANUAL)
+    BackHandler {
+        when {
+            singing.on -> singing.close()
+            fullscreen -> fullscreenMode = FullscreenMode.WINDOWED
+            else -> onDismiss()
+        }
+    }
+    FullscreenEffect(active = fullscreen || singing.on, lockLandscape = fullscreenMode == FullscreenMode.MANUAL)
     Surface(modifier = Modifier.fillMaxSize().testTag(FULL_PLAYER_TAG)) {
         // Bound to `player`, not `videoPlayer`, so the surface survives an item change:
         // rebuilding it across the gap is a visible flicker on every auto-advance. The
@@ -203,6 +212,10 @@ internal fun FullPlayerOverlay(
                 lock = lock,
                 controls = surfaceControls,
             )
+        } else if (singing.on) {
+            SingAlongScreen(surfaceControls, singing.close) {
+                TransportControls(state, onTogglePlayPause, onSeekBackward, onSeekForward)
+            }
         } else {
             IdleBlackout(active = videoPlayer != null && state.isPlaying) {
                 DraggablePlayerContent(
@@ -377,6 +390,7 @@ private fun PlayerDetails(
     } else {
         CastStrip(state, Modifier.padding(bottom = 12.dp), whole = true, actions = subtitleMenu)
         NoSoundStrip(state, Modifier.padding(bottom = 12.dp))
+        QueueStaysStrip(state, Modifier.padding(bottom = 12.dp))
     }
     TitleBlock(state)
 
@@ -401,7 +415,16 @@ private fun PlayerDetails(
     Spacer(Modifier.height(16.dp))
     PlayerTabs(
         state,
-        PlayerTabContent(queue, related, onPlayRelated, comments, replies, controls.watchActions, controls.onSeekTo),
+        PlayerTabContent(
+            queue,
+            related,
+            onPlayRelated,
+            comments,
+            replies,
+            controls.watchActions,
+            controls.onSeekTo,
+            controls.onSing,
+        ),
     )
 
     Spacer(Modifier.height(24.dp))

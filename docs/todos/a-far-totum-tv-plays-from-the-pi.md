@@ -22,7 +22,7 @@ The decisions are in [ADR 332](../adr/0332-a-totum-tv-away-from-home-plays-its-o
    - ⏳ Totum TV: the home line beside the phone's session, and more sound kept in hand.
    - ⏳ Handing address and token from the phone to the TV, sealed.
    - ⏳ The phone: one row for the TV, also away from home; the TVs that were let in as rows of "📱 My devices" (ADR 341), with "Stay longer" and
-     "Sign out"; one reminder when the phone has left and a visit is still open.
+     "Sign out"; one reminder when the phone has left and a visit is still open. "My TV" and letting a TV in are hidden while the kid lock is on.
 2. ⏳ The next song handed over early, so a line that drops between two songs is not heard.
 3. Films straight from home, with a limit measured on the line. Until then the phone sends them, and with no phone there the TV plays
    the film's sound and says why.

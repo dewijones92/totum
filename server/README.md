@@ -539,3 +539,9 @@ already passes `/fetch/` through; **not checked on the Pi**):
 data directory, with a copy of each of the last seven days beside it (`before-<day>.json`), so the data directory's backup covers it. Putting an
 older file back loses nothing: stop the container, replace the file, start it, and each device says again what it has. Look for
 `[playlists] dewidebug heard` in `docker logs totum-fetch`; it says how many, never which.
+
+## What is known about the signed-in devices (2026-12-29, ADR 341)
+
+`POST /devices`, `/devices/tell` and `/devices/forget` on `totum-fetch`, behind the same `X-Totum-Token`. State is
+`devices/known.json` under the data directory (600): the last facts each device told, among them its address at home. `totum-auth`
+stays the only list of who is signed in. Look for `[devices] dewidebug` in `docker logs totum-fetch`; it says how many, never what.
