@@ -12,7 +12,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
+import com.dewijones92.totum.bedtime.BedtimeActivity
 import com.dewijones92.totum.clock.ClockActivity
+import com.dewijones92.totum.dailyalarms.DailyAlarmsActivity
+import com.dewijones92.totum.exsurge.ExsurgeActivity
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.recorder.RecorderActivity
 import com.dewijones92.totum.support.ActivityWatch
@@ -22,6 +25,7 @@ import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.FILTER_FIELD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STAGE_TAG
 import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
+import com.dewijones92.totum.workapps.WorkAppsQuietActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,7 +47,15 @@ class APartOpensLikeItsOwnAppTest {
     private val clockPages = ActivityWatch(ClockActivity::class.java)
     private val mainPages = ActivityWatch(MainActivity::class.java)
     private val recorderPages = ActivityWatch(RecorderActivity::class.java)
-    private val watches = listOf(clockPages, mainPages, recorderPages)
+    private val screens = mapOf(
+        TotumPart.CLOCK to clockPages,
+        TotumPart.RECORDER to recorderPages,
+        TotumPart.ALARMS to ActivityWatch(DailyAlarmsActivity::class.java),
+        TotumPart.WORK_APPS to ActivityWatch(WorkAppsQuietActivity::class.java),
+        TotumPart.BEDTIME to ActivityWatch(BedtimeActivity::class.java),
+        TotumPart.EXSURGE to ActivityWatch(ExsurgeActivity::class.java),
+    )
+    private val watches = screens.values + mainPages
 
     @Before
     fun fromTheHomeScreen() {
@@ -135,9 +147,12 @@ class APartOpensLikeItsOwnAppTest {
 
     @Test
     fun aLinkToAPartWithItsOwnScreenGoesBackToWhereTheLinkWas() {
-        listOf(TotumPart.CLOCK to clockPages, TotumPart.RECORDER to recorderPages).forEach { (part, pages) ->
+        assertEquals(TotumPart.entries.filter { it.opens is PartOpens.Screen }.toSet(), screens.keys)
+        screens.forEach { (part, pages) ->
             follow("totum://part/${part.key}")
             assertTrue("${part.key} is not shown", PhoneInHand.eventually(OPENS_IN_MS) { pages.inFront })
+            val hasAHeader = part != TotumPart.RECORDER
+            if (hasAHeader) assertTrue("${part.key} does not offer its icon: ${PhoneInHand.inFront()}", isShown(part))
             back()
             val left = PhoneInHand.eventually { !totumIsInFront }
             assertTrue("back from ${part.key} stayed in Totum: ${PhoneInHand.inFront()}", left)

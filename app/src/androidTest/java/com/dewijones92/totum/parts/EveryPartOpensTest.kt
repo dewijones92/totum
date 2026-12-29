@@ -106,6 +106,8 @@ class EveryPartOpensTest {
             assertTrue(part.key, ask(part, PartWay.LINK))
             waitFor(partHomeTag(part))
         }
+        assertTrue(ask(TotumPart.ASK, PartWay.LINK))
+        waitFor(partHomeTag(TotumPart.ASK))
         assertTrue(ask(TotumPart.KIDS_CORNER, PartWay.LINK))
         waitFor(KIDS_PAGE_TAG)
         compose.openMore()
