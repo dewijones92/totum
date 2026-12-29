@@ -87,9 +87,9 @@ internal class NewTabWallsTest(withUBlock: Boolean) : BrowserTest(withUBlock) {
 
     @Test
     fun aNewWindowOpensAPageOnTheInternet() = listOf("noopener", "").forEach { how ->
-        open(news.at("/opens?$how&" + news.at("/quiet", FakeWeb.ADS)))
+        open(news.at("/opens?$how&" + news.at("/quiet", FakeWeb.OTHER)))
         titleIs("quiet")
-        assertEquals(FakeWeb.ADS, onMain { page.address?.host })
+        assertEquals(FakeWeb.OTHER, onMain { page.address?.host })
         onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
     }
 
@@ -102,7 +102,7 @@ internal class NewTabWallsTest(withUBlock: Boolean) : BrowserTest(withUBlock) {
         silent.forEach { says ->
             onMain { browser.guard.looksUp = { says() } }
             news.asked.clear()
-            open(news.at("/opens?noopener&" + news.at("/quiet", FakeWeb.ADS)))
+            open(news.at("/opens?noopener&" + news.at("/quiet", FakeWeb.OTHER)))
             until("it is said") { browser.shelf.tabs.all.size == 2 && page.trouble == Trouble.NOT_FOUND }
             Thread.sleep(SETTLES_MS)
             assertEquals(Trouble.NOT_FOUND, onMain { page.trouble })
@@ -117,7 +117,7 @@ internal class NewTabWallsTest(withUBlock: Boolean) : BrowserTest(withUBlock) {
     fun aLateAnswerDoesNotReplaceWhatThePersonOpenedMeanwhile() {
         val late = onMain { GeckoResult<Array<InetAddress>>() }
         onMain { browser.guard.looksUp = { late } }
-        open(news.at("/opens?noopener&" + news.at("/quiet", FakeWeb.ADS)))
+        open(news.at("/opens?noopener&" + news.at("/quiet", FakeWeb.OTHER)))
         until("the window waits") { browser.shelf.tabs.all.size == 2 && page.lastAsked != null }
         assertEquals(true, onMain { browser.open(news.at("/typed")) })
         titleIs("typed")

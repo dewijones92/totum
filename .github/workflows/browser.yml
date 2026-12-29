@@ -143,7 +143,9 @@ jobs:
           ram-size: 4096M
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          # A system app that stops answering while the emulator starts would lie over the browser and keep the keyboard from it.
           script: |
+            adb shell settings put global hide_error_dialogs 1
             sh -c 'mkdir -p build/ci-logs; adb logcat -G 16M || true; adb logcat > build/ci-logs/logcat.txt 2>/dev/null & timeout 1500 ./gradlew -Ptotum.browser :browser:connectedX64DebugAndroidTest --no-daemon'
             [ ${{ matrix.api }} != 34 ] || tools/browser/release-starts.sh browser/build/outputs/apk/x64/release/browser-x64-release.apk
 

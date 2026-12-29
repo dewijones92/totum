@@ -32,8 +32,9 @@ internal class FakeWeb(private val answer: (String) -> MockResponse) : AutoClose
     companion object {
         const val NEWS = "news.example"
         const val ADS = "ads.example"
+        const val OTHER = "other.example"
         const val HIDDEN_HOME = "rebind.example"
-        val PUBLIC = listOf(NEWS, ADS)
+        val PUBLIC = listOf(NEWS, ADS, OTHER)
         val NAMES = PUBLIC + HIDDEN_HOME
 
         fun onTheInternet(): Array<InetAddress> = arrayOf(InetAddress.getByName("93.184.215.14"))
