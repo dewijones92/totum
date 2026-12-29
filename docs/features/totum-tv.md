@@ -3,7 +3,7 @@ title: Totum TV
 kind: feature
 area: cast
 status: in progress — both halves and receiving from other apps are written; no real TV has been tried
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Totum TV
@@ -28,7 +28,7 @@ The TV needs Android 7 or newer. Its app is one file, always at the same address
 **Once, on the phone** (with the newest Totum, on the same Wi-Fi):
 
 3. 📱 Tap the Cast button, and choose the TV. It stands first, as "Totum TV · asks for a PIN once".
-4. 🔐 Type the PIN the TV shows.
+4. 🔐 Type the PIN the TV shows, and press **🏠 My TV** or **👋 Just visiting**.
 5. ✅ The TV asks "May Totum TV open by itself?" Choose **Open that page**, and turn on Totum TV there (Android calls it "Display over
    other apps"). Android 9 and older do not ask. Some TVs have no such page: then open Totum TV on the TV before you send something.
 
@@ -36,6 +36,17 @@ The TV needs Android 7 or newer. Its app is one file, always at the same address
 **A newer one** is installed the same way, over the old one. The pairing stays. The phone says so when the TV's is too old.
 
 If it does not come by itself, open Totum TV on the TV and send it again. No real TV has been tried yet: see "Not proven" below.
+
+## On somebody else's TV
+
+Press **👋 Just visiting** when you type the PIN ([ADR 353](../adr/0353-a-visited-tv-forgets-the-phone-by-itself.md)).
+
+- **It ends by itself:** 24 hours after it began, or after 6 hours without use. What plays then stops, and waits on the phone at its place. The TV
+  has no name and no key of the phone any more, and the phone forgets the TV. After that it asks for a PIN again.
+- **Leaving earlier:** on the TV, **⚙️ Settings**, **👋 Forget everything here**, twice.
+- **A TV paired before this was asked** is asked about when you next choose it: "Whose TV is it?" "Not now" plays as before. Until somebody answers, nothing
+  changes and nothing is forgotten.
+- **Changing the answer:** forget the phone in the TV's settings, and pair again.
 
 ## Sending from another app
 
@@ -67,7 +78,7 @@ If it does not come by itself, open Totum TV on the TV and send it again. No rea
 - **Waiting:** the TV's name and three steps, and that other apps can send too. It also says when there is no network, when Android does not let it use the local network,
   when it cannot announce itself after three tries (it goes on trying), and, in place of the steps, when the phone was lost. One button
   opens the settings.
-- **Settings:** "Always ready", "Other apps may send to this TV", forgetting the paired phones, and forgetting each allowed device. What takes
+- **Settings:** "Always ready", "Other apps may send to this TV", "👋 Forget everything here", and forgetting each paired phone (with when its visit ends) and each allowed device. What takes
   something away asks for a second press.
 - **Buttons:** the chosen one is filled, has a light ring and is larger; the others are only outlined. One is chosen as soon as the
   screen shows (`TvButton`).
