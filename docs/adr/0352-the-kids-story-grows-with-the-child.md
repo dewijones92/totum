@@ -46,9 +46,12 @@ A picture that helps the ear (what the dinosaur wants, which paints are needed) 
 | Finished with two misses | Nothing moves, and the two times begin again |
 | Mango had to do a piece, or a third miss | One step down, at once, and not more than one for each time a place is played |
 | Left in the middle | Nothing more. A step down that came before stays |
+| Finished by Mango without a single touch by a hand | Nothing. The times alone are neither counted nor lost |
+| Mango did a piece before the first touch, and then somebody played | The same: nothing |
 
 - A piece that rolls back is not a miss (ADR 329).
 - Digging, washing, the guitar, the boat's way and the rings have no miss. There only Mango's help leads down.
+- A touch on 🏠 or on a flag is not a touch in the place, and ✋ is. With a screen reader on, Android does not show us a finger, so there Mango's help always counts as asked for.
 - Before a movement has a size of its own, it starts where the games stand now: *touch* and *wipe* with counting, *carry*, *follow* and *stir* with finding, *listen* with pairs, each from the lowest of the languages that are on. So nothing jumps on the day of the update.
 
 ### A place that was begun keeps its size
@@ -93,10 +96,10 @@ The largest size of all 19 places is played to its end by a test on 360 × 640 a
 
 ## What follows from it
 
-- The rules are pure code in `lib/kids`. Tests play ten rounds of the story as a child who does well, one who struggles, one who changes in the middle, and one who touches everything.
+- The rules are pure code in `lib/kids`. Tests play ten rounds of the story as a child who does well, one who struggles, one who changes in the middle, one who touches everything, and one who walked away.
 - *Carry* has nine places in a round and *follow* one. So carrying grows up to four steps in a round, and following a line one step in two rounds.
 - At many places only every second step can be seen, because a castle has three to five floors and there are six steps.
-- An empty room can cost one step: Mango finishes a place nobody plays, and then the map waits for a touch.
+- An empty room costs nothing. Somebody who touched, went away and left the rest to Mango cannot be told from a child who needed help, and costs one step.
 
 ## Alternatives not taken
 

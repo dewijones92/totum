@@ -53,6 +53,8 @@ public data class Progress(
     val cleanRounds: Int = 0,
     val rewards: Set<Reward> = emptySet(),
     val known: Map<Act, Int> = emptyMap(),
+    val sizes: Map<Movement, Size> = emptyMap(),
+    val begun: Map<Stop, Begun> = emptyMap(),
 ) {
     public fun level(skill: Skill): Level = levels[skill.key] ?: Level()
 
@@ -85,7 +87,7 @@ public data class Progress(
             levels = levels.filterKeys { !it.endsWith("/${what.language.code}") },
             words = words.filterKeys { !it.isIn(what.language) },
         )
-        StartAgain.OfTheJourney -> this
+        StartAgain.OfTheJourney -> copy(begun = emptyMap())
         StartAgain.OfEverything -> Progress(practised = practised)
     }
 
