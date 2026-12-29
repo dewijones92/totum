@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # Crash reporting
@@ -671,6 +671,16 @@ restart. Holding the top-right corner of any `MainActivity` screen for 1.5 s tak
 a bottom sheet with a note box, screenshot previews, Add screenshots and Send. Setting: "Hold the top-right corner to send a
 report", on by default; off in the kid lock; signed-out phones get the GitHub dialog without a picture.
 See [ADR 190](../adr/0190-hold-the-top-right-corner-to-send-a-report-and-a-report-never-blocks-the-next.md).
+
+## A button on top of the Library (2026-12-29)
+
+The first thing on the Library page, above Carry on, is **🐞 Send a report**: full width, 72 dp high or more. Dewi asked for an easier way
+than Settings. It is the same `SendReportRow` as Settings → "Send diagnostics" (`ui/report/`), told where it stands by `ReportPlace`: the
+same box, the same `ReportSubmitter`, the same line about how reports stand, and the GitHub way when reports do not go home. Here that line
+takes the place of the help line, so at the ordinary letter size the button stays 72 dp high and nothing below it moves under a finger when a
+report starts to wait or is sent. A report sent from there says so in the log ("report from Library") and, when nothing was typed, in its
+note. It is not there while the kid lock is on.
+Settings, the tile, the app-icon shortcut and the corner hold stay as they are.
 
 ## More kept tags, `radio.live`, and a quieter `home jobs` (2026-11-27)
 
