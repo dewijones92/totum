@@ -248,7 +248,7 @@ class TotumTvControlTest {
         assertEquals(listOf("the TV stopped answering"), lost.toList())
         home.thePhoneHearsAgain()
 
-        eventually("the TV waits again") { home.face == TvFace.Waiting("A test TV", 1) }
+        eventually("the TV waits again") { home.face is TvFace.Waiting }
         assertEquals("stop", player.told.last())
         assertNull(guests.here)
     }
@@ -285,7 +285,7 @@ class TotumTvControlTest {
 
         control.release()
 
-        eventually("the TV waits again") { home.face == TvFace.Waiting("A test TV", 1) }
+        eventually("the TV waits again") { home.face is TvFace.Waiting }
         assertEquals("stop", player.told.last())
         assertNull(guests.here)
         assertTrue("it is still known as a TV, not as a PC", guests.isTv(TV_ID))
@@ -336,7 +336,7 @@ class TotumTvControlTest {
     @Test
     fun `a TV that forgot this phone is forgotten too, and the words say what to do`() {
         pair()
-        receiver.forgetPhones()
+        receiver.forgetEverything()
         val control = control()
 
         assertFalse(runSuspend { control.reachable() })

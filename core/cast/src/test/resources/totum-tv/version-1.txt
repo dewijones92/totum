@@ -45,3 +45,4 @@ bye {"bye":true}
 plays {"picture":[{"kind":"video/avc","by":"hardware","height":2160,"fps":60,"bits":8},{"kind":"video/hevc","by":"hardware","height":2160,"fps":60,"bits":10},{"kind":"video/av01","by":"software","height":720,"bits":8}],"sound":[{"kind":"audio/eac3","by":"passed-on","channels":8},{"kind":"audio/vnd.dts","by":"software","channels":8}],"hdr":["hdr10","hlg"]}
 cannot [{"part":"picture","why":"too-slow","kind":"video/hevc","codecs":"hvc1.2.4.L120.B0","height":1080,"fps":24,"bits":10,"hdr":"hdr10"},{"part":"sound","why":"no-decoder","kind":"audio/ac4","channels":6}]
 load-anyway {"do":"load","load":2,"url":"http://203.0.113.9:1234/c/a-token/original.mkv","pos":5000,"play":true,"rate":1.0,"title":"A film","subs":null,"anyway":true}
+stay mine visit

@@ -68,6 +68,7 @@ internal class TvSession(
     private val onChange: () -> Unit,
     private val onOver: (TvSession, TvOver) -> Unit,
 ) {
+    val phoneId: String get() = line.phoneId
     val phone: String get() = line.phone
 
     @Volatile var phoneNow: TvPhoneNow? = null

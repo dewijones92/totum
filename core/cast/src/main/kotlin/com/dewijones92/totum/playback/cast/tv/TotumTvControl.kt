@@ -144,7 +144,7 @@ public class TotumTvControl private constructor(
             is ScreenPort.None -> return given.why
         }
         val before = phone.link.screen(tvId)?.tab
-        val said = calls.invite(paired.phoneId, secret, port) {
+        val said = calls.invite(paired.phoneId, secret, port, paired.stayOf(tvId)?.choice) {
             key = it
             phone.guests.expect(tvId, it)
         }

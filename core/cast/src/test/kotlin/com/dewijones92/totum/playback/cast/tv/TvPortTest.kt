@@ -17,6 +17,7 @@ class TvPortTest {
         pairing = TvPairing({ TV_ID }, memory, { now }) {},
         memory = memory,
         clock = { now },
+        today = { now },
         onInvited = invitations::add,
     )
 
@@ -31,6 +32,14 @@ class TvPortTest {
     private fun come(once: String = once(), secret: String = "secret-a", phone: String = "a"): String {
         val path = TvWire.path(TvWire.COME, "phone" to phone, "port" to "8765", "once" to once)
         return path + TvWire.SIGNATURE + TvKeys.sign(secret, "GET $path")
+    }
+
+    private fun comesSaying(stay: String?): PairedPhone {
+        val asked = listOf("phone" to "a", "port" to "8765", "once" to once())
+        val said = asked + listOfNotNull(stay?.let { "stay" to it })
+        val path = TvWire.path(TvWire.COME, said)
+        assertEquals(200, ask(path + TvWire.SIGNATURE + TvKeys.sign("secret-a", "GET $path")).first)
+        return memory.phones().single()
     }
 
     private fun refused(path: String, method: String = "GET", why: String) {
@@ -63,6 +72,32 @@ class TvPortTest {
         ask(path + TvWire.SIGNATURE + TvKeys.sign("secret-a", "GET $path"))
 
         assertEquals("http://192.0.2.7:8765", invitations.single().base)
+    }
+
+    @Test
+    fun `a call says whose TV it is, and one that says nothing changes nothing`() {
+        assertEquals(null, comesSaying(null).visit)
+        val began = now
+        assertEquals(TvVisit(began), comesSaying("visit").visit)
+        now += 60_000
+        assertEquals("it does not begin again", TvVisit(began, usedMs = now), comesSaying("visit").visit)
+        now += 60_000
+        assertEquals(TvVisit(began, usedMs = now), comesSaying(null).visit)
+        assertEquals(null, comesSaying("mine").visit)
+        assertEquals("a word of later is a visit", TvVisit(now), comesSaying("forever").visit)
+    }
+
+    @Test
+    fun `whose TV it is cannot be changed on the way`() =
+        refused(come().replace(TvWire.SIGNATURE, "&stay=mine" + TvWire.SIGNATURE), why = "NOT_PAIRED")
+
+    @Test
+    fun `a phone whose visit is over gets no number, before the TV has looked`() {
+        val once = once()
+        memory.keep(PairedPhone("a", "Phone a", "secret-a", TvVisit(now - TvVisit.LONGEST_MS, usedMs = now)))
+
+        refused(TvWire.path(TvWire.ONCE, "phone" to "a"), why = "NOT_PAIRED")
+        refused(come(once), why = "NOT_PAIRED")
     }
 
     @Test

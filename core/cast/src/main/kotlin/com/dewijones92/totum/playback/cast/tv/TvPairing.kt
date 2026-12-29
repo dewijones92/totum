@@ -68,7 +68,12 @@ public class TvPairing(
     }
 
     @Synchronized
-    internal fun finish(attemptId: String, phoneKey: ByteArray, proof: ByteArray): TvPairingAnswer {
+    internal fun finish(
+        attemptId: String,
+        phoneKey: ByteArray,
+        proof: ByteArray,
+        visit: TvVisit? = null,
+    ): TvPairingAnswer {
         val now = clock()
         val current = open?.takeIf { now < it.untilMs }
         val attempt = current?.attempt?.takeIf { it.id == attemptId }
@@ -79,12 +84,12 @@ public class TvPairing(
         current.attempt = null
         val accepted = attempt.srp.judge(phoneKey, proof) ?: return refuse(current, now)
         val secret = TvKeys.secret(accepted.sessionKey, current.phoneId, tvId())
-        memory.keep(PairedPhone(current.phoneId, current.phoneName, secret))
+        memory.keep(PairedPhone(current.phoneId, current.phoneName, secret, visit))
         open = null
         wrong = 0
         locks = 0
         note(TvPairingShown.Paired(current.phoneName), now + NOTE_LASTS_MS)
-        Diag.log(TAG, "dewidebug paired with \"${current.phoneName}\"")
+        Diag.log(TAG, "dewidebug paired with \"${current.phoneName}\" [visit=${visit != null}]")
         return TvPairingAnswer.Paired(TvPairingProof(TvWire.hex(accepted.proof)))
     }
 

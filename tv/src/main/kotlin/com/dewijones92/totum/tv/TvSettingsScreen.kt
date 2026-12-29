@@ -1,20 +1,24 @@
 package com.dewijones92.totum.tv
 
+import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.playback.cast.tv.KnownPhone
+import com.dewijones92.totum.playback.cast.tv.TvStay
 import com.dewijones92.totum.playback.cast.tv.dlna.Sender
 
 @Composable
 internal fun Settings(
-    phones: Int,
+    phones: List<KnownPhone>,
     ready: TvReady,
     others: TvOthers,
-    onForgetPhones: () -> Unit,
+    onForgetEverything: () -> Unit,
+    onForgetPhone: (id: String) -> Unit,
     onForget: (Sender) -> Unit,
     onBack: () -> Unit,
 ) = Middle(gap = 12.dp) {
@@ -31,12 +35,24 @@ internal fun Settings(
         again = stringResource(R.string.others_off_sure).takeIf { others.wanted },
         onSure = others::turn,
     )
-    if (phones > 0) {
+    if (phones.isNotEmpty() || others.allowed().isNotEmpty()) {
         CarefulButton(
-            pluralStringResource(R.plurals.waiting_forget, phones, phones),
-            again = stringResource(R.string.waiting_forget_sure),
-            onSure = onForgetPhones,
+            stringResource(R.string.forget_everything),
+            again = stringResource(R.string.forget_everything_sure),
+            onSure = onForgetEverything,
         )
+    }
+    phones.forEach { phone ->
+        key(phone.id) {
+            CarefulButton(
+                when (val stay = phone.stay) {
+                    TvStay.Mine -> stringResource(R.string.phone_forget, phone.name)
+                    is TvStay.Visit -> stringResource(R.string.phone_forget_visit, phone.name, dayAndTime(stay.untilMs))
+                },
+                again = stringResource(R.string.phone_forget_sure),
+                onSure = { onForgetPhone(phone.id) },
+            )
+        }
     }
     others.allowed().forEach { sender ->
         key(sender.address) {
@@ -50,6 +66,13 @@ internal fun Settings(
     Line(stringResource(R.string.others_which), style = MaterialTheme.typography.titleMedium)
     TvButton(stringResource(R.string.settings_back), onClick = onBack)
 }
+
+@Composable
+private fun dayAndTime(atMs: Long): String = DateUtils.formatDateTime(
+    LocalContext.current,
+    atMs,
+    DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_SHOW_TIME,
+)
 
 @Composable
 internal fun Asking(sender: Sender, onAnswer: (Sender, Boolean) -> Unit) = Middle {

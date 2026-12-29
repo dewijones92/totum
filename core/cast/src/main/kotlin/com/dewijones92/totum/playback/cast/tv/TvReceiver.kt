@@ -9,7 +9,11 @@ import com.dewijones92.totum.playback.cast.tv.dlna.Sender
 import com.dewijones92.totum.playback.cast.tv.dlna.SenderMemory
 
 public sealed interface TvFace {
-    public data class Waiting(val name: String, val phones: Int, val lost: String? = null) : TvFace
+    public data class Waiting(
+        val name: String,
+        val phones: List<KnownPhone> = emptyList(),
+        val lost: String? = null,
+    ) : TvFace
 
     public data class Pairing(val shown: TvPairingShown) : TvFace
 
@@ -39,6 +43,7 @@ public class TvReceiver(
     private val player: TvPlayer,
     private val timings: TvTimings = TvTimings(),
     private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MS },
+    private val today: () -> Long = System::currentTimeMillis,
     newPin: () -> String = TvPairing::randomPin,
     private val onScreen: () -> Boolean = { true },
     senders: SenderMemory = NobodyElse,
@@ -49,6 +54,8 @@ public class TvReceiver(
     @Volatile private var pairingShown: TvPairingShown? = null
 
     @Volatile private var lost: String? = null
+
+    private var lookedAtMs = 0L
 
     private val drawing = Any()
 
@@ -77,6 +84,7 @@ public class TvReceiver(
         pairing = pairing,
         memory = memory,
         clock = clock,
+        today = today,
         onInvited = ::invited,
     )
 
@@ -88,6 +96,7 @@ public class TvReceiver(
             others.onHeard()
             draw()
         }
+        endVisits()
         val bound = server.start(preferredPort)
         Diag.log(TAG, "dewidebug this TV waits for a phone on port $bound [paired phones=${memory.phones().size}]")
         draw()
@@ -108,16 +117,48 @@ public class TvReceiver(
         return true
     }
 
-    public fun forgetPhones() {
-        Diag.log(TAG, "dewidebug forgetting ${memory.phones().size} paired phone(s)")
-        memory.forgetAll()
+    public fun forgetEverything() {
+        val phones = memory.phones()
+        Diag.log(TAG, "dewidebug forgetting everything: ${phones.size} paired phone(s), and what other apps may do")
+        pairing.cancel()
+        phones.forEach { forget(it.id) }
         session?.leave()
+        others.forgetAll()
+        lost = null
         draw()
+    }
+
+    public fun forget(phoneId: String) {
+        val phone = memory.phones().firstOrNull { it.id == phoneId } ?: return
+        Diag.log(TAG, "dewidebug \"${phone.name}\" is forgotten")
+        memory.forget(phoneId)
+        session?.takeIf { it.phoneId == phoneId }?.leave()
+        if (lost == phone.name) lost = null
+        draw()
+    }
+
+    private fun endVisits() {
+        lookedAtMs = clock()
+        val now = today()
+        memory.phones().forEach { phone ->
+            val before = phone.visit ?: return@forEach
+            val visit = if (session?.phoneId == phone.id) before.usedAt(now) else before
+            when {
+                visit.isOver(now) -> {
+                    val began = (now - visit.beganMs) / MS_PER_MIN
+                    val quiet = (now - visit.usedMs) / MS_PER_MIN
+                    Diag.log(TAG, "dewidebug the visit of \"${phone.name}\" is over [min=$began, quiet=$quiet]")
+                    forget(phone.id)
+                }
+                visit.usedMs - before.usedMs >= NOTES_USE_MS -> memory.renew(phone.with(visit))
+            }
+        }
     }
 
     public fun tick() {
         pairing.tick()
         others.tick()
+        if (clock() - lookedAtMs >= LOOKS_MS) endVisits()
         if (session == null && others.isPlaying) draw()
     }
 
@@ -189,7 +230,7 @@ public class TvReceiver(
         val loaded = current?.loaded
         return when {
             shown != null -> TvFace.Pairing(shown)
-            current == null -> others.face ?: TvFace.Waiting(facts().name, memory.phones().size, lost)
+            current == null -> others.face ?: TvFace.Waiting(facts().name, memory.phones().map { it.known }, lost)
             loaded == null -> TvFace.Ready(current.phone, current.coming)
             else -> playing(current, loaded)
         }
@@ -202,11 +243,14 @@ public class TvReceiver(
         return TvFace.Playing(current.phone, said?.title ?: loaded.title, said?.by, shown, current.coming)
     }
 
-    private companion object {
-        const val TAG = "tv-receiver"
-        const val NANOS_PER_MS = 1_000_000L
-        const val CONNECT_MS = 5_000
-        const val CALL_READ_MS = 5_000
-        const val POLL_READ_MS = 30_000
+    internal companion object {
+        private const val TAG = "tv-receiver"
+        private const val NANOS_PER_MS = 1_000_000L
+        private const val MS_PER_MIN = 60_000L
+        private const val NOTES_USE_MS = 10 * MS_PER_MIN
+        const val LOOKS_MS = MS_PER_MIN
+        private const val CONNECT_MS = 5_000
+        private const val CALL_READ_MS = 5_000
+        private const val POLL_READ_MS = 30_000
     }
 }

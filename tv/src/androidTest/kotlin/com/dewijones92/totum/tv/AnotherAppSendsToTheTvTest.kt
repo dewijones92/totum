@@ -63,7 +63,7 @@ class AnotherAppSendsToTheTvTest {
     @Before
     fun open() {
         scenario = ActivityScenario.launch(TvActivity::class.java)
-        home.receiver.forgetPhones()
+        home.receiver.forgetEverything()
         forgetMyself()
         onMain { if (!home.others.wanted) home.others.turn() }
         eventually("the TV answers other apps", SLOW_MS, ::reachable)

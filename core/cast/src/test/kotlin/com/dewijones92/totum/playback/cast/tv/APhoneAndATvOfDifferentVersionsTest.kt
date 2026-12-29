@@ -214,7 +214,7 @@ class APhoneAndATvOfDifferentVersionsTest {
         val phonePort = serve { link.replyTo(it) ?: json("{}", Http.NOT_FOUND) }
         val phone = PhoneForTvs(link, guests) { ScreenPort.At(phonePort) }
         link.onReport = phone.listeners::report
-        val paired = PairedTvsInMemory(OLD_PHONE, "A phone").apply { keep(TV_ID, old["secret"]) }
+        val paired = PairedTvsInMemory(OLD_PHONE, "A phone").apply { keep(TV_ID, old["secret"], StayChoice.VISIT) }
         var key = ""
         fun tvAsks(line: String): String = ask(phonePort, old[line].with("key", key))
 
@@ -330,6 +330,11 @@ class APhoneAndATvOfDifferentVersionsTest {
         assertEquals(old["cannot"], CannotPlay.onTheWire(cannot))
         assertEquals(listOf(CannotPlay.Part.PICTURE, CannotPlay.Part.SOUND), cannot.map { it.part })
         assertEquals(listOf(CannotPlay.Why.TOO_SLOW, CannotPlay.Why.NO_DECODER), cannot.map { it.why })
+    }
+
+    @Test
+    fun `whose TV it is is said in the words that are written down`() = all.forEach { old ->
+        assertEquals(old["stay"], StayChoice.entries.joinToString(" ") { it.word })
     }
 
     @Test

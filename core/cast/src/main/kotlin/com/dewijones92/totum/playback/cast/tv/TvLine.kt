@@ -22,6 +22,7 @@ internal class TvLine(
     private val unanswered = AtomicInteger()
     private var toldItIsLong = false
 
+    val phoneId: String get() = invitation.phone.id
     val phone: String get() = invitation.phone.name
 
     fun hello(): UpnpAnswer? = call(

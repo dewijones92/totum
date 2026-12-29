@@ -233,7 +233,7 @@ class ATotumTvPlaysWhatThePhoneServesTest {
     @Test
     fun aTvThatForgotThisPhoneSaysHowToPairAgain() {
         pair()
-        receiver.forgetPhones()
+        receiver.forgetEverything()
 
         onMain { nearby.connect(tv, credentials = null) }
 

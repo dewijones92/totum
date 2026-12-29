@@ -18,6 +18,7 @@ public object TvWire {
     internal const val ONCE = "/totum-tv/once"
     internal const val COME = "/totum-tv/come"
     internal const val SIGNATURE = "&sig="
+    internal const val STAY = "stay"
 
     internal val json = Json {
         ignoreUnknownKeys = true
