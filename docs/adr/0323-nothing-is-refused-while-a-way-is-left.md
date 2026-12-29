@@ -57,7 +57,17 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
 - *How tall.* Never taller than the film, 1080p or what the device says of H.264, and what a measured link carries. Then 720p, then 480p. The
   frame rate stays; above 30 a second a 1080p picture is thinned out. The bit rate is twice the usual one, because a phone's encoder works in one pass.
 - *HDR.* The decoder is asked for plain light. Where it leaves the picture as PQ or HLG, Totum maps it itself.
-- *Jumps and pauses.* A jump starts the converter at that piece. It stays three pieces ahead and then waits.
+- *Jumps and pauses.* A jump starts the converter at that piece. It stays three pieces ahead and then waits. When nobody has asked for half a
+  minute it ends and gives its decoder and encoder back, because a phone has few. The next piece that is missing begins it again. That is no
+  jump. The first piece of a run does not count as slow, because the source and the codecs open for it.
+- *A picture that stands still* is sent again each second, and the converter waits there too. So a concert with one still picture is not made and
+  kept all at once. A jump to where the picture had stopped, or to a hole in the middle, shows the picture that is up there. It is black
+  only where nothing was before.
+- *Several films.* A queue on a Chromecast opens the film that plays and the next one. Their first pieces are tried one after the other. What was
+  slow while another film's converter was open is not remembered, is not told as falling behind and never refuses 480p. The next film can
+  come out one height lower than it could, for that one time, because the film that plays is still being made.
+- *A size the encoder refuses* is followed by the next smaller one. That is not remembered either: an encoder also refuses while others hold what
+  it needs. When it takes no size at all, the card does not call the phone slow.
 - *A slow or hot phone.* The first piece is made before the device hears of the film. Slower than 1.2 times real time means one height lower. So do,
   while it plays, three slow pieces in a row or a phone that Android calls severely hot, from the same place. Below 480p the sound goes alone, and
   the card says that the phone is too slow. It never just stops.
@@ -215,6 +225,9 @@ On GitHub, before the pull request:
 - Each part was also broken on purpose, and its test turned red: no such decoder, the two halves left in, the times taken as they are, an end that
   is read again and again, and ten bits sent as they are.
 - HEVC in ten bits was not converted there.
+- **Reading it all again before the pull request found more weak places,** most of them beside or after the film: the hour of sound over
+  one picture, the jump into it, codecs held by a paused film, two films tried at once, and an encoder that refuses. Each of these has a test that
+  turns red without its cure. One more has none: the time the converter waits no longer counts as a decoder that stands still.
 
 Totum TV joined the ladder after these runs. Unit tests hold it, one of them over the real link to the real receiver with a pretended player.
 
