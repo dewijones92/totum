@@ -2,8 +2,8 @@ package com.dewijones92.totum.ui.devices
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -14,7 +14,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.home.DeviceFacts
@@ -22,11 +21,13 @@ import com.dewijones92.totum.data.home.DeviceTold
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.SignedInDevice
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.support.KeyboardOnTheScreen
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.account.AccountScreen
 import com.dewijones92.totum.ui.common.MESSAGE_TAG
 import com.dewijones92.totum.ui.common.MessagesHere
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,6 +35,9 @@ import org.junit.Rule
 import org.junit.Test
 
 class MyDevicesScreenTest {
+
+    @get:Rule(order = KeyboardOnTheScreen.BEFORE_THE_PAGE)
+    val keyboard = KeyboardOnTheScreen()
 
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -86,10 +90,10 @@ class MyDevicesScreenTest {
     private fun waitFor(words: String) =
         rule.waitUntil(WAIT_MS) { rule.onAllNodesWithText(words, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
-    /** Not by a tap at a place: the keyboard is still sliding up then and moves the chips away from under it. */
-    private fun pickTheChip(emoji: String) {
-        rule.onNodeWithText(emoji).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-        rule.onNodeWithText(emoji).assertIsSelected()
+    /** And waits for the keyboard, which moves what is to be tapped next away from under the tap. */
+    private fun write(tag: String, words: String) {
+        rule.onNodeWithTag(tag).performScrollTo().performTextInput(words)
+        keyboard.waitUntilUp(rule)
     }
 
     private fun waitUntilGone(words: String) =
@@ -182,9 +186,10 @@ class MyDevicesScreenTest {
         ).forEach { rule.onNodeWithText(it).assertExists() }
         TestShots.take("my-device-page")
 
-        rule.onNodeWithTag(LABEL_TAG).performScrollTo().performTextInput("Playroom")
-        pickTheChip("🧒")
-        rule.onNodeWithTag(NOTE_TAG).performScrollTo().performTextInput("Lives on the shelf")
+        write(LABEL_TAG, "Playroom")
+        rule.onNodeWithText("🧒").performScrollTo().performClick()
+        rule.onNodeWithText("🧒").assertIsSelected()
+        write(NOTE_TAG, "Lives on the shelf")
         rule.onNodeWithTag(SAVE_TAG).performScrollTo().performClick()
         waitFor(text(R.string.devices_marked))
         rule.onNodeWithTag(MESSAGE_TAG).assertIsDisplayed()
@@ -205,13 +210,18 @@ class MyDevicesScreenTest {
         onTheAccountPage()
         waitFor("Kitchen tablet (77c1)")
         rule.onNodeWithTag(deviceTag("b2")).performScrollTo().performClick()
-        rule.onNodeWithTag(LABEL_TAG).performScrollTo().performTextInput("Playroom")
+        write(LABEL_TAG, "Playroom")
         rule.onNodeWithTag(SAVE_TAG).performScrollTo().performClick()
         waitFor(text(R.string.devices_marked))
         waitUntilGone(text(R.string.devices_marked))
 
+        val answers = CompletableDeferred<Unit>()
+        devices.beforeAnswering = { answers.await() }
         rule.onNodeWithTag(PAGE_ACTION_TAG).performScrollTo().performClick()
         rule.onNodeWithTag(CONFIRM_TAG).performClick()
+        waitFor(text(R.string.devices_signing_out))
+        rule.onNodeWithTag(PAGE_ACTION_TAG).assertIsNotEnabled()
+        answers.complete(Unit)
         waitFor(text(R.string.devices_stayed, "❌ why not"))
         rule.onNodeWithTag(STAYED_TAG).assertIsDisplayed()
         TestShots.take("my-device-stayed")

@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.homeserver.signInToTheHomeServer
+import com.dewijones92.totum.homeserver.signThisDeviceOut
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.devices.DeviceNameField
 import kotlinx.coroutines.launch
@@ -124,9 +125,12 @@ private fun HomeServerDialog(
                     TextButton(
                         onClick = {
                             container.applicationScope.launch {
-                                container.myDevices.teller.forget()
-                                container.homeTorrentServer?.signOut()
-                                container.appPreferences.setHomeServerToken("")
+                                signThisDeviceOut(
+                                    scope = container.applicationScope,
+                                    forgetIt = container.myDevices.teller::forget,
+                                    signOut = { container.homeTorrentServer?.signOut() },
+                                    dropTheToken = { container.appPreferences.setHomeServerToken("") },
+                                )
                             }
                             onDone()
                         },

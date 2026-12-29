@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.devices
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +74,10 @@ fun MyDevicesScreen(container: AppContainer, onBack: () -> Unit, modifier: Modif
     val replaced by container.homeServerSignIn.replacedSignIns.collectAsStateWithLifecycle()
 
     LaunchedEffect(settings.homeServerBase, settings.homeServerToken, replaced) { viewModel.refresh() }
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.left() }
+    }
 
     val listed = state as? UiState.Listed
     val shown = listed?.let { it.others + listOfNotNull(it.here) }?.firstOrNull { it.id == open }
@@ -80,15 +86,15 @@ fun MyDevicesScreen(container: AppContainer, onBack: () -> Unit, modifier: Modif
         Surface(modifier = modifier.fillMaxSize()) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 BackHeader(stringResource(R.string.devices_title), onBack, scrollsAway = false)
-                when (val now = state) {
-                    UiState.Asking -> Line(stringResource(R.string.devices_asking))
-                    is UiState.Listed -> Listed(now, about, update.latestKnown, onOpen = { open = it }) { asking = it }
-                    is UiState.NoList -> NoList(
-                        now,
+                (state as? UiState.NoList ?: listed?.trouble)?.let { why ->
+                    NoList(
+                        why,
                         onSignIn = { context.signInToTheHomeServer(container, settings.homeServerBase) },
                         onTryAgain = viewModel::refresh,
                     )
                 }
+                if (state == UiState.Asking) Line(stringResource(R.string.devices_asking))
+                listed?.let { Listed(it, about, update.latestKnown, onOpen = { id -> open = id }) { asking = it } }
                 YouTubeIsSeparate()
             }
         }
@@ -98,6 +104,7 @@ fun MyDevicesScreen(container: AppContainer, onBack: () -> Unit, modifier: Modif
             about,
             update.latestKnown,
             stayed,
+            going = device.id in listed?.ending.orEmpty(),
             onBack = { open = null },
             onSignOut = { asking = DevicesDialog.SignOut(listOf(device)) },
             onRename = { asking = DevicesDialog.Rename },

@@ -16,16 +16,17 @@ Home server.
 - Lists every device that is signed in to the home server: this one first and marked, then the others, the last used first, with
   when each was last used and since when it is signed in.
 - **Sign out** below each other device, and **🚪 Sign out all the others** below them, each after one confirm that says what ends and
-  what stays. A device leaves the list when the server has said yes. One that stayed says why.
+  what stays. A device leaves the list when the server has said yes. One that stayed says why. Its own page says when it is being signed out.
+- When the server cannot be heard, a list that is there stays, with that line and **Try again** above it.
 - **✏️ Change its name** for this device. The server learns a name only from a sign-in, so it opens the sign-in page once more.
 - **▶️ YouTube is separate**: what this page cannot see or end, and a button to Google's page that can.
 - **Touch a device** for its own page: everything it told of itself, and a **label, an emoji and a note** that you give it. They stay on
   this device and in its backup, and follow a device that signs in anew. The row shows the main facts: 🟢 now, 🟡 today or ⚪ long ago, phone,
   tablet or TV, battery, network, how many items wait, what it plays on, and Totum's version, with ⬆️ when it is out of date.
-- **🆕** marks a sign-in that was not there when this device last looked.
+- **🆕** marks a sign-in that was not there when this device last looked, until the page is left.
 - With no home server, no sign-in, no answer or an old server there is a line for each, with the button that helps.
 
-This device signs itself out where it always did: Settings, Home server.
+This device signs itself out where it always did: Settings, Home server. Another address there ends its sign-in too.
 
 ## How it is built
 

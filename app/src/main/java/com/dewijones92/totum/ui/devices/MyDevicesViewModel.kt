@@ -44,6 +44,8 @@ class MyDevicesViewModel(
             val ending: Set<String> = emptySet(),
             /** Why a device is still here, by its id. */
             val stayed: Map<String, String> = emptyMap(),
+            /** The server did not give the list when it was asked again, so this is the one from before. */
+            val trouble: NoList? = null,
         ) : UiState
 
         data class NoList(val why: Why, val reason: String? = null) : UiState
@@ -80,6 +82,9 @@ class MyDevicesViewModel(
 
     private var looking: Job? = null
 
+    /** Whose list is on the page. With another token it would be somebody else's. */
+    private var listedFor: String? = null
+
     init {
         viewModelScope.launch {
             mine.labels.labels.collect { labels ->
@@ -107,10 +112,13 @@ class MyDevicesViewModel(
             operations.track("my-devices", OperationKind.TASK, words.looking) {
                 when (val answer = mine.signedIn.list()) {
                     is HomeAnswer.Ok -> OperationEnd.Done(answer.value.size).also {
+                        listedFor = settings.homeServerToken
                         list(answer.value)
                         lookUp(answer.value)
                     }
-                    is HomeAnswer.No -> OperationEnd.Failed(answer.reason).also { noList(answer) }
+                    is HomeAnswer.No -> OperationEnd.Failed(answer.reason).also {
+                        noList(answer, askedWith = settings.homeServerToken)
+                    }
                 }
             }
         }
@@ -191,6 +199,9 @@ class MyDevicesViewModel(
         shown.update { before -> listedAfter(before, found) }
     }
 
+    /** The page was left, so what it marked as new has been seen. */
+    fun left() = told.update { it.copy(newOnes = emptySet()) }
+
     /** What is new stays marked for as long as the page is open, however often the list is read again. */
     private fun noteNewOnes(found: List<SignedInDevice>) {
         val ids = found.map { it.id }.toSet()
@@ -213,7 +224,8 @@ class MyDevicesViewModel(
         )
     }
 
-    private fun noList(answer: HomeAnswer.No) {
+    /** A list that is on the page stays there when the server cannot be heard, with why a device stayed on it. */
+    private fun noList(answer: HomeAnswer.No, askedWith: String) {
         val why = when {
             answer.unreachable -> Why.NO_ANSWER
             answer.httpCode == HTTP_UNAUTHORIZED -> Why.SIGNED_OUT_THERE
@@ -221,7 +233,9 @@ class MyDevicesViewModel(
             else -> Why.SOMETHING_ELSE
         }
         Diag.warn(TAG, "dewidebug my devices: no list, $why (${answer.reason})")
-        shown.value = UiState.NoList(why, answer.reason)
+        val none = UiState.NoList(why, answer.reason)
+        val keeps = listedFor == askedWith && (why == Why.NO_ANSWER || why == Why.SOMETHING_ELSE)
+        shown.update { now -> if (keeps && now is UiState.Listed) now.copy(trouble = none) else none }
     }
 
     private fun change(how: (UiState.Listed) -> UiState.Listed) =

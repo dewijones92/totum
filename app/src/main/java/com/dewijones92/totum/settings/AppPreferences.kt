@@ -80,6 +80,8 @@ interface AppPreferences {
 
     /** Experimental: resolve and stream over SABR instead of extracting. Off by default. */
     fun setSabrPlayback(enabled: Boolean)
+
+    /** Another address drops the token of the one before: no other server is to see it. */
     fun setHomeServer(base: String, prowlarrApiKey: String)
 
     /** Stores the token a sign-in returned. Never logged. */
@@ -212,7 +214,17 @@ interface AppPreferences {
         val dataLimitMb: Int = 0,
         val sendReportsToHome: Boolean = true,
         val reportGesture: Boolean = true,
-    )
+    ) {
+        /** [homeServerToken] belongs to the server that gave it, so another address starts without one. */
+        fun withHomeServer(base: String, prowlarrApiKey: String): Settings {
+            val isTheSame = base.trim().equals(homeServerBase, ignoreCase = true)
+            return copy(
+                homeServerBase = base.trim(),
+                prowlarrApiKey = prowlarrApiKey.trim(),
+                homeServerToken = if (isTheSame) homeServerToken else "",
+            )
+        }
+    }
 
     companion object {
         /** A cap meaning "no limit — pick the best". */
@@ -329,14 +341,21 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
      * Set together, because half of it is useless: an address without a key cannot search, and a
      * key without an address has nothing to search. The key is NOT logged.
      */
-    override fun setHomeServer(base: String, prowlarrApiKey: String): Unit = change(
-        "homeServer",
-        base.ifBlank { "(none)" },
-        {
-            putString(KEY_HOME_SERVER, base.trim())
-            putString(KEY_PROWLARR_KEY, prowlarrApiKey.trim())
-        },
-    ) { it.copy(homeServerBase = base.trim(), prowlarrApiKey = prowlarrApiKey.trim()) }
+    override fun setHomeServer(base: String, prowlarrApiKey: String) {
+        val next = settings.value.withHomeServer(base, prowlarrApiKey)
+        if (next.homeServerToken != settings.value.homeServerToken) {
+            Diag.log("settings", "dewidebug another home server: this device's sign-in to the one before is dropped")
+        }
+        change(
+            "homeServer",
+            base.ifBlank { "(none)" },
+            {
+                putString(KEY_HOME_SERVER, next.homeServerBase)
+                putString(KEY_PROWLARR_KEY, next.prowlarrApiKey)
+                putString(KEY_HOME_TOKEN, next.homeServerToken)
+            },
+        ) { it.withHomeServer(base, prowlarrApiKey) }
+    }
 
     override fun setHomeServerToken(token: String): Unit = change(
         // The VALUE is never logged; whether one exists is, because "signed in?" is the first
@@ -600,7 +619,7 @@ class InMemoryAppPreferences : AppPreferences {
 
     override fun setSabrPlayback(enabled: Boolean) = _settings.update { it.copy(sabrPlayback = enabled) }
     override fun setHomeServer(base: String, prowlarrApiKey: String) =
-        _settings.update { it.copy(homeServerBase = base, prowlarrApiKey = prowlarrApiKey) }
+        _settings.update { it.withHomeServer(base, prowlarrApiKey) }
     override fun setHomeServerToken(token: String) = _settings.update { it.copy(homeServerToken = token) }
     override fun setAutoDownloadQueue(enabled: Boolean) = _settings.update { it.copy(autoDownloadQueue = enabled) }
     override fun setAutoDownloadWifiOnly(enabled: Boolean) =

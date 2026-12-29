@@ -171,6 +171,39 @@ class MyDevicesViewModelTest {
     }
 
     @Test
+    fun `a list that cannot be read again stays, with why a device is still on it`() = test {
+        signedIn()
+        opened()
+        val off = HomeAnswer.No("no answer", unreachable = true)
+        devices.refusing["b2"] = off
+        devices.instead = off
+
+        viewModel.signOut(listOf("b2"))
+        advanceUntilIdle()
+
+        val stayed = mapOf("b2" to "no answer")
+        val trouble = UiState.NoList(Why.NO_ANSWER, "no answer")
+        assertEquals(UiState.Listed(phone, listOf(tablet, twin), stayed = stayed, trouble = trouble), listed)
+
+        devices.instead = null
+        assertEquals(UiState.Listed(phone, listOf(tablet, twin), stayed = stayed), opened())
+    }
+
+    @Test
+    fun `a list goes when the server does not know this device any more, or when another one signs in`() = test {
+        signedIn()
+        opened()
+        devices.instead = HomeAnswer.No("x", 401)
+        assertEquals(UiState.NoList(Why.SIGNED_OUT_THERE, "x"), opened())
+
+        devices.instead = null
+        opened()
+        signedIn(token = "t-2")
+        devices.instead = HomeAnswer.No("x", unreachable = true)
+        assertEquals("it was the list of another sign-in", UiState.NoList(Why.NO_ANSWER, "x"), opened())
+    }
+
+    @Test
     fun `a device on its way out is not asked twice`() = test {
         signedIn()
         opened()
@@ -263,6 +296,10 @@ class MyDevicesViewModelTest {
         opened()
         assertEquals(setOf("c3"), about.newOnes)
         assertEquals(setOf("a1", "b2", "c3"), seen.ids)
+
+        viewModel.left()
+        opened()
+        assertEquals("it was seen the time before", emptySet<String>(), about.newOnes)
     }
 
     @Test
