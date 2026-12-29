@@ -28,11 +28,12 @@ of them has ended, nothing is left behind.
   and Watch and the move between the phone and Google Cast take a place in the same way, so they say so too.
 - **What a jump is.** Something a person asked for: the bar, the skip buttons, a chapter or a moment, "mark as unplayed" (it goes to the start,
   [ADR 310](0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md)), and the same from the notification, a headset or a watch. The app hears of
-  those last ones from the session (`OutsideJumps`), because only the session knows who asked.
+  those last ones from the session (`OutsideJumps`), because only the session knows who asked. The page a browser plays on moves the
+  player itself, so it says so (`OutsideJumps.jumpedOnAPage`).
 - **What is not.** Playing on, and Totum's own moves: past a segment, past silence, to a start that waited for the length, or to where
   another device had got to.
 - **A jump to 0 is a place.** A start at 0 means "look up the saved place", so the jump is handed over as a jump and not as a number.
-- **A tap on the item lets go of the jump**, as it does of a pause. A live stream still starts at its edge.
+- **A tap on the item lets go of the jump**, as it does of a pause, and so does "repeat one", which starts at the beginning. A live stream still starts at its edge.
 - **The log** has it in the line of the start: `<item> starts at 87000ms: jumped there during its sound-only rescue, which had taken the place 8ms`.
 
 ## Not chosen

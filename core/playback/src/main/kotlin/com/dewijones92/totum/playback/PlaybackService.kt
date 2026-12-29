@@ -525,6 +525,7 @@ public class PlaybackService : MediaSessionService() {
                 mediaSession?.let { queueSkip.skip(it, direction, source) }
                     ?: Diag.warn("screen", "queue $direction from $source: no media session to tell the app through")
             },
+            jumped = outsideJumps::jumpedOnAPage,
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen ->

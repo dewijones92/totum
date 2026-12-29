@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
@@ -174,6 +175,17 @@ class AJumpDuringARescueIsKeptTest {
         rescued(queue) {}
 
         assertStartedAt(PLACE, jumpedDuring = null)
+    }
+
+    @Test
+    fun `an item that is repeated starts at its beginning, whatever was jumped to before`() = runTest(dispatcher) {
+        val queue = playing()
+        rescued(queue) {
+            controller.seekTo(JUMP)
+            queue.replayCurrent(positionMs = 0, reason = PlayReason.RepeatOne)
+        }
+
+        assertStartedAt(0, jumpedDuring = null)
     }
 
     @Test

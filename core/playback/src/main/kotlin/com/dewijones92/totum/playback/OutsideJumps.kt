@@ -20,7 +20,15 @@ internal class OutsideJumps(
         if (reason != Player.DISCONTINUITY_REASON_SEEK || old.mediaItemIndex != new.mediaItemIndex) return
         val session = session() ?: return
         val by = session.controllerForCurrentRequest ?: return
-        if (controllers.isTheApp(session, by)) return
+        if (!controllers.isTheApp(session, by)) tellTheApp(session)
+    }
+
+    /** A page moves the player itself, so there is no request to the session to know it by. */
+    fun jumpedOnAPage() {
+        session()?.let(::tellTheApp)
+    }
+
+    private fun tellTheApp(session: MediaSession) {
         val jump = bundleOf(
             EXTRA_JUMPED_ITEM to session.player.currentMediaItem?.mediaId,
             EXTRA_JUMPED_TO_MS to session.player.currentPosition,

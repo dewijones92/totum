@@ -1219,6 +1219,7 @@ SESSION_GETTERS_ON_THE_MAIN_THREAD = {
     "ListeningSwitchButton.kt:onCommand": SESSION_CALLBACK,
     "OutsideJumps.kt:onPositionDiscontinuity": "a player listener; every player it is added to calls it on the main "
         "looper",
+    "OutsideJumps.kt:tellTheApp": "the same listener; or a jump on the PC screen page, which PcScreens posts to main",
     "QueueSkipButtons.kt:tellTheApp": SESSION_CALLBACK + "; or the PC screen page's skip, which PcScreens posts to main",
     "RemoteTintedNotificationProvider.kt:tinted": "Media3 builds a notification, and hands over late artwork, on the "
         "player's thread",
