@@ -2,8 +2,8 @@
 title: 🧸 Kids' corner
 kind: feature
 area: kids
-status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300), levels and the evening 2026-12-26 (ADR 306), six levels, clear feedback, streak rewards and the child's face across the journey 2026-12-27 (ADR 307), the story, the first steps, one language of signs, the album and the tunes 2026-12-28 (ADR 316), the dinosaur valley and the harbour 2026-12-28 (ADR 317), the music meadow, the sea and the sky, the night market and the festival 2026-12-28 (ADR 318); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
-updated: 2026-12-28
+status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300), levels and the evening 2026-12-26 (ADR 306), six levels, clear feedback, streak rewards and the child's face across the journey 2026-12-27 (ADR 307), the story, the first steps, one language of signs, the album and the tunes 2026-12-28 (ADR 316), the dinosaur valley and the harbour 2026-12-28 (ADR 317), the music meadow, the sea and the sky, the night market and the festival 2026-12-28 (ADR 318), the ring, the turns of voice and hand, halfway, the flight and the castle's outline 2026-12-29 (ADR 329); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
+updated: 2026-12-29
 ---
 
 # 🧸 Kids' corner
@@ -26,15 +26,17 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **🌈 The story**: the rainbow over the map has lost its colours. Each chapter gives one back, and the colour grows with every place that is done. The birthday (red), the dinosaur valley (orange), the castle by the harbour (yellow), the music meadow (green), the sea and the sky (blue) and the night market (purple).
   A chapter opens with a short scene in which Mango thinks of what is to come, and closes with one in which the colour comes back. A touch goes past a scene.
 - **🦕 The valley**: dig bones out of the sand, put a dinosaur together, give each dinosaur the food that is said, stroke the eggs until they hatch.
-- **🏰 The harbour**: shapes into a bridge and the train goes across, each boat to the buoy of its colour, wash the train, a castle from big to small.
+- **🏰 The harbour**: shapes into a bridge and the train goes across, each boat to the buoy of its colour, wash the train with a soapy sponge, a castle from big to small into its dashed outline.
 - **🎸 The music meadow**: a piano with rainbow keys (first a tune to follow, then five notes of one's own, which are kept), a guitar to strum, drums that play a beat to repeat, a hidden sound to find.
 - **🐳 The sea and the sky**: fish for hungry whales, a boat along a dotted line, a plane through rings that wait, stars to join by number until a picture appears.
 - **🏮 The night market**: so many apples, bananas or grapes for each customer, a row of lanterns to go on with, two paints that make a third, and what helps a friend who is sad, sleepy or hungry.
 - **🌈 The festival, the end of the story**: the train drives over the whole rainbow and a guest from each world gets on, then six fireworks play the child's own tune over everything that was made.
 - **🔁 The next ride** differs: gold stars come onto the rainbow, the worlds are in snow, then in the evening, then in the rain, and tunes, ways, pictures and visitors change.
 - **🌱 The first steps**: the very first visit begins with four small lessons without text: touch the buds, wipe the clouds away, bring two drops of red to the rainbow, touch the one that is said. Mango does the first of each, then it is the child's turn. 🏠 leaves them for the next visit.
-- **One language of signs, everywhere**: a warm ring glows round what can be touched, a hand makes the movement with footsteps on its way, an arrow on the map shows the next place, ✓ stands on what is done, and ✋ beside Mango, always bottom left, shows it again.
+- **One language of signs, everywhere**: a ring stands round what can be touched, and never over it, a hand makes the movement with footsteps on its way, an arrow on the map shows the next place, ✓ stands on what is done, and ✋ beside Mango, always bottom left, shows it again.
   They come at once the first time, and later and later as the child knows how; two misses bring them back.
+- **Mango asks again** when nobody does anything: after 7 seconds of quiet, then after 14 and 28 more, and then not again until somebody touches the screen. The hand comes when the word is over, and a word that has begun is said to its end ([ADR 329](../adr/0329-the-kids-games-wait-for-a-small-hand-and-show-what-they-mean.md)).
+- **Halfway is far enough**: a piece that is let go early goes on by itself when it is clearly on its way to one place. When it could be two, it rolls back and nothing is counted against the child.
 - **📖 The album** (on the map): a page for each world, twelve things of the birthday and eight of every other. A thing that was met moves and says its word; one not met yet is a pale shape. The cake is the one the child painted.
 - **🎵 Soft tunes**: one for each chapter, the map, the games and the dance. Always under the words, silent for an alarm, a call or another app, and with a switch on the grown-up's page.
 - **Library → 🧸 Kids' corner** (below Stats, Downloads and the other everyday tiles) opens the grown-up's page: **🚂 Start and lock the phone to the games**, who drives, and seven groups that open at a touch:
@@ -66,7 +68,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **The map** has five places. One is the four games below; 🏠 and the small castle lead back to it. The others are one chapter: the train goes from one to the next, and the next one glows. A round sign with its picture leads to the next or the earlier world.
 - **🎃 The pumpkin patch**: drive the tractor to the pumpkin and two animals, then load three pumpkins onto wagons of their size.
 - **🎂 The bakery**: eggs, stirring, the oven, icing painted with a finger, fruit, candles. A cake made before the train is there waits for it.
-- **✈️ The plane** flies by itself to the island; touch a whale to hear its word.
+- **✈️ The plane** flies by itself to the island. A touch makes it loop the loop, clouds puff, and whales say their word. 🚂 comes halfway; with a screen reader it is there from the start.
 - **🎈 The party**: wipe the candles out while they are counted, and everybody dances. The cake is the one the child made. On a later ride there are other animals and another number of candles.
 - **Leave at any time**: the train and the cake are kept on this device, and the next visit goes on there. When nobody touches anything a hand shows what to do, and then the step does itself.
 - **👂 Tap and hear**: six pictures; each says its word and hops into the train.
@@ -94,29 +96,29 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   The first screen, the grown-up's page and the tests read that list.
 - `lib/kids/`: `Round`, `Rounds` (what comes next), `Words`, `Clips`, `Instead` (a family's own word for grandma or grandad), `KidsSettings`, `Zhuyin` (ㄅㄆㄇ out of pinyin), `Voyage` with its `Luggage` and `Cake`, `PumpkinField`, `Baking` and `Stirring` (the rules of the stops); tables in `resources/kids/`.
 - `lib/kids/`, how it goes: `Ladder` (the one six-level table), `Effort` (what happened in a round), `Streak` (`RoundStreak`, `Reward`, `Rewards`), `Progress` (what follows from it, and what starting again takes away), `MovingOn` (when a level goes up or down). `KidsCorner` keeps it, `HowItIsGoing`, `WordsCard`, `StartAgainChoices` and `PageGroups` show it, `Feedback` draws right/wrong marks, hint halos and streak stars, `Garland` hangs the pennants, `Evening` ends a visit.
-- `lib/kids/`, the story: `Voyage` (`Chapter`, `Stop`, the rainbow, which scene was told), `FirstSteps` (`Lesson`), `Guide` (`Act`, `Movement`, `Cue`: when a sign comes), `Album`, `Tune` (the notes and the sound made of them), `Sorting` and `Rubbing` (the two rules of most stops), `Valley` and `Harbour` (what is in them),
+- `lib/kids/`, the story: `Voyage` (`Chapter`, `Stop`, the rainbow, which scene was told), `FirstSteps` (`Lesson`), `Guide` (`Act`, `Movement`, `Cue`: when a sign comes), `Album`, `Tune` (the notes and the sound made of them), `Sorting` and `Rubbing` (the two rules of most stops), `Valley` and `Harbour` (what is in them), `Aim` (which place a piece means that was let go),
   `Instrument` (the sounds of the instruments, made on the device), `MusicMeadow`, `SeaAndSky`, `NightMarket`, `Festival` and `Serving` (the rules of the last worlds).
   A chapter is one line in `Chapter`, its `Stop`s, a page in `Album` and a `ChapterLook`; a stop is a `StopLook` (its picture, ground, tile and what is played there).
 - `lib/kids/…/mango/`: `Mango` (the one place that decides), `Heart` (moods), `Rig` and `Aims` (springs and poses), `Bones`, `Pen` and the `Mango…` drawings, `Wardrobe`, `Squeak`. `Noise` beside them has the sounds of things.
-- `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice` with `settles` (the one wait for its end), `KidsMusic` (the tunes), `VoiceOfTheGames` (who may sound), `KidsStore`.
+- `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice` with `settles` (the one wait for its end), `SoundsInTurn` (what sounds next), `KidsMusic` (the tunes), `VoiceOfTheGames` (who may sound), `KidsStore`.
 - `KeptDriver` and `PickedPhoto` in `app/…/kids/`, `Driver` and `Cut` in `lib/kids/`: the driver. `NotInReports` in `app/…/diagnostics/quick/` keeps a name or face out of a report's picture.
 - `app/…/ownvoice/`: `OwnVoice` (the recorder and its steps), `OwnRecordings` (the files), `PhoneMicrophone`. Only the grown-up's page names it.
   `OwnTake` in `lib/kids/` cuts the quiet away and sets the loudness.
 - `app/…/ui/kids/`: `KidsCornerStage` (the locked screen), `Visit` (the round and the language that is chosen), `RoundScreen`, `FlagRope`, `Written` (the name tags), `Station` (the four games, the meadow and the train),
   `Trip` and `Halt` (where the train is and who got off), `Shot` (how close the view is, and where each one stands), `Journey` (bridge and tunnel), `Meadow`, `GameChooser`,
-  `Flags` (which language has which flag), `Scenery`, `Sky`, `Weather`, `Passing`, `Pace` (does this phone keep up), `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
+  `Flags` (which language has which flag), `Scenery`, `Sky`, `Weather`, `Passing`, `Meetings` (the clouds and whales of the flight), `Pace` (does this phone keep up), `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
   `Travels` (where the journey is), `MapPlan` and `VoyageMap` (the map), `StopScreen` and `Framed` (what every stop has around it), `PatchStop`, `BakeryStop`, `Decorating`, `CakeLook`, `FlightStop`, `PartyStop`, `Guests`,
   `MangoHere`, `MangoPen` and `MangoPicture` (Mango on a screen), `DressingRoom`,
   `Practice` and `Pointing` (the one seam of the signs: glow, hand, show me again), `FirstLesson`, `StoryScene`, `ChapterLook`, `StopLook`, `TheRainbow`, `MapGround`, `AlbumBook`, `Aside` (what lies over the map), `StoryChoices` (the grown-up's group),
   `Followed` and `Struck` (a finger that is followed, and a thing that sounds at once), `Offering` (goods that never run out), `MusicStops`, `EchoStops`, `SeaStops`, `SkyStops`, `MarketStops`, `PaintStop`, `FestivalStops`,
-  `Board` (what can be carried), `Island` (mountains and lanterns),
+  `Board` (what can be carried, and `Landing`: where it may go), `TowerStop`, `Sponge`, `ScreenReader` (is one on), `Island` (mountains and lanterns),
   `KidsCornerScreen`, `VoiceCheck` and `Recorder` (the grown-up's page), `Company` (two minutes without a touch).
 - `app/src/main/assets/kids/`: the pictures and the voices. `tools/kids-pictures` and `tools/kids-voices` made them; the build does not run either.
 
 ## Diagnostics
 
 `dewidebug` lines tagged `kids`: opened, the weather of the visit, a round of which game in which language, a language chosen or changed, the train left and
-arrived (not who was on it), a stop opened or done, a lesson over or left, a scene told, the album opened, which tune plays, a step that did itself, Mango's mood when it changes (not that it cheers, is curious or was tickled: that would say how a child played), the dressing-up box opened, that a level moved by itself (not which), something started again by hand, that evening came, closed, a clip that did not play, what was paused at the start. A report has
+arrived (not who was on it), a stop opened or done, a lesson over or left, a scene told, the album opened, which tune plays, a step that did itself, that Mango asked again (which time, never what), that a piece went on by itself, that the way on came in the flight, Mango's mood when it changes (not that it cheers, is curious or was tickled: that would say how a child played), the dressing-up box opened, that a level moved by itself (not which), something started again by hand, that evening came, closed, a clip that did not play, what was paused at the start. A report has
 `kidsCorner.languages`, `kidsCorner.games`, `kidsCorner.written` (off, or how Mandarin is read), `kidsCorner.clipsLeftOut`, `kidsCorner.ownRecordings` (a number), `kidsCorner.voyage` (the stop the train is at), `kidsCorner.lesson` (the first step that is next, or done), `kidsCorner.music` and `kidsCorner.driver` (nobody, animal, photo, or not read yet; never the name).
 Its `vitals` have `kids.pictures.first_screen`, `.journey`, `.game`, `.voyage` and `.evening`: how many of a hundred pictures were late and the longest, never how many were drawn, and
 `kids.pictures.stopped_falling` when it stopped raining or snowing. Lines tagged `ownvoice` say recorded, kept,
