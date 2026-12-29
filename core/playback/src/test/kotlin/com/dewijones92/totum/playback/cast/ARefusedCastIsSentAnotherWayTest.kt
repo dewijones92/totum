@@ -19,9 +19,16 @@ class ARefusedCastIsSentAnotherWayTest {
     private var positionMs = 42_000L
     private var plays = false
     private var answer: String? = "720p"
-    private val never = object : Ticker {
-        override fun later(task: Runnable, delayMs: Long) = Unit
-        override fun cancel(task: Runnable) = Unit
+    private var state = Player.STATE_IDLE
+    private val due = mutableListOf<Runnable>()
+    private val ticker = object : Ticker {
+        override fun later(task: Runnable, delayMs: Long) {
+            due += task
+        }
+
+        override fun cancel(task: Runnable) {
+            due -= task
+        }
     }
     private val player = stubPlayer { method, args ->
         when (method) {
@@ -29,6 +36,7 @@ class ARefusedCastIsSentAnotherWayTest {
             "getMediaItemCount" -> if (held == null) 0 else 1
             "getCurrentPosition" -> positionMs
             "getPlayWhenReady" -> plays
+            "getPlaybackState" -> state
             "setMediaItems" -> {
                 val ids = (args[0] as List<*>).map { (it as MediaItem).mediaId }
                 told += "$ids at ${args[1]} from ${args[2]}"
@@ -49,7 +57,7 @@ class ARefusedCastIsSentAnotherWayTest {
         player,
         stepDownFor = { null },
         sentItem = { film },
-        ticker = never,
+        ticker = ticker,
         anotherWay = { id, then ->
             asked += id
             then(answer)
@@ -57,9 +65,16 @@ class ARefusedCastIsSentAnotherWayTest {
         lookAtTheSource = { id, atMs -> looked += id to atMs },
     )
 
+    private fun becomes(new: Int) {
+        state = new
+        watch.onPlaybackStateChanged(new)
+    }
+
+    private fun theClockTicks() = due.toList().also { due.clear() }.forEach(Runnable::run)
+
     @Test
     fun `it goes again from its place, still paused, also when the TV holds nothing any more`() {
-        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        becomes(Player.STATE_BUFFERING)
         held = null
         positionMs = 0
 
@@ -72,7 +87,7 @@ class ARefusedCastIsSentAnotherWayTest {
     @Test
     fun `where there is no other way nothing is sent, and it is asked once for each try`() {
         answer = null
-        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        becomes(Player.STATE_BUFFERING)
 
         watch.refused("104")
         watch.refused("905")
@@ -83,9 +98,10 @@ class ARefusedCastIsSentAnotherWayTest {
 
     @Test
     fun `an error after it has played is no refusal`() {
-        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
-        watch.onPlaybackStateChanged(Player.STATE_READY)
-        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        becomes(Player.STATE_BUFFERING)
+        becomes(Player.STATE_READY)
+        positionMs = 43_000
+        becomes(Player.STATE_BUFFERING)
 
         watch.refused("104")
 
@@ -93,8 +109,54 @@ class ARefusedCastIsSentAnotherWayTest {
     }
 
     @Test
+    fun `a TV that is ready but has not moved on has not played, so its refusal is one`() {
+        plays = true
+        becomes(Player.STATE_BUFFERING)
+        becomes(Player.STATE_READY)
+        theClockTicks()
+        positionMs = 0
+        theClockTicks()
+
+        watch.refused("104")
+
+        assertEquals(listOf("film"), asked)
+        assertEquals(listOf("[film] at 0 from 42000", "play=true", "prepare"), told)
+    }
+
+    @Test
+    fun `it has played once its place moves on, also when that is after a pause, and then nothing looks any more`() {
+        becomes(Player.STATE_BUFFERING)
+        becomes(Player.STATE_READY)
+        assertEquals("nothing looks while it is paused", 0, due.size)
+        plays = true
+        watch.onPlayWhenReadyChanged(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        positionMs = 44_000
+        theClockTicks()
+        positionMs = 0
+
+        watch.refused("104")
+
+        assertEquals(emptyList<String>(), asked)
+        assertEquals(0, due.size)
+    }
+
+    @Test
+    fun `an item chosen while the one before still buffers is walked too, though the player says nothing new`() {
+        becomes(Player.STATE_BUFFERING)
+        val next = MediaItem.Builder().setMediaId("next").build()
+        held = next
+        positionMs = 7_000
+        watch.onMediaItemTransition(next, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+
+        watch.refused("104")
+
+        assertEquals(listOf("next"), asked)
+        assertEquals(listOf("[next] at 0 from 7000", "play=false", "prepare"), told)
+    }
+
+    @Test
     fun `when another item is on by then, the answer comes too late`() {
-        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        becomes(Player.STATE_BUFFERING)
         held = MediaItem.Builder().setMediaId("next").build()
 
         watch.refused("104")
@@ -105,8 +167,8 @@ class ARefusedCastIsSentAnotherWayTest {
     @Test
     fun `an error on the way that cannot be a refusal is looked for at the source, from its place`() {
         plays = true
-        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
-        watch.onPlaybackStateChanged(Player.STATE_READY)
+        becomes(Player.STATE_BUFFERING)
+        becomes(Player.STATE_READY)
         positionMs = 60_000
         watch.onEvents(player, Player.Events(FlagSet.Builder().build()))
         positionMs = 0
@@ -122,12 +184,12 @@ class ARefusedCastIsSentAnotherWayTest {
     fun `so is a refusal with no other way, and nothing is while it is paused`() {
         answer = null
         plays = true
-        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        becomes(Player.STATE_BUFFERING)
         watch.refused("104")
         assertEquals(listOf("film" to 42_000L), looked)
 
         plays = false
-        watch.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        becomes(Player.STATE_BUFFERING)
         watch.broke("301")
 
         assertEquals(1, looked.size)

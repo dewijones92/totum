@@ -588,6 +588,11 @@
   }
 
   async function load(command) {
+    opening = { at: (command.pos || 0) / 1000, plays: !!command.play };
+    try { await openFilm(command); } finally { opening = null; }
+  }
+
+  async function openFilm(command) {
     clearTimeout(stopTimer);
     hidePicture();
     currentLoad = command.load || 1;
@@ -610,7 +615,7 @@
     document.getElementById('wait').style.display = 'none';
     const given = new URL(command.url);
     const address = command.direct ? command.url : location.origin + given.pathname + given.search;
-    try { await player.load(address, (command.pos || 0) / 1000); } catch (e) { wentWrong(e, true); throw e; }
+    try { await player.load(address, opening.at); } catch (e) { wentWrong(e, true); throw e; }
     loaded = { address, rate: command.rate || 1 };
     video.playbackRate = loaded.rate;
     showSubs(command.subs);
@@ -640,6 +645,7 @@
   let title = '';
   let loaded = null;
   let loading = false;
+  let opening = null;
   let goalS = LINK.mostAheadS;
 
   const settings = () => ({
@@ -798,7 +804,7 @@
     }
     if (loaded === again || !loaded) loading = false;
   }
-  const position = () => (loading && loaded ? loaded.at : video.currentTime);
+  const position = () => (opening ? opening.at : loading && loaded ? loaded.at : video.currentTime);
 
   function showSubs(language) {
     if (loaded) loaded.subs = language;
@@ -927,9 +933,9 @@
       id,
       pos: Math.round(position() * 1000),
       load: currentLoad,
-      playing: waiting() || (!video.paused && !video.ended) ? 1 : 0,
-      buffering: waiting() ? 1 : 0,
-      ended: video.ended ? 1 : 0,
+      playing: (opening ? opening.plays : waiting() || (!video.paused && !video.ended)) ? 1 : 0,
+      buffering: opening || waiting() ? 1 : 0,
+      ended: video.ended && !opening ? 1 : 0,
       error: told || lastError,
       vol: Math.round(video.volume * 100),
     })).then((reply) => {

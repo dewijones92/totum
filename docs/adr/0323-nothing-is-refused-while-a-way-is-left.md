@@ -92,7 +92,8 @@ sound, or the other way round, and the card says which half is missing. Never be
 
 **A refusal moves one rung, once.** Every device reports a refusal through the same seam (`CastLoad.ifRefused`; for a Chromecast and a PC page
 `CastStepDownWatch`). Each rung is tried once for an item, so it always ends. The place, the pause and a jump made meanwhile are kept, and the
-item is never marked as played.
+item is never marked as played. Only what has not played yet can be refused, and it has played once its place moved on: a page or a TV can
+call itself ready while it still opens the film.
 
 **Trouble on the way is no refusal.** A device that is gone, a network that breaks, an address it did not fetch and a source that does not
 answer end the walk with that reason. Before each step the source is asked for one byte. A file that is gone says so in its own words
@@ -116,9 +117,9 @@ and from a phone that is too slow to convert it. HEVC in ten bits stays as it is
 no other film. With a way left after a refusal, HEVC is cut too, in any size. An HEVC film with DTS, a common one, would otherwise have gone
 as the original and been silent.
 
-**What worked and what was refused is remembered** for one device and one kind of file (`SendingMemory`), and only changes the order. It is
-forgotten after 14 days, and as soon as the device lists something else. The codecs a Chromecast refused have the same end; they were
-kept for ever.
+**What worked and what was refused is remembered** for one device and one kind of file (`SendingMemory`), and only changes the order. The phone
+keeps it in its settings and the Pi in `refused.json` in its data folder, because the Pi restarts with every update. It is forgotten after 14
+days, and as soon as the device lists something else. The codecs a Chromecast refused have the same end; they were kept for ever.
 
 **Dolby, DTS and TrueHD are decoded by the bundled FFmpeg when a cast is converted**, the same choice the player makes. A rate that is no common
 one becomes 48 kHz, and 8, 24 and 32 bits and float become 16.
