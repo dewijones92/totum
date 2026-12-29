@@ -52,6 +52,7 @@ internal class CastStepDownWatch(
                     ticker.later(this, TICK_MS)
                 }
                 Player.STATE_READY -> lookWhetherItPlays(id)
+                else -> Unit
             }
         }
     }
@@ -80,7 +81,9 @@ internal class CastStepDownWatch(
     /** A receiver that stops with an error can say that it is at 0. */
     private fun notePlace() {
         val at = player.currentPosition.takeIf { it > 0 } ?: return
-        currentId()?.let { place = it to at }
+        val id = currentId() ?: return
+        place = id to at
+        if (player.playbackState == Player.STATE_READY) noteWhetherItPlayed(id)
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
