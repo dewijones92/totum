@@ -1,0 +1,29 @@
+name: Download facts, scratch
+
+on:
+  push:
+    branches: ["scratch/download-facts"]
+
+concurrency:
+  group: download-facts-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools
+        timeout-minutes: 10
+        uses: ./.github/actions/gate-tools
+      - name: Preflight
+        run: python3 tools/ci/preflight.py
+      - if: always()
+        run: ./gradlew --continue :core:data:test :core:video:test :cli:test :app:compileDebugAndroidTestKotlin detekt cpdCheck :app:lintDebug :app:testDebugUnitTest || { git diff; exit 1; }
+      - name: Failed tests
+        if: always()
+        run: python3 tools/ci/test-summary.py "Unit tests" $(ls -d */build/test-results */*/build/test-results 2>/dev/null)
