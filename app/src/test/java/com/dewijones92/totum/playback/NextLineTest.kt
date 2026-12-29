@@ -129,7 +129,7 @@ class NextLineTest {
     fun `a reshuffled queue round has no known first item`() {
         assertEquals(
             "the queue reshuffles for its next round",
-            (line(inputs(three, "c", RepeatMode.QUEUE_SHUFFLED)) as NextLine.Unknown).why,
+            (line(inputs(three, "c", RepeatMode.QUEUE_SHUFFLED)) as NextLine.Reshuffles).why,
         )
     }
 
@@ -155,7 +155,7 @@ class NextLineTest {
 
         assertEquals(
             "the group reshuffles for its next round",
-            (line(inputs(grouped, "b", RepeatMode.GROUP_SHUFFLED)) as NextLine.Unknown).why,
+            (line(inputs(grouped, "b", RepeatMode.GROUP_SHUFFLED)) as NextLine.Reshuffles).why,
         )
     }
 
@@ -228,6 +228,19 @@ class NextLineTest {
         assertTrue(stays("a", inputs(three, "a", autoPlay = false, sleepStopsAfter = "c")))
         assertTrue(stays("c", inputs(three, "c", autoPlay = false, explore = true)))
         assertTrue(stays("c", inputs(three, "c", RepeatMode.QUEUE_SHUFFLED, autoPlay = false)))
+    }
+
+    @Test
+    fun `a shuffled repeat is offered only when it has something to start`() {
+        val alone = listOf(entry("a"))
+        val group = listOf(entry("a", peep), entry("b", peep))
+
+        assertFalse(
+            "in no group, and nothing after it",
+            stays("a", inputs(alone, "a", RepeatMode.GROUP_SHUFFLED, autoPlay = false)),
+        )
+        assertTrue(stays("b", inputs(group, "b", RepeatMode.GROUP_SHUFFLED, autoPlay = false)))
+        assertTrue("it plays again", stays("a", inputs(alone, "a", RepeatMode.QUEUE_SHUFFLED, autoPlay = false)))
     }
 
     @Test

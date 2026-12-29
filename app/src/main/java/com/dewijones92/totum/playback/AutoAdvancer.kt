@@ -171,7 +171,12 @@ internal class AutoAdvancer(
             Diag.log("advance", "$id ended at ${ended.atMs}ms; repeat group is on -> its group started again")
             return
         }
+        val playedUntilNow = isStillPlaying(ended.itemId)
         val explored = explore(ended.itemId)
+        if (!explored && playedUntilNow && !isStillPlaying(ended.itemId)) {
+            Diag.log("advance", "dewidebug the queue does not go on after $id: something else was chosen meanwhile")
+            return
+        }
         val advanced = explored || advance()
         Diag.log(
             "advance",

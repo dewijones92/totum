@@ -48,6 +48,8 @@ class AutoAdvancerTest {
     private var stillPlaying = true
     private var groupStartedAgain = 0
 
+    private var whileExploring: () -> Unit = {}
+
     private fun TestScope.advancer() = AutoAdvancer(
         events = events,
         advance = {
@@ -70,6 +72,7 @@ class AutoAdvancerTest {
         sleepsAfter = { it.value == sleepAfter },
         explore = {
             if (exploring) explored++
+            whileExploring()
             exploring
         },
         restartGroup = {
@@ -505,6 +508,29 @@ class AutoAdvancerTest {
         runCurrent()
 
         assertEquals(0, advanced)
+    }
+
+    @Test
+    fun `an item that was chosen while Explore looked for a related one is not stepped over`() = runTest {
+        whileExploring = { stillPlaying = false }
+        advancer()
+        runCurrent()
+
+        end("a")
+
+        assertEquals(0, advanced)
+        assertEquals("nor does a related video start over it", 0, fellBackToRelated)
+    }
+
+    @Test
+    fun `an end of an item that the queue did not know as playing still moves it on`() = runTest {
+        stillPlaying = false
+        advancer()
+        runCurrent()
+
+        end("a")
+
+        assertEquals(1, advanced)
     }
 
     @Test
