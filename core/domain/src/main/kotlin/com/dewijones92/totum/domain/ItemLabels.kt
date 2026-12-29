@@ -1,7 +1,5 @@
 package com.dewijones92.totum.domain
 
-import com.dewijones92.totum.common.youTubeChannelId
-
 /** Who says it, the strongest first. */
 public enum class LabelSource { YOU, SHOW, DESCRIPTION }
 
