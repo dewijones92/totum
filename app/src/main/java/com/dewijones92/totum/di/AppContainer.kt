@@ -1934,6 +1934,14 @@ class DefaultAppContainer(
 
     private fun startAutoAdvance() {
         autoAdvancer.start()
+        applicationScope.launch {
+            OtherKindsOfSegmentsAtOnce(
+                kinds = appPreferences.settings.map { it.skipCategories },
+                nowPlaying = playbackQueue.nowPlaying,
+                controller = playbackController,
+                lookUp = skipSegmentsOnDisk::again,
+            ).watch()
+        }
         TvRefusals(
             events = playbackController.events,
             queue = playbackQueue,

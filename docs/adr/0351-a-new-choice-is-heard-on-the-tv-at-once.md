@@ -46,6 +46,15 @@ and it too could be given pieces made before. The players of the Pi did it right
   ([ADR 323](0323-nothing-is-refused-while-a-way-is-left.md)). A sending that fails for another reason waits at its place; the queue does not go on.
 - **The button that was pressed says how far it is**: `⏳ On its way to <TV>`, `⏸️ … when you press play`, `⏭️ … with the next`. "On its
   way" ends when the device has asked for a new piece and plays. When it has not after 45 s, the button says `⚠️ <TV> did not take this yet`.
+- **A control that changes nothing there says so.** `Sending.unavailable(feature)` answers from the facts of the sending, with the type that
+  the players of the Pi use for it (`PlayerFeature`, `Unavailable`), so there is one list of reasons. The control can still be pressed: the
+  choice is this phone's, and goes with the next item or device. It says it for the speed over DLNA and AirPlay, and above 2x on Google Cast; for
+  Skip silences beside a picture, with an original, or where the home server makes the sound; for captions in the TV app; and for the boost
+  with an original or a live stream.
+- **Totum TV is not sent an item again for captions**, because it shows none.
+- **The kinds of segments to skip** (Settings) count at once for what plays from this phone, here or on a TV, because the phone does the skipping. A
+  kind that was taken away goes at once, without asking anyone; then the segments are looked up anew. Each item that starts after that is
+  looked up once more, because it may have been got ready before the change.
 - **The log** has the change with what is done about it, the sending with its reason, and how long it took until the new sound was there.
 
 ## Not chosen
@@ -62,4 +71,11 @@ and it too could be given pieces made before. The players of the Pi did it right
   is known just after it was sent. Before, it played with the wrong boost.
 - The app that plays decides how fast it is. Times of a real TV are not measured.
 - An original with captions beside it is not seen here to be fetched anew, so there "on its way" ends when the device plays again.
-- Still open: captions in the TV app, speed and the kinds of segments on a TV.
+- What the Pi plays gets other kinds of segments from the next item on, as before. The line in Settings says so.
+- The sound alone of a film that a device refused has its silences left in, and Skip silences does not say so there. A stream that can only be
+  passed on as HLS has no chosen captions at all, and the caption button does not say that either.
+- Checked in the code, not on a device: Media3 1.11.1 keeps the speed of a Google Cast device between 0.5x and 2x (`RemoteCastPlayer`), while our
+  button shows the chosen one; and the Pi skips no intro or outro that was set for a show.
+- Left for later: [captions in the TV app](../todos/the-tv-app-shows-no-captions.md), [a real speed over
+  AirPlay](../todos/airplay-always-plays-at-normal-speed.md), [the skips of a show on the Pi](../todos/the-pi-does-not-skip-the-intro-set-for-a-show.md) and
+  [the sleep fade on the PC page](../todos/the-pc-page-does-not-fade-with-the-sleep-timer.md).

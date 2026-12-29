@@ -677,6 +677,11 @@ Skip silences, and the way they are cut, do the same where only the sound is sen
 Captions, another language or off, are sent again too for DLNA and AirPlay, where they are part of what is sent. The caption button says how
 far it is. A Chromecast and the PC page are told while they play.
 
+Some choices do nothing on some devices, and the control says so (you can still press it, for this phone): the speed over DLNA and AirPlay, and
+above 2x on a Chromecast; Skip silences with a picture; captions in the Totum app on a TV; the boost with an original file or a live stream.
+
+The kinds of segments to skip (Settings) count at once for what plays from this phone, on a TV too. What the Pi plays has them from the next item.
+
 - Paused: `⏸️ <TV> gets this when you press play`. In the last seconds: `⏭️ This one is nearly over, so <TV> gets it with the next`.
 - A device that has not asked for anything new after 45 s: `⚠️ <TV> did not take this yet`. It goes on with the old one.
 - The original file, a live stream and a stream that is only passed on do not change, so nothing is sent.

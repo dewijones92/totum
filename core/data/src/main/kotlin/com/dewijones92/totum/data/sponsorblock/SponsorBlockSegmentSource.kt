@@ -27,7 +27,7 @@ public fun interface SkipSegmentSource {
  */
 public class SponsorBlockSegmentSource(
     private val fetcher: HttpTextFetcher,
-    /** Read per request, so changing the setting takes effect on the next video. */
+    /** Read per request. */
     private val categories: () -> Set<SkipCategory> = { DEFAULT_CATEGORIES },
 ) : SkipSegmentSource, FreshSkipSegments {
 
