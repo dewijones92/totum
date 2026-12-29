@@ -98,6 +98,12 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
             queue.soundOrPicture.value,
         )
         assertPlays("no-picture", picture = false)
+        // The message comes just before the sound is started again: until then the film itself still runs, and a jump
+        // in it is undone by that start.
+        assertNotNull(
+            "its sound does not play on. ${whatHappened()}",
+            awaitUntil { (controller.state.value?.positionMs ?: 0) > UNDER_WAY_MS },
+        )
 
         controller.seekTo(NEAR_THE_END_MS)
 
@@ -235,6 +241,7 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
 
     private companion object {
         const val TIMEOUT_MS = 60_000L
+        const val UNDER_WAY_MS = 1_500L
         const val NEAR_THE_END_MS = 87_000L
         const val NOT_TOLD_TWICE_WITHIN_MS = 1_500L
         const val IT_STAYS_FOR_MS = 3_000L
