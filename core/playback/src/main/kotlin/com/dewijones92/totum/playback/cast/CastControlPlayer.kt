@@ -258,7 +258,7 @@ internal class CastControlBridge<T>(
             pauses.asked()
             wasMissed = startWasMissed
             startWasMissed = false
-            val isNotThere = prepared && !waiting && activeControl != null && loadedOn == null
+            val isNotThere = isNotThereLocked
             place.seekTo(targetPos)
             reading = null
             ended = false
@@ -400,6 +400,10 @@ internal class CastControlBridge<T>(
         tellOf(refusal)
         onStateChanged()
     }
+
+    /** It is to be on a device that has nothing of it, as after its end. */
+    private val isNotThereLocked: Boolean
+        get() = prepared && !waiting && activeControl != null && loadedOn == null
 
     private val isGivenUpLocked: Boolean get() = waiting && goneFile != null
 

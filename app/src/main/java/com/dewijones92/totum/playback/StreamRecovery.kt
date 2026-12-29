@@ -75,9 +75,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   [StreamFailure.Reason.Unreachable], so an expiry is never delayed by it.
  */
 internal class StreamRecovery(
-    private val failures: Flow<StreamFailure>,
-    /** The player's own. The place is taken when it fails and the waits come after that, so a jump in them counts. */
-    private val jumps: JumpsDuringRestarts,
+    private val broken: BrokenStreams,
     private val replay: suspend (Long) -> Boolean,
     private val nothingIsLeft: (MediaItemId) -> Unit,
     private val playWithoutTheStream: suspend (Long) -> Boolean = { false },
@@ -231,7 +229,7 @@ internal class StreamRecovery(
 
     fun start() {
         scope.launch {
-            failures.collect { failure -> jumps.during(failure.itemId, "recovery of its stream") { recover(failure) } }
+            broken.recoverEach(::recover)
         }
         scope.launch {
             freshStarts.collect { itemId ->
@@ -493,7 +491,7 @@ internal class StreamRecovery(
                     "[reason=${failure.reason}]",
             )
         }
-        val start = jumps.of(failure.itemId)?.toMs ?: failure.positionMs
+        val start = broken.startOf(failure)
         if (start > SABR_START_WINDOW_MS) {
             Diag.log(
                 "playback",

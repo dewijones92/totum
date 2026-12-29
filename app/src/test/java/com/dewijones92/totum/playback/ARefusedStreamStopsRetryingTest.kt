@@ -44,8 +44,7 @@ class ARefusedStreamStopsRetryingTest {
     private var diskHasIt = false
 
     private fun TestScope.recovery(): StreamRecovery = StreamRecovery(
-        failures = failures,
-        jumps = JumpsDuringRestarts(),
+        broken = BrokenStreams(failures, JumpsDuringRestarts()),
         onSabrStalled = {},
         replay = { at ->
             replayedFrom += at
