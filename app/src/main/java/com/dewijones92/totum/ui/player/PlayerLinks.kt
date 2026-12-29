@@ -15,6 +15,8 @@ import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.ui.common.LocalItemActions
 
 internal data class PlayerLinks(
+    /** The item these belong to, which for a moment is still the one before it; null when nothing is known of it. */
+    val itemId: MediaItemId? = null,
     val onArtist: (() -> Unit)? = null,
     val album: String? = null,
     val onAlbum: (() -> Unit)? = null,
@@ -70,6 +72,7 @@ internal fun playerLinksFor(
             PlayerLinks(endOfGroup = endOfGroup, endOfChapter = endOfChapter)
         } else {
             PlayerLinks(
+                itemId = item.id,
                 onArtist = actions.sourceLink(item),
                 album = item.album?.title,
                 onAlbum = actions.albumLink(item),

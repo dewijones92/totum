@@ -10,24 +10,26 @@ import androidx.compose.runtime.setValue
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.PlaybackState
 
-/** Whether the big words are open. They stay open from song to song, and give way to a picture. */
+/** Whether the big words are open. They stay so from song to song, and give way to a picture and to what is no song. */
 internal class Singing(val on: Boolean, val open: (() -> Unit)?, val close: () -> Unit)
 
 @Composable
 internal fun rememberSinging(state: PlaybackState): Singing {
     var wanted by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state.hasVideo) { if (state.hasVideo) wanted = false }
-    val hasWords = LocalPlayerLinks.current.lyrics != null
+    val links = LocalPlayerLinks.current
+    val hasWords = links.lyrics != null
+    val giveWay = state.hasVideo || (links.itemId == state.itemId && !hasWords)
+    LaunchedEffect(giveWay) { if (giveWay) wanted = false }
     val set: (Boolean) -> Unit = remember {
         {
             Diag.log("words", "dewidebug the big words are ${if (it) "opened" else "closed"}")
             wanted = it
         }
     }
-    return remember(wanted, state.hasVideo, hasWords, set) {
+    return remember(wanted, giveWay, hasWords, set) {
         Singing(
-            on = wanted && !state.hasVideo,
-            open = { set(true) }.takeIf { hasWords && !state.hasVideo },
+            on = wanted && !giveWay,
+            open = { set(true) }.takeIf { hasWords && !giveWay },
             close = { set(false) },
         )
     }

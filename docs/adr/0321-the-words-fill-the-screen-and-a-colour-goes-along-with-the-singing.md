@@ -2,7 +2,7 @@
 title: The words fill the screen and a colour goes along with the singing
 kind: adr
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 321. The words fill the screen and a colour goes along with the singing
@@ -22,6 +22,8 @@ all. The page publishes a time for each syllable. For any other song there is a 
 **🎤 Sing along** in the player's lyrics opens the words over the whole screen, for every song that has a source of words and shows no picture.
 
 **The page's own words are read from the page**, for a song of the page, and nobody else is asked. They can be listed and tapped like any song's.
+They are timed from where the song starts. A film can have something before it, so the file that was last given out for the song says how much later
+the words come. A picture on the screen does not: a film on a TV shows none here. The words that are open move along when another file takes over.
 
 **A line keeps its place.** Two lines are on the screen, the one that is sung and the next. When the next one's turn comes it stays where it is, and
 the line after it takes the other place. Nothing moves under the singer's eyes.
@@ -35,7 +37,10 @@ in Android's settings does not change it, since the words fill the screen anyway
 **The place is reckoned between the player's reports**, which come twice a second. A report that agrees to within 80 ms does not move it, or the
 colour would tremble. Frames are asked for only while the song plays, and only the edge of the colour is drawn again.
 
-**The big words stay open from song to song** and give way to a picture. The screen stays on as it does for a video.
+**The big words stay open from song to song** and give way to a picture, and to a podcast or a book that comes after a song. The screen stays on
+as it does for a video.
+
+**When nobody knows yet how long a song is**, Totum may have to ask which words fit. If the length arrives while it still asks, it looks once more.
 
 `Timed` and `indexAt` moved from the transcript to `:lib:common`, so "which one is now" is answered once for transcripts, lines and songs.
 

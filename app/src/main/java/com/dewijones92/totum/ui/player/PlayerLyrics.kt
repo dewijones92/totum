@@ -36,9 +36,15 @@ import kotlin.math.abs
 internal fun LyricsSection(state: PlaybackState, onSeekTo: (SeekAsk) -> Unit, onSing: (() -> Unit)? = null) {
     val loader = LocalPlayerLinks.current.lyrics ?: return
     var now by remember(state.itemId) { mutableStateOf<LyricsState>(LyricsState.Closed) }
+    var askedWith by remember(state.itemId) { mutableStateOf<Long?>(null) }
     LaunchedEffect(state.itemId, now == LyricsState.Loading) {
-        if (now == LyricsState.Loading) now = loader.load(state.durationMs, state.hasVideo)
+        if (now == LyricsState.Loading) {
+            askedWith = state.durationMs
+            now = loader.load(askedWith)
+        }
     }
+    AskAgainWithTheLength(now, askedWith, state.durationMs) { now = LyricsState.Loading }
+    val startsAtMs by loader.startsAt()
     val scope = rememberCoroutineScope()
     val open = { now = LyricsState.Loading }
     val take: (SongWords) -> Unit = {
@@ -81,7 +87,7 @@ internal fun LyricsSection(state: PlaybackState, onSeekTo: (SeekAsk) -> Unit, on
             }
             is LyricsState.Sung -> {
                 val cues = remember(shown) { shown.lines.map { Cue(it.startMs, it.endMs, it.text) } }
-                LinesOfTheSong(cues, nudgeMs = 0, state, onSeekTo)
+                LinesOfTheSong(cues, nudgeMs = startsAtMs, state, onSeekTo)
             }
         }
         if (now.canBeHidden()) {

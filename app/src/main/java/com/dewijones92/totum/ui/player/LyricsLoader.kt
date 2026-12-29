@@ -18,13 +18,15 @@ import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
 import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.karaoke.KaraokeAnswer
 import com.dewijones92.totum.karaoke.SungLine
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 internal sealed interface LyricsState {
     data object Closed : LyricsState
     data object Loading : LyricsState
     data class Timed(val shown: WordsShown.Shown) : LyricsState
 
-    /** Of a song of the karaoke page: a time for each syllable, and nothing to choose or to move. */
+    /** Of a song of the karaoke page: a time for each syllable from where the song starts, and nothing to choose. */
     data class Sung(val lines: List<SungLine>) : LyricsState
 
     /** Several fit by name and none by length, so a person says which. */
@@ -40,11 +42,16 @@ internal sealed interface LyricsState {
 internal interface LyricsSource {
     val itemId: MediaItemId
 
-    suspend fun load(lengthMs: Long?, withPicture: Boolean = false): LyricsState
+    /** Where the song starts in the file that plays; it changes when another file takes over. */
+    val startsAtMs: Flow<Long> get() = AT_ONCE
+
+    suspend fun load(lengthMs: Long?): LyricsState
     suspend fun choose(taken: SongWords, lengthMs: Long?) = Unit
     suspend fun chooseNone(lengthMs: Long?) = Unit
     suspend fun nudge(shown: WordsShown.Shown, lengthMs: Long?) = Unit
 }
+
+private val AT_ONCE = flowOf(0L)
 
 /** Words with their times first, because they can follow the song; else YouTube Music's text; else any text. */
 internal class LyricsLoader(
@@ -55,7 +62,7 @@ internal class LyricsLoader(
     override val itemId: MediaItemId = item.id
     private val videoId = item.mediaUrl?.youTubeVideoId() ?: item.id.value.takeIf { youTubeWatchUrl(it) != null }
 
-    override suspend fun load(lengthMs: Long?, withPicture: Boolean): LyricsState {
+    override suspend fun load(lengthMs: Long?): LyricsState {
         val found = words?.find(song(lengthMs))
         val state = when {
             found is WordsShown.Ask -> LyricsState.Ask(found.among)
@@ -106,8 +113,10 @@ private class PageLyrics(
     private val song: KaraokeSongId,
     private val page: Karaoke,
 ) : LyricsSource {
-    override suspend fun load(lengthMs: Long?, withPicture: Boolean): LyricsState =
-        when (val answer = page.words(song, withPicture)) {
+    override val startsAtMs: Flow<Long> = page.startsAtMs(song)
+
+    override suspend fun load(lengthMs: Long?): LyricsState =
+        when (val answer = page.words(song)) {
             is KaraokeAnswer.Ok -> if (answer.value.isEmpty()) LyricsState.None() else LyricsState.Sung(answer.value)
             is KaraokeAnswer.No -> LyricsState.Failed(answer.why.name)
         }
@@ -127,9 +136,9 @@ internal fun lyricsFor(
     }
 }
 
-/** The words that can be sung along to: with a time for each line at least. */
-internal fun LyricsState.toSing(): List<SungLine>? = when (this) {
-    is LyricsState.Sung -> lines
+/** The words that can be sung along to, with a time for each line at least. The page's are moved by [startsAtMs]. */
+internal fun LyricsState.toSing(startsAtMs: Long): List<SungLine>? = when (this) {
+    is LyricsState.Sung -> lines.map { it.later(startsAtMs) }
     is LyricsState.Timed -> shown.words.lines.map { SungLine.allAtOnce(it.text, it.startMs + shown.nudgeMs) }
     else -> null
 }

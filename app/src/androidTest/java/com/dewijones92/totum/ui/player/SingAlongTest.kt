@@ -18,6 +18,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -39,6 +41,10 @@ import com.dewijones92.totum.theme.LightColorScheme
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.waitForNode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,10 +61,26 @@ class SingAlongTest {
     private var letters by mutableStateOf(1f)
     private var screen: DpSize? = null
 
-    private class Words(id: String, private val lines: List<SungLine>) : LyricsSource {
+    private class Words(
+        id: String,
+        private val lines: List<SungLine>,
+        override val startsAtMs: Flow<Long> = flowOf(0L),
+    ) : LyricsSource {
         override val itemId = MediaItemId(id)
-        override suspend fun load(lengthMs: Long?, withPicture: Boolean): LyricsState = LyricsState.Sung(lines)
+        override suspend fun load(lengthMs: Long?): LyricsState = LyricsState.Sung(lines)
     }
+
+    /** Without a length it cannot tell which words fit. */
+    private class WordsByLength(private val lines: List<SungLine>) : LyricsSource {
+        val askedWith = mutableListOf<Long?>()
+        override val itemId = MediaItemId("two")
+        override suspend fun load(lengthMs: Long?): LyricsState {
+            askedWith += lengthMs
+            return if (lengthMs == null) LyricsState.Ask(emptyList()) else LyricsState.Sung(lines)
+        }
+    }
+
+    private fun linksOf(words: LyricsSource) = PlayerLinks(itemId = words.itemId, lyrics = words)
 
     /** Each syllable takes half a second, and a line starts every four. */
     private fun line(number: Int, vararg syllables: String) = SungLine(
@@ -126,8 +148,8 @@ class SingAlongTest {
         LocalDensity provides Density(LocalDensity.current.density, letters),
     ) { TotumTheme { Player() } }
 
-    private fun open(words: List<SungLine>) {
-        links = PlayerLinks(lyrics = Words("one", words))
+    private fun open(words: List<SungLine>, startsAtMs: Flow<Long> = flowOf(0L)) {
+        links = linksOf(Words("one", words, startsAtMs))
         compose.setContent {
             val size = screen
             if (size == null) {
@@ -250,13 +272,75 @@ class SingAlongTest {
     fun theNextSongBringsItsWordsAndBackLeadsToThePlayer() {
         open(lamps)
 
-        links = PlayerLinks(lyrics = Words("two", boat))
         state = playing("two")
+        compose.waitForIdle()
+        compose.onNodeWithTag(SING_ALONG_TAG).assertExists("the links of the song before closed the big words")
+        links = linksOf(Words("two", boat))
         compose.waitForNode(hasContentDescription(boat[0].text), WAIT_MS)
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForNode(hasTestTag(PLAYER_TAB_TAG + PlayerTab.DETAILS.name), WAIT_MS)
         compose.onNodeWithTag(SING_ALONG_TAG).assertDoesNotExist()
+    }
+
+    /** No picture is shown here, as when the film is on a TV or its picture was given up: only the file counts. */
+    @Test
+    fun theWordsAreWhereTheSongIsInTheFileThatPlaysAndFollowASwitch() {
+        val startsAt = MutableStateFlow(FILM_STARTS_MS)
+        open(lamps, startsAt)
+
+        at(LINE_MS + SYLLABLE_MS)
+        drawn(lamps[0]).assertIsSelected()
+        drawn(lamps[1]).assertIsNotSelected()
+
+        startsAt.value = 0
+        compose.waitForNode(hasContentDescription(lamps[1].text).and(isSelected()), WAIT_MS)
+
+        startsAt.value = FILM_STARTS_MS
+        compose.waitForNode(hasContentDescription(lamps[0].text).and(isSelected()), WAIT_MS)
+    }
+
+    @Test
+    fun somethingThatIsNoSongEndsTheBigWordsForGood() {
+        open(lamps)
+
+        state = playing("talk").copy(contentKind = MediaContentKind.STANDARD)
+        links = PlayerLinks(itemId = MediaItemId("talk"))
+        compose.waitForNode(hasTestTag(PLAYER_TAB_TAG + PlayerTab.DETAILS.name), WAIT_MS)
+        compose.onNodeWithTag(SING_ALONG_TAG).assertDoesNotExist()
+
+        state = playing("two")
+        links = linksOf(Words("two", boat))
+        compose.waitForIdle()
+        compose.onNodeWithTag(SING_ALONG_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun theLengthThatComesLaterIsUsedInsteadOfAQuestion() {
+        open(lamps)
+        val words = WordsByLength(boat)
+
+        state = playing("two").copy(durationMs = null)
+        links = linksOf(words)
+        compose.waitForNode(hasText(text(R.string.lyrics_ask)), WAIT_MS)
+
+        state = playing("two")
+        compose.waitForNode(hasContentDescription(boat[0].text), WAIT_MS)
+        state = playing("two").copy(durationMs = 201_000)
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(listOf(null, 200_000L), words.askedWith) }
+    }
+
+    @Test
+    fun theControlsLeaveRoomAtTheEdgeOfASmallPhone() {
+        screen = DpSize(320.dp, 640.dp)
+        open(lamps)
+        compose.onNodeWithTag(SING_ALONG_TAG).performClick()
+
+        val chip = compose.onNodeWithText(text(R.string.karaoke_singer)).getUnclippedBoundsInRoot()
+        val right = compose.onNodeWithTag(SING_ALONG_TAG).getUnclippedBoundsInRoot().right
+        assertTrue("$chip, the screen ends at $right", chip.right <= right - 8.dp)
+        TestShots.take("sing-along-controls-small-phone")
     }
 
     @Test
@@ -272,6 +356,7 @@ class SingAlongTest {
     private companion object {
         const val SYLLABLE_MS = 500L
         const val LINE_MS = 4_000L
+        const val FILM_STARTS_MS = 2_500L
         const val NEAR = 0.02f
         const val WAIT_MS = 10_000L
     }

@@ -3,7 +3,7 @@ title: 🎤 Karaoke
 kind: feature
 area: library/playback
 status: three parts built 2026-12-28 (ADRs 305, 320, 321); tests with a made-up page and made-up words; not tried on a real TV, with the real page or with the real LRCLIB
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 🎤 Karaoke
@@ -49,7 +49,7 @@ Decision: [ADR 321](../adr/0321-the-words-fill-the-screen-and-a-colour-goes-alon
   at once.
 - A tap shows the controls: close, the singer, the place in the song, pause, next. They go away by themselves while it plays.
 - The next song brings its own words. When Totum has to ask which words fit, or has only words without times, that is shown there.
-- Back, or a picture, ends it.
+- Back ends it, and so does a picture or something that is no song.
 
 ## Where it lives
 
@@ -86,10 +86,11 @@ Decision: [ADR 321](../adr/0321-the-words-fill-the-screen-and-a-colour-goes-alon
 | What LRCLIB is told, of the song and of who asks, once, one at a time, and quiet when it wants that | `:core:data` `LrcLibIsAskedPolitelyTest` |
 | The times of the lines | `:core:data` `LrcTest` |
 | Timed words, then YouTube Music's text, then any; only the page is asked about its songs | `:app` `LyricsLoaderTest` |
-| On an emulator: the marked line, a tap, the nudge, other words, which words fit, the largest letters | `:app` `TheWordsFollowTheSongTest` |
-| The page's words: times, readings, a line that cannot be read, a film that starts later, the colour in a syllable | `:core:karaoke` `SungWordsTest` |
+| On an emulator: the marked line, a tap, the nudge, other words, which words fit, the largest letters, an open list when another file takes over | `:app` `TheWordsFollowTheSongTest` |
+| The page's words: times, readings, a line that cannot be read, the colour in a syllable | `:core:karaoke` `SungWordsTest` |
+| Where the song starts in the file that was given out: a film on a TV, the sound on a speaker, and back | `:app` `KaraokeOnThePhoneTest` |
 | The place between two reports of the player, a pause, a jump | `:app` `SongClockTest` |
-| On an emulator: how much of a line has the colour, a line that keeps its place, readings, long lines, the next song, Back, a picture | `:app` `SingAlongTest` |
+| On an emulator: how much of a line has the colour, a line that keeps its place, readings, long lines, the next song, Back, a picture, something that is no song, another file that takes over, a length that comes later | `:app` `SingAlongTest` |
 | A film from a plain web address on real receivers | `:cli` `ReceiverMatrixTest`, "a karaoke film from its page" |
 
 Not covered: the real LRCLIB, the real page, a real TV, and what a picture in a report shows of the page or of the words.

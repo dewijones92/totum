@@ -168,7 +168,8 @@ class LyricsLoaderTest {
 
             val lines = listOf(SungLine(listOf(SungPart("la", 1_000, 2_000))))
             assertEquals(LyricsState.Sung(lines), state)
-            assertEquals(lines, state?.toSing())
+            assertEquals(lines, state?.toSing(startsAtMs = 0))
+            assertEquals("in a film that starts sooner", listOf(3_500L), state?.toSing(2_500)?.map { it.startMs })
             assertEquals(emptyList<String>(), catalogue.lyricsRequests)
             assertNotNull(lyricsFor(song(ON_THE_PHONE), catalogue, finder, page))
             val noMusic = song(ON_YOUTUBE).copy(contentKind = MediaContentKind.STANDARD)
@@ -179,8 +180,8 @@ class LyricsLoaderTest {
     fun `words with a time for each line are sung a line at a time, moved as the person moved them`() {
         val shown = WordsShown.Shown(words(1, 200), nudgeMs = 300, others = emptyList())
 
-        assertEquals(listOf(SungLine.allAtOnce("la", 1_300)), LyricsState.Timed(shown).toSing())
-        assertNull(LyricsState.Shown(text).toSing())
+        assertEquals(listOf(SungLine.allAtOnce("la", 1_300)), LyricsState.Timed(shown).toSing(startsAtMs = 0))
+        assertNull(LyricsState.Shown(text).toSing(startsAtMs = 0))
     }
 
     private companion object {

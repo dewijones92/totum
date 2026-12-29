@@ -30,6 +30,7 @@ import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -165,6 +166,26 @@ class KaraokeOnThePhoneTest {
         rig.playLater(song)
         assertEquals("r7/media/with.mp4", rig.plays)
     }
+
+    @Test
+    fun `the words start where the song starts in the file that was given out, on a TV and after a switch too`() =
+        rig { rig ->
+            val song = rig.songs().first()
+            suspend fun startsAt() = rig.karaoke.startsAtMs(tinBoat).first()
+            assertEquals("nothing was given out", 0L, startsAt())
+
+            rig.playback.playsOnFlow.value = PlaysOn("Living room", showsPictures = true)
+            rig.queue.playNow(song)
+            assertEquals("r7/media/with.mp4" to 2_500L, rig.plays to startsAt())
+
+            rig.playback.playsOnFlow.value = PlaysOn("Kitchen", showsPictures = false)
+            rig.queue.switchCurrentMode(song.item.id)
+            assertEquals("r7/media/with.mp3" to 0L, rig.plays to startsAt())
+
+            rig.playback.playsOnFlow.value = PlaysOn("Living room", showsPictures = true)
+            rig.queue.switchCurrentMode(song.item.id)
+            assertEquals("r7/media/with.mp4" to 2_500L, rig.plays to startsAt())
+        }
 
     @Test
     fun `the singer is switched off for the same entry of the queue`() = rig { rig ->
@@ -406,7 +427,7 @@ class KaraokeOnThePhoneTest {
     private companion object {
         fun file(kind: String, type: String, content: String, name: String) =
             """{"address":"media/$name","bytes":9,"type":"$type","seconds":60,"kind":"$kind","content":"$content",
-                "speed":"normal","key":"original"}"""
+                "speed":"normal","key":"original","songStartsAt":${if (kind == "film") 2.5 else 0.0}}"""
 
         val MADE_UP_SONG = """{"format":1,"id":"tin-boat","files":[
             ${file("film", "video/mp4", "withSinger", "with.mp4")},

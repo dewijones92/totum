@@ -51,12 +51,16 @@ internal fun SingAlongScreen(controls: PlayerSurfaceControls, onClose: () -> Uni
     val source = LocalPlayerLinks.current.lyrics?.takeIf { it.itemId == state.itemId }
     var asks by remember(state.itemId) { mutableIntStateOf(0) }
     var now by remember(state.itemId) { mutableStateOf<LyricsState>(LyricsState.Loading) }
+    var askedWith by remember(state.itemId) { mutableStateOf<Long?>(null) }
     LaunchedEffect(state.itemId, source == null, asks) {
         now = LyricsState.Loading
-        now = source?.load(state.durationMs) ?: LyricsState.None()
+        askedWith = state.durationMs
+        now = source?.load(askedWith) ?: LyricsState.None()
     }
+    AskAgainWithTheLength(now, askedWith, state.durationMs) { asks++ }
     val scope = rememberCoroutineScope()
-    val lines = remember(now) { now.toSing() }
+    val startsAtMs by source.startsAt()
+    val lines = remember(now, startsAtMs) { now.toSing(startsAtMs) }
     var controlsShown by remember { mutableStateOf(true) }
     AutoHideControls(controlsShown, playing = state.isPlaying && lines != null, held = false) { controlsShown = false }
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -163,6 +167,7 @@ private fun BoxScope.SingAlongControls(
                     selected = singer.on,
                     onClick = { singer.onSet(!singer.on) },
                     label = { Text(stringResource(R.string.karaoke_singer)) },
+                    modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
         }

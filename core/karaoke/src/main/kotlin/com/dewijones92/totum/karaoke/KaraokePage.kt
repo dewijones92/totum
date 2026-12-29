@@ -31,13 +31,9 @@ public class KaraokePage(private val typedAddress: () -> String, private val rea
         }
     }
 
-    /** The words of [song], with the times they have in its files of [kind]; both versions of a kind run alike. */
-    public suspend fun words(song: KaraokeSongId, kind: KaraokeFileKind): KaraokeAnswer<List<SungLine>> =
-        about(song) { listed, text ->
-            val startsAt = KaraokeFormat.files(text, listed.data).orNull()?.choose(kind, Singer.ON)?.file?.songStartsAt
-            val laterMs = startsAt?.inWholeMilliseconds ?: 0
-            KaraokeFormat.words(text).then { lines -> KaraokeAnswer.Ok(lines.map { it.later(laterMs) }) }
-        }
+    /** The words of [song], timed from where it starts; [KaraokeFile.songStartsAt] says where that is in a file. */
+    public suspend fun words(song: KaraokeSongId): KaraokeAnswer<List<SungLine>> =
+        about(song) { _, text -> KaraokeFormat.words(text) }
 
     private suspend fun <T> about(
         song: KaraokeSongId,

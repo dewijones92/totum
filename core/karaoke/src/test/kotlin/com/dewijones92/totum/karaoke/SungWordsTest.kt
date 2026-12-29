@@ -13,13 +13,12 @@ class SungWordsTest {
         KaraokeAnswer.Ok(if (there.value.endsWith("index.json")) INDEX else song)
     }
 
-    private suspend fun words(kind: KaraokeFileKind = KaraokeFileKind.SOUND) =
-        page.words(requireNotNull(KaraokeSongId.parse("tin-boat")), kind)
+    private suspend fun words() = page.words(requireNotNull(KaraokeSongId.parse("tin-boat")))
 
     private fun line(vararg syllables: String) =
         """{"place":"upper","dots":[],"syllables":[${syllables.joinToString()}]}"""
 
-    private fun written(vararg lines: String, files: String = "") = """{"format":1,"files":[$files],"speeds":{
+    private fun written(vararg lines: String) = """{"format":1,"files":[],"speeds":{
         "slow":{"lines":[${line(BOAT)}]},"normal":{"lines":[${lines.joinToString()}]}}}"""
 
     @Test
@@ -63,14 +62,6 @@ class SungWordsTest {
     }
 
     @Test
-    fun `a film with something before the song has its words later, and the sound has not`() = runTest {
-        song = written(line(BOAT), files = FILM)
-
-        assertEquals(listOf(5_500L), words(KaraokeFileKind.FILM).orNull()?.map { it.startMs })
-        assertEquals(listOf(1_000L), words(KaraokeFileKind.SOUND).orNull()?.map { it.startMs })
-    }
-
-    @Test
     fun `the colour crosses a syllable evenly and waits at its edge until the next one`() {
         val line = SungLine(listOf(SungPart("tin", 1_000, 1_400), SungPart("boat", 2_000, 3_000)))
 
@@ -91,7 +82,5 @@ class SungWordsTest {
         const val BOAT = """{"char":"boat","start":1,"end":2}"""
         const val INDEX = """{"format":1,"songs":[{"id":"tin-boat","title":{"zh":"錫船","en":"Tin boat"},
             "credit":{"zh":"無名","en":"Nobody"},"seconds":9,"picture":"a.jpg","data":"a.json"}]}"""
-        const val FILM = """{"address":"a.mp4","bytes":9,"type":"video/mp4","kind":"film","content":"withSinger",
-            "speed":"normal","key":"original","songStartsAt":4.5}"""
     }
 }
