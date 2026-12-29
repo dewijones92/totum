@@ -131,6 +131,16 @@ class SongWordsFinderTest {
     }
 
     @Test
+    fun `none for one recording does not hide the words of another that has their length`() = runTest {
+        val album = words(1, 200)
+        val video = song.copy(lengthMs = 206_000)
+        finder(album).chooseNone(video)
+
+        assertEquals(WordsShown.Nothing(others = listOf(album)), finder(album).find(video))
+        assertEquals(WordsShown.Shown(album, 0, emptyList()), finder(album).find(song))
+    }
+
+    @Test
     fun `a chosen one that is gone gives way to the usual pick`() = runTest {
         finder(words(2, 205)).nudge(song, words(2, 205), 300)
 

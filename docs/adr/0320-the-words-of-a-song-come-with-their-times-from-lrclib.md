@@ -31,7 +31,7 @@ says (60 seconds when it does not say, an hour at most).
 | The nearest length is | Then |
 |---|---|
 | at most 3 s away | those words are shown |
-| at most 10 s away, or a length is not known | Totum asks which one fits; after "🚫 None of these" they are only offered |
+| at most 10 s away, or a length is not known | Totum asks which one fits; after "🚫 None of these" they are only offered, in every recording of the song |
 | further away | they are only offered: under "🔀 Wrong words?", or under the text without times or "No lyrics were found" |
 
 **A person has the last word.** "🔀 Wrong words?" offers the others, and two buttons move the words by 0.1 s. These choices, and "🚫 None of these",

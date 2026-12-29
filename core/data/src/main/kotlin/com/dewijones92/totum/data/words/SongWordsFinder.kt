@@ -22,7 +22,7 @@ public sealed interface WordsShown {
     public data class Failed(val detail: String, val retryAfterS: Long?) : WordsShown
 }
 
-/** What a person said about the words of one song. Without [id] none of the timed ones fit. */
+/** What a person said about the words of one song. Without [id] none fitted of those Totum asked about. */
 @Serializable
 public data class WordsChoice(val id: Long? = null, val nudgeMs: Long = 0)
 
@@ -52,10 +52,12 @@ public class SongWordsFinder(private val source: WordsSource, private val choice
         }
         val said = choices.of(key)
         val chosen = found.firstOrNull { it.id == said?.id }
+        val byLength = found.pickFor(song)
+        val noneFits = said != null && said.id == null
         val pick = when {
             chosen != null -> WordsPick.Sure(chosen)
-            said != null && said.id == null -> found.filterNot { it.isTimed }.pickFor(song)
-            else -> found.pickFor(song)
+            noneFits && byLength is WordsPick.Ask -> found.filterNot { it.isTimed }.pickFor(song)
+            else -> byLength
         }
         val before = said.told(stillThere = chosen != null)
         val timed = found.count { it.isTimed }
@@ -77,7 +79,7 @@ public class SongWordsFinder(private val source: WordsSource, private val choice
         log(song, "a person chose ${words.told(song)}")
     }
 
-    /** None of the timed ones fit, so Totum does not ask again. */
+    /** None of those asked about fit, so Totum does not ask again. Words of exactly this length are still shown. */
     public suspend fun chooseNone(song: SongAsked) {
         keep(song, WordsChoice())
         log(song, "a person said that none fit")
