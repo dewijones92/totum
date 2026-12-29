@@ -2372,6 +2372,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | An older page of New uploads and the limit of the seen list | JVM unit | `:app` `NotificationsInboxTest` (1 new) |
 | The date of a copy that replaces another under the same name | instrumented | `:core:database` `DownloadDatesTest` (2 new) |
 | A stored item from a shielded channel, without an author, and one that cannot be rebuilt | JVM unit | `:core:data` `SpoilerShieldTest` (2 new) |
+| A stage beside one name alone is cut out of a safe title, stays beside two, and a final that is no match is left alone; titles stored before are judged again once (29 Dec 2026) | JVM unit | `:core:data` `SpoilerRulesTest` (4 new), `SpoilerShieldTest` (1 new) |
 
 ## Bug hunt 9 (25 Dec 2026, ADR 281 amended)
 

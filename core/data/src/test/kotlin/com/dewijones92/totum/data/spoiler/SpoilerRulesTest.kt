@@ -70,6 +70,60 @@ class SpoilerRulesTest {
         assertEquals(SpoilerRules.NEUTRAL, decided.title)
     }
 
+    private fun rewritten(original: String, proposed: String) = SpoilerRules.decide(original, true, proposed).title
+
+    @Test
+    fun `a stage goes with a name alone, because it says that they got there`() {
+        val original = "Miri Tollan Survives Five-Set Epic To Reach Final!"
+        listOf("Miri Tollan - Final", "Miri Tollan Final", "Miri Tollan, in the final", "Miri Tollan (Final)")
+            .forEach { assertEquals(it, "Miri Tollan", rewritten(original, it)) }
+        listOf("semi-final", "Semis", "quarter finals", "R16", "last 16", "second round", "round 2").forEach {
+            assertEquals(it, "Almstedt", rewritten("Almstedt through to third straight semi", "Almstedt, $it"))
+        }
+        assertEquals("Corvane's speech", rewritten("Corvane in tears after win", "Corvane's speech after the final"))
+        assertEquals(SpoilerRules.NEUTRAL, rewritten("Tollan wins to reach the final", "The final"))
+    }
+
+    @Test
+    fun `a stage stays where both sides are named, unless it is the one that somebody got to`() {
+        val final = "Almstedt v Corvane | Harrow Bay Open Final Highlights"
+        assertEquals(final, rewritten("Corvane d. Almstedt 6-4 7-5 | Harrow Bay Open Final Highlights", final))
+        assertEquals("Bexley v Rell, R16", rewritten("Rell beats Bexley, R16", "Bexley v Rell, R16"))
+        val semi = "Almstedt v Corvane, semi-final"
+        assertEquals(semi, rewritten("Corvane beats Almstedt in the semi-final to reach the final", semi))
+        assertEquals(
+            "Almstedt v Corvane",
+            rewritten("Corvane beats Almstedt to reach the final", "Almstedt v Corvane, final"),
+        )
+    }
+
+    @Test
+    fun `somebody who got to a stage is a result, also when the model says that the title is fine`() {
+        listOf(
+            "Tollan reaches Harrow Bay semi-final" to "Tollan reaches Harrow Bay",
+            "Corvane's emotional speech after the final" to "Corvane's emotional speech",
+            "Almstedt books place in the final" to "Almstedt books place",
+        ).forEach { (title, shown) ->
+            val decided = SpoilerRules.decide(title, false, title)
+            assertEquals(shown, decided.title)
+            assertTrue(title, decided.spoils && decided.overridesModel)
+        }
+    }
+
+    @Test
+    fun `a final that is no match is left alone`() {
+        listOf(
+            "The final chapter of Lamp Street",
+            "Final Fantasy music night",
+            "Reaching the final chapter",
+            "Harrow Bay Open: quarter-final order of play",
+            "Semi truck pull",
+        ).forEach { assertEquals(it, SpoilerRules.decide(it, false, it).title) }
+        val tour = "Behind the scenes at the ATP Finals"
+        assertEquals(tour, rewritten("Epic day behind the scenes at the ATP Finals", tour))
+        assertEquals("Tollan reads the final chapter", rewritten("Tollan wins", "Tollan reads the final chapter"))
+    }
+
     @Test
     fun `no rewrite for a spoiling title gives the neutral title`() {
         assertEquals(SpoilerRules.NEUTRAL, SpoilerRules.decide("Alcobar beats Sollner", true, "").title)

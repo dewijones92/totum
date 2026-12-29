@@ -36,6 +36,8 @@ public data class ShieldState(
     val channels: List<ShieldedChannel> = emptyList(),
     val safe: Map<String, StoredTitle> = emptyMap(),
     val revealed: Set<String> = emptySet(),
+    /** The [SpoilerRules.VERSION] that judged [safe]. */
+    val rules: Int = 0,
 ) {
     public fun shieldsChannel(channelId: String?, author: String?): Boolean =
         channels.any { it.covers(channelId, author) }
@@ -79,7 +81,7 @@ public class SpoilerShield(
     private val debounceMs: Long = DEBOUNCE_MS,
     private val noteWindowMs: Long = NOTE_WINDOW_MS,
 ) : ItemShield {
-    private val _state = MutableStateFlow(store.load())
+    private val _state = MutableStateFlow(judgedAgain(store.load()))
     public val state: StateFlow<ShieldState> = _state.asStateFlow()
 
     private val lock = Any()
@@ -91,6 +93,17 @@ public class SpoilerShield(
     private val faceCounts = LinkedHashMap<String, Int>()
     private val faceExamples = ArrayList<String>()
     private val faceSummaryScheduled = AtomicBoolean(false)
+
+    private fun judgedAgain(stored: ShieldState): ShieldState {
+        if (stored.rules >= SpoilerRules.VERSION) return stored
+        val safe = stored.safe.mapValues { SpoilerRules.again(it.value) }
+        val now = stored.copy(safe = safe, rules = SpoilerRules.VERSION)
+        if (safe.isEmpty()) return now
+        val changed = safe.count { (id, title) -> title != stored.safe[id] }
+        Diag.log(TAG, "dewidebug ${safe.size} stored titles judged again by rules ${now.rules}: $changed hide more now")
+        store.save(now)
+        return now
+    }
 
     override fun face(item: MediaItem): ItemFace {
         val snapshot = _state.value

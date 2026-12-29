@@ -3,7 +3,7 @@ title: Spoiler shield
 kind: feature
 status: built 2026-11-07, Batch A (JVM tests written 2026-11-07; not yet seen on a device)
 area: ai/video
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # 🙈 Spoiler shield
@@ -18,7 +18,7 @@ tests and what is still owed: [the todo](../todos/tennis-spoiler-shield.md).
 1. On a channel's page, the 🙈 icon in the header switches the shield on for that channel (the same switch is "Hide
    spoilers from this channel" in any video's action sheet). Nothing is shielded until you do.
 2. Every list that shows one of its videos now shows "🙈 Title hidden" for a moment, then the safe title: names in
-   alphabetical order joined by "v", the tournament and round kept, every hint at the result removed. The picture is
+   alphabetical order joined by "v", the tournament kept, and the round where both sides are named, every hint at the result removed. The picture is
    blurred and the length is gone.
 3. The playing video's mini player, full player, notification and lock screen say the safe title, with no description
    and no picture; a home-screen or app icon made for it says the safe title and shows the app's own icon, not the video's

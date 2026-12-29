@@ -48,27 +48,39 @@ public object SpoilerRules {
         RegexOption.IGNORE_CASE,
     )
 
-    public fun reveals(text: String): Boolean = resultWords.containsMatchIn(text)
+    public fun reveals(text: String): Boolean = resultWords.containsMatchIn(text) || WhoGotThere.isTold(text)
 
     public fun matchesIn(text: String): List<String> = resultWords.findAll(text).map { it.value }.toList()
 
     public fun decide(original: String, spoils: Boolean?, proposed: String?): SafeTitle {
         val rule = reveals(original)
-        val clean = proposed?.trim().orEmpty().takeIf { it.isNotEmpty() }
+        val offered = proposed?.trim().orEmpty().takeIf { it.isNotEmpty() }
+        val clean = offered?.let { WhoGotThere.hidden(it, original) }
+        val cut = if (clean != offered) ", without the stage that somebody got to" else ""
         return when {
             spoils == false && !rule -> SafeTitle(original, false, "kept: no result in it")
             clean == null -> SafeTitle(NEUTRAL, true, "no rewrite offered (rule hit: $rule, model said $spoils)", true)
             reveals(clean) -> SafeTitle(NEUTRAL, true, "rewrite still names a result: ${matchesIn(clean)}", true)
             !sharesAWord(original, clean) -> SafeTitle(NEUTRAL, true, "rewrite shares no word with the title", true)
             clean.length > original.length + EXTRA -> SafeTitle(NEUTRAL, true, "rewrite is longer than the title", true)
-            else -> SafeTitle(clean, true, "rewritten (rule hit: $rule, model said $spoils)", spoils == false)
+            else -> SafeTitle(clean, true, "rewritten$cut (rule hit: $rule, model said $spoils)", spoils == false)
         }
+    }
+
+    /** What was stored by older rules, judged by these. The real title is not stored, so doubt hides. */
+    internal fun again(stored: StoredTitle): StoredTitle {
+        if (stored.title == NEUTRAL) return stored
+        val now = decide(stored.title, stored.spoils, stored.title)
+        return stored.copy(title = now.title, spoils = now.spoils)
     }
 
     private fun sharesAWord(a: String, b: String): Boolean {
         val words = { s: String -> s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length > 2 }.toSet() }
         return words(a).intersect(words(b)).isNotEmpty()
     }
+
+    /** Raised when the rules get stricter: titles that were stored before are then judged again, once. */
+    internal const val VERSION: Int = 1
 
     private const val EXTRA = 12
 }
