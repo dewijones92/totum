@@ -21,7 +21,18 @@ internal class SinkList(sink: String) {
         return if (listed.any { it.lowercase() in names }) Takes.YES else Takes.NOT_SAID
     }
 
+    /** Null when it lists nothing that says so. */
+    fun subtitles(): String? = listed.firstOrNull { it.lowercase() in SUBTITLE_NAMES }
+
+    fun readsSubtitles(): Takes = when {
+        listed.isEmpty() -> Takes.NOT_SAID
+        subtitles() != null || "*" in listed -> Takes.YES
+        else -> Takes.NO
+    }
+
     companion object {
+        private val SUBTITLE_NAMES =
+            setOf("text/srt", "text/x-srt", "application/srt", "application/x-subrip", "text/x-subrip", "smi/caption")
         private val SOUND_NAMES = listOf(
             setOf(Sounds.DTS, "audio/x-dts", "audio/dts"),
             setOf(Sounds.DTS_HD, "audio/x-dts-hd", "audio/dts-hd"),

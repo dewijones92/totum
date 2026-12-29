@@ -2,7 +2,7 @@
 title: The Pi and the phone say when they drift, share Jellyfin resume points, pre-summarise overnight and pass items between phones
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # 235. The Pi and the phone say when they drift, share Jellyfin resume points, pre-summarise overnight and pass items between phones
@@ -85,6 +85,13 @@ would be hard to take back it is named in the report's 🚧 section.
   One the Pi **refused** goes along with other pushes only every ten minutes, as the film may be gone for good.
   After 30 days it is given up on, with a log line. The Pi also no longer writes when it cannot first read Jellyfin's own
   position, because it could not tell which was newer. It is not a row in the YouTube outbox: every row there goes to YouTube.
+- **A home server with nobody to keep places for is asked once (added 2026-12-29).** With no Jellyfin user to sync with, the Pi
+  answers 503, and the phone asked again with every push, every 30 s. The answer now has a field of its own, `notSetUp`
+  (`NotSetUpAnswer`), and only that counts. Everything else is a fault and is asked again as before: a Jellyfin that is down or still starts
+  (the Pi answers 502), a server in front of it, and an older Pi, which said the same for both. `NobodyKeepsPlaces` remembers
+  the clear answer: each item asks once, the pushes wait in `UnsentPositions`, and the log says so once. Another item, ten
+  minutes, a new sign-in or an app start asks again, and the first yes sends everything that waited. An item that got no
+  answer has not been asked for yet.
 - **Unverified:** the `UserData` endpoint shape and Jellyfin's server version were written from its documented API and the
   existing client, not run against Jellyfin. First run on the Pi is the test; `jellyfin-progress` lines show what Jellyfin
   answered.

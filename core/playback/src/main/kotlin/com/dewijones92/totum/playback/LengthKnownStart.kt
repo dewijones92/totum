@@ -7,6 +7,11 @@ internal class LengthKnownStart {
         asked = null
     }
 
+    /** A person chose the place, so a start that waited for the length does not move it. */
+    fun placeIsChosen(itemId: String) {
+        asked = itemId
+    }
+
     fun shouldAsk(itemId: String, durationMs: Long?, positionMs: Long): Boolean {
         if (itemId == asked || durationMs == null || durationMs <= 0) return false
         asked = itemId
