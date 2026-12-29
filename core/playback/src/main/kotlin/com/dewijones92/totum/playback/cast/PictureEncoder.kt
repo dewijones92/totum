@@ -6,11 +6,13 @@ import android.media.MediaFormat
 import android.os.Bundle
 
 /** A phone has few codecs, so none may stay behind when the next one fails. */
-internal inline fun <T> orUndo(undo: () -> Unit, make: () -> T): T = try {
-    make()
-} catch (e: IllegalStateException) {
-    undo()
-    throw e
+internal inline fun <T> orUndo(undo: () -> Unit, make: () -> T): T {
+    var isMade = false
+    try {
+        return make().also { isMade = true }
+    } finally {
+        if (!isMade) undo()
+    }
 }
 
 /** H.264 from what is painted on [input]. It hands every picture on to [sink]. */
@@ -19,20 +21,13 @@ internal class PictureEncoder(
     private val sink: ConvertSink,
     private val fps: Int = USUAL_FPS,
 ) {
-    private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).also { made ->
-        try {
-            made.configure(format(), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        } catch (e: IllegalStateException) {
-            made.release()
-            throw e
-        }
-    }
+    private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     private val info = MediaCodec.BufferInfo()
     private var inside = 0
     private var askedForKeyAt = Long.MIN_VALUE
     private var sinceAsked = 0
 
-    val input = codec.createInputSurface().also { codec.start() }
+    val input = codec.startedToEncode(format())
     val name: String get() = codec.name
 
     /** Whether the sink has a picture already. */

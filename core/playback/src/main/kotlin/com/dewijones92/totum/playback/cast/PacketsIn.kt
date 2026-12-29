@@ -75,16 +75,17 @@ internal fun <T> askFfmpeg(what: () -> T): T = try {
 }
 
 /** Lets the decoder go when it does not take the format, and throws what it said. */
-internal fun MediaCodec.startedWith(format: MediaFormat, paintsOn: Surface? = null): MediaCodec = try {
-    configure(format, paintsOn, null, 0)
-    start()
-    this
-} catch (e: IllegalArgumentException) {
-    release()
-    throw e
-} catch (e: IllegalStateException) {
-    release()
-    throw e
+internal fun MediaCodec.startedWith(format: MediaFormat, paintsOn: Surface? = null): MediaCodec =
+    orUndo({ release() }) {
+        configure(format, paintsOn, null, 0)
+        start()
+        this
+    }
+
+/** The same for an encoder. It encodes what is painted on the surface it gives. */
+internal fun MediaCodec.startedToEncode(format: MediaFormat): Surface = orUndo({ release() }) {
+    configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+    createInputSurface().also { paper -> orUndo(paper::release) { start() } }
 }
 
 internal fun MediaCodec.letGo() {

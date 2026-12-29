@@ -56,7 +56,7 @@ internal class MediaCodecPictureEngine(
     /** False when a decoder broke down before the first picture, and it is worth another try. */
     private fun convertNow(plan: ConvertPlan, sink: ConvertSink): Boolean {
         val extractor = castExtractor(context, source.toUri())
-        val run = try {
+        val run = orUndo(extractor::release) {
             PictureTranscode(
                 plan,
                 extractor,
@@ -65,9 +65,6 @@ internal class MediaCodecPictureEngine(
                 mayBreakOff = source.startsWith("http"),
                 decoders,
             )
-        } catch (e: IllegalStateException) {
-            extractor.release()
-            throw e
         }
         try {
             run.run()
