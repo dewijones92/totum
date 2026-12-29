@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui.devices
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -26,6 +27,7 @@ import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.account.AccountScreen
 import com.dewijones92.totum.ui.common.MESSAGE_TAG
 import com.dewijones92.totum.ui.common.MessagesHere
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -213,8 +215,13 @@ class MyDevicesScreenTest {
         waitFor(text(R.string.devices_marked))
         waitUntilGone(text(R.string.devices_marked))
 
+        val answers = CompletableDeferred<Unit>()
+        devices.beforeAnswering = { answers.await() }
         rule.onNodeWithTag(PAGE_ACTION_TAG).performScrollTo().performClick()
         rule.onNodeWithTag(CONFIRM_TAG).performClick()
+        waitFor(text(R.string.devices_signing_out))
+        rule.onNodeWithTag(PAGE_ACTION_TAG).assertIsNotEnabled()
+        answers.complete(Unit)
         waitFor(text(R.string.devices_stayed, "❌ why not"))
         rule.onNodeWithTag(STAYED_TAG).assertIsDisplayed()
         TestShots.take("my-device-stayed")

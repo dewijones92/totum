@@ -42,6 +42,8 @@ internal fun DevicePage(
     latest: AppVersion?,
     /** Why it is still signed in, after a sign-out that failed. */
     stayed: String?,
+    /** Its sign-out was asked for, and the server has not answered yet. */
+    going: Boolean,
     onBack: () -> Unit,
     onSignOut: () -> Unit,
     onRename: () -> Unit,
@@ -62,8 +64,10 @@ internal fun DevicePage(
             WhyNoFacts(about, hasFacts = known != null)
             MarkEditor(mark ?: DeviceMark(), onMark)
             stayed?.let { Line(it, Modifier.testTag(STAYED_TAG)) }
+            if (going) Line(stringResource(R.string.devices_signing_out))
             OutlinedButton(
                 onClick = if (device.isThisOne) onRename else onSignOut,
+                enabled = !going,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp).testTag(PAGE_ACTION_TAG),
             ) {
                 Text(stringResource(if (device.isThisOne) R.string.devices_change_name else R.string.devices_sign_out))

@@ -123,12 +123,24 @@ class HomeServerSignInTest {
     fun `a sign-in at another home server does not send it the token of the one before`() {
         preferences.setHomeServer("other.example", "old-key")
         preferences.setHomeServerToken("t-old")
+        // As the settings do it: the new address is kept before the browser opens.
+        preferences.setHomeServer("home.example", "old-key")
+        assertEquals("the old token is for nobody else", "" to "old-key", signedInWith)
         server.enqueue(MockResponse.Builder().body("""{"token":"t-1","key":"k-1"}""").build())
 
         arriving({ SignInParts(state = it, code = "c-1", token = "", key = "") })
 
         assertEquals("t-1" to "k-1", signedInWith)
         assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `the same address typed once more keeps the sign-in`() {
+        preferences.setHomeServerToken("t-old")
+
+        preferences.setHomeServer(" Home.example ", "new-key")
+
+        assertEquals("t-old" to "new-key", signedInWith)
     }
 
     @Test

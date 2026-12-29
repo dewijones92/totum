@@ -44,7 +44,8 @@ maker and model as the name. Two tablets of one model therefore had one name, an
 - **One confirm, in plain words.** What ends: the way to the home server. What stays: saved items, lists and the YouTube sign-in. And it
   can sign in again wherever the Google account is still open in its browser.
 - **A device leaves the list after the server's yes, never before.** One that the server had forgotten already counts as gone. One that
-  stayed keeps its row with the reason. If the server cannot be reached, the rest are not asked one by one.
+  stayed keeps its row with the reason. If the server cannot be reached, the rest are not asked one by one. The list is then kept too,
+  with a line above it that the server didn't answer, and so are an open device page and what was being written there.
 - **YouTube has its own part of the page**, always there, which says what this page cannot do and opens Google's page.
 - **Never an empty page:** no home server, not signed in, a sign-in the server does not know any more, no answer, a server too old for
   the question, and anything else have a line each.
@@ -56,6 +57,9 @@ maker and model as the name. Two tablets of one model therefore had one name, an
 - **Signing in again ends this device's old sign-in** with the old token, after the new one is saved: to end it can take as long as the
   network lets it, and the app may be closed meanwhile. Under a new name the server would not replace it, and it
   would stay on the list for 30 days as a device that nobody has.
+- **A sign-in belongs to the server that gave it.** Another address in the settings drops the token at once. Until then every call sent the
+  old token to the new address. Going back to the old address needs a sign-in there.
+- **Signing this device out waits three seconds at most** for the home server to forget what it knew of it, and then goes on without.
 - **No device name in the log or in the progress strip.** People name a device after themselves, and a log can leave the phone.
 
 ## What is known about a device
