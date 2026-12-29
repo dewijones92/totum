@@ -2,7 +2,7 @@
 title: A screen gets the picture, a speaker the sound, and one rule decides
 kind: adr
 status: accepted
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # 302. A screen gets the picture, a speaker the sound, and one rule decides
@@ -43,7 +43,9 @@ Shorts all ask it; no cast code decides it again.
 - **Watch pressed on a device without a screen** is kept as the phone's mode for later. A message says that the device has no screen, and the
   player leaves the sound there alone.
 - **A copy saved as sound only** does not stand in for the picture on a screen, as it does not while watching. With no network it plays.
-- **A picture given up on** for an item stays given up on until it is asked for, wherever it plays.
+- **A picture given up on** for an item stays given up on until it is asked for, wherever it plays. *(Since 28 December: that is a picture
+  its server refused. One that this phone cannot decode counts on the phone only, and until the item is started again,
+  [ADR 327](0327-a-picture-that-fails-here-never-stops-the-queue.md).)*
 
 ## Consequences
 

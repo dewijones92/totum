@@ -50,10 +50,7 @@ class ARefusedStreamStopsRetryingTest {
             replayedFrom += at
             true
         },
-        moveOn = {
-            movedOn++
-            true
-        },
+        nothingIsLeft = { movedOn++ },
         playWithoutTheStream = { at ->
             if (diskHasIt) playedFromDisk += at
             diskHasIt

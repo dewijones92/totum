@@ -80,7 +80,7 @@ class TappingAFailedItemAgainTest {
         failures = controller.streamFailures,
         onSabrStalled = {},
         replay = queue::replayCurrent,
-        moveOn = { queue.playNextInQueue() },
+        nothingIsLeft = queue::nothingIsLeftOfTheStream,
         freshStarts = queue.freshStarts,
         isPlaying = { id -> controller.state.value?.let { it.itemId == id && it.isPlaying } == true },
         forgetResolved = queue::forgetResolved,

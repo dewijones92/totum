@@ -48,10 +48,7 @@ class ASoundThatRanOutGoesOnFromTheWholeFileTest {
         StreamRecovery(
             failures = controller.streamFailures,
             replay = { queue.replayCurrent(it) },
-            moveOn = {
-                movedOn++
-                true
-            },
+            nothingIsLeft = { movedOn++ },
             playWithoutTheStream = queue::playCurrentWithoutItsStream,
             playWithoutThePicture = queue::playCurrentWithoutThePicture,
             playTheWholeFile = { at -> queue.playCurrentFromItsWholeFile(at).also { if (it) told++ } },

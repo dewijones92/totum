@@ -15,6 +15,7 @@ class SoundDecoderWatchTest {
     private var itemId = "torrent:abc:7"
     private var remote = false
     private var sound = emptyList<SoundTrackSeen>()
+    private var picture = true
     private val events = mutableListOf<PlaybackEvent.CouldNotPlay>()
 
     private val player: Player =
@@ -29,7 +30,7 @@ class SoundDecoderWatchTest {
             }
         } as Player
 
-    private val watch = SoundDecoderWatch({ player }, { sound }) { events += it }
+    private val watch = SoundDecoderWatch({ player }, { sound }, { picture }) { events += it }
 
     private fun item(id: String) = MediaItem.Builder().setMediaId(id).build()
 
@@ -42,6 +43,9 @@ class SoundDecoderWatchTest {
         itemId = id
         watch.onMediaItemTransition(item(id), reason)
     }
+
+    private fun play(wanted: Boolean) =
+        watch.onPlayWhenReadyChanged(wanted, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
 
     private val ac4 = SoundTrackSeen("AC-4", decodable = false)
     private val dts = SoundTrackSeen("DTS", decodable = false)
@@ -88,6 +92,76 @@ class SoundDecoderWatchTest {
         assertEquals("torrent:abc:7", event.itemId.value)
         assertEquals(PlaybackProblem.NoDecoderForSound("AC-4", instead = null), event.problem)
         assertFalse(event.hasSound)
+    }
+
+    @Test
+    fun `with no picture either nothing of it plays, and each start of it says so`() {
+        picture = false
+        repeat(2) { tracksAre(ac4) }
+
+        val event = events.single()
+        assertEquals(PlaybackProblem.CannotDecode(TrackKind.AUDIO, "AC-4", "NO_SOUND_DECODER"), event.problem)
+        assertFalse(event.hasSound)
+
+        moveTo("torrent:abc:7", Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+        tracksAre(ac4)
+        assertEquals(2, events.size)
+    }
+
+    @Test
+    fun `play on an item that was stopped because nothing of it plays says so again`() {
+        picture = false
+        tracksAre(ac4)
+
+        play(false)
+        assertEquals(1, events.size)
+        play(true)
+        assertEquals(2, events.size)
+    }
+
+    @Test
+    fun `an item started after one that was stopped is judged by its own tracks, not by those before it`() {
+        picture = false
+        tracksAre(ac4)
+        play(false)
+
+        moveTo("torrent:abc:8", Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+        play(true)
+        assertEquals("the tracks were still the last item's", listOf("torrent:abc:7"), events.map { it.itemId.value })
+        tracksAre(aac.copy(playing = true))
+        watch.onPlaybackStateChanged(Player.STATE_READY)
+        assertEquals("its sound plays", listOf("torrent:abc:7"), events.map { it.itemId.value })
+
+        moveTo("torrent:abc:9", Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+        tracksAre(dts)
+        assertEquals(listOf("torrent:abc:7", "torrent:abc:9"), events.map { it.itemId.value })
+        assertEquals(PlaybackProblem.CannotDecode(TrackKind.AUDIO, "DTS", "NO_SOUND_DECODER"), events.last().problem)
+    }
+
+    @Test
+    fun `one crossover that is announced twice is told once, also when nothing of the item plays`() {
+        picture = false
+        sound = listOf(ac4)
+        repeat(2) { moveTo("torrent:abc:8", Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) }
+
+        assertEquals(listOf("torrent:abc:8"), events.map { it.itemId.value })
+    }
+
+    @Test
+    fun `play on a film without its sound says nothing new`() {
+        tracksAre(ac4)
+
+        play(true)
+
+        assertEquals(1, events.size)
+    }
+
+    @Test
+    fun `an item without a picture whose other track plays is only told of`() {
+        picture = false
+        tracksAre(ac4, aac.copy(playing = true))
+
+        assertEquals(PlaybackProblem.NoDecoderForSound("AC-4", instead = "AAC"), events.single().problem)
     }
 
     @Test

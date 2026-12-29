@@ -87,7 +87,8 @@ class VideoPlaybackLauncher(
     private val onPictureChosen: (itemId: String, played: Int?, remembered: Int?) -> Unit = { _, _, _ -> },
     link: () -> LinkNow? = { null },
 ) {
-    private val ceilings = PictureCeilings(choices, preferredMaxHeight, ::deviceCeiling, link, clockMs)
+    private val failedHere = PicturesThatFailed()
+    private val ceilings = PictureCeilings(choices, preferredMaxHeight, ::deviceCeiling, link, clockMs, failedHere)
 
     /** The current video's quality options and which one is playing. */
     data class QualityState(
@@ -153,6 +154,10 @@ class VideoPlaybackLauncher(
         }
         return newer > 0
     }
+
+    /** Whether [watchUrl] was looked up already, so that playing it asks YouTube nothing. */
+    suspend fun isLookedUp(watchUrl: HttpUrl): Boolean =
+        resolver.heldLookup(watchUrl, "may it play while YouTube asks to wait") != null
 
     /** Drops any cached resolution for [watchUrl] — see [VideoResolver.forget]. */
     fun forgetResolved(watchUrl: HttpUrl) {
@@ -746,6 +751,7 @@ class VideoPlaybackLauncher(
         // Remembered, so the next video in the queue opens at the height you asked for.
         choices.chooseHeight(quality.height)
         val dropped = ceilings.forget(resolved.item.id.value)
+        failedHere.forget()
         Diag.log(
             "playback",
             "${resolved.item.id.value} quality picked by hand: ${quality.rung.text} " +
@@ -790,6 +796,39 @@ class VideoPlaybackLauncher(
             ceilings.lowerForTheLink(mediaId, offered, playing, kbps)
         }
     }
+
+    /**
+     * Goes on with [id] from [fromMs] in another picture of the same stream, after a decoder here failed on the one
+     * that played. Null when there is none, and then only its sound is left. What failed is not picked again until
+     * [startsAfresh] or a height picked by hand.
+     */
+    fun playAnotherPicture(id: MediaItemId, fromMs: Long, why: String): VideoQuality? {
+        val resolved = current
+        val refusal = whyNotToStep(resolved, id.value)
+        if (resolved == null || refusal != null) {
+            Diag.log("playback", "dewidebug ${id.value} has no other picture to go on with: $refusal [$why]")
+            return null
+        }
+        val failed = playingQuality(resolved)
+        val mayTry = failed != null && failedHere.leaveOut(id.value, failed)
+        val left = if (mayTry) ceilings.playsUnderWhatIsHeld(resolved) else null
+        val next = left?.takeIf { it.height <= (failed?.height ?: 0) }
+        Diag.warn(
+            "playback",
+            "dewidebug ${id.value}: a decoder here failed on ${failed?.inWords() ?: "a picture not in the ladder"}; " +
+                (next?.let { "going on with ${it.inWords()} from ${fromMs}ms" } ?: "no other picture to go on with") +
+                " ${whyThisQuality(resolved)} [$why]",
+        )
+        if (next == null) return null
+        _quality.update { it.copy(selectedId = next.id) }
+        playQuality(resolved, next, fromMs)
+        return next
+    }
+
+    private fun VideoQuality.inWords(): String = "${rung.text} ${decodedAs ?: "codec not known"}"
+
+    /** Every picture is worth a try again: an item is started anew, or its picture was asked for. */
+    fun startsAfresh() = failedHere.forget()
 
     fun playingOnTheLink(mediaId: String): LinkRung? =
         current?.takeIf { whyNotToStep(it, mediaId) == null }?.let(::playingQuality)?.onTheLink
@@ -854,7 +893,7 @@ class VideoPlaybackLauncher(
     }
 
     private fun playingQuality(resolved: VideoResolver.Resolved): VideoQuality? {
-        val picked = resolved.qualities.firstOrNull { it.id == _quality.value.selectedId }
+        val picked = ceilings.showable(resolved).firstOrNull { it.id == _quality.value.selectedId }
         val ceiling = ceilings.held(resolved.item.id.value)
         return when {
             picked == null -> ceilings.playsUnderWhatIsHeld(resolved)

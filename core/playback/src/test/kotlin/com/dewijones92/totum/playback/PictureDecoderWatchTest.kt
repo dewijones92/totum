@@ -11,9 +11,11 @@ import java.lang.reflect.Proxy
 
 class PictureDecoderWatchTest {
 
+    private var item = itemOf("an-item")
     private var picture = emptyList<PictureTrackSeen>()
     private var state = Player.STATE_READY
     private var remote = false
+    private var sound = true
     private val events = mutableListOf<PlaybackEvent.PictureLeftOut>()
 
     private val player: Player =
@@ -29,12 +31,14 @@ class PictureDecoderWatchTest {
             }
         } as Player
 
-    private val watch = PictureDecoderWatch({ player }, { picture }) { events += it }
+    private val watch = PictureDecoderWatch({ player }, { picture }, { sound }) { events += it }
 
     private fun pictureIs(vararg tracks: PictureTrackSeen) {
         picture = tracks.toList()
         watch.onTracksChanged(Tracks.EMPTY)
     }
+
+    private fun play() = watch.onPlayWhenReadyChanged(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
 
     private val noDecoder = PictureTrackSeen("video/x-vnd.on2.vp9", codecs = null, tried = false)
     private val tried = PictureTrackSeen("video/avc", codecs = null, tried = true)
@@ -48,6 +52,16 @@ class PictureDecoderWatchTest {
         assertEquals(1_200L, event.atMs)
         assertTrue(event.problem.isPicture)
         assertEquals("video/x-vnd.on2.vp9", event.problem.mimeType)
+        assertTrue(event.hasSound)
+    }
+
+    @Test
+    fun `it says when there is no sound to go on with either`() {
+        sound = false
+
+        pictureIs(noDecoder)
+
+        assertEquals(false, events.single().hasSound)
     }
 
     @Test
@@ -74,6 +88,29 @@ class PictureDecoderWatchTest {
     }
 
     @Test
+    fun `an item that follows by itself with the very same tracks is reported though no track change is announced`() {
+        pictureIs(noDecoder)
+
+        item = itemOf("the-next")
+        repeat(2) { watch.onMediaItemTransition(item, Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) }
+
+        assertEquals("one crossover is announced twice", listOf("an-item", "the-next"), events.map { it.itemId.value })
+    }
+
+    @Test
+    fun `play reports it again when nothing was left of it, and not when its sound went on`() {
+        pictureIs(noDecoder)
+        play()
+        assertEquals(1, events.size)
+
+        sound = false
+        watch.onMediaItemTransition(item, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+        pictureIs(noDecoder)
+        play()
+        assertEquals(listOf(true, false, false), events.map { it.hasSound })
+    }
+
+    @Test
     fun `a receiver decodes the picture itself, so nothing is said while casting`() {
         remote = true
 
@@ -83,6 +120,6 @@ class PictureDecoderWatchTest {
     }
 
     private companion object {
-        val item: MediaItem = MediaItem.Builder().setMediaId("an-item").build()
+        fun itemOf(id: String): MediaItem = MediaItem.Builder().setMediaId(id).build()
     }
 }

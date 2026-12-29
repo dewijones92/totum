@@ -2,7 +2,7 @@
 title: Gapless queue — the player holds the next item, and the queue adopts the crossover
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-29
 ---
 
 # 20. Gapless queue — the player holds the next item, and the queue adopts the crossover
@@ -46,8 +46,8 @@ controller). The queue still owns advancing; what changes is how the next item i
    position saved when skipped), switches every per-item fact at once (`ItemContext`: SponsorBlock
    segments, chapters, subtitles, listing facts) via `becameCurrent`, drops the finished entry, and
    emits `PlaybackEvent.CrossedOver` — deliberately not `Ended`, so nothing advances twice.
-4. **Adopt.** The gapless wiring (`startGapless`, started from `TotumApplication`) answers `CrossedOver`
-   with `PlaybackQueue.adoptCrossover`, which is the
+4. **Adopt.** The queue itself answers `CrossedOver` with `PlaybackQueue.adoptCrossover`, before it judges
+   anything else the player says of that item ([ADR 327](0327-a-picture-that-fails-here-never-stops-the-queue.md)). It is the
    ordinary `playAt`: cursor, now-playing, fresh start (so `StreamRecovery` follows), launcher state,
    history and the watch session all update exactly as on any play. When that play reaches the
    controller for the item and stream the player is already on, `NextInLine.adopt` matches it and

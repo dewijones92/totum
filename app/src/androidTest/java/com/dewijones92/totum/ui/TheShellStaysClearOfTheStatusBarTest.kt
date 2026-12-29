@@ -6,18 +6,26 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
+import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetKind
@@ -25,9 +33,18 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.POLITE_BANNER_TAG
+import com.dewijones92.totum.ui.library.DOWNLOAD_GROUP_TAG
+import com.dewijones92.totum.ui.library.DOWNLOAD_GROUP_TOGGLE_TAG
 import com.dewijones92.totum.ui.queue.PLAY_ON_ROW_TAG
+import com.dewijones92.totum.ui.queue.QUEUE_LIST_TAG
+import com.dewijones92.totum.ui.queue.queueGroupHeaderTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -158,7 +175,68 @@ class TheShellStaysClearOfTheStatusBarTest {
         assertEquals("the device row is back where it was", before, deviceRowTop(), ROUNDING_PX)
     }
 
+    private fun playable(id: String, title: String, author: String? = null) = PlayableItem(
+        MediaItem(
+            id = MediaItemId(id),
+            sourceId = SourceId("torrent"),
+            title = title,
+            publishedAt = null,
+            duration = null,
+            author = author,
+            mediaUrl = HttpUrl.of("https://example.com/file.mp3"),
+        ),
+        PlayHandle.Podcast(),
+    )
+
+    private fun assertStaysBelowTheStatusBar(tag: String, list: SemanticsMatcher) {
+        repeat(SWIPES) {
+            compose.onNode(list).performTouchInput { swipeUp() }
+            compose.waitForIdle()
+        }
+        val statusBar = statusBar()
+        val heading = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().positionInWindow.y
+        assertTrue("$tag is at $heading px, under a status bar of $statusBar px", heading >= statusBar - ROUNDING_PX)
+        val room = compose.onNode(list).fetchSemanticsNode()
+        assertTrue(
+            "$tag is at $heading px, and stays at the top of its list, which begins at ${room.positionInWindow.y} px",
+            heading < room.positionInWindow.y + room.size.height / 4,
+        )
+    }
+
+    @Test
+    fun deepInAnOpenGroupInDownloadsItsCardStaysBelowTheStatusBar() {
+        val downloads = FakeDownloadManager()
+        (1..ROWS).map { playable("torrent:aaa:$it", "Chapter $it", "The Whole Audiobook") }.forEach { file ->
+            downloads.know(file)
+            downloads.setDownloading(file.item.id, downloadedBytes = 25, totalBytes = 100)
+        }
+        show(FakeAppContainer(downloadManager = downloads))
+        tab(R.string.destination_library)
+        compose.onNodeWithText(compose.activity.getString(R.string.library_downloads)).performClick()
+        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(DOWNLOAD_GROUP_TAG).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(DOWNLOAD_GROUP_TOGGLE_TAG).performClick()
+        compose.waitForIdle()
+
+        val list = hasScrollToNodeAction() and hasAnyDescendant(hasTestTag(DOWNLOAD_GROUP_TAG))
+        assertStaysBelowTheStatusBar(DOWNLOAD_GROUP_TAG, list)
+        TestShots.take("downloads-open-group-in-the-shell")
+    }
+
+    @Test
+    fun deepInAGroupInTheQueueItsHeadingStaysBelowTheStatusBar() {
+        val container = FakeAppContainer()
+        val group = QueueGroup("album:a", "Group a")
+        container.playbackQueue.playAll((1..ROWS).map { playable("a$it", "Item $it") }, group)
+        show(container)
+        tab(R.string.destination_queue)
+        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(QUEUE_LIST_TAG).fetchSemanticsNodes().isNotEmpty() }
+
+        assertStaysBelowTheStatusBar(queueGroupHeaderTag(group.id), hasTestTag(QUEUE_LIST_TAG))
+    }
+
     private companion object {
+        const val ROWS = 100
+        const val SWIPES = 5
         const val WAIT_MS = 10_000L
         const val SLOW_DOWN_MS = 10 * 60_000L
         const val BANNER_IS_UP_MS = 1_000L
