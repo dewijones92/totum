@@ -15,7 +15,7 @@ import org.junit.Test
 
 class ClaudeCodeBrainTest {
 
-    private val grumbark = AskRequest(listOf(AskTurn("a Grumbark film for my toddler")))
+    private val grumbark = AskRequest(listOf(AskTurn("a Grumbark film for a child")))
 
     private fun envelope(structured: String?, isError: Boolean = false) = ProcessResult(
         0,

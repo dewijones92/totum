@@ -12,8 +12,8 @@ updated: 2026-12-24
 
 ## Context
 
-Dewi, 2026-10-07: an alarm clock that asks each day whether he wants a half-five alarm to pick up his
-toddler. Three rounds of questions and a plan page (signed off "all good crack on") settled the design;
+Dewi, 2026-10-07: an alarm clock that asks each day whether it should ring, for example an alarm at half past five.
+Three rounds of questions and a plan page (signed off "all good crack on") settled the design;
 the backlog item is [todos/daily-alarms](../todos/daily-alarms.md).
 
 ## Decision

@@ -27,4 +27,4 @@ means "Dewi".
 
 ## Consequences
 
-Dewi's household can share the gate without seeing his finances. Joint accounts are still shown, to Dewi, tagged as joint.
+Other people can share the gate without seeing the owner's finances. Joint accounts are still shown, to the owner, tagged as joint.

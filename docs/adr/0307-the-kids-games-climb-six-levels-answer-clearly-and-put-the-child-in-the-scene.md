@@ -17,7 +17,7 @@ updated: 2026-12-27
 
 ## Context
 
-Four levels topped out quickly for a four-year-old, misses felt too similar to right taps, nothing celebrated clean first-try runs on the vehicles, and the child's own face appeared only on the game chooser and the games' locomotive.
+Four levels topped out quickly for a young child, misses felt too similar to right taps, nothing celebrated clean first-try runs on the vehicles, and the child's own face appeared only on the game chooser and the games' locomotive.
 
 ## Decision
 

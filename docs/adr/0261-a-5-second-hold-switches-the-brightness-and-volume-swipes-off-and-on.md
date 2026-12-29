@@ -14,7 +14,7 @@ updated: 2026-12-24
   confirm), [ADR 249](0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md) (the fading
   controls), [ADR 43](0043-every-state-string-starts-with-an-emoji.md) (state strings start with an emoji)
 - Source: Dewi, 24 Dec 2026, asked how to disable only the brightness and volume swipes so that a child can use the app
-  without them, and for a clear button that a toddler would find hard to press, "for e.g. 5 seconds". The place, the look and
+  without them, and for a clear button that a small child would find hard to press, "for e.g. 5 seconds". The place, the look and
   the words are Claude's call.
 
 ## Context
