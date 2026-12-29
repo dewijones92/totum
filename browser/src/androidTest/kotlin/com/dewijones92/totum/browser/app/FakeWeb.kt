@@ -4,6 +4,9 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.CopyOnWriteArrayList
 
 internal class FakeWeb(private val answer: (String) -> MockResponse) : AutoCloseable {
@@ -34,6 +37,7 @@ internal class FakeWeb(private val answer: (String) -> MockResponse) : AutoClose
         fun page(title: String, body: String, vararg headers: Pair<String, String>): MockResponse =
             MockResponse.Builder()
                 .addHeader("Content-Type", "text/html; charset=utf-8")
+                .addHeader("Date", DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now(ZoneOffset.UTC)))
                 .apply { headers.forEach { (name, value) -> addHeader(name, value) } }
                 .body("<!DOCTYPE html><html><head><title>$title</title></head><body>$body</body></html>")
                 .build()

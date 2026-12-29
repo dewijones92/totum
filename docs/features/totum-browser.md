@@ -18,6 +18,7 @@ A web browser with the real uBlock Origin in it, as an app of its own beside Tot
 - **The bar**: back, forward, load again, one field for an address or some words, how much uBlock blocked on this page, the tabs, and a menu.
   A page that is not encrypted has 🔓 and the words "Not encrypted".
 - **Tabs**: ordinary and 🕶️ private ones, 60 at most. Ordinary tabs come back after a restart, and load when they are opened.
+- **On a tablet** it asks sites for their page for a computer, on a phone for the one for a phone.
 - **Menu**: uBlock Origin on this page, uBlock Origin's settings, 🧹 Clear everything, and About, with both versions and the age of the engine.
 - **When something is stopped**, a line says what and why: home network, another app, camera, microphone, place, notifications, a file.
 

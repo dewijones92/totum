@@ -34,6 +34,7 @@ must then reach the page.
 | Which address is home however it is written, what a page may lead to, what is typed and what is searched for, tabs and what is kept of them, the door, the age of the engine, a log line without an address | `:core:browser`, 9 test classes |
 | No page reaches the home network or leads there, typing the address does; no page opens another app; camera, microphone, place and messages are refused; the app has few permissions | instrumented `:browser` `WallsTest`, twice |
 | A private tab leaves no file on the device that names what it did, and an ordinary one does; uBlock blocks in a private tab; "Clear everything" signs out | instrumented `:browser` `PrivateTabTest`, twice |
+| A tablet asks a site for its page for a computer, a phone for the one for a phone | instrumented `:browser` `ATabletGetsThePageOfAComputerTest` |
 | What another app can hand over at the door, and what it cannot | instrumented `:browser` `OtherAppsAtTheDoorTest` |
 | Totum answers "is the kid lock on?" | instrumented `:app` `TheBrowserHearsTheKidLockTest` |
 | Which file and version is the browser's, and each app's own place for a download | `:core:data` `ReleasedAppTest`, `UpdateFilesTest` |

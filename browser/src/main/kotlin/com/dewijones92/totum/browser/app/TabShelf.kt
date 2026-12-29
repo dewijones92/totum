@@ -17,11 +17,14 @@ import com.dewijones92.totum.browser.Walls
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
+import org.mozilla.geckoview.GeckoSessionSettings.USER_AGENT_MODE_MOBILE
 
 internal class TabShelf(
     private val runtime: GeckoRuntime,
     private val prefs: SharedPreferences,
     private val guard: Guard,
+    private val isTablet: Boolean,
 ) {
     private val pages = mutableStateMapOf<TabId, Page>()
 
@@ -96,6 +99,7 @@ internal class TabShelf(
         val settings = GeckoSessionSettings.Builder()
             .usePrivateMode(kind == TabKind.PRIVATE)
             .suspendMediaWhenInactive(true)
+            .userAgentMode(if (isTablet) USER_AGENT_MODE_DESKTOP else USER_AGENT_MODE_MOBILE)
             .build()
         val page = Page(id, GeckoSession(settings))
         val shows = PageShows(page, onTitle = { note(page, it) }, onClose = { close(id) })

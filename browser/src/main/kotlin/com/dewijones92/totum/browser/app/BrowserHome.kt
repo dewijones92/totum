@@ -23,7 +23,7 @@ internal class BrowserHome(context: Context) {
     private val prefs = context.getSharedPreferences("totum-browser", Context.MODE_PRIVATE)
     private val runtime = Engine.runtime(context)
     val guard: Guard = Guard(runtime, ::load, ::sessions, ::newWindow)
-    val shelf: TabShelf = TabShelf(runtime, prefs, guard)
+    val shelf: TabShelf = TabShelf(runtime, prefs, guard, isTablet = isTablet(context))
     val engineAge: Long? = EngineAge.daysOld(BuildConfig.ENGINE, LocalDate.now())
     val engineIsOld: Boolean = EngineAge.isOld(BuildConfig.ENGINE, LocalDate.now())
 
@@ -89,4 +89,10 @@ internal class BrowserHome(context: Context) {
     private fun sessions(): List<GeckoSession> = shelf.sessions
 
     private fun newWindow(): GeckoSession? = shelf.newWindow(TabKind.ORDINARY)
+
+    private companion object {
+        const val TABLET_DP = 600
+
+        fun isTablet(context: Context): Boolean = context.resources.configuration.smallestScreenWidthDp >= TABLET_DP
+    }
 }

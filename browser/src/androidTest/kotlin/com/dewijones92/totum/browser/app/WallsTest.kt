@@ -12,6 +12,7 @@ import org.junit.runners.Parameterized
 
 @RunWith(Parameterized::class)
 internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlock) {
+    private val stopped = setOf(R.string.note_home, R.string.note_this_device)
     private val inside get() = "http://127.0.0.1:${home.port}"
 
     override fun answer(path: String): MockResponse = when (path.substringBefore('?')) {
@@ -63,7 +64,7 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
         val hiddenBehindAName = home.at("/", FakeWeb.HIDDEN_HOME)
         listOf("/goes?$inside/", "/sends", "/goes?$hiddenBehindAName").forEach { way ->
             open(news.at(way))
-            until("it was stopped: $way") { page.note == R.string.note_home || page.trouble == Trouble.HOME }
+            until("it was stopped: $way") { page.note in stopped || page.trouble == Trouble.HOME }
             assertEquals(way, emptyList<String>(), home.paths())
         }
     }

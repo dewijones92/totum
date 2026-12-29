@@ -21,6 +21,7 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
                 "page-$word",
                 """<h1>Made-up news</h1><input id="name"><script src="$ad"></script><script>
                 document.getElementById('name').value = 'typed-$word';
+                document.cookie = 'by-script=cookie-$word; max-age=86400';
                 localStorage.setItem('kept', 'kept-$word');
                 sessionStorage.setItem('kept', 'kept-$word');
                 Notification.requestPermission();
@@ -32,6 +33,7 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
                 Promise.allSettled([stored, asked, cached]).then(() => { document.title = 'signed in $word'; });
                 </script>""",
                 "Set-Cookie" to "signed-in=cookie-$word; Max-Age=86400",
+                "Set-Cookie" to "for-now=cookie-$word",
                 "Cache-Control" to "max-age=86400",
             )
             path.startsWith("/me/") -> FakeWeb.page("me", "<h1>Made-up news</h1>")
