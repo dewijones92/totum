@@ -49,6 +49,7 @@ dependencies {
     implementation(libs.play.services.cast.framework)
 
     testImplementation(project(":core:data"))
+    testImplementation(testFixtures(project(":core:cast")))
     testImplementation(testFixtures(project(":lib:common")))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

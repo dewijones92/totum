@@ -110,16 +110,33 @@ jobs:
         timeout-minutes: 17
         run: tools/ci/install-emulator-sdk.sh ${{ matrix.api }} android-tv x86
 
+      # The action has no second try of its own, and an emulator can die while it boots: that is before any test, and says
+      # nothing about the code. Only then is it started once more. A test that failed stays failed.
       - name: Run the TV app's tests on it
+        id: first
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
+        with: &on-the-tv
           api-level: ${{ matrix.api }}
           target: android-tv
           arch: x86
           profile: tv_1080p
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            sh -c './gradlew ${{ matrix.tests }} --no-daemon; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
+            mkdir -p build/ci-logs && touch build/ci-logs/the-emulator-was-there
+            sh -c './gradlew ${{ matrix.tests }} --no-daemon; rc=$?; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
+
+      - name: Whether it was the emulator
+        id: verdict
+        if: ${{ steps.first.outcome == 'failure' }}
+        run: |
+          if [ -e build/ci-logs/the-emulator-was-there ]; then echo "::error::The TV app's tests failed on an emulator that was there"; exit 1; fi
+          echo "::warning::The emulator was gone before any test, so it is started once more"
+
+      - name: Run them once more, on another emulator
+        if: ${{ steps.verdict.outcome == 'success' }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with: *on-the-tv
 
       - name: Summarise
         if: always()

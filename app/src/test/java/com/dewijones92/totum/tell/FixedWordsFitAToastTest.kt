@@ -74,6 +74,8 @@ class FixedWordsFitAToastTest {
             "quick_alarm_set_toast", "quick_alarm_refused", "dailyalarm_set_today_gone",
             "exsurge_restart_done", "exsurge_destination_missing", "exsurge_destination_behind_the_pin",
             "recorder_mic_refused", "recorder_camera_refused", "recorder_overlay_missing", "recorder_consent_refused",
+            // A device goes away while the phone is in a pocket.
+            "cast_went_away",
             // Another app comes to the front.
             "external_opening_iplayer", "external_opening_browser", "external_nothing_opens",
             "failures_more", "failures_more_plays",

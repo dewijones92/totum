@@ -22,7 +22,7 @@ class AStreamThatLostItsConnectionSaysSoTest {
     private var replayStarts = true
 
     private fun TestScope.recovery(): StreamRecovery = StreamRecovery(
-        failures = failures,
+        broken = BrokenStreams(failures, JumpsDuringRestarts()),
         onSabrStalled = {},
         replay = { at ->
             events += "replay@$at"
