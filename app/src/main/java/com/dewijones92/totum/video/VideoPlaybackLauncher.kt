@@ -21,6 +21,7 @@ import com.dewijones92.totum.domain.PlayRoute
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.asAShortIfItIsOne
 import com.dewijones92.totum.domain.listensWithThePictureOff
 import com.dewijones92.totum.domain.pictureForSwitching
 import com.dewijones92.totum.domain.titleIsKnown
@@ -245,7 +246,7 @@ class VideoPlaybackLauncher(
      * share-target uses it; every other caller already holds a [MediaItem].
      */
     suspend fun describe(watchUrl: HttpUrl, sourceId: SourceId): MediaItem? =
-        resolver.resolve(watchUrl, sourceId, asked = "describe")?.item?.copy(mediaUrl = watchUrl)
+        resolver.resolve(watchUrl, sourceId, asked = "describe")?.item?.copy(mediaUrl = watchUrl)?.asAShortIfItIsOne()
 
     /**
      * Resolves [watchUrl] to a playable stream (with its skip segments and

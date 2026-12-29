@@ -102,7 +102,8 @@ video, so Explore could play it and the row had no tag. `asAShortIfItIsOne` (`:c
 
 **Without a length nothing is guessed.** A length is asked only for rows on the screen and from 5 before to 30 after the place in the queue,
 and a look-up that failed is held for 15 minutes to 6 hours, so a row far down waits its turn. It is judged again when the length is
-learned, by either way in (`LengthBackfill`, `SharedMetadataRepair`), and no call is made for this alone. A marked one is left out where
+learned, by either way in (`LengthBackfill`, `SharedMetadataRepair`), when it is played, and when a stored row is read, so that rows from before
+this count too. No call is made for this alone. A marked one is left out where
 shorts already are; it is never taken out of the queue. A report says how many still wait (`queue.shorts`).
 
 ## Tapping one opens the reel (2026-08-16)

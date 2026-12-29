@@ -63,7 +63,7 @@ class ShortByItsWordsTest {
 
         assertEquals(MediaContentKind.SHORT, row.withLength(40.seconds).contentKind)
         assertEquals(MediaContentKind.STANDARD, row.withLength(20.minutes).contentKind)
-        val resolved = item("Tin boats #shorts", 40.seconds)
+        val resolved = item("Tin boats #shorts", 40.seconds, link = "https://media.example.com/stream?id=7")
         assertEquals(MediaContentKind.SHORT, row.fillingSilenceFrom(resolved).contentKind)
         assertEquals(MediaContentKind.SHORT, row.withStreamFrom(resolved).contentKind)
     }
