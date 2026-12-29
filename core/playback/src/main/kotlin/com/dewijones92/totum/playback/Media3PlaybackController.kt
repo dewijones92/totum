@@ -149,10 +149,8 @@ public class Media3PlaybackController(
     override val nearbyConnection: StateFlow<NearbyConnection?> = _nearbyConnection
     private val _nearbyMiss = MutableStateFlow<NearbyMiss?>(null)
     override val nearbyMiss: StateFlow<NearbyMiss?> = _nearbyMiss
-    private val _wentAway = MutableStateFlow<WentAway?>(null)
-    override val wentAway: StateFlow<WentAway?> = _wentAway
-    private val devicesGone = RisingCount()
-    private val waitsHere = WaitsHere(SystemClock::elapsedRealtime)
+    private val gone = GoneDevices(SystemClock::elapsedRealtime)
+    override val wentAway: StateFlow<WentAway?> get() = gone.last
     private val _nearbyProblem = MutableStateFlow<String?>(null)
     override val nearbyProblem: StateFlow<String?> = _nearbyProblem
 
@@ -508,6 +506,7 @@ public class Media3PlaybackController(
                                 lengthKnownStart.forget()
                                 applySubtitleLanguage(connected)
                             }
+                            goWhereThePersonJumped(connected)
                             startOnceLengthKnown(connected)
                             _state.value = connected.currentPlaybackState()
                         }
@@ -566,20 +565,7 @@ public class Media3PlaybackController(
         // Resume where this item was left (both pillars). Fetched first so we
         // can hand the start position straight to the player — no jump from 0.
         scope.launch {
-            // An explicit position wins: a re-resolved stream knows exactly where the dead
-            // one stopped, which is finer-grained than the periodically-saved progress.
-            val tuned = tuningFor(item.contentKind, PlaybackChoices(speedStore.speed(), skipSilence))
-            val chosen = when {
-                LocalManifests.isLive(uri) -> StartChoice(
-                    0,
-                    "live: from the edge of the stream, never a kept place (asked ${startPositionMs}ms)",
-                )
-                startPositionMs > 0 ->
-                    StartChoice(startPositionMs, "an explicit start (a re-fetch keeps its place), not rewound")
-                else -> startChoiceFor(item, tuned)
-            }
-            logTuning(item, tuned)
-            val boost = boostStore.boost()
+            val (tuned, chosen, boost) = jumps.untilTheStart(item.id) { readForTheStart(item, uri, startPositionMs) }
             withController { controller ->
                 val jump = jumps.of(item.id)
                 jumps.ended(item.id)
@@ -599,6 +585,7 @@ public class Media3PlaybackController(
                 Diag.log("playback", "${item.id.value} starts at ${start.positionMs}ms: ${start.why}")
                 saveOutgoingPlace(controller, item.id.value)
                 noteItemEnd(controller, ItemEndWatch.Reason.REPLACED)
+                whileItOpens.areOver()
                 becameCurrent(requestedContext)
                 askTheReceiver(controller, item.id.value, media3Item, start.positionMs)
                 controller.setMediaItem(media3Item, start.positionMs)
@@ -609,8 +596,43 @@ public class Media3PlaybackController(
         }
     }
 
+    private data class ReadForTheStart(val tuned: ItemTuning, val chosen: StartChoice, val boost: VolumeBoost)
+
+    // An explicit position wins: a re-resolved stream knows exactly where the dead
+    // one stopped, which is finer-grained than the periodically-saved progress.
+    private suspend fun readForTheStart(item: MediaItem, uri: String, startPositionMs: Long): ReadForTheStart {
+        val tuned = tuningFor(item.contentKind, PlaybackChoices(speedStore.speed(), skipSilence))
+        val chosen = when {
+            LocalManifests.isLive(uri) -> StartChoice(
+                0,
+                "live: from the edge of the stream, never a kept place (asked ${startPositionMs}ms)",
+            )
+            startPositionMs > 0 ->
+                StartChoice(startPositionMs, "an explicit start (a re-fetch keeps its place), not rewound")
+            else -> startChoiceFor(item, tuned)
+        }
+        logTuning(item, tuned)
+        return ReadForTheStart(tuned, chosen, boostStore.boost())
+    }
+
     private fun noteForTheRewind(id: String, placeIsGiven: Boolean) =
         if (placeIsGiven) resumeRewind.replacedBy(id) else resumeRewind.forget()
+
+    private fun goWhereThePersonJumped(player: Player) {
+        val id = namedId(player)
+        val takesJumps = player.isCurrentMediaItemSeekable && !player.isCurrentMediaItemLive
+        // The session may tell what the player takes a moment after it told that the item has opened.
+        val isOpen = !player.currentTimeline.isEmpty && !player.hasNotLoaded &&
+            (!takesJumps || player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
+        val toMs = whileItOpens.dueIn(id?.let(::MediaItemId), isOpen) ?: return
+        if (!takesJumps) {
+            Diag.log("seek", "$id has opened, and nobody can jump in it, so it does not go to ${toMs}ms")
+            return
+        }
+        Diag.log("seek", "$id has opened, so it goes to ${toMs}ms, where the person jumped to while it opened")
+        id?.let(lengthKnownStart::placeIsChosen)
+        player.seekTo(toMs.coerceAtMost(player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
+    }
 
     private fun startOnceLengthKnown(player: Player) {
         val id = player.currentMediaItem?.mediaId?.ifBlank { null } ?: return
@@ -772,14 +794,29 @@ public class Media3PlaybackController(
     }
 
     override val jumps: JumpsDuringRestarts = JumpsDuringRestarts()
+    private val whileItOpens = JumpsWhileItOpens(jumps)
 
     /**
      * Before each seek that a person asked for; Totum's own, past a segment say, do not come here. The place is worked
      * out and not read back: a [MediaController] sent to the place it was last told of still gives the one before.
+     * An item that has not opened refuses the jump, so it goes there when it has, or with its next start.
      */
     private fun MediaController.personJumps(command: Int, toMs: Long) {
-        val id = namedId(this)?.takeIf { isCommandAvailable(command) } ?: return
-        jumps.jumped(MediaItemId(id), toMs.coerceIn(0, duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
+        val id = namedId(this)?.let(::MediaItemId) ?: return
+        val placeMs = toMs.coerceIn(0, duration.takeIf { it > 0 } ?: Long.MAX_VALUE)
+        when {
+            isCommandAvailable(command) -> {
+                whileItOpens.areOver()
+                jumps.jumped(id, placeMs)
+            }
+            hasNotLoaded -> whileItOpens.refused(id, placeMs)
+        }
+    }
+
+    /** The player's place, or the jump that it could not follow yet. */
+    private fun MediaController.placeNow(): Long {
+        val jump = namedId(this)?.let { jumps.of(MediaItemId(it)) }?.takeIf { hasNotLoaded }
+        return jump?.toMs ?: currentPosition.coerceAtLeast(0)
     }
 
     override fun togglePlayPause() {
@@ -789,7 +826,9 @@ public class Media3PlaybackController(
             // tapping pause during a spinner called play() -- the button was inert exactly when someone
             // most wants it, on a stalling stream. Same confusion the stall watchdog had: "is it moving"
             // and "is it meant to be playing" are different questions.
-            if (it.playWhenReady) pauseNow(it, "toggle", asker) else it.play()
+            // An item that has just begun to wait here is shown as paused before the player says so.
+            val plays = it.playWhenReady && !gone.waits.holds(it.currentMediaItem?.mediaId)
+            if (plays) pauseNow(it, "toggle", asker) else playNow(it)
         }
     }
 
@@ -797,10 +836,15 @@ public class Media3PlaybackController(
         val asker = requestedFrom()
         withController {
             when {
-                wanted -> it.play()
+                wanted -> playNow(it)
                 it.playWhenReady -> pauseNow(it, "setPlaying(false)", asker)
             }
         }
+    }
+
+    private fun playNow(controller: MediaController) {
+        gone.waits.isOver()
+        controller.play()
     }
 
     private fun pauseNow(controller: MediaController, how: String, asker: String) {
@@ -857,7 +901,7 @@ public class Media3PlaybackController(
         withController {
             resetSeekGuard.clear()
             it.noteIfRefused(Player.COMMAND_SEEK_BACK, "seek back")
-            it.personJumps(Player.COMMAND_SEEK_BACK, it.currentPosition - it.seekBackIncrement)
+            it.personJumps(Player.COMMAND_SEEK_BACK, it.placeNow() - it.seekBackIncrement)
             it.seekBack()
             _state.value = it.currentPlaybackState()
         }
@@ -867,7 +911,7 @@ public class Media3PlaybackController(
         withController {
             resetSeekGuard.clear()
             it.noteIfRefused(Player.COMMAND_SEEK_FORWARD, "seek forward")
-            it.personJumps(Player.COMMAND_SEEK_FORWARD, it.currentPosition + it.seekForwardIncrement)
+            it.personJumps(Player.COMMAND_SEEK_FORWARD, it.placeNow() + it.seekForwardIncrement)
             it.seekForward()
             _state.value = it.currentPlaybackState()
         }
@@ -1181,14 +1225,10 @@ public class Media3PlaybackController(
 
     /** A device that went away by itself, once. Its place is saved over any that was counted on since it was heard. */
     private fun applyGoneExtras(extras: Bundle) {
-        val gone = extras.wentAway()
-        val isNews = devicesGone.rose(extras.getInt(CastStatus.EXTRA_GONE_COUNT))
-        if (gone != null && !isNews) return
-        _wentAway.value = gone
-        waitsHere.since(gone)
-        if (gone == null || gone.wasOver) return
-        Diag.log("playback", "saving ${gone.itemId.value} at ${gone.atMs}ms: ${gone.device} went away by itself")
-        scope.launch { progressStore.save(gone.itemId, gone.atMs, lastDurationMs, Chosen.BY_SEEKING) }
+        val lost = gone.told(extras.wentAway(), extras.getInt(CastStatus.EXTRA_GONE_COUNT)) ?: return
+        val lengthMs = lastDurationMs
+        Diag.log("playback", "saving ${lost.itemId.value} at ${lost.atMs}ms: ${lost.device} went away by itself")
+        scope.launch { progressStore.save(lost.itemId, lost.atMs, lengthMs, Chosen.BY_SEEKING) }
     }
 
     private fun applyPictureExtras(extras: Bundle) {
@@ -1761,7 +1801,7 @@ public class Media3PlaybackController(
         if (current != null) {
             castLoad.seen(current.mediaId, current, currentPosition.takeIf { !remote })
             noteBlankTitle(current)
-            return waitsHere.seen(itemState(current))
+            return gone.waits.seen(itemState(current))
         }
         if (!remote || castDeviceName == null) return null
         return unnamedOnTheTv() ?: loadingOnTheTv()
@@ -1841,7 +1881,7 @@ public class Media3PlaybackController(
                 MediaKind.VIDEO
             },
             isPlaying = isPlaying,
-            positionMs = currentPosition.coerceAtLeast(0),
+            positionMs = placeNow(),
             durationMs = duration.takeIf { it > 0 },
             // The rate the USER chose, not the player's current one: skip-silence used to race through
             // dead air at up to 8x, and reporting that made the speed button flick to "4x" during

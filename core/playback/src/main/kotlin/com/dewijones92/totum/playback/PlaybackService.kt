@@ -44,6 +44,7 @@ import com.dewijones92.totum.playback.cast.CodecRefusals
 import com.dewijones92.totum.playback.cast.GoneDevice
 import com.dewijones92.totum.playback.cast.HeardAtOnce
 import com.dewijones92.totum.playback.cast.NearbyCastSession
+import com.dewijones92.totum.playback.cast.OnlyWaitsHere
 import com.dewijones92.totum.playback.cast.PcScreens
 import com.dewijones92.totum.playback.cast.PlayServices
 import com.dewijones92.totum.playback.cast.PrefsMemoryStore
@@ -160,10 +161,11 @@ public class PlaybackService : MediaSessionService() {
         isElsewhere = { currentPlayer === screens?.player || currentPlayer === nearby?.player },
         there = { has ->
             val goesOn = true.takeIf { has?.isPlaying == true }
-            castPlayer?.let { switchTo(it, goesOn, atMs = it.placeOf(has, currentPlayer)) }
+            castPlayer?.let { switchTo(it, goesOn, atMs = it.placeOf(has, onlyWaits.itemId)) }
         },
         gone = { lost -> if (lost == null) backHere() else wentAway(lost, heard = null) },
     )
+    private val onlyWaits = OnlyWaitsHere()
     private var currentPlayer: Player? = null
 
     @UnstableApi
@@ -208,6 +210,7 @@ public class PlaybackService : MediaSessionService() {
         player.addAnalyticsListener(SeekLoadTrail())
         player.addListener(UnaskedRewindGuard { player })
         player.addListener(outsideJumps)
+        player.addListener(onlyWaits)
         silentTail.start()
         currentPlayer = player
         player.addListener(
@@ -710,7 +713,10 @@ public class PlaybackService : MediaSessionService() {
         val item = handoff.itemFor(from?.currentMediaItem)
         val wasOver = handoff.isOver || from?.playbackState == Player.STATE_ENDED
         val played = from?.goesOnElsewhere
-        if (from !== phone) switchTo(phone, goesOn = false)
+        if (from !== phone) {
+            switchTo(phone, goesOn = false)
+            onlyWaits.since(phone.currentMediaItem?.mediaId)
+        }
         val gone = item?.takeUnless { from === phone }
             ?.let { GoneDevice(device, it.mediaId, phone.currentPosition, wasOver) }
         Diag.warn(
@@ -728,6 +734,7 @@ public class PlaybackService : MediaSessionService() {
     private fun switchTo(target: Player, goesOn: Boolean? = null, atMs: Long? = null) {
         val previous = currentPlayer ?: return
         if (previous === target) return
+        onlyWaits.since(null)
         hiddenPicture.handOver(targetKind(target))
         // On disconnect the CastPlayer has already torn its queue down, so its
         // currentMediaItem is null — fall back to the item/position kept current while casting,

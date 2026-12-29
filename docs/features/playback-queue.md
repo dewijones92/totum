@@ -168,6 +168,19 @@ decisions", and none was put to Dewi.
   Z3, hold W, pick 2: X1 W2 Y3 Z4; hold Z, pick 1: Z1 X2 W3 Y4). Cancel on the chooser changes nothing. Outside the mode a hold
   does what it did (a bulk selection on the phone's list, the row's menu on a device's list); while numbering it used to open
   the row's menu, which is still on the ⋮ button.
+- **Refine (29 Dec 2026):** from two numbers on, **↕️ Refine** on the bar opens a page over the whole app with only the numbered
+  rows, small, in their order. Drag a row by its grip, or hold it and drag. Touch its number to choose another. ✕ takes its
+  number away. **Done** places them as the bar's Done does, with the same Undo; Back and the arrow return to the numbering with
+  the new order. A screen reader hears the number and can move a row up, down, to the top and to the end. The list is the one
+  that rearranges the pins, `ui/common/RearrangeList.kt`. About ten rows fit on a phone of 360x800 dp. With
+  the large letters the rows have no picture, so that the title has more width.
+- **A tap numbers every row (29 Dec 2026),** also one that cannot play here, such as a file on another device. Before, only holding
+  such a row did.
+- **Little height (29 Dec 2026):** on a phone on its side, or a small one with the largest letters, the bar is the count and the
+  buttons only, and the header of the page makes way while you number, so that a row still shows.
+- **The numbers stay (29 Dec 2026):** another tab, another queue, the player or the app in the background keeps them, for each
+  queue on its own (`OrderPicksOfQueues`). They go with Done, Cancel, Back while the queue is in front, when the queue has nothing
+  left, or when the app's process ends. Before, leaving the tab cancelled them.
 - **Where the numbered rows go:** straight after the queue's place (the playing item; after a peek or a removal, the
   remembered place; with neither, the very top), in number order. The playing item is never moved, so it keeps playing; you may
   number it (it stays and the rest follow it). Everything not numbered keeps its relative order behind them. A numbered item
@@ -184,15 +197,15 @@ decisions", and none was put to Dewi.
   so Done has nothing to switch to "manual order".
 - **Logged:** `dewidebug put in order on <queue>: placed N of M numbered, after the playing item <id> | after the remembered
   place <id> | at the top [newFirst= oldPositions= left= size= cursor=]`, a `cancelled (<why>) with N numbered` line, and a line
-  for each tap, start, Clear, send and undo; a hold logs `<id> (row #i) held, offering numbers 1..N [its number= numbered=]`,
+  for each tap, start, Clear, send and undo; a hold logs `<id> (row #i) asked for its number, offering 1..N [its number= numbered=]`,
   and a pick `<id> chose number k (had number j | no number), m other row(s) moved [numbered=]`, `is already number k, nothing
   moved`, `asked for number k, outside 1..N, so it takes …` or `chose no number, nothing changed`.
 - **At Dewi's scale (about 5,860 queued):** the operation is one pass over the list and one diff save. With gapped positions
   (ADR 239, 12 Dec 2026) the save writes only the rows whose position had to change: the numbered rows that moved, not every row
   between the place and the furthest numbered row as it did while positions were dense; it was not timed on a device. Numbering
   itself is a list of ids, and a row's number is one lookup in a list as long as the numbers given.
-- **Tests:** `PlacingInOrderTest` (`:core:data`), `PutInOrderOnThePhoneTest` and `PutInOrderChooseANumberTest` (`:app`), `TargetDeckPutInOrderTest` (`:cli`),
-  `PutInOrderTest` (instrumented, compiled by the gate, not run by the builder).
+- **Tests:** `PlacingInOrderTest` (`:core:data`), `PutInOrderOnThePhoneTest`, `PutInOrderChooseANumberTest` and `RefineTheOrderRulesTest` (`:app`),
+  `TargetDeckPutInOrderTest` (`:cli`), `PutInOrderTest`, `RefineTheOrderTest` and `ARowHeldAtTheEdgeTest` (instrumented).
 
 ## Gapless hand-over
 
@@ -307,6 +320,12 @@ has groups. Jumping expands the playing item's group if it is collapsed, scrolls
 (`playingRowIndex`, taken from `queueRows` itself), then settles on the row by its key. The collapsed set now lives
 above the header, so the toggle and the list share it. Logged: `jumped to the playing item on this phone (…): row N key=…, found at M`.
 
+**Just after the page opens it looks once more (29 Dec 2026; the choice is Claude's).** An item asked for on another tab, or by back and
+forward, reaches the queue a moment later, so a page opened at once jumped for the old item and stayed there. When another item becomes
+the playing one within 5 seconds of opening and the list has not been moved, it jumps to that one too, if nothing of its row is on the screen: a row that shows in part may be the one that was just tapped.
+Later than that, or once the list was moved, it stays: it would move under somebody who is reading it. Logged: `another item
+started just after the queue opened`, or `another item started just after <queue> opened; the list was moved, so it stays`. Tests: `JumpToPlayingLandsOnItTest`.
+
 **A device's queue has the same button (2026-12-02, [ADR 180](../adr/0180-the-selected-device-owns-the-dock-bar-and-the-remote-page-is-a-card-over-its-list.md), amended).**
 Dewi: *"the Target icon that skips to the current playing item within the queue? Yeah that's not within other cues and it should
 be."* The remote page of a Pi target (speaker, TV, Chromecast, DLNA, AirPlay, Kodi, Jellyfin app, browser: they all share it) shows
@@ -368,8 +387,9 @@ every 2 hours on Wi-Fi, on opening, or by ⋮ → 🔄 Pull new uploads. See [AD
   playing item is tinted (since 24 Dec 2026 down to its last row, ADR 268), titled "▶️ <group>", and says "🔊 Playing now" or "⏸️ Paused here" ([ADR 63](../adr/0063-the-queue-says-whose-each-run-is.md)).
 - Auto-play and gapless arming stay in music or in talk; the other kind is passed over and stays queued; with only the
   other kind left, Explore takes over if on, else the queue stops ([ADR 64](../adr/0064-auto-play-stays-in-music-or-talk.md)).
-- With auto-play next off the queue stays at the end of an item. The player, the small player and the card of the TV then say so,
-  with a button that turns it on and goes on (29 Dec 2026, [ADR 336](../adr/0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)). Tests: `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest`.
+- With auto-play next off the queue stays at the end of an item, unless repeat one plays it again. When that setting is the only reason
+  and something would follow, the player, the small player and the card of the TV say so, with a button that turns it on and goes on
+  (29 Dec 2026, [ADR 336](../adr/0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)). Tests: `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest`.
 - The header's sort sheet sorts every group within itself; a group's ⋮ sorts that group. Both change the play order
   after the playing item, with Undo; its filters only hide rows ([sort-and-filter.md](sort-and-filter.md)).
 - The header's buttons wrap under the title; the title used to be squeezed to one letter at phone width.

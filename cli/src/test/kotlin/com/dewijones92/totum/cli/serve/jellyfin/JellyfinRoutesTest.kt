@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.ask.AskAnswer
 import com.dewijones92.totum.data.ask.AskRequest
 import com.dewijones92.totum.data.ask.VetAnswer
 import com.dewijones92.totum.data.ask.VetRequest
+import com.dewijones92.totum.data.home.NotSetUpAnswer
 import com.dewijones92.totum.data.jellyfin.JellyfinKind
 import com.dewijones92.totum.data.jellyfin.JellyfinListing
 import com.dewijones92.totum.data.targets.TargetsJson
@@ -289,6 +290,7 @@ class JellyfinRoutesTest {
             assertEquals(503, answer.statusCode())
             assertEquals(503, image.statusCode())
             assertTrue(answer.body(), answer.body().contains("Jellyfin isn't set up on the home server"))
+            assertTrue(answer.body(), NotSetUpAnswer.isSaidIn(answer.body()))
         } finally {
             bare.stop(0)
         }

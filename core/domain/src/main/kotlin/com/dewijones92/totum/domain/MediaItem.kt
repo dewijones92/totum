@@ -129,4 +129,7 @@ public fun MediaItem.withStreamFrom(stream: MediaItem): MediaItem = copy(
     // membersOnly, contentKind — because a resolution has nothing to say about any of them. A null
     // from something that never had an opinion is silence, not news, and treating it as news is
     // exactly how these facts were being thrown away.
-)
+).let { played ->
+    // By the listing's own address: that of a stream says nothing about what the video is.
+    played.copy(contentKind = played.copy(mediaUrl = mediaUrl ?: played.mediaUrl).asAShortIfItIsOne().contentKind)
+}

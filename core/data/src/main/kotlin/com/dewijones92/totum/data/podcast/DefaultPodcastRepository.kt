@@ -7,6 +7,8 @@ import com.dewijones92.totum.data.audiobook.ArchiveBooks
 import com.dewijones92.totum.data.audiobook.ArchiveItemParser
 import com.dewijones92.totum.data.bbc.BbcProgrammes
 import com.dewijones92.totum.data.bbc.IblEpisodesParser
+import com.dewijones92.totum.data.labels.LabelJudge
+import com.dewijones92.totum.data.labels.MakersWords
 import com.dewijones92.totum.data.net.ConditionalFetch
 import com.dewijones92.totum.data.net.FeedValidators
 import com.dewijones92.totum.data.net.FetchResult
@@ -41,6 +43,8 @@ public class DefaultPodcastRepository(
     private val store: SubscriptionStore,
     private val parser: RssParser = RssParser(),
     private val clock: Clock = Clock.systemUTC(),
+    /** What the makers say of their episodes, each time a followed feed is read (ADR 343). */
+    private val onWords: suspend (List<MakersWords>) -> Unit = {},
 ) : PodcastRepository {
 
     override fun observeSubscriptions(): Flow<List<Subscription>> = store.observeSubscriptions()
@@ -63,6 +67,7 @@ public class DefaultPodcastRepository(
         }
         val (source, items, sync) = loaded
         Diag.log("subs", "subscribed \"${source.title}\" (${items.size} episodes) $feedUrl")
+        onWords(loaded.words)
         store.saveSource(
             subscription = Subscription(source = source, subscribedAt = clock.instant()),
             items = items,
@@ -87,7 +92,12 @@ public class DefaultPodcastRepository(
         }
 
     private sealed interface Loaded {
-        data class Feed(val source: MediaSource.PodcastFeed, val items: List<MediaItem>, val sync: FeedSync) : Loaded
+        data class Feed(
+            val source: MediaSource.PodcastFeed,
+            val items: List<MediaItem>,
+            val sync: FeedSync,
+            val words: List<MakersWords>,
+        ) : Loaded
         data class NotModified(val validators: FeedValidators) : Loaded
         data class Unreachable(val detail: String) : Loaded
         data class Invalid(val detail: String) : Loaded
@@ -161,7 +171,8 @@ public class DefaultPodcastRepository(
                         "[feed \"${source.title}\" $purpose]",
                 )
             }
-            Loaded.Feed(source, items, FeedSync(received, PARSE_GENERATION, tally.urls))
+            val words = parsed.episodes.map { it.words(source) }.distinctBy { it.id }
+            Loaded.Feed(source, items, FeedSync(received, PARSE_GENERATION, tally.urls), words)
         }
     }
 
@@ -254,6 +265,8 @@ public class DefaultPodcastRepository(
                 return FeedRefresh.Failed(FeedRefreshFailure.Unparseable(source.id, title, read.detail))
         }
         val (refreshed, items, sync) = loaded
+        // Before the feed is noted as read: a refresh that breaks off in between reads it in full again.
+        onWords(loaded.words)
         val saved = store.saveIfSubscribed(
             // The source is rebuilt from THIS parse, not carried over from storage. It used to be
             // the stored one, so a refresh could never teach an existing subscription anything the
@@ -320,10 +333,6 @@ public class DefaultPodcastRepository(
         return PodcastChaptersJson.parse(body)
     }
 
-    private fun ParsedEpisode.itemId(source: MediaSource.PodcastFeed) = MediaItemId(
-        guid ?: enclosureUrl ?: "${source.feedUrl.value}#$title${publishedAt?.let { "@$it" }.orEmpty()}"
-    )
-
     /**
      * The show's name ALWAYS wins the maker line, and the publisher gets its own.
      *
@@ -372,7 +381,8 @@ public class DefaultPodcastRepository(
         /** Cap on remote-chapter fetches per feed refresh, so a fully-chaptered feed can't fan out. */
         const val REMOTE_CHAPTERS_LIMIT = 30
 
-        const val PARSE_GENERATION = 1
+        /** Feeds are read in full once more when the reading changes, and the rules for labels are part of it. */
+        const val PARSE_GENERATION = 1 + LabelJudge.RULES
     }
 }
 
@@ -408,6 +418,19 @@ private fun ParsedFeed.namingDecision(decisions: List<PublisherChoice>): String 
         "episodes=${decisions.size} shown=${named.size} (${distinct.size} distinct) " +
         "droppedAsRepeatOfTheShow=${repeats.size} named-nobody=$silent$example"
 }
+
+private fun ParsedEpisode.itemId(source: MediaSource.PodcastFeed) = MediaItemId(
+    guid ?: enclosureUrl ?: "${source.feedUrl.value}#$title${publishedAt?.let { "@$it" }.orEmpty()}"
+)
+
+private fun ParsedEpisode.words(source: MediaSource.PodcastFeed) = MakersWords(
+    id = itemId(source),
+    title = title,
+    description = description,
+    maker = source.title,
+    people = people,
+    isTrailer = isTrailer,
+)
 
 private fun ParsedFeed.toMediaSource(id: SourceId, feedUrl: HttpUrl) = MediaSource.PodcastFeed(
     id = id,

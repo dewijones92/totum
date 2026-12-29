@@ -39,7 +39,12 @@ still hears it go on, and a move from one device to another is no loss.
 - **"⏏️ Disconnect" on the page** does the same at once, while a video plays there. The page stays open and offers "▶️ Watch here".
 - **Google Cast** says "ending" only when the session is ended from Totum or its dialog (`CastLink`). A link that breaks for a moment
   pauses the item here. When it is back, the TV is asked what it has. If it still plays, it plays on there. If it has the same item, its own
-  place counts, because the TV may have played on for a minute. An item that was started on the phone meanwhile keeps the phone's place.
+  place counts, because the TV may have played on for a minute. An item that was started on the phone meanwhile keeps the phone's place, also when it
+  is paused again (`OnlyWaitsHere`). An answer that comes after another device was chosen is dropped (`LinkIsBack`).
+  A link that is back when another device already has the item is let go, and the TV plays on: it would else count as chosen, and choosing that TV
+  later would do nothing. The end of that session moves nothing to the phone (`anotherDeviceHas`), so the other device plays on undisturbed.
+- **Play that is pressed here at once counts.** The session tells of the loss before the player says that it is paused, so for up to 2 s the app shows
+  the item as waiting (`WaitsHere`). Play ends that. Whoever connects after a loss knows of it too, but the place is saved only once (`GoneDevices`).
 - **A page that comes back** finds the item paused on the phone and offers "▶️ Watch here".
 
 ### An item that is over there is sent anew (added the same day)
@@ -76,10 +81,12 @@ The same song had ended with auto-play next off, so nothing followed. Only the l
 
 - **One line with a button**: "⏹️ Auto-play next is off, so the queue stays here", and "Turn on and go on". It stands in the card of the device that plays, or
   in a strip of its own in the player and the small player. The button turns the setting on and does what the end would have done.
-- **Only when that is the reason** (`staysOnlyForAutoPlay`): not when a sleep timer or repeat one is why it stopped, and not when nothing would follow. It asks
+- **Only when that is the reason** (`staysOnlyForAutoPlay`): not when a sleep timer or repeat one is why it stopped, and not when nothing would follow. A shuffled
+  repeat counts only when it has something to start: a group, the queue, or a related video when Explore is on. It asks
   `NextLine`, which the notification uses too. It goes when something else plays or the setting is turned on.
 - **Under the kid lock the queue always goes on.** After unlocking, the chosen setting counts again, so the queue can stop where it went on before. The
   line says that too.
+- **Something else chosen while Explore looks for a related video** is not stepped over: the end that started the search is then past.
 - An item that would not play at all has its own message, so it has no such line. Neither has a device that plays its own queue.
 
 ## Not chosen
@@ -101,6 +108,7 @@ The same song had ended with auto-play next off, so nothing followed. Only the l
 
 ## How it is tested
 
-`APageThatGoesAwayTest`, `CastLinkTest` and `TimeMappedCastPlayerTest` on the JVM; `ADeviceThatGoesAwayPausesHereTest` with the real service, a stand-in page and a stand-in Totum TV;
+`APageThatGoesAwayTest`, `CastLinkTest`, `WaitsHereTest`, `GoneDevicesTest` and `TimeMappedCastPlayerTest` on the JVM; `ADeviceThatGoesAwayPausesHereTest` with the real service, a stand-in page and a stand-in Totum TV;
 `AnItemThatIsOverIsFollowedAgainTest` plays an item twice over the real bridge and the real DLNA code against a made-up renderer, and
-tries every order of three commands out of sixteen; `UnheardFetchesTest` has the log line. `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest` and `AutoAdvanceLoopTest` have the queue that stays. `page-goodbye-check.py` closes and reloads the real page in a real browser and measures how long it is away. A Chromecast was not tried.
+tries every order of three commands out of sixteen; `UnheardFetchesTest` has the log line. `AutoAdvancerTest`, `NextLineTest`, `QueueStaysLineTest` and `AutoAdvanceLoopTest` have the queue that stays. `page-goodbye-check.py` closes and reloads the real page in a real browser and measures how long it is away. A Chromecast was not tried, and
+no test ends the link that is back; `AfterTheMoveTest` has the rule that this moves nothing.
