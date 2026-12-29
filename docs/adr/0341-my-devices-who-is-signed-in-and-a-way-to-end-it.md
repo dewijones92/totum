@@ -106,7 +106,8 @@ afraid of much on the screen. So a row has the main facts, and each device has a
   is a button for it. The first proposal below is the cure.
 - **A second phone does not see the labels** until a backup of the first is restored on it. What is labelled there already stays.
 - **A TV's own key (ADR 332), of the owner's TV or of a visit, must be refused on `/fetch/devices`, `/fetch/devices/tell` and
-  `/fetch/devices/forget`.** It is for a TV to play with, not to read which devices there are. The test comes when both are on main.
+  `/fetch/devices/forget`.** It is for a TV to play with, not to read which devices there are. `tv-addresses.json` has them, and the tests of the gate and of
+  `totum serve` read it.
 - A device that is signed out finds out at its next request to the home server, and plays on what it has saved.
 
 ## Proposed, not built: these change the sign-in service

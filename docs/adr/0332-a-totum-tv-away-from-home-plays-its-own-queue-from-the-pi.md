@@ -147,6 +147,8 @@ TV's token will travel in it. It is general, so that later messages between the 
 ## Old and new together
 
 - A phone that asks an older `totum-auth` for a TV's token is answered 404, and the TV plays through the phone as before.
+- **The gate can go back.** `devices.json` has the same five fields as before and TVs are in a file of their own, so the gate from before this
+  runs on the folder that this one wrote: phones stay signed in, and no TV gets in. The new one starts on a folder without `tvs.json`.
 - An older app that lists devices sees a TV as one more device, also for 30 days after it was signed out.
 
 ## Consequences
@@ -159,7 +161,7 @@ TV's token will travel in it. It is general, so that later messages between the 
 - Photos do not go to a far TV: the gate does not open `/p/`, where they would come from.
 - **Any signed-in device may let a TV in, make it "mine", give a visit more time and sign a TV out**, also a tablet with the kid lock on:
   the Pi cannot tell which signed-in device is the main one. [ADR 341](0341-my-devices-who-is-signed-in-and-a-way-to-end-it.md) has the
-  same limit for phones, and proposes a main device. Until then the app hides these behind the kid lock.
+  same limit for phones, and proposes a main device. The app is to hide these while the kid lock is on (not built yet).
 
 ## Not proven
 
