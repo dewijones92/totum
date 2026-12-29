@@ -2790,3 +2790,21 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | A jump while recovery waits for the network, and whether SABR is then tried: not for a jump far ahead, but for one back to the start | JVM unit | `:app` `AJumpWhileAStreamRecoversIsKeptTest` (5) |
 | With the real player and session: a jump just after a start was asked for, one to the very start with a saved place, and one from outside the app; Totum's own move is none | instrumented | `AJumpDuringARestartIsKeptTest` (3); `APictureNoDecoderTakesGoesOnAsSoundTest` jumps right after the message |
 | A jump asked for on the PC screen page is told to the app, and its other buttons are not | JVM unit | `:core:playback` `ScreenControlsTest` (1 new) |
+
+## The clock (29 Dec 2026, ADR 337)
+
+| What | Kind | Test |
+|---|---|---|
+| A timer counts time that passed: another wall clock or time zone changes nothing; after a restart it goes on by the wall clock; how it ended (on time, late, while the phone was off) and when that sounds | JVM unit | `:lib:clock` `ATimerCountsRealTimeTest` |
+| Pause, go on, a minute more, set to, again, quiet, remove and put back; too many or too long is refused | JVM unit | `:lib:clock` `AskingATimerTest` |
+| Ready-made timers are made, changed, sorted, deleted and put back; the last lengths come first; a restore takes nothing away | JVM unit | `:lib:clock` `ReadyMadeTimersTest`, `ClockCodecTest` |
+| The stopwatch and its laps, over a restart too | JVM unit | `:lib:clock` `StopwatchTest` |
+| The colours, the steps, the soft signs, when the screen stays on, the small shifts | JVM unit | `:lib:clock` `BigViewRulesTest` |
+| One alarm for the soonest end; one sound for two ends; a refused sound; a locked clock refuses every change and still ends; unlocking stops the sound; timers live on without the process; a report without names | JVM unit | `:app` `ClockControllerTest` |
+| What plays here is lowered and comes back, other apps are asked | JVM unit | `:app` `LoweredPlaybackTest` |
+| Why an end would not be heard | JVM unit | `:app` `EndSoundTroubleTest` |
+| The disc stands out from the dial, and its colours differ without red and green | JVM unit | `:app` `TheDiscCanBeSeenTest` |
+| Which view a key, a shortcut or a locked clock shows; when the digits change | JVM unit | `:app` `WhatTheBigViewShowsTest` |
+| The padlock keeps each change once | JVM unit | `:app` `PadlockTest` |
+| The big view in each phase, upright, sideways, on a tablet and with the largest letters; one big Start; the end and a tap that stops the sound; locked, 25 taps and back change nothing and a 3-second hold unlocks; 💡 and 🌙 are remembered; the page; pictures `big-*`, `page-*` | instrumented | `:app` `TheBigClockTest` |
+| With the real app and the screen off a timer ends on time, sounds as an alarm, turns the screen on, opens itself and goes quiet by itself; a paused one does not; picture `end-after-screen-off` | instrumented | `:app` `ATimerEndsWithTheScreenOffTest` |
