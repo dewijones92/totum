@@ -1,0 +1,874 @@
+From 4f131d52896a699a4457d85c40665b62f87bb57a Mon Sep 17 00:00:00 2001
+From: Dewi Jones <659767+dewijones92@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 04:54:54 +0000
+Subject: [PATCH] =?UTF-8?q?feat(cast):=20=F0=9F=8E=AC=20a=20scene=20that?=
+ =?UTF-8?q?=20two=20screens=20share:=20one=20owner,=20the=20newest=20pictu?=
+ =?UTF-8?q?re,=20every=20touch=20once?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+SceneDesk is one side of it, the same on the tablet and on the TV. It says what is new and hears what the other side
+says, and knows nothing of how that travels: a poll today, a channel that stays open later. A packet carries all that is
+not confirmed yet, so one that is lost, late or doubled changes nothing. Whatever leaves it is sealed, and no line in the
+log says what was shown, touched or typed. Nothing uses it yet.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../totum/playback/cast/scene/SceneCounts.kt  |  75 +++++++
+ .../totum/playback/cast/scene/SceneDesk.kt    | 142 ++++++++++++
+ .../totum/playback/cast/scene/SceneId.kt      |  40 ++++
+ .../playback/cast/scene/SceneMessages.kt      |  33 +++
+ .../totum/playback/cast/scene/SceneTray.kt    |  56 +++++
+ .../totum/playback/cast/scene/SceneWire.kt    |  62 ++++++
+ .../playback/cast/scene/BetweenTwoDesks.kt    |  52 +++++
+ .../playback/cast/scene/SceneDeskTest.kt      | 210 ++++++++++++++++++
+ .../playback/cast/scene/SceneWireTest.kt      |  62 ++++++
+ .../playback/cast/scene/ScenesKnownTest.kt    |  40 ++++
+ 10 files changed, 772 insertions(+)
+ create mode 100644 core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneCounts.kt
+ create mode 100644 core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneDesk.kt
+ create mode 100644 core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneId.kt
+ create mode 100644 core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneMessages.kt
+ create mode 100644 core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneTray.kt
+ create mode 100644 core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneWire.kt
+ create mode 100644 core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/BetweenTwoDesks.kt
+ create mode 100644 core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/SceneDeskTest.kt
+ create mode 100644 core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/SceneWireTest.kt
+ create mode 100644 core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/ScenesKnownTest.kt
+
+diff --git a/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneCounts.kt b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneCounts.kt
+new file mode 100644
+index 000000000..5df6bd6d9
+--- /dev/null
++++ b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneCounts.kt
+@@ -0,0 +1,75 @@
++package com.dewijones92.totum.playback.cast.scene
++
++import com.dewijones92.totum.common.Diag
++
++internal class SceneCounts(private val scene: SceneId, private val clock: () -> Long) {
++    private var since = clock()
++    private var sent = 0
++    private var heard = 0
++    private var again = 0
++    private var largest = 0
++    private var notUnderstood = 0L
++    private var unknownActs = 0L
++
++    @Synchronized
++    fun sent(packet: ScenePacket, letters: Int) {
++        if (packet.carries) sent++
++        largest = maxOf(largest, letters)
++        sayNowAndThen()
++    }
++
++    @Synchronized
++    fun heard(packet: ScenePacket, before: Long) {
++        val newest = listOfNotNull(
++            packet.state?.n,
++            packet.over,
++            packet.moves.maxOfOrNull { it.n },
++            packet.acts.maxOfOrNull { it.n },
++        ).maxOrNull()
++        when {
++            newest == null -> Unit
++            newest > before -> heard++
++            else -> again++
++        }
++        sayNowAndThen()
++    }
++
++    @Synchronized
++    fun notUnderstood() {
++        notUnderstood++
++        if (isWorthALine(notUnderstood)) {
++            Diag.warn(SceneDesk.TAG, "dewidebug $scene: what came is not from the paired one [so far=$notUnderstood]")
++        }
++    }
++
++    @Synchronized
++    fun unknownAct() {
++        unknownActs++
++        if (isWorthALine(unknownActs)) {
++            Diag.warn(SceneDesk.TAG, "dewidebug $scene: an unknown kind of touch, ignored [so far=$unknownActs]")
++        }
++    }
++
++    private fun isWorthALine(count: Long) = count == 1L || count % EVERY == 0L
++
++    private fun sayNowAndThen() {
++        val now = clock()
++        if (now - since < EVERY_MS) return
++        Diag.log(
++            SceneDesk.TAG,
++            "dewidebug $scene in ${(now - since) / MS_IN_A_S} s: sent=$sent, heard=$heard, heard twice=$again, " +
++                "largest=$largest letters",
++        )
++        since = now
++        sent = 0
++        heard = 0
++        again = 0
++        largest = 0
++    }
++
++    private companion object {
++        const val EVERY = 100L
++        const val EVERY_MS = 60_000L
++        const val MS_IN_A_S = 1_000L
++    }
++}
+diff --git a/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneDesk.kt b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneDesk.kt
+new file mode 100644
+index 000000000..6c84394f1
+--- /dev/null
++++ b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneDesk.kt
+@@ -0,0 +1,142 @@
++package com.dewijones92.totum.playback.cast.scene
++
++import com.dewijones92.totum.common.Diag
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.locks.ReentrantLock
++import kotlin.concurrent.withLock
++
++public class SceneTimes(
++    public val silentAfterMs: Long = 3_000L,
++    public val goneAfterMs: Long = 60_000L,
++)
++
++public enum class SceneOtherSide { NOT_HEARD_YET, THERE, SILENT, GONE }
++
++public class SceneDesk(
++    private val scene: SceneId,
++    private val seal: SceneSeal,
++    private val listener: SceneListener,
++    private val times: SceneTimes = SceneTimes(),
++    private val clock: () -> Long = { System.nanoTime() / NANOS_IN_A_MS },
++) {
++    private val lock = ReentrantLock()
++    private val filled = lock.newCondition()
++    private val hearing = ReentrantLock()
++    private val tray = SceneTray()
++    private val counts = SceneCounts(scene, clock)
++    private val beganAtMs = clock()
++    private var heardAtMs: Long? = null
++    private var got = 0L
++    private var gotSaid = 0L
++
++    init {
++        Diag.log(TAG, "dewidebug the scene $scene begins")
++    }
++
++    public val otherSide: SceneOtherSide
++        get() = lock.withLock {
++            val quietMs = clock() - (heardAtMs ?: beganAtMs)
++            when {
++                quietMs >= times.goneAfterMs -> SceneOtherSide.GONE
++                heardAtMs == null -> SceneOtherSide.NOT_HEARD_YET
++                quietMs >= times.silentAfterMs -> SceneOtherSide.SILENT
++                else -> SceneOtherSide.THERE
++            }
++        }
++
++    public fun show(state: String): Boolean {
++        if (state.length > MOST_STATE_CHARS) {
++            Diag.warn(TAG, "dewidebug a picture of $scene has ${state.length} letters, too many; the last one stays")
++            return false
++        }
++        return put { show(state).let { true } }
++    }
++
++    public fun move(pointer: String, to: ScenePoint): Boolean =
++        to.isOnThePicture && pointer.length <= MOST_NAME_CHARS && put { move(pointer, to) }
++
++    public fun act(act: SceneAct): Boolean {
++        val fits = when (act) {
++            is SceneAct.Tap -> act.at.isOnThePicture
++            is SceneAct.Key -> act.word.length <= MOST_NAME_CHARS
++            is SceneAct.Typed -> act.text.length <= MOST_TYPED_CHARS
++        }
++        val taken = fits && put { act(act) }
++        if (!taken) Diag.warn(TAG, "dewidebug a touch in $scene is not sent: fits=$fits, other side=$otherSide")
++        return taken
++    }
++
++    public fun end() {
++        put { end().let { true } }
++        Diag.log(TAG, "dewidebug the scene $scene is ended here")
++    }
++
++    private fun put(what: SceneTray.() -> Boolean): Boolean = lock.withLock {
++        val taken = !tray.isOver && tray.what()
++        if (taken) filled.signalAll()
++        taken
++    }
++
++    public fun packet(): String = lock.withLock {
++        val packet = tray.packet(scene, got)
++        gotSaid = got
++        packet
++    }.let { packet ->
++        val text = packet.onTheWire()
++        counts.sent(packet, text.length)
++        seal.seal(text)
++    }
++
++    public fun packetWithin(ms: Long): String? {
++        val hasNews = lock.withLock {
++            val until = clock() + ms
++            while (!tray.waits && gotSaid == got && clock() < until) {
++                filled.await((until - clock()).coerceAtLeast(1), TimeUnit.MILLISECONDS)
++            }
++            tray.waits || gotSaid != got
++        }
++        return if (hasNews) packet() else null
++    }
++
++    public fun hear(sealed: String): Boolean = hearing.withLock {
++        val packet = seal.open(sealed)?.let(ScenePacket::read)
++        if (packet == null || packet.scene.substringBefore(':') != scene.name) {
++            counts.notUnderstood()
++            return false
++        }
++        val before = lock.withLock {
++            heardAtMs = clock()
++            tray.arrived(packet.got)
++            got
++        }
++        counts.heard(packet, before)
++        packet.newsAfter(before).forEach { (n, tell) ->
++            lock.withLock { got = n }
++            tell()
++        }
++        lock.withLock { filled.signalAll() }
++        true
++    }
++
++    private fun ScenePacket.newsAfter(before: Long): List<Pair<Long, () -> Unit>> = buildList {
++        state?.let { add(it.n to { listener.onState(it.body) }) }
++        moves.forEach { add(it.n to { pointOf(it.x, it.y)?.let { at -> listener.onMove(it.pointer, at) } ?: Unit }) }
++        acts.forEach { add(it.n to { it.understood()?.let(listener::onAct) ?: counts.unknownAct() }) }
++        over?.let {
++            add(
++                it to {
++                    Diag.log(TAG, "dewidebug the scene $scene is ended by the other side")
++                    listener.onOver()
++                },
++            )
++        }
++    }.filter { it.first > before }.sortedBy { it.first }
++
++    internal companion object {
++        const val TAG = "scene"
++        const val MOST_STATE_CHARS = 64 * 1024
++        const val MOST_TYPED_CHARS = 2_000
++        const val MOST_NAME_CHARS = 40
++        const val NANOS_IN_A_MS = 1_000_000L
++    }
++}
+diff --git a/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneId.kt b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneId.kt
+new file mode 100644
+index 000000000..5b449ebf1
+--- /dev/null
++++ b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneId.kt
+@@ -0,0 +1,40 @@
++package com.dewijones92.totum.playback.cast.scene
++
++public data class SceneId(val name: String, val version: Int) {
++    init {
++        require(NAME.matches(name)) { "a scene is named with small letters: $name" }
++        require(version in 1..NEWEST) { "a scene has a version from 1 to $NEWEST: $version" }
++    }
++
++    override fun toString(): String = "$name:$version"
++
++    internal companion object {
++        const val NEWEST = 9_999
++        val NAME = Regex("[a-z][a-z-]{0,30}")
++    }
++}
++
++public class ScenesKnown(scenes: Collection<SceneId>) {
++    private val newest = scenes.groupBy { it.name }.mapValues { (_, same) -> same.maxOf { it.version } }
++
++    public fun canDraw(name: String, since: Int): Boolean = (newest[name] ?: 0) >= since
++
++    public fun onTheWire(): String = newest.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
++
++    override fun toString(): String = onTheWire().ifEmpty { "none" }
++
++    public companion object {
++        public val NONE: ScenesKnown = ScenesKnown(emptyList())
++        private const val MOST = 32
++
++        public fun read(said: String?): ScenesKnown =
++            ScenesKnown(said.orEmpty().split(',').take(MOST).mapNotNull(::sceneOf))
++
++        private fun sceneOf(said: String): SceneId? {
++            val parts = said.trim().split(':')
++            val name = parts.first().takeIf(SceneId.NAME::matches) ?: return null
++            val version = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..SceneId.NEWEST } ?: return null
++            return SceneId(name, version)
++        }
++    }
++}
+diff --git a/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneMessages.kt b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneMessages.kt
+new file mode 100644
+index 000000000..6575b0549
+--- /dev/null
++++ b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneMessages.kt
+@@ -0,0 +1,33 @@
++package com.dewijones92.totum.playback.cast.scene
++
++public data class ScenePoint(val x: Float, val y: Float) {
++    internal val isOnThePicture: Boolean get() = x in 0f..1f && y in 0f..1f
++}
++
++public sealed interface SceneAct {
++    public data class Tap(val at: ScenePoint) : SceneAct
++
++    public class Key(public val word: String) : SceneAct {
++        override fun equals(other: Any?): Boolean = other is Key && other.word == word
++        override fun hashCode(): Int = word.hashCode()
++        override fun toString(): String = "Key"
++    }
++
++    public class Typed(public val text: String) : SceneAct {
++        override fun equals(other: Any?): Boolean = other is Typed && other.text == text
++        override fun hashCode(): Int = text.hashCode()
++        override fun toString(): String = "Typed"
++    }
++}
++
++public interface SceneListener {
++    public fun onState(state: String) {}
++    public fun onMove(pointer: String, to: ScenePoint) {}
++    public fun onAct(act: SceneAct) {}
++    public fun onOver() {}
++}
++
++public interface SceneSeal {
++    public fun seal(text: String): String
++    public fun open(sealed: String): String?
++}
+diff --git a/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneTray.kt b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneTray.kt
+new file mode 100644
+index 000000000..5007145e2
+--- /dev/null
++++ b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneTray.kt
+@@ -0,0 +1,56 @@
++package com.dewijones92.totum.playback.cast.scene
++
++internal class SceneTray {
++    private var last = 0L
++    private var arrivedThere = 0L
++    private var state: SceneStateSaid? = null
++    private var over: Long? = null
++    private val moves = LinkedHashMap<String, SceneMoveSaid>()
++    private val acts = ArrayDeque<SceneActSaid>()
++
++    val waits: Boolean get() = last > arrivedThere
++
++    val isOver: Boolean get() = over != null
++
++    fun show(body: String) {
++        state = SceneStateSaid(++last, body)
++    }
++
++    fun move(pointer: String, to: ScenePoint): Boolean {
++        if (pointer !in moves && moves.size >= MOST_POINTERS) return false
++        moves[pointer] = SceneMoveSaid(++last, pointer, to.x, to.y)
++        return true
++    }
++
++    fun act(act: SceneAct): Boolean {
++        if (acts.size >= MOST_ACTS) return false
++        acts += act.said(++last)
++        return true
++    }
++
++    fun end() {
++        if (over == null) over = ++last
++    }
++
++    fun arrived(upTo: Long) {
++        if (upTo !in arrivedThere + 1..last) return
++        arrivedThere = upTo
++        state = state?.takeIf { it.n > upTo }
++        moves.values.removeAll { it.n <= upTo }
++        acts.removeAll { it.n <= upTo }
++    }
++
++    fun packet(scene: SceneId, got: Long): ScenePacket = ScenePacket(
++        scene = scene.toString(),
++        got = got,
++        state = state,
++        moves = moves.values.toList(),
++        acts = acts.toList(),
++        over = over?.takeIf { it > arrivedThere },
++    )
++
++    companion object {
++        const val MOST_ACTS = 64
++        const val MOST_POINTERS = 10
++    }
++}
+diff --git a/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneWire.kt b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneWire.kt
+new file mode 100644
+index 000000000..3db30d9a1
+--- /dev/null
++++ b/core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/scene/SceneWire.kt
+@@ -0,0 +1,62 @@
++package com.dewijones92.totum.playback.cast.scene
++
++import kotlinx.serialization.Serializable
++import kotlinx.serialization.SerializationException
++import kotlinx.serialization.json.Json
++
++@Serializable
++internal data class SceneStateSaid(val n: Long, val body: String)
++
++@Serializable
++internal data class SceneMoveSaid(val n: Long, val pointer: String, val x: Float, val y: Float)
++
++@Serializable
++internal data class SceneActSaid(
++    val n: Long,
++    val act: String,
++    val x: Float? = null,
++    val y: Float? = null,
++    val text: String? = null,
++)
++
++@Serializable
++internal data class ScenePacket(
++    val scene: String,
++    val got: Long = 0L,
++    val state: SceneStateSaid? = null,
++    val moves: List<SceneMoveSaid> = emptyList(),
++    val acts: List<SceneActSaid> = emptyList(),
++    val over: Long? = null,
++) {
++    val carries: Boolean get() = state != null || moves.isNotEmpty() || acts.isNotEmpty() || over != null
++
++    fun onTheWire(): String = json.encodeToString(serializer(), this)
++
++    companion object {
++        private val json = Json { ignoreUnknownKeys = true }
++
++        fun read(text: String): ScenePacket? = try {
++            json.decodeFromString(serializer(), text)
++        } catch (_: SerializationException) {
++            null
++        }
++    }
++}
++
++internal fun SceneAct.said(n: Long): SceneActSaid = when (this) {
++    is SceneAct.Tap -> SceneActSaid(n, "tap", x = at.x, y = at.y)
++    is SceneAct.Key -> SceneActSaid(n, "key", text = word)
++    is SceneAct.Typed -> SceneActSaid(n, "typed", text = text)
++}
++
++internal fun SceneActSaid.understood(): SceneAct? = when (act) {
++    "tap" -> pointOf(x, y)?.let(SceneAct::Tap)
++    "key" -> text?.let(SceneAct::Key)
++    "typed" -> text?.let(SceneAct::Typed)
++    else -> null
++}
++
++internal fun pointOf(x: Float?, y: Float?): ScenePoint? {
++    if (x == null || y == null) return null
++    return ScenePoint(x, y).takeIf(ScenePoint::isOnThePicture)
++}
+diff --git a/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/BetweenTwoDesks.kt b/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/BetweenTwoDesks.kt
+new file mode 100644
+index 000000000..a2e88de91
+--- /dev/null
++++ b/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/BetweenTwoDesks.kt
+@@ -0,0 +1,52 @@
++package com.dewijones92.totum.playback.cast.scene
++
++internal class ToldSeal(private val key: String) : SceneSeal {
++    override fun seal(text: String): String = "$key|${text.reversed()}"
++
++    override fun open(sealed: String): String? =
++        sealed.takeIf { it.substringBefore('|') == key }?.substringAfter('|')?.reversed()
++}
++
++internal class HeardScene : SceneListener {
++    val states = mutableListOf<String>()
++    val moves = mutableListOf<Pair<String, ScenePoint>>()
++    val acts = mutableListOf<SceneAct>()
++    val inTurn = mutableListOf<String>()
++    var overs = 0
++
++    override fun onState(state: String) {
++        states += state
++        inTurn += "state"
++    }
++
++    override fun onMove(pointer: String, to: ScenePoint) {
++        moves += pointer to to
++        inTurn += "move"
++    }
++
++    override fun onAct(act: SceneAct) {
++        acts += act
++        inTurn += "act"
++    }
++
++    override fun onOver() {
++        overs++
++        inTurn += "over"
++    }
++}
++
++internal class BetweenTwoDesks {
++    var now = 1_000L
++    val onTheTablet = HeardScene()
++    val onTheTv = HeardScene()
++    val tablet = SceneDesk(KIDS, ToldSeal("a pairing"), onTheTablet) { now }
++    val tv = SceneDesk(KIDS, ToldSeal("a pairing"), onTheTv) { now }
++
++    fun toTheTv() = tv.hear(tablet.packet())
++
++    fun toTheTablet() = tablet.hear(tv.packet())
++
++    companion object {
++        val KIDS = SceneId("kids", 1)
++    }
++}
+diff --git a/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/SceneDeskTest.kt b/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/SceneDeskTest.kt
+new file mode 100644
+index 000000000..b54bf8099
+--- /dev/null
++++ b/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/SceneDeskTest.kt
+@@ -0,0 +1,210 @@
++package com.dewijones92.totum.playback.cast.scene
++
++import com.dewijones92.totum.common.Breadcrumbs
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import kotlin.concurrent.thread
++
++class SceneDeskTest {
++    private val two = BetweenTwoDesks()
++    private val middle = ScenePoint(0.5f, 0.5f)
++
++    @Test
++    fun `of many pictures only the newest is sent`() {
++        listOf("one", "two", "three").forEach(two.tablet::show)
++        two.toTheTv()
++        assertEquals(listOf("three"), two.onTheTv.states)
++    }
++
++    @Test
++    fun `a packet that is lost loses nothing, for the next one has it all`() {
++        two.tablet.show("a map")
++        two.tablet.packet()
++        two.tablet.act(SceneAct.Tap(middle))
++        two.toTheTv()
++        assertEquals(listOf("a map"), two.onTheTv.states)
++        assertEquals(listOf<SceneAct>(SceneAct.Tap(middle)), two.onTheTv.acts)
++    }
++
++    @Test
++    fun `every touch counts once and in its order, also when a packet comes twice or late`() {
++        val touches = listOf(SceneAct.Tap(middle), SceneAct.Key("back"), SceneAct.Typed("a word"))
++        two.tablet.act(touches[0])
++        val early = two.tablet.packet()
++        two.tablet.act(touches[1])
++        two.tablet.act(touches[2])
++        val late = two.tablet.packet()
++        listOf(late, early, late).forEach(two.tv::hear)
++        assertEquals(touches, two.onTheTv.acts)
++    }
++
++    @Test
++    fun `of a finger only the newest place is sent, each finger for itself`() {
++        two.tablet.move("left", ScenePoint(0.1f, 0.1f))
++        two.tablet.move("right", ScenePoint(0.9f, 0.9f))
++        two.tablet.move("left", ScenePoint(0.2f, 0.3f))
++        two.toTheTv()
++        assertEquals(
++            mapOf("left" to ScenePoint(0.2f, 0.3f), "right" to ScenePoint(0.9f, 0.9f)),
++            two.onTheTv.moves.toMap(),
++        )
++        assertEquals(2, two.onTheTv.moves.size)
++    }
++
++    @Test
++    fun `what comes together is told in the order it was done`() {
++        two.tablet.act(SceneAct.Key("play"))
++        two.tablet.show("a stage")
++        two.tablet.move("finger", middle)
++        two.tablet.end()
++        two.toTheTv()
++        assertEquals(listOf("act", "state", "move", "over"), two.onTheTv.inTurn)
++    }
++
++    @Test
++    fun `what has arrived is not sent again`() {
++        two.tablet.show("a map")
++        two.toTheTv()
++        assertNotNull("not known yet to have arrived", two.tablet.packetWithin(0))
++        two.toTheTablet()
++        assertNull(two.tablet.packetWithin(0))
++    }
++
++    @Test
++    fun `what came is confirmed even when there is nothing else to say`() {
++        two.tablet.show("a map")
++        two.toTheTv()
++        assertNotNull(two.tv.packetWithin(0))
++        assertNull("said once is enough", two.tv.packetWithin(0))
++    }
++
++    @Test
++    fun `whoever waits for news is woken by it`() {
++        val desk = SceneDesk(BetweenTwoDesks.KIDS, ToldSeal("a pairing"), HeardScene())
++        var came: String? = null
++        val waits = thread { came = desk.packetWithin(WAITS_MS) }
++        desk.show("a map")
++        waits.join(WAITS_MS)
++        assertNotNull(came)
++    }
++
++    @Test
++    fun `both sides can own the picture`() {
++        two.tv.show("a page")
++        two.toTheTablet()
++        assertEquals(listOf("a page"), two.onTheTablet.states)
++    }
++
++    @Test
++    fun `after the end nothing more goes out, and the end is told once`() {
++        two.tablet.end()
++        two.tablet.end()
++        assertFalse(two.tablet.show("too late"))
++        assertFalse(two.tablet.act(SceneAct.Key("too late")))
++        two.toTheTv()
++        two.toTheTv()
++        assertEquals(1, two.onTheTv.overs)
++        assertEquals(emptyList<String>(), two.onTheTv.states)
++    }
++
++    @Test
++    fun `the other side is there, then silent after three seconds, then gone after a minute`() {
++        assertEquals(SceneOtherSide.NOT_HEARD_YET, two.tablet.otherSide)
++        two.toTheTablet()
++        assertEquals(SceneOtherSide.THERE, two.tablet.otherSide)
++        two.now += 3_000
++        assertEquals(SceneOtherSide.SILENT, two.tablet.otherSide)
++        two.toTheTablet()
++        assertEquals(SceneOtherSide.THERE, two.tablet.otherSide)
++        two.now += 60_000
++        assertEquals(SceneOtherSide.GONE, two.tablet.otherSide)
++    }
++
++    @Test
++    fun `a TV that never says a word is gone after a minute too`() {
++        two.now += 60_000
++        assertEquals(SceneOtherSide.GONE, two.tablet.otherSide)
++    }
++
++    @Test
++    fun `what another one sealed changes nothing and does not count as being there`() {
++        val stranger = SceneDesk(BetweenTwoDesks.KIDS, ToldSeal("another pairing"), HeardScene())
++        stranger.show("not yours")
++        assertFalse(two.tv.hear(stranger.packet()))
++        assertFalse(two.tv.hear("not a packet"))
++        assertEquals(emptyList<String>(), two.onTheTv.states)
++        assertEquals(SceneOtherSide.NOT_HEARD_YET, two.tv.otherSide)
++    }
++
++    @Test
++    fun `a packet of another scene is not taken for this one`() {
++        val songs = SceneDesk(SceneId("karaoke", 1), ToldSeal("a pairing"), HeardScene())
++        songs.show("a line of a song")
++        assertFalse(two.tv.hear(songs.packet()))
++        assertEquals(emptyList<String>(), two.onTheTv.states)
++    }
++
++    @Test
++    fun `a newer version of the same scene is heard`() {
++        val newer = SceneDesk(SceneId("kids", 2), ToldSeal("a pairing"), HeardScene())
++        newer.show("a map with more on it")
++        assertTrue(two.tv.hear(newer.packet()))
++        assertEquals(listOf("a map with more on it"), two.onTheTv.states)
++    }
++
++    @Test
++    fun `a touch beside the picture is not sent`() {
++        val beside = listOf(ScenePoint(-0.1f, 0.5f), ScenePoint(0.5f, 1.1f), ScenePoint(Float.NaN, 0.5f))
++        beside.forEach {
++            assertFalse(two.tablet.act(SceneAct.Tap(it)))
++            assertFalse(two.tablet.move("finger", it))
++        }
++        two.toTheTv()
++        assertEquals(emptyList<String>(), two.onTheTv.inTurn)
++    }
++
++    @Test
++    fun `a picture that is too large leaves the last one`() {
++        two.tablet.show("small")
++        assertFalse(two.tablet.show("x".repeat(SceneDesk.MOST_STATE_CHARS + 1)))
++        two.toTheTv()
++        assertEquals(listOf("small"), two.onTheTv.states)
++    }
++
++    @Test
++    fun `touches do not pile up without end while nobody hears them`() {
++        val taken = (1..SceneTray.MOST_ACTS + 5).count { two.tablet.act(SceneAct.Key("next")) }
++        assertEquals(SceneTray.MOST_ACTS, taken)
++        two.toTheTv()
++        two.toTheTablet()
++        assertTrue("there is room again", two.tablet.act(SceneAct.Key("next")))
++    }
++
++    @Test
++    fun `no line in the log says what was shown, touched or typed`() {
++        Breadcrumbs.clear()
++        two.tablet.show("SECRET-PICTURE")
++        two.tablet.move("SECRET-FINGER", middle)
++        two.tablet.act(SceneAct.Typed("SECRET-WORD"))
++        two.tablet.act(SceneAct.Key("SECRET-KEY"))
++        two.tablet.show("SECRET-PICTURE".repeat(SceneDesk.MOST_STATE_CHARS))
++        two.tablet.act(SceneAct.Typed("SECRET-WORD".repeat(SceneDesk.MOST_TYPED_CHARS)))
++        two.toTheTv()
++        two.toTheTablet()
++        two.now += 60_000
++        two.toTheTv()
++        two.toTheTablet()
++        val lines = Breadcrumbs.snapshot().map { it.message }
++        assertTrue("it says how much went", lines.any { "sent=" in it })
++        assertEquals(emptyList<String>(), lines.filter { "SECRET" in it })
++        assertFalse("SECRET" in "${SceneAct.Typed("SECRET-WORD")} ${SceneAct.Key("SECRET-KEY")}")
++    }
++
++    private companion object {
++        const val WAITS_MS = 5_000L
++    }
++}
+diff --git a/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/SceneWireTest.kt b/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/SceneWireTest.kt
+new file mode 100644
+index 000000000..cf2c6007b
+--- /dev/null
++++ b/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/SceneWireTest.kt
+@@ -0,0 +1,62 @@
++package com.dewijones92.totum.playback.cast.scene
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++class SceneWireTest {
++    private val heard = HeardScene()
++    private val desk = SceneDesk(BetweenTwoDesks.KIDS, ToldSeal("a pairing"), heard)
++
++    private fun hears(packet: String) = desk.hear(ToldSeal("a pairing").seal(packet))
++
++    @Test
++    fun `the first version of a packet, letter by letter`() {
++        val two = BetweenTwoDesks()
++        two.tablet.show("""{"at":"map"}""")
++        two.tablet.move("finger", ScenePoint(0.25f, 0.5f))
++        two.tablet.act(SceneAct.Tap(ScenePoint(0.5f, 1f)))
++        two.tablet.act(SceneAct.Key("back"))
++        two.tablet.act(SceneAct.Typed("cat"))
++        two.tablet.end()
++        assertEquals(FIRST_VERSION, ToldSeal("a pairing").open(two.tablet.packet()))
++        assertEquals("""{"scene":"kids:1"}""", ToldSeal("a pairing").open(two.tv.packet()))
++        two.toTheTv()
++        assertEquals("""{"scene":"kids:1","got":6}""", ToldSeal("a pairing").open(two.tv.packet()))
++    }
++
++    @Test
++    fun `the first version is always understood`() {
++        hears(FIRST_VERSION)
++        assertEquals(listOf("""{"at":"map"}"""), heard.states)
++        assertEquals(listOf("finger" to ScenePoint(0.25f, 0.5f)), heard.moves)
++        val acts = listOf(SceneAct.Tap(ScenePoint(0.5f, 1f)), SceneAct.Key("back"), SceneAct.Typed("cat"))
++        assertEquals(acts, heard.acts)
++        assertEquals(1, heard.overs)
++    }
++
++    @Test
++    fun `what a later version adds is passed over, and the rest counts`() {
++        hears(
++            """{"scene":"kids:7","new":{"a":1},"acts":[{"n":1,"act":"shake","how":3},""" +
++                """{"n":2,"act":"tap","x":7.0,"y":0.5},{"n":3,"act":"key","text":"back","hard":true}]}""",
++        )
++        assertEquals(listOf<SceneAct>(SceneAct.Key("back")), heard.acts)
++        assertNull("nothing is owed but the news of what came", desk.also { it.packet() }.packetWithin(0))
++    }
++
++    @Test
++    fun `a packet that is broken is no packet`() {
++        val broken = listOf("", "{", "[]", "{}", """{"scene":7}""", """{"scene":"kids:1","state":{"n":"x"}}""")
++        broken.forEach { assertEquals(it, false, hears(it)) }
++        assertEquals(emptyList<String>(), heard.inTurn)
++    }
++
++    private companion object {
++        const val FIRST_VERSION =
++            """{"scene":"kids:1","state":{"n":1,"body":"{\"at\":\"map\"}"},""" +
++                """"moves":[{"n":2,"pointer":"finger","x":0.25,"y":0.5}],""" +
++                """"acts":[{"n":3,"act":"tap","x":0.5,"y":1.0},{"n":4,"act":"key","text":"back"},""" +
++                """{"n":5,"act":"typed","text":"cat"}],"over":6}"""
++    }
++}
+diff --git a/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/ScenesKnownTest.kt b/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/ScenesKnownTest.kt
+new file mode 100644
+index 000000000..2de984418
+--- /dev/null
++++ b/core/cast/src/test/kotlin/com/dewijones92/totum/playback/cast/scene/ScenesKnownTest.kt
+@@ -0,0 +1,40 @@
++package com.dewijones92.totum.playback.cast.scene
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class ScenesKnownTest {
++
++    @Test
++    fun `a TV that says nothing of scenes draws none`() {
++        listOf(null, "", "  ", ",", "kids", "kids:", "kids:0", "kids:new", "Kids:1", ":1").forEach {
++            assertFalse("$it", ScenesKnown.read(it).canDraw("kids", since = 1))
++        }
++    }
++
++    @Test
++    fun `it draws what it knows, up to its version`() {
++        val known = ScenesKnown.read("kids:2, karaoke:1")
++        assertTrue(known.canDraw("kids", since = 1))
++        assertTrue(known.canDraw("kids", since = 2))
++        assertFalse(known.canDraw("kids", since = 3))
++        assertTrue(known.canDraw("karaoke", since = 1))
++        assertFalse(known.canDraw("browser", since = 1))
++    }
++
++    @Test
++    fun `what a later TV adds behind a scene is passed over`() {
++        assertTrue(ScenesKnown.read("browser:1:another-app,kids:1").canDraw("browser", since = 1))
++        assertTrue(ScenesKnown.read("!?:9,kids:1").canDraw("kids", since = 1))
++    }
++
++    @Test
++    fun `it is read as it was said, each scene once`() {
++        val known = ScenesKnown(listOf(SceneId("kids", 1), SceneId("karaoke", 1), SceneId("kids", 2)))
++        assertEquals("karaoke:1,kids:2", known.onTheWire())
++        assertEquals(known.onTheWire(), ScenesKnown.read(known.onTheWire()).onTheWire())
++        assertEquals("", ScenesKnown.NONE.onTheWire())
++    }
++}
+-- 
+2.39.5
+

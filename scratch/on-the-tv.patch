@@ -1,0 +1,92 @@
+diff --git a/.github/workflows/tv.yml b/.github/workflows/tv.yml
+index 8da1ba7a9..89257a91f 100644
+--- a/.github/workflows/tv.yml
++++ b/.github/workflows/tv.yml
+@@ -13,6 +13,9 @@ on:
+       - "core/cast/build.gradle.kts"
+       - "core/cast/src/main/**"
+       - "core/cast/src/testFixtures/**"
++      - "core/kids/build.gradle.kts"
++      - "core/kids/src/main/**"
++      - "lib/kids/src/main/**"
+       - "lib/extractors/src/main/**"
+       - "lib/media3-ffmpeg/**"
+       - "tools/formats/make-tv-clips.sh"
+diff --git a/tools/ci/tv-app-made-of.sh b/tools/ci/tv-app-made-of.sh
+index 5e6d235d6..cb022c8fb 100755
+--- a/tools/ci/tv-app-made-of.sh
++++ b/tools/ci/tv-app-made-of.sh
+@@ -5,6 +5,7 @@
+ set -eu
+ set -- tv/src/main tv/build.gradle.kts core/android \
+     core/cast/src/main core/cast/build.gradle.kts core/domain/src/main core/domain/build.gradle.kts \
++    core/kids/src/main core/kids/build.gradle.kts lib/kids/src/main lib/kids/build.gradle.kts \
+     lib/common/src/main lib/common/build.gradle.kts \
+     lib/extractors/src/main lib/extractors/build.gradle.kts lib/media3-ffmpeg tools/ffmpeg \
+     gradle gradle.properties build.gradle.kts settings.gradle.kts
+diff --git a/tools/ci/tv_app_made_of_test.py b/tools/ci/tv_app_made_of_test.py
+index fa8eb4df8..28562b2f9 100644
+--- a/tools/ci/tv_app_made_of_test.py
++++ b/tools/ci/tv_app_made_of_test.py
+@@ -11,6 +11,7 @@ SCRIPT = ROOT / "tools/ci/tv-app-made-of.sh"
+ FILES = [
+     "tv/src/main/A.kt", "tv/build.gradle.kts", "core/android/build.gradle.kts",
+     "core/cast/src/main/A.kt", "core/cast/build.gradle.kts", "core/domain/src/main/A.kt", "core/domain/build.gradle.kts",
++    "core/kids/src/main/A.kt", "core/kids/build.gradle.kts", "lib/kids/src/main/A.kt", "lib/kids/build.gradle.kts",
+     "lib/common/src/main/A.kt", "lib/common/build.gradle.kts",
+     "lib/extractors/src/main/A.kt", "lib/extractors/build.gradle.kts",
+     "lib/media3-ffmpeg/build.gradle.kts", "tools/ffmpeg/build.sh",
+diff --git a/tv/build.gradle.kts b/tv/build.gradle.kts
+index a19a29f2a..aab5570ef 100644
+--- a/tv/build.gradle.kts
++++ b/tv/build.gradle.kts
+@@ -62,6 +62,7 @@ dependencies {
+     coreLibraryDesugaring(libs.desugar.jdk.libs)
+     implementation(project(":core:android"))
+     implementation(project(":core:cast"))
++    implementation(project(":core:kids"))
+     implementation(project(":lib:extractors"))
+     implementation(project(":lib:media3-ffmpeg"))
+ 
+diff --git a/tv/src/main/kotlin/com/dewijones92/totum/tv/OnlyToWeighIt.kt b/tv/src/main/kotlin/com/dewijones92/totum/tv/OnlyToWeighIt.kt
+new file mode 100644
+index 000000000..914b7adf2
+--- /dev/null
++++ b/tv/src/main/kotlin/com/dewijones92/totum/tv/OnlyToWeighIt.kt
+@@ -0,0 +1,24 @@
++package com.dewijones92.totum.tv
++
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import com.dewijones92.totum.kids.KidsMusicMadeHere
++import com.dewijones92.totum.kids.KidsSettings
++import com.dewijones92.totum.kids.Rounds
++import com.dewijones92.totum.kids.SilentKidsVoice
++import com.dewijones92.totum.kids.Voyage
++import com.dewijones92.totum.ui.kids.KidsGames
++import com.dewijones92.totum.ui.kids.Travels
++
++@Composable
++fun OnlyToWeighIt() {
++    val voice = remember { SilentKidsVoice() }
++    val music = KidsMusicMadeHere(rememberCoroutineScope())
++    KidsGames(
++        rounds = remember { Rounds(KidsSettings()) },
++        voice = voice,
++        travels = remember { Travels(Voyage(), KidsSettings(), voice, emptySet(), keep = {}) },
++        hears = { tune -> if (tune == null) music.stop() else music.play(tune) },
++    )
++}
+diff --git a/tv/src/main/kotlin/com/dewijones92/totum/tv/TvActivity.kt b/tv/src/main/kotlin/com/dewijones92/totum/tv/TvActivity.kt
+index 39e03da30..442f24147 100644
+--- a/tv/src/main/kotlin/com/dewijones92/totum/tv/TvActivity.kt
++++ b/tv/src/main/kotlin/com/dewijones92/totum/tv/TvActivity.kt
+@@ -36,6 +36,7 @@ class TvActivity : ComponentActivity() {
+         super.onCreate(savedInstanceState)
+         allowed = mayUseTheNetwork()
+         if (!allowed && savedInstanceState == null) ask()
++        if (intent.hasExtra("kids")) return setContent { TotumTheme(darkTheme = true) { OnlyToWeighIt() } }
+         setContent {
+             BackHandler(enabled = home.face !is TvFace.Waiting, onBack = ::back)
+             TotumTheme(darkTheme = true) {
