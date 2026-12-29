@@ -77,7 +77,11 @@ internal class SoundDecoderWatch(
         // One that follows by itself is announced again when the item before it is taken off the list.
         val followsByItself = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
         // Nothing replays an item that has nothing left, so the same one again is one that somebody started.
-        if (mediaItem?.mediaId != toldFor || (nothingWasLeft && !followsByItself)) toldFor = null
+        if (mediaItem?.mediaId != toldFor || (nothingWasLeft && !followsByItself)) {
+            toldFor = null
+            // The play() that starts the new item comes while the controller still has the tracks of the one before it.
+            nothingWasLeft = false
+        }
         if (followsByItself) judge()
     }
 

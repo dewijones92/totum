@@ -210,6 +210,7 @@ abstract class WithTheRealQueueAndRecovery {
         const val SOUND: String = "https://cdn.example.com/aaaaaaaaaaa.m4a"
         const val STREAM: String = "https://cdn.example.com/aaaaaaaaaaa.mp4"
         const val PLACE: Long = 600_000L
+        const val LATER_PLACE: Long = 660_000L
         const val NEAR_THE_START: Long = 5_000L
         const val A_MOMENT: Long = 2_000L
         val CANNOT_SHOW: PlaybackProblem.CannotDecode =

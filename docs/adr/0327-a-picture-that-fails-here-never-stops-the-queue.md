@@ -79,6 +79,8 @@ player holds. The next one is a rescue: a decoder that fails at the crossover fa
 **9. What is given up on does not run on in silence.** A track with no decoder is no error to the player. It ran on to a real end, and that end
 started the next item after a sleep timer that had fired already, played the last item over and over with repeat one, and counted it as
 played. It is now stopped as soon as nothing is left of it, before the next item is looked for. ▶️ tries it again and is always answered.
+The start of the next item is a ▶️ too, and the player's controller still has the stopped item's tracks then. So a new item is never judged at that
+moment, only once its own tracks are there: else one bad file would have the good ones after it passed over.
 
 **The 🎧 Listen button of such a message is gone**: its sound plays by itself. One button is left, the way out.
 

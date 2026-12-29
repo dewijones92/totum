@@ -120,6 +120,25 @@ class SoundDecoderWatchTest {
     }
 
     @Test
+    fun `an item started after one that was stopped is judged by its own tracks, not by those before it`() {
+        picture = false
+        tracksAre(ac4)
+        play(false)
+
+        moveTo("torrent:abc:8", Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+        play(true)
+        assertEquals("the tracks were still the last item's", listOf("torrent:abc:7"), events.map { it.itemId.value })
+        tracksAre(aac.copy(playing = true))
+        watch.onPlaybackStateChanged(Player.STATE_READY)
+        assertEquals("its sound plays", listOf("torrent:abc:7"), events.map { it.itemId.value })
+
+        moveTo("torrent:abc:9", Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+        tracksAre(dts)
+        assertEquals(listOf("torrent:abc:7", "torrent:abc:9"), events.map { it.itemId.value })
+        assertEquals(PlaybackProblem.CannotDecode(TrackKind.AUDIO, "DTS", "NO_SOUND_DECODER"), events.last().problem)
+    }
+
+    @Test
     fun `one crossover that is announced twice is told once, also when nothing of the item plays`() {
         picture = false
         sound = listOf(ac4)

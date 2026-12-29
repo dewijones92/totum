@@ -81,8 +81,10 @@ class APictureThatFailsNeverStopsTheQueueTest : WithTheRealQueueAndRecovery() {
 
         assertEquals(pictureOf(1080, VP9) to 2, failsHere())
         assertEquals(PLACE, controller.lastStartPositionMs)
-        controller.seekTo(PLACE)
+        // Another place each time: the fake keeps the last one, so the same place would prove nothing.
+        controller.seekTo(LATER_PLACE)
         assertEquals(pictureOf(720, AVC) to 3, failsHere())
+        assertEquals(LATER_PLACE, controller.lastStartPositionMs)
         assertEquals("a picture that goes on is not worth a message", emptyList<Boolean>(), told())
         controller.seekTo(PLACE)
 

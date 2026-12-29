@@ -38,7 +38,7 @@ import kotlin.time.Duration.Companion.seconds
  * Films whose picture no Android decoder takes, with the app's own player, queue and auto-advance.
  *
  * They are our own test clip, with its picture track relabelled as MPEG-1: a kind of video that the player's MP4 reader
- * knows, and that Android has no decoder for.
+ * knows, and that Android has no decoder for. The items that are only sound are the same clip without its picture.
  */
 class APictureNoDecoderTakesGoesOnAsSoundTest {
     @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
@@ -115,6 +115,29 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
         assertEquals("told that nothing of it plays", false, told.single().soundPlays)
     }
 
+    /**
+     * The queue stops the first one and then starts the second, whose tracks the player's controller does not know yet:
+     * until the service has answered it still gives those of the first.
+     */
+    @Test
+    fun aSoundNoDecoderTakesIsFollowedByTheNextOneAndThatOneStays() = runBlocking(Dispatchers.Main) {
+        queue.playAll(
+            listOf(
+                soundOnly("no-sound", clip.withASoundNoDecoderTakes()),
+                soundOnly("plays", clip),
+                soundOnly("plays-later", clip),
+            ),
+        )
+
+        assertPlays("plays", picture = false)
+        delay(IT_STAYS_FOR_MS)
+
+        assertEquals("passed over. ${whatHappened()}", "plays", controller.state.value?.itemId?.value)
+        assertEquals("it does not play on. ${whatHappened()}", true, controller.state.value?.isPlaying)
+        val said = told.map { it.title to it.soundPlays }
+        assertEquals("told once. ${whatHappened()}", listOf("no-sound" to false), said)
+    }
+
     @Test
     fun afterACrossoverItsSoundGoesOnToo() = runBlocking(Dispatchers.Main) {
         val asSound = MediaItemId("no-picture") to SoundOrPicture.Sound(SoundWhy.PICTURE_NOT_SHOWN_HERE)
@@ -178,6 +201,9 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
     /** A track of a kind that the reader does not know is no track to it. */
     private fun ByteArray.withoutItsSound() = relabelled("mp4a", "free")
 
+    /** AC-4, which Android phones have only when their maker paid for it. The box that says it is AAC goes too. */
+    private fun ByteArray.withASoundNoDecoderTakes() = relabelled("mp4a", "ac-4").relabelled("esds", "free")
+
     /** The last one in the file is the one in the track list, which stands after all the frames. */
     private fun ByteArray.relabelled(box: String, asBox: String): ByteArray {
         val at = String(this, ISO_8859_1).lastIndexOf(box)
@@ -185,7 +211,14 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
         return copyOf().also { asBox.toByteArray(ISO_8859_1).copyInto(it, at) }
     }
 
-    private fun film(id: String, bytes: ByteArray): PlayableItem {
+    private fun soundOnly(id: String, bytes: ByteArray) =
+        film(id, bytes.relabelled("avc1", "free")) { PlayHandle.Podcast(localPath = it) }
+
+    private fun film(
+        id: String,
+        bytes: ByteArray,
+        handle: (path: String) -> PlayHandle = PlayHandle::LocalVideo,
+    ): PlayableItem {
         val file = File(context.cacheDir, "$id.mp4").also { it.writeBytes(bytes) }
         files += file
         return PlayableItem(
@@ -196,7 +229,7 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
                 publishedAt = null,
                 duration = 90.seconds,
             ),
-            PlayHandle.LocalVideo(file.absolutePath),
+            handle(file.absolutePath),
         )
     }
 
@@ -204,6 +237,7 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
         const val TIMEOUT_MS = 60_000L
         const val NEAR_THE_END_MS = 87_000L
         const val NOT_TOLD_TWICE_WITHIN_MS = 1_500L
+        const val IT_STAYS_FOR_MS = 3_000L
         const val BEFORE_THE_NEXT_IS_IN_LINE_MS = 75_000L
         const val TRAIL = 25
     }
