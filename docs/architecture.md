@@ -36,6 +36,8 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:lib:exsurge` | pure JVM | Exsurge et Disce, the side quest: one sealed state machine and the stats. Android adapters in `app/…/exsurge/`. Deliberately not the shared seam in two places (ADRs 2, 3). |
 | `:core:karaoke` | pure JVM | The owner's karaoke page: its address, its format, which file plays (`KaraokePage`). `explicitApi()`. The app fetches the text and keeps what was chosen (`app/…/karaoke/`, ADR 305). |
 | `:lib:kids` | pure JVM | The kids' corner: `Round` and its four games, `Rounds`, the words and who made each clip. Screens in `app/…/ui/kids/` (ADR 285). `explicitApi()`. |
+| `:lib:extractors` | Android | `totumExtractors()`: Media3's extractors with what real files need (MP3 in an AVI cut into whole frames, an MKV whose tracks come last, the frame rate). Both Android apps read files with it. Builds for Android 7. Kover-exempt ([ADR 87](adr/0087-mp3-in-an-avi-is-cut-into-whole-frames.md)). |
+| `:lib:media3-ffmpeg` | Android | Media3's own FFmpeg sound decoder, its files unchanged, for Totum TV. The native half is built from FFmpeg's source on GitHub and is not in the repo. Builds for Android 7. Kover-exempt ([ADR 324](adr/0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md)). |
 | `:lib:reminders` | pure JVM | The reminder kit shared by the side quests (ADR 17); its Android half is `app/…/reminders/kit/`. |
 | `:lib:dailyalarms` | pure JVM | Daily alarms (ADR 18): `DailyAlarm` and the per-day state machine. Android half in `app/…/dailyalarms/`. |
 | `:lib:stats` | pure JVM | The stats log's events and every aggregation (ADR 44). |

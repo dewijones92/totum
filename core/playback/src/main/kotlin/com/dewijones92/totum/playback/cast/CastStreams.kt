@@ -141,7 +141,7 @@ internal class CastStreams(
             onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
             format = format,
         ) {
-            if (format != CastFormat.DASH) given = server.originalFor(castItem, NEARBY, takes) as? Original.Given
+            given = server.originalFor(castItem, NEARBY, takes) as? Original.Given
             given?.url ?: server.urlFor(castItem, format)
         } ?: return null
         val whole = given ?: return NearbyStream(routed.url, routed.direct, showsAPicture(item, castItem, routed.url))

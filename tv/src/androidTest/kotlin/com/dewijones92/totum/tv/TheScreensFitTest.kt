@@ -9,6 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.playback.cast.control.CannotPlay
+import com.dewijones92.totum.playback.cast.control.CannotPlay.Part
+import com.dewijones92.totum.playback.cast.control.CannotPlay.Why
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
@@ -76,6 +79,12 @@ class TheScreensFitTest {
         Screen(it, TvFace.Playing(LONG_PHONE, title, "Totum", now, fromAnotherApp = another))
     }
 
+    private fun ActivityScenario<TvActivity>.misses(name: String, part: Part, why: Why, kind: String, words: String) =
+        shows(name, listOf(words, "From $LONG_PHONE")) {
+            val now = TvPlayerNow(playing = true, durationMs = 60_000L, cannot = listOf(CannotPlay(part, why, kind)))
+            Screen(it, TvFace.Playing(LONG_PHONE, "A film made for this test", "Totum", now, fromAnotherApp = true))
+        }
+
     private fun ActivityScenario<TvActivity>.settings(name: String) {
         val others = (instrumentation.targetContext.applicationContext as TvApp).home.others
         val senders = listOf(Sender("10.0.0.5", "A laptop"), Sender("10.0.0.6", LONG_PHONE))
@@ -117,6 +126,9 @@ class TheScreensFitTest {
         val photo = TvFailure(TvFailure.Kind.NOT_TAKEN, "a photo")
         tv.fails("tv-cannot-take$size", photo, "only films and sound", another = true)
         tv.fails("tv-protected$size", TvFailure(TvFailure.Kind.PROTECTED), "It is protected", another = true)
+        tv.misses("tv-no-picture$size", Part.PICTURE, Why.NO_DECODER, "video/av01", "this TV cannot show AV1")
+        tv.misses("tv-no-sound$size", Part.SOUND, Why.STOPPED, "audio/ac4", "this TV cannot play AC-4")
+        tv.misses("tv-too-slow$size", Part.PICTURE, Why.TOO_SLOW, "video/hevc", "too slow for this picture")
     }
 
     @Test

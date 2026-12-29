@@ -54,7 +54,8 @@ internal class TvHome(private val context: Context) {
     val notes = TvNotes(context)
     val front = TvFront(context, notes)
     val ready: TvReady = TvReady(context, prefs, memory, others)
-    val player = ExoTvPlayer(context, TvVolume(context), front::show)
+    private val plays = WhatThisTvPlays(context)
+    val player = ExoTvPlayer(context, TvVolume(context), plays::now, show = front::show)
 
     val receiver = TvReceiver(
         memory = memory,
@@ -73,7 +74,7 @@ internal class TvHome(private val context: Context) {
     )
 
     private val renderer by lazy {
-        TvRenderer(receiver.others, memory.tvId, { announcedName(facts.name) }, decoders = ::decodersOfThisTv)
+        TvRenderer(receiver.others, memory.tvId, { announcedName(facts.name) }, decoders = plays::kinds)
     }
     private val announcer = TvAnnouncer(context, onBack = { renderer.networkIsBack() }) { network = it }
     private val hearsSearches by lazy {

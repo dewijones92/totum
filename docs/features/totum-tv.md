@@ -53,8 +53,8 @@ If it does not come by itself, open Totum TV on the TV and send it again. No rea
 | The Google Cast button | **No, and it cannot be built.** The app checks for a certificate that only Google gives to makers. |
 | AirPlay on an iPhone or a Mac | **No.** Apple's devices want a secret handshake. Totum TV does not say that it can. Use an app that speaks DLNA. |
 
-- **What plays:** films and sound that this TV has a decoder for, also live lists (HLS) and DASH. Totum TV tells the other app exactly
-  which. Not yet: photos, and an album without gaps ([todo](../todos/totum-tv-receives-more-from-other-apps.md)).
+- **What plays:** films and sound that this TV or Totum TV has a decoder for, also live lists (HLS) and DASH. Totum TV tells the other app
+  exactly which. If only the picture or only the sound can be played, that half plays, and the TV says what is missing. Not yet: photos, and an album without gaps ([todo](../todos/totum-tv-receives-more-from-other-apps.md)).
 - **What does not play says why**, on the TV: no decoder, protected, a photo, not at a web address, or it could not be fetched.
 - **The remote:** OK pauses and plays, left goes back 10 s, right goes on 30 s, Back twice stops.
 - **While a Totum phone has the TV**, other apps are told that it is taken. When one comes, what another app plays ends.
@@ -78,6 +78,20 @@ If it does not come by itself, open Totum TV on the TV and send it again. No rea
   was pressed there or it is on mobile data.
 - **The remote:** OK pauses and plays, left and right go back and forward, the next and previous buttons move the phone's queue, Back
   twice stops. Each asks the phone.
+
+## What plays, and who decodes it
+
+Totum TV gets the original file and plays it itself ([ADR 324](../adr/0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md)).
+
+| | In this order |
+|---|---|
+| **Sound** | passed on to a soundbar that takes it, the TV's own decoder, Totum TV's own (Dolby Digital and Digital Plus, TrueHD, DTS, ALAC, FLAC, Opus and more) |
+| **Picture** | the TV's hardware, Android's software. Totum TV brings none of its own |
+
+- **A decoder that gives up**, or shows no picture for eight seconds, is followed by the next one, from the same place.
+- **What the TV cannot play** it tells the phone exactly, so that the phone can send it another way.
+- **Too slow:** when a third of the frames are missed for six seconds, the TV says so to the phone and on the screen, and plays on.
+- YouTube comes as before: picture and sound apart, packed by the phone.
 
 ## Ready without being open
 
@@ -134,6 +148,9 @@ HEVC 2160p. Play it on the phone, or on another device."
 `[tv-receiver]`: `"<name>" is here [codecs=… height=…]`, each load, and why a TV did not come. `tv=` in the line about found devices
 counts the Totum TVs.
 
+`[tv-player]`, on the TV itself: which decoder has the picture and which the sound, whether the sound is passed on, each decoder that gave up and
+what came after it, what of a load cannot be played, and how many frames were missed. `[tv-receiver]` there: `this TV says it plays …`.
+
 On the TV itself, `[tv-dlna]`: what it lists, on which network it can be found, each device that sent something, whether it was allowed, and why
 a call was refused. Addresses and titles of what is sent are not logged.
 
@@ -141,7 +158,6 @@ a call was refused. Addresses and titles of what is sent are not logged.
 
 - More from other apps: photos, and albums without gaps ([todo](../todos/totum-tv-receives-more-from-other-apps.md)).
 - Photos, and the album picture with a song: [the next pull request](../todos/totum-tv-photos-and-album-pictures.md).
-- Sound the TV has no decoder for (Dolby, DTS), and telling the phone more exactly what it plays:
-  [Totum TV decodes for itself](../todos/totum-tv-decodes-for-itself.md).
+- The phone converting what the TV says it cannot play (ADR 323).
 - Subtitles, and an update check on the TV.
 - On the TV's screen a tablet is still called "the phone". On the tablet itself every text says "tablet".
