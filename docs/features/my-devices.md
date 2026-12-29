@@ -21,12 +21,16 @@ Home server.
 - **✏️ Change its name** for this device. The server learns a name only from a sign-in, so it opens the sign-in page once more.
 - **▶️ YouTube is separate**: what this page cannot see or end, and a button to Google's page that can.
 - **Touch a device** for its own page: everything it told of itself, and a **label, an emoji and a note** that you give it. They stay on
-  this device and in its backup, and follow a device that signs in anew. The row shows the main facts: 🟢 now, 🟡 today or ⚪ long ago, phone,
+  this device and in its backup. They find a device that signs in anew by the four letters at the end of its name, so one that had none
+  stays with the old sign-in. The row shows the main facts: 🟢 now, 🟡 today or ⚪ long ago, phone,
   tablet or TV, battery, network, how many items wait, what it plays on, and Totum's version, with ⬆️ when it is out of date.
 - **🆕** marks a sign-in that was not there when this device last looked, until the page is left.
 - With no home server, no sign-in, no answer or an old server there is a line for each, with the button that helps.
 
-This device signs itself out where it always did: Settings, Home server. Another address there ends its sign-in too.
+This device signs itself out where it always did: Settings, Home server. Another address there takes the sign-in off this device only: the
+old server keeps it on its list until it is signed out there, or has not been used for a month. Close Totum and open it again after another
+address: until then what was opened with the old one (torrent search, ✨ Ask, the Pi's devices, Jellyfin, the downloads at home) still asks
+the old server, and sends it the token of the new one after a sign-in there.
 
 ## How it is built
 

@@ -27,8 +27,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SharedPlaylistItemEntity::class,
         SharedPlaylistWaitingEntity::class,
         SharedPlaylistStateEntity::class,
+        ItemLabelEntity::class,
     ],
-    version = 33,
+    version = 34,
     exportSchema = false,
 )
 @Suppress("TooManyFunctions")
@@ -57,6 +58,8 @@ public abstract class TotumDatabase : RoomDatabase() {
     public abstract fun channelLatestDao(): ChannelLatestDao
 
     public abstract fun sharedPlaylistDao(): SharedPlaylistDao
+
+    public abstract fun itemLabelDao(): ItemLabelDao
 
     public companion object {
         public fun build(context: Context): TotumDatabase =
@@ -99,7 +102,21 @@ public abstract class TotumDatabase : RoomDatabase() {
                 MIGRATION_30_31,
                 MIGRATION_31_32,
                 MIGRATION_32_33,
+                MIGRATION_33_34,
             )
+
+        /** What is known of items and channels (ADR 343): one new table. */
+        private val MIGRATION_33_34 = object : Migration(33, 34) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `item_labels` " +
+                        "(`about` TEXT NOT NULL, `id` TEXT NOT NULL, `saidBy` TEXT NOT NULL, `voices` TEXT, " +
+                        "`clip` TEXT, `fullId` TEXT, `fullAtMs` INTEGER, " +
+                        "`rules` INTEGER NOT NULL, `setAtEpochMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`about`, `id`, `saidBy`))",
+                )
+            }
+        }
 
         /** What the shared playlists know (ADR 296): new tables only, no row that was there is touched. */
         private val MIGRATION_32_33 = object : Migration(32, 33) {

@@ -2,7 +2,7 @@
 title: A long silence cut on a video is paid out in short clock jumps
 kind: adr
 status: accepted
-updated: 2026-11-13
+updated: 2026-12-29
 ---
 
 # 163. A long silence cut on a video is paid out in short clock jumps
@@ -67,3 +67,6 @@ owed, zero once paid, never on audio-only, and zero after a seek), `HeardClockTe
 whole cut arrives, reported once, a seek forgets, the end pays the rest), `SilenceCutStatsTest`, `SilenceCutPauseFramesTest`
 (which frames fall in the owed cut, the 30 ms tolerance, nothing dropped when nothing is owed, the last frame kept).
 The picture itself is `SilenceIsReallyCutTest` on a device, red against the capped build and green with the renderer.
+It judged by the share of drawn frames that came from the sound (85%) until 2026-12-29. On a slow machine that share was 83%
+and 84% with the picture where it should be, so it now judges by the frames drawn in each pause and by the renderer's own
+count of the frames it left out (`PictureWithTheSound`). The count is 0 without the renderer, however fast the machine is.
