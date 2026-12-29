@@ -2801,7 +2801,8 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | The stopwatch and its laps, over a restart too | JVM unit | `:lib:clock` `StopwatchTest` |
 | The colours, the steps, the soft signs, when the screen stays on, the small shifts | JVM unit | `:lib:clock` `BigViewRulesTest` |
 | One alarm for the soonest end; one sound for two ends; a refused sound; a locked clock refuses every change and still ends; unlocking stops the sound; timers live on without the process; a report without names | JVM unit | `:app` `ClockControllerTest` |
-| What plays here is lowered and comes back, other apps are asked | JVM unit | `:app` `LoweredPlaybackTest` |
+| What plays here is lowered and comes back, other apps are asked; a sign that is over while the end still sounds | JVM unit | `:app` `LoweredPlaybackTest` |
+| A sound during the sleep timer's fade never makes the player louder, and gives back where the fade is by then | JVM unit | `:core:playback` `PlayerLoudnessTest`, `SleepTimerFadeTest` (1 new) |
 | Why an end would not be heard | JVM unit | `:app` `EndSoundTroubleTest` |
 | The disc stands out from the dial, and its colours differ without red and green | JVM unit | `:app` `TheDiscCanBeSeenTest` |
 | Which view a key, a shortcut or a locked clock shows; when the digits change | JVM unit | `:app` `WhatTheBigViewShowsTest` |

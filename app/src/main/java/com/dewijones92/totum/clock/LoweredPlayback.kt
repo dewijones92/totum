@@ -8,7 +8,7 @@ class LoweredPlayback(
     private val playback: PlaybackController,
     private val otherApps: SoundRoom,
 ) : SoundRoom {
-    private var lowered = false
+    private var lowered: AutoCloseable? = null
     private var taken = false
 
     override fun take() {
@@ -17,9 +17,8 @@ class LoweredPlayback(
         val playing = playback.state.value
         val here = playing != null && playing.isPlaying && playing.castDeviceName == null && !playing.onCastDevice
         if (here) {
-            lowered = true
-            Diag.log(ClockController.TAG, "dewidebug clock sound: our own player goes on, at $LOWERED of its loudness")
-            playback.setFadeLevel(LOWERED)
+            Diag.log(ClockController.TAG, "dewidebug clock sound: our own player goes on, lowered")
+            lowered = playback.lowerForASound()
         } else {
             Diag.log(
                 ClockController.TAG,
@@ -33,17 +32,13 @@ class LoweredPlayback(
     override fun giveBack() {
         if (!taken) return
         taken = false
-        if (lowered) {
-            lowered = false
-            playback.setFadeLevel(FULL)
-            Diag.log(ClockController.TAG, "dewidebug clock sound over: our own player is at its old loudness")
+        val ours = lowered
+        lowered = null
+        if (ours != null) {
+            ours.close()
+            Diag.log(ClockController.TAG, "dewidebug clock sound over: it no longer lowers our own player")
         } else {
             otherApps.giveBack()
         }
-    }
-
-    companion object {
-        const val LOWERED = 0.25f
-        const val FULL = 1f
     }
 }

@@ -2,6 +2,8 @@ package com.dewijones92.totum.clock
 
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.PlayerLoudness.Companion.FULL
+import com.dewijones92.totum.playback.PlayerLoudness.Companion.LOWERED
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.reminders.kit.SoundRoom
 import org.junit.Assert.assertEquals
@@ -43,7 +45,7 @@ class LoweredPlaybackTest {
         room.take()
         room.giveBack()
         room.giveBack()
-        assertEquals(listOf(LoweredPlayback.LOWERED, LoweredPlayback.FULL), playback.fadeLevels)
+        assertEquals(listOf(LOWERED, FULL), playback.heardLevels)
         assertEquals(emptyList<String>(), asked)
     }
 
@@ -56,7 +58,7 @@ class LoweredPlaybackTest {
         room.take()
         room.giveBack()
         assertEquals(listOf("take", "give back", "take", "give back"), asked)
-        assertEquals(emptyList<Float>(), playback.fadeLevels)
+        assertEquals(emptyList<Float>(), playback.heardLevels)
     }
 
     @Test
@@ -65,6 +67,31 @@ class LoweredPlaybackTest {
         room.take()
         playing(plays = false)
         room.giveBack()
-        assertEquals(LoweredPlayback.FULL, playback.fadeLevels.last())
+        assertEquals(FULL, playback.heardLevels.last())
+    }
+
+    @Test
+    fun `a sign that is over while the end still sounds leaves the player lowered`() {
+        val sign = LoweredPlayback(playback, otherApps)
+        playing()
+        sign.take()
+        room.take()
+        sign.giveBack()
+        assertEquals(LOWERED, playback.heardLevels.last())
+        room.giveBack()
+        assertEquals(FULL, playback.heardLevels.last())
+    }
+
+    @Test
+    fun `a sound during the sleep fade never makes the player louder`() {
+        playing()
+        playback.setFadeLevel(NEARLY_SILENT)
+        room.take()
+        room.giveBack()
+        assertEquals(listOf(NEARLY_SILENT, NEARLY_SILENT * LOWERED, NEARLY_SILENT), playback.heardLevels)
+    }
+
+    private companion object {
+        const val NEARLY_SILENT = 0.05f
     }
 }

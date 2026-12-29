@@ -37,7 +37,7 @@ Decision: [ADR 337](../adr/0337-a-clock-that-can-be-read-across-a-table.md). Ala
   seconds, also after a restart. It does not hold Android itself: the home gesture still works.
 - **The end**: a smiling sun, "🌟 Time's up" and a soft chime. A tap anywhere stops the sound. While locked it says to hold the padlock for
   3 seconds, which unlocks and stops the sound in one go. Then ✅ Done, ➕ 1 min or 🔁 Again.
-- Over a podcast or a film the sound is lowered and comes back. It does not stop.
+- A podcast or a film is lowered while it sounds, and comes back. It does not stop. One that is fading out for the sleep timer goes on fading.
 
 ## When it cannot ring
 

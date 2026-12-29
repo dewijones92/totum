@@ -33,7 +33,9 @@ sound; a full-screen notification that opens the big view over the lock screen w
 a film is not covered. An end that is noticed over 30 minutes late makes no sound.
 
 **4. One sound for all timers that end together**, soft and struck every five seconds, for as long as was chosen (30 seconds at first).
-What Totum plays here is lowered through `PlaybackController.setFadeLevel` and goes on. Asking Android for room would have paused it,
+What Totum plays here is lowered through `PlaybackController.lowerForASound` and goes on. The player's loudness has one owner,
+`PlayerLoudness`: the sleep timer's fade times a quarter while any sound asks for room. So a chime never lifts a player that is fading out
+for sleep, and it stays lowered until the last sound is over. Asking Android for room would have paused it,
 because talk pauses where music is lowered. Other apps are asked in the usual way.
 
 **5. The big view is a disc that shrinks**, for somebody who cannot read numbers, with the digits beside it. Its edge moves as a clock's
@@ -80,5 +82,5 @@ On GitHub, on an emulator with Android 15 ([run](https://github.com/dewijones92/
 Not tried: a real phone or tablet, a real night in Doze, a real restart, and how loud the chime is in a room.
 
 Tests: `:lib:clock` (counting, asking, ready-made timers, stopwatch, the rules of the big view, the codec); `:app` `ClockControllerTest`,
-`LoweredPlaybackTest`, `EndSoundTroubleTest`, `TheDiscCanBeSeenTest`, `WhatTheBigViewShowsTest`, `PadlockTest`; instrumented
-`TheBigClockTest`, `ATimerEndsWithTheScreenOffTest`.
+`LoweredPlaybackTest`, `EndSoundTroubleTest`, `TheDiscCanBeSeenTest`, `WhatTheBigViewShowsTest`, `PadlockTest`; `:core:playback`
+`PlayerLoudnessTest`, `SleepTimerFadeTest`; instrumented `TheBigClockTest`, `ATimerEndsWithTheScreenOffTest`.
