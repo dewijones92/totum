@@ -213,8 +213,12 @@ class HomeServerSignInTest {
         }
 
         assertEquals(
-            "Only My devices reads the address on every call too. Anything else uses tokenAt(base)",
-            listOf("val token = { appPreferences.settings.value.homeServerToken }"),
+            "JellyfinResumeStore compares it to see a new sign-in, and sends it nowhere. My devices reads the " +
+                "address on every call too. Anything else uses tokenAt(base)",
+            listOf(
+                "signIn = { appPreferences.settings.value.homeServerToken },",
+                "val token = { appPreferences.settings.value.homeServerToken }",
+            ),
             asks,
         )
     }
