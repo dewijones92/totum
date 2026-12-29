@@ -48,7 +48,7 @@ internal class PinPairing(
 
     fun isPaired(device: DiscoveredDevice): Boolean = when (device.protocol) {
         DiscoveredProtocol.TOTUM_TV -> tvs.secretFor(device.deviceId.orEmpty()) != null
-        DiscoveredProtocol.AIRPLAY -> !device.requiresPairing || credentialsOf(device) != null
+        DiscoveredProtocol.AIRPLAY -> !device.requiresPairing || credentials.of(device) != null
         DiscoveredProtocol.CHROMECAST, DiscoveredProtocol.DLNA -> true
     }
 
@@ -58,14 +58,11 @@ internal class PinPairing(
             device.protocol == DiscoveredProtocol.TOTUM_TV && tvs.stayOf(device.deviceId.orEmpty()) == null ->
                 askWhoseTv(device)
         }
-        return if (device.protocol == DiscoveredProtocol.AIRPLAY) credentialsOf(device) else null
+        return if (device.protocol == DiscoveredProtocol.AIRPLAY) credentials.of(device) else null
     }
 
+    /** What the dialog that is open asked for: a PIN, whose TV it is, or both. */
     fun submit(pin: String, choice: StayChoice?) = answer(Said(pin.trim(), choice))
-
-    fun answerWhoseTv(choice: StayChoice?) {
-        if (shown.value is NearbyPairingUiState.WhoseTv) answer(Said(choice = choice))
-    }
 
     fun retry() {
         if (shown.value is NearbyPairingUiState.Failed) answer(Said())
@@ -75,9 +72,6 @@ internal class PinPairing(
     fun letGo(device: DiscoveredDevice) {
         asking?.takeIf { it.device.id == device.id }?.let(::end)
     }
-
-    private fun credentialsOf(device: DiscoveredDevice): HapCredentials? =
-        credentials.load(NearbyDeviceController.credentialKey(device))
 
     @Synchronized
     private fun answer(words: Said) {
@@ -169,3 +163,6 @@ internal class PinPairing(
         const val TAG = "nearby-cast"
     }
 }
+
+private fun AirPlayCredentialStore.of(device: DiscoveredDevice): HapCredentials? =
+    load(NearbyDeviceController.credentialKey(device))
