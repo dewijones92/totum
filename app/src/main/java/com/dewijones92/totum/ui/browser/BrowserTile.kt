@@ -23,8 +23,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.browser.BrowserApp
 import com.dewijones92.totum.data.update.Release
-import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.update.UpdateInstall
+import com.dewijones92.totum.update.isFor
 
 @Composable
 internal fun BrowserTile(browser: BrowserApp?) {
@@ -39,15 +39,14 @@ internal fun BrowserTile(browser: BrowserApp?) {
         resumed++
         onPauseOrDispose {}
     }
-    LaunchedEffect(isInstalled, resumed) { browser.check.checkAtTheFront() }
+    LaunchedEffect(isInstalled, resumed) { browser.look() }
+    val newer = remember(status, resumed) { browser.newer(status) }
     BrowserTile(
         isInstalled = isInstalled,
-        newer = (status as? UpdateStatus.OutOfDate)?.latest,
-        install = install,
+        newer = newer,
+        install = install.takeUnless { it is UpdateInstall.Ready && !it.isFor(newer) } ?: UpdateInstall.Idle,
         onOpen = { browser.open(context) },
-        onGet = {
-            if (install is UpdateInstall.Ready) browser.installer.install(context) else browser.installer.start()
-        },
+        onGet = { browser.get(context, newer) },
     )
 }
 

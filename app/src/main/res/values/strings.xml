@@ -1318,6 +1318,7 @@
     <string name="browser_tile_asking">⏳ Looking for the newest browser…</string>
     <string name="browser_tile_loading">⬇️ Downloading the browser: %1$d%%</string>
     <string name="browser_tile_ready">✅ The browser is downloaded and checked. Tap to install it.</string>
+    <string name="browser_notice_ready">✅ %1$s v%2$s is downloaded. Install it in Totum: Library, 🌐 Browser</string>
     <string name="browser_tile_allow">✅ The browser is downloaded and checked. Allow Totum to install apps, then tap here again.</string>
     <string name="browser_tile_failed">⚠️ The browser did not arrive: %1$s. Tap to try again.</string>
     <string name="browser_tile_later">⏳ A newer browser is being put up just now. Try again in a few minutes.</string>

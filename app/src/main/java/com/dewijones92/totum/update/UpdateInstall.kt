@@ -33,6 +33,9 @@ sealed interface UpdateInstall {
     ) : UpdateInstall
 }
 
+internal fun UpdateInstall.isFor(newest: Release?): Boolean =
+    this is UpdateInstall.Ready && (newest == null || release.version == newest.version)
+
 val UpdateInstall.summary: String
     get() = when (this) {
         UpdateInstall.Idle -> "idle"

@@ -31,7 +31,11 @@ interface UpdateNews {
     fun why(reason: FetchReason): String?
 }
 
-class UpdateNotices(private val context: Context, private val noticeId: Int = TOTUM_NOTICE) : UpdateNews {
+class UpdateNotices(
+    private val context: Context,
+    private val noticeId: Int = TOTUM_NOTICE,
+    @param:StringRes private val readyWords: Int = R.string.update_notice_ready,
+) : UpdateNews {
 
     override fun downloading(release: Release, percent: Int) {
         val title = says(R.string.update_notice_downloading, release)
@@ -39,7 +43,7 @@ class UpdateNotices(private val context: Context, private val noticeId: Int = TO
     }
 
     override fun ready(release: Release) =
-        post(release, says(R.string.update_notice_ready, release))
+        post(release, says(readyWords, release))
 
     override fun refused(release: Release, why: String) =
         post(release, says(R.string.update_notice_refused, release, why))

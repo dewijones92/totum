@@ -4,16 +4,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.net.OkHttpTextFetcher
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.GitHubLatestRelease
+import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.ReleaseSource
 import com.dewijones92.totum.data.update.ReleasedApp
+import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.sister.KidLockQuestion
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.UpdateNotices
+import com.dewijones92.totum.update.isFor
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.OkHttpClient
 
@@ -23,6 +27,17 @@ class BrowserApp(
     val installer: AppUpdateInstaller,
 ) {
     val isInstalled: Boolean get() = versionOf(context) != NOT_INSTALLED
+
+    private val looks = LooksForABrowser(check) { versionOf(context) }
+
+    suspend fun look() = looks.look()
+
+    fun newer(status: UpdateStatus): Release? =
+        (status as? UpdateStatus.OutOfDate)?.latest?.takeIf { it.version.toString() != versionOf(context) }
+
+    fun get(from: Context, newer: Release?) {
+        if (installer.state.value.isFor(newer)) installer.install(from) else installer.start()
+    }
 
     fun open(from: Context): Boolean {
         val launch = context.packageManager.getLaunchIntentForPackage(KidLockQuestion.BROWSER) ?: return false
@@ -51,7 +66,7 @@ class BrowserApp(
                 check,
                 app,
                 KidLockQuestion.BROWSER,
-                UpdateNotices(context, UpdateNotices.BROWSER_NOTICE),
+                UpdateNotices(context, UpdateNotices.BROWSER_NOTICE, R.string.browser_notice_ready),
             )
             return BrowserApp(context, check, installer)
         }
