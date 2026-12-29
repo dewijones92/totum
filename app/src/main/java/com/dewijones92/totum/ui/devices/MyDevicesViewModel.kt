@@ -16,11 +16,13 @@ import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.settings.AppPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** Who is signed in to the home server, what is known about them, and what ending those sign-ins came to (ADR 341). */
@@ -71,6 +73,9 @@ class MyDevicesViewModel(
         SIGNED_OUT_THERE,
         NO_ANSWER,
         SERVER_TOO_OLD,
+
+        /** Cancel was touched in the progress strip. */
+        STOPPED,
         SOMETHING_ELSE,
     }
 
@@ -95,7 +100,8 @@ class MyDevicesViewModel(
 
     /** Asks the server again. What is on the page stays until the answer is there. */
     fun refresh() {
-        looking?.cancel()
+        // Forgotten first: one that ends for a newer one has nothing to say about the page.
+        looking.also { looking = null }?.cancel()
         val settings = preferences.settings.value
         val missing = when {
             settings.homeServerBase.isBlank() -> Why.NO_SERVER_SET_UP
@@ -109,19 +115,35 @@ class MyDevicesViewModel(
         }
         if (shown.value is UiState.NoList) shown.value = UiState.Asking
         looking = viewModelScope.launch {
-            operations.track("my-devices", OperationKind.TASK, words.looking) {
-                when (val answer = mine.signedIn.list()) {
-                    is HomeAnswer.Ok -> OperationEnd.Done(answer.value.size).also {
-                        listedFor = settings.homeServerToken
-                        list(answer.value)
-                        lookUp(answer.value)
-                    }
-                    is HomeAnswer.No -> OperationEnd.Failed(answer.reason).also {
-                        noList(answer, askedWith = settings.homeServerToken)
-                    }
+            val thisLook = coroutineContext.job
+            try {
+                val end = operations.track("my-devices", OperationKind.TASK, words.looking) {
+                    look(settings.homeServerToken)
                 }
+                if (end is OperationEnd.Failed) nothingMoreComes(Why.SOMETHING_ELSE, end.why)
+            } catch (cancelled: CancellationException) {
+                if (looking === thisLook) nothingMoreComes(Why.STOPPED)
+                throw cancelled
             }
         }
+    }
+
+    private suspend fun look(askedWith: String): OperationEnd = when (val answer = mine.signedIn.list()) {
+        is HomeAnswer.Ok -> OperationEnd.Done(answer.value.size).also {
+            listedFor = askedWith
+            list(answer.value)
+            lookUp(answer.value)
+        }
+        is HomeAnswer.No -> OperationEnd.Failed(answer.reason).also { noList(answer, askedWith) }
+    }
+
+    /** Whatever still says that it is asking, says from now on that it is not, so that there is a way to ask again. */
+    private fun nothingMoreComes(why: Why, reason: String? = null) {
+        val (list, facts) = (shown.value == UiState.Asking) to (told.value.facts == Facts.ASKING)
+        if (!list && !facts) return
+        Diag.log(TAG, "dewidebug my devices: the look is over with questions open [list=$list facts=$facts]")
+        shown.update { now -> if (now == UiState.Asking) UiState.NoList(why, reason) else now }
+        told.update { now -> if (now.facts == Facts.ASKING) now.copy(facts = Facts.NOT_NOW) else now }
     }
 
     private suspend fun lookUp(found: List<SignedInDevice>) {

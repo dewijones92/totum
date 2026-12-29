@@ -21,6 +21,7 @@ import com.dewijones92.totum.ui.devices.MyDevicesViewModel.UiState
 import com.dewijones92.totum.ui.devices.MyDevicesViewModel.Why
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -120,6 +121,55 @@ class MyDevicesViewModelTest {
         devices.instead = null
 
         assertEquals(UiState.Listed(phone, listOf(tablet, twin)), opened())
+    }
+
+    private fun TestScope.cancelledInTheStrip() {
+        operations.cancel(operations.running.value.single().id)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `Cancel in the strip leaves a page that says so and can ask again`() = test {
+        signedIn()
+        devices.beforeListing = { awaitCancellation() }
+        assertEquals(UiState.Asking, opened())
+
+        cancelledInTheStrip()
+        assertEquals(UiState.NoList(Why.STOPPED), viewModel.state.value)
+
+        devices.beforeListing = {}
+        assertEquals(UiState.Listed(phone, listOf(tablet, twin)), opened())
+    }
+
+    @Test
+    fun `Cancel while the facts are asked for keeps the list, and nothing says that it is still asking`() = test {
+        signedIn()
+        book.beforeAnswering = { awaitCancellation() }
+        opened()
+        assertEquals(Facts.ASKING, about.facts)
+
+        cancelledInTheStrip()
+
+        assertEquals(UiState.Listed(phone, listOf(tablet, twin)), listed)
+        assertEquals(Facts.NOT_NOW, about.facts)
+    }
+
+    @Test
+    fun `a look that ends for a newer one does not say that it was stopped`() = test {
+        signedIn()
+        devices.beforeListing = { awaitCancellation() }
+        opened()
+
+        assertEquals(UiState.Asking, opened())
+        assertEquals(Facts.ASKING, about.facts)
+    }
+
+    @Test
+    fun `a look that breaks does not leave the page asking`() = test {
+        signedIn()
+        devices.beforeListing = { error("broken") }
+
+        assertEquals(UiState.NoList(Why.SOMETHING_ELSE, "broken"), opened())
     }
 
     @Test

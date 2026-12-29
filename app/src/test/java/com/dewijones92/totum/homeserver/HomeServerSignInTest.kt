@@ -19,6 +19,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 class HomeServerSignInTest {
@@ -34,20 +35,30 @@ class HomeServerSignInTest {
     @After
     fun stop() = server.close()
 
-    private fun arriving(link: (state: String) -> SignInParts, begun: Boolean = true): HomeServerSignIn = runBlocking {
+    private val askedAt = mutableListOf<String>()
+
+    private fun signIn(act: suspend (HomeServerSignIn) -> Unit): HomeServerSignIn = runBlocking {
         val scope = CoroutineScope(coroutineContext + Job())
-        val signIn = HomeServerSignIn(
-            HomeSignIn(store),
-            HomeSignInClient(OkHttpClient()) { server.url("/").toString().trimEnd('/') },
-            preferences,
-            Operations(),
-            scope,
-            "Signing in",
-        )
-        if (begun) signIn.begin("home.example", "Pixel 7")
-        signIn.arrived(link(store.pending?.state.orEmpty())) { told += it }
+        val client = HomeSignInClient(OkHttpClient()) { base ->
+            askedAt += base
+            server.url("/").toString().trimEnd('/')
+        }
+        val signIn = HomeServerSignIn(HomeSignIn(store), client, preferences, Operations(), scope, "Signing in")
+        act(signIn)
         scope.coroutineContext[Job]!!.children.toList().joinAll()
         signIn
+    }
+
+    private fun arriving(link: (state: String) -> SignInParts, begun: Boolean = true): HomeServerSignIn = signIn {
+        if (begun) it.begin("home.example", "Pixel 7")
+        it.arrived(link(store.pending?.state.orEmpty())) { why -> told += why }
+    }
+
+    private fun assertEnded(token: String, at: String) {
+        val ended = next()
+        assertEquals("POST /auth/signout", "${ended.method} ${ended.target}")
+        assertEquals(token, ended.headers["X-Totum-Token"])
+        assertEquals(at, askedAt.last())
     }
 
     private val signedInWith get() = preferences.settings.value.let { it.homeServerToken to it.prowlarrApiKey }
@@ -82,9 +93,7 @@ class HomeServerSignInTest {
 
         assertEquals("t-1" to "k-1", signedInWith)
         next()
-        val ended = next()
-        assertEquals("POST /auth/signout", "${ended.method} ${ended.target}")
-        assertEquals("t-old", ended.headers["X-Totum-Token"])
+        assertEnded("t-old", at = "home.example")
     }
 
     @Test
@@ -132,6 +141,82 @@ class HomeServerSignInTest {
 
         assertEquals("t-1" to "k-1", signedInWith)
         assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `another address ends the sign-in at the server before it, and there only`() {
+        preferences.setHomeServerToken("t-old")
+        server.enqueue(MockResponse.Builder().code(204).build())
+
+        signIn { it.moveTo("other.example", "old-key") }
+
+        assertEquals("" to "old-key", signedInWith)
+        assertEquals("other.example", preferences.settings.value.homeServerBase)
+        assertEnded("t-old", at = "home.example")
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `the same address, or one typed while signed out, ends nothing`() {
+        preferences.setHomeServerToken("t-old")
+        signIn { it.moveTo(" Home.example ", "new-key") }
+        assertEquals("t-old" to "new-key", signedInWith)
+
+        preferences.setHomeServerToken("")
+        signIn { it.moveTo("other.example", "new-key") }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `a new sign-in at another server ends the old one where it was given`() {
+        preferences.setHomeServer("other.example", "old-key")
+        preferences.setHomeServerToken("t-old")
+        server.enqueue(MockResponse.Builder().body("""{"token":"t-1","key":"k-1"}""").build())
+        server.enqueue(MockResponse.Builder().code(204).build())
+
+        arriving({ SignInParts(state = it, code = "c-1", token = "", key = "") })
+
+        assertEquals("t-1" to "k-1", signedInWith)
+        next()
+        assertEnded("t-old", at = "other.example")
+    }
+
+    @Test
+    fun `signing out asks the server that gave the sign-in, and nobody when there is none`() {
+        signIn { it.end() }
+        assertEquals(0, server.requestCount)
+
+        preferences.setHomeServerToken("t-1")
+        server.enqueue(MockResponse.Builder().code(204).build())
+        signIn { it.end() }
+
+        assertEnded("t-1", at = "home.example")
+    }
+
+    @Test
+    fun `a part that was built with the old address is not given the token of the new server`() {
+        preferences.setHomeServerToken("t-1")
+        assertEquals("t-1", preferences.settings.value.tokenAt(" Home.example "))
+
+        preferences.setHomeServer("other.example", "old-key")
+        preferences.setHomeServerToken("t-2")
+
+        assertEquals("", preferences.settings.value.tokenAt("home.example"))
+        assertEquals("t-2", preferences.settings.value.tokenAt("other.example"))
+    }
+
+    @Test
+    fun `a part that keeps its address asks for the token of that address`() {
+        val asks = listOf("di/AppContainer.kt", "ai/AiFeatures.kt").flatMap { file ->
+            File("src/main/java/com/dewijones92/totum/$file").readLines()
+                .filter { "settings.value.homeServerToken" in it }.map { it.trim() }
+        }
+
+        assertEquals(
+            "Only My devices reads the address on every call too. Anything else uses tokenAt(base)",
+            listOf("val token = { appPreferences.settings.value.homeServerToken }"),
+            asks,
+        )
     }
 
     @Test

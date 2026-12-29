@@ -1316,7 +1316,7 @@ class DefaultAppContainer(
 
     override val askService: AskService? by lazy {
         appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
-            HttpAskService(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.homeServerToken })
+            HttpAskService(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.tokenAt(base) })
         }
     }
 
@@ -1326,7 +1326,7 @@ class DefaultAppContainer(
 
     override val targets: TargetsRepository by lazy {
         val client = appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
-            TargetsClient(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.homeServerToken })
+            TargetsClient(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.tokenAt(base) })
         }
         TargetsRepository(
             client,
@@ -1414,7 +1414,7 @@ class DefaultAppContainer(
 
     override val jellyfin: JellyfinApi? by lazy {
         appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
-            JellyfinClient(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.homeServerToken })
+            JellyfinClient(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.tokenAt(base) })
         }
     }
 
@@ -1423,7 +1423,7 @@ class DefaultAppContainer(
             PhoneInboxClient(
                 httpClient,
                 "https://${HomeServerHosts.app(base)}/fetch",
-                { appPreferences.settings.value.homeServerToken },
+                { appPreferences.settings.value.tokenAt(base) },
             )
         }
 
@@ -1468,7 +1468,7 @@ class DefaultAppContainer(
             HomeJobsClient(
                 transferClient,
                 "https://totum.$base/fetch",
-                { appPreferences.settings.value.homeServerToken }
+                { appPreferences.settings.value.tokenAt(base) }
             )
         }
         HomeDownloads(
@@ -2439,7 +2439,7 @@ class DefaultAppContainer(
             api = {
                 appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
                     PlaylistSyncClient(transferClient, "https://totum.$base/fetch") {
-                        appPreferences.settings.value.homeServerToken
+                        appPreferences.settings.value.tokenAt(base)
                     }
                 }
             },
@@ -3186,8 +3186,8 @@ private fun homeTorrentServerOf(prefs: AppPreferences, httpClient: OkHttpClient)
         // BOTH read per call, so signing in takes effect immediately rather than after a
         // restart. The key used to be captured here by value, which meant a fresh install
         // built this with no key and never picked up the one sign-in delivered.
-        prowlarrApiKey = { prefs.settings.value.prowlarrApiKey },
-        token = { prefs.settings.value.homeServerToken },
+        prowlarrApiKey = { prefs.settings.value.takeIf { it.isAt(base) }?.prowlarrApiKey.orEmpty() },
+        token = { prefs.settings.value.tokenAt(base) },
         torrentio = Torrentio(httpClient),
         cinemeta = Cinemeta(httpClient),
         apibay = Apibay(httpClient),

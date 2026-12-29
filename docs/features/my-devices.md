@@ -21,12 +21,18 @@ Home server.
 - **✏️ Change its name** for this device. The server learns a name only from a sign-in, so it opens the sign-in page once more.
 - **▶️ YouTube is separate**: what this page cannot see or end, and a button to Google's page that can.
 - **Touch a device** for its own page: everything it told of itself, and a **label, an emoji and a note** that you give it. They stay on
-  this device and in its backup, and follow a device that signs in anew. The row shows the main facts: 🟢 now, 🟡 today or ⚪ long ago, phone,
-  tablet or TV, battery, network, how many items wait, what it plays on, and Totum's version, with ⬆️ when it is out of date.
+  this device and in its backup. A device that signs in anew gets them back by the four letters at the end of its name. One that signed in
+  without them (a TV, or a Totum from before this page) keeps its label only as long as that sign-in. The row shows the main facts: 🟢 now, 🟡
+  today or ⚪ long ago, phone, tablet or TV, battery, network, how many items wait, what it plays on, and Totum's version, with ⬆️ when it is
+  out of date.
 - **🆕** marks a sign-in that was not there when this device last looked, until the page is left.
-- With no home server, no sign-in, no answer or an old server there is a line for each, with the button that helps.
+- With no home server, no sign-in, no answer or an old server there is a line for each, with the button that helps. The same goes for Cancel
+  in the progress strip.
 
-This device signs itself out where it always did: Settings, Home server. Another address there ends its sign-in too.
+This device signs itself out where it always did: Settings, Home server. The server gets three seconds to forget the device and three to end the
+sign-in; then the token goes from here in any case. **Another address there ends the sign-in at the old server too.** If that one cannot be
+reached, this device stays on its list until it has not been used for a month. A backup that brings another address drops the token and
+ends nothing.
 
 ## How it is built
 
@@ -46,6 +52,9 @@ This device signs itself out where it always did: Settings, Home server. Another
 
 ## Not done
 
+- **After another address, close Totum and open it once.** Searching for torrents, ✨ Ask, the AI's jobs, what plays on the Pi's devices, Jellyfin
+  and the downloads at home keep the address they started with. They are given no token until then (`Settings.tokenAt`), so the old server
+  never sees the new one.
 - No address on the internet, no town, and not what was played last: see the ADR for what each waits for.
 
 - Not tried against the real home server. That nginx lets `/auth/devices` through to the sign-in service follows from ADR 90, and is

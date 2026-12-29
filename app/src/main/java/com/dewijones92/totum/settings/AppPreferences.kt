@@ -212,15 +212,20 @@ interface AppPreferences {
         val sendReportsToHome: Boolean = true,
         val reportGesture: Boolean = true,
     ) {
+        /**
+         * The token for a part that was built with [base] and lives as long as the app does. Once another address is
+         * set it gets none, because the token of the new server is not for the old one.
+         */
+        fun tokenAt(base: String): String = if (isAt(base)) homeServerToken else ""
+
+        fun isAt(base: String): Boolean = base.trim().equals(homeServerBase, ignoreCase = true)
+
         /** [homeServerToken] belongs to the server that gave it, so another address starts without one. */
-        fun withHomeServer(base: String, prowlarrApiKey: String): Settings {
-            val isTheSame = base.trim().equals(homeServerBase, ignoreCase = true)
-            return copy(
-                homeServerBase = base.trim(),
-                prowlarrApiKey = prowlarrApiKey.trim(),
-                homeServerToken = if (isTheSame) homeServerToken else "",
-            )
-        }
+        fun withHomeServer(base: String, prowlarrApiKey: String): Settings = copy(
+            homeServerBase = base.trim(),
+            prowlarrApiKey = prowlarrApiKey.trim(),
+            homeServerToken = tokenAt(base),
+        )
     }
 
     companion object {

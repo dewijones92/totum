@@ -128,7 +128,7 @@ private fun HomeServerDialog(
                                 signThisDeviceOut(
                                     scope = container.applicationScope,
                                     forgetIt = container.myDevices.teller::forget,
-                                    signOut = { container.homeTorrentServer?.signOut() },
+                                    signOut = container.homeServerSignIn::end,
                                     dropTheToken = { container.appPreferences.setHomeServerToken("") },
                                 )
                             }
@@ -145,7 +145,7 @@ private fun HomeServerDialog(
                 // the sign-in deep link now, so this box is normally empty — and saving it
                 // blank would delete the very thing that had just been fetched, turning
                 // "sign in again" into "break it again".
-                container.appPreferences.setHomeServer(base, key.ifBlank { initialKey })
+                container.homeServerSignIn.moveTo(base, key.ifBlank { initialKey })
                 onDone()
                 if (base.isNotBlank()) {
                     container.signInName.choose(name)

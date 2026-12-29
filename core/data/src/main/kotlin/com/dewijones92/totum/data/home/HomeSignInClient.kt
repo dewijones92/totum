@@ -38,7 +38,7 @@ public class HomeSignInClient(
         }
     }
 
-    /** Ends the sign-in that [token] stands for, and no other: this device's old one, once it has a new one. */
+    /** Ends the sign-in that [token] stands for, and no other. [base] is the server that gave it. */
     public suspend fun end(base: String, token: String): Unit = withContext(Dispatchers.IO) {
         val request = Request.Builder().url("${hostOf(base)}/auth/signout")
             .header(HomeServerAuth.HEADER, token)
@@ -46,9 +46,9 @@ public class HomeSignInClient(
             .build()
         try {
             val code = client.newCall(request).execute().use { it.code }
-            Diag.log("auth", "dewidebug ending this device's old sign-in: HTTP $code (401: the server had replaced it)")
+            Diag.log("auth", "dewidebug ending a sign-in of this device: HTTP $code (401: it had ended already)")
         } catch (failure: IOException) {
-            Diag.warn("auth", "ending this device's old sign-in failed; it is listed until it runs out", failure)
+            Diag.warn("auth", "ending a sign-in of this device failed; it is listed until it runs out", failure)
         }
     }
 

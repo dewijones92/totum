@@ -58,19 +58,35 @@ class HomeServerSignIn(
         preferences.setHomeServer(base, given.key.ifBlank { preferences.settings.value.prowlarrApiKey })
         preferences.setHomeServerToken(given.token)
         Diag.log("auth", "signed in to the home server: $given")
-        endTheOneBefore(before, base, given)
+        endTheOneBefore(before, given)
     }
 
     /**
      * The server replaces a sign-in only by one of the same name. Under a new name this device's old one would stay on
-     * the list for a month as a device nobody has.
+     * the list for a month as a device nobody has. Its own server is asked, also when the new one is from another.
      */
-    private suspend fun endTheOneBefore(before: AppPreferences.Settings, base: String, given: HomeSignedIn) {
+    private suspend fun endTheOneBefore(before: AppPreferences.Settings, given: HomeSignedIn) {
         val old = before.homeServerToken
-        val another = old.isNotBlank() && old != given.token
-        if (another && before.homeServerBase.equals(base, ignoreCase = true)) {
-            client.end(base, old)
-            replaced.update { it + 1 }
-        }
+        if (old.isBlank() || old == given.token) return
+        client.end(before.homeServerBase, old)
+        replaced.update { it + 1 }
+    }
+
+    /**
+     * Keeps an address that was typed. With another one the sign-in at the server before it ends there too, because
+     * from here nobody could end it any more.
+     */
+    fun moveTo(base: String, prowlarrApiKey: String) {
+        val before = preferences.settings.value
+        preferences.setHomeServer(base, prowlarrApiKey)
+        if (before.homeServerToken.isBlank() || preferences.settings.value.homeServerToken.isNotBlank()) return
+        Diag.log("auth", "dewidebug another home server was set, so the sign-in at the one before is ended there")
+        scope.launch { client.end(before.homeServerBase, before.homeServerToken) }
+    }
+
+    /** Ends the sign-in of this device at the server that gave it. */
+    suspend fun end() {
+        val now = preferences.settings.value
+        if (now.homeServerToken.isNotBlank()) client.end(now.homeServerBase, now.homeServerToken)
     }
 }

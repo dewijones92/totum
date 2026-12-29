@@ -103,21 +103,6 @@ public class HttpHomeTorrentServer(
         prowlarr.updates(query, category, alsoAsk(category)).last()
     }
 
-    override suspend fun signOut(): Boolean = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url("$base/auth/signout")
-            .header(TOKEN_HEADER, token())
-            .post(ByteArray(0).toRequestBody())
-            .build()
-        val outcome = runCatching { client.newCall(request).await().use { it.code } }
-        val said = outcome.fold(
-            { code -> "HTTP $code" + if (code == HTTP_NO_CONTENT) ", this device's token is forgotten there" else "" },
-            { e -> "could not reach it (${e.message}); the token is forgotten on this phone only" },
-        )
-        Diag.log("auth", "signing out of the home server: $said")
-        outcome.getOrNull() == HTTP_NO_CONTENT
-    }
-
     override suspend fun warmSearch() {
         if (token().isBlank()) return
         withContext(Dispatchers.IO) { prowlarr.warm() }
@@ -299,7 +284,6 @@ public class HttpHomeTorrentServer(
 
         /** Checked by nginx before anything is proxied; a wrong or missing one is a 401. */
         const val TOKEN_HEADER = HomeServerAuth.HEADER
-        private const val HTTP_NO_CONTENT = 204
 
         const val HASH_CHARS = 12
         const val LISTED_FILES = 40
