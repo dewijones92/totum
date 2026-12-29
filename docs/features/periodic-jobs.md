@@ -22,9 +22,9 @@ last ran, whether it succeeded, a detail line and when it last succeeded; `Conte
 
 | Job (unique name) | Worker | Every | Network | Records |
 |---|---|---|---|---|
-| `new-content-refresh` | `NewContentWorker` | 6 h | connected | items notified, or why it failed (retry) |
-| `new-uploads` | `NewUploadsWorker` | 2 h | unmetered | done (skipped under instrumentation; nothing when the system stopped it part way, since 25 Dec 2026); also refreshes 🧘 Long ones and records "N long one(s) ready", see [long-ones](long-ones.md) |
-| `group-news` | `GroupNewsWorker` | 60 min | connected | done (skipped under instrumentation) |
+| `new-content-refresh` | `NewContentWorker` | 6 h | connected | "3 new", how many had their alerts off, how many sources could not be read, or why it failed (retry) |
+| `new-uploads` | `NewUploadsWorker` | 2 h | unmetered | "3 new", how many sources could not be read, and after refreshing 🧘 Long ones how many are ready (skipped under instrumentation; nothing when the system stopped it part way, since 25 Dec 2026), see [long-ones](long-ones.md) |
+| `group-news` | `GroupNewsWorker` | 60 min | connected | "3 new" (a video in two groups counts once) and how many members could not be read (skipped under instrumentation) |
 | `queue-tidy` | `QueueTidyWorker` | 7 days | none | what moved, see [queue-tidy-up](queue-tidy-up.md) |
 | `backup-check` | `BackupCheckWorker` | 7 days | connected | which copy read, or why not, see [backup-checked](backup-checked.md) |
 | `trip-mode` | `TripWorker` | 15 min | unmetered | one trip pass while a trip is armed ("12 of 18 on the phone"), skipped otherwise, see [trip-mode](trip-mode.md) |
@@ -32,6 +32,16 @@ last ran, whether it succeeded, a detail line and when it last succeeded; `Conte
 | `labels` | `LabelsWorker` | 60 min | unmetered, on the charger, battery not low | why it stopped, how many watch pages are noted, and what the night brought (skipped while Totum is used, and under instrumentation), see [labels](labels.md) |
 
 The three older workers kept their unique names, intervals and constraints, so existing scheduled work is kept.
+
+## What Totum looks for by itself
+
+Four checks run in the background and show nothing while they do ([ADR 108](../adr/0108-consistent-everywhere-and-its-recorded-exceptions.md)):
+new content, new uploads, group news and saved pictures (`BackgroundCheck`). Settings, under "🔎 What Totum looks for by itself", has one line for
+each, all made by `lastLookLine`: "last looked 2 hours ago: 3 new", "not looked yet", or "❌ failed 6 hours ago" and why; then "📶 It waits for Wi-Fi"
+for the two that need it, while the phone is on mobile data. The labels say it in their own row, because they have a switch.
+
+The time is that of the last look, whoever asked for it. New uploads and group news also look when the app opens, and "Check for new content now" is the
+same check as the one every six hours, so these write their result down too (`LastRuns.note`). A look on opening that fails is only logged.
 
 ## Diagnostics
 
@@ -57,6 +67,10 @@ Written (JVM, `app/src/test/.../jobs/`):
   old one wrote; an undecodable stored value is ignored without hiding the others; `observe` gives the latest record.
 - `NewUploadsWorkerTest` (in `uploads/`): a run stopped while the channels are read, or while the long ones are chosen, is
   recorded as nothing at all (it used to say "ok"); an ordinary failure of either still ends as done.
+- `BackgroundCheckTest`: every check counts in the same words; each end of the check for new content has its own; a skipped check leaves
+  the last one standing.
+- `TheChecksSayWhenTheyLastLookedTest` (instrumented): the lines in Settings, before the first look, after one that found something, after one that
+  failed and on mobile data, and that nothing is cut off with the largest letters.
 - `AgoOfTest`: 59.999 s is just now, 1 min, 59 min, 59 min 59.999 s, 1 h, 23 h, 23 h 59 min 59.999 s, 1 day, 2 days; counts round
   down; a time in the future reads as just now.
 - `AJobWaitsForTheChargerTest` (instrumented): with `whileCharging` a job does not run on the battery, and runs once the phone is plugged in.
