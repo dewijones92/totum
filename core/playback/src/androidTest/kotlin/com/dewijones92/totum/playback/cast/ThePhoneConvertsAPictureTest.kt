@@ -78,9 +78,12 @@ class ThePhoneConvertsAPictureTest {
     @Test(timeout = 120_000)
     fun anOldAviArrivesToo() = assertTheFilm(converted("odd-mpeg4.avi"), 320 to 180)
 
-    /** Android has no decoder for it on most phones, and none here. Some of its pictures come before one they need. */
+    /**
+     * Android has no decoder for it on most phones, and none here. It writes down the time of few pictures, so once in a
+     * film its place is put right with one longer step.
+     */
     @Test(timeout = 120_000)
-    fun aFilmFromADvdArrives() = assertTheFilm(converted("odd-mpeg2.mpg"), 320 to 180)
+    fun aFilmFromADvdArrives() = assertTheFilm(converted("odd-mpeg2.mpg"), 320 to 180, longerSteps = 1)
 
     @Test(timeout = 120_000)
     fun aPictureTakenInTwoHalvesHasNoCombs() {
@@ -163,12 +166,12 @@ class ThePhoneConvertsAPictureTest {
         override fun toString() = "${atMs}ms middle=$middle top=$top"
     }
 
-    private fun assertTheFilm(seen: List<Seen>, size: Pair<Int, Int>) {
+    private fun assertTheFilm(seen: List<Seen>, size: Pair<Int, Int>, longerSteps: Int = 0) {
         assertEquals(size, seen.first().size)
         assertTrue("begins at ${seen.first().atMs}ms", seen.first().atMs <= 100)
         assertTrue("ends at ${seen.last().atMs}ms", seen.last().atMs in 5_900..6_200)
         val steps = seen.zipWithNext { a, b -> b.atMs - a.atMs }
-        assertTrue("$steps", steps.all { it in 20..1_000 } && steps.count { it > 100 } == 0)
+        assertTrue("$steps", steps.all { it in 20..160 } && steps.count { it > 100 } <= longerSteps)
         COLOURS.keys.forEachIndexed { second, colour ->
             val then = seen.filter { it.atMs in second * 1_000L + 120..second * 1_000L + 880 }
             assertTrue("$colour in second $second: $then", then.size > 10 && then.all { it.isA(colour) })

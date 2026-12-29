@@ -2,7 +2,7 @@
 title: Nothing is refused while a way is left
 kind: adr
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 323. Nothing is refused while a way is left
@@ -68,6 +68,7 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
   log says why it was taken. A phone that is too slow for it gets fewer lines, like any other.
 - *An MPEG-2 picture taken in two halves* (interlaced) loses every other line, so that nothing has the edge of a comb.
 - *Times that run backwards.* Old files write down the time of only some pictures. One whose time runs back comes a step after the one before it.
+  So once in such a film a picture stays up to 0.16 s instead of 0.04 s, and picture and sound can be up to 0.12 s apart.
 - *An old film has to end.* Media3 1.11.1 hands out the last picture of an `.mpg` again each time its reader is asked at the end, so a converter never
   saw one. `StaysAtItsEnd` in `:lib:extractors` reads the end once. Whatever a source does, the converter also stops where the sound ends.
 - *Nothing stands still in silence.* When neither the reader, the decoder nor the encoder moves for ten seconds, that counts as a decoder that broke
@@ -197,6 +198,16 @@ On GitHub, before the pull request:
 - **It found a bug:** an HEVC decoder said yes to a 10-bit film and then broke down. That is why the next decoder is tried. The emulator has none
   that can do it, so HEVC in 10 bits was not converted anywhere yet; the HDR film there is VP9.
 - An emulator says nothing about the speed of a phone.
+
+**Old films and ten bits** (29 December 2026):
+
+- **An MPEG-2 film, one taken in two halves and an H.264 film in ten bits** came out on an emulator in the right colours, size and place, and the
+  second without combs. The first tries never ended, because of the last picture that Media3 hands out again and again.
+- **The FFmpeg in the app was not slower than Android's own software.** For ten seconds of 720p made into 480p, encoding included, on that emulator:
+  H.264 7.2 s against 8.6 s, HEVC 7.4 s against 11.5 s, and MPEG-2 7.2 s, for which Android had nothing. A phone will differ.
+- Each part was also broken on purpose, and its test turned red: no such decoder, the two halves left in, the times taken as they are, an end that
+  is read again and again, and ten bits sent as they are.
+- HEVC in ten bits was not converted there.
 
 Totum TV joined the ladder after these runs. Unit tests hold it, one of them over the real link to the real receiver with a pretended player.
 
