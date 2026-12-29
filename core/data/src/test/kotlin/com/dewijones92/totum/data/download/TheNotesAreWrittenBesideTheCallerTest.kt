@@ -60,10 +60,8 @@ class TheNotesAreWrittenBesideTheCallerTest {
             inner.put(item, state, audioOnly)
         }
 
-        override suspend fun remove(id: MediaItemId) {
-            atRemove += notesIn(temp.root)
-            inner.remove(id)
-        }
+        override suspend fun remove(id: MediaItemId) =
+            inner.remove(id.also { atRemove += notesIn(temp.root) })
     }
 
     private fun TestScope.appScope() = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
