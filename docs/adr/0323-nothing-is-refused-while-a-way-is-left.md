@@ -59,7 +59,8 @@ says which half is missing. Never before, because the TV would take half of a fi
 
 **A refusal moves one rung, once.** Every device reports a refusal through the same seam (`CastLoad.ifRefused`; for a Chromecast and a PC page
 `CastStepDownWatch`). Each rung is tried once for an item, so it always ends. The place, the pause and a jump made meanwhile are kept, and the
-item is never marked as played.
+item is never marked as played. Only what has not played yet can be refused, and it has played once its place moved on: a page or a TV can
+call itself ready while it still opens the film.
 
 **Trouble on the way is no refusal.** A device that is gone, a network that breaks, an address it did not fetch and a source that does not
 answer end the walk with that reason. Before each step the source is asked for one byte. A file that is gone says so in its own words

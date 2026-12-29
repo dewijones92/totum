@@ -45,15 +45,37 @@ internal class CastStepDownWatch(
 
     private val tick = object : Runnable {
         override fun run() {
-            val id = currentId()
-            if (id != null && player.playbackState == Player.STATE_BUFFERING) {
-                act(id, judge.tick(id, player.currentPosition, player.playWhenReady))
-                ticker.later(this, TICK_MS)
+            val id = currentId() ?: return
+            when (player.playbackState) {
+                Player.STATE_BUFFERING -> {
+                    act(id, judge.tick(id, player.currentPosition, player.playWhenReady))
+                    ticker.later(this, TICK_MS)
+                }
+                Player.STATE_READY -> lookWhetherItPlays(id)
             }
         }
     }
 
     override fun onEvents(player: Player, events: Player.Events) = notePlace()
+
+    /** A page says that it is ready while it still opens the film, so only a place that has moved on is playing. */
+    private fun noteWhetherItPlayed(id: String) {
+        val waits = asked?.takeIf { it.id == id } ?: return
+        val at = player.currentPosition
+        if (at < waits.positionMs + MOVED_ON_MS) return
+        Diag.log("cast", "dewidebug $id plays there: at ${at}ms, sent from ${waits.positionMs}ms")
+        asked = null
+        playedId = id
+    }
+
+    private fun lookWhetherItPlays(id: String) {
+        noteWhetherItPlayed(id)
+        if (asked?.id == id && player.playWhenReady) ticker.later(tick, TICK_MS)
+    }
+
+    private fun nowWaitsFor(id: String) {
+        if (id != playedId && id != asked?.id) asked = Asked(id, player.currentPosition, player.playWhenReady)
+    }
 
     /** A receiver that stops with an error can say that it is at 0. */
     private fun notePlace() {
@@ -74,13 +96,14 @@ internal class CastStepDownWatch(
         }
         when (playbackState) {
             Player.STATE_READY -> {
-                asked = null
-                playedId = id
+                nowWaitsFor(id)
                 ticker.cancel(tick)
                 judge.ready()
+                lookWhetherItPlays(id)
             }
             Player.STATE_BUFFERING -> {
-                if (id != playedId && id != asked?.id) asked = Asked(id, player.currentPosition, player.playWhenReady)
+                noteWhetherItPlayed(id)
+                nowWaitsFor(id)
                 act(id, judge.buffering(id, player.currentPosition, player.playWhenReady))
                 ticker.cancel(tick)
                 ticker.later(tick, TICK_MS)
@@ -110,6 +133,10 @@ internal class CastStepDownWatch(
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) asked = asked?.copy(playing = playWhenReady)
         moved("play/pause (reason $reason)")
+        if (playWhenReady && asked != null && player.playbackState == Player.STATE_READY) {
+            ticker.cancel(tick)
+            ticker.later(tick, TICK_MS)
+        }
     }
 
     private fun moved(why: String, record: Boolean = true) {
@@ -162,6 +189,7 @@ internal class CastStepDownWatch(
 
     /** Only an item that has not played yet can be refused: later on it is a fault on the way. */
     fun refused(why: String) {
+        if (player.playbackState == Player.STATE_READY) asked?.let { noteWhetherItPlayed(it.id) }
         val refused = asked
         Diag.warn("cast", "dewidebug ${refused?.id ?: "nothing that waits to start"} was refused by the TV: $why")
         if (refused == null) return broke(why)
@@ -214,6 +242,7 @@ internal class CastStepDownWatch(
 
     private companion object {
         const val TICK_MS = 2_000L
+        const val MOVED_ON_MS = 500L
         const val MS_PER_S = 1_000L
     }
 }
