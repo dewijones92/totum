@@ -46,7 +46,9 @@ internal fun AddressBar(home: BrowserHome, onTabs: () -> Unit, onMenu: () -> Uni
         } else {
             BarButton("🔄", R.string.bar_reload, page?.lastAsked != null, home::again)
         }
-        AddressField(page, isPrivate, home::open, Modifier.weight(1f))
+        Box(Modifier.weight(1f)) {
+            KeyboardThatForgets(isPrivate) { AddressField(page, isPrivate, home::open) }
+        }
         if (page != null) {
             val blocked = home.guard.ublock.blockedOn(page.session)
             val says = stringResource(R.string.bar_blocked, blocked.ifEmpty { "0" })
@@ -76,7 +78,7 @@ private fun BarButton(face: String, @StringRes says: Int, enabled: Boolean = tru
 }
 
 @Composable
-private fun AddressField(page: Page?, isPrivate: Boolean, onOpen: (String) -> Boolean, modifier: Modifier) {
+private fun AddressField(page: Page?, isPrivate: Boolean, onOpen: (String) -> Boolean) {
     val focus = LocalFocusManager.current
     val address = page?.address
     var isTyping by remember { mutableStateOf(false) }
@@ -89,7 +91,7 @@ private fun AddressField(page: Page?, isPrivate: Boolean, onOpen: (String) -> Bo
     }
     val description = stringResource(R.string.bar_address)
     Surface(
-        modifier = modifier.padding(4.dp),
+        modifier = Modifier.padding(4.dp),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
