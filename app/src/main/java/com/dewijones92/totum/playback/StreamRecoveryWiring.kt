@@ -59,6 +59,7 @@ internal fun PlaybackQueue.startStreamRecovery(
         isOnline = { health.now().online },
         holdThePlace = { at, wait -> operations.holdingThePlace(controller.state.value?.itemId, at, wait) },
         keepingJumps = { id, recovering -> controller.jumps.during(id, "recovery of its stream", recovering) },
+        startsAt = { id, failedAt -> controller.jumps.of(id)?.toMs ?: failedAt },
         // Choosing something by hand is a new stuck point. Without this the budget carried
         // over from the give-up, and report 0.1.383's two hand-taps of a failed video were
         // each refused on their first error, with no retry and no re-resolve.

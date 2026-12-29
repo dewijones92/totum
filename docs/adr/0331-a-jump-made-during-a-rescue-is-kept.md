@@ -43,12 +43,15 @@ of them has ended, nothing is left behind.
 
 ## Consequences
 
-- Playback goes on from where the person jumped to, not from there plus what was played before the restart: a few seconds at most.
-- YouTube's own protocol (SABR) is offered only when a stream failed near its start. With a jump far ahead during the wait it may fail there;
-  the next failure then has the new place and goes past it.
+- Playback goes on from where the person jumped to, not from there plus what was played before the restart. Mostly that is a few seconds.
+  With two rescues at once it is as long as the slower one takes, which can be half a minute.
+- YouTube's own protocol (SABR) cannot begin in the middle, so recovery offers it only near the start. It judges by where the item will start:
+  the jump if there is one, else the place where the stream failed. A jump far ahead that comes after that choice, while SABR is being looked
+  up, can still send it there. It may fail then, and the next failure has the new place and goes past it.
 - A new way to start the current item again must go through `RescueIntent.keeping` or `jumps.during`.
 
 ## How it is tested
 
 `JumpsDuringRestartsTest`, `AJumpDuringARescueIsKeptTest` and `AJumpWhileAStreamRecoversIsKeptTest` on the JVM; `AJumpDuringARestartIsKeptTest`
 with the real player and session, and `APictureNoDecoderTakesGoesOnAsSoundTest`, which jumps right after the message.
+A jump by media key was tried on a device while the phone plays, and not while casting.

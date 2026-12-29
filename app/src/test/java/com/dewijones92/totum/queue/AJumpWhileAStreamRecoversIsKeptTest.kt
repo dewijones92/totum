@@ -19,17 +19,17 @@ class AJumpWhileAStreamRecoversIsKeptTest : WithTheRealQueueAndRecovery() {
         onItsSite()
     }
 
-    private suspend fun TestScope.failsWithNoNetwork(meanwhile: () -> Unit) {
+    private suspend fun TestScope.failsWithNoNetwork(at: Long = PLACE, plays: Int = 2, meanwhile: () -> Unit) {
         queue().playNow(video())
         settled()
         offline = true
-        controller.failStream(StreamFailure(MediaItemId(ID), PLACE, Reason.Unreachable))
+        controller.failStream(StreamFailure(MediaItemId(ID), at, Reason.Unreachable))
         runCurrent()
         assertEquals("it did not wait for the network", 1, controller.played.size)
         meanwhile()
         offline = false
         settled()
-        assertEquals("the stream was not started again", 2, controller.played.size)
+        assertEquals("how often it was started", plays, controller.played.size)
     }
 
     @Test
@@ -53,5 +53,33 @@ class AJumpWhileAStreamRecoversIsKeptTest : WithTheRealQueueAndRecovery() {
         fails(NEAR_THE_START)
 
         assertEquals(NEAR_THE_START, controller.lastStartPositionMs)
+    }
+
+    /** SABR cannot begin in the middle: asked to, it could start from the top and lose the place that was jumped to. */
+    @Test
+    fun `SABR is not tried for a jump far ahead, though the stream failed at the start`() = runTest {
+        sabrServes = true
+
+        failsWithNoNetwork(at = 0) {
+            controller.seekTo(LATER_PLACE)
+            goneFromItsSite()
+        }
+
+        assertEquals("SABR was asked", emptyList<String>(), asked.filter { "SABR" in it })
+        assertEquals("the next way was not", SOUND, controller.lastItem?.mediaUrl?.value)
+        assertEquals(LATER_PLACE, controller.lastStartPositionMs)
+    }
+
+    @Test
+    fun `SABR may be tried for a jump back to the start, though the stream failed far in`() = runTest {
+        sabrServes = true
+
+        // This rig's SABR says that it serves, and starts nothing.
+        failsWithNoNetwork(plays = 1) {
+            controller.seekTo(0)
+            goneFromItsSite()
+        }
+
+        assertEquals(listOf("disk: false", "SABR: true"), asked)
     }
 }
