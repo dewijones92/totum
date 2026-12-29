@@ -327,7 +327,7 @@ class KaraokeOnThePisDevicesTest {
         goneFrom = HOST
         rig.control(TargetControl(TargetAction.JUMP, index = 0))
 
-        val asked = rig.player.requests.map { it.url.substringBefore("/songs") }
+        val asked = rig.player.requests.map { it.url.substringBefore("/songs/") }
         assertEquals(listOf(address, address, moved), asked)
         assertTheLogTellsNothing()
     }
