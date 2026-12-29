@@ -19,7 +19,6 @@ internal class PageGoes(
     private val page: Page,
     private val guard: Guard,
     private val onPlace: () -> Unit,
-    private val onAskAgain: (PageAddress) -> Unit,
     private val onNewWindow: () -> GeckoSession?,
 ) : NavigationDelegate {
     override fun onLocationChange(
@@ -54,7 +53,7 @@ internal class PageGoes(
         }
         page.goesTo(to)
         if (to == null || !isTrustedAndSentElsewhere(request, from, to)) return GeckoResult.allow()
-        onAskAgain(to)
+        page.askAgain = to
         return GeckoResult.deny()
     }
 

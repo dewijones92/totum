@@ -45,7 +45,8 @@ hides, brings back and survives its own update inside an app of ours, and that t
   because it does not ask for that permission.
 - **Only what the person typed counts as the person.** The engine trusts an address that the app itself gives it, also when its name turns out to be in
   the home. So a page from another app, from a tab of last time or after 🔄 is loaded as if it came from outside, and the engine stops it there. When a
-  typed site sends the person on to another site, that one is loaded anew as from outside too. The price: a site may not recognise the
+  typed site sends the person on to another site, that one is loaded anew as from outside too, as soon as the engine
+  has ended the first load: its late end would stop the new one. The price: a site may not recognise the
   sign-in on the first page that is opened this way, if it only accepts it from its own pages (a cookie with `SameSite=Strict`).
 - **What a page may ask for.** Camera, microphone, place, notifications and the devices beside this one: never, with a sentence that says so.
   Protected films and cookies inside another site's page: asked. The engine remembers a yes until "Clear everything", and the question says so; a no is

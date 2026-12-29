@@ -1,8 +1,6 @@
 package com.dewijones92.totum.browser.app
 
 import android.content.SharedPreferences
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +25,6 @@ internal class TabShelf(
     private val guard: Guard,
     private val isTablet: Boolean,
 ) {
-    private val main = Handler(Looper.getMainLooper())
     private val pages = mutableStateMapOf<TabId, Page>()
 
     var tabs by mutableStateOf(Tabs())
@@ -76,6 +73,7 @@ internal class TabShelf(
 
     fun go(page: Page, address: PageAddress) {
         page.lastAsked = address
+        page.askAgain = null
         guard.ask(page.tab, address)
     }
 
@@ -106,12 +104,16 @@ internal class TabShelf(
             .userAgentMode(if (isTablet) USER_AGENT_MODE_DESKTOP else USER_AGENT_MODE_MOBILE)
             .build()
         val page = Page(id, GeckoSession(settings), isWindow)
-        val shows = PageShows(page, onTitle = { note(page, it) }, onClose = { close(id) })
+        val shows = PageShows(
+            page = page,
+            onTitle = { note(page, it) },
+            onClose = { close(id) },
+            onStopped = { page.askAgain?.takeIf { pages[id] === page }?.let { go(page, it) } },
+        )
         page.session.navigationDelegate = PageGoes(
             page = page,
             guard = guard,
             onPlace = { note(page, null) },
-            onAskAgain = { address -> main.post { if (pages[id] === page) go(page, address) } },
             onNewWindow = { newWindow(kind) },
         )
         page.session.contentDelegate = shows

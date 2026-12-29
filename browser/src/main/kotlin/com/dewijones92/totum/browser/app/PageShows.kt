@@ -10,6 +10,7 @@ internal class PageShows(
     private val page: Page,
     private val onTitle: (String) -> Unit,
     private val onClose: () -> Unit,
+    private val onStopped: () -> Unit,
 ) : GeckoSession.ContentDelegate, GeckoSession.ProgressDelegate {
     override fun onTitleChange(session: GeckoSession, title: String?) = onTitle(title.orEmpty())
 
@@ -43,6 +44,7 @@ internal class PageShows(
 
     override fun onPageStop(session: GeckoSession, success: Boolean) {
         page.isLoading = false
+        onStopped()
     }
 
     override fun onProgressChange(session: GeckoSession, progress: Int) {

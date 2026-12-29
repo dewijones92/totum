@@ -22,6 +22,7 @@ internal class Page(val tab: TabId, val session: GeckoSession, private val isWin
     var hasPage by mutableStateOf(false)
     var typed: PageAddress? = null
     var isTrusted = false
+    var askAgain: PageAddress? = null
     var refused: PageAddress? = null
         private set
     val questions = mutableStateListOf<Question>()
@@ -38,6 +39,7 @@ internal class Page(val tab: TabId, val session: GeckoSession, private val isWin
 
     fun goesTo(next: PageAddress?) {
         lastAsked = next
+        askAgain = null
         refused = null
         trouble = null
         note = null
