@@ -20,7 +20,8 @@ has the rules, their marks and why some of them are silent.
 - **To filter a list**: the sheet for sorting has "👥 Only known conversations" and "✂️ Hide known clips", both off at first. They change what a
   list shows, never what plays.
 - **Where it comes from**: followed feeds each time they are read, and videos when they are looked up. No request is made for a label.
-- **In a report**: `queue.labels`, numbers only. The log says what a hand set, but not on which item or show.
+- **In a report**: `queue.labels`, numbers only. The log says what a hand set, but not on which item or show, and the state dump that
+  follows a report leaves the labels of the backup out.
 - **In a backup**: what a hand set. A restore adds it, and what the phone it goes to already says itself stays.
 
 ## Not yet

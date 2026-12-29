@@ -24,8 +24,8 @@ whole channel or show; an item set by itself goes before that. Nobody's silence 
 the item page says "❔ Cannot tell". `LabelBook` is the one place that learns labels and gives them out.
 
 **The rules ask nobody.** `LabelJudge` reads the words that came with an answer Totum fetched anyway: a followed feed, a video that was
-looked up to play, the watch page asked for a missing date. Labels stay in the phone's database; a report gets numbers, and the log says
-what a person set but not on which item or show. What a person set is in the backup too (`Backup.labels`), as nothing could bring it back.
+looked up to play, the watch page asked for a missing date. Labels stay in the phone's database; a report gets numbers, the log says
+what a person set but not on which item or show, and the state dump after a report has none of them. What a person set is in the backup too (`Backup.labels`), as nothing could bring it back.
 Music, audiobooks and karaoke have no labels.
 
 **"Always" needs a maker that the item itself names** (`labelledMaker`): its channel, or the feed it came from. A shared link, a torrent or a file

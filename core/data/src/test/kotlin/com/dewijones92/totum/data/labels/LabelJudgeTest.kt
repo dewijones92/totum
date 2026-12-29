@@ -61,15 +61,24 @@ class LabelJudgeTest {
     @Test
     fun `a song from an album and a reading from a book are whole`() {
         assertEquals(
-            listOf("Taken from our long interview with Ada Brook.", "A clip from Tuesday."),
+            listOf(
+                "Taken from our long interview with Ada Brook.",
+                "Cut from our 4 hour charity stream.",
+                "A clip from Tuesday.",
+            ),
             clipsThatBegin(
                 "Taken from the new album Paper Boats, out now.",
                 "Taken from Paper Boats, out now.",
+                "Taken from Paper Boats, stream now: https://example.com/x",
+                "Taken from Paper Boats - stream it here",
+                "Taken from our song Paper Boats stream it now",
+                "Taken from Paper Boats, watch the video here",
                 "Lifted from the forthcoming EP.",
                 "An extract from the novel, read by its author.",
                 "Taken from her home in 1996, the lamp came back.",
                 "Cut from one piece of oak.",
                 "Taken from our long interview with Ada Brook.",
+                "Cut from our 4 hour charity stream.",
                 "A clip from Tuesday.",
             ),
         )
