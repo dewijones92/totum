@@ -109,6 +109,7 @@ import com.dewijones92.totum.data.inbox.NewFromPhones
 import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.inbox.PhoneInboxClient
 import com.dewijones92.totum.data.inbox.PhoneInboxSync
+import com.dewijones92.totum.data.labels.LabelBook
 import com.dewijones92.totum.data.moments.FileMomentStore
 import com.dewijones92.totum.data.moments.Moments
 import com.dewijones92.totum.data.net.HttpTextFetcher
@@ -169,6 +170,7 @@ import com.dewijones92.totum.database.RoomAccountProgressOutbox
 import com.dewijones92.totum.database.RoomChannelLatestStore
 import com.dewijones92.totum.database.RoomDownloadStore
 import com.dewijones92.totum.database.RoomFeedCache
+import com.dewijones92.totum.database.RoomItemLabelStore
 import com.dewijones92.totum.database.RoomLocalPlaylistStore
 import com.dewijones92.totum.database.RoomPlayHistoryStore
 import com.dewijones92.totum.database.RoomPlaybackProgressStore
@@ -942,6 +944,7 @@ interface AppContainer {
     val itemNotificationActions: ItemNotificationActions
     val randomStarts: RandomStarts
     val albumYears: AlbumYears
+    val labelBook: LabelBook
 }
 
 // The count is the app's whole integration surface — every start*/install* entry point the
@@ -983,7 +986,12 @@ class DefaultAppContainer(
         DefaultPodcastRepository(
             fetcher = textFetcher,
             store = RoomSubscriptionStore(database.podcastDao(), RoomSubscriptionStore.SourceType.PODCAST),
+            onWords = { labelBook.read(it, "a feed") },
         )
+    }
+
+    override val labelBook: LabelBook by lazy {
+        LabelBook(RoomItemLabelStore(database.itemLabelDao()), applicationScope)
     }
 
     override val channelRepository: ChannelRepository by lazy {
@@ -1629,6 +1637,7 @@ class DefaultAppContainer(
                 ),
                 alarmsUntouched = dailyAlarms::hasOnlyUntouchedReadyMade,
                 forYouName = context.getString(R.string.for_you_playlist_name),
+                labels = labelBook,
                 restoredOnANewPhone = dailyAlarms::restoredOnANewPhone,
             ),
         )
@@ -2188,6 +2197,7 @@ class DefaultAppContainer(
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
+                labels = labelBook::summaryOf,
                 songTracksBytes = { songTracksDir(context).listFiles().orEmpty().sumOf { it.length() } },
                 features = {
                     featureDiagnostics(
@@ -2327,7 +2337,8 @@ class DefaultAppContainer(
                 videoPlaybackLauncher,
                 youTubeRelated,
                 musicCatalogue,
-                lengthBackfill
+                lengthBackfill,
+                labelBook,
             ) { homeTorrentServer },
             SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
@@ -2745,7 +2756,10 @@ class DefaultAppContainer(
                     ?: if (networkHealth.now().metered) settings.cellularMaxHeight else settings.wifiMaxHeight
             },
             choices = streamChoices,
-            onResolved = { playbackQueue.adoptFacts(it) },
+            onResolved = { resolved ->
+                playbackQueue.adoptFacts(resolved)
+                applicationScope.launch { labelBook.read(resolved, "a resolved video") }
+            },
             background = applicationScope,
             onPlayBegun = { applicationScope.launch { accountResumePositions.refreshAhead() } },
             sidecarSubtitles = { item -> torrentSubtitles?.forItem(item).orEmpty() },
