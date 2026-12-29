@@ -191,10 +191,10 @@ class TimeMappedCastPlayerTest {
     fun `the times of a stream with cut silences are still known after its server has let go of it`() {
         var served: CastTimeline? = cut
         val cast = TimeMappedCastPlayer(tv, { served }, ticker)
-        tvPositionMs = 50_000
-        assertEquals(100_000L, cast.currentPosition)
+        tvPositionMs = 100_000
+        assertEquals(200_000L, cast.currentPosition)
         served = null
 
-        assertEquals(160_000L, cast.placeOf(OnTheTv("episode", atMs = 80_000, isPlaying = true), here("episode")))
+        assertEquals(240_000L, cast.placeOf(OnTheTv("episode", atMs = 120_000, isPlaying = true), here("episode")))
     }
 }
