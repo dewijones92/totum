@@ -50,6 +50,8 @@ hides, brings back and survives its own update inside an app of ours, and that t
   takes the blank page's place in the tab's history. When it does not, the blank page stays there, so each has a number in its address and the tab
   remembers in memory which page it stood for. Going back or forward to it loads that page again in the same place, once, as from outside, never as typed.
   "Try again" uses the same place too, so ⬅️ always leads on.
+  ➡️ can pass over such a place. In the test the engine did that by itself: with the failed page between two others, ➡️ from the first one opened the last
+  one. With nothing behind the failed page, ➡️ went to it and tried it again.
   No page gets there: a link, a redirect, a frame or a window to the blank page is refused, also from a page inside the home, and a number that this tab did not
   give out shows the start page. No site hears the number. Without the blank page no page opens at all, and "Try again" tries it again too. The port counts as public for every page,
   not only for a new tab. It gives the same blank page to whatever is asked and repeats nothing of it, so a page or an app that finds it learns
