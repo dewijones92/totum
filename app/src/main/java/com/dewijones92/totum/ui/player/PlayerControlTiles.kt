@@ -55,7 +55,7 @@ private fun RenderSoundSpeedControl(
                 controls.state.volumeBoost,
                 controls.toggles.onSetVolumeBoost,
                 modifier,
-                notHeardOn = controls.state.boostNotHeardOn(),
+                there = controls.state.boostThere(),
             )
         SoundSpeedControl.AUDIO_TRACK -> AudioTrackTile(controls.quality, modifier)
         SoundSpeedControl.LISTEN_WATCH -> {

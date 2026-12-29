@@ -14,7 +14,6 @@ import com.dewijones92.totum.data.targets.CaptionsAsk
 import com.dewijones92.totum.data.targets.KeepAwake
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.SleepKind
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.StillPictures
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
@@ -46,6 +45,7 @@ import com.dewijones92.totum.domain.isStill
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.skipsSilence
 import com.dewijones92.totum.playback.CaptionChoice
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.PictureStallJudge
 import com.dewijones92.totum.playback.cast.control.DeviceTries
 import com.dewijones92.totum.playback.cast.control.FreshAddressOnce

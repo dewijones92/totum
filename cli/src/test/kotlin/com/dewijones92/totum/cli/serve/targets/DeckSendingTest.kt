@@ -3,7 +3,6 @@ package com.dewijones92.totum.cli.serve.targets
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
@@ -23,6 +22,7 @@ import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.domain.sending.isPlaying
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.SendingRecorder
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

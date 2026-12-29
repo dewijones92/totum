@@ -6,7 +6,7 @@ import com.dewijones92.totum.cli.serve.cast.doneWith
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.speakers.MpvPlayer
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
-import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

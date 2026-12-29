@@ -8,6 +8,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.playback.cast.control.FreshAddressOnce
+import com.dewijones92.totum.playback.namedItemId
 import kotlin.concurrent.thread
 
 /**
@@ -22,29 +23,56 @@ internal class StepDownWatches(
     private val playsNow: () -> Player?,
 ) {
     private val freshAddress = FreshAddressOnce()
-    private val sendAgain = mutableListOf<Pair<Player, (mediaId: String) -> Unit>>()
+    private val senders = mutableListOf<Sender>()
+
+    /** One of the players that send to a device, and the ways to send its item again. */
+    class Sender(
+        val player: Player,
+        val whenTooSlow: (mediaId: String) -> Unit,
+        val forItsSound: (mediaId: String, plays: Boolean?) -> Unit,
+        val sentItem: () -> MediaItem? = { null },
+        val fetchSoundAgain: ((why: String) -> Unit)? = null,
+    )
 
     init {
-        streams.onFallingBehind = { id ->
-            main.post { sendAgain.firstOrNull { it.first === playsNow() }?.second?.invoke(id) }
-        }
+        streams.onFallingBehind = { id -> main.post { senderNow()?.whenTooSlow?.invoke(id) } }
     }
 
-    fun on(player: Player, sentItem: () -> MediaItem? = { null }): CastStepDownWatch {
+    private fun senderNow(): Sender? = playsNow().let { now -> senders.firstOrNull { it.player === now } }
+
+    /** Null while the phone itself plays, or nothing does. */
+    fun soundGoesThere(): SoundGoesThere? {
+        val sender = senderNow() ?: return null
+        val player = sender.player
+        val plays = player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING
+        val id = namedItemId(player.currentMediaItem, sender.sentItem())?.takeIf { plays } ?: return null
+        val leftMs = player.duration.takeIf { it > 0 }?.minus(player.currentPosition)
+        return SoundGoesThere(
+            PlaysThere(id, player.playWhenReady, player.isPlaying, leftMs),
+            sender.fetchSoundAgain,
+        ) { sender.forItsSound(id, it) }
+    }
+
+    fun on(
+        player: Player,
+        sentItem: () -> MediaItem? = { null },
+        fetchSoundAgain: ((why: String) -> Unit)? = null,
+    ): CastStepDownWatch {
         val watch = CastStepDownWatch(
             player,
             streams::stepDown,
             sentItem = sentItem,
             anotherWay = ::anotherWay,
             lookAtTheSource = ::newAddress,
+            leaveItsPieces = { streams.leaveItsPieces(it, tvMs = 0) },
         )
         player.addListener(watch)
-        whenTooSlow(player, watch::phoneFellBehind)
+        add(Sender(player, watch::phoneFellBehind, watch::sendOnceMore, sentItem, fetchSoundAgain))
         return watch
     }
 
-    fun whenTooSlow(player: Player, sendsAgain: (mediaId: String) -> Unit) {
-        sendAgain += player to sendsAgain
+    fun add(sender: Sender) {
+        senders += sender
     }
 
     /** The question may wait for the source, so it is never asked on the main thread. */

@@ -95,6 +95,7 @@ internal fun bridge(
     onRefused: (NearbyRefusal) -> Unit = {},
     onStartMissed: (String, Long) -> Unit = { _, _ -> },
     endsAtMs: (String) -> Long? = { null },
+    leaveItsPieces: (String, Long) -> Long = { _, tvMs -> tvMs },
     sendings: (String) -> SendingRecorder? = { null },
     onPhotoFailed: () -> Unit = {},
 ): CastControlBridge<FakeItem> = CastControlBridge(
@@ -107,6 +108,7 @@ internal fun bridge(
     onRefused = onRefused,
     onStartMissed = onStartMissed,
     endsAtMs = endsAtMs,
+    leaveItsPieces = leaveItsPieces,
     sendings = sendings,
     onPhotoFailed = onPhotoFailed,
     now = now,

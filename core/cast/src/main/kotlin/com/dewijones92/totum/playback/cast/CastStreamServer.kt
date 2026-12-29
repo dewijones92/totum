@@ -49,6 +49,13 @@ public fun CastItem.soundOnly(): CastItem = copy(listening = true, ladder = empt
 
 public class OpenedCast(public val token: String, public val file: String)
 
+/** Hears of the first piece of sound a device asks for in what it was sent last. Called on the server's threads. */
+public interface FirstSound {
+    /** Before it is made. */
+    public fun asked(mediaId: String)
+    public fun given(mediaId: String)
+}
+
 public interface CastHostPort {
     public val vpnInTheWay: Boolean
     public fun baseUrl(port: Int): String?
@@ -99,6 +106,9 @@ public class CastStreamServer(
     @Volatile
     public var onFallingBehind: ((mediaId: String) -> Unit)? = null
 
+    @Volatile
+    public var firstSound: FirstSound? = null
+
     private val startWatch = TvStartWatch(later, waitMs = startWaitMs, onStuck = ::tvNotStarting)
     private val resent = SentOnceMore()
     private val heartbeating = AtomicBoolean(false)
@@ -139,7 +149,34 @@ public class CastStreamServer(
 
     public fun sharePicture(file: File): String? = files.sharePicture(file, random.token())
 
-    public fun timelineFor(mediaId: String): CastTimeline? = latest[mediaId]?.audio?.timeline
+    public fun timelineFor(mediaId: String): CastTimeline? =
+        latest[mediaId]?.takeUnless { it.isLeft }?.audio?.timeline
+
+    /**
+     * The pieces it was sent so far are left, and it is sent again from where [tvMs] of them is in the source. That
+     * place is returned. What follows is cut from there, so the timeline of the old pieces says nothing about it.
+     */
+    public fun leaveItsPieces(mediaId: String, tvMs: Long): Long {
+        val sourceMs = timelineFor(mediaId)?.sourceFor(tvMs * Http.MILLIS)?.div(Http.MILLIS) ?: tvMs
+        latest[mediaId]?.isLeft = true
+        return sourceMs
+    }
+
+    /** Whether a device asked for a piece of its sound since it was sent or renewed. Null when none is made here. */
+    public fun gaveSoundOf(mediaId: String): Boolean? = latest[mediaId]?.soundAsked?.get()
+
+    /** For a device that is told to fetch the sound again: from now on it gets none that was made before. */
+    public fun renewSound(mediaId: String) {
+        val session = latest[mediaId] ?: return
+        session.audio.renew()
+        session.soundAsked.set(false)
+    }
+
+    /** It is sent again only for its sound, so what was found out about its picture still counts. */
+    public fun sameAgain(mediaId: String) {
+        resent.steppingDown.add(mediaId)
+        tvs.sendings(mediaId)?.tryAnotherWay(mediaId, why = null)
+    }
 
     private val movingOn = ConcurrentHashMap.newKeySet<String>()
     private val whyConverted = ConcurrentHashMap<String, Reason>()
@@ -461,6 +498,10 @@ public class CastStreamServer(
         @Volatile private var letGo = false
 
         @Volatile var wasAskedFor = false
+
+        @Volatile var isLeft = false
+
+        val soundAsked = AtomicBoolean(false)
 
         @Volatile private var soundKind: String? = null
 
@@ -807,7 +848,12 @@ public class CastStreamServer(
 
         /** The boost can be switched while it plays, so each piece says why it was made. */
         private fun soundSegment(n: Int): ByteArray = try {
-            audio.segment(n).also { ifLatest { facts.about(item.mediaId) { copy(sound = sentSound()) } } }
+            val told = firstSound?.takeIf { latest[item.mediaId] === this && soundAsked.compareAndSet(false, true) }
+            told?.asked(item.mediaId)
+            audio.segment(n).also {
+                ifLatest { facts.about(item.mediaId) { copy(sound = sentSound()) } }
+                told?.given(item.mediaId)
+            }
         } catch (e: IllegalStateException) {
             SoundDecoders.missing(e)?.let { mime ->
                 Diag.warn("cast", "${item.mediaId}: this phone has no decoder for its sound ($mime); the strip says so")

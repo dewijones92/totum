@@ -20,6 +20,7 @@ import com.dewijones92.totum.playback.EXTRA_VIDEO_LADDER
 import com.dewijones92.totum.playback.PhoneFolders
 import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.control.CastControl
@@ -47,6 +48,7 @@ internal class CastStreams(
     private val publicRoute: PublicCastRoute? = null,
 ) {
     private val boostNow = boost
+    private val gateNow = gate
     private val tvPort = tvs
 
     private val server = CastStreamServer(
@@ -81,6 +83,9 @@ internal class CastStreams(
         pictures = PhonePictureEngines(context),
     )
 
+    val sounds: SoundsHeld = SoundsHeld(server) { SoundMade(SoundSettings(boost = boostNow()), gateNow()) }
+        .also { server.firstSound = it }
+
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?
         get() = server.onTvNotStarting
         set(value) {
@@ -107,10 +112,13 @@ internal class CastStreams(
 
     fun timelineFor(mediaId: String): CastTimeline? = server.timelineFor(mediaId)
 
+    fun leaveItsPieces(mediaId: String, tvMs: Long): Long = server.leaveItsPieces(mediaId, tvMs)
+
     fun stepDown(mediaId: String): CastStep? = server.stepDown(mediaId)
 
     fun urlFor(item: MediaItem): String? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
+        sounds.madeHere(item.mediaId)
         return server.urlFor(item.toCastItem(uri))
     }
 
@@ -157,6 +165,7 @@ internal class CastStreams(
             onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
             format = format,
         ) {
+            sounds.madeHere(item.mediaId)
             if (to == null) {
                 server.urlFor(castItem, format)
             } else {
@@ -202,6 +211,7 @@ internal class CastStreams(
                 "serving of it (and its silence timeline) is released",
         )
         server.release(mediaId)
+        sounds.madeAtHome(mediaId)
         tvPort.sendings(mediaId)?.apply {
             begin(mediaId)
             about(mediaId) { copy(from = ComesFrom.PI) }
@@ -212,6 +222,7 @@ internal class CastStreams(
 
     fun stopAll() {
         server.stopAll()
+        sounds.forgetAll()
         publicRoute?.endAll()
     }
 

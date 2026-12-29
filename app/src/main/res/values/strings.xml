@@ -422,6 +422,10 @@
     <string name="boost_even_out">🎚️ Even out</string>
     <string name="boost_not_heard_there">🔇 Not on %1$s: it gets the original. On this phone: %2$s</string>
     <string name="boost_not_heard_on_player">🔇 Not on %1$s: it gets the original. Set to: %2$s</string>
+    <string name="boost_on_its_way">⏳ On its way to %1$s: %2$s</string>
+    <string name="boost_when_it_plays_on">⏸️ %1$s gets this when you press play: %2$s</string>
+    <string name="boost_with_the_next_item">⏭️ This one is nearly over, so %1$s gets it with the next: %2$s</string>
+    <string name="boost_not_taken">🔇 %1$s did not take the new sound yet. Set to: %2$s</string>
     <string name="settings_downloads_section">Downloads</string>
     <string name="settings_diagnostics_section">Diagnostics</string>
     <string name="settings_check_content">Check for new content now</string>

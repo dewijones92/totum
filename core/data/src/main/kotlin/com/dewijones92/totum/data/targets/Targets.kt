@@ -17,7 +17,7 @@ import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.SendingText
 import com.dewijones92.totum.playback.DEFAULT_CAPTION_LANGUAGE
 import com.dewijones92.totum.playback.SleepFade
-import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.SoundSettings
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -50,17 +50,6 @@ public data class Target(
 
 @Serializable
 public data class Requester(val id: String, val label: String)
-
-@OptIn(ExperimentalSerializationApi::class)
-@Serializable
-public data class SoundSettings(
-    val skipSilence: Boolean = false,
-    val boost: VolumeBoost = VolumeBoost.OFF,
-    @EncodeDefault(EncodeDefault.Mode.NEVER)
-    val audioOnly: Boolean = false,
-) {
-    val changesSound: Boolean get() = skipSilence || boost != VolumeBoost.OFF
-}
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable

@@ -3,7 +3,7 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.cli.serve.relay.SoundCut
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem

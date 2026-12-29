@@ -7,7 +7,7 @@ import com.dewijones92.totum.cli.serve.sound.SOUND_CHANNELS
 import com.dewijones92.totum.cli.serve.sound.SOUND_RATE
 import com.dewijones92.totum.cli.serve.sound.SoundJob
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.AacFormat
 import com.dewijones92.totum.playback.cast.AudioEngine
 import com.dewijones92.totum.playback.cast.AudioProbe

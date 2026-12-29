@@ -3,7 +3,7 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.cli.serve.sound.AdtsFrames
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.common.testing.TestPorts
-import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.AacFormat
 import com.dewijones92.totum.playback.cast.Fmp4Aac
 import com.dewijones92.totum.playback.cast.SourceUnreachable

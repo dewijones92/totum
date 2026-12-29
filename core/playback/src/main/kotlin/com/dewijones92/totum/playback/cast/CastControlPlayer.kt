@@ -75,6 +75,7 @@ internal class CastControlBridge<T>(
     private val onRefused: (NearbyRefusal) -> Unit = {},
     private val onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     private val endsAtMs: (mediaId: String) -> Long? = { null },
+    private val leaveItsPieces: (mediaId: String, tvMs: Long) -> Long = { _, tvMs -> tvMs },
     private val sendings: (mediaId: String) -> SendingRecorder? = { null },
     onPhotoFailed: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
@@ -100,6 +101,7 @@ internal class CastControlBridge<T>(
     private var anotherFollows: Boolean = false
     private var waiting: Boolean = false
     private var startWasMissed: Boolean = false
+    private var hadPlayedBefore: Boolean = false
     private var goneFile: String? = null
     private var pollTask: ScheduledFuture<*>? = null
     private val pauses = PauseMirror(now)
@@ -184,6 +186,7 @@ internal class CastControlBridge<T>(
             ended = false
             failed = false
             waiting = anotherFollows
+            hadPlayedBefore = false
             if (anotherFollows) loadedOn = null
             shouldLoad = prepared && !anotherFollows
         }
@@ -219,10 +222,15 @@ internal class CastControlBridge<T>(
 
     fun clearWhatIsShownInstead() = photo.takeAway()
 
-    fun sendAgain() {
+    /** From its place in the source, for the new pieces are cut from there. It plays as before without [plays]. */
+    fun sendAgain(plays: Boolean? = null) {
         synchronized(lock) {
             if (!prepared || activeControl == null) return
+            hadPlayedBefore = hadPlayedBefore || place.hasBegun
             keepThePlaceLocked()
+            val id = items.getOrNull(index)?.let(itemMeta)?.mediaId
+            if (id != null) place.askFor(leaveItsPieces(id, place.askedMs))
+            plays?.let { wantsToPlay = it }
             ended = false
             failed = false
         }
@@ -267,6 +275,7 @@ internal class CastControlBridge<T>(
             failed = false
             if (mediaItemIndex != index && mediaItemIndex in items.indices) {
                 index = mediaItemIndex
+                hadPlayedBefore = false
                 switchedItem = true
                 controlToSeek = null
             } else {
@@ -360,7 +369,10 @@ internal class CastControlBridge<T>(
             if (activeControl !== control || !prepared || waiting) return
             val latest = heard?.takeIf { arrivedGeneration == loadGeneration }?.let(place::believed)
             reading = latest
-            if (latest != null && place.movedOnAt(latest)) tries.played()
+            if (latest != null && place.movedOnAt(latest)) {
+                tries.played()
+                hadPlayedBefore = false
+            }
             followTheDeviceLocked(latest)
             if (vol != null && vol != volumePercent) {
                 volumePercent = vol
@@ -560,7 +572,7 @@ internal class CastControlBridge<T>(
 
     private fun refusedLocked(mediaId: String, reason: String, atMs: Long, ranOut: Boolean = false): NearbyRefusal {
         val wantsANewAddress = ranOut && wantsToPlay && freshAddress.isDue(mediaId)
-        val mayMoveOn = !wantsANewAddress && tries.failedAndMayMoveOn(wasToPlay = wantsToPlay)
+        val mayMoveOn = !wantsANewAddress && tries.failedAndMayMoveOn(wasToPlay = wantsToPlay && !hadPlayedBefore)
         waitHereLocked(atMs)
         failed = true
         return NearbyRefusal(mediaId, reason, atMs, mayMoveOn, fileIsGone = goneFile != null, wantsANewAddress)
@@ -753,6 +765,7 @@ internal class CastControlPlayer(
     onRefused: (NearbyRefusal) -> Unit = {},
     onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     endsAtMs: (mediaId: String) -> Long? = { null },
+    leaveItsPieces: (mediaId: String, tvMs: Long) -> Long = { _, tvMs -> tvMs },
     sendings: (mediaId: String) -> SendingRecorder? = { null },
     private val onSubtitleLanguageChanged: (String?) -> Unit = {},
     onPhotoFailed: () -> Unit = {},
@@ -779,6 +792,7 @@ internal class CastControlPlayer(
         onRefused = onRefused,
         onStartMissed = onStartMissed,
         endsAtMs = endsAtMs,
+        leaveItsPieces = leaveItsPieces,
         sendings = sendings,
         onPhotoFailed = onPhotoFailed,
         now = now,
@@ -794,7 +808,7 @@ internal class CastControlPlayer(
 
     fun fileGone(mediaId: String) = bridge.fileGone(mediaId)
 
-    fun sendAgain() = bridge.sendAgain()
+    fun sendAgain(plays: Boolean? = null) = bridge.sendAgain(plays)
 
     fun showInstead(name: String, make: (CastControl) -> CastLoad?) = bridge.showInstead(name, make)
 

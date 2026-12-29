@@ -67,13 +67,26 @@ public class SendingRecorder(
         publish(items.getValue(itemId))
     }
 
-    /** The way that was tried is dropped and another one follows. */
+    /**
+     * The way that was tried is dropped and another one follows. Without a [why] nothing went wrong: it is sent the
+     * same way again, from the first step.
+     */
     @Synchronized
-    public fun tryAnotherWay(itemId: String, why: Why) {
+    public fun tryAnotherWay(itemId: String, why: Why?) {
         val before = items[itemId] ?: return
         beforeFailing.keys.removeAll { it.first == itemId }
-        val dropped = Tried(before.toldWith(onlySound).picture, before.sound, why, now() - before.startedAtMs)
-        items[itemId] = anItem(itemId, to, from, now()).copy(tried = before.tried + dropped, without = before.without)
+        val fresh = anItem(itemId, to, from, now()).copy(without = before.without, newSound = before.newSound)
+        items[itemId] = if (why == null) {
+            fresh.copy(
+                picture = before.picture,
+                sound = before.sound,
+                tried = before.tried,
+                soundOffer = before.soundOffer,
+            )
+        } else {
+            val shown = before.toldWith(onlySound).picture
+            fresh.copy(tried = before.tried + Tried(shown, before.sound, why, now() - before.startedAtMs))
+        }
         publish(items.getValue(itemId))
     }
 

@@ -1,0 +1,284 @@
+package com.dewijones92.totum.playback.cast
+
+import com.dewijones92.totum.domain.sending.Comes
+import com.dewijones92.totum.domain.sending.NewSound
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.playback.SoundSettings
+import com.dewijones92.totum.playback.SpeechGate
+import com.dewijones92.totum.playback.Ticker
+import com.dewijones92.totum.playback.VolumeBoost
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HeardAtOnceTest {
+
+    private var clock = 0L
+    private val due = mutableListOf<Pair<Long, Runnable>>()
+    private val ticker = object : Ticker {
+        override fun later(task: Runnable, delayMs: Long) {
+            due += clock + delayMs to task
+        }
+
+        override fun cancel(task: Runnable) {
+            due.removeAll { it.second === task }
+        }
+    }
+
+    private var wanted = SoundMade(SoundSettings(), SpeechGate.OFF)
+    private var has: SoundHeld = SoundHeld.MadeHere(wanted)
+    private val done = mutableListOf<String>()
+    private val held = object : HeldSounds {
+        override fun of(mediaId: String) = has
+        override fun wantedNow() = wanted
+        override fun renew(mediaId: String) {
+            done += "renewed"
+            has = SoundHeld.MadeHere(made = null)
+        }
+
+        override fun sameAgain(mediaId: String) {
+            done += "same again"
+        }
+    }
+
+    private var plays = PlaysThere("talk", wantsToPlay = true, isPlaying = true, leftMs = 600_000)
+    private var isAPage = false
+    private var isThePhone = false
+    private var told: Sending? = null
+    private val recorder = SendingRecorder(Receiver("Plain TV")) { told = it.last() }.apply { begin("talk") }
+    private val heard = HeardAtOnce(held, ::there, { recorder }, ticker) { clock }
+    private val news: NewSound? get() = told?.newSound
+
+    private fun there(): SoundGoesThere? {
+        val fetchAgain = { why: String -> done.add("fetched: $why").let {} }
+        return SoundGoesThere(plays, fetchAgain.takeIf { isAPage }) { startsPlaying ->
+            done += "sent, plays=$startsPlaying"
+            plays = plays.copy(wantsToPlay = startsPlaying ?: plays.wantsToPlay, isPlaying = false)
+            has = if (has is SoundHeld.MadeAtHome) SoundHeld.MadeAtHome(wanted) else SoundHeld.MadeHere(made = null)
+        }.takeUnless { isThePhone }
+    }
+
+    private fun chooses(boost: VolumeBoost, gate: SpeechGate = wanted.gate) {
+        wanted = SoundMade(SoundSettings(boost = boost), gate)
+        heard.changed("the boost is $boost now")
+    }
+
+    private fun passes(ms: Long) {
+        clock += ms
+        while (true) {
+            val next = due.filter { it.first <= clock }.minByOrNull { it.first } ?: return
+            due -= next
+            next.second.run()
+        }
+    }
+
+    private fun theDeviceTakesIt() {
+        has = SoundHeld.MadeHere(wanted)
+        heard.newPieceGiven("talk")
+        plays = plays.copy(isPlaying = plays.wantsToPlay)
+        heard.playerSays()
+    }
+
+    private val sentOnce = listOf("same again", "sent, plays=null")
+
+    @Test
+    fun `on, another level and off are each sent again, and are on their way until they are heard`() {
+        for (boost in listOf(VolumeBoost.AUTO, VolumeBoost.EVEN_OUT, VolumeBoost.OFF)) {
+            done.clear()
+            chooses(boost)
+            assertEquals("$boost", NewSound(Comes.ON_ITS_WAY, boost = true), news)
+            assertEquals("not before the taps are over", emptyList<String>(), done)
+
+            passes(HeardAtOnce.QUIET_MS)
+            assertEquals("$boost", sentOnce, done)
+            assertEquals(Comes.ON_ITS_WAY, news?.comes)
+
+            theDeviceTakesIt()
+            assertNull("$boost", news)
+        }
+    }
+
+    @Test
+    fun `three quick taps are one sending, with the last choice`() {
+        chooses(VolumeBoost.AUTO)
+        passes(300)
+        chooses(VolumeBoost.EVEN_OUT)
+        passes(300)
+        chooses(VolumeBoost.AUTO)
+        passes(300)
+        assertEquals(emptyList<String>(), done)
+
+        passes(HeardAtOnce.QUIET_MS)
+        passes(5_000)
+
+        assertEquals(sentOnce, done)
+    }
+
+    @Test
+    fun `a choice that is taken back sends nothing`() {
+        chooses(VolumeBoost.AUTO)
+        chooses(VolumeBoost.OFF)
+        passes(5_000)
+
+        assertEquals(emptyList<String>(), done)
+        assertNull(news)
+    }
+
+    @Test
+    fun `a paused device is sent nothing until it plays on, and then only the new sound`() {
+        plays = plays.copy(wantsToPlay = false, isPlaying = false)
+        chooses(VolumeBoost.AUTO)
+        passes(5_000)
+        assertEquals(emptyList<String>(), done)
+        assertEquals(Comes.WHEN_IT_PLAYS_ON, news?.comes)
+
+        assertTrue(heard.beforeItPlays())
+
+        assertEquals(listOf("same again", "sent, plays=true"), done)
+        assertEquals(Comes.ON_ITS_WAY, news?.comes)
+        theDeviceTakesIt()
+        assertNull(news)
+    }
+
+    @Test
+    fun `a play with nothing new to hear is only a play`() {
+        plays = plays.copy(wantsToPlay = false, isPlaying = false)
+
+        assertFalse(heard.beforeItPlays())
+
+        assertEquals(emptyList<String>(), done)
+    }
+
+    @Test
+    fun `a device that is played on with its own remote gets the new sound then`() {
+        plays = plays.copy(wantsToPlay = false, isPlaying = false)
+        chooses(VolumeBoost.AUTO)
+        passes(5_000)
+
+        plays = plays.copy(wantsToPlay = true, isPlaying = true)
+        heard.playerSays()
+
+        assertEquals(sentOnce, done)
+    }
+
+    @Test
+    fun `in its last seconds it is left alone, and the next one has it`() {
+        plays = plays.copy(leftMs = 7_000)
+        chooses(VolumeBoost.AUTO)
+        passes(5_000)
+
+        assertEquals(emptyList<String>(), done)
+        assertEquals(Comes.WITH_THE_NEXT_ITEM, news?.comes)
+    }
+
+    @Test
+    fun `an original, a stream that is passed on and the phone itself are sent nothing`() {
+        has = SoundHeld.AsItIs
+        chooses(VolumeBoost.AUTO)
+        passes(5_000)
+        assertNull(news)
+
+        has = SoundHeld.MadeHere(SoundMade(SoundSettings(), SpeechGate.OFF))
+        isThePhone = true
+        chooses(VolumeBoost.EVEN_OUT)
+        passes(5_000)
+        assertNull(news)
+        assertEquals(emptyList<String>(), done)
+    }
+
+    @Test
+    fun `a change before the first piece is asked for comes in time by itself`() {
+        has = SoundHeld.MadeHere(made = null)
+        chooses(VolumeBoost.AUTO)
+        passes(5_000)
+
+        assertEquals(emptyList<String>(), done)
+        assertNull(news)
+    }
+
+    @Test
+    fun `a page keeps the item and fetches its sound anew, after the old pieces are gone, also while it is paused`() {
+        isAPage = true
+        plays = plays.copy(wantsToPlay = false, isPlaying = false, leftMs = 5_000)
+        chooses(VolumeBoost.AUTO)
+        passes(HeardAtOnce.QUIET_MS)
+
+        assertEquals(listOf("renewed", "fetched: nothing changed for 700ms"), done)
+        heard.newPieceGiven("talk")
+        assertNull(news)
+    }
+
+    @Test
+    fun `what the home server makes is sent again with a new address, and is there once it plays again`() {
+        isAPage = true
+        has = SoundHeld.MadeAtHome(wanted)
+        chooses(VolumeBoost.AUTO)
+        passes(HeardAtOnce.QUIET_MS)
+        assertEquals(listOf("sent, plays=null"), done)
+
+        heard.playerSays()
+        assertEquals(Comes.ON_ITS_WAY, news?.comes)
+        plays = plays.copy(isPlaying = true)
+        heard.playerSays()
+
+        assertNull(news)
+    }
+
+    @Test
+    fun `it is there when a new piece was given and the device plays, not at the first of the two`() {
+        chooses(VolumeBoost.AUTO)
+        passes(HeardAtOnce.QUIET_MS)
+
+        heard.newPieceGiven("another-item")
+        heard.newPieceGiven("talk")
+        assertEquals(Comes.ON_ITS_WAY, news?.comes)
+
+        plays = plays.copy(isPlaying = true)
+        heard.playerSays()
+        assertNull(news)
+    }
+
+    @Test
+    fun `a device that never asks for a new piece is said not to have it, and not to be waited for for ever`() {
+        chooses(VolumeBoost.AUTO)
+        passes(HeardAtOnce.QUIET_MS)
+        passes(HeardAtOnce.TOO_LATE_MS)
+        assertEquals(NewSound(Comes.NOT_TAKEN, boost = true), news)
+        heard.playerSays()
+        assertEquals(Comes.NOT_TAKEN, news?.comes)
+
+        theDeviceTakesIt()
+        assertNull("it came after all", news)
+    }
+
+    @Test
+    fun `once another item plays nothing is waited for`() {
+        chooses(VolumeBoost.AUTO)
+        passes(HeardAtOnce.QUIET_MS)
+        recorder.begin("next")
+        plays = plays.copy(mediaId = "next", isPlaying = true)
+        heard.playerSays()
+
+        passes(HeardAtOnce.TOO_LATE_MS)
+
+        assertNull(told?.newSound)
+    }
+
+    @Test
+    fun `listening for speech counts only with the boost, and has no word on the boost button`() {
+        chooses(VolumeBoost.OFF, SpeechGate.LIFT)
+        passes(5_000)
+        assertEquals(emptyList<String>(), done)
+
+        val boosted = SoundMade(SoundSettings(boost = VolumeBoost.AUTO), SpeechGate.OFF)
+        has = SoundHeld.MadeHere(boosted)
+        chooses(VolumeBoost.AUTO, SpeechGate.LIFT)
+        passes(HeardAtOnce.QUIET_MS)
+
+        assertEquals(sentOnce, done)
+        assertEquals(NewSound(Comes.ON_ITS_WAY, boost = false), news)
+    }
+}

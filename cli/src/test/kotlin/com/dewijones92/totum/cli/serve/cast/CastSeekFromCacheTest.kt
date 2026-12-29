@@ -4,7 +4,7 @@ import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.testing.TestPorts
-import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.CastItem
 import org.junit.After
 import org.junit.Assert.assertEquals

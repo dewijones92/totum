@@ -1,0 +1,226 @@
+package com.dewijones92.totum.playback.cast
+
+import android.os.SystemClock
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Comes
+import com.dewijones92.totum.domain.sending.NewSound
+import com.dewijones92.totum.playback.HandlerTicker
+import com.dewijones92.totum.playback.Ticker
+
+/** What plays on another device than the phone. [leftMs] is null where the length is not known. */
+internal data class PlaysThere(
+    val mediaId: String,
+    val wantsToPlay: Boolean,
+    val isPlaying: Boolean,
+    val leftMs: Long?,
+)
+
+/** That device, and how it comes to a sound that was changed after it had its pieces. */
+internal class SoundGoesThere(
+    val plays: PlaysThere,
+    /** It keeps the item and fetches the sound of it anew. Null for one that goes on with the pieces it has. */
+    val fetchAgain: ((why: String) -> Unit)?,
+    /** The item is sent again from its place, and plays as before unless told otherwise. */
+    val sendAgain: (plays: Boolean?) -> Unit,
+)
+
+/**
+ * A choice for the sound that is made while an item plays on another device is heard there at once, and not from the
+ * next item on (ADR 351). It compares what is wanted now with what the pieces in the hands of the device were made
+ * with, once nothing was changed for [QUIET_MS]. So a choice that was taken back sends nothing.
+ *
+ * All of it runs on the main thread. The phone's own player hears every change by itself, so for that [there] is null.
+ */
+internal class HeardAtOnce(
+    private val held: HeldSounds,
+    private val there: () -> SoundGoesThere?,
+    private val sendings: (mediaId: String) -> SendingRecorder?,
+    private val ticker: Ticker = HandlerTicker(),
+    private val now: () -> Long = SystemClock::elapsedRealtime,
+) {
+    /** What is to be done about a sound that is not the wanted one any more. */
+    private sealed interface Next {
+        val change: SoundChange
+        val comes: Comes
+
+        data class FetchedAgain(override val change: SoundChange) : Next {
+            override val comes = Comes.ON_ITS_WAY
+        }
+        data class SentAgain(override val change: SoundChange) : Next {
+            override val comes = Comes.ON_ITS_WAY
+        }
+        data class WhenItPlaysOn(override val change: SoundChange) : Next {
+            override val comes = Comes.WHEN_IT_PLAYS_ON
+        }
+        data class WithTheNextItem(override val change: SoundChange) : Next {
+            override val comes = Comes.WITH_THE_NEXT_ITEM
+        }
+    }
+
+    /** The new sound was sent, and is not heard yet. */
+    private class Waits(val mediaId: String, val change: SoundChange, val sinceMs: Long, val isMadeAtHome: Boolean) {
+        var givenAfterMs: Long? = null
+        var hasStopped = false
+    }
+
+    private var said: Pair<String, Comes>? = null
+    private var waits: Waits? = null
+    private val look = Runnable { there()?.let { act(it, nextFor(it), "nothing changed for ${QUIET_MS}ms") } }
+    private val late = Runnable(::tooLate)
+
+    fun changed(why: String) {
+        val device = there() ?: return
+        val id = device.plays.mediaId
+        val next = nextFor(device)
+        Diag.log("cast", "dewidebug $id: $why while it plays there: ${next ?: "nothing to do"} [has=${held.of(id)}]")
+        if (next != null) say(id, next.comes, next.change) else if (waits?.mediaId != id) say(id, null)
+        ticker.cancel(look)
+        ticker.later(look, QUIET_MS)
+    }
+
+    /** True when the item is sent again instead, and plays from there on. */
+    fun beforeItPlays(): Boolean {
+        val device = there()?.takeUnless { it.plays.wantsToPlay } ?: return false
+        val next = nextFor(device) as? Next.WhenItPlaysOn ?: return false
+        ticker.cancel(look)
+        send(device, next.change, "it plays on", plays = true)
+        return true
+    }
+
+    fun newPieceGiven(mediaId: String) {
+        val waiting = waits?.takeIf { it.mediaId == mediaId && it.givenAfterMs == null } ?: return
+        waiting.givenAfterMs = now() - waiting.sinceMs
+        settle()
+    }
+
+    /** The state of the device that plays has changed. */
+    fun playerSays() {
+        val plays = there()?.plays
+        val waiting = waits
+        when {
+            waiting != null && waiting.mediaId != plays?.mediaId -> forget()
+            waiting != null -> {
+                if (plays?.isPlaying == false) waiting.hasStopped = true
+                if (said?.second == Comes.ON_ITS_WAY) say(waiting.mediaId, Comes.ON_ITS_WAY, waiting.change)
+                settle()
+            }
+            said == plays?.let { it.mediaId to Comes.WHEN_IT_PLAYS_ON } && plays?.wantsToPlay == true -> {
+                ticker.cancel(look)
+                look.run()
+            }
+        }
+    }
+
+    private fun nextFor(device: SoundGoesThere): Next? {
+        val plays = device.plays
+        val has = held.of(plays.mediaId)
+        val made = when (has) {
+            is SoundHeld.MadeHere -> has.made
+            is SoundHeld.MadeAtHome -> has.made
+            SoundHeld.AsItIs -> null
+        }
+        val change = made?.changedTo(held.wantedNow()) ?: return null
+        return when {
+            has is SoundHeld.MadeHere && device.fetchAgain != null -> Next.FetchedAgain(change)
+            plays.leftMs != null && plays.leftMs < NEAR_ITS_END_MS -> Next.WithTheNextItem(change)
+            !plays.wantsToPlay -> Next.WhenItPlaysOn(change)
+            else -> Next.SentAgain(change)
+        }
+    }
+
+    private fun act(device: SoundGoesThere, next: Next?, why: String) {
+        val id = device.plays.mediaId
+        when (next) {
+            null -> if (waits == null) say(id, null)
+            is Next.FetchedAgain -> {
+                startWaiting(id, next.change)
+                held.renew(id)
+                device.fetchAgain?.invoke(why)
+            }
+            is Next.SentAgain -> send(device, next.change, why, plays = null)
+            is Next.WhenItPlaysOn, is Next.WithTheNextItem -> {
+                say(id, next.comes, next.change)
+                Diag.log("cast", "dewidebug $id: the new sound is not sent now: $next [left=${device.plays.leftMs}ms]")
+            }
+        }
+    }
+
+    private fun send(device: SoundGoesThere, change: SoundChange, why: String, plays: Boolean?) {
+        val id = device.plays.mediaId
+        Diag.log("cast", "dewidebug $id: sent again for its sound, because $why [$change wanted=${held.wantedNow()}]")
+        startWaiting(id, change)
+        if (held.of(id) is SoundHeld.MadeHere) held.sameAgain(id)
+        device.sendAgain(plays)
+    }
+
+    private fun startWaiting(id: String, change: SoundChange) {
+        waits = Waits(id, change, now(), held.of(id) is SoundHeld.MadeAtHome)
+        say(id, Comes.ON_ITS_WAY, change)
+        ticker.cancel(late)
+        ticker.later(late, TOO_LATE_MS)
+    }
+
+    /** One that is served by the home server is not seen here to fetch anything, only to stop and to play again. */
+    private fun settle() {
+        val waiting = waits ?: return
+        val plays = there()?.plays ?: return
+        val hasIt = waiting.givenAfterMs != null || waiting.isMadeAtHome && waiting.hasStopped
+        if (hasIt && (plays.isPlaying || !plays.wantsToPlay)) isHeard(waiting)
+    }
+
+    private fun isHeard(waiting: Waits) {
+        Diag.log(
+            "cast",
+            "dewidebug ${waiting.mediaId}: the new sound is there ${now() - waiting.sinceMs}ms after it was sent " +
+                "[first new piece after ${waiting.givenAfterMs ?: "?"}ms]",
+        )
+        forget()
+        say(waiting.mediaId, null)
+    }
+
+    private fun tooLate() {
+        val waiting = waits ?: return
+        val plays = there()?.plays
+        if (waiting.isMadeAtHome && plays?.isPlaying == true) return isHeard(waiting)
+        Diag.warn(
+            "cast",
+            "dewidebug ${waiting.mediaId}: the new sound is still not there after ${TOO_LATE_MS}ms " +
+                "[first new piece after ${waiting.givenAfterMs ?: "?"}ms, now=$plays]",
+        )
+        say(waiting.mediaId, Comes.NOT_TAKEN, waiting.change)
+    }
+
+    private fun forget() {
+        waits = null
+        ticker.cancel(late)
+    }
+
+    private fun say(id: String, comes: Comes?, change: SoundChange? = null) {
+        said = comes?.let { id to it }
+        val news = comes?.let { NewSound(it, boost = change?.boost == true) }
+        sendings(id)?.about(id) { copy(newSound = news) }
+    }
+
+    companion object {
+        /** Several taps in a row are one change. */
+        const val QUIET_MS = 700L
+
+        /** A device needs some seconds to begin again, so nothing would be gained by it. */
+        const val NEAR_ITS_END_MS = 8_000L
+
+        /** As long as a device may wait for one piece. */
+        const val TOO_LATE_MS = 45_000L
+    }
+}
+
+@UnstableApi
+internal fun HeardAtOnce.follow(player: TimeMappedCastPlayer) {
+    player.beforeItPlays = ::beforeItPlays
+    player.addListener(
+        object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) = playerSays()
+        },
+    )
+}

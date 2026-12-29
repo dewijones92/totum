@@ -29,6 +29,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.PlayerFeature
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.sending.Comes
 import com.dewijones92.totum.domain.sending.leavesTheBoostOut
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.VolumeBoost
@@ -199,16 +200,45 @@ internal fun SpeedTile(speed: Float, onSetSpeed: (Float) -> Unit, modifier: Modi
     )
 }
 
+/** What stands between the boost that was chosen and what [device] plays. */
+internal sealed interface BoostThere {
+    val device: String
+
+    /** It gets the original sound. */
+    data class LeftOut(override val device: String) : BoostThere
+
+    data class NotYet(override val device: String, val comes: Comes) : BoostThere
+}
+
+/** Null when the boost that was chosen is what is heard. */
+@Composable
+internal fun PlaybackState.boostThere(): BoostThere? {
+    val leftOut = volumeBoost != VolumeBoost.OFF && sending?.leavesTheBoostOut == true
+    val comes = sending?.newSound?.takeIf { it.boost }?.comes
+    if (!leftOut && comes == null) return null
+    val device =
+        LocalPlayerDestination.current?.label ?: castDeviceName ?: stringResource(R.string.cast_strip_unnamed_device)
+    return if (leftOut || comes == null) BoostThere.LeftOut(device) else BoostThere.NotYet(device, comes)
+}
+
 /** A player of the Pi has a boost of its own; on a device of this phone, the setting is this phone's. */
 @Composable
-private fun notHeardThere(): Int =
-    if (LocalPlayerDestination.current == null) R.string.boost_not_heard_there else R.string.boost_not_heard_on_player
-
-/** The device that gets the sound of [this] without the boost. */
-@Composable
-internal fun PlaybackState.boostNotHeardOn(): String? {
-    if (volumeBoost == VolumeBoost.OFF || sending?.leavesTheBoostOut != true) return null
-    return LocalPlayerDestination.current?.label ?: castDeviceName ?: stringResource(R.string.cast_strip_unnamed_device)
+private fun BoostThere.words(boost: String): String {
+    val words = when (this) {
+        is BoostThere.LeftOut ->
+            if (LocalPlayerDestination.current == null) {
+                R.string.boost_not_heard_there
+            } else {
+                R.string.boost_not_heard_on_player
+            }
+        is BoostThere.NotYet -> when (comes) {
+            Comes.ON_ITS_WAY, Comes.UNKNOWN -> R.string.boost_on_its_way
+            Comes.WHEN_IT_PLAYS_ON -> R.string.boost_when_it_plays_on
+            Comes.WITH_THE_NEXT_ITEM -> R.string.boost_with_the_next_item
+            Comes.NOT_TAKEN -> R.string.boost_not_taken
+        }
+    }
+    return stringResource(words, device, boost)
 }
 
 @Composable
@@ -216,11 +246,12 @@ internal fun BoostTile(
     boost: VolumeBoost,
     onSetBoost: (VolumeBoost) -> Unit,
     modifier: Modifier = Modifier,
-    notHeardOn: String? = null,
+    there: BoostThere? = null,
 ) {
-    LaunchedEffect(boost, notHeardOn) {
-        if (notHeardOn != null) Diag.log("cast", "dewidebug boost ${boost.name}: $notHeardOn gets the sound without it")
+    LaunchedEffect(boost, there) {
+        if (there != null) Diag.log("cast", "dewidebug the boost button is on ${boost.name} and says $there")
     }
+    val isOnItsWay = (there as? BoostThere.NotYet)?.comes == Comes.ON_ITS_WAY
     PickerTile(
         icon = Icons.AutoMirrored.Outlined.VolumeUp,
         label = stringResource(R.string.volume_boost),
@@ -229,9 +260,9 @@ internal fun BoostTile(
         options = VolumeBoost.entries,
         optionLabel = { stringResource(it.labelRes()) },
         onSelect = onSetBoost,
-        active = boost != VolumeBoost.OFF && notHeardOn == null,
+        active = boost != VolumeBoost.OFF && (there == null || isOnItsWay),
         modifier = modifier,
-        note = notHeardOn?.let { stringResource(notHeardThere(), it, stringResource(boost.labelRes())) },
+        note = there?.words(stringResource(boost.labelRes())),
     )
 }
 

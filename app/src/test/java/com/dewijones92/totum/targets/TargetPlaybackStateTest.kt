@@ -2,7 +2,6 @@ package com.dewijones92.totum.targets
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.BackupItem
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetCaptions
 import com.dewijones92.totum.data.targets.TargetEntry
@@ -14,6 +13,7 @@ import com.dewijones92.totum.domain.ItemFace
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.SkipSegment
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -6,11 +6,11 @@ import com.dewijones92.totum.cli.serve.jellyfin.FakeJellyfinSessions.Companion.s
 import com.dewijones92.totum.cli.serve.targets.LinkPresence
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetPlays
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TroubleKind
+import com.dewijones92.totum.playback.SoundSettings
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After

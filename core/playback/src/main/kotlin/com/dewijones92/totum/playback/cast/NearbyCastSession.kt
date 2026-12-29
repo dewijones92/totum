@@ -70,6 +70,7 @@ internal class NearbyCastSession(
         onRefused = status::nearbyRefused,
         onStartMissed = { mediaId, wantedMs -> status.nearbyProblem(startMissed(mediaId, wantedMs)) },
         sendings = status::sendings,
+        leaveItsPieces = streams::leaveItsPieces,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
         onSubtitleLanguageChanged = ::subtitlesChanged,
         onPhotoFailed = { status.nearbyProblem("🖼️ ${activeDevice?.name ?: "The TV"} did not show the photo.") },
@@ -206,6 +207,12 @@ internal class NearbyCastSession(
         val now = player.currentMediaItem?.mediaId
         Diag.log(TAG, "dewidebug $mediaId: this phone fell behind; sent again=${now == mediaId}")
         if (now == mediaId) controlPlayer.sendAgain()
+    }
+
+    fun sendForItsSound(mediaId: String, plays: Boolean?) {
+        val now = player.currentMediaItem?.mediaId
+        if (now == mediaId) return controlPlayer.sendAgain(plays)
+        Diag.log(TAG, "dewidebug $mediaId: not sent again for its sound, because ${now ?: "nothing"} plays now")
     }
 
     fun handleCommand(action: String, args: Bundle): Boolean = when (action) {

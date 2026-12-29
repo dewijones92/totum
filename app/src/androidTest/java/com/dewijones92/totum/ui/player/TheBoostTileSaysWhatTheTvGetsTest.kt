@@ -16,7 +16,9 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.sending.Comes
 import com.dewijones92.totum.domain.sending.Extra
+import com.dewijones92.totum.domain.sending.NewSound
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.Sending
@@ -84,6 +86,27 @@ class TheBoostTileSaysWhatTheTvGetsTest {
     }
 
     @Test
+    fun itSaysWhereANewBoostIsUntilItIsHeard() {
+        state = state.copy(castDeviceName = "Plain TV", sending = Sending(to = tv))
+        show()
+
+        val words = mapOf(
+            Comes.ON_ITS_WAY to R.string.boost_on_its_way,
+            Comes.WHEN_IT_PLAYS_ON to R.string.boost_when_it_plays_on,
+            Comes.WITH_THE_NEXT_ITEM to R.string.boost_with_the_next_item,
+            Comes.NOT_TAKEN to R.string.boost_not_taken,
+        )
+        words.forEach { (comes, says) ->
+            state = state.copy(sending = Sending(to = tv, newSound = NewSound(comes, boost = true)))
+            says(text(says, "Plain TV", text(R.string.boost_even_out)))
+            TestShots.take("boost-${comes.name.lowercase()}")
+        }
+
+        state = state.copy(sending = Sending(to = tv, newSound = NewSound(Comes.ON_ITS_WAY)))
+        says(text(R.string.boost_even_out))
+    }
+
+    @Test
     fun aPlayerOfThePiIsNotToldAboutThisPhone() {
         state = state.copy(sending = original)
         val pi = PlayerDestination("pi-tv", "Plain player", "📺", TargetKind.TV, Color.Blue)
@@ -97,7 +120,7 @@ class TheBoostTileSaysWhatTheTvGetsTest {
             BoostTile(
                 state.volumeBoost,
                 onSetBoost = { state = state.copy(volumeBoost = it) },
-                notHeardOn = state.boostNotHeardOn(),
+                there = state.boostThere(),
             )
         }
         compose.setContent { TotumTheme { around(tile) } }

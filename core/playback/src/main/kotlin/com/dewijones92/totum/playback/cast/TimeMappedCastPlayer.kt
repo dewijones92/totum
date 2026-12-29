@@ -17,6 +17,9 @@ internal class TimeMappedCastPlayer(
 
     private var nudged: String? = null
 
+    /** Asked when it is told to play. True when that was seen to in another way. */
+    var beforeItPlays: () -> Boolean = { false }
+
     private val endWatch = object : Runnable {
         override fun run() {
             nudgeAtTheRealEnd()
@@ -71,6 +74,14 @@ internal class TimeMappedCastPlayer(
             mediaItemIndex,
             if (mediaItemIndex == cast.currentMediaItemIndex) toTvMs(positionMs) else positionMs
         )
+    }
+
+    override fun play() {
+        if (!beforeItPlays()) super.play()
+    }
+
+    override fun setPlayWhenReady(playWhenReady: Boolean) {
+        if (!playWhenReady || !beforeItPlays()) super.setPlayWhenReady(playWhenReady)
     }
 
     private fun nudgeAtTheRealEnd() {

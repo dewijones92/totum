@@ -41,6 +41,9 @@ internal class ProcessedAudio(
 
     fun segment(n: Int): ByteArray = pieces.get(n)
 
+    /** What was chosen for the sound has changed. */
+    fun renew() = pieces.renew()
+
     fun close() {
         pieces.close()
         engine.close()

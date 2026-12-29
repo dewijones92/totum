@@ -194,4 +194,23 @@ class ARefusedCastIsSentAnotherWayTest {
 
         assertEquals(1, looked.size)
     }
+
+    @Test
+    fun `one that has played is sent once more for its sound, and refused then it goes another way from there`() {
+        plays = true
+        becomes(Player.STATE_BUFFERING)
+        becomes(Player.STATE_READY)
+        positionMs = 60_000
+        theClockTicks()
+
+        watch.sendOnceMore("film", plays = null)
+        assertEquals(listOf("[film] at 0 from 60000", "play=true", "prepare"), told)
+
+        told.clear()
+        positionMs = 0
+        watch.refused("104")
+
+        assertEquals(listOf("film"), asked)
+        assertEquals(listOf("[film] at 0 from 60000", "play=true", "prepare"), told)
+    }
 }

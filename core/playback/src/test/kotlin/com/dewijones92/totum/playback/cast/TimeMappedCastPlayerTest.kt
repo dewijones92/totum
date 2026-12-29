@@ -157,4 +157,23 @@ class TimeMappedCastPlayerTest {
         cast.stopWatching()
         assertTrue(waiting.isEmpty() && listeners.isEmpty())
     }
+
+    @Test
+    fun `what is seen to in another way when it is to play is not told to the TV as well`() {
+        val told = mutableListOf<String>()
+        val player = stubPlayer { method, args -> told.add(method + args).let { Unanswered } }
+        val cast = TimeMappedCastPlayer(player, { null }, ticker)
+        var sentAgain = true
+        cast.beforeItPlays = { sentAgain }
+        told.clear()
+
+        cast.play()
+        cast.playWhenReady = true
+        assertEquals(emptyList<String>(), told)
+
+        cast.playWhenReady = false
+        sentAgain = false
+        cast.play()
+        assertEquals(listOf("setPlayWhenReady[false]", "play[]"), told)
+    }
 }

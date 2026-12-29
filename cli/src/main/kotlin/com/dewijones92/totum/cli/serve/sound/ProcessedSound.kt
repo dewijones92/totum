@@ -3,8 +3,8 @@ package com.dewijones92.totum.cli.serve.sound
 import com.dewijones92.totum.cli.serve.relay.withoutRelayTokens
 import com.dewijones92.totum.cli.serve.targets.withoutApiKeys
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.PcmChain
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.SpeechWeights
 import java.io.InputStream
 import java.io.OutputStream
