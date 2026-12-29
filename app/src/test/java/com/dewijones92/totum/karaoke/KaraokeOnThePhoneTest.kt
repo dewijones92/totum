@@ -57,6 +57,7 @@ class KaraokeOnThePhoneTest {
         var status: Int? = null
         var asks = 0
         private var gate: CompletableDeferred<Unit>? = null
+        var whileTheDiskIsAsked: () -> Unit = {}
         var nowMs = 1_000_000L
         val karaoke = Karaoke(choices, { address -> answer(address) }, clock = { nowMs })
         val rule = PictureRule({ preferences.settings.value.playbackMode }, { metered }, { playback.playsOn.value })
@@ -71,6 +72,10 @@ class KaraokeOnThePhoneTest {
             ),
             test.backgroundScope,
             clock = { nowMs },
+            localCopy = {
+                whileTheDiskIsAsked()
+                null
+            },
             pictureRule = rule,
             lookUpKaraoke = karaoke::lookUp,
             playsTheOtherFile = { id -> KaraokeIds.parse(id)?.let(karaoke::hasAnotherFileNow) == true },
@@ -278,6 +283,24 @@ class KaraokeOnThePhoneTest {
         )
         assertEquals("r7/media/with.mp4", rig.plays)
         assertEquals("after the singer is back", 15_000L, rig.playback.lastStartPositionMs)
+    }
+
+    @Test
+    fun `the other file starts where the song is by then, not where it was before the choice`() = rig { rig ->
+        val song = rig.songs().first()
+        rig.queue.playNow(song)
+        rig.playback.seekTo(174)
+        rig.karaoke.setSinger(Singer.OFF)
+        rig.playback.playsOnFlow.value = PlaysOn("Living room", showsPictures = true)
+        rig.whileTheDiskIsAsked = {
+            rig.whileTheDiskIsAsked = {}
+            rig.playback.seekTo(45_000)
+        }
+
+        assertTrue(rig.queue.followTheDevice("Living room"))
+
+        assertEquals("r7/media/without.mp4", rig.plays)
+        assertEquals(45_000L, rig.playback.lastStartPositionMs)
     }
 
     @Test

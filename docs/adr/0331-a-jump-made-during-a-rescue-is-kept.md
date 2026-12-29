@@ -42,6 +42,8 @@ of them has ended, nothing is left behind.
 - **A start that never comes ends its turn too.** When the saved speed or place cannot be read, the play stops there; it would else have left
   the memory open, and the next rescue would have gone back to an old jump (`untilTheStart`).
 - **Recovery cannot be built without the memory.** `StreamRecovery` asks for it, so wiring that leaves it out does not compile.
+- **A change of device reads the place last.** `followTheDevice` first looks on the disk and at home for what to play there, and only then
+  reads where the item is. It used to read it before, so what was played or jumped to during that look-up was played again.
 - **The log** has it in the line of the start: `<item> starts at 87000ms: jumped there during its sound-only rescue, which had taken the place 8ms`.
 
 ## Not chosen

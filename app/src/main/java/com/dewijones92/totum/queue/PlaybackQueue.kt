@@ -1520,20 +1520,24 @@ class PlaybackQueue(
         val item = playingNow ?: return false
         val id = item.item.id
         val now = _soundOrPicture.value?.takeIf { it.first == id }?.second
-        val state = controller.state.value?.takeIf { it.itemId == id && !it.hasEnded }
-        if (now == null || state == null || item.pictureForSwitching != Picture.YES) return false
+        if (now == null || controller.placeOf(id) == null || item.pictureForSwitching != Picture.YES) return false
         val wanted = decide(item).sound
         val otherFile = playsTheOtherFile(id)
         if (wanted.isSound == now.isSound && !otherFile) {
             _soundOrPicture.compareAndSet(id to now, id to wanted)
             return false
         }
+        // Not before: the choice looks on the disk and at home, and the player moves on meanwhile.
+        val atMs = controller.placeOf(id) ?: return false
         val where = device ?: "this phone"
-        Diag.log("playback", "dewidebug ${id.value} goes from $now to $wanted on $where, otherFile=$otherFile")
+        Diag.log(
+            "playback",
+            "dewidebug ${id.value} goes from $now to $wanted on $where at ${atMs}ms, otherFile=$otherFile",
+        )
         controller.disarmNext("${id.value} gets another file for another device")
         val changed = rescueIntent.keeping(id, "switch", "the device changed") {
-            controller.jumps.switchedAt(id, state.positionMs)
-            play(item, state.positionMs, retry = true)
+            controller.jumps.switchedAt(id, atMs)
+            play(item, atMs, retry = true)
         }
         if (!changed) {
             val pictureIsMissing = now.isSound && !wanted.isSound
@@ -2238,6 +2242,10 @@ class PlaybackQueue(
         }
     }
 }
+
+/** Null when [id] is over, or is not what plays. */
+private fun PlaybackController.placeOf(id: MediaItemId): Long? =
+    state.value?.takeIf { it.itemId == id && !it.hasEnded }?.positionMs
 
 /** How a route reads in the trail: what was chosen, and where the bytes come from. */
 internal fun PlayRoute.describe(): String = when (this) {
