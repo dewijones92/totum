@@ -232,16 +232,18 @@ class AFarTvPlaysThroughTheRealGateTest {
     }
 
     @Test
-    fun `it reaches nothing else, nor what another TV was given, and its word on its id counts for nothing`() {
+    fun `it reaches nothing else, nor what another TV was given, and its word on its id counts for nothing`(): Unit = runBlocking {
         val tv = MadeUpTv()
         val other = MadeUpTv(OTHER)
         tv.hello()
         assertEquals(200, other.say("hello", "name=Porch&id=$TV&key=x").status)
         assertEquals(setOf(TV, OTHER), tvs.known().map { it.id }.toSet())
 
-        val given = "0123456789abcdef"
-        tvs.give(TV, "http://pi/c/$given/manifest.mpd")
-        assertEquals(404, other.fetch("/c/$given/manifest.mpd").status)
+        deck().accept(TargetQueueRequest(listOf(podcastItem("one")), QueueMode.REPLACE))
+        decks.startInBackground(deck())
+        val given = tv.nextCommand("load").text("url")
+        assertEquals(200, tv.fetch(given).status)
+        assertEquals("what another TV was given", 404, other.fetch(given).status)
         assertEquals("the gate", 403, call("/fetch/tv/$TV/screen/hello", other.token, "x=1").status)
         assertEquals("the gate", 403, call("/fetch/health", tv.token).status)
         assertEquals("the gate", 401, call("/fetch/tv/$TV/screen/hello", "f".repeat(64), "x=1").status)
