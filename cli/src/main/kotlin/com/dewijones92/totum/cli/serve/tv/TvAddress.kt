@@ -20,10 +20,10 @@ internal sealed interface TvAddress {
 
         fun read(asSent: String): TvAddress? {
             SCREEN.matchEntire(asSent)?.let {
-                val (_, tv, call) = it.groupValues
+                val (tv, call) = it.destructured
                 return Screen(tv, call)
             }
-            val (_, tv, path, session) = STREAM.matchEntire(asSent)?.groupValues ?: return null
+            val (tv, path, session) = STREAM.matchEntire(asSent)?.destructured ?: return null
             return Stream(tv, session, path)
         }
     }

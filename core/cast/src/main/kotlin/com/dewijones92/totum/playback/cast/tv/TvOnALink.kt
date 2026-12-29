@@ -13,7 +13,7 @@ import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 
-public open class TvOnALink(there: ScreenControl) : CastControl by there {
+public abstract class TvOnALink(there: ScreenControl) : CastControl by there {
 
     override val way: SendWay get() = SendWay.TOTUM_TV
 

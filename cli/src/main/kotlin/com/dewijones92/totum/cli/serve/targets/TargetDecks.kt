@@ -139,15 +139,13 @@ internal class TargetDecks(
         lookedAt = 0L
     }
 
-    fun forget(id: String) {
-        val held = decks.remove(id) != null
+    /** [lost] is why what plays there has to stop, when it has to. */
+    fun forget(id: String, lost: String? = null) {
+        val deck = decks.remove(id)
+        val held = deck != null
+        if (deck != null && lost != null) guarded.launch { deck.lost(lost) }
         val what = if (held) "deck dropped from memory (its saved queue stays on disk)" else "no deck is held for it"
         Diag.log("targets", "$id: forgotten, $what")
-    }
-
-    suspend fun lostForGood(id: String, reason: String) {
-        decks[id]?.lost(reason)
-        forget(id)
     }
 
     fun startInBackground(deck: TargetDeck): Job = scope.launch {

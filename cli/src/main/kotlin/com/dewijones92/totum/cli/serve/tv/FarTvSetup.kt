@@ -24,10 +24,8 @@ internal fun CoroutineScope.farTvRoutes(
     tvs.link.onCommand = { tv, command -> work.launch { targets.deck(tv)?.obey(command) } }
     tvs.keepWatching(this, targets::sourcesChanged)
     val watch = TvWatch(tvs, door, standing) { tv ->
-        work.launch {
-            targets.lostForGood(tv, "it is no longer let in")
-            targets.sourcesChanged()
-        }
+        targets.sourcesChanged()
+        targets.forget(tv, lost = "it is no longer let in")
     }
     launch(Dispatchers.IO) {
         while (true) {
