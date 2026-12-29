@@ -1106,6 +1106,43 @@ def check_audio_quality_paths() -> int:
     return len(missing)
 
 
+BROWSER_WORKFLOW = ROOT / ".github/workflows/browser.yml"
+BUILT_WITH = ["build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradle/libs.versions.toml",
+              "gradle/wrapper/gradle-wrapper.properties", "config/detekt/detekt.yml", "config/cpd/baseline.txt"]
+OTHER_MODULE = re.compile(r'project\("(:[^"]+)"\)')
+
+
+def made_of(module: str, build_file_of) -> list[str]:
+    found, left = [], [module]
+    while left:
+        now = left.pop()
+        if now not in found:
+            found.append(now)
+            left += [other for other in OTHER_MODULE.findall(build_file_of(now)) if other not in found]
+    return sorted(found)
+
+
+def files_of(module: str) -> list[str]:
+    folder = module.strip(":").replace(":", "/")
+    return [f"{folder}/build.gradle.kts", f"{folder}/src/main/Any.kt"]
+
+
+def check_browser_paths() -> int:
+    workflow = yaml.safe_load(BROWSER_WORKFLOW.read_text())
+    on = workflow.get(True) or workflow.get("on") or {}
+    modules = made_of(":browser", lambda module: (ROOT / files_of(module)[0]).read_text())
+    needed = BUILT_WITH + [file for module in modules for file in files_of(module)]
+    missing = uncovered_by(needed, on.get("pull_request", {}).get("paths", []))
+    for path in missing:
+        fail(f"the browser is built from {path}, but a change to it would not start browser.yml")
+    if not on.get("schedule"):
+        missing.append("schedule")
+        fail("browser.yml must also run by itself every night: the phone's gate does not build the browser")
+    if not missing:
+        print("  ok: everything the browser is built from starts its workflow, and it runs every night")
+    return len(missing)
+
+
 EXSURGE_WORKFLOW = ROOT / ".github/workflows/exsurge.yml"
 EXSURGE_SEAMS = [
     "core/playback/src/main/kotlin/com/dewijones92/totum/playback/PlaybackController.kt",
@@ -1695,6 +1732,7 @@ def main() -> int:
     problems += check_real_app_tests_leave_the_app_as_found()
     problems += check_audio_quality_paths()
     problems += check_exsurge_paths()
+    problems += check_browser_paths()
     problems += check_metered_reads_go_through_network_health()
     problems += check_session_getters_are_asked_on_the_main_thread()
     problems += check_toasts_are_made_in_one_place()

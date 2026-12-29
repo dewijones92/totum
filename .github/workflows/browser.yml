@@ -1,17 +1,27 @@
 name: Browser app
 
 # Totum Browser: the engine of Firefox with uBlock Origin in it (ADR 334). In a workflow of its own, with a release of its own, so
-# that neither its engine's size nor its engine's server can hold up the phone app.
+# that neither its engine's size nor its engine's server can hold up the phone app. The phone's gate does not look at browser/, so
+# this runs for everything that the browser is built from (preflight guards the list), and every night.
 on:
   pull_request:
     paths:
       - "browser/**"
       - "core/browser/**"
       - "core/android/**"
+      - "core/domain/build.gradle.kts"
+      - "core/domain/src/main/**"
+      - "lib/common/build.gradle.kts"
+      - "lib/common/src/main/**"
       - "tools/browser/**"
-      - "gradle/libs.versions.toml"
+      - "build.gradle.kts"
       - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradle/**"
+      - "config/**"
       - ".github/workflows/browser.yml"
+  schedule:
+    - cron: "23 2 * * *"
   workflow_dispatch:
 
 concurrency:
