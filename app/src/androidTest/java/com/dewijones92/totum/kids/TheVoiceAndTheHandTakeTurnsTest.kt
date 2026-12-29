@@ -48,6 +48,8 @@ class TheVoiceAndTheHandTakeTurnsTest(private val place: String) {
         var hands = 0
         var silent = 0L
         var longest = 0L
+        var asked = false
+        val silences = mutableListOf<Long>()
         repeat(WATCHED_MS / A_LOOK_MS) {
             games.pass(A_LOOK_MS.toLong())
             val sounds = voice.sounding.value
@@ -56,11 +58,14 @@ class TheVoiceAndTheHandTakeTurnsTest(private val place: String) {
             assertFalse("the hand comes while ${voice.saying.value?.key ?: "a sound"} is heard", comes && sounds)
             if (comes) hands++
             hand = now
+            if (sounds && silent > 0) silences += silent
+            asked = asked || sounds && silent >= A_PAUSE_MS
             silent = if (sounds) 0 else silent + A_LOOK_MS
-            longest = maxOf(longest, silent)
+            if (!asked) longest = maxOf(longest, silent)
         }
         assertTrue("no hand came at all", hands > 0)
-        assertTrue("nothing was said for ${longest}ms", longest <= WITHIN_MS)
+        assertTrue("Mango did not ask again, silences $silences, then $silent", asked)
+        assertTrue("nothing was said for ${longest}ms, silences $silences, then $silent", longest <= WITHIN_MS)
         assertEquals("a word was cut off", emptyList<String>(), voice.cut)
     }
 
@@ -68,6 +73,7 @@ class TheVoiceAndTheHandTakeTurnsTest(private val place: String) {
         private const val WATCHED_MS = 17_000
         private const val A_LOOK_MS = 100
         private const val WITHIN_MS = 10_000L
+        private const val A_PAUSE_MS = 3_000L
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
