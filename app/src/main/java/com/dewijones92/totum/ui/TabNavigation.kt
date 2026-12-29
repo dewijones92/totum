@@ -37,6 +37,9 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
     val pages = mutableStateListOf<MusicPage>()
     var onSearchOpened: () -> Unit = {}
 
+    /** Whether any page lies over the tab. A new kind of page is added here, and everything that asks knows of it. */
+    val anyPageOpen: Boolean get() = showSearch || showAsk || pages.isNotEmpty()
+
     /**
      * An external search request (deep link / ACTION_SEARCH) waiting for the
      * search screen to run it, identified by the request's own id so asking for
@@ -109,7 +112,7 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
     }
 
     fun tabChosen() {
-        if (showSearch || showAsk || pages.isNotEmpty()) {
+        if (anyPageOpen) {
             Diag.log("nav", "tab chosen: closing search=$showSearch ask=$showAsk and ${pages.size} music page(s)")
         }
         showSearch = false

@@ -153,16 +153,7 @@ fun AppShell(
 
     val messages = rememberPlaceOfTheShell(container)
     val openPlayer = remember { { showFullPlayer = !container.kidLock.locked.value } }
-    // The callback, not the gate, checks search: gating on it would reopen
-    // the player when search closes (the gate flipping back on reads as a
-    // fresh request), while checking inside only suppresses the opening an
-    // external search would otherwise cause by clearing the reel.
-    OpenVideoOnLandscape(
-        shell?.hasVideo == true,
-        shell?.itemId?.value,
-        shortsReel == null,
-        onOpen = { if (!tabs.showSearch) openPlayer() },
-    )
+    LandscapeOpensTheVideo(shell, reelOpen = shortsReel != null, tabs, pages, openPlayer)
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     AnswerCastStarts(container.nearbyDevices.sends, container.teller)
     val uncover: (String) -> Unit = remember {
@@ -223,6 +214,24 @@ fun AppShell(
                 TopLayers(container, still = showFullPlayer || shortsReel != null) { showFullPlayer = false }
             }
         }
+    }
+}
+
+/**
+ * The callback, not the gate, looks at the pages: gating on them would open the player when a page closes, because the
+ * gate flipping back on reads as a fresh request. When a page took the place of the reel, the page was asked for.
+ */
+@Composable
+internal fun LandscapeOpensTheVideo(
+    shell: ShellPlayback?,
+    reelOpen: Boolean,
+    tabs: TabNavigation,
+    pages: ShellPages,
+    openPlayer: () -> Unit,
+) {
+    OpenVideoOnLandscape(shell?.hasVideo == true, shell?.itemId?.value, enabled = !reelOpen) { turned ->
+        val pageInFront = if (turned) tabs.showSearch else tabs.anyPageOpen || pages.open
+        if (!pageInFront) openPlayer()
     }
 }
 

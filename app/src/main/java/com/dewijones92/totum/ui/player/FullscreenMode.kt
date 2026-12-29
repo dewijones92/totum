@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalConfiguration
 import com.dewijones92.totum.common.Diag
@@ -54,13 +56,26 @@ internal fun rememberFullscreenMode(state: PlaybackState, gestureLocked: Boolean
     return mode
 }
 
+/**
+ * Asks for the player when a video plays in landscape. [onOpen] is told whether the phone was turned, or its video
+ * came, just now. If not, only what lay over the shell has gone, and a page may have been opened in its place.
+ */
 @Composable
-internal fun OpenVideoOnLandscape(hasVideo: Boolean, itemId: String?, enabled: Boolean, onOpen: () -> Unit) {
+internal fun OpenVideoOnLandscape(
+    hasVideo: Boolean,
+    itemId: String?,
+    enabled: Boolean,
+    onOpen: (turned: Boolean) -> Unit,
+) {
     val orientation = LocalConfiguration.current.orientation
+    val seen = remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
     LaunchedEffect(orientation, hasVideo, enabled) {
+        val now = orientation to hasVideo
+        val turned = seen.value != now
+        seen.value = now
         if (orientation == Configuration.ORIENTATION_LANDSCAPE && hasVideo && enabled) {
-            Diag.log("fullscreen", "landscape video opens the player from the shell: item=$itemId")
-            onOpen()
+            Diag.log("fullscreen", "landscape video asks for the player from the shell: item=$itemId turned=$turned")
+            onOpen(turned)
         }
     }
 }

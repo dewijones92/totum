@@ -1545,6 +1545,7 @@ Playback and queue fixes ([todo](../todos/batch-c-playback-and-queue-fixes.md), 
 | `ADuplicateProblemIsToldOnceTest`, `MessageBoardTest` | the doubled message, dropped at both ends |
 | `ABestDownloadIsTheBestThisDeviceDecodesTest` (4) | the capped "best" selector, uncapped on a Pixel, an explicit height wins, `reach` |
 | `LandscapeStageCapTest` (5) | the windowed landscape stage cap |
+| `LandscapeOpensTheVideoTest` (6, instrumented) | on its side, Ask, a search, an album or a channel that takes the place of a Shorts reel is not covered by the player; a reel that closes with nothing in its place leaves its video open; turning the phone opens the video as before |
 | `EndlessLabelTest` (+2) | a non-live radio block is "📻 Radio", Discover keeps its mark |
 | `JobsLogTest` (4) | `home jobs` logged on change plus a periodic count |
 | `BreadcrumbsKeptLaneTest` (+1) | the six new kept tags |
