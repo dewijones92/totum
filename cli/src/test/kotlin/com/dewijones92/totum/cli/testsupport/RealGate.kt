@@ -65,10 +65,13 @@ class RealGate(
         val allowed = check(it.requestHeaders.getFirst(HomeServerAuth.HEADER), uri)
         if (allowed != ALLOWED) return@use it.sendResponseHeaders(allowed, NO_BODY)
         val pi = "http://localhost:${behind()}${uri.removePrefix(cutsOff)}"
-        val on = HttpRequest.newBuilder(URI(if (uri.startsWith("/auth/")) "$auths$uri" else pi))
+        val isForTheGate = uri.startsWith("/auth/")
+        val on = HttpRequest.newBuilder(URI(if (isForTheGate) "$auths$uri" else pi))
             .method(it.requestMethod, HttpRequest.BodyPublishers.ofByteArray(it.requestBody.readBytes()))
         PASSED_ON.forEach { name -> it.requestHeaders.getFirst(name)?.let { value -> on.header(name, value) } }
-        val answer = http.send(on.build(), HttpResponse.BodyHandlers.ofInputStream())
+        // The gate closes each connection after its answer, and this client would send the POST into the closed one.
+        val client = if (isForTheGate) HttpClient.newHttpClient() else http
+        val answer = client.send(on.build(), HttpResponse.BodyHandlers.ofInputStream())
         val said = answer.headers().firstValueAsLong("Content-Length")
         val length = if (said.isPresent) said.asLong.takeIf { bytes -> bytes > 0 } ?: NO_BODY else IN_CHUNKS
         answer.headers().firstValue("Content-Type").ifPresent { type -> it.responseHeaders.add("Content-Type", type) }
