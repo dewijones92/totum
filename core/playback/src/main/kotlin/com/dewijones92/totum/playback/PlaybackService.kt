@@ -1,6 +1,5 @@
 package com.dewijones92.totum.playback
 
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -247,11 +246,11 @@ public class PlaybackService : MediaSessionService() {
                         "playback",
                         "service ${if (isPlaying) "playing" else "not playing"}; in the foreground=$inForeground",
                     )
-                    reassessCards("the phone ${if (isPlaying) "started" else "stopped"} playing")
+                    cards.reassess("the phone ${if (isPlaying) "started" else "stopped"} playing")
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
-                    reassessCards("the phone's playback state is $playbackState")
+                    cards.reassess("the phone's playback state is $playbackState")
                 }
             },
         )
@@ -278,7 +277,7 @@ public class PlaybackService : MediaSessionService() {
             bitmapLoader = ::bitmapLoader,
             openApp = ::openAppIntent,
             playingChanged = ::holdForeground,
-            changed = ::reassessCards,
+            changed = cards::reassess,
         ).also { it.start() }
     }
 
@@ -890,75 +889,13 @@ public class PlaybackService : MediaSessionService() {
         }
     }
 
-    private var shownCard = Card.PHONE
-    private val cardCleanup = Handler(Looper.getMainLooper())
-    private val cancelling = Any()
-    private var cancelledACard = false
-
     @UnstableApi
-    private fun cardInputs(): CardInputs {
-        val phone = mediaSession?.player
-        val phoneLive = phone != null && phone.currentMediaItem != null && phone.playbackState != Player.STATE_IDLE
-        return CardInputs(
-            deviceShown = remoteSession?.session != null,
-            devicePlaying = remoteSession?.playing == true,
-            phoneHasItem = phoneLive,
-            phonePlaying = phoneLive && phone?.playWhenReady == true && phone.playbackState != Player.STATE_ENDED,
-        )
-    }
-
-    @UnstableApi
-    private fun reassessCards(reason: String) {
-        val inputs = cardInputs()
-        val choice = NotificationCards.choose(inputs)
-        if (choice.card == shownCard) return
-        Diag.log(
-            "playback",
-            "dewidebug the notification card moves from the $shownCard to the ${choice.card} because ${choice.why} " +
-                "[$reason; $inputs]",
-        )
-        shownCard = choice.card
-        triggerNotificationUpdate()
-    }
-
-    @UnstableApi
-    private fun withdrawCard(card: Card, why: String) {
-        cardCleanup.removeCallbacksAndMessages(cancelling)
-        CARD_CLEANUP_DELAYS_MS.forEach { delay ->
-            cardCleanup.postDelayed({ cancelIfItLost(card, why) }, cancelling, delay)
-        }
-    }
-
-    @UnstableApi
-    private fun cancelIfItLost(card: Card, why: String) {
-        val id = NotificationCards.notificationIdOf(card)
-        if (NotificationCards.choose(cardInputs()).shows(card) || id !in cardsUp()) return
-        if (!cancelledACard) {
-            cancelledACard = true
-            Diag.log("playback", "dewidebug asking Android to remove the $card card ($id): $why")
-            cardCleanup.postDelayed({ sayWhichCardIsUp(card) }, CARD_READ_BACK_MS)
-        }
-        getSystemService(NotificationManager::class.java).cancel(id)
-    }
-
-    @UnstableApi
-    private fun sayWhichCardIsUp(lost: Card) {
-        cancelledACard = false
-        val seen = NotificationCards.readBack(lost, NotificationCards.choose(cardInputs()), cardsUp())
-        if (seen.wrong) {
-            Vitals.add("playback.wrongCardUp")
-            Diag.warn("playback", "dewidebug ${seen.line}")
-        } else {
-            Diag.log("playback", "dewidebug ${seen.line}")
-        }
-    }
-
-    @UnstableApi
-    private fun cardsUp(): Set<Int> {
-        val cards = Card.entries.map(NotificationCards::notificationIdOf)
-        return getSystemService(NotificationManager::class.java).activeNotifications
-            .mapNotNullTo(HashSet()) { up -> up.id.takeIf { it in cards } }
-    }
+    private val cards = ShownCard(
+        context = this,
+        session = { mediaSession },
+        device = { remoteSession },
+        update = { triggerNotificationUpdate() },
+    )
 
     @UnstableApi
     override fun onUpdateNotificationAsync(
@@ -966,9 +903,9 @@ public class PlaybackService : MediaSessionService() {
         startInForegroundRequired: Boolean,
     ): ListenableFuture<Void?> {
         val mine = NotificationCards.cardOf(session.id)
-        val choice = NotificationCards.choose(cardInputs())
+        val choice = NotificationCards.choose(cards.inputs())
         if (!choice.shows(mine)) {
-            withdrawCard(mine, choice.why)
+            cards.withdraw(mine, choice.why)
             return Futures.immediateVoidFuture()
         }
         val player = session.player
@@ -981,7 +918,7 @@ public class PlaybackService : MediaSessionService() {
             ),
         )
         posted.addListener(::sayIfTheForegroundChanged, ContextCompat.getMainExecutor(this))
-        if (cardInputs().deviceShown) withdrawCard(if (mine == Card.DEVICE) Card.PHONE else Card.DEVICE, choice.why)
+        if (cards.inputs().deviceShown) cards.withdraw(if (mine == Card.DEVICE) Card.PHONE else Card.DEVICE, choice.why)
         return posted
     }
 
@@ -1000,7 +937,7 @@ public class PlaybackService : MediaSessionService() {
         releaseCheck.removeCallbacksAndMessages(null)
         handoffTick.removeCallbacksAndMessages(null)
         silentTail.stop()
-        cardCleanup.removeCallbacksAndMessages(null)
+        cards.stop()
         remoteSession?.stop()
         remoteSession = null
         mediaSession?.release()
@@ -1026,8 +963,6 @@ public class PlaybackService : MediaSessionService() {
     private companion object {
         const val FOREGROUND_AFTER_STOP_MS = 2 * 60 * 60 * 1_000L
         const val RELEASE_CHECK_SLACK_MS = 1_000L
-        val CARD_CLEANUP_DELAYS_MS = longArrayOf(0L, 1_500L, 5_000L)
-        const val CARD_READ_BACK_MS = 5_500L
         const val HANDOFF_TICK_MS = 5_000L
         val TV_MOVED_ON = setOf(
             Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
