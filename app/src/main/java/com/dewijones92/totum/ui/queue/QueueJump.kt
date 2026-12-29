@@ -31,10 +31,26 @@ internal fun playingRowIndex(entries: List<QueueEntry>, target: Int, collapsed: 
     return ROWS_ABOVE_THE_QUEUE + row.coerceAtLeast(0)
 }
 
-private fun LazyListState.isFullyShown(key: Any): Boolean {
-    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return false
+/** When a list is moved to the playing row. */
+internal enum class JumpWhen {
+    ALWAYS,
+
+    /** For a page that has just opened. */
+    NOT_ALL_OF_IT_SHOWS,
+
+    /** For one that somebody looks at: the row may be the one under their finger. */
+    NONE_OF_IT_SHOWS,
+}
+
+private fun LazyListState.isDue(at: JumpWhen, key: Any): Boolean {
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return true
     val top = layoutInfo.viewportStartOffset + coveredAtTheTop(spansOnScreen())
-    return item.offset >= top && item.offset + item.size <= layoutInfo.viewportEndOffset
+    val bottom = layoutInfo.viewportEndOffset
+    return when (at) {
+        JumpWhen.ALWAYS -> true
+        JumpWhen.NOT_ALL_OF_IT_SHOWS -> item.offset < top || item.offset + item.size > bottom
+        JumpWhen.NONE_OF_IT_SHOWS -> item.offset + item.size <= top || item.offset >= bottom
+    }
 }
 
 internal fun toggledAll(groups: Set<String>, collapsed: Set<String>): Set<String> =
@@ -54,9 +70,9 @@ internal suspend fun LazyListState.jumpTo(
     row: Int,
     key: Any,
     why: String,
-    onlyIfHidden: Boolean = false,
+    at: JumpWhen = JumpWhen.ALWAYS,
 ) {
-    if (onlyIfHidden && isFullyShown(key)) {
+    if (!isDue(at, key)) {
         Diag.log("queue", "the playing item is already on screen on $queue ($why); not scrolling")
         return
     }
@@ -112,17 +128,17 @@ internal fun rememberJumpToPlayingRow(
     val latestLocate by rememberUpdatedState(locate)
     val latestPlaying by rememberUpdatedState(playing)
     val latestQueue by rememberUpdatedState(queue)
-    suspend fun go(why: String, onlyIfHidden: Boolean) {
+    suspend fun go(why: String, at: JumpWhen) {
         val spot = latestLocate()
         if (spot == null) {
             Diag.log("queue", "no playing item to jump to on $latestQueue ($why)")
             return
         }
         withFrameNanos { }
-        listState.jumpTo(latestQueue, spot.row, spot.key, why, onlyIfHidden)
+        listState.jumpTo(latestQueue, spot.row, spot.key, why, at)
     }
     fun pressed() {
-        scope.launch { go("the jump button", onlyIfHidden = false) }
+        scope.launch { go("the jump button", JumpWhen.ALWAYS) }
     }
     if (jumpWhenOpened) {
         LaunchedEffect(queue, ready) {
@@ -132,12 +148,12 @@ internal fun rememberJumpToPlayingRow(
             }
             snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
             val before = latestPlaying()
-            go("the queue opened", onlyIfHidden = true)
+            go("the queue opened", JumpWhen.NOT_ALL_OF_IT_SHOWS)
             val opened = listState.place()
             val another = withTimeoutOrNull(JUST_OPENED_MS) { snapshotFlow { latestPlaying() }.first { it != before } }
             if (another == null) return@LaunchedEffect
             if (listState.place() == opened) {
-                go("another item started just after the queue opened", onlyIfHidden = true)
+                go("another item started just after the queue opened", JumpWhen.NONE_OF_IT_SHOWS)
             } else {
                 Diag.log("queue", "another item started just after $queue opened; the list was moved, so it stays")
             }

@@ -49,17 +49,27 @@ internal fun nextLineOf(
     titleOf: (MediaItem) -> String = MediaItem::title,
 ): NextLine {
     val playing = inputs.playing ?: return NextLine.Unknown("nothing is playing")
-    val keepTo = playing.listening
     return when {
         inputs.sleepStopsAfter == playing.id -> NextLine.Unknown("the sleep timer stops after it")
         inputs.repeat == RepeatMode.ONE -> NextLine.Unknown("repeat one replays it")
         !inputs.autoPlay -> NextLine.Unknown("auto-play next is off")
         inputs.repeat.repeatsGroup -> repeatGroupNext(inputs, playing, passOver, titleOf)
-        inputs.explore -> NextLine.ExplorePicks
-        else -> nextAfterThePlace(inputs.snapshot, playing.id, keepTo, passOver)
-            ?.let { NextLine.Queued(titleOf(it.item)) }
-            ?: afterTheQueue(inputs, keepTo, titleOf)
+        else -> whatFollows(inputs, playing, passOver, titleOf)
     }
+}
+
+/** Without a group that starts again. Explore comes before the queue, as it does when an item ends. */
+private fun whatFollows(
+    inputs: NextLineInputs,
+    playing: MediaItem,
+    passOver: (PlayableItem) -> String?,
+    titleOf: (MediaItem) -> String,
+): NextLine = if (inputs.explore) {
+    NextLine.ExplorePicks
+} else {
+    nextAfterThePlace(inputs.snapshot, playing.id, playing.listening, passOver)
+        ?.let { NextLine.Queued(titleOf(it.item)) }
+        ?: afterTheQueue(inputs, playing.listening, titleOf)
 }
 
 private fun repeatGroupNext(
@@ -69,9 +79,7 @@ private fun repeatGroupNext(
     titleOf: (MediaItem) -> String,
 ): NextLine {
     val restart = groupRestartIndex(inputs.snapshot, playing.id)
-        ?: return nextAfterThePlace(inputs.snapshot, playing.id, playing.listening, passOver)
-            ?.let { NextLine.Queued(titleOf(it.item)) }
-            ?: NextLine.Unknown("nothing is queued after it")
+        ?: return whatFollows(inputs, playing, passOver, titleOf)
     if (inputs.repeat.reshuffles) return NextLine.Reshuffles("the group reshuffles for its next round")
     return NextLine.Queued(titleOf(inputs.snapshot.entries[restart].item.item))
 }
