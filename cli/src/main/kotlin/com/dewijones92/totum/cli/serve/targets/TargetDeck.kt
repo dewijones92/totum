@@ -54,7 +54,6 @@ import com.dewijones92.totum.playback.cast.control.PauseMirror
 import com.dewijones92.totum.playback.cast.control.PauseVerdict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -162,6 +161,9 @@ internal class TargetDeck(
     private val skips = DeckSkips(target.id, scope, clock, sounds::segmentsFor, ::lookForASkip)
     private val pauses = PauseMirror(clock)
     private val pauseWaits = LogOnChange("targets")
+    private val following = DeckNext(target.id, player, scope, clock, ::lookUp) {
+        lock.withLock { considerWhatFollows() }
+    }
 
     init {
         restore()
@@ -1363,6 +1365,7 @@ internal class TargetDeck(
                 followTheDevice("seen by the watch")
                 watchLocked()
                 dwellLocked()
+                considerWhatFollows()
             }
         } finally {
             lock.unlock()
@@ -1732,6 +1735,7 @@ internal class TargetDeck(
     ): Pair<TargetStream?, String?>? {
         val lookedUpAt = clock()
         val beside = early?.takeIf { it.itemId == item.item.id.value && it.picture == picture }
+            ?: following.takeLookUpOf(item.item.id.value, picture)
         early = null
         val mine = Resolving(item.item.id.value, ++startGeneration, lookedUpAt, ask)
         resolving = mine
@@ -1853,6 +1857,49 @@ internal class TargetDeck(
         forgetSeekAsked("a load from ${startAtMs}ms")
     }
 
+    private fun requestFor(
+        item: PlayableItem,
+        stream: TargetStream,
+        reached: String,
+        startAtMs: Long,
+        picture: Boolean,
+    ) = PlayRequest(
+        stream.url,
+        reached,
+        sound.copy(skipSilence = item.item.contentKind.skipsSilence(sound.skipSilence)),
+        startAtMs,
+        picture,
+        item.item.title,
+        stream.cast,
+        item.item.id.value,
+        item.isStill,
+    )
+
+    private suspend fun considerWhatFollows() {
+        val reached = destination
+        if (!playing || starting || resolving != null || reached == null) return
+        val leftMs = playerPlace()?.let { lengthNow()?.minus(it) }
+        if (!following.isDue(leftMs)) return
+        following.follows(whatFollows()?.let { item ->
+            val picture = wantsPicture(item)
+            Following(item, picture) { stream -> requestFor(item, stream, reached, startAtMs = 0, picture) }
+        })
+    }
+
+    /** The one that would play if the item that is on ended well now. */
+    private fun whatFollows(): PlayableItem? {
+        val current = queue.current?.itemId() ?: return null
+        if (pending != null || sleep.endsWith(current)) return null
+        val next = repeat.nextAfterEnd(
+            queue.currentIndex,
+            queue.entries.size,
+            failed = false,
+            playedLongEnough = true,
+            entryLoops = provenance.loops(current),
+        )
+        return queue.entries.getOrNull(next)?.item?.takeIf { it.item.id.value != current }
+    }
+
     private suspend fun startAt(index: Int, asked: StartAsk) {
         var at = index
         var place = asked
@@ -1873,24 +1920,13 @@ internal class TargetDeck(
             }
             at = now
             attemptedIndex = at
-            val itemSound = sound.copy(skipSilence = item.item.contentKind.skipsSilence(sound.skipSilence))
             queue = queue.copy(currentIndex = at)
             val startPoint = startPointFor(item, place)
             val startAtMs = startPoint.ms
             loadsFrom(startAtMs)
             val playBegan = clock()
             pauses.loaded()
-            val request = PlayRequest(
-                stream.url,
-                reached,
-                itemSound,
-                startAtMs,
-                picture,
-                item.item.title,
-                stream.cast,
-                item.item.id.value,
-                item.isStill,
-            )
+            val request = requestFor(item, stream, reached, startAtMs, picture)
             sending.sends(item, request, player::play)
             stillTold = false
             val loadedInMs = clock() - playBegan
@@ -1913,7 +1949,7 @@ internal class TargetDeck(
             Diag.log(
                 "targets",
                 "${target.id}: playing $at/${queue.entries.size} ${named(item)} on $reached " +
-                    "picture=$picture sound=$itemSound (asked for $sound, kind ${item.item.contentKind}) " +
+                    "picture=$picture sound=${request.sound} (asked for $sound, kind ${item.item.contentKind}) " +
                     "from=${startAtMs}ms (${startPoint.from}) volume=${volumeNow() ?: "unknown"} " +
                     "mode=${volumeControl?.mode ?: "n/a"} (a play never sets it)",
             )
@@ -2158,13 +2194,6 @@ private class PendingStart(val itemId: String, val index: Int, val ask: StartAsk
 private class StartPoint(val ms: Long, val from: String)
 
 private class Resolving(val itemId: String, val generation: Long, val beganAtMs: Long, val ask: StartAsk)
-
-private class EarlyLookUp(
-    val itemId: String,
-    val picture: Boolean,
-    val beganAtMs: Long,
-    val result: Deferred<Result<Pair<TargetStream?, String?>>>,
-)
 
 private val INDEXED_ACTIONS = setOf(TargetAction.JUMP, TargetAction.REMOVE)
 

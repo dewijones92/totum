@@ -42,6 +42,7 @@ internal class PiStreams(
     refusals: MemoryStore? = null,
 ) {
     private class Playing(item: CastItem, val sound: SoundSettings) {
+        @Volatile var walk: SendingWalk? = null
         val durationUs: Long? = item.durationMs?.let { it * MICROS_PER_MS }
     }
 
@@ -89,9 +90,13 @@ internal class PiStreams(
 
     fun walk(tv: PiCastTv, wanted: WantedThere, sound: SoundSettings): SendingWalk {
         val item = wanted.item
-        tvs.expect(item.mediaId, tv)
-        playing[item.mediaId] = Playing(item, sound)
+        val mine = Playing(item, sound)
+        synchronized(playing) {
+            tvs.expect(item.mediaId, tv)
+            playing[item.mediaId] = mine
+        }
         return server.walk(wanted).also {
+            mine.walk = it
             Diag.log(
                 "cast-target",
                 "${tv.label}: ${item.mediaId} -> ${it.url ?: "given as it is"} for ${wanted.format.name} " +
@@ -128,6 +133,16 @@ internal class PiStreams(
     fun serveSession(request: HttpRequest): HttpReply = server.serve(request)
 
     fun timelineFor(mediaId: String): CastTimeline? = server.timelineFor(mediaId)
+
+    /** For one that was made ready and is not played. The same item can be played by now, and that one stays. */
+    fun letGo(walk: SendingWalk) {
+        walk.letGo()
+        synchronized(playing) {
+            if (playing[walk.mediaId]?.walk !== walk) return
+            playing.remove(walk.mediaId)
+            tvs.forget(walk.mediaId)
+        }
+    }
 
     fun release(mediaId: String) {
         server.release(mediaId)

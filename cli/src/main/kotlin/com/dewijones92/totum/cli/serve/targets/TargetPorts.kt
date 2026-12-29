@@ -75,6 +75,14 @@ internal interface TargetPlayer {
     fun refuses(item: PlayableItem): String? = plays.refusal(item)
 }
 
+/** A [TargetPlayer] that can make the next item ready while another one plays. */
+internal interface MakesTheNextReady {
+    /** Asked again for the same it does nothing. */
+    fun makeReady(request: PlayRequest)
+
+    fun forgetWhatIsReady(why: String)
+}
+
 /** A [TargetPlayer] that knows more about what it sends than the deck does. */
 internal interface TellsWhatItSends {
     /** Called once, before anything plays. */

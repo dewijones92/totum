@@ -64,6 +64,7 @@ internal class InAQueue(
             if (System.currentTimeMillis() - from > withinMs) {
                 return "the queue stayed at ${state.at}, playing=${state.playing}, problem=${state.problem}"
             }
+            runBlocking { deck.watch() }
             Thread.sleep(LOOK_MS)
         }
         return null

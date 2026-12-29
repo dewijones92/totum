@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.power.DevicePower
 import com.dewijones92.totum.cli.serve.power.WakeOnLan
+import com.dewijones92.totum.cli.serve.targets.MakesTheNextReady
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.cli.serve.targets.TargetLink
 import com.dewijones92.totum.cli.serve.targets.TargetPlayer
@@ -24,6 +25,8 @@ import com.dewijones92.totum.playback.cast.CaptionPick
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.NextThere
+import com.dewijones92.totum.playback.cast.ReadyFor
 import com.dewijones92.totum.playback.cast.SendingRecorder
 import com.dewijones92.totum.playback.cast.SendingWalk
 import com.dewijones92.totum.playback.cast.WantedThere
@@ -41,11 +44,13 @@ internal class ChromecastPlayer(
     private val wake: DevicePower? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val watch: (check: () -> Boolean) -> Unit = ::watchWhileTrue,
-) : TargetPlayer, TellsWhatItSends {
+) : TargetPlayer, TellsWhatItSends, MakesTheNextReady {
 
     private val tv = PiCastTv(label, screen = { control.screen }) { control.model }
 
     private val itemLock = Any()
+
+    private val following = NextThere(streams::letGo)
 
     @Volatile private var rawUrl: String? = null
 
@@ -215,21 +220,15 @@ internal class ChromecastPlayer(
     }
 
     override fun play(request: PlayRequest) = synchronized(itemLock) {
-        stop()
+        unload()
         lastRequest = request
         tv.notice = null
         unreachableWhy = null
         tellWhoItIs()
         if (request.still) return@synchronized playStill(request)
-        val wanted = request.cast ?: CastItem(request.title, request.url, listening = !request.picture)
-        liveNow = LocalManifests.isLive(wanted.uri)
-        val named = wanted.copy(
-            mediaId = "$label|${wanted.mediaId}",
-            skipsSilence = request.sound.skipSilence,
-            defaultSubtitleLanguage = wantedCaptions,
-        )
-        val item = if (control.showsPictures && request.picture) named else named.soundOnly()
-        val load = if (streams.available) walk(request, item).load(request.title, request.startAtMs) else null
+        val item = itemOf(request)
+        liveNow = LocalManifests.isLive(item.uri)
+        val load = if (streams.available) wayFor(request, item).load(request.title, request.startAtMs) else null
         if (load != null) {
             mediaId = item.mediaId
             soundOnlyNote(request)
@@ -240,7 +239,32 @@ internal class ChromecastPlayer(
         }
     }
 
-    private fun walk(request: PlayRequest, item: CastItem): SendingWalk {
+    private fun itemOf(request: PlayRequest): CastItem {
+        val wanted = request.cast ?: CastItem(request.title, request.url, listening = !request.picture)
+        val named = wanted.copy(
+            mediaId = "$label|${wanted.mediaId}",
+            skipsSilence = request.sound.skipSilence,
+            defaultSubtitleLanguage = wantedCaptions,
+        )
+        return if (control.showsPictures && request.picture) named else named.soundOnly()
+    }
+
+    private fun wayFor(request: PlayRequest, item: CastItem): SendingWalk =
+        following.take(readyFor(request, item)) ?: walk(request, item)
+
+    private fun readyFor(request: PlayRequest, item: CastItem) =
+        ReadyFor(item, label, control.format, "${request.sound}")
+
+    override fun makeReady(request: PlayRequest) {
+        val item = itemOf(request)
+        val isTheSame = item.mediaId == mediaId
+        if (request.still || LocalManifests.isLive(item.uri) || isTheSame || !streams.available) return
+        following.ready(readyFor(request, item)) { walk(request, item, early = true) }
+    }
+
+    override fun forgetWhatIsReady(why: String) = following.forget(why)
+
+    private fun walk(request: PlayRequest, item: CastItem, early: Boolean = false): SendingWalk {
         val format = control.format
         val wanted = WantedThere(
             item,
@@ -249,6 +273,7 @@ internal class ChromecastPlayer(
             takes = control,
             showsAPicture = { url -> sendsPicture(request, url, format) },
             goesOn = { isStillWanted(item.mediaId) },
+            early = early,
         )
         return streams.walk(tv, wanted, request.sound)
     }
@@ -361,7 +386,12 @@ internal class ChromecastPlayer(
 
     override val volumePercent: Int? get() = control.volumePercent()
 
-    override fun stop() = synchronized(itemLock) {
+    override fun stop() {
+        following.forget("$label was stopped")
+        unload()
+    }
+
+    private fun unload() = synchronized(itemLock) {
         watching = null
         liveNow = false
         control.stop()
