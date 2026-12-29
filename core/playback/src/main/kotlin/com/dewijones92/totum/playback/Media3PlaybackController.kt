@@ -302,6 +302,7 @@ public class Media3PlaybackController(
     private var itemContext: ItemContext = ItemContext.NONE
     private var requestedContext: ItemContext = ItemContext.NONE
     private val captions = CaptionPreference(captionStore)
+    private val loudness: PlayerLoudness = PlayerLoudness(::applyLoudness)
 
     @Volatile
     private var castDeviceName: String? = null
@@ -879,10 +880,12 @@ public class Media3PlaybackController(
         )
     }
 
-    override fun setFadeLevel(level: Float) {
-        withController {
-            it.volume = level.coerceIn(0f, 1f)
-        }
+    override fun setFadeLevel(level: Float): Unit = loudness.fadeTo(level)
+
+    override fun lowerForASound(): AutoCloseable = loudness.lower()
+
+    private fun applyLoudness() {
+        withController { it.volume = loudness.level }
     }
 
     override fun setCastVolume(fraction: Float) {

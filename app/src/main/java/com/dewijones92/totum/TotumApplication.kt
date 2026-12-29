@@ -8,6 +8,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.dewijones92.totum.cast.startCastScreens
+import com.dewijones92.totum.clock.ClockEvent
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
@@ -138,6 +139,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
             recordFinishedDownloads(container.downloadManager, container.statsLog)
         }
         container.dailyAlarms.tickAll("startup")
+        container.clock.tell(ClockEvent.Look, "startup")
         container.phoneUse.start()
         container.applicationScope.launch { container.phoneUse.sync("app started") }
         cleanUpAfterAKilledRecording(this, container.applicationScope)
