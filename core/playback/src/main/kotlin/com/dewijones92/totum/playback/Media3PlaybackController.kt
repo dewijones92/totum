@@ -771,7 +771,7 @@ public class Media3PlaybackController(
 
     /**
      * Before each seek that a person asked for; Totum's own, past a segment say, do not come here. The place is worked
-     * out and not read back: after a seek to the place it was last told of, a [MediaController] still gives the old one.
+     * out and not read back: a [MediaController] sent to the place it was last told of still gives the one before.
      */
     private fun MediaController.personJumps(command: Int, toMs: Long) {
         val id = namedId(this)?.takeIf { isCommandAvailable(command) } ?: return
