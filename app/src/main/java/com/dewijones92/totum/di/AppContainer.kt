@@ -312,6 +312,7 @@ import com.dewijones92.totum.jobs.SharedPrefsLastRunStore
 import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.karaoke.PrefsKaraokeChoices
 import com.dewijones92.totum.karaoke.SongVolumes
+import com.dewijones92.totum.karaoke.page
 import com.dewijones92.totum.karaoke.songTracksDir
 import com.dewijones92.totum.karaoke.songVolumesFor
 import com.dewijones92.totum.kidlock.KidLock
@@ -471,6 +472,7 @@ import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.DeviceMarks
 import com.dewijones92.totum.targets.DevicePlacesProgressStore
 import com.dewijones92.totum.targets.HomeWifiPhoneFiles
+import com.dewijones92.totum.targets.KaraokeOnDevices
 import com.dewijones92.totum.targets.MovedWhilePaused
 import com.dewijones92.totum.targets.PlacesFromDevices
 import com.dewijones92.totum.targets.PlacesToSend
@@ -1300,6 +1302,7 @@ class DefaultAppContainer(
             playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
             playCursor = PrefsPlayCursor(context, appPreferences.settings.value.homeServerBase),
             known = KnownItems.inOrder(
+                KnownItems { id -> karaoke.known(id) },
                 KnownItems.inQueue { playbackQueue.state.value },
                 KnownItems.downloaded(downloadManager),
                 KnownItems.inHistory(playHistoryStore),
@@ -1308,6 +1311,7 @@ class DefaultAppContainer(
             places = placesFromDevices,
             placesToSend = PlacesToSend(placesFromDevices, { randomStarts.peek(it) != null }) { playStatesNow.value },
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
+            karaoke = KaraokeOnDevices(page = { karaoke.page() }, known = { karaoke.known(it) }),
         )
     }
 
