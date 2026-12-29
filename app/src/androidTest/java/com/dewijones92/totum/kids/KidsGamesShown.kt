@@ -83,6 +83,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     var owner: LifecycleOwner? = null
     var pressedInstead: ((String) -> Unit)? = null
     val did = mutableListOf<Act>()
+    val guided = mutableListOf<Act>()
     var endsInMs: Long? = null
     var barsDp by mutableStateOf<Int?>(null)
     var unlocks = 0
@@ -190,13 +191,21 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
                     firstToPass = 0,
                     travels = travels,
                     endsInMs = { endsInMs },
-                    practice = remember { Practice(known = { known }, did = { did += it }).also { practice = it } },
+                    practice = remember { practices() },
                 )
             }
             CompositionLocalProvider(LocalLifecycleOwner provides (owner ?: LocalLifecycleOwner.current)) {
                 if (notPinned) WithAWayOut(pinned = false, onUnlock = { unlocks++ }, games) else games()
             }
         }
+
+    private fun practices() = Practice(
+        known = {
+            guided += it
+            known
+        },
+        did = { did += it },
+    ).also { practice = it }
 
     fun tap(spot: Int) {
         compose.onNodeWithTag("$KIDS_CARD_TAG$spot").performClick()

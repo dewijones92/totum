@@ -23,19 +23,28 @@ public enum class Mixed(public val from: Set<Paint>) {
     public val word: WordId get() = WordId(name.lowercase())
 }
 
-public data class Mixing(val wanted: List<Mixed>, val nth: Int = 0, val poured: Set<Paint> = emptySet()) {
+public data class Mixing(
+    val wanted: List<Mixed>,
+    val turns: Int = 1,
+    val nth: Int = 0,
+    val poured: Set<Paint> = emptySet(),
+    val stirring: Stirring = Stirring(enough = turns.toFloat()),
+) {
     public val asked: Mixed? get() = wanted.getOrNull(nth)
     public val done: Boolean get() = asked == null
     public val next: Paint? get() = asked?.from?.firstOrNull { it !in poured }
+    public val full: Boolean get() = !done && next == null
 
-    public fun pour(paint: Paint): Mixing {
-        val left = asked?.from.orEmpty() - poured
-        return when {
-            paint !in left -> this
-            left.size == 1 -> Mixing(wanted, nth + 1)
-            else -> copy(poured = poured + paint)
-        }
+    public fun pour(paint: Paint): Mixing =
+        if (paint in asked?.from.orEmpty() - poured) copy(poured = poured + paint) else this
+
+    public fun stir(at: Dot, middle: Dot): Mixing {
+        if (!full) return this
+        val now = stirring.to(at, middle)
+        return if (now.done) Mixing(wanted, turns, nth + 1) else copy(stirring = now)
     }
+
+    public fun lifted(): Mixing = copy(stirring = stirring.lifted())
 }
 
 public enum class Feeling(public val drawn: String, public val helps: String) {
@@ -71,7 +80,7 @@ public object NightMarket {
         return Pattern(ROWS[step.ordinal].map(colours::get), hung = if (step.ordinal % 2 == 0) 4 else 3)
     }
 
-    public fun paints(random: Random): Mixing = Mixing(Mixed.entries.shuffled(random))
+    public fun paints(step: Step, random: Random): Mixing = Mixing(Mixed.entries.shuffled(random), stirs(step))
 
     public fun stirs(step: Step): Int = 1 + step.ordinal / 2
 

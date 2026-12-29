@@ -10,6 +10,7 @@ import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_BLOCK_TAG
 import com.dewijones92.totum.ui.kids.KIDS_BOAT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_BONE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
 import com.dewijones92.totum.ui.kids.KIDS_EGG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FISH_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FOOD_TAG
@@ -18,7 +19,6 @@ import com.dewijones92.totum.ui.kids.KIDS_GLOW_TAG
 import com.dewijones92.totum.ui.kids.KIDS_GOAL_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HELP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
-import com.dewijones92.totum.ui.kids.KIDS_LANTERN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_POT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SEAT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SHAPE_TAG
@@ -157,7 +157,7 @@ class HalfwayIsFarEnoughTest(private val wide: Int, private val high: Int, priva
         val (_, bowl) = isAt(Stop.PAINTS)
         val wanted = stops.market.wanted()
         oneRightAfterTheOther(wanted.from.map { "$KIDS_POT_TAG${it.ordinal}" }, KIDS_POT_TAG, bowl)
-        assertTrue("$wanted is not mixed", games.voice.said.flatten().any { it.word == wanted.word })
+        assertTrue("$wanted cannot be stirred yet", games.stillThere(KIDS_BOWL_TAG))
         assertFalse("one of them is told that it is wrong", nudged())
         assertEquals("it counts as a miss", 0, games.misses)
     }
@@ -195,12 +195,11 @@ class HalfwayIsFarEnoughTest(private val wide: Int, private val high: Int, priva
             Stop.TOWER to KIDS_BLOCK_TAG,
             Stop.WHALES to KIDS_FISH_TAG,
             Stop.STALL to KIDS_FRUIT_TAG,
-            Stop.LANTERNS to KIDS_LANTERN_TAG,
             Stop.PAINTS to KIDS_POT_TAG,
             Stop.FEELINGS to KIDS_HELP_TAG,
         )
         private val ONE_PLACE =
-            setOf(Stop.BAKERY, Stop.TOWER, Stop.WHALES, Stop.STALL, Stop.LANTERNS, Stop.PAINTS)
+            setOf(Stop.BAKERY, Stop.TOWER, Stop.WHALES, Stop.STALL, Stop.PAINTS)
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}x{1}")

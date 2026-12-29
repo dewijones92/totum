@@ -35,7 +35,7 @@ public enum class Act(public val movement: Movement) {
     STEER(Movement.DRAG),
     CONNECT(Movement.TOUCH),
     SERVE(Movement.DRAG),
-    PATTERN(Movement.DRAG),
+    PATTERN(Movement.TOUCH),
     MIX(Movement.DRAG),
     COMFORT(Movement.DRAG),
     CLIMB(Movement.DRAG),

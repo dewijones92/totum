@@ -2,12 +2,6 @@
 
 package com.dewijones92.totum.ui.kids
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,22 +9,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,19 +33,12 @@ import com.dewijones92.totum.kids.Goal
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Noise
-import com.dewijones92.totum.kids.Stirring
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsBatter
 import com.dewijones92.totum.theme.KidsCounter
 import com.dewijones92.totum.theme.KidsKitchen
 import com.dewijones92.totum.theme.KidsLight
-import com.dewijones92.totum.theme.KidsSpoon
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 
 @Composable
 internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
@@ -194,7 +177,7 @@ private fun MixtureInTheMiddle(board: Board, baking: Baking, turned: Float) {
 
 @Composable
 private fun Mixture(side: Dp, baking: Baking, turned: Float, modifier: Modifier = Modifier) {
-    val orange = (baking.stirring.turns / Stirring.ENOUGH).coerceIn(0f, 1f)
+    val orange = baking.stirring.share
     Box(modifier.size(side)) {
         Drawn("bowl", side)
         Spacer(
@@ -204,11 +187,9 @@ private fun Mixture(side: Dp, baking: Baking, turned: Float, modifier: Modifier 
                 val corner = middle - Offset(round.width / 2, round.height / 2)
                 if (baking.cracked.isNotEmpty()) drawOval(lerp(KidsBatter[0], KidsBatter[1], orange), corner, round)
                 if (baking.step == BakingStep.STIR) {
-                    val tip = middle + Offset(cos(turned) * round.width * 0.32f, sin(turned) * round.height * 0.3f)
                     val shine = corner + Offset(round.width * 0.2f, round.height * 0.3f)
-                    val handle = tip + Offset(size.width * 0.12f, -size.height * 0.4f)
                     drawOval(KidsLight, shine, round * 0.6f, alpha = 0.35f)
-                    drawLine(KidsSpoon, tip, handle, size.width * 0.05f, StrokeCap.Round)
+                    spoon(middle, round, turned)
                 }
             },
         )
@@ -217,54 +198,12 @@ private fun Mixture(side: Dp, baking: Baking, turned: Float, modifier: Modifier 
 
 @Composable
 private fun Bowl(board: Board, baking: Baking, onStir: (Dot, Dot) -> Unit, onLift: () -> Unit) {
-    var turned by remember { mutableFloatStateOf(0f) }
-    val middle = board.spot(MIDDLE) - Offset(0f, board.side * BOWL * 0.69f)
-    val scope = rememberCoroutineScope()
-    fun stir(at: Offset) {
-        turned = atan2(at.y - middle.y, at.x - middle.x)
-        onStir(Dot(at.x, at.y), Dot(middle.x, middle.y))
-    }
-    fun stirTo(turns: Float) {
-        val angle = turns * 2 * PI.toFloat()
-        stir(middle + Offset(cos(angle), sin(angle)) * board.side * 0.2f)
-    }
-    var stirs by remember { mutableStateOf(false) }
-    fun stirItAll() {
-        if (stirs) return
-        stirs = true
-        scope.launch {
-            var stirred = 0f
-            stirTo(stirred)
-            Animatable(0f).animateTo(Stirring.ENOUGH + 0.1f, tween(STIRS_MS, easing = LinearEasing)) {
-                while (stirred < value) {
-                    stirred = minOf(stirred + A_BIT_OF_A_TURN, value)
-                    stirTo(stirred)
-                }
-            }
-        }
-    }
-    val spoken = stringResource(R.string.kids_stir)
-    Box(
-        Modifier.fillMaxSize().testTag(KIDS_BOWL_TAG).spokenButton(spoken) { stirItAll() }.pointerInput(board) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                stir(down.position)
-                drag(down.id) { stir(it.position) }
-                onLift()
-            }
-        },
-    ) {
+    val side = board.side * BOWL
+    val rim = Size(side * 0.8f, side * 0.24f)
+    val middle = board.spot(MIDDLE) - Offset(0f, side * 0.69f)
+    val around = Rect(middle - Offset(rim.width / 2, rim.height / 2), rim)
+    StirredByHand(board, around, baking.step, baking.stirring.enough, onStir, onLift) { turned ->
         MixtureInTheMiddle(board, baking, turned)
-        val rim = board.dot(middle)
-        val across = 0.24f * board.side / board.wide
-        Helping(
-            step = baking.step,
-            board = board,
-            from = Dot(rim.x - across, rim.y),
-            to = Dot(rim.x + across, rim.y),
-            act = Act.STIR,
-            around = Ringed(rim, board.share(BOWL * 0.8f), board.share(BOWL * 0.24f), stands = false),
-        ) { stirItAll() }
     }
 }
 
@@ -309,13 +248,10 @@ private fun Oven(board: Board, baking: Baking, onBaked: () -> Unit) {
 
 internal const val COUNTER = 0.62f
 internal const val KIDS_EGG_TAG = "kids-egg-"
-internal const val KIDS_BOWL_TAG = "kids-bowl"
 internal const val KIDS_TRAY_TAG = "kids-tray"
 private const val LAYERS = 2
 private const val BOWL = 0.62f
 private const val BAKES_MS = 2_600L
-private const val STIRS_MS = 5_000
-private const val A_BIT_OF_A_TURN = 0.1f
 private val MIDDLE = Dot(0.5f, 0.72f)
 private val OVEN = Dot(0.72f, 0.86f)
 private val TRAY = Dot(0.22f, 0.9f)

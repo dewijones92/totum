@@ -42,7 +42,7 @@ import kotlin.math.sin
 internal class PlaysTheStops(private val compose: ComposeContentTestRule, private val games: KidsGamesShown) {
 
     val music = PlaysTheMusic(games)
-    val market = PlaysTheMarket(games)
+    val market = PlaysTheMarket(compose, games)
 
     fun at(stop: Stop) =
         Voyage(train = stop, stickers = Stop.entries.filter { it < stop }.toSet(), patches = 1, candles = 1)
