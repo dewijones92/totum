@@ -45,11 +45,10 @@ internal class TimeMappedCastPlayer(
     }
 
     /**
-     * Where the TV [has] the item that only waits [here] since the link to it broke, or null when it has another one.
-     * The TV may have played on, so its place is the true one. What is played here meanwhile was heard here.
+     * Where the TV [has] the item that only [waits] here since the link to it broke, or null when it has another one.
+     * The TV may have played on, so its place is the true one.
      */
-    fun placeOf(has: OnTheTv?, here: Player?): Long? {
-        val waits = here?.takeUnless { it.playWhenReady }?.currentMediaItem?.mediaId
+    fun placeOf(has: OnTheTv?, waits: String?): Long? {
         if (has == null || waits == null || waits != has.itemId) return null
         val times = timelineFor(waits) ?: known?.takeIf { it.first == waits }?.second
         return times?.takeIf { it.cutsSilences }?.sourceFor(has.atMs * MICROS_PER_MS)?.div(MICROS_PER_MS) ?: has.atMs

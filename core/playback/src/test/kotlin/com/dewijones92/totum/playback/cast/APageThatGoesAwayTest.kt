@@ -88,6 +88,20 @@ class APageThatGoesAwayTest {
     }
 
     @Test
+    fun `a report that was on its way at the goodbye does not take the goodbye back`() {
+        plays()
+        ask("bye")
+        passes(100)
+        says(PLACE_MS)
+        passes(2_000)
+        ask("hello", more = "&name=A%20page")
+        passes(2_000)
+
+        assertTrue("the page has not loaded it again", place.isUnheard)
+        assertEquals("nothing was heard while it was away", PLACE_MS, reached)
+    }
+
+    @Test
     fun `a silent page counts on for seconds only, and the item stays at its last report`() {
         plays()
         passes(PagePlace.COUNTS_ON_MS)

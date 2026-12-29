@@ -29,6 +29,7 @@ import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.SilentWav
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -115,6 +116,26 @@ class ADeviceThatGoesAwayPausesHereTest {
             controller.castDevice.value == PAGE_NAME && controller.state.value?.isPlaying == true
         }
         assertNull(controller.wentAway.value)
+    }
+
+    /** The app shows Play as soon as it hears of the loss, and the player still says for a moment that it plays. */
+    @Test
+    fun playThatIsPressedAtOncePlaysItHere(): Unit = runBlocking<Unit>(Dispatchers.Main) {
+        itPlaysOnThePage()
+        calls { page.says(THERE_MS) }
+        until("the phone knows the place") { (controller.state.value?.positionMs ?: 0) >= THERE_MS }
+
+        calls { page.closes() }
+        withTimeoutOrNull(TIMEOUT_MS) { controller.wentAway.first { it != null } }
+        controller.togglePlayPause()
+
+        until("it plays here, from there") {
+            val now = controller.state.value
+            controller.castDevice.value == null && now?.isPlaying == true && now.positionMs >= THERE_MS
+        }
+        delay(SETTLES_MS)
+        assertEquals("not for long. ${trail()}", true, controller.state.value?.isPlaying)
+        assertEquals("not for long. ${trail()}", true, controller.player?.playWhenReady)
     }
 
     @Test

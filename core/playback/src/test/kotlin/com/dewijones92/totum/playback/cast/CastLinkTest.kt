@@ -55,4 +55,44 @@ class CastLinkTest {
         link.lost(isSuspended = false, isEnding = false)
         assertFalse(link.isBack())
     }
+
+    private var isElsewhere = false
+    private val taken = mutableListOf<OnTheTv?>()
+    private val answers = mutableListOf<(OnTheTv?) -> Unit>()
+    private val back = LinkIsBack({ isElsewhere }, taken::add)
+    private val has = OnTheTv("episode", atMs = 160_000, isPlaying = true)
+
+    @Test
+    fun `the answer of a TV whose link is back takes the item there`() {
+        back.ask(answers::add)
+        assertEquals("not before it answers", emptyList<OnTheTv?>(), taken)
+
+        answers.single()(has)
+
+        assertEquals(listOf(has), taken)
+    }
+
+    @Test
+    fun `an answer after another device was chosen takes nothing away from that one`() {
+        back.ask(answers::add)
+        isElsewhere = true
+
+        answers.single()(has)
+
+        assertEquals(emptyList<OnTheTv?>(), taken)
+    }
+
+    @Test
+    fun `an answer for a link that is gone again, or was asked anew, does not count`() {
+        back.ask(answers::add)
+        back.isOver()
+        answers.single()(has)
+        assertEquals(emptyList<OnTheTv?>(), taken)
+
+        back.ask(answers::add)
+        back.ask(answers::add)
+        answers[1](has)
+        answers[2](null)
+        assertEquals("only the last question", listOf<OnTheTv?>(null), taken)
+    }
 }

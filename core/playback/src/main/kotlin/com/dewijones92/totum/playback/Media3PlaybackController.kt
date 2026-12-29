@@ -149,10 +149,8 @@ public class Media3PlaybackController(
     override val nearbyConnection: StateFlow<NearbyConnection?> = _nearbyConnection
     private val _nearbyMiss = MutableStateFlow<NearbyMiss?>(null)
     override val nearbyMiss: StateFlow<NearbyMiss?> = _nearbyMiss
-    private val _wentAway = MutableStateFlow<WentAway?>(null)
-    override val wentAway: StateFlow<WentAway?> = _wentAway
-    private val devicesGone = RisingCount()
-    private val waitsHere = WaitsHere(SystemClock::elapsedRealtime)
+    private val gone = GoneDevices(SystemClock::elapsedRealtime)
+    override val wentAway: StateFlow<WentAway?> get() = gone.last
     private val _nearbyProblem = MutableStateFlow<String?>(null)
     override val nearbyProblem: StateFlow<String?> = _nearbyProblem
 
@@ -804,7 +802,9 @@ public class Media3PlaybackController(
             // tapping pause during a spinner called play() -- the button was inert exactly when someone
             // most wants it, on a stalling stream. Same confusion the stall watchdog had: "is it moving"
             // and "is it meant to be playing" are different questions.
-            if (it.playWhenReady) pauseNow(it, "toggle", asker) else it.play()
+            // An item that has just begun to wait here is shown as paused before the player says so.
+            val plays = it.playWhenReady && !gone.waits.holds(it.currentMediaItem?.mediaId)
+            if (plays) pauseNow(it, "toggle", asker) else playNow(it)
         }
     }
 
@@ -812,10 +812,15 @@ public class Media3PlaybackController(
         val asker = requestedFrom()
         withController {
             when {
-                wanted -> it.play()
+                wanted -> playNow(it)
                 it.playWhenReady -> pauseNow(it, "setPlaying(false)", asker)
             }
         }
+    }
+
+    private fun playNow(controller: MediaController) {
+        gone.waits.isOver()
+        controller.play()
     }
 
     private fun pauseNow(controller: MediaController, how: String, asker: String) {
@@ -1202,14 +1207,10 @@ public class Media3PlaybackController(
 
     /** A device that went away by itself, once. Its place is saved over any that was counted on since it was heard. */
     private fun applyGoneExtras(extras: Bundle) {
-        val gone = extras.wentAway()
-        val isNews = devicesGone.rose(extras.getInt(CastStatus.EXTRA_GONE_COUNT))
-        if (gone != null && !isNews) return
-        _wentAway.value = gone
-        waitsHere.since(gone)
-        if (gone == null || gone.wasOver) return
-        Diag.log("playback", "saving ${gone.itemId.value} at ${gone.atMs}ms: ${gone.device} went away by itself")
-        scope.launch { progressStore.save(gone.itemId, gone.atMs, lastDurationMs, Chosen.BY_SEEKING) }
+        val lost = gone.told(extras.wentAway(), extras.getInt(CastStatus.EXTRA_GONE_COUNT)) ?: return
+        val lengthMs = lastDurationMs
+        Diag.log("playback", "saving ${lost.itemId.value} at ${lost.atMs}ms: ${lost.device} went away by itself")
+        scope.launch { progressStore.save(lost.itemId, lost.atMs, lengthMs, Chosen.BY_SEEKING) }
     }
 
     private fun applyPictureExtras(extras: Bundle) {
@@ -1782,7 +1783,7 @@ public class Media3PlaybackController(
         if (current != null) {
             castLoad.seen(current.mediaId, current, currentPosition.takeIf { !remote })
             noteBlankTitle(current)
-            return waitsHere.seen(itemState(current))
+            return gone.waits.seen(itemState(current))
         }
         if (!remote || castDeviceName == null) return null
         return unnamedOnTheTv() ?: loadingOnTheTv()

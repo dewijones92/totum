@@ -1,5 +1,29 @@
 package com.dewijones92.totum.playback
 
+import com.dewijones92.totum.playback.cast.RisingCount
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** The device that went away by itself last, as the session tells of it, and what waits here since (ADR 336). */
+internal class GoneDevices(now: () -> Long) {
+    private val known = MutableStateFlow<WentAway?>(null)
+    val last: StateFlow<WentAway?> = known.asStateFlow()
+    private val losses = RisingCount()
+    val waits = WaitsHere(now)
+
+    /**
+     * The one whose place is to be saved, which is once for each loss. Whoever connects after a loss learns of it from
+     * the first word, and that is no news: its place was saved, or it is older than what was played since.
+     */
+    fun told(gone: WentAway?, count: Int): WentAway? {
+        val isNews = losses.rose(count)
+        known.value = gone
+        if (gone == null || isNews) waits.since(gone)
+        return gone?.takeIf { isNews && !it.wasOver }
+    }
+}
+
 /**
  * The session tells of a device that went away, more than once, before the player tells that the item is paused here.
  * Whoever looks in between must not see it play: a rescue or a load for the phone would start it aloud (ADR 336).
@@ -23,6 +47,15 @@ internal class WaitsHere(private val now: () -> Long) {
             return state
         }
         return stale.copy(isPlaying = false, wantsToPlay = false, positionMs = waits.atMs)
+    }
+
+    /** Whether [itemId] waits here though the player may still say that it plays. */
+    fun holds(itemId: String?): Boolean =
+        gone != null && gone?.itemId?.value == itemId && now() - sinceMs <= SETTLES_WITHIN_MS
+
+    /** The person pressed Play here, so from now on it is what the player says. */
+    fun isOver() {
+        gone = null
     }
 
     companion object {

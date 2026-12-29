@@ -25,6 +25,7 @@ internal class CastSessions(
     private val gone: (lost: String?) -> Unit,
 ) : SessionAvailabilityListener {
     private val link = CastLink()
+    private val back = LinkIsBack(isElsewhere, there)
     private var manager: SessionManager? = null
     private var session: CastSession? = null
 
@@ -42,6 +43,12 @@ internal class CastSessions(
     override fun onCastSessionAvailable() {
         val now = manager?.currentCastSession
         session = now
+        back.isOver()
+        val isBack = link.isBack()
+        if (isBack && isElsewhere()) {
+            Diag.log("cast", "dewidebug the link to the TV is back, but another device was chosen meanwhile")
+            return
+        }
         receivers.attach(now?.remoteMediaClient)
         val device = now?.castDevice
         val name = device?.friendlyName ?: "the TV"
@@ -52,17 +59,16 @@ internal class CastSessions(
             Receiver(name, SendWay.CHROMECAST, device?.modelName, plays = screen.plays()),
         )
         val client = now?.remoteMediaClient
-        if (link.isBack() && client != null) askWhatItHas(now, client) else there(null)
+        if (isBack && client != null) back.ask { answer -> askWhatItHas(client, answer) } else there(null)
     }
 
     /** Its last word is from before the link broke, and the client only reckons on from that. */
-    private fun askWhatItHas(asked: CastSession, client: RemoteMediaClient) {
+    private fun askWhatItHas(client: RemoteMediaClient, told: (OnTheTv?) -> Unit) {
         client.requestStatus().setResultCallback(
             { answer ->
-                if (session !== asked) return@setResultCallback
                 val has = OnTheTv(client.mediaInfo?.contentId, client.approximateStreamPosition, client.isPlaying)
                 Diag.log("cast", "dewidebug the link to the TV is back: answered=${answer.status.isSuccess} $has")
-                there(has.takeIf { answer.status.isSuccess })
+                told(has.takeIf { answer.status.isSuccess })
             },
             ASK_S,
             TimeUnit.SECONDS,
@@ -75,6 +81,7 @@ internal class CastSessions(
             return
         }
         receivers.detach()
+        back.isOver()
         val lost = link.lost(isSuspended = session?.isSuspended == true, isEnding = session?.isDisconnecting == true)
         session = null
         gone(lost)
