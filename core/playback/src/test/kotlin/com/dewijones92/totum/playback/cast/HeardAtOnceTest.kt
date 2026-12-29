@@ -49,8 +49,9 @@ class HeardAtOnceTest {
     private var plays = PlaysThere("talk", wantsToPlay = true, isPlaying = true, leftMs = 600_000)
     private var isAPage = false
     private var isThePhone = false
+    private var givesNoAddress = false
     private var told: Sending? = null
-    private val recorder = SendingRecorder(Receiver("Plain TV")) { told = it.last() }.apply { begin("talk") }
+    private var recorder = SendingRecorder(Receiver("Plain TV")) { told = it.last() }.apply { begin("talk") }
     private val heard = HeardAtOnce(held, ::there, { recorder }, ticker) { clock }
     private val news: NewChoice? get() = told?.newChoice
 
@@ -58,10 +59,12 @@ class HeardAtOnceTest {
         val fetchAgain = { why: String -> done.add("fetched: $why").let {} }
         return PlaysAndHolds(plays, fetchAgain.takeIf { isAPage }) { startsPlaying ->
             done += "sent, plays=$startsPlaying"
+            if (givesNoAddress) assertFalse("a play in the middle of it is only a play", heard.beforeItPlays())
             plays = plays.copy(wantsToPlay = startsPlaying ?: plays.wantsToPlay, isPlaying = false)
-            has = when (has) {
-                is Held.MadeAtHome -> Held.MadeAtHome(wanted)
-                is Held.AsItIs -> Held.AsItIs(wanted.caption)
+            has = when {
+                givesNoAddress -> has
+                has is Held.MadeAtHome -> Held.MadeAtHome(wanted)
+                has is Held.AsItIs -> Held.AsItIs(wanted.caption)
                 else -> null
             }
         }.takeUnless { isThePhone }
@@ -147,6 +150,22 @@ class HeardAtOnceTest {
         assertEquals(Comes.ON_ITS_WAY, news?.comes)
         theDeviceTakesIt()
         assertNull(news)
+    }
+
+    @Test
+    fun `played on where no address is given, it is sent once, and the next choice still counts`() {
+        givesNoAddress = true
+        plays = plays.copy(wantsToPlay = false, isPlaying = false)
+        chooses(VolumeBoost.AUTO)
+        passes(5_000)
+
+        assertTrue(heard.beforeItPlays())
+
+        assertEquals(listOf("same again", "sent, plays=true"), done)
+        assertEquals(Comes.ON_ITS_WAY, news?.comes)
+        chooses(VolumeBoost.EVEN_OUT)
+        passes(HeardAtOnce.QUIET_MS)
+        assertEquals(2, done.count { it.startsWith("sent") })
     }
 
     @Test
@@ -258,6 +277,18 @@ class HeardAtOnceTest {
 
         theDeviceTakesIt()
         assertNull("it came after all", news)
+    }
+
+    @Test
+    fun `another device that gets the same item is not said to have refused what the first one was sent`() {
+        chooses(VolumeBoost.AUTO)
+        passes(HeardAtOnce.QUIET_MS)
+        recorder = SendingRecorder(Receiver("Another TV")) { told = it.last() }.apply { begin("talk") }
+
+        passes(HeardAtOnce.TOO_LATE_MS)
+
+        assertEquals("Another TV", told?.to?.name)
+        assertNull(news)
     }
 
     @Test

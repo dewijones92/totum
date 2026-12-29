@@ -41,7 +41,8 @@ and it too could be given pieces made before. The players of the Pi did it right
   out either: whoever waits for it gets the new one.
 - **The PC page is not sent the item again** for the boost: it fetches the sound anew while it plays on. For its silences it
   is, because every place on its clock moves.
-- **Paused, it is sent when you press play.** Many devices cannot load without playing, and a paused TV should not make a sound.
+- **Paused, it is sent when you press play.** Many devices cannot load without playing, and a paused TV should not make a sound. Sending it tells
+  the device to play too, and that play is only a play: with the Wi-Fi gone it would be sent again for ever.
 - **In the last 8 s nothing is sent**: a TV needs some seconds to begin again. The next item has the new sound.
 - **An original file, a live stream and a stream that is passed on stay as they are** for a choice about the sound. Our work on the sound is not
   in them, so sending them again would change nothing, and a live stream would lose its place. For the original the button says so

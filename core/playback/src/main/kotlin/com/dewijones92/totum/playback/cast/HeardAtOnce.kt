@@ -62,14 +62,20 @@ internal class HeardAtOnce(
         }
     }
 
-    /** The new choice was sent, and is not heard or seen yet. */
-    private class Waits(val mediaId: String, val change: WhatChanged, val sinceMs: Long) {
+    /** The new choice was sent, and is not heard or seen yet. Each connection to a device has a [card] of its own. */
+    private class Waits(val mediaId: String, val change: WhatChanged, val sinceMs: Long, val card: SendingRecorder?) {
         var givenAfterMs: Long? = null
         var hasStopped = false
     }
 
     private var said: Pair<String, Comes>? = null
-    private var waits: Waits? = null
+    private var lastSent: Waits? = null
+
+    /** Null too once the device was let go or lost: another one that gets the same item has nothing to do with it. */
+    private val waits: Waits? get() = lastSent?.takeIf { sendings(it.mediaId) === it.card }
+
+    /** The device is told to play while it is sent the item, and that play must not send it again. */
+    private var isSending = false
     private val look = Runnable { there()?.let { act(it, nextFor(it), "nothing changed for ${QUIET_MS}ms") } }
     private val late = Runnable(::tooLate)
 
@@ -85,6 +91,7 @@ internal class HeardAtOnce(
 
     /** True when the item is sent again instead, and plays from there on. */
     fun beforeItPlays(): Boolean {
+        if (isSending) return false
         val device = there()?.takeUnless { it.plays.wantsToPlay } ?: return false
         val next = nextFor(device) as? Next.WhenItPlaysOn ?: return false
         ticker.cancel(look)
@@ -155,11 +162,16 @@ internal class HeardAtOnce(
         Diag.log("cast", "dewidebug $id: sent again, because $why [$change wanted=${held.wantedNow(id)}]")
         startWaiting(id, change)
         if (held.of(id) is Held.MadeHere) held.sameAgain(id)
-        device.sendAgain(plays)
+        isSending = true
+        try {
+            device.sendAgain(plays)
+        } finally {
+            isSending = false
+        }
     }
 
     private fun startWaiting(id: String, change: WhatChanged) {
-        waits = Waits(id, change, now())
+        lastSent = Waits(id, change, now(), sendings(id))
         say(id, Comes.ON_ITS_WAY, change)
         ticker.cancel(late)
         ticker.later(late, TOO_LATE_MS)
@@ -198,7 +210,7 @@ internal class HeardAtOnce(
     }
 
     private fun forget() {
-        waits = null
+        lastSent = null
         ticker.cancel(late)
     }
 

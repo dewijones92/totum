@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.sending.Part
 import java.io.File
+import kotlin.time.measureTimedValue
 
 /** Where the picture and the sound of an item come from. Without [video] there is only sound. */
 internal data class Sources(
@@ -23,14 +24,18 @@ internal fun CastItem.lookedAt(limitMs: Long): CastItem {
     val isKnown = listening || picture != Picture.UNKNOWN || isStill
     if (isKnown || uri.startsWith("http")) return this
     val file = File(CastStreamServer.pathOf(uri))
-    val found = awaiting("the look for a picture in the file of $mediaId", limitMs) {
-        try {
-            VideoProbe.of({ span -> LocalRanges.bytes(file, span) }, mediaId)
-        } catch (e: UnreadableLayout) {
-            FoundVideo.Unsendable("a film Totum cannot cut (${e.message})")
+    val (found, took) = measureTimedValue {
+        awaiting("the look for a picture in the file of $mediaId", limitMs) {
+            try {
+                VideoProbe.of({ span -> LocalRanges.bytes(file, span) }, mediaId)
+            } catch (e: UnreadableLayout) {
+                FoundVideo.Unsendable("a film Totum cannot cut (${e.message})")
+            }
         }
     }
-    return if (found is FoundVideo.NoPicture) copy(picture = Picture.NO) else this
+    val isOnlySound = found is FoundVideo.NoPicture
+    Diag.log("cast", "dewidebug $mediaId: its file was looked at in ${took.inWholeMilliseconds}ms [sound=$isOnlySound]")
+    return if (isOnlySound) copy(picture = Picture.NO) else this
 }
 
 /** Null for what the device is given as it is. */
