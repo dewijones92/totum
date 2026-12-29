@@ -33,8 +33,8 @@ class SongTracksMakerTest {
     private var silenceLeftIn = false
     private var rate = RATE
 
-    /** Every part has at each sample a value that says which sample it is, so a shift by one is seen. */
-    private fun valueAt(sample: Int, of: SongPart) = (sample % 1_000 + 1) * (of.ordinal + 1)
+    /** The values begin again after [REPEATS] samples. No overlap is as long, so one that is ignored is seen. */
+    private fun valueAt(sample: Int, of: SongPart) = (sample % REPEATS + 1) * (of.ordinal + 1)
 
     private fun track(part: SongPart, song: String = "a") = KaraokeTrack(
         part,
@@ -173,6 +173,7 @@ class SongTracksMakerTest {
         const val RATE = 8_000
         const val SAMPLES = 20_000
         const val CUT = 105
+        const val REPEATS = 7_919
         const val WAITING_MS = 100L
     }
 }

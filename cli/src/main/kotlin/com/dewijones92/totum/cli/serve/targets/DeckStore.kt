@@ -23,7 +23,7 @@ internal class DeckExtras(
 internal class DeckStore(private val file: File) {
 
     fun save(state: TargetState, id: String, extras: DeckExtras = DeckExtras()) {
-        runCatching { file.writeTextReplacing(textOf(state, extras)) }
+        runCatching { file.writeTextReplacing(textOf(state, extras), ownerOnly = true) }
             .onFailure { Diag.warn("targets", "dewidebug $id: queue not saved: $it") }
     }
 
