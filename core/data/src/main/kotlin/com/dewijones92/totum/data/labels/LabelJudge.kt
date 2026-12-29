@@ -170,18 +170,20 @@ private object CalledAClip {
 
     /** Songs are "taken from" an album and readings are extracts from a book, and both are whole. */
     private fun beginsSo(sentence: String): Boolean {
-        val fromWhat = sentence.split(NEXT_PART).first()
-        val fromSomethingRecorded = CUT_FROM.containsMatchIn(sentence) && RECORDED.containsMatchIn(fromWhat)
+        val fromSomethingRecorded = CUT_FROM.containsMatchIn(sentence) && namesARecording(sentence)
         return (CLIP_FROM.containsMatchIn(sentence) || fromSomethingRecorded) &&
             !WHOLE_BY_ITSELF.containsMatchIn(sentence)
+    }
+
+    /** "Taken from Paper Boats, watch the video here": only what stands before the comma is what it was taken from. */
+    private fun namesARecording(sentence: String): Boolean {
+        val recorded = RECORDED.find(sentence) ?: return false
+        return recorded.range.first < (NEXT_PART.find(sentence)?.range?.first ?: sentence.length)
     }
 
     private const val SIZE =
         """^(?:(?:an?|the|our|my|best|short|little|quick|[\p{L}\p{N}]+ minutes?|[\p{L}\p{N}]+ seconds?)\s+){0,3}"""
     private val SENTENCE_END = Regex("""(?<=[.!?])\s+""")
-
-    /** "Taken from Paper Boats, watch the video here": what comes after the comma is not what it was taken from. */
-    private val NEXT_PART = Regex("""[,;]|\s[-–—|]\s""")
     private val TITLE = Regex(
         """^\W*(?:clip|excerpt|extract|snippet|highlight)\s*:|[(\[](?:clip|excerpt|extract|highlights?)[)\]]\s*$""",
         RegexOption.IGNORE_CASE,
@@ -197,6 +199,10 @@ private object CalledAClip {
             """(?:out\s+)?(?:from|of)\b""",
         RegexOption.IGNORE_CASE,
     )
+    private val NEXT_PART = Regex(
+        """[,;]|\s[-–—|]\s|\s(?:in (?:this|my|our)|to|for|with|by|that|which|as|is|was|then|while|when)\s""",
+        RegexOption.IGNORE_CASE,
+    )
 
     /** "Our stream" is a recording. "Stream now" is what a song asks for. */
     private const val A_STREAM =
@@ -204,8 +210,9 @@ private object CalledAClip {
             """streams?\b(?!\s*(?::|(?:now|here|it|on|today|everywhere)\b))"""
     private val RECORDED = Regex(
         """\b(?:episode|interview|live ?stream|talk|lecture|video|podcast|show|conversation|chat|""" +
-            """discussion|debate|panel|ama|q&a|webinar|meeting|forum|tutorial|lesson|course|recording|""" +
-            """round-?table|round-up|briefing|sermon|workshop|broadcast|programme|review)s?\b|\bep ?\d|$A_STREAM|""" +
+            """discussion|debate|panel(?!s? of)|ama|q&a|webinar|meeting|forum|tutorial|lesson|(?<!of )course|""" +
+            """recording|round-?table|round-up|briefing|sermon|workshop|broadcast|programme|review)s?\b|""" +
+            """\bep ?\d|$A_STREAM|""" +
             """https?://(?:www\.|m\.)?(?:youtube\.com/watch|youtu\.be/)""",
         RegexOption.IGNORE_CASE,
     )
