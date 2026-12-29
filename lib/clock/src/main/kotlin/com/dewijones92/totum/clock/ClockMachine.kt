@@ -7,6 +7,7 @@ public sealed interface ClockEvent {
     public data class Timer(val id: String, val ask: TimerAsk) : ClockEvent
     public data class Remove(val id: String) : ClockEvent
     public data class PutBack(val timer: ClockTimer) : ClockEvent
+    public data class Quiet(val id: String) : ClockEvent
     public data object Look : ClockEvent
     public data class OnStopwatch(val ask: StopwatchAsk) : ClockEvent
     public data class PutBackStopwatch(val stopwatch: Stopwatch) : ClockEvent
@@ -40,6 +41,7 @@ public object ClockMachine {
         is ClockEvent.Timer -> onTimer(memory, event, now)
         is ClockEvent.Remove -> remove(memory, event.id)
         is ClockEvent.PutBack -> putBack(memory, event.timer, now)
+        is ClockEvent.Quiet -> ClockStep(memory, "quiet ${event.id}", listOf(ClockEffect.Hush(event.id)))
         ClockEvent.Look -> look(memory, now)
         is ClockEvent.OnStopwatch -> ClockStep(
             memory.copy(stopwatch = memory.stopwatch.after(event.ask, now)),

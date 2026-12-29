@@ -34,6 +34,8 @@ public data class ClockMemory(
 
     public fun readyTimer(id: String): ReadyTimer? = ready.firstOrNull { it.id == id }
 
+    public fun going(readyId: String): ClockTimer? = timers.lastOrNull { it.readyId == readyId && !it.ended }
+
     public fun soonest(now: Reading): ClockTimer? = timers.filter { it.running }.minByOrNull { it.leftMs(now) }
 
     public fun wantsALookInMs(now: Reading): Long? = soonest(now)?.leftMs(now)

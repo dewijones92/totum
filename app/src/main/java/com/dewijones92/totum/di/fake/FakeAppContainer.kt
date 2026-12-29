@@ -11,6 +11,9 @@ import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.EmptyNearbyScanner
 import com.dewijones92.totum.cast.InMemoryAirPlayCredentialStore
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.clock.ClockController
+import com.dewijones92.totum.clock.InMemoryClockStore
+import com.dewijones92.totum.clock.NoClockPorts
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.dailyalarms.DailyAlarmController
@@ -303,6 +306,7 @@ class FakeAppContainer(
     override val songWords: SongWordsFinder =
         SongWordsFinder({ WordsAnswer.Found(emptyList()) }, InMemoryWordsChoices()),
     override val kidsCorner: KidsCorner = KidsCorner(InMemoryKidsStore(), kidLock, SilentKidsVoice(), ownVoice),
+    override val clock: ClockController = ClockController(InMemoryClockStore(), NoClockPorts),
     override val dailyAlarms: DailyAlarmController = DailyAlarmController(InMemoryDailyAlarmStore(), NoDailyAlarmPorts),
     override val phoneUse: PhoneUse = PhoneUse(
         InMemoryPhoneUseStore(),

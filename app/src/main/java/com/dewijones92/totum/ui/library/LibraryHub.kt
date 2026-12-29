@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Subscriptions
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,7 @@ internal fun LibraryHub(
     downloads: DownloadsSummary = DownloadsSummary(),
     phoneAlbums: PhoneAlbums = PhoneAlbums(),
     alarms: LibraryAlarms = LibraryAlarms(),
+    clock: LibraryClock = LibraryClock(),
     groups: LibraryGroups = LibraryGroups(),
     carryOn: LibraryCarryOn = LibraryCarryOn(),
     jellyfin: LibraryJellyfin = LibraryJellyfin(),
@@ -79,6 +81,7 @@ internal fun LibraryHub(
                     onOpenStarred,
                     downloads,
                     alarms,
+                    clock,
                     jellyfin,
                 )
             }
@@ -100,6 +103,7 @@ private fun LibraryTiles(
     onOpenStarred: () -> Unit,
     downloads: DownloadsSummary,
     alarms: LibraryAlarms,
+    clock: LibraryClock,
     jellyfin: LibraryJellyfin,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -145,6 +149,15 @@ private fun LibraryTiles(
                 detail = alarms.detail,
             )
         }
+        LibraryTile(
+            Icons.Outlined.Timer,
+            stringResource(R.string.clock_name),
+            scheme.primaryContainer,
+            scheme.onPrimaryContainer,
+            clock.onOpen,
+            Modifier.fillMaxWidth().testTag(CLOCK_TILE_TAG),
+            detail = clock.detail ?: stringResource(R.string.clock_tile_detail),
+        )
         jellyfin.onOpen?.let { open ->
             LibraryTile(
                 Icons.Outlined.VideoLibrary,
@@ -256,8 +269,12 @@ const val STARRED_TILE_TAG: String = "library-starred"
 
 data class LibraryAlarms(val detail: String? = null, val onOpen: () -> Unit = {})
 
+data class LibraryClock(val detail: String? = null, val onOpen: () -> Unit = {})
+
 data class LibraryJellyfin(val onOpen: (() -> Unit)? = null)
 
 const val JELLYFIN_TILE_TAG = "library-jellyfin-tile"
+
+const val CLOCK_TILE_TAG = "library-clock-tile"
 
 const val ALARMS_TILE_TAG = "library-alarms-tile"

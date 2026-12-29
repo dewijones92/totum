@@ -180,7 +180,7 @@ class FullscreenControlsParityTest {
                         queue = QueueControls.None,
                         lock = if (withLock) {
                             GestureLockControls(
-                                padlock = PadlockControls(locked, tag = \"gesturelock\") { locked = !locked },
+                                padlock = PadlockControls(locked, tag = "gesturelock") { locked = !locked },
                                 takeTip = { false },
                                 swipesOff = swipesOff,
                                 toggleSwipes = { swipesOff = !swipesOff },

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
+import com.dewijones92.totum.clock.libraryClock
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.dailyalarms.DailyAlarmNotifications
 import com.dewijones92.totum.dailyalarms.DailyAlarmsActivity
@@ -261,6 +262,7 @@ private fun LibraryHome(
             Diag.log("library", "dewidebug alarms tile opened the alarms page")
             context.startActivity(DailyAlarmsActivity.intent(context))
         },
+        clock = libraryClock(container.clock),
         groups = LibraryGroups(
             groups = groupList.map {
                 LibraryGroup(it.id.value, it.name, it.members.size, news[it.id.value]?.fresh?.size ?: 0)

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.bedtime.BedtimeScreen
+import com.dewijones92.totum.clock.ClockInSettings
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.dailyalarms.DailyAlarmsScreen
 import com.dewijones92.totum.di.AppContainer
@@ -105,6 +106,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifi
                 ExsurgeSettingsScreen(container.exsurge, onBack = close, modifier = modifier)
             SettingsSubPage.DAILY_ALARMS ->
                 DailyAlarmsScreen(container.dailyAlarms, onBack = close, modifier = modifier)
+            SettingsSubPage.CLOCK -> ClockInSettings(container.clock, close, modifier)
             SettingsSubPage.WORK_APPS ->
                 WorkAppsQuietScreen(container.workApps, onBack = close, modifier = modifier)
             SettingsSubPage.BEDTIME ->
@@ -214,6 +216,9 @@ private fun SideQuestRows(open: (SettingsSubPage?) -> Unit) {
             label = stringResource(R.string.dailyalarm_settings_row),
             onClick = { open(SettingsSubPage.DAILY_ALARMS) }
         )
+    }
+    AnchoredRow(SettingsRow.CLOCK) {
+        NavRow(label = stringResource(R.string.clock_name), onClick = { open(SettingsSubPage.CLOCK) })
     }
     AnchoredRow(SettingsRow.WORK_APPS) {
         NavRow(
