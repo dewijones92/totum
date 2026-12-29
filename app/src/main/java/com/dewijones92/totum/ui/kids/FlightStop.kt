@@ -137,7 +137,7 @@ private fun Plane(board: Board, flight: Flight, luggage: Luggage, look: Look, on
         Pilot(side, look.clock)
     }
     val middle = board.middleOf(PLANE_AT, PLANE * 1.08f)
-    val around = Ringed(middle, side * 0.94f, side * 0.6f, stands = false, thing = KIDS_PLANE_TAG, round = 0.28f)
+    val around = Ringed(middle, side * 0.98f, side * 0.6f, stands = false, thing = KIDS_PLANE_TAG, round = 0.28f)
     Helping(flight.met, board, middle, middle, Act.WHALES, around, onlyAsked = flight.met, help = onTouch)
 }
 
