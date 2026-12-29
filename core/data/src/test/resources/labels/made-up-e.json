@@ -598,21 +598,6 @@
   "why": "compilation without talk from many days"
  },
  {
-  "id": "ZHE4ZvGTtlw",
-  "pillar": "video",
-  "channel": "The Long Table",
-  "title": "How to feed 300 people from one oven",
-  "description": "Festival caterer Zdenka Mirto tells Paul how. We talked for a lot longer: https://youtu.be/XXUmD1YGu4E\n\nChapters in the long one\n0:00 hello\n9:12 the oven\n31:40 the wedding fire",
-  "people": [],
-  "episodeType": null,
-  "voices": "several",
-  "speakers": 2,
-  "clip": true,
-  "fullId": "XXUmD1YGu4E",
-  "fullAtSeconds": null,
-  "why": "snippet"
- },
- {
   "id": "cNgTusV-tjY",
   "pillar": "video",
   "channel": "Professor Biscuit",
@@ -950,30 +935,6 @@
   "fullId": null,
   "fullAtSeconds": null,
   "why": "reaction to somebody else's video"
- },
- {
-  "id": "episode-e14",
-  "pillar": "podcast",
-  "channel": "Paned a Sgwrs",
-  "title": "Y dyn sy'n trwsio clychau",
-  "description": "Mae Iolo wedi dringo pob tŵr eglwys yn y sir. Dyma sgwrs am rwd, rhaffau ac ystlumod.",
-  "people": [
-   {
-    "name": "Non Prydderch",
-    "role": "host"
-   },
-   {
-    "name": "Iolo Garmon",
-    "role": "guest"
-   }
-  ],
-  "episodeType": "full",
-  "voices": "several",
-  "speakers": 2,
-  "clip": false,
-  "fullId": null,
-  "fullAtSeconds": null,
-  "why": "sgwrs rhwng dau"
  },
  {
   "id": "9aoel7yyinY",
@@ -3664,21 +3625,6 @@
   "fullId": "IWg4LRaoU8k",
   "fullAtSeconds": null,
   "why": "part of a shopping vlog"
- },
- {
-  "id": "V2wd2Mtbzt0",
-  "pillar": "video",
-  "channel": "Lantern Slides",
-  "title": "The photograph that fooled a king",
-  "description": "Lantern Slides lecture series, no. 8 — Forgeries.\nhttps://www.youtube.com/watch?v=8riuaLiaBIE",
-  "people": [],
-  "episodeType": null,
-  "voices": "one",
-  "speakers": 1,
-  "clip": true,
-  "fullId": "8riuaLiaBIE",
-  "fullAtSeconds": null,
-  "why": "anecdote out of a longer lecture"
  },
  {
   "id": "episode-e8",

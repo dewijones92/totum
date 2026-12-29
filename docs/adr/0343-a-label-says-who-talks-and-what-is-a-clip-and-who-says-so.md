@@ -55,6 +55,7 @@ it proves nothing by itself. These terms were written down before the new set wa
 - **The rule**: `TAKEN_FROM_A_LINK`, as it is in the commit that adds this paragraph. The words right before the link say that this was taken
   or cut from it, and only one video is named so.
 - **The set**: E, invented, with channels and shows that are in no other set, by a helper that knows neither the rules nor what went wrong.
+  Items of a show whose name turned up in an older set as well were taken out before the run.
 - **The bar**: at least 40 answers, and 95 in 100 of them right: it is a clip, of that video, at that place when one is given.
 - **One run counts**, whatever it says. Below the bar the rule stays silent for good.
 
