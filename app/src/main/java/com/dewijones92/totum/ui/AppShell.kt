@@ -51,6 +51,7 @@ import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.MessagePlace
 import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.ask.AnswerAskRequests
 import com.dewijones92.totum.ui.common.BannerVisibility
 import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.Dock
@@ -61,7 +62,6 @@ import com.dewijones92.totum.ui.common.LocalAnimationsHidden
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalQueueSkip
 import com.dewijones92.totum.ui.common.MessageBar
-import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.ShellBannerEndsInPictureInPicture
@@ -92,6 +92,7 @@ import com.dewijones92.totum.ui.queue.DockShown
 import com.dewijones92.totum.ui.queue.GroupDownloadAsk
 import com.dewijones92.totum.ui.queue.GroupMenuInThePlayer
 import com.dewijones92.totum.ui.queue.QueueScreen
+import com.dewijones92.totum.ui.queue.refinesTheOrder
 import com.dewijones92.totum.ui.queue.rememberDockShown
 import com.dewijones92.totum.ui.queue.rememberPhoneSurface
 import com.dewijones92.totum.ui.settings.DriveBackupPrompt
@@ -120,7 +121,6 @@ fun AppShell(
      */
     askForNotifications: @Composable () -> Unit = { RequestNotificationPermissionOnce() },
     openPlayerRequest: Int = 0,
-    openMusicPage: MusicPage? = null,
 ) {
     var selected by rememberSaveable { mutableStateOf(TopLevelDestination.Videos) }
     var showFullPlayer by rememberSaveable { mutableStateOf(false) }
@@ -162,7 +162,6 @@ fun AppShell(
         onOpen = { if (!tabs.showSearch) openPlayer() },
     )
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
-    LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
     AnswerCastStarts(container.nearbyDevices.sends, container.teller)
     val uncover: (String) -> Unit = remember {
         {
@@ -170,6 +169,7 @@ fun AppShell(
             Diag.log("nav", "$why: closing player=$showFullPlayer shorts=${shortsReel != null} tab=${selected.name}")
             showFullPlayer = false
             shortsReel = null
+            container.orderPicks.closeRefine(why)
         }
     }
     AnswerShellRequests(container, tabs, pages, uncover) { selected = TopLevelDestination.Library }
@@ -184,7 +184,8 @@ fun AppShell(
         }
         ProvidePlayStates(container, onOpenSource = openSource) {
             Box(modifier = modifier.fillMaxSize()) {
-                val shellCovered = showFullPlayer || shortsReel != null || pages.open
+                val refining = refinesTheOrder(container)
+                val shellCovered = showFullPlayer || shortsReel != null || pages.open || refining
                 ShellScaffold(
                     container,
                     banners,
@@ -237,6 +238,11 @@ private fun AnswerShellRequests(
     AnswerSharedPages(container.sharedPages) { page ->
         uncover("shared page asked for")
         pages.show(page, tabs)
+    }
+    AnswerAskRequests { from ->
+        uncover("Ask asked for")
+        pages.clear()
+        tabs.openAsk(from)
     }
     ClearShellForExternalSearch(tabs) {
         uncover("external search asked for")

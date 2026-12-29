@@ -35,6 +35,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dewijones92.totum.R
+import com.dewijones92.totum.SharedLink
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.playlist.PlaylistAddition
@@ -126,9 +127,9 @@ class PickSongsAndDownloadPlaylistsTest {
 
     private fun song(id: String, title: String) = playable(id, title, MediaContentKind.MUSIC)
 
-    private fun container() = FakeAppContainer(
+    private fun container(known: MusicAlbum = album) = FakeAppContainer(
         downloadManager = downloads,
-        musicCatalogue = FakeYouTubeMusicCatalogue(albumsById = mapOf(album.browseId to album)),
+        musicCatalogue = FakeYouTubeMusicCatalogue(albumsById = mapOf(known.browseId to known)),
     )
 
     private fun FakeAppContainer.playlist(name: String, vararg items: PlayableItem): PlaylistId = runBlocking {
@@ -338,17 +339,10 @@ class PickSongsAndDownloadPlaylistsTest {
 
     @Test
     fun `asking for a playlist opens it in the Library over whatever music page was showing`() {
-        val container = container()
+        val container = container(album.copy(playlistId = SHARED_ALBUM))
         val road = container.playlist("Road trip", song("onlyhere001", "Only in the playlist"))
-        rule.setContent {
-            TotumTheme {
-                AppShell(
-                    container,
-                    askForNotifications = {},
-                    openMusicPage = MusicPage.Album(album.browseId, title = album.title),
-                )
-            }
-        }
+        rule.setContent { TotumTheme { AppShell(container, askForNotifications = {}) } }
+        rule.runOnUiThread { container.sharedPages.openAlbum(SharedLink.Album(SHARED_ALBUM), unnamed = "Album") }
         waitForText(album.title)
 
         rule.runOnUiThread { PlaylistRequests.open(road, "a test") }
@@ -386,6 +380,7 @@ class PickSongsAndDownloadPlaylistsTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
+        const val SHARED_ALBUM = "OLAK5uy_made_up"
         const val HOLD_X = 0.1f
         const val HOLD_Y = 0.5f
     }

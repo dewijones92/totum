@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.ui.common.MusicPage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -37,7 +38,8 @@ class SharedPagesTest {
     private fun SharedPages.share(text: String) = when (val link = sharedLinkIn(text)) {
         is SharedLink.Channel -> open(link, unnamed = "YouTube channel")
         is SharedLink.Playlist -> open(link)
-        else -> error("not a page: $link")
+        is SharedLink.Album, is SharedLink.Video -> openAlbum(link, unnamed = "Album")
+        null -> error("not a link: $text")
     }
 
     private fun answer(url: String, result: ChannelVideosResult) {
@@ -145,10 +147,25 @@ class SharedPagesTest {
     }
 
     @Test
+    fun `an album opens its page each time, alone or beside a song, and a song alone opens none`() = runTest {
+        val pages = pages()
+        val page = SharedPage.OfAlbum(MusicPage.Album(browseId = null, playlistId = ALBUM, title = "Album"))
+        pages.share(SONG)
+        assertNull(pages.requested.value)
+
+        pages.share("https://music.youtube.com/playlist?list=$ALBUM")
+        assertEquals(page, pages.requested.value)
+        pages.consumed()
+        pages.share("$SONG&list=$ALBUM")
+        assertEquals(page, pages.requested.value)
+    }
+
+    @Test
     fun `a phone locked for a child opens no page, even one locked during the look-up`() = runTest {
         val pages = pages()
         locked = true
         pages.share(PLAYLIST)
+        pages.share("https://music.youtube.com/playlist?list=$ALBUM")
         pages.share(HANDLE)
         runCurrent()
         assertNull(pages.requested.value)
@@ -167,6 +184,8 @@ class SharedPagesTest {
         const val ID = "UCaaaaaaaaaaaaaaaaaaaaaa"
         const val BY_ID = "https://www.youtube.com/channel/$ID"
         const val HANDLE = "https://www.youtube.com/@somebody"
+        const val ALBUM = "OLAK5uy_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        const val SONG = "https://music.youtube.com/watch?v=aaaaaaaaaaa"
         const val PLAYLIST = "https://www.youtube.com/playlist?list=PL6VJ2PQw8x0qsMx8GC1cga3zN7k9AVyAE"
     }
 }

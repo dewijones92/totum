@@ -157,6 +157,27 @@ class PutInOrderTest {
         compose.onNodeWithTag(PUT_IN_ORDER_BAR_TAG).assertDoesNotExist()
     }
 
+    @Test
+    fun aTapNumbersARowThatCannotPlayHereAndOutsideTheModeItStillDoesNothing() {
+        val container = phoneQueue()
+        val here = playable("elsewhere")
+        container.playbackQueue.enqueueAll(listOf(here.copy(item = here.item.copy(mediaUrl = null))))
+        show(container)
+        val playing = container.playbackQueue.state.value.currentIndex
+
+        tap("elsewhere")
+        assertEquals("it cannot play here", playing, container.playbackQueue.state.value.currentIndex)
+        startNumbering()
+        tap("elsewhere")
+        tap("b")
+
+        assertBadgeOn("elsewhere", 1)
+        assertBadgeOn("b", 2)
+        compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("now", "elsewhere", "b", "a", "c", "d"), container.ids())
+    }
+
     private fun holdAndPick(id: String, number: Int) {
         scrollTo(id)
         compose.onNodeWithText("Item $id").performTouchInput { longClick() }

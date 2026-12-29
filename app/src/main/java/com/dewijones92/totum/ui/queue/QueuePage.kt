@@ -13,11 +13,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -66,22 +69,23 @@ private fun QueueAndItsHeader(container: AppContainer, surface: QueueSurface) {
     val groups = remember(folded, place) { GroupCollapse(folded, place) }
     val jump = rememberJumpToPlaying(listState, surface, groups.collapsedIds) { folded.value = it }
     val selection = rememberSelection("queue")
-    val picks = rememberOrderPicks(surface.queue.name)
-    LaunchedEffect(entries, picks.active) {
-        if (picks.active) picks.retainOnly(entries.mapTo(HashSet()) { it.item.item.id.value })
-    }
+    val picks = rememberOrderPicks(container.orderPicks, surface)
     val ask = rememberShuffleAsk(container.appPreferences, offersRandomStarts = surface.phone != null)
     val shuffles = QueueShuffles(container, surface, changes, ask)
     val session = rememberQueueDragSession(changes)
     val actions = rememberQueueActions(container, surface, changes, session, groups, shuffles, selection, picks)
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        QueueHeader(container, actions, shuffles, jump, listFilter, filters)
-        if (picks.active) PutInOrderBar(picks, onDone = { changes.putInOrder(picks) })
+    var heightPx by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val low = with(LocalDensity.current) { heightPx < LOW_PAGE.toPx() * fontScale }
+
+    Column(modifier = Modifier.fillMaxSize().onSizeChanged { heightPx = it.height }) {
+        val barAlone = picks.active && low && !listFilter.fieldShown
+        if (!barAlone) QueueHeader(container, actions, shuffles, jump, listFilter, filters)
+        if (picks.active) PutInOrderBar(picks, low, onDone = { changes.putInOrder(picks) })
         if (entries.isEmpty()) {
             surface.empty()
         } else {
-            if (surface.phone != null) {
+            if (surface.phone != null && !barAlone) {
                 val downloads = LocalDownloadStates.current
                 QueueOfflineSummary(container, entries, downloads, filters, Modifier.scrollsAway())
             }
@@ -185,5 +189,7 @@ private fun ForgetTheFilterWhenTheQueueEmpties(empty: Boolean, listFilter: ListF
     }
 }
 
+// Lower than this for letters of the usual size, the header and the bar under each other leave no row of the queue.
+private val LOW_PAGE = 240.dp
 private const val QUEUE_TOP_KEY = "queue-top"
 const val QUEUE_LIST_TAG = "queue-list"

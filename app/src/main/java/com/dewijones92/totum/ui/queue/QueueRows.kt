@@ -234,9 +234,10 @@ private fun QueueMediaRow(
             .saysItsGroup(entry.group?.title.takeIf { place != null }),
         downloadState = downloadState,
         pillar = entry.item.pillar,
-        onPlay = { if (numbering) picks.toggle(id) else surface.onPlay(index, media.id) },
+        onPlay = { surface.onPlay(index, media.id) },
+        onTapInstead = { picks.toggle(id) }.takeIf { numbering },
         thumbnailOverlay = picks.numberOf(id)?.let { n -> { OrderBadge(n) } },
-        onLongPress = numberChoice?.onLongPress,
+        onLongPress = numberChoice?.ask,
         onLongPressLabel = numberChoice?.label,
         onPutInOrderFromHere = {
             actions.selection.clear("put in order started")
