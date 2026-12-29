@@ -115,6 +115,8 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
 - **APK**: release is **arm64-v8a only + R8 (minify + resource shrink)** →
   **~33MB**, down from 94MB. Debug stays multi-ABL/unminified for the emulator.
   Build a release for the emulator with `-PemulatorAbis` (adds x86_64).
+  The release for phones is built with `-PphoneOnly` (no Python for x86_64, ADR 348). The two pull in opposite directions: together they give an
+  app for the emulator without its Python, so never use both.
 - R8 verified end-to-end on-device (podcasts, Room, Media3, Chaquopy/Python
   search all survive minification). App keep-rules: `app/proguard-rules.pro`
   (kept minimal — library consumer rules handle Room/Media3/Chaquopy/Compose).
