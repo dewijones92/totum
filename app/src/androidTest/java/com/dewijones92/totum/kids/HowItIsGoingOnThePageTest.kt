@@ -10,11 +10,13 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
@@ -32,6 +34,7 @@ import com.dewijones92.totum.ui.kids.KIDS_MUSIC_TAG
 import com.dewijones92.totum.ui.kids.KIDS_OPEN_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_WORD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PRACTISE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_SIZE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_VISIT_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerScreen
 import com.dewijones92.totum.ui.kids.PageGroup
@@ -91,6 +94,39 @@ class HowItIsGoingOnThePageTest {
         repeat(2) { compose.touchInACard(level, "$level-down") }
         assertEquals(Step.FIRST, step())
         compose.onNodeWithTag("$level-down").assertIsNotEnabled()
+    }
+
+    private fun setsASize(picture: String) {
+        val carry = "${KIDS_SIZE_TAG}drag"
+        fun size() = corner.progress.value.size(Movement.DRAG, corner.settings.value.languages)
+        compose.openThePageAt(PageGroup.GOING)
+        compose.scrollThePageTo(carry)
+        compose.onNodeWithTag(carry).performScrollTo().assertTextContains("a castle of 3 floors", substring = true)
+        repeat(2) { compose.touchInACard(carry, "$carry-up") }
+        assertEquals(Step.FOURTH, size().step)
+        compose.touchInACard(carry, "$carry-hold")
+        assertTrue(size().held)
+        compose.onNodeWithTag(carry).performScrollTo().assertTextContains("a castle of 4 floors", substring = true)
+        compose.onNodeWithText("📌 Stays as you set it").assertExists()
+        TestShots.take(picture)
+        corner.follows { goes -> goes.entering(Stop.TOWER, corner.settings.value.languages) }
+        repeat(3) {
+            corner.follows { it.during(Stop.TOWER, InPlace.MISS, corner.settings.value.languages) }
+        }
+        compose.waitForIdle()
+        assertEquals("a hold does not win", Step.FOURTH, size().step)
+    }
+
+    @Test
+    fun aSizeOfTheStoryIsSetAndHeldByHand() {
+        show()
+        setsASize("kids-page-sizes")
+    }
+
+    @Test
+    fun withTheLargestLettersASizeIsSetToo() {
+        show(letters = 2f)
+        setsASize("kids-page-sizes-large")
     }
 
     @Test

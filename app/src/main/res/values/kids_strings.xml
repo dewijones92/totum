@@ -205,12 +205,50 @@
     <string name="kids_group_again_detail">A game, a language, the journey or everything</string>
     <string name="kids_group_credits">📜 Voices and pictures</string>
     <string name="kids_group_credits_detail">Who made them</string>
-    <string name="kids_going_intro">🌱 After a few easy rounds a game gets a little harder, and after a hard one a little easier. You can also set a level by hand. All of this stays on this device. It is in no backup and in no report, so a new device begins at the first level.</string>
+    <string name="kids_going_intro">🌱 After a few easy rounds a game gets a little harder, and after a hard one a little easier. You can also set a level by hand. All of this stays on this device and is in no report, so a new device begins at the first level. Only what you hold 📌 goes into Totum’s backup.</string>
     <string name="kids_level">Level %1$d of %2$d · %3$s</string>
     <string name="kids_level_every_language">Every language</string>
     <string name="kids_level_harder">%1$s, %2$s: one level up</string>
     <string name="kids_level_easier">%1$s, %2$s: one level down</string>
     <string name="kids_level_hold">📌 Hold here</string>
+    <string name="kids_grows_title">🌱 How the story grows</string>
+    <string name="kids_grows_intro">Every kind of movement has its own size. It grows after two places that were done alone, and gets smaller when Mango had to help or a lot went wrong. The child is told nothing of it.</string>
+    <string name="kids_size">Size %1$d of %2$d · %3$s</string>
+    <string name="kids_size_moves">🌱 Changes by itself</string>
+    <string name="kids_size_not_begun">💤 Not begun yet. It starts where the games are.</string>
+    <string name="kids_size_held">📌 Stays as you set it</string>
+    <string name="kids_size_smaller">%1$s: one size smaller</string>
+    <string name="kids_size_larger">%1$s: one size larger</string>
+    <string name="kids_movement_touch">☝️ Touching</string>
+    <string name="kids_movement_carry">✋ Carrying</string>
+    <string name="kids_movement_wipe">🧽 Wiping</string>
+    <string name="kids_movement_stir">🥄 Stirring</string>
+    <string name="kids_movement_follow">✏️ Following a line</string>
+    <string name="kids_movement_listen">👂 Listening</string>
+    <plurals name="kids_size_touch">
+        <item quantity="one">a tune of %1$d note</item>
+        <item quantity="other">a tune of %1$d notes</item>
+    </plurals>
+    <plurals name="kids_size_carry">
+        <item quantity="one">a castle of %1$d floor</item>
+        <item quantity="other">a castle of %1$d floors</item>
+    </plurals>
+    <plurals name="kids_size_wipe">
+        <item quantity="one">%1$d patch of mud on the train</item>
+        <item quantity="other">%1$d patches of mud on the train</item>
+    </plurals>
+    <plurals name="kids_size_stir">
+        <item quantity="one">%1$d turn of the spoon for a colour</item>
+        <item quantity="other">%1$d turns of the spoon for a colour</item>
+    </plurals>
+    <plurals name="kids_size_follow">
+        <item quantity="one">%1$d way for the boat</item>
+        <item quantity="other">%1$d ways for the boat</item>
+    </plurals>
+    <plurals name="kids_size_listen">
+        <item quantity="one">up to %1$d beat of the drum to repeat</item>
+        <item quantity="other">up to %1$d beats of the drum to repeat</item>
+    </plurals>
     <plurals name="kids_level_find">
         <item quantity="one">%1$d card</item>
         <item quantity="other">%1$d cards</item>
@@ -276,6 +314,6 @@
     <string name="kids_again_done">✅ Started again</string>
     <string name="kids_again_game_ask">Start %1$s again?\n\n🍂 Goes: its levels and pennants in every language, and when it was played.\n\n🌳 Stays: what is known of the words, the other games and the journey. %2$s</string>
     <string name="kids_again_language_ask">Start %1$s again?\n\n🍂 Goes: the levels and pennants of three games in this language, and what is known of its words.\n\n🌳 Stays: Pairs, the other languages and the journey. %2$s</string>
-    <string name="kids_again_journey_ask">Start the journey again?\n\n🍂 Goes: the ride and the cake, and what Mango has found on the way.\n\n🌳 Stays: all levels and words. %1$s</string>
-    <string name="kids_again_everything_ask">Start everything again?\n\n🍂 Goes: all levels, pennants and words, the journey and what Mango has found. This cannot be undone.\n\n🌳 Stays: %1$s</string>
+    <string name="kids_again_journey_ask">Start the journey again?\n\n🍂 Goes: the ride and the cake, and what Mango has found on the way.\n\n🌳 Stays: all levels, sizes and words. %1$s</string>
+    <string name="kids_again_everything_ask">Start everything again?\n\n🍂 Goes: all levels, sizes, pennants and words, what you hold 📌, the journey and what Mango has found. This cannot be undone.\n\n🌳 Stays: %1$s</string>
 </resources>

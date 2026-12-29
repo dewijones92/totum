@@ -1,6 +1,7 @@
 package com.dewijones92.totum.kids
 
 import kotlinx.serialization.Serializable
+import kotlin.random.Random
 
 @Serializable
 public data class Size(val step: Step = Step.FIRST, val alone: Int = 0, val held: Boolean = false)
@@ -50,6 +51,15 @@ private val Movement.startsWith: Game
         Movement.DRAG, Movement.TURN, Movement.DRAW -> Game.FIND
         Movement.LISTEN -> Game.PAIRS
     }
+
+public fun Movement.example(step: Step): Int = when (this) {
+    Movement.TOUCH -> MusicMeadow.song(step, ride = 0).notes.size
+    Movement.DRAG -> Harbour.tower(step, Random).pieces.size
+    Movement.WIPE -> Harbour.mud(step)
+    Movement.TURN -> NightMarket.stirs(step)
+    Movement.DRAW -> SeaAndSky.ways(step, ride = 0).size
+    Movement.LISTEN -> MusicMeadow.echo(step, Random).patterns.maxOf(List<Int>::size)
+}
 
 public fun Progress.size(of: Movement, languages: Set<Language>): Size =
     sizes[of] ?: Size(languages.minOfOrNull { step(of.startsWith, it) } ?: Step.FIRST)

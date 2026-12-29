@@ -66,7 +66,7 @@ No word, number, pennant or sound tells of it, and Mango does the same whether i
 
 ### The grown-up's page
 
-*How it is going* gets a card with one row for each movement. It says in plain words what stands there now, such as "✋ Carrying: a castle of 4 floors, a bridge of 4 shapes", and whether it moves by itself, has not begun or is held. − and + change it, and 📌 holds it.
+*How it is going* gets a card with one row for each movement. It says in plain words what stands there now, such as "✋ Carrying: size 4 of 6, a castle of 4 floors", and whether it moves by itself, has not begun or is held. − and + change it, and 📌 holds it.
 
 **A hold wins over every rule**: nothing moves it, and it also replaces the size of a place already begun.
 

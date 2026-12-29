@@ -193,4 +193,13 @@ internal fun BackupService.BackupSettings.withKidsCorner(corner: KidsCorner): Ba
         what = "the kids' corner choices",
         read = { KidsSettings.encode(corner.settings.value) },
         apply = { text -> corner.change("restored from a backup") { KidsSettings.decode(text) } },
+    ).withExtra(
+        key = "kidsheld.v1",
+        tag = KidsCorner.TAG,
+        what = "what is held in the kids' corner",
+        read = { Held.encode(corner.progress.value.held()) },
+        apply = { text ->
+            val held = Held.decode(text)
+            corner.byHand("what is held came back from a backup") { it.holding(held, corner.settings.value.languages) }
+        },
     )

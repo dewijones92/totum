@@ -73,6 +73,8 @@ public object NightMarket {
 
     public fun paints(random: Random): Mixing = Mixing(Mixed.entries.shuffled(random))
 
+    public fun stirs(step: Step): Int = 1 + step.ordinal / 2
+
     public fun isShown(step: Step): Boolean = step < Step.THIRD
 
     public fun feelings(step: Step, random: Random): Sorting {

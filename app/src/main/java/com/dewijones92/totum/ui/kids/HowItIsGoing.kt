@@ -42,6 +42,7 @@ internal fun LazyListScope.howItIsGoing(corner: KidsCorner, settings: KidsSettin
     items(Game.entries.filter { it in settings.games }, key = { "going ${it.name}" }) { game ->
         GameCard(corner, game, settings, progress)
     }
+    item(key = "grows") { GrowsCard(corner, settings.languages, progress) }
     if (progress.rewards.isNotEmpty()) item { RewardsCard(progress.rewards) }
     item { WordsCard(corner, settings, progress) }
 }
@@ -80,7 +81,6 @@ internal fun playedWhen(day: Long?, today: Long): Int = when {
 private fun LevelRow(corner: KidsCorner, game: String, skill: Skill, level: Level) {
     val whose = skill.language?.ownName ?: stringResource(R.string.kids_level_every_language)
     val tag = "$KIDS_LEVEL_TAG${skill.key}"
-    fun move(to: Step) = corner.byHand("a level") { it.set(skill, to) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -100,25 +100,44 @@ private fun LevelRow(corner: KidsCorner, game: String, skill: Skill, level: Leve
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag(tag),
         )
-        Row(Modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            FilledTonalIconButton(
-                onClick = { move(level.step.down()) },
-                enabled = level.step != Step.FIRST,
-                modifier = Modifier.testTag("$tag-down"),
-            ) { Icon(Icons.Filled.Remove, stringResource(R.string.kids_level_easier, game, whose)) }
-            FilledTonalIconButton(
-                onClick = { move(level.step.up()) },
-                enabled = level.step != Step.entries.last(),
-                modifier = Modifier.testTag("$tag-up"),
-            ) { Icon(Icons.Filled.Add, stringResource(R.string.kids_level_harder, game, whose)) }
-            FilterChip(
-                selected = level.held,
-                onClick = { corner.byHand("a level is held=${!level.held}") { it.hold(skill, !level.held) } },
-                label = { Text(stringResource(R.string.kids_level_hold)) },
-                modifier = Modifier.testTag("$tag-hold"),
-            )
-        }
+        SetByHand(
+            tag = tag,
+            step = level.step,
+            held = level.held,
+            smaller = stringResource(R.string.kids_level_easier, game, whose),
+            larger = stringResource(R.string.kids_level_harder, game, whose),
+            onMove = { to -> corner.byHand("a level") { it.set(skill, to) } },
+            onHold = { on -> corner.byHand("a level is held=$on") { it.hold(skill, on) } },
+        )
     }
+}
+
+@Composable
+internal fun SetByHand(
+    tag: String,
+    step: Step,
+    held: Boolean,
+    smaller: String,
+    larger: String,
+    onMove: (Step) -> Unit,
+    onHold: (Boolean) -> Unit,
+) = Row(Modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    FilledTonalIconButton(
+        onClick = { onMove(step.down()) },
+        enabled = step != Step.FIRST,
+        modifier = Modifier.testTag("$tag-down"),
+    ) { Icon(Icons.Filled.Remove, smaller) }
+    FilledTonalIconButton(
+        onClick = { onMove(step.up()) },
+        enabled = step != Step.entries.last(),
+        modifier = Modifier.testTag("$tag-up"),
+    ) { Icon(Icons.Filled.Add, larger) }
+    FilterChip(
+        selected = held,
+        onClick = { onHold(!held) },
+        label = { Text(stringResource(R.string.kids_level_hold)) },
+        modifier = Modifier.testTag("$tag-hold"),
+    )
 }
 
 @Composable
