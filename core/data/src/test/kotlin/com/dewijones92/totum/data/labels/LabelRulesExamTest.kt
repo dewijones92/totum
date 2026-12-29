@@ -81,6 +81,14 @@ class LabelRulesExamTest {
     private fun Example.hasAFullOne() =
         LabelJudge.judge(words).values.any { (it.clip as? Clip.Of)?.fullId != null }
 
+    /** The terms were fixed before the set was written (ADR 343): one sitting, whatever it says. */
+    @Test
+    fun `the link that something was taken from is shown only if it passed its one sitting`() {
+        val sat = scores("e").getValue(LabelRule.TAKEN_FROM_A_LINK)
+        val passed = sat.said >= ENOUGH_FOR_THE_ONE_SITTING && sat.right * 100 >= sat.said * WANTED
+        assertEquals("${sat.right} of ${sat.said}", passed, LabelRule.TAKEN_FROM_A_LINK.shown)
+    }
+
     @Test
     fun `what a screen shows is right 95 times in 100 in every set`() {
         listOf("a", "b", "c", "d").forEach { set ->
@@ -94,5 +102,6 @@ class LabelRulesExamTest {
     private companion object {
         const val WANTED = 95
         const val ENOUGH = 8
+        const val ENOUGH_FOR_THE_ONE_SITTING = 40
     }
 }

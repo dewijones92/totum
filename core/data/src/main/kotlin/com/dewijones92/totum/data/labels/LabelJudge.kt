@@ -28,6 +28,7 @@ internal enum class LabelRule(val by: LabelSource, val shown: Boolean) {
     SEVERAL_IN_THE_TITLE(LabelSource.DESCRIPTION, shown = true),
     SEVERAL_IN_THE_WORDS(LabelSource.DESCRIPTION, shown = false),
     CALLED_A_CLIP(LabelSource.DESCRIPTION, shown = true),
+    TAKEN_FROM_A_LINK(LabelSource.DESCRIPTION, shown = false),
     LINK_TO_THE_WHOLE(LabelSource.DESCRIPTION, shown = false),
 }
 
@@ -54,6 +55,7 @@ public object LabelJudge {
         if (SeveralVoices.inTheTitle(words)) put(LabelRule.SEVERAL_IN_THE_TITLE, several)
         if (SeveralVoices.inTheWords(words)) put(LabelRule.SEVERAL_IN_THE_WORDS, several)
         if (CutFromALonger.isCalledSo(words)) put(LabelRule.CALLED_A_CLIP, Said(clip = Clip.Of()))
+        CutFromALonger.takenFrom(words)?.let { put(LabelRule.TAKEN_FROM_A_LINK, Said(clip = it)) }
         CutFromALonger.of(words)?.let { put(LabelRule.LINK_TO_THE_WHOLE, Said(clip = it)) }
     }
 }
@@ -137,11 +139,20 @@ private object CutFromALonger {
     }
 
     /** The one longer video that the words say this is from. */
-    fun of(words: MakersWords): Clip.Of? {
+    fun of(words: MakersWords): Clip.Of? = theOne(words) { links, lines ->
+        links.filter { namesTheWhole(it, lines) }.ifEmpty { links.takeIf { timed(it, lines) }.orEmpty() }
+    }
+
+    /** The same, only where the words right before the link say that this was taken or cut from it. */
+    fun takenFrom(words: MakersWords): Clip.Of? = theOne(words) { links, lines ->
+        links.filter { CUT.containsMatchIn(it.saidBefore(lines)) }
+    }
+
+    private fun theOne(words: MakersWords, choose: (List<Link>, List<String>) -> List<Link>): Clip.Of? {
         val lines = words.lines()
         if (lines.any { NOT_CUT.containsMatchIn(it) }) return null
         val links = lines.flatMapIndexed { at, line -> linksIn(line, at) }.filter { it.id != words.id.value }
-        val full = links.filter { namesTheWhole(it, lines) }.ifEmpty { links.takeIf { timed(it, lines) }.orEmpty() }
+        val full = choose(links, lines)
         val id = full.map { it.id }.distinct().singleOrNull() ?: return null
         return Clip.Of(MediaItemId(id), full.firstNotNullOfOrNull { it.atMs })
     }
@@ -149,12 +160,15 @@ private object CutFromALonger {
     private fun MakersWords.lines() = description.orEmpty().trim().lines()
 
     /** The words before a link say what it is; a link alone on its line has them on the line above. */
+    private fun Link.saidBefore(lines: List<String>): String {
+        val before = lines[line].beforeALink()
+        val above = lines.getOrNull(line - 1).orEmpty().takeIf { before.none(Char::isLetterOrDigit) }.orEmpty()
+        return "$above $before".trim()
+    }
+
     private fun namesTheWhole(link: Link, lines: List<String>): Boolean {
-        val before = lines[link.line].beforeALink()
-        val above = lines.getOrNull(link.line - 1).orEmpty().takeIf { before.none(Char::isLetterOrDigit) }.orEmpty()
-        val said = "$above $before".trim()
-        val cut = CUT.containsMatchIn(said)
-        return cut || WHOLE.containsMatchIn(said) && !ANOTHER.containsMatchIn(said)
+        val said = link.saidBefore(lines)
+        return CUT.containsMatchIn(said) || WHOLE.containsMatchIn(said) && !ANOTHER.containsMatchIn(said)
     }
 
     /** One link, into the middle of a video that the words around it call the whole one, or the one this is from. */

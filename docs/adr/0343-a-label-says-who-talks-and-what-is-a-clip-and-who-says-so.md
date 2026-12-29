@@ -47,6 +47,17 @@ What these numbers are and are not:
   long press away from right, and the report counts how many were set by hand.
 - Most items stay silent. In set D the rules that are shown name about one conversation in eight.
 
+### One last sitting for the link
+
+All mistakes with a link came from words like "full episode: <link>", none from "taken from: <link>". That was seen after both sittings, so
+it proves nothing by itself. These terms were written down before the new set was:
+
+- **The rule**: `TAKEN_FROM_A_LINK`, as it is in the commit that adds this paragraph. The words right before the link say that this was taken
+  or cut from it, and only one video is named so.
+- **The set**: E, invented, with channels and shows that are in no other set, by a helper that knows neither the rules nor what went wrong.
+- **The bar**: at least 40 answers, and 95 in 100 of them right: it is a clip, of that video, at that place when one is given.
+- **One run counts**, whatever it says. Below the bar the rule stays silent for good.
+
 ## Considered
 
 - **A small model on the phone.** GLiClass small was right for 26 in 100, took 1.6 s a text and 559 MB. Jeff needs a graphics card. Neither
