@@ -339,6 +339,16 @@ FLAC and video stay on `MediaCodec` ([ADR 200](../adr/0200-software-ffmpeg-audio
 `PlaybackAnalytics.onAudioDecoderInitialized` logs the chosen audio decoder and publishes `playback.audioDecoder` in
 `Vitals`. Tests: `AudioDecoderRoutingTest`.
 
+## A jump made during a rescue is kept (2026-12-29)
+
+A rescue takes the place first and starts later, half a minute later on a bad link. What a person jumps to in between is where the item then
+starts ([ADR 331](../adr/0331-a-jump-made-during-a-rescue-is-kept.md)). `JumpsDuringRestarts`, in `PlaybackController.jumps`, remembers it from
+`began` to `ended`; `RescueIntent.keeping` says both for every rescue, `StreamRecovery` for its waits, and the controller's own `play` for the
+moment before the player has the item. Jumps from the notification, a headset or a watch come through `OutsideJumps`. Playing on, and
+Totum's own moves (past a segment, say), are no jumps.
+
+Logged: `<item> starts at <jump>ms: jumped there during its <rescue>, which had taken the place <place>ms`.
+
 ## A rescue that comes back late is dropped when you have moved on (2026-12-04)
 
 Reports `20261203T212039` and `20261203T212046` (`0.1.1026`, a train with very bad signal): video B stalled at 3 s and its
