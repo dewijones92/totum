@@ -1,0 +1,61 @@
+name: Scratch far TV
+on:
+  push:
+    branches: [scratch/far-tv]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-far-tv
+  cancel-in-progress: true
+jobs:
+  style:
+    name: Style and the gate's own tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/gate-tools
+        timeout-minutes: 10
+      - run: python3 server/totum-auth/server_test.py
+      - name: Both gates in turn on one folder
+        if: ${{ !cancelled() }}
+        run: |
+          git show 918b9ee33:server/totum-auth/server.py > /tmp/old.py
+          sha256sum /tmp/old.py server/totum-auth/server.py tools/scratch/rehearsal.py
+          mkdir /tmp/folder
+          python3 - <<PY
+          import hashlib, json, time
+          now = time.time()
+          json.dump([{"id": f"d{i}", "name": f"Phone {i}", "hash": hashlib.sha256(bytes([i])).hexdigest(), "created": now, "lastUsed": now} for i in range(3)], open("/tmp/folder/devices.json", "w"))
+          PY
+          python3 tools/scratch/rehearsal.py /tmp/old.py server/totum-auth/server.py /tmp/folder
+      - if: ${{ !cancelled() }}
+        run: python3 tools/ci/preflight.py
+      - if: ${{ !cancelled() }}
+        run: ./gradlew detekt cpdCheck --continue
+      - name: What detekt wrote another way
+        if: ${{ !cancelled() }}
+        run: git diff -- '*.kt'
+  tests:
+    name: Tests (${{ matrix.of }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - of: cli
+            tasks: ":cli:test"
+          - of: "cast, playback, and the app compiles"
+            tasks: ":core:cast:test :core:playback:testDebugUnitTest :tv:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:compileDebugUnitTestKotlin"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/gate-tools
+        timeout-minutes: 10
+      - run: ./gradlew --continue ${{ matrix.tasks }}
+      - if: ${{ !cancelled() }}
+        run: python3 tools/scratch/red.py
