@@ -51,6 +51,7 @@ import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.MessagePlace
 import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.ask.AnswerAskRequests
 import com.dewijones92.totum.ui.common.BannerVisibility
 import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.Dock
@@ -61,7 +62,6 @@ import com.dewijones92.totum.ui.common.LocalAnimationsHidden
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalQueueSkip
 import com.dewijones92.totum.ui.common.MessageBar
-import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.ShellBannerEndsInPictureInPicture
@@ -121,7 +121,6 @@ fun AppShell(
      */
     askForNotifications: @Composable () -> Unit = { RequestNotificationPermissionOnce() },
     openPlayerRequest: Int = 0,
-    openMusicPage: MusicPage? = null,
 ) {
     var selected by rememberSaveable { mutableStateOf(TopLevelDestination.Videos) }
     var showFullPlayer by rememberSaveable { mutableStateOf(false) }
@@ -163,7 +162,6 @@ fun AppShell(
         onOpen = { if (!tabs.showSearch) openPlayer() },
     )
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
-    LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
     AnswerCastStarts(container.nearbyDevices.sends, container.teller)
     val uncover: (String) -> Unit = remember {
         {
@@ -240,6 +238,11 @@ private fun AnswerShellRequests(
     AnswerSharedPages(container.sharedPages) { page ->
         uncover("shared page asked for")
         pages.show(page, tabs)
+    }
+    AnswerAskRequests { from ->
+        uncover("Ask asked for")
+        pages.clear()
+        tabs.openAsk(from)
     }
     ClearShellForExternalSearch(tabs) {
         uncover("external search asked for")

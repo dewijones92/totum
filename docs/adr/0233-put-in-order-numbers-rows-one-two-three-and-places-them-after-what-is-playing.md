@@ -157,9 +157,14 @@ with it. The details below are Claude's.
   numbers that come back days later over another queue are of little use.
 - Back over the numbering could reach the numbering even when search, Ask or a music page lay over the tab. Those are now keyed,
   so the page that opened last hears Back first (`TabOverlays`).
+- After picture-in-picture the whole shell is composed again with the full player already open. The numbering is then composed
+  last, and would hear Back first. So it listens for Back only while nothing lies over the shell (`LocalAnimationsHidden`).
+- A shared album and the Ask shortcut open under the player and under Refine. Both now close what lies over them first, as a shared
+  channel, a shared playlist and a search from outside did. Refine keeps its order. The album goes through `SharedPages` for
+  that ([ADR 274](0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md)).
 - Logged: `the queue left the screen, its numbers are kept [numbered=N]` and `the queue is on the screen again [numbered=N]`.
 
-Tests: `RefineTheOrderRulesTest` (`:app`, 8), `PutInOrderTest` (instrumented, +1) and `RefineTheOrderTest` (instrumented, 13, with pictures on small screens, on a
+Tests: `RefineTheOrderRulesTest` (`:app`, 8), `PutInOrderTest` (instrumented, +1) and `RefineTheOrderTest` (instrumented, 15, with pictures on small screens, on a
 side and with the largest letters). `PinRearrangeTest` is as it was and guards the shared list. `ARowHeldAtTheEdgeTest`
 (instrumented, 1) holds a row at the edge with a real touch.
 

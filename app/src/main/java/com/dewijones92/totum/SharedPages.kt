@@ -16,6 +16,7 @@ import com.dewijones92.totum.innertube.playlists.Playlist
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.ui.common.MusicPage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
 sealed interface SharedPage {
     data class OfChannel(val source: MediaSource.VideoChannel) : SharedPage
     data class OfPlaylist(val playlist: Playlist, val music: Boolean) : SharedPage
+    data class OfAlbum(val album: MusicPage.Album) : SharedPage
 }
 
 class SharedPages(
@@ -72,6 +74,15 @@ class SharedPages(
         show(SharedPage.OfPlaylist(playlist, link.music), "its page reads the name with the videos")
     }
 
+    /** The album that [link] names, alone or beside a song. Nothing happens when it names none. */
+    internal fun openAlbum(link: SharedLink, unnamed: String) {
+        val id = link.albumPlaylistId ?: return
+        if (refusedByKidMode(link)) return
+        lookUp?.cancel()
+        val album = MusicPage.Album(browseId = null, playlistId = id, title = unnamed)
+        show(SharedPage.OfAlbum(album), "its page reads the name with the songs")
+    }
+
     fun consumed() {
         pending.value = null
     }
@@ -83,6 +94,7 @@ class SharedPages(
         val what = when (page) {
             is SharedPage.OfChannel -> "channel ${page.source.channelUrl.value}"
             is SharedPage.OfPlaylist -> "playlist ${page.playlist.browseId} music=${page.music}"
+            is SharedPage.OfAlbum -> "album ${page.album.playlistId}"
         }
         Diag.log(TAG, "dewidebug shared link opens the page of $what [$how]")
         pending.value = page

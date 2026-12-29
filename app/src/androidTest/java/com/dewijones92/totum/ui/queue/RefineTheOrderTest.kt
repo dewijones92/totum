@@ -1,9 +1,11 @@
 package com.dewijones92.totum.ui.queue
 
+import android.content.Intent
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -35,6 +37,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
+import com.dewijones92.totum.SharedLink
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.home.HomeAnswer
@@ -53,11 +56,20 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.innertube.music.MusicAlbum
+import com.dewijones92.totum.innertube.music.MusicReleaseKind
+import com.dewijones92.totum.innertube.music.MusicSong
+import com.dewijones92.totum.innertube.music.fake.FakeYouTubeMusicCatalogue
+import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PHONE_QUEUE
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.ask.ASK_SCREEN_TAG
+import com.dewijones92.totum.ui.ask.AskRequests
 import com.dewijones92.totum.ui.pickInMore
+import com.dewijones92.totum.ui.player.FULL_PLAYER_TAG
 import com.dewijones92.totum.ui.scrollListToText
 import com.dewijones92.totum.ui.search.SearchRequests
 import org.junit.After
@@ -76,10 +88,14 @@ class RefineTheOrderTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var container: FakeAppContainer
     private var pxPerDp = 1f
+    private val openPlayer = mutableIntStateOf(0)
     private val picks get() = container.orderPicks.on(PHONE_QUEUE)
 
     @After
-    fun forgetTheSearch() = SearchRequests.consumed()
+    fun forgetWhatWasAskedFor() {
+        SearchRequests.consumed()
+        AskRequests.consumed()
+    }
 
     private fun playable(id: String, title: String = "Item $id") = PlayableItem(
         item = MediaItem(
@@ -94,7 +110,7 @@ class RefineTheOrderTest {
         handle = PlayHandle.Podcast(),
     )
 
-    private fun aPhoneWith(rows: List<PlayableItem>) = FakeAppContainer().also {
+    private fun aPhoneWith(rows: List<PlayableItem>, phone: FakeAppContainer = FakeAppContainer()) = phone.also {
         it.playbackQueue.playAll(listOf(playable("now")))
         it.playbackQueue.enqueueAll(rows)
     }
@@ -107,7 +123,11 @@ class RefineTheOrderTest {
     ) {
         container = of
         compose.setContent {
-            OnAScreen(wide, tall, letters) { TotumTheme { AppShell(container, askForNotifications = {}) } }
+            OnAScreen(wide, tall, letters) {
+                TotumTheme {
+                    AppShell(container, askForNotifications = {}, openPlayerRequest = openPlayer.intValue)
+                }
+            }
         }
         tab(R.string.destination_queue)
     }
@@ -329,6 +349,63 @@ class RefineTheOrderTest {
         assertEquals(listOf("now") + LETTERS, queued())
     }
 
+    private fun floating(on: Boolean) {
+        val activity = compose.activity
+        compose.runOnUiThread { activity.onPictureInPictureModeChanged(on, activity.resources.configuration) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun backAfterTheFloatingWindowClosesThePlayerAndNotTheNumbering() {
+        theQueueTab()
+        number("d", "b", "c")
+        compose.runOnIdle { (container.playbackController as FakePlaybackController).emitState(PLAYING) }
+        compose.runOnIdle { openPlayer.intValue++ }
+        compose.waitForIdle()
+        compose.onNodeWithTag(FULL_PLAYER_TAG).assertIsDisplayed()
+
+        floating(true)
+        barIsGone()
+        floating(false)
+        compose.onNodeWithTag(FULL_PLAYER_TAG).assertIsDisplayed()
+        back()
+
+        assertEquals("Back ended the numbering under the player", listOf("d", "b", "c"), picks.ids)
+        compose.onNodeWithTag(FULL_PLAYER_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(PUT_IN_ORDER_BAR_TAG).assertIsDisplayed()
+
+        back()
+        barIsGone()
+    }
+
+    @Test
+    fun aSharedAlbumAndAskAreSeenAndNotHiddenUnderRefine() {
+        val catalogue = FakeYouTubeMusicCatalogue(albumsById = mapOf(ALBUM.browseId to ALBUM))
+        theQueueTab(aPhoneWith(LETTERS.map { playable(it) }, FakeAppContainer(musicCatalogue = catalogue)))
+        number("a", "b", "c")
+        touch(PUT_IN_ORDER_REFINE_TAG)
+        act("c", R.string.queue_refine_to_top)
+
+        compose.runOnUiThread {
+            container.sharedPages.openAlbum(SharedLink.Album(ALBUM.playlistId.orEmpty()), unnamed = "Album")
+        }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText(ALBUM.title)).fetchSemanticsNodes().isNotEmpty() }
+        refineIsGone()
+        back()
+        compose.onNode(hasText(ALBUM.title)).assertDoesNotExist()
+        assertEquals(listOf("c", "a", "b"), picks.ids)
+
+        touch(PUT_IN_ORDER_REFINE_TAG)
+        compose.runOnUiThread { AskRequests.handle(Intent(AskRequests.ACTION_ASK), via = "test") }
+        compose.waitForIdle()
+        compose.onNodeWithTag(ASK_SCREEN_TAG).assertIsDisplayed()
+        refineIsGone()
+        back()
+        compose.onNodeWithTag(ASK_SCREEN_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(PUT_IN_ORDER_BAR_TAG).assertIsDisplayed()
+        assertEquals(listOf("c", "a", "b"), picks.ids)
+    }
+
     private class Pi(private val deck: TargetState) : TargetsApi {
         val controls = mutableListOf<TargetControl>()
         override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(deck), queueEdits = QueueEdit.VERSION))
@@ -451,6 +528,29 @@ class RefineTheOrderTest {
 
     private companion object {
         val LETTERS = listOf("a", "b", "c", "d", "e", "f")
+        val PLAYING = PlaybackState(
+            itemId = MediaItemId("now"),
+            title = "Item now",
+            artist = "A made-up maker",
+            artworkUrl = null,
+            isPlaying = true,
+            positionMs = 1_000,
+            durationMs = 600_000,
+            speed = 1f,
+        )
+        val ALBUM = MusicAlbum(
+            browseId = "MPREb_made_up",
+            title = "A made-up album",
+            artist = "A made-up maker",
+            artistBrowseId = null,
+            year = null,
+            kind = MusicReleaseKind.ALBUM,
+            summary = null,
+            description = null,
+            thumbnailUrl = null,
+            playlistId = "OLAK5uy_made_up",
+            tracks = listOf(MusicSong("s", "A made-up song", null, null, 180, null, HttpUrl.of("https://x.test/s"))),
+        )
         const val WIDE = 360
         const val TALL = 800
         const val SMALL = 640

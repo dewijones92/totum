@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.navigation.TopLevelDestination
-import com.dewijones92.totum.ui.ask.AskRequests
 import com.dewijones92.totum.ui.ask.AskScreen
 import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.MusicPage
@@ -151,13 +150,6 @@ internal fun rememberTabNavigation(): TabNavigation = rememberSaveable(saver = T
 
 @Composable
 internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
-    val askRequested by AskRequests.requested.collectAsState()
-    LaunchedEffect(askRequested) {
-        askRequested?.let { from ->
-            tabs.openAsk(from)
-            AskRequests.consumed()
-        }
-    }
     val searchRequested by SearchRequests.requested.collectAsState()
     LaunchedEffect(searchRequested) {
         searchRequested?.let { request ->

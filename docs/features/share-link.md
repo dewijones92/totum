@@ -3,7 +3,7 @@ title: Share and copy link on every item
 kind: feature
 status: built 2026-11-06, Batch A (tests written 2026-11-07)
 area: app
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # Share and copy link on every item
@@ -46,7 +46,7 @@ link yet. It opens YouTube videos, channels, playlists and albums", shared or op
 | Link | What happens |
 |---|---|
 | a video, with or without a playlist beside it | it plays, as before |
-| an album | its page opens, as before |
+| an album, alone or beside a song | its page opens over whatever was in front, each time it is shared; a song beside it plays |
 | a channel you follow, by its id | its page opens at once; when the share itself starts the app, after a look-up, as below |
 | any other channel: id, `@handle`, `/c/…`, `/user/…` | "⏳ Opening …" on the strip, then its page. If the look-up fails the page opens anyway and can try again |
 | a playlist | its page opens at once and takes its name from YouTube's answer, and can be pinned from then on; from YouTube Music it opens as music |
