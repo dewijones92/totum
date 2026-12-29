@@ -30,13 +30,14 @@ Music, audiobooks and karaoke have no labels.
 **A rule reaches a screen only when it is right 95 times in 100 on invented examples written after the rule** by a helper that did not see
 the rules. `LabelRulesExamTest` holds every rule to that, and a rule that does not pass stays in the code, counted and silent.
 
-| Rule | Sets C and D, right | Shown |
-|---|---|---|
-| The feed names a guest (`podcast:person`) | 37 of 37 | yes |
-| The title or the first words call it a clip | 28 of 28 | yes |
-| The title says that people talk ("in conversation with …") | 8 of 8 | yes |
-| The description lists guests, or says "talks to …" | 3 of 3 | no, too few to say |
-| A link to the whole one ("Full episode: …") | 25 of 27, then 24 of 26 | no |
+| Rule | Sets C and D, right | Set E, right | Shown |
+|---|---|---|---|
+| The feed names a guest (`podcast:person`) | 37 of 37 | 8 of 9 | yes |
+| The title or the first words call it a clip | 28 of 28 | 11 of 11 | yes |
+| The title says that people talk ("in conversation with …") | 8 of 8 | 2 of 2 | yes |
+| The description lists guests, or says "talks to …" | 5 of 5 | 5 of 5 | no, too few to say |
+| A link to the whole one ("Full episode: …") | 25 of 27 before a change, then 24 of 26 | 23 of 29 | no |
+| "Taken from: <link>" | 19 of 19, the sets it was chosen from | 11 of 17 | no |
 
 What these numbers are and are not:
 
@@ -59,6 +60,11 @@ it proves nothing by itself. These terms were written down before the new set wa
 - **The bar**: at least 40 answers, and 95 in 100 of them right: it is a clip, of that video, at that place when one is given.
 - **One run counts**, whatever it says. Below the bar the rule stays silent for good.
 
+**The answer (29 Dec 2026): 11 right of 17.** That is below the bar twice, too few answers and too many wrong, so the rule stays silent for good. 19 of 19 on
+the sets it was chosen from meant nothing, which is why the terms came first.
+
+Set E is new to the rules that are shown as well: 21 of 22. The miss is a feed that names an author who died long ago as the guest.
+
 ## Considered
 
 - **A small model on the phone.** GLiClass small was right for 26 in 100, took 1.6 s a text and 559 MB. Jeff needs a graphics card. Neither
@@ -69,5 +75,5 @@ it proves nothing by itself. These terms were written down before the new set wa
 ## Consequences
 
 - A change of a rule raises `LabelJudge.RULES`, which is part of the feeds' `PARSE_GENERATION`: every feed is then read in full once.
-- "✂️ Clip of <the whole one>" and "Play the full one" wait for a rule that passes.
+- A clip does not say of what, and "Play the full one" is not offered: the words do not say it well enough. Comparing the videos themselves could.
 - The filters say "known": "👥 Only known conversations" leaves out what nobody can tell, "✂️ Hide known clips" keeps it.
