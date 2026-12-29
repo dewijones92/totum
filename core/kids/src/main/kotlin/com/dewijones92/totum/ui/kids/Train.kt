@@ -187,7 +187,7 @@ private fun DrawScope.wheel(middle: Offset, radius: Float, rolled: Float, golden
     drawCircle(if (golden) KidsGold else KidsSpoke, radius * 0.24f, middle)
 }
 
-internal const val KIDS_TRAIN_TAG = "kids-train"
+const val KIDS_TRAIN_TAG = "kids-train"
 internal val TALLEST = 150.dp
 private const val TRAIN_SHARE = 0.2f
 private const val PUFFS = 5

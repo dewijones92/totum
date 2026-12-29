@@ -35,7 +35,7 @@ class AirTest {
     @Test
     fun `whoever passes has a picture in the app`() {
         val missing = Place.entries.flatMap(::whoPasses)
-            .filterNot { File("src/main/assets/${KidsPictures.fileOf(it)}").exists() }
+            .filterNot { File("../core/kids/src/main/assets/${KidsPictures.fileOf(it)}").exists() }
         assertTrue("no picture for $missing", missing.isEmpty())
     }
 

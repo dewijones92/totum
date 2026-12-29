@@ -6,9 +6,9 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-internal enum class Manner { HOP, FLY, SWAY, DRIVE, LAUNCH, POP }
+enum class Manner { HOP, FLY, SWAY, DRIVE, LAUNCH, POP }
 
-internal data class Pose(
+data class Pose(
     val x: Float = 0f,
     val y: Float = 0f,
     val tilt: Float = 0f,

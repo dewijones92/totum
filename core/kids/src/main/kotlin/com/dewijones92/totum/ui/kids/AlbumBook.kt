@@ -42,14 +42,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Album
 import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Instrument
+import com.dewijones92.totum.kids.KIDS_LOG
 import com.dewijones92.totum.kids.Keepsake
-import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.Noise
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMapSand
@@ -93,7 +93,7 @@ internal fun AlbumBook(travels: Travels, look: Look) {
         MangoStandsBy(look, Modifier.align(Alignment.BottomStart).padding(EDGE))
         Box(Modifier.align(Alignment.TopEnd).padding(EDGE)) { HomeButton(travels::toTheMap) }
         fun turnTo(page: Chapter) {
-            Diag.log(KidsCorner.TAG, "the album turns to ${page.name.lowercase()}")
+            Diag.log(KIDS_LOG, "the album turns to ${page.name.lowercase()}")
             travels.sounds(Noise.POP)
             chapter = page
         }
@@ -183,7 +183,7 @@ private fun DrawScope.book(colours: List<Float>) {
     rainbow(Rect(Offset(side * 0.25f, side * 0.38f), Size(side * 0.5f, side * 0.5f)), whole)
 }
 
-internal const val KIDS_ALBUM_TAG = "kids-album"
-internal const val KIDS_TO_THE_ALBUM_TAG = "kids-to-the-album"
-internal const val KIDS_KEPT_TAG = "kids-kept-"
-internal const val KIDS_NOT_YET_TAG = "kids-not-yet-"
+const val KIDS_ALBUM_TAG = "kids-album"
+const val KIDS_TO_THE_ALBUM_TAG = "kids-to-the-album"
+const val KIDS_KEPT_TAG = "kids-kept-"
+const val KIDS_NOT_YET_TAG = "kids-not-yet-"

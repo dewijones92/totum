@@ -73,4 +73,4 @@ private val SUDS = listOf(
     Triple(0.46f, 0.16f, 0.05f),
     Triple(0.63f, 0.13f, 0.035f),
 )
-internal const val KIDS_SPONGE_TAG = "kids-sponge"
+const val KIDS_SPONGE_TAG = "kids-sponge"

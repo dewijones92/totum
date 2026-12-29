@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.KidsVoice
 
-internal data class Room(
+data class Room(
     val wide: Boolean,
     val low: Boolean,
     val large: Boolean,
@@ -41,10 +41,10 @@ internal data class Room(
     val flag: Dp get() = if (large) 88.dp else if (low) 48.dp else 56.dp
 }
 
-internal class Look(val land: Land, val clock: FloatState, val room: Room)
+class Look(val land: Land, val clock: FloatState, val room: Room)
 
 @Composable
-internal fun roomIn(whole: Constraints): Room {
+fun roomIn(whole: Constraints): Room {
     val insets = WindowInsets.safeDrawing
     val direction = LocalLayoutDirection.current
     return with(LocalDensity.current) {
@@ -126,8 +126,8 @@ private fun Tiles(visit: Visit, night: Boolean, look: Look, there: Boolean) =
         }
     }
 
-internal val EDGE = 16.dp
-internal val CORNER = 72.dp
+val EDGE = 16.dp
+val CORNER = 72.dp
 private val GAP = 8.dp
 private val TWO_ROPES = 132.dp
 private val ONE_ROPE = 600.dp

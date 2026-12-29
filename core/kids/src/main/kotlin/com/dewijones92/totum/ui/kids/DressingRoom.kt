@@ -34,7 +34,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.mango.Bones
 import com.dewijones92.totum.kids.mango.Treasure
 import com.dewijones92.totum.kids.mango.draw
@@ -152,6 +152,6 @@ private val Treasure.title: Int
         Treasure.TINY_GUITAR -> R.string.kids_thing_guitar
     }
 
-internal const val KIDS_THING_TAG = "kids-thing-"
-internal const val KIDS_BOX_TAG = "kids-box"
+const val KIDS_THING_TAG = "kids-thing-"
+const val KIDS_BOX_TAG = "kids-box"
 private const val HIGH_TO_WIDE = Bones.HIGH / Bones.WIDE

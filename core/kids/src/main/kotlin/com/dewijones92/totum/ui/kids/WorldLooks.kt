@@ -8,7 +8,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import com.dewijones92.totum.R
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.theme.KidsMapSea
 import com.dewijones92.totum.theme.KidsSeasideSand

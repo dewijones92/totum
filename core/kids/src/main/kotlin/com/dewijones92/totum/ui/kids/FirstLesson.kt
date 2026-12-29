@@ -36,12 +36,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.FirstSteps
 import com.dewijones92.totum.kids.Lesson
 import com.dewijones92.totum.kids.Movement
 import com.dewijones92.totum.kids.Noise
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsCloud
@@ -292,8 +292,8 @@ private fun whereIs(nth: Int) = Dot(0.28f + 0.44f * nth, 0.84f)
 private val VISITORS = listOf("🦋" to "butterfly", "🐝" to "bee", "🐸" to "frog")
 private val CLOUDS = listOf(Dot(0.5f, 0.2f), Dot(0.22f, 0.36f), Dot(0.78f, 0.36f))
 private val BOTTOM = TransformOrigin(0.5f, 1f)
-internal const val KIDS_LESSON_TAG = "kids-lesson-"
-internal const val KIDS_SKY_TAG = "kids-lesson-sky"
+const val KIDS_LESSON_TAG = "kids-lesson-"
+const val KIDS_SKY_TAG = "kids-lesson-sky"
 private const val PETALS = 6
 private const val OPENS_MS = 700
 private const val ENOUGH = 1.25f

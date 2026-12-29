@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import com.dewijones92.totum.theme.KidsBridge
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsStone
@@ -77,7 +77,7 @@ internal fun BeforeTheTrain(trip: Trip, stage: Stage, air: Air) {
 internal fun AnyTouchSkips(trip: Trip) = Spacer(
     Modifier.fillMaxSize().testTag(KIDS_JOURNEY_TAG).pointerInput(trip) {
         awaitPointerEventScope { awaitFirstDown(requireUnconsumed = false).consume() }
-        Diag.log(KidsCorner.TAG, "a touch ends the journey")
+        Diag.log(KIDS_LOG, "a touch ends the journey")
         trip.skip()
     },
 )
@@ -176,7 +176,7 @@ private fun DrawScope.bridge(rail: Float, track: Color) {
     drawRect(track, middle - Offset(half, 0f), Size(half * 2, thick))
 }
 
-internal const val KIDS_JOURNEY_TAG = "kids-journey"
+const val KIDS_JOURNEY_TAG = "kids-journey"
 private const val MIDDLE = 0.5f - Trip.INSIDE
 private const val RIVER = -0.32f
 private const val HALF_AN_ARCH = 0.46f

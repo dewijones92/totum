@@ -185,7 +185,7 @@ private class SeatsIn(private val board: Board, private val room: Rect) {
 }
 
 private val OTHER_WORDS = listOf("drum", "soap", "guitar")
-internal const val KIDS_FRUIT_TAG = "kids-fruit-for-"
-internal const val KIDS_LANTERN_TAG = "kids-lantern-"
-internal const val KIDS_HELP_TAG = "kids-help-"
-internal const val KIDS_SEAT_TAG = "kids-seat-"
+const val KIDS_FRUIT_TAG = "kids-fruit-for-"
+const val KIDS_LANTERN_TAG = "kids-lantern-"
+const val KIDS_HELP_TAG = "kids-help-"
+const val KIDS_SEAT_TAG = "kids-seat-"

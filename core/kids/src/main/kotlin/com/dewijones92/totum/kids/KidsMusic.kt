@@ -71,10 +71,10 @@ class KidsMusicMadeHere(
                 prepare()
                 start()
             }
-        }.onSuccess { Diag.log(KidsCorner.TAG, "the tune ${tune.name.lowercase()} plays softly") }
+        }.onSuccess { Diag.log(KIDS_LOG, "the tune ${tune.name.lowercase()} plays softly") }
             .onFailure {
                 begins.release()
-                Diag.warn(KidsCorner.TAG, "could not play the tune ${tune.name.lowercase()}", it)
+                Diag.warn(KIDS_LOG, "could not play the tune ${tune.name.lowercase()}", it)
             }
             .getOrNull()
     }
@@ -88,7 +88,7 @@ class KidsMusicMadeHere(
     }
 }
 
-internal class HeldSound(private val sound: ByteArray) : MediaDataSource() {
+class HeldSound(private val sound: ByteArray) : MediaDataSource() {
     override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
         val count = minOf(size.toLong(), sound.size - position).toInt()
         if (count <= 0) return if (size == 0) 0 else -1

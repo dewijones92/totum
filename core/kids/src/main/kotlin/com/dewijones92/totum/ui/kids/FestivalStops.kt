@@ -248,8 +248,8 @@ private val MADE = listOf(
     "🎂" to Dot(0.52f, 0.98f),
     "🐳" to Dot(0.7f, 0.98f),
 )
-internal const val KIDS_BOW_TAG = "kids-bow"
-internal const val KIDS_NIGHT_SKY_TAG = "kids-night-sky"
+const val KIDS_BOW_TAG = "kids-bow"
+const val KIDS_NIGHT_SKY_TAG = "kids-night-sky"
 private const val TRAIN = 0.16f
 private const val WAGON = 0.075f
 private const val LEANS = 110f

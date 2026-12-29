@@ -28,9 +28,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Noise
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsInk
 import com.dewijones92.totum.theme.KidsLight
@@ -136,7 +136,7 @@ private fun DrawScope.puffing(shape: Path, moved: Float) {
     }
 }
 
-internal const val KIDS_WHALE_TAG = "kids-whale-"
-internal const val KIDS_CLOUD_TAG = "kids-cloud-"
+const val KIDS_WHALE_TAG = "kids-whale-"
+const val KIDS_CLOUD_TAG = "kids-cloud-"
 private val SMALLEST: Dp = 72.dp
 private const val PUFFS = 7

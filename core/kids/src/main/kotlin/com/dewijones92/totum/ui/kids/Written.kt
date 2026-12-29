@@ -56,7 +56,7 @@ internal class Written(settings: KidsSettings = KidsSettings(), val saying: Stat
 
 internal val LocalWritten = compositionLocalOf { Written() }
 
-internal val Language.letters: LocaleList
+val Language.letters: LocaleList
     get() = when (this) {
         Language.MANDARIN -> LocaleList("zh-Hant-TW")
         Language.WELSH -> LocaleList("cy-GB")
@@ -118,7 +118,7 @@ private fun DrawScope.tag(lines: Lines, lit: Float, middle: Boolean) {
 
 private fun TextLayoutResult.wideAt(high: Float): Float = size.width * high / size.height
 
-internal const val KIDS_WORD_TAG = "kids-word-"
+const val KIDS_WORD_TAG = "kids-word-"
 internal const val GROWS = 0.13f
 private const val LIGHTS_MS = 120
 private const val WORD_ALONE = 0.23f

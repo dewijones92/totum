@@ -9,7 +9,7 @@ import androidx.compose.runtime.remember
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 
 @Composable
-internal fun rememberSceneClock(watched: Boolean): FloatState {
+fun rememberSceneClock(watched: Boolean): FloatState {
     val seconds = remember { mutableFloatStateOf(STARTS_AT) }
     val moves = rememberAnimatorScale() > 0f && watched
     LaunchedEffect(moves) {

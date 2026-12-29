@@ -2,7 +2,7 @@
 
 package com.dewijones92.totum.ui.kids
 
-import com.dewijones92.totum.R
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.theme.KidsMeadowNear
 import com.dewijones92.totum.theme.KidsMeadowSky
 import com.dewijones92.totum.theme.KidsNightFar

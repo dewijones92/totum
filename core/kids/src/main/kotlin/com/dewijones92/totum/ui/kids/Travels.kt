@@ -7,7 +7,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Game
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Language
@@ -27,7 +27,7 @@ import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Treasure
 import com.dewijones92.totum.kids.settles
 
-internal class Travels(
+class Travels(
     first: Voyage,
     settings: KidsSettings,
     everything: KidsVoice,
@@ -78,7 +78,7 @@ internal class Travels(
     fun step(game: Game): Step = progress().step(game, language)
 
     fun turnTo(chapter: Chapter) {
-        Diag.log(KidsCorner.TAG, "the map turns to ${chapter.name.lowercase()}")
+        Diag.log(KIDS_LOG, "the map turns to ${chapter.name.lowercase()}")
         at = null
         world = chapter
     }
@@ -92,7 +92,7 @@ internal class Travels(
 
     fun arrive(at: Stop, chosen: Language?) {
         language = chosen ?: others.firstOrNull() ?: language
-        Diag.log(KidsCorner.TAG, "the journey stops at ${at.name.lowercase()} in ${language.englishName}")
+        Diag.log(KIDS_LOG, "the journey stops at ${at.name.lowercase()} in ${language.englishName}")
         asked = emptyList()
         this.at = at
         stop = at
@@ -104,7 +104,7 @@ internal class Travels(
     }
 
     fun lay(over: Aside) {
-        Diag.log(KidsCorner.TAG, "over the map: $over")
+        Diag.log(KIDS_LOG, "over the map: $over")
         aside = over
     }
 
@@ -119,7 +119,7 @@ internal class Travels(
     }
 
     fun play() {
-        Diag.log(KidsCorner.TAG, "from the map to the four games")
+        Diag.log(KIDS_LOG, "from the map to the four games")
         at = null
         playground = true
     }
@@ -130,7 +130,7 @@ internal class Travels(
         playground = false
         aside = null
         if (lesson != null) {
-            Diag.log(KidsCorner.TAG, "the lesson $lesson waits for the next visit")
+            Diag.log(KIDS_LOG, "the lesson $lesson waits for the next visit")
             laterLessons = true
         }
     }
@@ -150,7 +150,7 @@ internal class Travels(
         val closes = at == voyage.train && at.endsItsChapter
         val was = voyage.coloured(at.chapter)
         voyage = voyage.finished(at, luggage).also(keep)
-        Diag.log(KidsCorner.TAG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
+        Diag.log(KIDS_LOG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
         stop = null
         if (closes) lay(Aside.Closes(at.chapter, was))
         tells(Happening.StopDone)
@@ -159,7 +159,7 @@ internal class Travels(
 
 internal fun Travels.learnt(lesson: Lesson) {
     changes { it.learnt(lesson) }
-    Diag.log(KidsCorner.TAG, "the lesson ${lesson.name.lowercase()} is over; next is ${voyage.lesson}")
+    Diag.log(KIDS_LOG, "the lesson ${lesson.name.lowercase()} is over; next is ${voyage.lesson}")
 }
 
 internal fun Travels.dress(treasure: Treasure) {
@@ -169,14 +169,14 @@ internal fun Travels.dress(treasure: Treasure) {
 
 internal fun Travels.composed(melody: List<Int>) {
     changes { it.copy(melody = melody) }
-    Diag.log(KidsCorner.TAG, "an own tune of ${melody.size} notes is kept")
+    Diag.log(KIDS_LOG, "an own tune of ${melody.size} notes is kept")
 }
 
 internal fun Travels.say(spoken: List<String>, after: Noise? = null) = tell(spoken, after?.sound)
 
 internal fun Travels.say(word: String, after: Noise? = null) = say(listOf(word), after)
 
-internal fun Travels.count(number: Int, after: Noise? = null) = say(Words.numbers[number - 1].id.value, after)
+fun Travels.count(number: Int, after: Noise? = null) = say(Words.numbers[number - 1].id.value, after)
 
 internal fun Travels.plays(sound: ShortArray) = voice.say(emptyList(), after = sound)
 
@@ -188,13 +188,13 @@ private class OnlyWhatSounds(private val voice: KidsVoice, private val sounds: (
     override fun say(clips: List<Clip>, after: ShortArray?) = voice.say(clips.filter(sounds), after)
 }
 
-internal val Passenger.drawn: String
+val Passenger.drawn: String
     get() = when (this) {
         is Passenger.Ours -> drawn
         is Passenger.Own -> "🐶"
     }
 
-internal val Passenger.word: String
+val Passenger.word: String
     get() = when (this) {
         is Passenger.Ours -> word.value
         is Passenger.Own -> Words.greeting.id.value

@@ -18,7 +18,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Cue
 import com.dewijones92.totum.kids.Guide
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.SilentKidsVoice
 import com.dewijones92.totum.kids.isQuiet
@@ -29,7 +29,7 @@ internal val LocalPractice = compositionLocalOf { Practice() }
 internal val LocalVoice = compositionLocalOf<KidsVoice> { SilentKidsVoice() }
 internal val LocalClock = staticCompositionLocalOf<FloatState> { mutableFloatStateOf(0f) }
 
-internal class Practice(
+class Practice(
     private val known: (Act) -> Int = { Guide.KNOWN },
     private val did: (Act) -> Unit = {},
 ) {
@@ -96,7 +96,7 @@ internal class Practice(
 
     fun guide(since: Since): Guide = Guide(since.times, misses - since.misses, asked - since.asked)
 
-    internal class Since(val times: Int, var asked: Int, var misses: Int)
+    class Since(val times: Int, var asked: Int, var misses: Int)
 }
 
 internal class Help(
@@ -149,7 +149,7 @@ internal fun rememberCue(step: Any, act: Act?, help: Help = Help(), show: suspen
         if (!help.soon) delay(guide.againAfterMs)
         company.isBack()
         voice.isQuiet(A_WORD_MAY_FOLLOW_MS)
-        Diag.log(KidsCorner.TAG, if (help.soon) "Mango does it first" else "nobody did it, so it is done for the child")
+        Diag.log(KIDS_LOG, if (help.soon) "Mango does it first" else "nobody did it, so it is done for the child")
         practice.helps()
         does()
     }
@@ -169,8 +169,8 @@ internal fun AsksAgain(ask: (() -> Unit)?) {
             practice.showed()
             company.isBack()
             voice.isQuiet(A_WORD_MAY_FOLLOW_MS)
-            if (!company.stays) return@LaunchedEffect Diag.log(KidsCorner.TAG, "the visit is over; Mango asks no more")
-            Diag.log(KidsCorner.TAG, "Mango asks again, ${nth + 1} of ${Guide.ASKS_AFTER_MS.size}")
+            if (!company.stays) return@LaunchedEffect Diag.log(KIDS_LOG, "the visit is over; Mango asks no more")
+            Diag.log(KIDS_LOG, "Mango asks again, ${nth + 1} of ${Guide.ASKS_AFTER_MS.size}")
             asks?.invoke()
         }
     }

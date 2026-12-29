@@ -200,7 +200,7 @@ python3 tools/ci/preflight.py    # what the Gradle gate cannot see; run before e
 
 ## Architecture (rules; modules and seams are in `docs/architecture.md`)
 
-- Dependencies point inward. Only `:app`, `:tv`, `:core:android`, `:core:database`, `:core:playback`, `:lib:extractors`, `:lib:media3-ffmpeg`
+- Dependencies point inward. Only `:app`, `:tv`, `:core:android`, `:core:database`, `:core:kids`, `:core:playback`, `:lib:extractors`, `:lib:media3-ffmpeg`
   and `:lib:ytdlp-chaquopy` are Android modules; the rest are pure JVM, and `explicitApi()` stays on where it is on. Business
   logic lives in `:core:data`; entities meet domain types only in `:core:database`; `:lib:ytdlp` is independent of `:core:domain`. `:core:video`, `:core:cast` and
   `:core:sound` also run on the Pi (ADR 119).

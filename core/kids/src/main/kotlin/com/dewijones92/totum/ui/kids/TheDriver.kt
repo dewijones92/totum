@@ -53,7 +53,7 @@ import com.dewijones92.totum.theme.KidsJumpers
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMeadowSky
 
-internal val LocalDriver = compositionLocalOf { DriverSeen() }
+val LocalDriver = compositionLocalOf { DriverSeen() }
 
 internal class Crew(val face: ImageBitmap?, val photo: Boolean, val name: TextLayoutResult?)
 
@@ -208,9 +208,9 @@ private fun NameOnAPlate(modifier: Modifier) {
     )
 }
 
-internal const val KIDS_DRIVER_TAG = "kids-driver"
-internal const val KIDS_PLANE_DRIVER_TAG = "kids-plane-driver"
-internal const val KIDS_TRACTOR_DRIVER_TAG = "kids-tractor-driver"
-internal const val KIDS_BAKERY_DRIVER_TAG = "kids-bakery-driver"
-internal const val KIDS_PARTY_DRIVER_TAG = "kids-party-driver"
+const val KIDS_DRIVER_TAG = "kids-driver"
+const val KIDS_PLANE_DRIVER_TAG = "kids-plane-driver"
+const val KIDS_TRACTOR_DRIVER_TAG = "kids-tractor-driver"
+const val KIDS_BAKERY_DRIVER_TAG = "kids-bakery-driver"
+const val KIDS_PARTY_DRIVER_TAG = "kids-party-driver"
 private val LETTERS = TextStyle(color = KidsInk, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)

@@ -2,7 +2,7 @@
 
 package com.dewijones92.totum.ui.kids
 
-internal data class Shot(val unit: Float, val start: Float, val lift: Float) {
+data class Shot(val unit: Float, val start: Float, val lift: Float) {
     fun wagonAt(nth: Int): Float = start + unit * (ENGINE_LENGTH + nth + 0.44f)
 
     fun toward(other: Shot, share: Float): Shot = Shot(
@@ -19,7 +19,7 @@ internal class Rolling(
     val gone: (wagon: Int) -> Boolean = { false },
 )
 
-internal data class Stage(val wide: Float, val high: Float, val tallest: Float) {
+data class Stage(val wide: Float, val high: Float, val tallest: Float) {
     private val raised = high * 0.24f
 
     fun whole(wagons: Int): Shot = wagonIn(wide, wagons, tallest).let { unit ->

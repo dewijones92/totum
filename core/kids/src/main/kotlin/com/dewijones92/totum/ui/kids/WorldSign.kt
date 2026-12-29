@@ -28,15 +28,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Chapter
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsSun
 import com.dewijones92.totum.theme.KidsToy
 import kotlin.math.sin
 
-internal fun Chapter.before(): Chapter? = Chapter.entries.getOrNull(ordinal - 1)
+fun Chapter.before(): Chapter? = Chapter.entries.getOrNull(ordinal - 1)
 
 internal fun Chapter.afterIn(voyage: Voyage): Chapter? =
     Chapter.entries.getOrNull(ordinal + 1)?.takeIf(voyage::reached)
@@ -87,4 +87,4 @@ private fun DrawScope.chevron(forward: Boolean) {
     }
 }
 
-internal const val KIDS_WORLD_TAG = "kids-world-"
+const val KIDS_WORLD_TAG = "kids-world-"

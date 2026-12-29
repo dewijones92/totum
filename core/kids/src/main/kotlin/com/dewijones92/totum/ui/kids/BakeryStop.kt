@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Baking
 import com.dewijones92.totum.kids.BakingStep
@@ -43,6 +42,7 @@ import com.dewijones92.totum.kids.Goal
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Noise
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Stirring
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsBatter
@@ -308,9 +308,9 @@ private fun Oven(board: Board, baking: Baking, onBaked: () -> Unit) {
 }
 
 internal const val COUNTER = 0.62f
-internal const val KIDS_EGG_TAG = "kids-egg-"
-internal const val KIDS_BOWL_TAG = "kids-bowl"
-internal const val KIDS_TRAY_TAG = "kids-tray"
+const val KIDS_EGG_TAG = "kids-egg-"
+const val KIDS_BOWL_TAG = "kids-bowl"
+const val KIDS_TRAY_TAG = "kids-tray"
 private const val LAYERS = 2
 private const val BOWL = 0.62f
 private const val BAKES_MS = 2_600L

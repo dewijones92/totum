@@ -13,8 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.PairsRound
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.theme.KidsWindows
 
 internal object PairsLook : GameLook<PairsRound>(PairsRound::class) {

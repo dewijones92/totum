@@ -31,9 +31,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsTagEdge
 import com.dewijones92.totum.theme.KidsWagons
@@ -137,5 +137,5 @@ private fun DrawScope.bubble(speakingAt: Float?) {
     }
 }
 
-internal const val KIDS_AGAIN_TAG = "kids-again"
+const val KIDS_AGAIN_TAG = "kids-again"
 private val SMALLEST_MANGO = 40.dp

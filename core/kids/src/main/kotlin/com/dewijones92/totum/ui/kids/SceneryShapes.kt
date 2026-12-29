@@ -160,7 +160,7 @@ internal fun DrawScope.flower(at: Offset, tall: Float, petal: Color, sway: Float
     }
 }
 
-internal fun DrawScope.picture(picture: ImageBitmap, foot: Offset, side: Float) {
+fun DrawScope.picture(picture: ImageBitmap, foot: Offset, side: Float) {
     if (side < 1f) return
     drawImage(
         image = picture,

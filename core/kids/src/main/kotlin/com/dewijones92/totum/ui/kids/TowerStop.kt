@@ -141,7 +141,7 @@ private fun DrawScope.wall(nth: Int) {
     drawRect(KidsLight, Offset(0f, tooth), Size(size.width, size.height * 0.05f), alpha = 0.5f)
 }
 
-internal const val KIDS_BLOCK_TAG = "kids-block-"
-internal const val KIDS_WALL_TAG = "kids-wall-"
-internal const val KIDS_PLAN_TAG = "kids-plan-"
+const val KIDS_BLOCK_TAG = "kids-block-"
+const val KIDS_WALL_TAG = "kids-wall-"
+const val KIDS_PLAN_TAG = "kids-plan-"
 private const val TOOTH = 0.2f

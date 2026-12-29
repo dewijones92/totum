@@ -27,12 +27,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Instrument
 import com.dewijones92.totum.kids.MusicMeadow
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsCounter
@@ -243,6 +243,6 @@ private class GuitarIn(board: Board) {
 private val FREELY = listOf(0, 2, 4, 3, 1)
 private val CHORD = listOf(0, 1, 2, 3, 4)
 private val LISTENERS = listOf("🐰", "🐸", "🐑", "🐱", "🐶")
-internal const val KIDS_KEY_TAG = "kids-key-"
-internal const val KIDS_STRINGS_TAG = "kids-strings"
+const val KIDS_KEY_TAG = "kids-key-"
+const val KIDS_STRINGS_TAG = "kids-strings"
 private const val OWN_SONG_MS = 2_400L

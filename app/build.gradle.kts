@@ -179,7 +179,7 @@ dependencies {
   implementation(project(":lib:exsurge"))
   implementation(project(":lib:dailyalarms"))
   implementation(project(":core:karaoke"))
-  implementation(project(":lib:kids"))
+  implementation(project(":core:kids"))
   implementation(project(":lib:stats"))
 
   val composeBom = platform(libs.androidx.compose.bom)

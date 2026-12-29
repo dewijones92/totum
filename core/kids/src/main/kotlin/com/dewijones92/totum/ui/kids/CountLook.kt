@@ -14,8 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.Dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.CountRound
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWindows

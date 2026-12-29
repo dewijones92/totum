@@ -17,10 +17,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
-class DriverSeen(val driver: Driver = Driver(), val photo: Bitmap? = null, val known: Boolean = true) {
-    fun told(): String = if (known) driver.face.name.lowercase() else "not read yet"
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class KeptDriver(
     private val folder: File? = null,
@@ -88,11 +84,12 @@ class KeptDriver(
             photoOnDisk = null
             return folder.list().isNullOrEmpty()
         }
-        val faceIsRight = if (next.photo == null) {
+        val photo = next.photo
+        val faceIsRight = if (photo == null) {
             photoOnDisk = null
             !face.exists() || face.delete()
         } else {
-            next.photo === photoOnDisk || putFace(next.photo)
+            photo === photoOnDisk || putFace(photo)
         }
         return writeSafely(written) { it.write(Driver.encode(next.driver).toByteArray()) } && faceIsRight
     }

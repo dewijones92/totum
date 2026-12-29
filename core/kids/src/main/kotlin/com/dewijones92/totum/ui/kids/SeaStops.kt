@@ -125,6 +125,6 @@ private fun DrawScope.dotted(way: List<Offset>, reached: Int, side: Float) = way
 
 private val BOATS = listOf("boat red", "boat yellow", "boat green", "boat blue")
 private val HARBOURS = listOf("🐚", "🐳", "castle", "🚩")
-internal const val KIDS_FISH_TAG = "kids-fish-"
-internal const val KIDS_WATER_TAG = "kids-water"
+const val KIDS_FISH_TAG = "kids-fish-"
+const val KIDS_WATER_TAG = "kids-water"
 internal const val A_STRETCH = 9

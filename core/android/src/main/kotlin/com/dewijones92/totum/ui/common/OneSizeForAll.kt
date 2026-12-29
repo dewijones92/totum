@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.em
  * line of [room]. All of them get the same size.
  */
 @Composable
-internal fun rememberOneSizeForAll(names: List<String>, style: TextStyle, room: Dp): TextStyle {
+fun rememberOneSizeForAll(names: List<String>, style: TextStyle, room: Dp): TextStyle {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     return remember(names, style, room, density) {
@@ -52,7 +52,7 @@ private fun TextStyle.withLetters(px: Float, density: Density) = copy(
 /** Material's own tooltip: a long press on [content] shows [name] in the letters the person asked for. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LargeOnALongPress(name: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun LargeOnALongPress(name: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(modifier) {
         TooltipBox(
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),

@@ -207,8 +207,8 @@ private fun DrawScope.joined(stars: List<Offset>, whole: Boolean, side: Float) {
 }
 
 private val SHOWN = listOf("🐟" to "fish", "⛵" to "boat", "❤️" to "heart")
-internal const val KIDS_HEIGHT_TAG = "kids-height"
-internal const val KIDS_STAR_TAG = "kids-star-"
+const val KIDS_HEIGHT_TAG = "kids-height"
+const val KIDS_STAR_TAG = "kids-star-"
 private const val PLANE_AT = 0.27f
 private const val RING_AT = 0.76f
 private const val GOES_THROUGH_MS = 700

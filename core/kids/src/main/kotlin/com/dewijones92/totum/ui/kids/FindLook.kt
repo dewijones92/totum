@@ -18,8 +18,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.FindRound
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsSun
 import com.dewijones92.totum.theme.KidsTrunk

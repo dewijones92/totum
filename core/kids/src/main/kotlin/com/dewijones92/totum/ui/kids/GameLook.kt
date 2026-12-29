@@ -13,11 +13,11 @@ import com.dewijones92.totum.kids.Round
 import kotlin.reflect.KClass
 import kotlin.reflect.cast
 
-internal class Poses(val clock: FloatState, val lively: Lively) {
+class Poses(val clock: FloatState, val lively: Lively) {
     fun of(manner: Manner, seed: Int): Pose = poseOf(manner, lively.at, clock.floatValue, seed)
 }
 
-internal abstract class GameLook<R : Round>(private val kind: KClass<R>) {
+abstract class GameLook<R : Round>(private val kind: KClass<R>) {
     abstract val drawn: String
     abstract val title: Int
     abstract val detail: Int
@@ -38,7 +38,7 @@ internal abstract class GameLook<R : Round>(private val kind: KClass<R>) {
     fun whereIs(round: Round): Place = landscape(kind.cast(round))
 }
 
-internal val Game.look: GameLook<*>
+val Game.look: GameLook<*>
     get() = when (this) {
         Game.LISTEN -> ListenLook
         Game.FIND -> FindLook

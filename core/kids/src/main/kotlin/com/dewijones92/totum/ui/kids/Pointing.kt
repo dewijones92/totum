@@ -39,11 +39,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Cue
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Movement
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsGold
 import com.dewijones92.totum.theme.KidsInk
@@ -210,11 +210,11 @@ internal fun ShowMeAgain(side: Dp, modifier: Modifier = Modifier, onTouch: () ->
     }
 }
 
-internal const val KIDS_GLOW_TAG = "kids-glow"
-internal const val KIDS_HERO_TAG = "kids-hero"
-internal const val KIDS_GOAL_TAG = "kids-goal"
-internal const val KIDS_HAND_TAG = "kids-hand"
-internal const val KIDS_SHOW_AGAIN_TAG = "kids-show-again"
+const val KIDS_GLOW_TAG = "kids-glow"
+const val KIDS_HERO_TAG = "kids-hero"
+const val KIDS_GOAL_TAG = "kids-goal"
+const val KIDS_HAND_TAG = "kids-hand"
+const val KIDS_SHOW_AGAIN_TAG = "kids-show-again"
 internal const val SHOWS_MS = 1_600
 internal const val STAYS_MS = 700L
 private const val MANGO_AT = 0.8f

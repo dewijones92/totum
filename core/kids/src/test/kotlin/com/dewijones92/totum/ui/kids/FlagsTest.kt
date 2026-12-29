@@ -1,7 +1,7 @@
 package com.dewijones92.totum.ui.kids
 
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Language
+import com.dewijones92.totum.kids.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.w3c.dom.Element

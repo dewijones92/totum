@@ -14,12 +14,12 @@ import androidx.compose.ui.platform.LocalContext
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.diagnostics.quick.findActivity
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import java.util.EnumMap
 
-internal enum class Showing { FIRST_SCREEN, JOURNEY, GAME, VOYAGE, EVENING }
+enum class Showing { FIRST_SCREEN, JOURNEY, GAME, VOYAGE, EVENING }
 
-internal class Pace {
+class Pace {
     var falls by mutableStateOf(true)
         private set
     private var showing = Showing.FIRST_SCREEN
@@ -56,7 +56,7 @@ internal class Pace {
         if (lateInIt * ALL >= STRETCH * TOO_MANY) {
             falls = false
             Vitals.set("${VITAL}stopped_falling", "$lateInIt of $STRETCH pictures were late")
-            Diag.log(KidsCorner.TAG, "$lateInIt of $STRETCH pictures took over ${LATE_OVER_MS}ms; it stops falling")
+            Diag.log(KIDS_LOG, "$lateInIt of $STRETCH pictures took over ${LATE_OVER_MS}ms; it stops falling")
         }
         stretch = 0
         lateInIt = 0
@@ -73,7 +73,7 @@ internal class Pace {
 }
 
 @Composable
-internal fun rememberPace(): Pace {
+fun rememberPace(): Pace {
     val pace = remember { Pace() }
     val window = LocalContext.current.findActivity()?.window
     DisposableEffect(window) {

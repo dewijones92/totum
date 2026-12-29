@@ -26,13 +26,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Instrument
 import com.dewijones92.totum.kids.MusicMeadow
 import com.dewijones92.totum.kids.Noise
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Step
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.kids.mango.Happening
@@ -258,10 +258,10 @@ private fun DrawScope.stage(open: Boolean) {
 }
 
 private val DRUMS = listOf(KidsPaints[0], KidsPaints[3])
-internal val A_CALL = listOf(0, 1, 0)
-internal const val KIDS_DRUM_TAG = "kids-drum-"
+val A_CALL = listOf(0, 1, 0)
+const val KIDS_DRUM_TAG = "kids-drum-"
 internal const val KIDS_CURTAIN_TAG = "kids-curtain"
-internal const val KIDS_SOUND_TAG = "kids-sound-"
+const val KIDS_SOUND_TAG = "kids-sound-"
 private const val AFTER_THE_WORD_MS = 1_500L
 private const val AFTER_A_WORD_MS = 1_300L
 private const val AFTER_A_BEAT_MS = 800L

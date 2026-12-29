@@ -2,7 +2,7 @@ package com.dewijones92.totum.ui.kids
 
 import com.dewijones92.totum.kids.Chapter
 
-internal sealed interface Aside {
+sealed interface Aside {
     data object Dressing : Aside
     data object Album : Aside
 

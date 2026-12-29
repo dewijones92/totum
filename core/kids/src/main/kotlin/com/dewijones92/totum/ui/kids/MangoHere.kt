@@ -38,7 +38,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import com.dewijones92.totum.kids.mango.Bones
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Mango
@@ -49,7 +49,7 @@ import kotlinx.coroutines.delay
 
 internal val LocalMango = compositionLocalOf<Mascot?> { null }
 internal val LocalMangoIsElsewhere = compositionLocalOf { false }
-internal val LocalAWayOutMayCome = compositionLocalOf { false }
+val LocalAWayOutMayCome = compositionLocalOf { false }
 
 internal class Mascot(private val clock: FloatState, private val squeaks: (Mood) -> Unit = {}) {
     private val mango = Mango()
@@ -102,7 +102,7 @@ internal class Mascot(private val clock: FloatState, private val squeaks: (Mood)
         cheers = mood == Mood.Cheers
         curious = mood == Mood.Curious
         felt++
-        if (!mood.tellsHowAChildPlays) Diag.log(KidsCorner.TAG, "Mango: $mood")
+        if (!mood.tellsHowAChildPlays) Diag.log(KIDS_LOG, "Mango: $mood")
         squeaks(mood)
     }
 
@@ -186,7 +186,7 @@ private val Mood.tellsHowAChildPlays: Boolean
     get() = this == Mood.Cheers || this == Mood.Curious || this is Mood.Tickled
 
 internal const val WITH_ROOM_TO_JUMP = 1.12f
-internal const val KIDS_MANGO_TAG = "kids-mango"
+const val KIDS_MANGO_TAG = "kids-mango"
 private const val FOOT_X = 0.4f
 private const val FOOT_Y = 0.95f
 private const val LONGEST_MOOD_MS = 2_500L

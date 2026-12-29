@@ -37,8 +37,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Language
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsSun
 import com.dewijones92.totum.theme.KidsTrunk
@@ -132,5 +132,5 @@ private fun DrawScope.rope() {
     drawPath(line, KidsTrunk, style = Stroke(3.dp.toPx()))
 }
 
-internal const val KIDS_FLAG_TAG = "kids-flag-"
-internal const val EVERY = "all"
+const val KIDS_FLAG_TAG = "kids-flag-"
+const val EVERY = "all"

@@ -206,8 +206,8 @@ private val PLACES = listOf(
     Dot(0.42f, 0.66f),
     Dot(0.62f, 0.7f),
 )
-internal const val KIDS_ICING_TAG = "kids-icing"
+const val KIDS_ICING_TAG = "kids-icing"
 internal const val KIDS_CAKE_TAG = "kids-cake"
-internal const val KIDS_PAINT_TAG = "kids-paint-"
-internal const val KIDS_TOPPING_TAG = "kids-topping-"
-internal const val KIDS_CANDLE_TAG = "kids-candle-"
+const val KIDS_PAINT_TAG = "kids-paint-"
+const val KIDS_TOPPING_TAG = "kids-topping-"
+const val KIDS_CANDLE_TAG = "kids-candle-"

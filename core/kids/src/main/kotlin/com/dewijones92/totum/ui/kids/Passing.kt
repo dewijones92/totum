@@ -17,15 +17,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.PI
 import kotlin.math.sin
 
-internal data class Passing(val drawn: String, val going: Float)
+data class Passing(val drawn: String, val going: Float)
 
-internal fun whoPasses(place: Place): List<String> = when (place) {
+fun whoPasses(place: Place): List<String> = when (place) {
     Place.MEADOW -> listOf("🦋", "✈️", "🚁")
     Place.VALLEY -> listOf("🐉", "🚁", "🦋")
     Place.SEASIDE -> listOf("🐳", "✈️", "🚁")
 }
 
-internal fun passing(place: Place, first: Int, seconds: Float): Passing? {
+fun passing(place: Place, first: Int, seconds: Float): Passing? {
     val since = seconds % EVERY_S - RESTS_S
     if (since < 0f) return null
     val who = whoPasses(place)

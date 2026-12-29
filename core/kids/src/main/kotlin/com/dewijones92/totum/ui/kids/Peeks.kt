@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
+import com.dewijones92.totum.kids.R
 
 @Composable
 internal fun MangoStandsBy(look: Look, modifier: Modifier = Modifier, small: Boolean = false) {

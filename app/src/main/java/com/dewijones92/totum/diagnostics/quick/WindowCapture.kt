@@ -1,8 +1,5 @@
 package com.dewijones92.totum.diagnostics.quick
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
@@ -14,12 +11,6 @@ import com.dewijones92.totum.diagnostics.encodeCapturedBitmap
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
-
-internal fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 internal suspend fun captureWindow(view: View, index: Int = 0): EncodedScreenshot? {
     if (NotInReports.onScreen) {

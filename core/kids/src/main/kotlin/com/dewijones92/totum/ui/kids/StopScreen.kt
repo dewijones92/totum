@@ -26,8 +26,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.theme.KidsPaints
 
 @Composable
@@ -100,5 +100,5 @@ private fun OnWithTheTrain(clock: FloatState, onDone: () -> Unit, modifier: Modi
     ) { Drawn("🚂", TRAIN_BUTTON * 0.7f, Modifier.graphicsLayer { scaleX = -1f }) }
 }
 
-internal const val KIDS_GO_ON_TAG = "kids-go-on"
+const val KIDS_GO_ON_TAG = "kids-go-on"
 private val TRAIN_BUTTON = 84.dp

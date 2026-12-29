@@ -244,6 +244,6 @@ private val PumpkinSize.across: Float get() = listOf(0.11f, 0.385f, 0.77f)[ordin
 private val PumpkinSize.waits: Dot get() = listOf(Dot(0.72f, 0.68f), Dot(0.18f, 0.7f), Dot(0.45f, 0.72f))[ordinal]
 
 private val ROLLS = spring<Offset>(Spring.DampingRatioNoBouncy, Spring.StiffnessVeryLow)
-internal const val KIDS_FIELD_TAG = "kids-field"
-internal const val KIDS_PUMPKIN_TAG = "kids-pumpkin-"
+const val KIDS_FIELD_TAG = "kids-field"
+const val KIDS_PUMPKIN_TAG = "kids-pumpkin-"
 private const val ROLLS_IN_MS = 1_200

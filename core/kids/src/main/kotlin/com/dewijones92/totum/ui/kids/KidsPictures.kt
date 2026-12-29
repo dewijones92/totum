@@ -22,12 +22,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
-import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.theme.KidsInk
 
-internal object KidsPictures {
+object KidsPictures {
     private const val HELD = 48
     private const val JOINS_NOTHING = 0xFE0F
     private const val OWN_SIDE = 512
@@ -78,7 +78,7 @@ internal object KidsPictures {
             own != null -> drawable(context, own).toBitmap(OWN_SIDE, OWN_SIDE).asImageBitmap()
             else -> context.assets.open(fileOf(drawn)).use(BitmapFactory::decodeStream).asImageBitmap()
         }
-    }.onFailure { Diag.warn(KidsCorner.TAG, "no picture for $drawn; its emoji is shown", it) }.getOrNull()
+    }.onFailure { Diag.warn(KIDS_LOG, "no picture for $drawn; its emoji is shown", it) }.getOrNull()
 }
 
 @Composable
@@ -88,7 +88,7 @@ internal fun rememberPicture(drawn: String): ImageBitmap? {
 }
 
 @Composable
-internal fun Drawn(drawn: String, height: Dp, modifier: Modifier = Modifier) {
+fun Drawn(drawn: String, height: Dp, modifier: Modifier = Modifier) {
     val picture = rememberPicture(drawn)
     if (picture == null) return Letters(drawn, height, modifier)
     Image(

@@ -335,6 +335,6 @@ private val WHOLE = setOf("🦆", "🐑")
 private val TOUCH = 64.dp
 private val WIPE = 16.dp
 internal const val KIDS_GUEST_TAG = "kids-guest-"
-internal const val KIDS_CANDLES_TAG = "kids-candles"
+const val KIDS_CANDLES_TAG = "kids-candles"
 private const val DRIVER_KEY = -1
 private const val STARS = 26

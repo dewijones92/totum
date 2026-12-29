@@ -138,4 +138,4 @@ private fun DrawScope.pot(colour: Color) {
     drawCircle(colour, size.width * 0.07f, Offset(size.width * 0.3f, size.height * 0.46f))
 }
 
-internal const val KIDS_POT_TAG = "kids-pot-"
+const val KIDS_POT_TAG = "kids-pot-"

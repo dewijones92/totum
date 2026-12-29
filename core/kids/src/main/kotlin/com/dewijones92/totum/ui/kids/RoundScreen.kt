@@ -50,13 +50,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Cue
 import com.dewijones92.totum.kids.FindRound
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.PairsRound
 import com.dewijones92.totum.kids.Pick
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.act
 import com.dewijones92.totum.kids.settles
@@ -247,8 +247,8 @@ private fun stepOf(round: Round): Any = when (round) {
     else -> round.friends.size
 }
 
-internal const val KIDS_LANGUAGE_TAG = "kids-language"
-internal const val KIDS_HOME_TAG = "kids-home"
+const val KIDS_LANGUAGE_TAG = "kids-language"
+const val KIDS_HOME_TAG = "kids-home"
 internal const val STANDS_MS = 1_000L
 internal const val FADES_MS = 400
 private val OTHER_FLAG = 54.dp

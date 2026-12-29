@@ -128,7 +128,7 @@ private fun Standing(
     }
 }
 
-internal const val KIDS_FRIEND_TAG = "kids-friend-"
+const val KIDS_FRIEND_TAG = "kids-friend-"
 private const val WORD_SHARE = 1.4f
 private const val WORD_RISES = 0.36f
 private const val MEADOW_SHARE = 0.94f

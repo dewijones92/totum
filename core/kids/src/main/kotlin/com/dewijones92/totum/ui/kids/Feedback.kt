@@ -262,11 +262,11 @@ internal fun DrawScope.drawStarTrail(origin: Offset, reach: Float, unit: Float, 
         placed(star, Offset(x, y), radius, colour, alpha = (1f - progress) * 0.95f)
     }
 
-internal const val KIDS_MARK_RIGHT_TAG = "kids-mark-right-"
-internal const val KIDS_MARK_WRONG_TAG = "kids-mark-wrong-"
-internal const val KIDS_HINT_TAG = "kids-hint-"
-internal const val KIDS_STREAK_TAG = "kids-streak"
-internal const val KIDS_STAR_LIT_TAG = "kids-star-lit-"
+const val KIDS_MARK_RIGHT_TAG = "kids-mark-right-"
+const val KIDS_MARK_WRONG_TAG = "kids-mark-wrong-"
+const val KIDS_HINT_TAG = "kids-hint-"
+const val KIDS_STREAK_TAG = "kids-streak"
+const val KIDS_STAR_LIT_TAG = "kids-star-lit-"
 internal const val KIDS_STAR_DIM_TAG = "kids-star-dim-"
 private val STAR_SIDE = 20.dp
 private const val WOBBLE_MS = 460

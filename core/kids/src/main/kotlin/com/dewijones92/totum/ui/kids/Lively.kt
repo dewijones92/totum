@@ -21,7 +21,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-internal class Lively(private val scope: CoroutineScope) {
+class Lively(private val scope: CoroutineScope) {
     private val moved = Animatable(1f)
     val star = starPath()
     val at: Float get() = moved.value

@@ -231,6 +231,6 @@ private fun DrawScope.starry(star: Path) {
     placed(star, center, size.minDimension * 0.25f, KidsSun)
 }
 
-internal const val KIDS_CARD_TAG = "kids-card-"
-internal const val KIDS_PICTURE_TAG = "kids-picture-"
+const val KIDS_CARD_TAG = "kids-card-"
+const val KIDS_PICTURE_TAG = "kids-picture-"
 private const val TURNS_MS = 420

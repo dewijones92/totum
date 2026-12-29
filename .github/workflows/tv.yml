@@ -73,10 +73,10 @@ jobs:
         if: ${{ matrix.api == 27 }}
         run: tools/ffmpeg/same-as-media3.sh
 
-      # For the emulator only. The release builds the two kinds that TVs have (ADR 324).
+      # For the emulator, and once for the two kinds that TVs have, to weigh the app that is published (ADR 324).
       - name: Build the TV app's own sound decoder
         timeout-minutes: 10
-        run: tools/ffmpeg/build-media3-ffmpeg.sh x86
+        run: tools/ffmpeg/build-media3-ffmpeg.sh x86 ${{ matrix.api == 27 && 'armeabi-v7a arm64-v8a' || '' }}
 
       # Not kept in the repo: 25 small films, one of each kind (ADR 324).
       - name: Make the films that the tests play
@@ -89,15 +89,17 @@ jobs:
       - name: Build the app, small as a release is, and its tests
         run: ./gradlew :tv:assembleRelease :tv:assembleDebug :tv:assembleDebugAndroidTest --no-daemon
 
-      - name: It is still a small app, with its decoder in it
+      - name: What is published is still a small app, with its decoder in it
+        if: ${{ matrix.api == 27 }}
         run: |
           apk=tv/build/outputs/apk/release/tv-release.apk
-          size="$(stat -c %s "${apk}")"
-          unzip -l "${apk}" > "${RUNNER_TEMP}/in-the-app.txt"
+          unzip -v "${apk}" > "${RUNNER_TEMP}/in-the-app.txt"
           grep '\.so$' "${RUNNER_TEMP}/in-the-app.txt"
-          echo "the TV app is ${size} bytes"
-          grep -q 'lib/x86/libffmpegJNI.so' "${RUNNER_TEMP}/in-the-app.txt"
-          if [ "${size}" -gt 4000000 ]; then echo "::error::the TV app grew over 4 MB (ADR 324)"; exit 1; fi
+          for kind in x86 armeabi-v7a arm64-v8a; do grep -q "lib/${kind}/libffmpegJNI.so" "${RUNNER_TEMP}/in-the-app.txt"; done
+          emulators="$(awk '$NF == "lib/x86/libffmpegJNI.so" { print $3 }' "${RUNNER_TEMP}/in-the-app.txt")"
+          size=$(($(stat -c %s "${apk}") - emulators))
+          echo "the TV app that is published is ${size} bytes"
+          if [ "${size}" -gt 6000000 ]; then echo "::error::the TV app grew over 6 MB (ADR 324)"; exit 1; fi
 
       - name: Enable KVM
         run: |

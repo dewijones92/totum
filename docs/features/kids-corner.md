@@ -92,7 +92,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 ## Where it lives
 
 - **A game is two files.** `…Rules` in `lib/kids/` says when it can be played and deals a `Round` out of a `Bag` (the words one language can say); its round is in the same file.
-  `…Look` in `app/…/ui/kids/` is a `GameLook`: its tile, its board, its words and its landscape. Then one line each in `Game` (`GameRules.kt`) and `Game.look` (`GameLook.kt`).
+  `…Look` in `core/kids/…/ui/kids/` is a `GameLook`: its tile, its board, its words and its landscape. Then one line each in `Game` (`GameRules.kt`) and `Game.look` (`GameLook.kt`).
   The first screen, the grown-up's page and the tests read that list.
 - `lib/kids/`: `Round`, `Rounds` (what comes next), `Words`, `Clips`, `Instead` (a family's own word for grandma or grandad), `KidsSettings`, `Zhuyin` (ㄅㄆㄇ out of pinyin), `Voyage` with its `Luggage` and `Cake`, `PumpkinField`, `Baking` and `Stirring` (the rules of the stops); tables in `resources/kids/`.
 - `lib/kids/`, how it goes: `Ladder` (the one six-level table), `Effort` (what happened in a round), `Streak` (`RoundStreak`, `Reward`, `Rewards`), `Progress` (what follows from it, and what starting again takes away), `MovingOn` (when a level goes up or down). `KidsCorner` keeps it, `HowItIsGoing`, `WordsCard`, `StartAgainChoices` and `PageGroups` show it, `Feedback` draws right/wrong marks, hint halos and streak stars, `Garland` hangs the pennants, `Evening` ends a visit.
@@ -100,20 +100,22 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   `Instrument` (the sounds of the instruments, made on the device), `MusicMeadow`, `SeaAndSky`, `NightMarket`, `Festival` and `Serving` (the rules of the last worlds).
   A chapter is one line in `Chapter`, its `Stop`s, a page in `Album` and a `ChapterLook`; a stop is a `StopLook` (its picture, ground, tile and what is played there).
 - `lib/kids/…/mango/`: `Mango` (the one place that decides), `Heart` (moods), `Rig` and `Aims` (springs and poses), `Bones`, `Pen` and the `Mango…` drawings, `Wardrobe`, `Squeak`. `Noise` beside them has the sounds of things.
-- `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice` with `settles` (the one wait for its end), `SoundsInTurn` (what sounds next), `KidsMusic` (the tunes), `VoiceOfTheGames` (who may sound), `KidsStore`.
+- `core/kids/…/kids/`: `KidsVoice` with `settles` (the one wait for its end), `KidsMusic` (the tunes), `DriverSeen` (who drives, as the games see it).
+- `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `AssetKidsVoice` (plays the sound files), `SoundsInTurn` (what sounds next), `VoiceOfTheGames` (who may sound), `KidsStore`.
 - `KeptDriver` and `PickedPhoto` in `app/…/kids/`, `Driver` and `Cut` in `lib/kids/`: the driver. `NotInReports` in `app/…/diagnostics/quick/` keeps a name or face out of a report's picture.
 - `app/…/ownvoice/`: `OwnVoice` (the recorder and its steps), `OwnRecordings` (the files), `PhoneMicrophone`. Only the grown-up's page names it.
   `OwnTake` in `lib/kids/` cuts the quiet away and sets the loudness.
-- `app/…/ui/kids/`: `KidsCornerStage` (the locked screen), `Visit` (the round and the language that is chosen), `RoundScreen`, `FlagRope`, `Written` (the name tags), `Station` (the four games, the meadow and the train),
+- `app/…/ui/kids/`: `KidsCornerStage` (the locked screen and its way out), `KidsCornerScreen`, `StoryChoices`, `VoiceCheck` and `Recorder` (the grown-up's page).
+- `core/kids/…/ui/kids/`, which both Android apps can draw: `KidsGames` (everything a child sees), `Visit` (the round and the language that is chosen), `RoundScreen`, `FlagRope`, `Written` (the name tags), `Station` (the four games, the meadow and the train),
   `Trip` and `Halt` (where the train is and who got off), `Shot` (how close the view is, and where each one stands), `Journey` (bridge and tunnel), `Meadow`, `GameChooser`,
   `Flags` (which language has which flag), `Scenery`, `Sky`, `Weather`, `Passing`, `Meetings` (the clouds and whales of the flight), `Pace` (does this phone keep up), `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
   `Travels` (where the journey is), `MapPlan` and `VoyageMap` (the map), `StopScreen` and `Framed` (what every stop has around it), `PatchStop`, `BakeryStop`, `Decorating`, `CakeLook`, `FlightStop`, `PartyStop`, `Guests`,
   `MangoHere`, `MangoPen` and `MangoPicture` (Mango on a screen), `DressingRoom`,
-  `Practice` and `Pointing` (the one seam of the signs: glow, hand, show me again), `FirstLesson`, `StoryScene`, `ChapterLook`, `StopLook`, `TheRainbow`, `MapGround`, `AlbumBook`, `Aside` (what lies over the map), `StoryChoices` (the grown-up's group),
+  `Practice` and `Pointing` (the one seam of the signs: glow, hand, show me again), `FirstLesson`, `StoryScene`, `ChapterLook`, `StopLook`, `TheRainbow`, `MapGround`, `AlbumBook`, `Aside` (what lies over the map),
   `Followed` and `Struck` (a finger that is followed, and a thing that sounds at once), `Offering` (goods that never run out), `MusicStops`, `EchoStops`, `SeaStops`, `SkyStops`, `MarketStops`, `PaintStop`, `FestivalStops`,
   `Board` (what can be carried, and `Landing`: where it may go), `TowerStop`, `Sponge`, `ScreenReader` (is one on), `Island` (mountains and lanterns),
-  `KidsCornerScreen`, `VoiceCheck` and `Recorder` (the grown-up's page), `Company` (two minutes without a touch).
-- `app/src/main/assets/kids/`: the pictures and the voices. `tools/kids-pictures` and `tools/kids-voices` made them; the build does not run either.
+  `Company` (two minutes without a touch).
+- `core/kids/src/main/assets/kids/`: the pictures. `app/src/main/assets/kids/`: the voices. `tools/kids-pictures` and `tools/kids-voices` made them; the build does not run either.
 
 ## Diagnostics
 

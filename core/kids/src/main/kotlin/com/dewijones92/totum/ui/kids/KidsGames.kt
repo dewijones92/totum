@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.kids
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExitTransition
@@ -11,7 +10,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -20,14 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -38,32 +32,22 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.diagnostics.quick.KeepOutOfReports
-import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kids.Effort
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Noise
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.Tune
-import com.dewijones92.totum.kids.hears
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Squeak
 import com.dewijones92.totum.kids.mango.Wardrobe
-import com.dewijones92.totum.kids.times
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMapSea
-import com.dewijones92.totum.ui.common.UnlockIcon
-import com.dewijones92.totum.ui.common.UnlockLook
-import com.dewijones92.totum.ui.common.bringsUpTheWayOut
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
-import com.dewijones92.totum.ui.common.rememberUnlockPeek
-import com.dewijones92.totum.ui.player.FullscreenEffect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -71,85 +55,7 @@ import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
 @Composable
-fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
-    val pinned by kidLock.pinnedBySystem.collectAsStateWithLifecycle()
-    val driver by corner.driver.seen.collectAsStateWithLifecycle()
-    if (driver.driver.there) KeepOutOfReports()
-    BackHandler { Diag.log(KidsCorner.TAG, "back pressed while locked; ignored") }
-    FullscreenEffect(active = true, lockLandscape = false)
-    DisposableEffect(Unit) {
-        corner.inTheGames.open()
-        corner.sayHello()
-        onDispose {
-            corner.inTheGames.close()
-            Diag.log(KidsCorner.TAG, "closed")
-        }
-    }
-    LaunchedEffect(Unit) { corner.inTheGames.hushForAlarms() }
-    LaunchedEffect(Unit) { corner.inTheGames.keepsMusicUnder() }
-    LaunchedEffect(Unit) { corner.driver.open() }
-    var there by remember { mutableStateOf(true) }
-    LifecycleStartEffect(Unit) {
-        there = true
-        corner.inTheGames.returns()
-        onStopOrDispose {
-            there = false
-            corner.inTheGames.leaves()
-        }
-    }
-    var tune by remember { mutableStateOf<Tune?>(null) }
-    LaunchedEffect(tune, there) { corner.hears(tune.takeIf { there }) }
-    WithAWayOut(pinned, { why -> kidLock.unlock("$why, in the games (Android has not pinned the app)") }) {
-        CompositionLocalProvider(LocalDriver provides driver) {
-            val travels = remember {
-                Travels(
-                    first = corner.voyage(),
-                    settings = corner.settings.value,
-                    everything = corner.inTheGames,
-                    recorded = corner.recorded,
-                    progress = { corner.progress.value },
-                    keep = corner::keep,
-                )
-            }
-            KidsGames(
-                rounds = remember { corner.rounds() },
-                voice = corner.inTheGames,
-                pace = rememberPace(),
-                travels = travels,
-                played = corner::played,
-                endsInMs = corner::visitEndsInMs,
-                practice = remember { Practice(known = { corner.progress.value.times(it) }, did = corner::did) },
-                hears = { tune = it },
-            )
-        }
-    }
-}
-
-/** The padlock over the games stands in the one place they leave free, whichever way the screen is held (ADR 298). */
-@Composable
-internal fun WithAWayOut(pinned: Boolean, onUnlock: (why: String) -> Unit, games: @Composable () -> Unit) {
-    val label = stringResource(R.string.kids_stage)
-    val peek = rememberUnlockPeek(KidsCorner.TAG, shows = "the unlock icon", staysMs = WAY_OUT_STAYS_MS)
-    val touches = if (pinned) {
-        Modifier
-    } else {
-        Modifier.bringsUpTheWayOut(peek, stringResource(R.string.locked_show_controls))
-    }
-    BoxWithConstraints(
-        Modifier.fillMaxSize().testTag(KIDS_STAGE_TAG).semantics { contentDescription = label }.then(touches),
-    ) {
-        CompositionLocalProvider(LocalAWayOutMayCome provides !pinned, content = games)
-        if (!pinned) {
-            val wide = roomIn(constraints).wide
-            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                UnlockIcon(peek, if (wide) UNDER_HOME else TOP_LEFT, onUnlock)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun KidsGames(
+fun KidsGames(
     rounds: Rounds,
     voice: KidsVoice,
     first: Round? = null,
@@ -193,7 +99,7 @@ internal fun KidsGames(
     }
     val tune = tuneFor(evening, away).takeIf { company.here }
     LaunchedEffect(tune) { hears(tune) }
-    LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
+    LaunchedEffect(Unit) { Diag.log(KIDS_LOG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
     val land = landOf(now?.let(::placeOf) ?: halt.place, air)
     CompositionLocalProvider(
         LocalWritten provides written,
@@ -303,7 +209,7 @@ private fun ToTheMap(travels: Travels, modifier: Modifier) {
 
 @Composable
 private fun Rolls(trip: Trip, speed: Float) = LaunchedEffect(trip, trip.over) {
-    Diag.log(KidsCorner.TAG, if (trip.over) "the train is in the meadow" else "the train leaves for the meadow")
+    Diag.log(KIDS_LOG, if (trip.over) "the train is in the meadow" else "the train leaves for the meadow")
     withContext(MovesAt(speed)) { if (trip.over) trip.settle() else trip.go() }
 }
 
@@ -335,19 +241,6 @@ private fun Landscape(place: Place, air: Air, clock: FloatState, halt: Halt) {
     }
 }
 
-const val KIDS_STAGE_TAG = "kids-stage"
-internal const val KIDS_TO_THE_MAP_TAG = "kids-to-the-map"
-internal val KIDS_PAPER = KidsLight.copy(alpha = 0.95f)
-internal const val WAY_OUT_STAYS_MS = 10_000L
+const val KIDS_TO_THE_MAP_TAG = "kids-to-the-map"
+val KIDS_PAPER = KidsLight.copy(alpha = 0.95f)
 private const val ANYBODY = 99
-private val TOP_LEFT = UnlockLook(
-    at = Alignment.TopStart,
-    away = PaddingValues(start = 8.dp, top = 8.dp, end = EDGE + CORNER + EDGE),
-    iconFirst = true,
-    quiet = true,
-)
-private val UNDER_HOME = UnlockLook(
-    at = Alignment.TopEnd,
-    away = PaddingValues(start = EDGE, top = EDGE + CORNER, end = EDGE),
-    quiet = true,
-)

@@ -22,9 +22,9 @@ import com.dewijones92.totum.theme.KidsSnow
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import kotlin.math.sin
 
-internal enum class Weather(val falls: Boolean = false) { SUN, RAIN(falls = true), SNOW(falls = true), EVENING }
+enum class Weather(val falls: Boolean = false) { SUN, RAIN(falls = true), SNOW(falls = true), EVENING }
 
-internal data class Air(
+data class Air(
     val night: Boolean,
     val weather: Weather = Weather.SUN,
     val firstToPass: Int? = null,

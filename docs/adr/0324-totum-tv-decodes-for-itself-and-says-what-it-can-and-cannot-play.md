@@ -104,7 +104,7 @@ Media3's own FFmpeg module, `:lib:media3-ffmpeg`: AC-3, E-AC-3, DTS, TrueHD, ALA
   the same version as the phone's ffmpeg. No binary is in the repo. The script with its options is also what the LGPL asks for: no
   `--enable-gpl` and no `--enable-nonfree`.
 - **For 32-bit and 64-bit ARM**, about 1.8 MB together in the app, which is 3.9 MB with both (28 Dec 2026). For the emulator x86 is built
-  instead. CI is red when that app is over 4 MB or has no decoder in it.
+  as well. CI is red when what is published would be over 6 MB (4 MB before the kids' games) or has no decoder in it.
 - **It never holds up the phone's release.** If its build fails, the phone's release goes out, and the TV app stays the last one. It is
   built before the signing key is there, so before the phone's app, and then kept: only the first release after a change to it
   waits, for about one minute (62 seconds, measured on GitHub on 28 Dec 2026).

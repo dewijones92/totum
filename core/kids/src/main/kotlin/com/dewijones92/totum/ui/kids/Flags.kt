@@ -21,13 +21,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Language
+import com.dewijones92.totum.kids.R
 import kotlin.math.PI
 import kotlin.math.sin
 
 @get:DrawableRes
-internal val Language.flag: Int
+val Language.flag: Int
     get() = when (this) {
         Language.MANDARIN -> R.drawable.kids_flag_tw
         Language.WELSH -> R.drawable.kids_flag_gb_wls
@@ -35,7 +35,7 @@ internal val Language.flag: Int
     }
 
 @Composable
-internal fun Flag(language: Language, high: Dp, modifier: Modifier = Modifier) {
+fun Flag(language: Language, high: Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(high * 0.14f)
     Image(
         painter = painterResource(language.flag),

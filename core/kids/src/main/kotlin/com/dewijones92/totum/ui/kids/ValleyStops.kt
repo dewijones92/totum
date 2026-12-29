@@ -259,8 +259,8 @@ private fun DrawScope.crack(warm: Float) {
 private val SAND = listOf(Dot(0.18f, 0.7f), Dot(0.52f, 0.6f), Dot(0.84f, 0.72f), Dot(0.33f, 0.98f), Dot(0.68f, 0.98f))
 private val NESTS = listOf(Dot(0.18f, 0.94f), Dot(0.5f, 0.8f), Dot(0.82f, 0.94f))
 private val EATERS = listOf("🦖", "🦕", "🦖")
-internal const val KIDS_SAND_TAG = "kids-sand"
-internal const val KIDS_BONE_TAG = "kids-bone-"
-internal const val KIDS_FOOD_TAG = "kids-food-"
-internal const val KIDS_NEST_TAG = "kids-nest"
-internal const val KIDS_BABY_TAG = "kids-baby-"
+const val KIDS_SAND_TAG = "kids-sand"
+const val KIDS_BONE_TAG = "kids-bone-"
+const val KIDS_FOOD_TAG = "kids-food-"
+const val KIDS_NEST_TAG = "kids-nest"
+const val KIDS_BABY_TAG = "kids-baby-"

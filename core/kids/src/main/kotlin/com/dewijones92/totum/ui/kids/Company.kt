@@ -14,7 +14,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.LifecycleStartEffect
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import com.dewijones92.totum.reminders.kit.HoldScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -45,7 +45,7 @@ internal fun rememberCompany(endsInMs: () -> Long?): Company {
     }
     HoldScreen(
         keepOn = company.here,
-        tag = KidsCorner.TAG,
+        tag = KIDS_LOG,
         entered = "keepScreenOn=${company.here}: " +
             if (company.here) "somebody is here" else "no touch for ${RESTS_AFTER_MS}ms, so the scene rests",
     )
@@ -70,4 +70,4 @@ internal fun Modifier.noticing(
     }
 }
 
-internal const val RESTS_AFTER_MS = 120_000L
+const val RESTS_AFTER_MS = 120_000L

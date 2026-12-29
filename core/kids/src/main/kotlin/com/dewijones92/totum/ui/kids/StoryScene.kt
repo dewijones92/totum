@@ -32,11 +32,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.theme.KidsLight
 import kotlinx.coroutines.delay
@@ -165,7 +165,7 @@ private fun Friends(board: Board, chapter: Chapter, travels: Travels, look: Look
     }
 }
 
-internal const val KIDS_SCENE_TAG = "kids-scene"
+const val KIDS_SCENE_TAG = "kids-scene"
 private val ALL_THE_STARS = List(Voyage.COLOURS) { 1f }
 private val CAKES = setOf(Chapter.BIRTHDAY, Chapter.FESTIVAL)
 private const val EACH_MS = 1_300L

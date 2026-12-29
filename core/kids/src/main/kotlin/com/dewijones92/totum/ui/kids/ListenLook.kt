@@ -16,8 +16,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.ListenRound
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.theme.KidsLight
 
 internal object ListenLook : GameLook<ListenRound>(ListenRound::class) {

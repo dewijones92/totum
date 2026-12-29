@@ -138,7 +138,7 @@ class KidsCorner(
     fun visitEndsInMs(): Long? = state.value.visit.leftMs(now() - began)
 
     companion object {
-        const val TAG = "kids"
+        const val TAG = KIDS_LOG
         private const val NANOS_IN_A_MS = 1_000_000L
     }
 }

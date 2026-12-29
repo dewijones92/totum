@@ -47,12 +47,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Noise
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMeadowNear
@@ -249,9 +249,9 @@ private fun DrawScope.worldOf(stop: Stop?) {
     drawOval(ground, Offset(-size.width * 0.15f, size.height * 0.64f), Size(size.width * 1.3f, size.height * 0.75f))
 }
 
-internal const val KIDS_MAP_TAG = "kids-map"
-internal const val KIDS_STOP_TAG = "kids-stop-"
-internal const val KIDS_DONE_TAG = "kids-done-"
+const val KIDS_MAP_TAG = "kids-map"
+const val KIDS_STOP_TAG = "kids-stop-"
+const val KIDS_DONE_TAG = "kids-done-"
 private val BESIDE_THE_PADLOCK = 76.dp
 private const val ROLLS_MS = 1_400
 private const val FLIES_MS = 1_200

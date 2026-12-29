@@ -1,9 +1,9 @@
 package com.dewijones92.totum.ui.kids
 
 import androidx.compose.ui.graphics.Color
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Tune
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.theme.KidsLight
@@ -25,7 +25,7 @@ import com.dewijones92.totum.theme.KidsSeasideSea
 import com.dewijones92.totum.theme.KidsValleyFar
 import com.dewijones92.totum.theme.KidsValleyMid
 
-internal class ChapterLook(
+class ChapterLook(
     val drawn: String,
     val title: Int,
     val tune: Tune,
@@ -33,14 +33,14 @@ internal class ChapterLook(
     val land: ChapterLand,
 )
 
-internal class Scenes(
+class Scenes(
     val opens: List<Passenger.Ours>,
     val closes: List<Passenger.Ours>,
     val made: String,
     val guests: List<String>,
 )
 
-internal class ChapterLand(
+class ChapterLand(
     val place: Place,
     val colours: MapColours,
     val landmark: String,
@@ -51,9 +51,9 @@ internal class ChapterLand(
     val night: Boolean = false,
 )
 
-internal class MapColours(val ground: Color, val water: Color, val shore: Color, val island: Color)
+class MapColours(val ground: Color, val water: Color, val shore: Color, val island: Color)
 
-internal val Chapter.look: ChapterLook
+val Chapter.look: ChapterLook
     get() = when (this) {
         Chapter.BIRTHDAY -> birthday
         Chapter.VALLEY -> valley

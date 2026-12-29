@@ -44,9 +44,9 @@ import com.dewijones92.totum.theme.KidsValleyNear
 import com.dewijones92.totum.theme.KidsValleySky
 import com.dewijones92.totum.theme.KidsValleyTrack
 
-internal enum class Place { MEADOW, VALLEY, SEASIDE }
+enum class Place { MEADOW, VALLEY, SEASIDE }
 
-internal data class Land(
+data class Land(
     val sky: List<Color>,
     val far: List<Color>,
     val mid: List<Color>,
@@ -59,7 +59,7 @@ internal data class Land(
     val smoke: Color = KidsLight,
 )
 
-internal fun landOf(place: Place, air: Air): Land {
+fun landOf(place: Place, air: Air): Land {
     val land = inTheSun(place, air.night)
     return when (air.weather) {
         Weather.SUN -> land

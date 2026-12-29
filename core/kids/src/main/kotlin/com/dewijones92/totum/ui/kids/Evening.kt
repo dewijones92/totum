@@ -39,11 +39,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Clip
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.theme.KidsBlanket
 import com.dewijones92.totum.theme.KidsLamp
 import com.dewijones92.totum.theme.KidsLight
@@ -57,7 +57,7 @@ internal fun isEvening(atRest: Boolean, endsInMs: () -> Long?): Boolean {
     LaunchedEffect(atRest) {
         if (!atRest || evening) return@LaunchedEffect
         delay(maxOf(endsInMs() ?: return@LaunchedEffect, ARRIVES_FIRST_MS))
-        Diag.log(KidsCorner.TAG, "the visit is over; evening comes")
+        Diag.log(KIDS_LOG, "the visit is over; evening comes")
         evening = true
     }
     return evening
@@ -168,8 +168,8 @@ private fun DrawScope.blanket(shot: Shot, nth: Int, seconds: Float) {
     drawPath(hem, KidsLight, alpha = 0.6f, style = Stroke(unit * 0.03f, cap = StrokeCap.Round))
 }
 
-internal const val KIDS_EVENING_TAG = "kids-evening"
-internal const val ARRIVES_FIRST_MS = 700L
-internal const val NIGHT_FALLS_MS = 2_500
+const val KIDS_EVENING_TAG = "kids-evening"
+const val ARRIVES_FIRST_MS = 700L
+const val NIGHT_FALLS_MS = 2_500
 private const val SIDEWAYS_SHARE = 0.6f
 private const val UPRIGHT_SHARE = 0.86f

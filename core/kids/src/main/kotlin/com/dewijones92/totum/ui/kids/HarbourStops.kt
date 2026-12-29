@@ -262,8 +262,8 @@ private fun DrawScope.foam(at: Offset, round: Float, share: Float, seconds: Floa
 }
 
 private val MUD = listOf(Dot(0.3f, 0.5f), Dot(0.72f, 0.6f), Dot(0.5f, 0.78f), Dot(0.55f, 0.36f), Dot(0.24f, 0.8f))
-internal const val KIDS_SHAPE_TAG = "kids-shape-"
-internal const val KIDS_BOAT_TAG = "kids-boat-"
-internal const val KIDS_MUD_TAG = "kids-mud"
+const val KIDS_SHAPE_TAG = "kids-shape-"
+const val KIDS_BOAT_TAG = "kids-boat-"
+const val KIDS_MUD_TAG = "kids-mud"
 private const val CROSSES_MS = 2_200
 private const val WAVES = 11

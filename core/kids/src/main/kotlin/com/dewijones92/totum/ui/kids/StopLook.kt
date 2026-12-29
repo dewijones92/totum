@@ -10,10 +10,10 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Face
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Topping
 import com.dewijones92.totum.kids.Voyage
@@ -25,7 +25,7 @@ import com.dewijones92.totum.theme.KidsMapSea
 import com.dewijones92.totum.theme.KidsMeadowNear
 import com.dewijones92.totum.theme.KidsMeadowSky
 
-internal abstract class StopLook(
+abstract class StopLook(
     val title: Int,
     val skill: Int,
     val sky: Color,
@@ -40,7 +40,7 @@ internal abstract class StopLook(
     abstract fun Playing(travels: Travels, look: Look)
 }
 
-internal val Stop.look: StopLook
+val Stop.look: StopLook
     get() = LOOKS.getValue(this)
 
 private val LOOKS: Map<Stop, StopLook> by lazy { Stop.entries.associateWith(::lookOf) }

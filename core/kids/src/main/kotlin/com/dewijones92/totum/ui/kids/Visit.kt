@@ -8,7 +8,7 @@ import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Effort
 import com.dewijones92.totum.kids.FindRound
 import com.dewijones92.totum.kids.Game
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Noise
@@ -56,14 +56,14 @@ internal class Visit(
     fun goodNight(before: Language?): Clip? = rounds.goodNight(chosen ?: before)
 
     fun choose(language: Language?) {
-        Diag.log(KidsCorner.TAG, "the games are in ${language?.englishName ?: "every language in turn"} now")
+        Diag.log(KIDS_LOG, "the games are in ${language?.englishName ?: "every language in turn"} now")
         chosen = language
         sayOnly(listOfNotNull(language).ifEmpty { languages }.mapNotNull(rounds::greeting))
     }
 
     fun play(game: Game) {
         val next = rounds.next(game, chosen) ?: return
-        Diag.log(KidsCorner.TAG, "a round of ${game.name.lowercase()} in ${next.language.englishName}")
+        Diag.log(KIDS_LOG, "a round of ${game.name.lowercase()} in ${next.language.englishName}")
         said = null
         effort = Effort()
         pennant = null
@@ -117,7 +117,7 @@ internal class Visit(
     fun turn(to: Language? = null) {
         val now = round ?: return
         val next = rounds.turned(now, to ?: rounds.others(now).firstOrNull()) ?: return
-        Diag.log(KidsCorner.TAG, "the round goes on in ${next.language.englishName}")
+        Diag.log(KIDS_LOG, "the round goes on in ${next.language.englishName}")
         round = next
         if (chosen != null) chosen = next.language
         said = now.words.firstOrNull { it.clip(now.language) == said }?.clip(next.language)

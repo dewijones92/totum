@@ -43,13 +43,13 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Aim
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Goal
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 internal val LocalCompany = compositionLocalOf { Company() }
 
-internal data class Board(val wide: Float, val high: Float) {
+data class Board(val wide: Float, val high: Float) {
     val side: Float get() = minOf(wide, high)
 
     fun spot(at: Dot): Offset = Offset(at.x * wide, at.y * high)
@@ -134,7 +134,7 @@ internal fun Carried(
         val goal = landing.goals[aim.goal].at
         val fitted = landing.fits(aim.goal)
         flies = true
-        Diag.log(KidsCorner.TAG, "a piece that was let go on its way goes on by itself")
+        Diag.log(KIDS_LOG, "a piece that was let go on its way goes on by itself")
         scope.launch {
             val there = board.spot(goal) - middle
             try {

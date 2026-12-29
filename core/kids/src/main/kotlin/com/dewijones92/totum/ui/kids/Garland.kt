@@ -72,7 +72,7 @@ private fun DrawScope.hung(nth: Int, slots: Int, colour: Color, grown: Float) {
     }
 }
 
-internal const val KIDS_GARLAND_TAG = "kids-garland-"
+const val KIDS_GARLAND_TAG = "kids-garland-"
 internal const val MOST_PENNANTS = 9
 private const val GARLAND_HIGH = 0.17f
 private const val HANGS_AT = 0.22f

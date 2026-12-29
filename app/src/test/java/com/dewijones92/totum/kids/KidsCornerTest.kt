@@ -110,7 +110,7 @@ class KidsCornerTest {
     @Test
     fun `nothing in the corner reaches the network or a link, or opens a microphone itself`() {
         val root = listOf(File(".."), File(".")).first { File(it, "lib/kids").isDirectory }
-        val code = listOf("lib/kids/src/main", "$APP/kids", "$APP/ui/kids")
+        val code = listOf("lib/kids/src/main", GAMES, "$APP/kids", "$APP/ui/kids")
             .flatMap { File(root, it).walkTopDown().filter { file -> file.extension == "kt" } }
         assertTrue(code.size > FEWEST_FILES)
         val ways = listOf(
@@ -123,7 +123,7 @@ class KidsCornerTest {
     @Test
     fun `the games do not know the recorder`() {
         val root = listOf(File(".."), File(".")).first { File(it, "lib/kids").isDirectory }
-        val code = listOf("lib/kids/src/main", "$APP/kids", "$APP/ui/kids")
+        val code = listOf("lib/kids/src/main", GAMES, "$APP/kids", "$APP/ui/kids")
             .flatMap { File(root, it).walkTopDown().filter { file -> file.extension == "kt" } }
         val naming = code.filter { "totum.ownvoice" in it.readText() }.map(File::getName).sorted()
         assertEquals("only the grown-up's page has the recorder", listOf("Recorder.kt", "VoiceCheck.kt"), naming)
@@ -134,7 +134,9 @@ class KidsCornerTest {
     @Test
     fun `the voices know no speaker or TV`() {
         val root = listOf(File(".."), File(".")).first { File(it, "lib/kids").isDirectory }
-        val voices = listOf("KidsVoice.kt", "VoiceOfTheGames.kt", "OwnSounds.kt").map { File(root, "$APP/kids/$it") }
+        val voices = listOf("AssetKidsVoice.kt", "VoiceOfTheGames.kt", "OwnSounds.kt")
+            .map { File(root, "$APP/kids/$it") } +
+            File(root, "$GAMES/kotlin/com/dewijones92/totum/kids/KidsVoice.kt")
         val elsewhere = listOf("CastTarget", "PlaybackController", "PlaybackQueue", "TargetPlayer")
         val knowing = voices.filter { file -> elsewhere.any { it in file.readText() } }
         assertEquals(emptyList<File>(), knowing)
@@ -199,7 +201,7 @@ class KidsCornerTest {
 
     @Test
     fun `every animal that can drive has a picture in the app`() {
-        val folder = listOf(File("src/main/assets"), File("app/src/main/assets")).first(File::isDirectory)
+        val folder = listOf(File("../$GAMES/assets"), File("$GAMES/assets")).first(File::isDirectory)
         assertEquals(emptyList<String>(), Driver.ANIMALS.filterNot { File(folder, KidsPictures.fileOf(it)).exists() })
     }
 
@@ -249,6 +251,7 @@ class KidsCornerTest {
     private companion object {
         const val HOUR_MS = 3_600_000L
         const val APP = "app/src/main/java/com/dewijones92/totum"
+        const val GAMES = "core/kids/src/main"
         const val SMALLEST_CLIP_BYTES = 500
         const val FEWEST_FILES = 8
     }

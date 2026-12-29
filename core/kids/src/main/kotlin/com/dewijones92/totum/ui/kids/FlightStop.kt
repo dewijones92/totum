@@ -46,16 +46,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Face
-import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KIDS_LOG
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.R
 import com.dewijones92.totum.kids.Reward
 import com.dewijones92.totum.theme.KidsCloud
 import com.dewijones92.totum.theme.KidsEveningCloud
@@ -94,7 +94,7 @@ internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
     val nearsLand by remember { derivedStateOf { flight.flown >= GOES_ON_AT } }
     val isReadAloud = rememberScreenReader()
     val mayGoOn = nearsLand || isReadAloud
-    LaunchedEffect(mayGoOn) { if (mayGoOn) Diag.log(KidsCorner.TAG, "the flight shows the way on") }
+    LaunchedEffect(mayGoOn) { if (mayGoOn) Diag.log(KIDS_LOG, "the flight shows the way on") }
     val goOn = { travels.finish(luggage) }.takeIf { mayGoOn }
     StopScreen(travels, look, voice, "aeroplane", onDone = goOn) {
         OnABoard { board ->
@@ -318,7 +318,7 @@ private val WINDOWS = listOf(0.49f, -0.13f, 0.18f)
 private val PASSENGER_WINDOWS = listOf(0.18f, -0.13f, -0.42f)
 private const val DRIVER_WINDOW = 0.49f
 private const val PILOT = 0.82f
-internal const val KIDS_PLANE_TAG = "kids-plane"
+const val KIDS_PLANE_TAG = "kids-plane"
 private const val SEA_LEVEL = 0.72f
 private const val AWAY = 4f
 private const val WAVES = 9

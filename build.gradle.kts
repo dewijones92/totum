@@ -33,7 +33,7 @@ val lintPolicy: Lint.() -> Unit = {
 val (projectCompileSdk, projectCompileSdkMinor) = libs.versions.compileSdk.get().split(".").map(String::toInt)
 val projectMinSdk = libs.versions.minSdk.get().toInt()
 val tvMinSdk = libs.versions.tvMinSdk.get().toInt()
-val modulesOnTheTv = setOf(":tv", ":core:android", ":lib:extractors", ":lib:media3-ffmpeg")
+val modulesOnTheTv = setOf(":tv", ":core:android", ":core:kids", ":lib:extractors", ":lib:media3-ffmpeg")
 
 val androidDefaults: com.android.build.api.dsl.CommonExtension.(Int) -> Unit = { lowestSdk ->
   compileSdk = projectCompileSdk
@@ -133,6 +133,7 @@ subprojects {
     setOf(
       ":core:android",
       ":core:database",
+      ":core:kids",
       ":core:playback",
       ":lib:extractors",
       ":lib:media3-ffmpeg",
