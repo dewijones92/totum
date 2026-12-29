@@ -1,0 +1,43 @@
+name: Scratch merge of main
+
+on:
+  push:
+    branches: [scratch/convert]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scratch-convert
+  cancel-in-progress: true
+
+jobs:
+  style:
+    name: Style and duplicates
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up the gate's tools
+        id: tools
+        timeout-minutes: 10
+        uses: ./.github/actions/gate-tools
+      - name: Preflight
+        run: |
+          rm -rf .github/workflows/scratch-convert.yml tools/scratch
+          python3 tools/ci/preflight.py
+      - name: Detekt
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew detekt --no-daemon --continue
+      - name: What detekt would change
+        if: ${{ !cancelled() }}
+        run: git diff -- '*.kt'
+      - name: CPD
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew cpdCheck --no-daemon
+      - name: Test APKs
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin :tv:compileDebugKotlin :core:playback:compileDebugUnitTestKotlin :core:playback:compileDebugAndroidTestKotlin :cli:testClasses :core:cast:testClasses :core:data:testClasses --no-daemon --continue
+      - name: The tests of the player on a device
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew :core:playback:testDebugUnitTest --no-daemon --continue
