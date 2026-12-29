@@ -13,6 +13,6 @@ public interface ItemLabelStore {
     /** All that [by] says of these today. An empty answer takes back what it said before. */
     public suspend fun say(by: LabelSource, said: Map<MediaItemId, Said>)
 
-    /** The same for all from one channel or show ([source], as `longOnesSource` names it). */
+    /** The same for all from one channel or show ([source], as `labelledMaker` names it). */
     public suspend fun sayOfSource(by: LabelSource, source: String, said: Said)
 }

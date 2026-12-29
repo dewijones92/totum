@@ -33,7 +33,7 @@ import com.dewijones92.totum.domain.Said
 import com.dewijones92.totum.domain.Told
 import com.dewijones92.totum.domain.Voices
 import com.dewijones92.totum.domain.canHaveLabels
-import com.dewijones92.totum.domain.longOnesSource
+import com.dewijones92.totum.domain.labelledMaker
 
 internal val LocalItemLabels = compositionLocalOf<State<KnownLabels>> { mutableStateOf(KnownLabels()) }
 
@@ -87,35 +87,42 @@ internal fun SetLabelsSection(item: MediaItem) {
     if (!open) return
     val known = LocalItemLabels.current.value
     val mine = known.ofItems[item.id]?.byHand ?: Said()
-    val always = known.ofSources[item.longOnesSource()]?.byHand ?: Said()
+    val source = item.labelledMaker
+    val always = source?.let(known.ofSources::get)?.byHand ?: Said()
     Column(Modifier.padding(horizontal = 24.dp).testTag(SET_LABELS_LIST_TAG)) {
         Choices(
             R.string.item_fact_who_talks,
             listOf(Voices.SEVERAL to R.string.label_several, Voices.ONE to R.string.label_one),
             mine.voices,
-        ) { book.setByHand(item, mine.copy(voices = it)) }
+        ) { answer -> book.setByHand(item) { it.copy(voices = answer) } }
         Choices(
             R.string.item_fact_clip,
             listOf(Clip.Of() to R.string.label_clip, Clip.Not to R.string.label_whole),
             mine.clip,
-        ) { book.setByHand(item, mine.copy(clip = it)) }
+        ) { answer -> book.setByHand(item) { it.copy(clip = answer) } }
         val maker = item.author ?: stringResource(R.string.label_this_maker)
-        if (!mine.isEmpty && mine != always) {
+        if (source != null && mine.over(always) != always) {
             FilterChip(
                 selected = false,
-                onClick = { book.setForItsSource(item, mine) },
+                onClick = { book.alwaysAs(item) },
                 label = { Text(stringResource(R.string.label_always, maker)) },
             )
         }
         if (!always.isEmpty) {
             FilterChip(
                 selected = true,
-                onClick = { book.setForItsSource(item, Said()) },
-                label = { Text(stringResource(R.string.label_always_on, maker)) },
+                onClick = { book.notAlways(item) },
+                label = { Text(stringResource(R.string.label_always_on, maker, always.answers())) },
             )
         }
     }
 }
+
+@Composable
+private fun Said.answers(): String = listOfNotNull(
+    voices?.let { if (it == Voices.SEVERAL) R.string.label_several else R.string.label_one },
+    clip?.let { if (it is Clip.Of) R.string.label_clip else R.string.label_whole },
+).map { stringResource(it) }.joinToString(" · ")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

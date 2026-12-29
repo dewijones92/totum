@@ -1,8 +1,10 @@
 package com.dewijones92.totum.data.labels
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
 import com.dewijones92.totum.domain.Clip
 import com.dewijones92.totum.domain.ItemLabels
+import com.dewijones92.totum.domain.KnownLabels
 import com.dewijones92.totum.domain.LabelSource
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -11,8 +13,14 @@ import com.dewijones92.totum.domain.Said
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Told
 import com.dewijones92.totum.domain.Voices
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -31,7 +39,12 @@ class LabelBookTest {
         }
     }
 
-    private fun item(id: String, title: String = "Tide tables", source: String = "show-1") =
+    /** Room says what it holds a moment after it was asked. */
+    private class SlowToTell(private val real: ItemLabelStore = InMemoryItemLabelStore()) : ItemLabelStore by real {
+        override fun observe(): Flow<KnownLabels> = real.observe().onEach { delay(500) }
+    }
+
+    private fun item(id: String, title: String = "Tide tables", source: String = "https://lamps.example.com/feed") =
         MediaItem(
             MediaItemId(id),
             SourceId(source),
@@ -65,9 +78,9 @@ class LabelBookTest {
         runTest(UnconfinedTestDispatcher()) {
             val book = book()
             book.read(listOf(guest("a")), "a feed")
-            book.setByHand(item("a"), one)
+            book.setByHand(item("a")) { one }
             assertEquals(Told(Voices.ONE, LabelSource.YOU), book.known.value.of(item("a")).voices)
-            book.setByHand(item("a"), Said())
+            book.setByHand(item("a")) { Said() }
             assertEquals(Told(Voices.SEVERAL, LabelSource.SHOW), book.known.value.of(item("a")).voices)
         }
 
@@ -75,14 +88,83 @@ class LabelBookTest {
     fun `always for a show covers its other items but not one that was set by itself`() =
         runTest(UnconfinedTestDispatcher()) {
             val book = book()
-            book.setForItsSource(item("a"), several)
-            book.setByHand(item("b"), one)
+            book.setByHand(item("a")) { several }
+            book.alwaysAs(item("a"))
+            book.setByHand(item("b")) { one }
             assertTrue(book.known.value.of(item("later")).isConversation)
             assertEquals(Voices.ONE, book.known.value.of(item("b")).voices?.answer)
-            assertNull(book.known.value.of(item("x", source = "show-2")).voices)
-            book.setForItsSource(item("a"), Said())
+            assertNull(book.known.value.of(item("x", source = "https://tides.example.com/feed")).voices)
+            book.notAlways(item("a"))
             assertNull(book.known.value.of(item("later")).voices)
         }
+
+    @Test
+    fun `always for a file of a torrent or a shared video sets nothing for the others`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val book = book()
+            listOf("torrent", "shared").forEach { listing ->
+                book.setByHand(item("$listing-1", source = listing)) { several }
+                book.alwaysAs(item("$listing-1", source = listing))
+                assertTrue(book.known.value.of(item("$listing-1", source = listing)).isConversation)
+                assertNull(book.known.value.of(item("$listing-2", source = listing)).voices)
+            }
+        }
+
+    @Test
+    fun `two quick taps both count, also when the store is slow to tell`() = runTest {
+        val store = SlowToTell()
+        val book = LabelBook(store, backgroundScope, StandardTestDispatcher(testScheduler))
+        book.setByHand(item("a")) { it.copy(voices = Voices.SEVERAL) }
+        book.setByHand(item("a")) { it.copy(clip = Clip.Of()) }
+        advanceTimeBy(5_000)
+        assertEquals(Said(Voices.SEVERAL, Clip.Of()), book.known.value.of(item("a")).byHand)
+    }
+
+    @Test
+    fun `always from a second item adds its answer and keeps the one of the first`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val book = book()
+            book.setByHand(item("a")) { several }
+            book.alwaysAs(item("a"))
+            book.setByHand(item("b")) { Said(clip = Clip.Of()) }
+            book.alwaysAs(item("b"))
+            assertEquals(Said(Voices.SEVERAL, Clip.Of()), book.known.value.of(item("later")).byHand)
+        }
+
+    @Test
+    fun `a backup has what a hand set, and a phone keeps its own answers when it gets them`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val old = book()
+            old.read(listOf(guest("read")), "a feed")
+            old.setByHand(item("a")) { Said(Voices.SEVERAL, Clip.Of()) }
+            old.alwaysAs(item("a"))
+            val saved = old.observeByHand().first()
+            assertEquals(setOf(MediaItemId("a")), saved.items.keys)
+
+            val phone = book()
+            phone.setByHand(item("a")) { one }
+            assertEquals(2, phone.addFromABackup(saved))
+            assertEquals(Said(Voices.ONE, Clip.Of()), phone.known.value.ofItems[MediaItemId("a")]?.byHand)
+            assertTrue(phone.known.value.of(item("later")).isConversation)
+            assertEquals(0, phone.addFromABackup(saved))
+        }
+
+    @Test
+    fun `the log says what was set and never on which item or show`() = runTest(UnconfinedTestDispatcher()) {
+        val before = Diag.sink
+        val lines = mutableListOf<String>()
+        Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
+        try {
+            val book = book()
+            book.setByHand(item("the-id")) { several }
+            book.alwaysAs(item("the-id"))
+            book.notAlways(item("the-id"))
+        } finally {
+            Diag.sink = before
+        }
+        assertEquals(lines.toString(), 3, lines.count { "voices=SEVERAL" in it })
+        assertTrue(lines.toString(), lines.none { "the-id" in it || "lamps.example.com" in it })
+    }
 
     @Test
     fun `words that change take the old label back`() = runTest(UnconfinedTestDispatcher()) {

@@ -1586,6 +1586,7 @@ class DefaultAppContainer(
                 ),
                 alarmsUntouched = dailyAlarms::hasOnlyUntouchedReadyMade,
                 forYouName = context.getString(R.string.for_you_playlist_name),
+                labels = labelBook,
                 restoredOnANewPhone = dailyAlarms::restoredOnANewPhone,
             ),
         )

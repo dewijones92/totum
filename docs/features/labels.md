@@ -15,11 +15,13 @@ has the rules, their marks and why some of them are silent.
 - **On the page of what is playing**, under the facts: both answers and who says so ("📡 The show names a guest", "📝 Its own words say so",
   "✋ You said so"), or "❔ Cannot tell".
 - **To set it yourself**: hold a row → "🏷️ Set the label…". What you set goes before the rest. "🤖 Let Totum decide" takes it back. After that
-  "🔁 Always for …" gives the same label to everything from that channel or show, and tapping it again ends that.
+  "🔁 Always for …" gives the same label to everything from that channel or show, says which one, and tapping it again ends that. It is not
+  offered where the item does not say its channel or show, such as a torrent or a shared link that was not looked up yet.
 - **To filter a list**: the sheet for sorting has "👥 Only known conversations" and "✂️ Hide known clips", both off at first. They change what a
   list shows, never what plays.
 - **Where it comes from**: followed feeds each time they are read, and videos when they are looked up. No request is made for a label.
-- **In a report**: `queue.labels`, numbers only.
+- **In a report**: `queue.labels`, numbers only. The log says what a hand set, but not on which item or show.
+- **In a backup**: what a hand set. A restore adds it, and what the phone it goes to already says itself stays.
 
 ## Not yet
 

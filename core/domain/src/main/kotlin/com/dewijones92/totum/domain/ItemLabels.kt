@@ -1,5 +1,7 @@
 package com.dewijones92.totum.domain
 
+import com.dewijones92.totum.common.youTubeChannelId
+
 /** Who says it, the strongest first. */
 public enum class LabelSource { YOU, SHOW, DESCRIPTION }
 
@@ -15,6 +17,9 @@ public sealed interface Clip {
 /** What one source says of an item, or of all from one channel. Null is silence, and nothing is guessed for it. */
 public data class Said(val voices: Voices? = null, val clip: Clip? = null) {
     val isEmpty: Boolean get() = voices == null && clip == null
+
+    /** These answers, and those of [other] where this one is silent. */
+    public fun over(other: Said): Said = Said(voices ?: other.voices, clip ?: other.clip)
 }
 
 public data class Told<out T : Any>(val answer: T, val by: LabelSource)
@@ -48,6 +53,17 @@ public data class ItemLabels(val voices: Told<Voices>? = null, val clip: Told<Cl
 public val MediaItem.canHaveLabels: Boolean
     get() = contentKind != MediaContentKind.MUSIC && contentKind != MediaContentKind.AUDIOBOOK && !isKaraoke
 
+/**
+ * The channel or show that made it, where the item itself says which. Null for what came in a list of many makers, such
+ * as shared links, a torrent or files on the phone: "always for this one" would label all of those.
+ */
+public val MediaItem.labelledMaker: String?
+    get() = if (FollowedSources.nothingToFollow(this) != null) {
+        null
+    } else {
+        sourceUrl?.youTubeChannelId ?: statedFeed()?.let { it.feedUrl.youTubeChannelId ?: it.id.value }
+    }
+
 /** The labels of every item and every channel or show that has some. */
 public data class KnownLabels(
     val ofItems: Map<MediaItemId, ItemLabels> = emptyMap(),
@@ -56,7 +72,8 @@ public data class KnownLabels(
     public fun of(item: MediaItem): ItemLabels {
         if (!item.canHaveLabels) return NONE
         val own = ofItems[item.id] ?: NONE
-        return ofSources[item.longOnesSource()]?.let(own::over) ?: own
+        if (ofSources.isEmpty()) return own
+        return item.labelledMaker?.let(ofSources::get)?.let(own::over) ?: own
     }
 
     private companion object {

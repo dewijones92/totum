@@ -247,7 +247,7 @@
     <string name="label_set">🏷️ Set the label…</string>
     <string name="label_let_totum">🤖 Let Totum decide</string>
     <string name="label_always">🔁 Always for “%1$s”</string>
-    <string name="label_always_on">🔁 Always for “%1$s” is on</string>
+    <string name="label_always_on">🔁 Always for “%1$s” is on: %2$s</string>
     <string name="label_this_maker">this channel or show</string>
     <string name="item_fact_who_talks">Who talks</string>
     <string name="item_fact_clip">Clip of a longer one</string>

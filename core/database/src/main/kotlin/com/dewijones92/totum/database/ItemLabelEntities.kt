@@ -14,7 +14,10 @@ import com.dewijones92.totum.domain.LabelSource
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Said
 import com.dewijones92.totum.domain.Voices
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /** What one source ([saidBy]) says of an item, or of a whole channel or show ([about]). */
@@ -58,7 +61,7 @@ public class RoomItemLabelStore(
     override fun observe(): Flow<KnownLabels> = dao.observeAll().map { rows ->
         val (items, sources) = rows.partition { it.about == ITEM }
         KnownLabels(items.labels(::MediaItemId), sources.labels { it })
-    }
+    }.flowOn(Dispatchers.Default).conflate()
 
     override suspend fun say(by: LabelSource, said: Map<MediaItemId, Said>): Unit =
         dao.say(said.map { (id, says) -> row(ITEM, id.value, by, says) })

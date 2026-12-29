@@ -75,7 +75,7 @@ internal fun <T> SortAndFilterSheet(
 }
 
 @Composable
-private fun FilterSections(filters: ItemFilters, onFilters: (ItemFilters) -> Unit) {
+internal fun FilterSections(filters: ItemFilters, onFilters: (ItemFilters) -> Unit) {
     val set = { changed: ItemFilters ->
         Diag.log("filter", "filters now $changed (were $filters)")
         onFilters(changed)

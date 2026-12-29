@@ -6,8 +6,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -26,14 +31,20 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.labels.LabelBook
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
+import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.domain.ItemFilters
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.Voices
+import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.assertWordsShowWhole
 import com.dewijones92.totum.ui.mainThreadScope
+import com.dewijones92.totum.ui.player.ItemFactsCard
+import com.dewijones92.totum.ui.player.LocalPlayingItem
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -54,7 +65,7 @@ class SetLabelsByHandTest {
 
     private fun item(id: String, author: String = "Lamp Room") = MediaItem(
         MediaItemId(id),
-        SourceId("show"),
+        SourceId("https://lamps.example.com/feed.xml"),
         "Tide tables $id",
         publishedAt = null,
         duration = null,
@@ -98,11 +109,11 @@ class SetLabelsByHandTest {
         rowsSaying(conversation, 2)
         TestShots.take("labels-set-by-hand")
 
-        tap(words(R.string.label_always_on, "Lamp Room"))
+        tap(words(R.string.label_always_on, "Lamp Room", words(R.string.label_several)))
         rowsSaying(conversation, 1)
     }
 
-    private fun showOnASmallScreen(item: MediaItem) = compose.setContent {
+    private fun showOnASmallScreen(content: @Composable () -> Unit) = compose.setContent {
         val known = book.known.collectAsState()
         val pxPerDp = LocalWindowInfo.current.containerSize.width / WIDTH_DP
         CompositionLocalProvider(
@@ -112,10 +123,7 @@ class SetLabelsByHandTest {
         ) {
             TotumTheme(darkTheme = false) {
                 Surface(Modifier.size(WIDTH_DP.dp, HEIGHT_DP.dp).testTag(SCREEN)) {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        MediaItemRow(item, rowFacts(item, MediaKind.PODCAST), MediaKind.PODCAST, onPlay = {})
-                        SetLabelsSection(item)
-                    }
+                    Column(Modifier.verticalScroll(rememberScrollState())) { content() }
                 }
             }
         }
@@ -133,7 +141,11 @@ class SetLabelsByHandTest {
     @Test
     fun onASmallScreenWithTheLargestLettersTheRowAndEveryChoiceReadInFull() {
         val maker = "The Lamp Room and Tide Tables Hour"
-        showOnASmallScreen(item("one", maker))
+        val one = item("one", maker)
+        showOnASmallScreen {
+            MediaItemRow(one, rowFacts(one, MediaKind.PODCAST), MediaKind.PODCAST, onPlay = {})
+            SetLabelsSection(one)
+        }
         compose.onNodeWithTag(SET_LABELS_TAG).performScrollTo().performClick()
         val clip = words(R.string.label_clip)
         tap(words(R.string.label_several))
@@ -154,6 +166,58 @@ class SetLabelsByHandTest {
             words(R.string.label_always, maker),
         ).forEach(::assertReadsInFull)
         TestShots.take("labels-set-largest-letters")
+    }
+
+    private fun playing(item: MediaItem) = PlaybackState(
+        itemId = item.id,
+        title = item.title,
+        artist = item.author,
+        artworkUrl = null,
+        isPlaying = false,
+        positionMs = 0,
+        durationMs = 60_000,
+        speed = 1f,
+        chapters = emptyList(),
+    )
+
+    @Test
+    fun theFiltersKeepOnlyTheKnownConversationAndTheItemPageSaysWhatNobodyCanTell() {
+        val talk = item("talk")
+        val list = listOf(talk, item("unknown"))
+        book.setByHand(talk) { it.copy(voices = Voices.SEVERAL) }
+        showOnASmallScreen {
+            var filters by remember { mutableStateOf(ItemFilters()) }
+            FilterSections(filters) { filters = it }
+            list.filteredByItems(filters) { it }.forEach { Text(it.title) }
+            // The page has places of its own to read from; the labels and the letters stay those of this test.
+            val labels = LocalItemLabels.current
+            val density = LocalDensity.current
+            ProvidePlayStates(remember { FakeAppContainer() }, onOpenSource = {}) {
+                CompositionLocalProvider(
+                    LocalItemLabels provides labels,
+                    LocalDensity provides density,
+                    LocalPlayingItem provides talk,
+                ) { ItemFactsCard(playing(talk)) }
+            }
+        }
+        rowsSaying("Tide tables unknown", 1)
+
+        tap(words(R.string.filter_conversations))
+        rowsSaying("Tide tables unknown", 0)
+        rowsSaying("Tide tables talk", 1)
+
+        listOf(R.string.filter_voices, R.string.filter_conversations, R.string.filter_clips, R.string.filter_hide_clips)
+            .forEach { assertReadsInFull(words(it)) }
+        TestShots.take("labels-filters-largest-letters")
+
+        val several = words(R.string.label_several) + "\n" + words(R.string.label_by_you)
+        listOf(
+            words(R.string.item_fact_who_talks),
+            several,
+            words(R.string.item_fact_clip),
+            words(R.string.label_cannot_tell),
+        ).forEach(::assertReadsInFull)
+        TestShots.take("labels-on-the-item-page-largest-letters")
     }
 
     private companion object {
