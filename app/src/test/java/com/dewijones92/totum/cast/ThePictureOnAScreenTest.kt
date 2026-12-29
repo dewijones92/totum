@@ -170,6 +170,16 @@ class ThePictureOnAScreenTest {
     }
 
     @Test
+    fun `the same when the Chromecast's session is over before the other TV is known`() = rigged {
+        plays(song("one"))
+        chromecastSession = true
+        on(chromecast)
+        chromecastSession = false
+        on(tv.copy(way = SendWay.DLNA))
+        assertEquals("one-video", shows)
+    }
+
+    @Test
     fun `back from a Chromecast nothing is loaded here, also when its session is over first`() = rigged {
         plays(song("one"))
         val before = playback.played.size

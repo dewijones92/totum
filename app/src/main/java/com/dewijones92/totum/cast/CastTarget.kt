@@ -236,7 +236,7 @@ private class CastMoves(private val container: AppContainer, private val moving:
     private val lastOnPhone = AtomicReference<PlaybackState?>(null)
     private val lastOnTv = AtomicReference<PlaybackState?>(null)
     private val states get() = container.playbackController.state
-    private val there get() = container.playbackController.playsOn.value
+    private val playsOn get() = container.playbackController.playsOn
 
     fun start() {
         container.applicationScope.launch {
@@ -244,8 +244,9 @@ private class CastMoves(private val container: AppContainer, private val moving:
         }
         container.applicationScope.launch {
             CastTarget.screens.map { it != null }.distinctUntilChanged().drop(1).collect { onTv ->
-                if (!onTv && anotherDeviceHas(there)) {
-                    Diag.log("cast", "dewidebug a Chromecast's session ended while ${there?.way} plays: nothing moves")
+                if (!onTv && leftForAnotherDevice(playsOn)) {
+                    val plays = playsOn.value?.way
+                    Diag.log("cast", "dewidebug a Chromecast's session ended while $plays plays: nothing moves")
                 } else {
                     container.operations.showingEach(CAST_MOVE_KEY, moving(onTv)) { moved(onTv) }
                 }
