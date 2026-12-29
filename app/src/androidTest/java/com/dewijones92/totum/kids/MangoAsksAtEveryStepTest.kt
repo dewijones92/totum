@@ -72,9 +72,11 @@ class MangoAsksAtEveryStepTest {
 
     @Test
     fun atEveryFirstStep() = games.withAnimations(on = false) {
+        compose.mainClock.autoAdvance = false
         games.showTheVoyage(Voyage(), fromTheVeryStart = true)
         val asked = Lesson.entries.associateWith { lesson ->
             games.until { games.voyage.lesson == lesson }
+            games.pass(IT_IS_THERE_MS)
             stops.rubOne("${KIDS_LESSON_TAG}0")
             val words = askedWithin(TEN_SECONDS_MS)
             (1 until lesson.things).forEach { stops.rubOne("$KIDS_LESSON_TAG$it") }
@@ -92,7 +94,9 @@ class MangoAsksAtEveryStepTest {
     @Test
     fun whileThePartyDancesAndTheTrainWaits() = games.withAnimations(on = false) {
         games.showTheVoyage(stops.at(Stop.PARTY))
+        compose.mainClock.autoAdvance = false
         stops.open(Stop.PARTY)
+        games.until { games.stillThere(KIDS_CANDLES_TAG) }
         games.touch(KIDS_CANDLES_TAG)
         games.until { games.stillThere(KIDS_GO_ON_TAG) }
         assertTrue("nobody dances", games.stillThere(KIDS_GO_ON_TAG))
@@ -100,6 +104,7 @@ class MangoAsksAtEveryStepTest {
     }
 
     private companion object {
+        const val IT_IS_THERE_MS = 300L
         const val THE_FIRST_WORD_MS = 4_000L
         const val TEN_SECONDS_MS = 10_000L
         const val BEFORE_MANGO_HELPS_MS = 16_000L

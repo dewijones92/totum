@@ -65,7 +65,7 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
     }
     Kitchen()
     val decorated = { now(baking.decorated()) }.takeIf { baking.step.free }
-    val asks = { travels.say(asked ?: "cake") }.takeUnless { baking.finished }
+    val asks = { travels.say(baking.step.asksFor) }.takeUnless { baking.finished }
     StopScreen(travels, look, voice, asked.takeUnless { baking.step.free }, onDone = decorated, asks = asks) {
         OnABoard { board ->
             when (baking.step) {
@@ -117,6 +117,8 @@ private val BakingStep.asked: String?
         BakingStep.CANDLES -> "candle"
         BakingStep.STIR, BakingStep.FRUIT -> null
     }
+
+private val BakingStep.asksFor: String get() = asked ?: "cake"
 
 @Composable
 private fun Kitchen() = Box(Modifier.fillMaxSize()) {
