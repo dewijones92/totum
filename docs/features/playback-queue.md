@@ -322,7 +322,7 @@ above the header, so the toggle and the list share it. Logged: `jumped to the pl
 
 **Just after the page opens it looks once more (29 Dec 2026; the choice is Claude's).** An item asked for on another tab, or by back and
 forward, reaches the queue a moment later, so a page opened at once jumped for the old item and stayed there. When another item becomes
-the playing one within 5 seconds of opening and the list has not been moved, it jumps to that one too, if its row is not on the screen.
+the playing one within 5 seconds of opening and the list has not been moved, it jumps to that one too, if nothing of its row is on the screen: a row that shows in part may be the one that was just tapped.
 Later than that, or once the list was moved, it stays: it would move under somebody who is reading it. Logged: `another item
 started just after the queue opened`, or `another item started just after <queue> opened; the list was moved, so it stays`. Tests: `JumpToPlayingLandsOnItTest`.
 
