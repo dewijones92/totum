@@ -61,7 +61,7 @@ internal fun FirstLesson(lesson: Lesson, travels: Travels, look: Look) = key(les
 private fun Taught(lesson: Lesson, travels: Travels, look: Look) {
     var steps by remember { mutableStateOf(FirstSteps(lesson)) }
     val practice = LocalPractice.current
-    val word = steps.asked?.takeIf { lesson == Lesson.WORD }?.let { FirstSteps.WORDS[it].word.value }
+    val word = steps.asked?.takeIf { lesson == Lesson.WORD }?.let(lesson::asksFor)
     LaunchedEffect(Unit) { word?.let { travels.say(it) } }
     LaunchedEffect(steps.finished) {
         if (!steps.finished) return@LaunchedEffect
@@ -78,7 +78,8 @@ private fun Taught(lesson: Lesson, travels: Travels, look: Look) {
         travels.tells(if (right) Happening.InPlace else Happening.SomethingElse)
     }
     Scenery(Place.MEADOW, Air(night = false), look.clock, Modifier.fillMaxSize())
-    StopScreen(travels, look, travels.voice, word) {
+    val asks = steps.asked?.let { next -> { travels.say(lesson.asksFor(next)) } }
+    StopScreen(travels, look, travels.voice, word, asks = asks) {
         OnABoard { board ->
             when (lesson) {
                 Lesson.FLOWERS -> Flowers(board, steps, look, ::touch)
@@ -91,13 +92,20 @@ private fun Taught(lesson: Lesson, travels: Travels, look: Look) {
     if (steps.finished) Petals()
 }
 
+private fun Lesson.asksFor(nth: Int): String = when (this) {
+    Lesson.FLOWERS -> VISITORS[nth].second
+    Lesson.CLOUDS -> "rainbow"
+    Lesson.COLOUR -> "red"
+    Lesson.WORD -> FirstSteps.WORDS[nth].word.value
+}
+
 private fun Travels.answers(lesson: Lesson, nth: Int, now: FirstSteps, right: Boolean) = when (lesson) {
-    Lesson.FLOWERS -> say(VISITORS[nth].second, after = Noise.CHIME)
+    Lesson.FLOWERS -> say(lesson.asksFor(nth), after = Noise.CHIME)
     Lesson.CLOUDS -> sounds(Noise.PUFF)
-    Lesson.COLOUR -> say("red", after = Noise.SPLASH)
+    Lesson.COLOUR -> say(lesson.asksFor(nth), after = Noise.SPLASH)
     Lesson.WORD -> {
-        val said = FirstSteps.WORDS[nth].word.value
-        val then = now.asked?.let { FirstSteps.WORDS[it].word.value }
+        val said = lesson.asksFor(nth)
+        val then = now.asked?.let(lesson::asksFor)
         val noise = if (!right) Noise.NUDGE else if (now.finished) Noise.TOOT else Noise.CHIME
         say(listOfNotNull(said, then), after = noise)
     }

@@ -32,6 +32,8 @@ With animations off, both stand still. The hand is a share of the board, between
 
 - The hand waits until nothing sounds, and Mango waits until the hand has shown its movement.
 - With nobody touching, Mango asks again after 6 seconds of quiet, then after 14 and 28 more, and then goes quiet until somebody touches the screen (`Guide.ASKS_AFTER_MS`). The four games follow the same rule.
+- That holds at every step where something is left to do, also at the first steps, at each step of the bakery and while the party dances and 🚂 waits. Where a step asks for no word of its own, Mango says what is being made or looked for: the cake, the rainbow, red, the guest of the next bud.
+- An ask is no help. It moves no level and no size, so looking on costs a child nothing.
 - `SoundsInTurn` is the one queue: a word that has begun is said to its end, also when a child acts in the middle of it. The sound of a touch comes at once. Of all that waits only the newest is said.
 - It is silent at once when the app leaves the screen, when the evening comes and when the visit ends. A tune or a row of beats is waited for to its end, like a word. Only one sound that lasts over 10 seconds is not (none of ours does), so the hand comes also when the voice hangs.
 

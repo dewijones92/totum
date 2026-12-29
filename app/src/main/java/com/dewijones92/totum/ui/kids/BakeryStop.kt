@@ -65,7 +65,8 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
     }
     Kitchen()
     val decorated = { now(baking.decorated()) }.takeIf { baking.step.free }
-    StopScreen(travels, look, voice, asked.takeUnless { baking.step.free }, onDone = decorated) {
+    val asks = { travels.say(asked ?: "cake") }.takeUnless { baking.finished }
+    StopScreen(travels, look, voice, asked.takeUnless { baking.step.free }, onDone = decorated, asks = asks) {
         OnABoard { board ->
             when (baking.step) {
                 BakingStep.EGGS -> Eggs(board, baking) { egg ->

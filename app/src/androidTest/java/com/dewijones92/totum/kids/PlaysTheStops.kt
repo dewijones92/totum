@@ -156,7 +156,7 @@ internal class PlaysTheStops(private val compose: ComposeContentTestRule, privat
         games.touch(KIDS_GO_ON_TAG)
     }
 
-    private fun stirs() {
+    fun stirs() {
         compose.onNodeWithTag(KIDS_BOWL_TAG).performTouchInput {
             val middle = Offset(center.x, center.y * 0.9f)
             fun at(turn: Float) = (turn * 2 * PI.toFloat()).let { middle + Offset(cos(it), sin(it)) * (width * 0.3f) }

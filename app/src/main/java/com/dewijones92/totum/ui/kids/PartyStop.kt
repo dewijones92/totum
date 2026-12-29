@@ -88,8 +88,7 @@ internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
     }
     Evening()
     val done = { travels.finish(voyage.luggage.copy(cake = cake)) }.takeIf { dances }
-    val asks = { travels.say("happy-birthday") }.takeUnless { dances }
-    StopScreen(travels, look, voice, "happy-birthday", onDone = done, asks = asks) {
+    StopScreen(travels, look, voice, "happy-birthday", onDone = done) {
         OnABoard { board ->
             val seats = if (board.wide > board.high) SIDEWAYS else UPRIGHT
             Guests(board, seats, travels, look.clock, dances)
