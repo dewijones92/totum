@@ -118,6 +118,7 @@ class KidsCorner(
 
     fun hear(clip: Clip) {
         if (lock.locked.value) return Diag.log(TAG, "locked for a child; the page plays nothing")
+        voice.stop()
         voice.say(listOf(clip))
     }
 

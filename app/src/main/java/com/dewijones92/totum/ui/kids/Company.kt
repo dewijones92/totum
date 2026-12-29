@@ -7,24 +7,37 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.reminders.kit.HoldScreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
-internal class Company {
+internal class Company(private val endsInMs: () -> Long? = { null }) {
     var here by mutableStateOf(true)
     var touches by mutableIntStateOf(0)
     var held by mutableStateOf(false)
+    var there by mutableStateOf(true)
+    val stays: Boolean get() = endsInMs().let { it == null || it > 0 }
+
+    suspend fun isBack() {
+        if (!there) snapshotFlow { there }.first { it }
+    }
 }
 
 @Composable
-internal fun rememberCompany(): Company {
-    val company = remember { Company() }
+internal fun rememberCompany(endsInMs: () -> Long?): Company {
+    val company = remember { Company(endsInMs) }
+    LifecycleStartEffect(company) {
+        company.there = true
+        onStopOrDispose { company.there = false }
+    }
     LaunchedEffect(company.touches) {
         company.here = true
         delay(RESTS_AFTER_MS)

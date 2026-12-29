@@ -155,13 +155,16 @@ class TheWayOutOfTheGamesTest {
         assertEquals("the hold did not unlock", 1, games.unlocks)
         icon().performTouchInput { up() }
         after(KidsGamesShown.ROUND_ENDS_MS)
-        assertEquals("the hold did something in the game too", before, theRound())
+        val held = theRound()
+        assertEquals("the hold changed the cards or the language too", before.first, held.first)
+        val since = held.second.drop(before.second.size).flatten().map { it.word.value }
+        assertEquals("more than Mango's question was heard", emptyList<String>(), since.filter { it != "train" })
 
         games.tap(0)
         after(KidsGamesShown.ROUND_ENDS_MS)
         val answered = theRound()
-        assertNotEquals("an answer is not seen in the cards", before.first, answered.first)
-        assertNotEquals("an answer is not heard", before.second, answered.second)
+        assertNotEquals("an answer is not seen in the cards", held.first, answered.first)
+        assertNotEquals("an answer is not heard", held.second, answered.second)
     }
 
     @Test

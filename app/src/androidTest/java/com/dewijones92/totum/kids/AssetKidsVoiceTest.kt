@@ -47,6 +47,19 @@ class AssetKidsVoiceTest {
     }
 
     @Test
+    fun aWordThatIsBeingSaidIsNotCutOffByTheNextOne() {
+        val (dog, train) = listOf("dog", "train").map { Clip(WordId(it), Language.WELSH) }
+        val began = SystemClock.elapsedRealtime()
+        assertTrue("nothing plays", startsToSay(listOf(dog)))
+        onMain { voice.say(listOf(train)) }
+        assertEquals("the first word is gone", dog, voice.saying.value)
+        assertTrue("the second word never came", eventually(ENDS_WITHIN_MS) { voice.saying.value == train })
+        val took = SystemClock.elapsedRealtime() - began
+        assertTrue("the first word had only ${took}ms of its ${lengthOf(dog)}ms", took > lengthOf(dog) * 9 / 10)
+        assertEquals(emptyList<String>(), troubles)
+    }
+
+    @Test
     fun aSoundMadeInCodeComesFirstAndThenTheWord() {
         val egg = Clip(WordId("egg"), Language.WELSH)
         var saidAtOnce: Clip? = egg
@@ -93,6 +106,7 @@ class AssetKidsVoiceTest {
     private fun startsToSay(clips: List<Clip>): Boolean {
         var speaks = false
         onMain {
+            voice.stop()
             voice.say(clips)
             speaks = voice.saying.value == clips.first()
         }

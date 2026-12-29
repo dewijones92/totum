@@ -46,6 +46,6 @@ internal class PlaysTheMusic(private val games: KidsGamesShown) {
 
     private companion object {
         const val ROUNDS = 3
-        const val LISTENS_MS = 4_500L
+        const val LISTENS_MS = 3_400L
     }
 }
