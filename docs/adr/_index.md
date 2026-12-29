@@ -332,3 +332,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 327 | [A picture that fails here never stops the queue](0327-a-picture-that-fails-here-never-stops-the-queue.md) | Accepted |
 | 328 | [Gradle asks Google's copy of Maven Central first, and goes on when it fails](0328-gradle-asks-googles-copy-of-maven-central-first.md) | Accepted |
 | 331 | [A jump made during a rescue is kept](0331-a-jump-made-during-a-rescue-is-kept.md) | Accepted |
+| 351 | [A new choice for the sound is heard on the TV at once](0351-a-new-choice-for-the-sound-is-heard-on-the-tv-at-once.md) | Accepted |

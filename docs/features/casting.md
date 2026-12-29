@@ -261,7 +261,7 @@ of picture and sound ahead (50 MB at most, 20 s at least), tells the phone when 
 is, and has up to five lower pictures in its manifest. The phone tells it to go down after stalls, or before one when the link
 does not carry the picture and the buffer runs dry, and up again after a calm minute. Nothing starts again for that. The page
 adds up small pieces to measure the link, so 144p finds out too that it is better. A new boost or speech gate makes it fetch
-sound and picture again, all but the next 8 s (20 s while the picture is lowered). It says "⏳ Waiting for more of it to arrive: the link gives … Mbit/s now", and "🐢 The link is slow, so the picture is …p" for as
+sound and picture again, all but the next 8 s (20 s while the picture is lowered), and the phone gives it none of the sound it made before (ADR 351). It says "⏳ Waiting for more of it to arrive: the link gives … Mbit/s now", and "🐢 The link is slow, so the picture is …p" for as
 long as it is lowered. When it stands still with film in hand (a PC that slept, for example) it says 😴 and starts itself again
 at the same place. Logs: `[screen] screen … flow: …` every 30 s, `… the picture goes down/up from … to … because …`, `… plays
 again after waiting …ms`, `… has media in hand but stands still`. Checked in CI by `tools/cast-bench/screen/slow-link-check.py`;
@@ -663,8 +663,21 @@ asked for. The device sees one address of ours, good for that item only.
 - The volume boost and Skip silences do not change a file that is sent as it is. The card says so, for whichever of them is switched on.
 - The boost button is not lit then. It says `🔇 Not on <TV>: it gets the original. On this phone: <the setting>`, also when it is switched on in
   the middle of a film. It can still be pressed: that changes the setting of this phone, or of the player of the Pi that is shown. In a report:
-  `boost=… now; its sound goes as it is=…` and `boost …: <TV> gets the sound without it`.
+  `boost=… now; its sound goes as it is=…` and `the boost button is on … and says …`.
 - In a report: `the original, <kind>, <bytes>` with who it was given to, and `not given as its original: <why>`.
+
+## A new boost while a TV plays (2026-12-29, [ADR 351](../adr/0351-a-new-choice-for-the-sound-is-heard-on-the-tv-at-once.md))
+
+Press the volume boost, or the setting that lifts only speech, while a device plays the sound that the phone works on, and it is heard there in
+the same item. About a second after your last tap the item is sent again from its place, and the button says `⏳ On its way to <TV>` until the
+device plays the new sound. The PC page plays on and fetches the sound anew.
+
+- Paused: `⏸️ <TV> gets this when you press play`. In the last seconds: `⏭️ This one is nearly over, so <TV> gets it with the next`.
+- A device that has not asked for the new sound after 45 s: `🔇 <TV> did not take the new sound yet`. It goes on with the old one.
+- The original file, a live stream and a stream that is only passed on do not change, so nothing is sent.
+- In a report: `<id>: boost … while it plays there: …`, `<id>: sent again for its sound, because …`, `the first piece of its sound is asked for,
+  made with …`, `the new sound is there …ms after it was sent` or `the new sound is still not there after …ms`.
+- Not tried on a real TV. In CI the real app sends to a stand-in for a DLNA TV, and the sound that it fetches after the tap is measured.
 
 ## The next way when a device refuses (2026-12-28, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md))
 
