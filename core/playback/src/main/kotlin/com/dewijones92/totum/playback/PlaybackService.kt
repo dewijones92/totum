@@ -37,7 +37,6 @@ import com.dewijones92.totum.extractors.totumExtractors
 import com.dewijones92.totum.playback.cast.CastHost
 import com.dewijones92.totum.playback.cast.CastReceiverWatch
 import com.dewijones92.totum.playback.cast.CastSessions
-import com.dewijones92.totum.playback.cast.OnlyWaitsHere
 import com.dewijones92.totum.playback.cast.CastStandIn
 import com.dewijones92.totum.playback.cast.CastStatus
 import com.dewijones92.totum.playback.cast.CastStepDownWatch
@@ -45,6 +44,7 @@ import com.dewijones92.totum.playback.cast.CastStreams
 import com.dewijones92.totum.playback.cast.CodecRefusals
 import com.dewijones92.totum.playback.cast.GoneDevice
 import com.dewijones92.totum.playback.cast.NearbyCastSession
+import com.dewijones92.totum.playback.cast.OnlyWaitsHere
 import com.dewijones92.totum.playback.cast.PcScreens
 import com.dewijones92.totum.playback.cast.PlayServices
 import com.dewijones92.totum.playback.cast.PrefsMemoryStore

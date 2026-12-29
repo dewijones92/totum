@@ -18,8 +18,9 @@ internal class GoneDevices(now: () -> Long) {
      */
     fun told(gone: WentAway?, count: Int): WentAway? {
         val isNews = losses.rose(count)
-        known.value = gone
+        // First, so that whoever hears of the loss and presses Play at once finds the item waiting here.
         if (gone == null || isNews) waits.since(gone)
+        known.value = gone
         return gone?.takeIf { isNews && !it.wasOver }
     }
 }

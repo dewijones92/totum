@@ -30,6 +30,7 @@ import com.dewijones92.totum.support.SilentWav
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -125,9 +126,13 @@ class ADeviceThatGoesAwayPausesHereTest {
         calls { page.says(THERE_MS) }
         until("the phone knows the place") { (controller.state.value?.positionMs ?: 0) >= THERE_MS }
 
+        // Unconfined, so Play is pressed in the moment of the news and not after the player's own word has come in too.
+        val pressed = launch(Dispatchers.Unconfined) {
+            controller.wentAway.first { it != null }
+            controller.togglePlayPause()
+        }
         calls { page.closes() }
-        withTimeoutOrNull(TIMEOUT_MS) { controller.wentAway.first { it != null } }
-        controller.togglePlayPause()
+        assertNotNull("nothing told of the loss", withTimeoutOrNull(TIMEOUT_MS) { pressed.join() })
 
         until("it plays here, from there") {
             val now = controller.state.value
