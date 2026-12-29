@@ -211,9 +211,15 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     fun untilItIsQuiet() = until { !voice.sounding.value }
 
-    fun until(so: () -> Boolean) {
+    fun assertSays(word: String) {
+        fun last() = voice.said.lastOrNull().orEmpty().map { it.word.value }
+        until(SAYS_WITHIN_MS) { last() == listOf(word) }
+        assertEquals(listOf(word), last())
+    }
+
+    fun until(atMostMs: Long = AT_MOST_MS, so: () -> Boolean) {
         var passed = 0L
-        while (passed < AT_MOST_MS && !so()) {
+        while (passed < atMostMs && !so()) {
             pass(A_WHILE_MS)
             passed += A_WHILE_MS
         }
@@ -292,6 +298,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         private const val TOUCHED_DP = 64f
         private const val A_WHILE_MS = 300L
         private const val AT_MOST_MS = 30_000L
+        private const val SAYS_WITHIN_MS = 1_500L
         private const val SMALLEST_DP = 63.5f
         private const val A_PIXEL = 1.01f
         private const val SETTINGS_WITHIN_MS = 5_000L

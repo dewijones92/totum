@@ -41,6 +41,7 @@ Each rule is small and in `lib/kids`. What they share on the screen is shared in
 
 - A ring and a whale wait. No stop measures time.
 - Every key and every drum sounds, also one that was not asked for: it is music, not a mistake. Another beat plays the pattern again from its start, and nothing that was done is lost. Whoever asks to hear it again begins it again too, and that is no slip.
+- The train over the rainbow counts as over when the finger is nearly at the end (93 %), so a finger that is lifted a little early does not miss the finale.
 - Another instrument lets itself be heard, and then the hidden one comes again, so the two can be compared.
 
 ### What the game does by itself waits for the voice

@@ -82,10 +82,12 @@ internal fun BoxScope.Followed(
                 var last = down.position
                 finger(last, last)
                 drag(down.id) { change ->
-                    val by = (change.position - last) / BETWEEN.toFloat()
-                    repeat(BETWEEN) {
-                        finger(last, last + by)
-                        last += by
+                    val from = last
+                    val by = change.position - from
+                    (1..BETWEEN).forEach { nth ->
+                        val to = if (nth == BETWEEN) change.position else from + by * (nth / BETWEEN.toFloat())
+                        finger(last, to)
+                        last = to
                     }
                 }
             }

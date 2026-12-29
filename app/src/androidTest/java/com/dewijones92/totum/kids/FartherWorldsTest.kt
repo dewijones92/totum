@@ -42,8 +42,6 @@ class FartherWorldsTest {
     private val games = KidsGamesShown(compose)
     private val stops = PlaysTheStops(compose, games)
 
-    private fun lastWord() = games.voice.said.flatten().last().word.value
-
     private fun assertDone(stop: Stop) = assertTrue("$stop is not done", stop in games.voyage.stickers)
 
     @Test
@@ -104,7 +102,7 @@ class FartherWorldsTest {
         games.touch(KIDS_TO_THE_ALBUM_TAG)
         TestShots.take("kids-album-meadow-tablet")
         games.touch("${KIDS_KEPT_TAG}1")
-        assertEquals("music", lastWord())
+        games.assertSays("music")
         assertArrayEquals("not the own tune", Instrument.PIANO.song(own), games.voice.before.last())
     }
 
@@ -150,7 +148,7 @@ class FartherWorldsTest {
         stops.music.sounds(other)
         assertEquals(hidden, stops.music.heard())
         stops.music.sounds(hidden)
-        assertEquals(hidden.word.value, lastWord())
+        games.assertSays(hidden.word.value)
     }
 
     @Test
@@ -188,7 +186,12 @@ class FartherWorldsTest {
     }
 
     @Test
-    fun aFingerDrivesTheTrainOverTheRainbow() {
+    fun aFingerDrivesTheTrainOverTheRainbow() = overTheRainbow(liftedAt = 1f)
+
+    @Test
+    fun aFingerThatIsLiftedALittleEarlyStillDrivesTheTrainOverTheRainbow() = overTheRainbow(liftedAt = 0.95f)
+
+    private fun overTheRainbow(liftedAt: Float) {
         games.showTheVoyage(stops.at(Stop.RAINBOW), widthDp = 1280, heightDp = 800)
         stops.open(Stop.RAINBOW)
         compose.onNodeWithTag(KIDS_BOW_TAG).performTouchInput {
@@ -198,11 +201,10 @@ class FartherWorldsTest {
                 middle + Offset(cos(it) * reach, sin(it) * reach * 0.7f)
             }
             down(at(0f))
-            (1..50).forEach { moveTo(at(it / 50f)) }
+            (1..50).forEach { moveTo(at(liftedAt * it / 50f)) }
             up()
         }
-        compose.waitForIdle()
-        assertEquals("rainbow", lastWord())
+        games.assertSays("rainbow")
         games.pass(ENDS_MS)
         assertDone(Stop.RAINBOW)
     }
@@ -214,7 +216,7 @@ class FartherWorldsTest {
         val wanted = stops.market.wanted()
         val other = Paint.entries.first { it !in wanted.from }
         games.touch("$KIDS_POT_TAG${other.ordinal}")
-        assertEquals(wanted.word.value, lastWord())
+        games.assertSays(wanted.word.value)
         stops.market.mix()
         assertTrue("the mixed colour is not said", games.voice.said.last().any { it.word == wanted.word })
     }

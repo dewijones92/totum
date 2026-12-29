@@ -1,6 +1,7 @@
 package com.dewijones92.totum.kids
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,6 +21,16 @@ class FestivalTest {
         assertTrue(stepped.last().done)
         assertEquals(RainbowRide.GUESTS, Festival.GUESTS.size)
         Festival.GUESTS.forEach { Words[it.word] }
+    }
+
+    @Test
+    fun `a finger that is lifted a little before the end still brings the train over`() {
+        fun driven(until: Float) = (1..50).fold(RainbowRide()) { ride, nth -> ride.to(until * nth / 50) }
+        listOf(0.94f, 0.999999f, 1f).forEach { assertTrue("lifted at $it", driven(it).done) }
+        val halfway = driven(0.9f)
+        assertFalse("the last guest has only just got on", halfway.done)
+        assertEquals(RainbowRide.GUESTS, halfway.aboard)
+        assertTrue(halfway.to(1f).done)
     }
 
     @Test

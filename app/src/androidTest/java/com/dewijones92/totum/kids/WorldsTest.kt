@@ -72,7 +72,7 @@ class WorldsTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("${KIDS_BABY_TAG}0-out").assertIsDisplayed()
-        assertEquals("dinosaur", games.voice.said.last().single().word.value)
+        games.assertSays("dinosaur")
     }
 
     @Test
@@ -96,7 +96,7 @@ class WorldsTest {
         compose.onNodeWithTag("${KIDS_WALL_TAG}2", useUnmergedTree = true).assertDoesNotExist()
         games.touch("${KIDS_BLOCK_TAG}0")
         compose.onNodeWithTag("${KIDS_WALL_TAG}0", useUnmergedTree = true).assertIsDisplayed()
-        assertEquals("one", games.voice.said.last().single().word.value)
+        games.assertSays("one")
     }
 
     @Test
@@ -154,6 +154,6 @@ class WorldsTest {
         games.showTheVoyage(next, widthDp = 1280, heightDp = 800, fromTheVeryStart = true)
         stops.open(Stop.BRIDGE)
         TestShots.take("kids-story-opens-harbour")
-        assertEquals("bridge", games.voice.said.last().single().word.value)
+        games.assertSays("bridge")
     }
 }
