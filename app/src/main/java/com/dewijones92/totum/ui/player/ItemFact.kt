@@ -2,14 +2,19 @@ package com.dewijones92.totum.ui.player
 
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
+import com.dewijones92.totum.domain.Clip
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.ItemLabels
 import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PiSays
 import com.dewijones92.totum.domain.Picture
+import com.dewijones92.totum.domain.Told
 import com.dewijones92.totum.domain.Transfer
+import com.dewijones92.totum.domain.Voices
+import com.dewijones92.totum.domain.canHaveLabels
 import com.dewijones92.totum.domain.keptWhere
 import com.dewijones92.totum.domain.opensExternally
 import com.dewijones92.totum.domain.picture
@@ -31,6 +36,8 @@ sealed interface ItemFact {
     data class Album(val title: String) : ItemFact
     data class Kind(val kind: MediaContentKind, val isVideo: Boolean) : ItemFact
     data object MembersOnly : ItemFact
+    data class WhoTalks(val told: Told<Voices>?) : ItemFact
+    data class FromALonger(val told: Told<Clip>?) : ItemFact
     data class Chapters(val count: Int) : ItemFact
     data class Subtitles(val languages: List<String>) : ItemFact
     data class Skips(val count: Int) : ItemFact
@@ -57,9 +64,11 @@ fun itemFacts(
     elsewhere: OtherPlace? = null,
     reached: NotedPlace? = null,
     nothingHere: Boolean = offline !is DownloadState.Downloading,
+    labels: ItemLabels? = null,
 ): List<ItemFact> = listOfNotNull(device?.let(ItemFact::Device), reached?.fact(), elsewhere?.let(ItemFact::Elsewhere)) +
     whenAndHowLong(item, state, pagePublished) +
     whoAndWhat(item, state) +
+    labelFacts(item, labels) +
     whatPlaybackKnows(
         item,
         state,
@@ -106,6 +115,14 @@ private fun whoAndWhat(item: MediaItem?, state: PlaybackState): List<ItemFact> =
     add(ItemFact.Kind(item?.contentKind ?: state.contentKind, isVideo = video))
     if (item?.membersOnly == true) add(ItemFact.MembersOnly)
 }
+
+/** Said here also when nobody can tell, so that it is clear that a row says nothing on purpose. */
+private fun labelFacts(item: MediaItem?, labels: ItemLabels?): List<ItemFact> =
+    if (labels != null && item?.canHaveLabels == true) {
+        listOf(ItemFact.WhoTalks(labels.voices), ItemFact.FromALonger(labels.clip))
+    } else {
+        emptyList()
+    }
 
 private fun whatPlaybackKnows(
     item: MediaItem?,

@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
+import androidx.media3.common.Player
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
@@ -21,6 +22,7 @@ import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.support.DeviceRadios
 import com.dewijones92.totum.support.GappedWav
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import com.dewijones92.totum.support.PictureWithTheSound
 import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.SilenceTakenOut
 import com.dewijones92.totum.support.SoundInterruptions
@@ -32,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -147,14 +150,16 @@ class SilenceIsReallyCutTest {
     fun `a notification that sounds meanwhile is not taken for silence left in`() = runBlocking(Dispatchers.Main) {
         controller.setSkipSilence(true)
         val id = "gapped-wav-interrupted"
+        // More talk than pauses: with mostly pauses a slow machine never fills the output and hears the sound too late.
+        wav.writeBytes(GappedWav.bytes(bursts = TALK_BURSTS, toneMs = TALK_MS, gapMs = GAP_MS))
         playFromTheStart(item(id, wav))
         awaitMoving(id)
-        val notification = launch { soundANotification(context, NOTIFICATION_MS) }
+        val notification = launch { soundANotification(context, NOTIFICATION_MS) { awaitHeldBack() } }
         val tookMs = timeToEnd(id)
         notification.join()
 
         assertTrue("the sound never held the podcast back (${heldBackMs}ms)", heldBackMs >= NOTIFICATION_MS / 2)
-        assertCut("interrupted podcast", tookMs)
+        assertCut("interrupted podcast", tookMs, pauses = TALK_BURSTS, toneMs = TALK_MS)
     }
 
     @Test
@@ -216,21 +221,17 @@ class SilenceIsReallyCutTest {
                 )
             }
             val inSound = frames.count { (it % FRAMES_PER_BURST) < FRAMES_PER_TONE }
-            val perBurst = frames.groupingBy { it / FRAMES_PER_BURST }.eachCount().toSortedMap()
+            val picture = PictureWithTheSound(frames, said(), FRAMES_PER_BURST, FRAMES_PER_TONE)
             Log.i(
                 TAG,
                 "dewidebug silence-cut picture shown=${frames.size} inSound=$inSound " +
-                    "perBurst=$perBurst last=${frames.lastOrNull()}"
+                    "inEachPause=${picture.inEachPause} leftOut=${picture.leftOut} last=${frames.lastOrNull()}"
             )
             assertTrue(
                 "no frame was ever drawn, so nothing here says anything about the picture",
                 frames.size >= MIN_FRAMES_SHOWN
             )
-            assertTrue(
-                "the picture fell behind the sound: only $inSound of ${frames.size} drawn frames were from the " +
-                    "sound, the rest from pauses the sound had already cut ($perBurst)",
-                inSound >= frames.size * IN_SOUND_SHARE,
-            )
+            assertNull("the picture did not stay with the sound (${picture.inEachPause})", picture.fault)
             assertTrue(
                 "the picture never reached the end with the sound (last frame ${frames.lastOrNull()})",
                 (frames.lastOrNull() ?: 0) >= LAST_BURST_FIRST_FRAME,
@@ -269,6 +270,14 @@ class SilenceIsReallyCutTest {
             it.isPlaying && it.positionMs > 0
         }
         assertNotNull("$id never started; playing ${PlaybackWaits.whatIsActuallyPlaying(controller)}", moving)
+    }
+
+    private suspend fun awaitHeldBack() {
+        withTimeoutOrNull(TIMEOUT_MS) {
+            while (controller.player?.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE) {
+                delay(PlaybackWaits.POLL_MS)
+            }
+        }
     }
 
     private fun asset(name: String): File = File(context.cacheDir, name).also { file ->
@@ -314,9 +323,15 @@ class SilenceIsReallyCutTest {
      *
      * The player is stopped first: it writes the count when its sound is thrown away, and not by itself at the end.
      */
-    private suspend fun assertCut(what: String, tookMs: Long, pauses: Int = GAPS, speed: Float = 1f) {
+    private suspend fun assertCut(
+        what: String,
+        tookMs: Long,
+        pauses: Int = GAPS,
+        toneMs: Int = TONE_MS,
+        speed: Float = 1f,
+    ) {
         controller.player?.stop()
-        val audioMs = pauses * (TONE_MS + GAP_MS).toLong()
+        val audioMs = pauses * (toneMs + GAP_MS).toLong()
         val enoughMs = pauses * GAP_MS - GAP_MS / 2L
         fun takenOut() = SilenceTakenOut(said(), audioMs)
         withTimeoutOrNull(COUNT_MS) { while (takenOut().totalMs < enoughMs) delay(PlaybackWaits.POLL_MS) }
@@ -363,13 +378,14 @@ class SilenceIsReallyCutTest {
 
         // As long as the sound that held these tests back in CI, and under the 3 s after which talk is rewound.
         const val NOTIFICATION_MS = 2_300L
+        const val TALK_BURSTS = 3
+        const val TALK_MS = 3_000
         const val FRAME_EDGE = 64
         const val READER_IMAGES = 4
         const val FRAMES_PER_BURST = 45
         const val FRAMES_PER_TONE = 15
         const val LAST_BURST_FIRST_FRAME = (BURSTS - 1) * FRAMES_PER_BURST
         const val MIN_FRAMES_SHOWN = 60
-        const val IN_SOUND_SHARE = 0.85
         const val LUMA_FLOOR = 16
         const val LUMA_STEP = 10
         const val FINE_STEPS = 20

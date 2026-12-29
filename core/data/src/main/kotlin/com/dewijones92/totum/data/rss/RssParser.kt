@@ -5,6 +5,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FeedDates
 import com.dewijones92.totum.common.SafeXml
 import com.dewijones92.totum.common.Vitals
+import com.dewijones92.totum.data.labels.NamedPerson
 import com.dewijones92.totum.data.xml.childElements
 import com.dewijones92.totum.data.xml.firstChildElement
 import com.dewijones92.totum.data.xml.firstChildText
@@ -50,6 +51,9 @@ public data class ParsedEpisode(
     val chaptersUrl: String? = null,
     val transcripts: List<ParsedTranscript> = emptyList(),
     val availableUntil: Instant? = null,
+    /** Who is in it (`<podcast:person>`): the episode's own list, or the show's when the episode has none. */
+    val people: List<NamedPerson> = emptyList(),
+    val isTrailer: Boolean = false,
 )
 
 public data class ParsedTranscript(val url: String, val type: String?, val language: String?)
@@ -80,7 +84,8 @@ public class RssParser {
             ?: return RssParseResult.Failure("Feed has no channel title")
 
         val unreadable = UnreadableDates()
-        val episodes = channel.childElements("item").map { it.toEpisode(unreadable) }
+        val everyWeek = channel.people()
+        val episodes = channel.childElements("item").map { it.toEpisode(unreadable, everyWeek) }
         reportUnreadableDates(title, episodes.size, unreadable)
 
         return RssParseResult.Success(
@@ -95,7 +100,10 @@ public class RssParser {
         )
     }
 
-    private fun Element.toEpisode(unreadable: UnreadableDates): ParsedEpisode = ParsedEpisode(
+    private fun Element.toEpisode(
+        unreadable: UnreadableDates,
+        everyWeek: List<NamedPerson>,
+    ): ParsedEpisode = ParsedEpisode(
         guid = firstChildText("guid"),
         title = firstChildText("title") ?: UNTITLED_EPISODE,
         author = firstChildText("itunes:author") ?: firstChildText("author"),
@@ -115,7 +123,15 @@ public class RssParser {
                 )
             }
         },
+        people = people().ifEmpty { everyWeek },
+        isTrailer = firstChildText("itunes:episodeType").equals("trailer", ignoreCase = true),
     )
+
+    /** Without a role a person is a host; that is what the tag's own rules say. */
+    private fun Element.people(): List<NamedPerson> = childElements("podcast:person").mapNotNull { person ->
+        val name = person.textContent.trim().ifBlank { null } ?: return@mapNotNull null
+        NamedPerson(name, person.getAttribute("role").trim().ifBlank { "host" })
+    }
 
     private fun Element.itunesImage(): String? =
         firstChildElement("itunes:image")?.getAttribute("href")?.trim()?.ifBlank { null }

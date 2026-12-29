@@ -17,6 +17,8 @@ public class HomePiCall(
     private val token: () -> String,
     private val diagTag: String = DEFAULT_TAG,
     private val misses: PiRouteMisses = PiRouteMisses.process,
+    /** False where an answer holds names, labels or addresses: then the log is told that it was bad, and not how. */
+    private val quotesAnswers: Boolean = true,
 ) {
     public suspend fun <T> call(
         what: String,
@@ -41,11 +43,12 @@ public class HomePiCall(
                     val text = response.body.string()
                     if (response.isSuccessful) {
                         runCatching { HomeAnswer.Ok(read(text)) }.getOrElse {
-                            Diag.warn(diagTag, "$what -> unreadable answer: ${text.take(LOGGED)}", it)
+                            val why = it.takeIf { quotesAnswers }
+                            Diag.warn(diagTag, "$what -> unreadable answer: ${quoted(text)}", why)
                             HomeAnswer.No(MADE_NO_SENSE)
                         }
                     } else {
-                        Diag.warn(diagTag, "$what -> HTTP ${response.code}: ${text.take(LOGGED)}")
+                        Diag.warn(diagTag, "$what -> HTTP ${response.code}: ${quoted(text)}")
                         val error = errorOf(text)
                         val tooOld = isUnknownRoute(error)
                         if (tooOld) misses.record(what)
@@ -57,6 +60,9 @@ public class HomePiCall(
                 HomeAnswer.No(DID_NOT_ANSWER, unreachable = true)
             }
         }
+
+    private fun quoted(answer: String): String =
+        if (quotesAnswers) answer.take(LOGGED) else "${answer.length} character(s), not quoted"
 
     private fun errorOf(text: String): String? =
         runCatching { AskJson.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()

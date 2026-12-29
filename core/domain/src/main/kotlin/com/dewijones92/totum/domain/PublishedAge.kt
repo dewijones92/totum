@@ -140,7 +140,7 @@ public fun MediaItem.fillingSilenceFrom(resolved: MediaItem): MediaItem {
         description = description ?: resolved.description,
         viewsText = viewsText ?: resolved.viewsText,
         chapters = chapters.ifEmpty { resolved.chapters },
-    ).placedFrom(resolved)
+    ).placedFrom(resolved).asAShortIfItIsOne()
     return if (filled == this) this else filled
 }
 

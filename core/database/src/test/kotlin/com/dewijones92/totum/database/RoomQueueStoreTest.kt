@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -73,6 +74,24 @@ class RoomQueueStoreTest {
         assertEquals(0, dao.replaceAllCalls)
         assertEquals(50, dao.rows.size)
         assertTrue(logged.joinToString("\n"), logged.any { "dewidebug" in it && "refused to save" in it })
+    }
+
+    @Test
+    fun `a row from before shorts were told by their title is one when it is read`() = runTest {
+        val watch = "https://www.youtube.com/watch?v=abcdefghijk"
+        fun row(at: Int, title: String, lengthMs: Long?) = entity(at).copy(
+            title = title,
+            contentKind = "STANDARD",
+            playbackType = "VIDEO",
+            handle = watch,
+            mediaUrl = watch,
+            durationMs = lengthMs,
+        )
+        val stored = listOf(row(0, "Tin boats #shorts", 40_000), row(1, "Tin boats", 40_000), row(2, "#shorts", null))
+
+        val read = RoomQueueStore(FakeQueueDao(stored)).load().entries.map { it.item.item.contentKind }
+
+        assertEquals(listOf(MediaContentKind.SHORT, MediaContentKind.STANDARD, MediaContentKind.STANDARD), read)
     }
 
     @Test

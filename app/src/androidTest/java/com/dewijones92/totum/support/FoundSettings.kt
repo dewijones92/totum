@@ -42,6 +42,7 @@ private val SETTINGS = listOf(
     Setting("sabrPlayback", { it.sabrPlayback }) { _, found -> setSabrPlayback(found.sabrPlayback) },
     Setting("homeServer", { it.homeServerBase to it.prowlarrApiKey }) { _, found ->
         setHomeServer(found.homeServerBase, found.prowlarrApiKey)
+        setHomeServerToken(found.homeServerToken)
     },
     Setting("homeServerToken", { it.homeServerToken }) { _, found -> setHomeServerToken(found.homeServerToken) },
     Setting(

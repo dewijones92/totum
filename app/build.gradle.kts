@@ -161,7 +161,7 @@ androidComponents {
     onVariants { variant ->
         val tabletTexts = tasks.register<TabletTexts>("${variant.name}TabletTexts") {
             texts.from(fileTree("src/main/res/values") { include("*.xml") })
-            leftAlone.set(setOf("google_setup_body"))
+            leftAlone.set(setOf("google_setup_body", "devices_kind_phone"))
         }
         variant.sources.res?.addGeneratedSourceDirectory(tabletTexts, TabletTexts::outputDir)
     }

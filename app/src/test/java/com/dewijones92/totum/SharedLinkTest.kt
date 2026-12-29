@@ -1,6 +1,7 @@
 package com.dewijones92.totum
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.SourceId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,6 +88,17 @@ class SharedLinkTest {
             true,
             sharedWatchUrl("https://www.youtube.com/shorts/GGY17VD_9Bs") != null,
         )
+    }
+
+    @Test
+    fun `a shorts link is still a short once it is a watch address`() {
+        val link = sharedLinkIn("look https://www.youtube.com/shorts/GGY17VD_9Bs?si=Ab12") as SharedLink.Video
+        assertEquals(watch, link.url.value)
+
+        val item = requireNotNull(placeholderFor(link.url, SourceId("shared")))
+        assertEquals(MediaContentKind.SHORT, item.sharedAsAShort(link).contentKind)
+        val other = sharedLinkIn(watch) as SharedLink.Video
+        assertEquals(MediaContentKind.STANDARD, item.sharedAsAShort(other).contentKind)
     }
 
     @Test

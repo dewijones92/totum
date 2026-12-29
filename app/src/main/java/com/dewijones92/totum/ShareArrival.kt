@@ -1,5 +1,9 @@
 package com.dewijones92.totum
 
+import com.dewijones92.totum.domain.MediaContentKind
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.afterSeeing
+
 /**
  * How an intent carrying a share reached the activity. Only [FRESH] is someone sharing now; the
  * others are Android handing back an intent that has already been seen.
@@ -20,3 +24,7 @@ internal fun shareArrival(launchedFromHistory: Boolean, restored: Boolean): Shar
     restored -> ShareArrival.RESTORED
     else -> ShareArrival.FRESH
 }
+
+/** The link that names a short loses that on its way to one watch address, so what it said is put on the item. */
+internal fun MediaItem.sharedAsAShort(link: SharedLink.Video): MediaItem =
+    if (link.isShort) copy(contentKind = contentKind.afterSeeing(MediaContentKind.SHORT)) else this

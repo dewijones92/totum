@@ -141,6 +141,8 @@ public object StateDump {
             history = emptyList(),
             queue = emptyList(),
             progress = emptyList(),
+            // Which shows and items a hand has labelled stays on the phone; the state has how many.
+            labels = emptyList(),
         )
         fieldsOf(BackupCodec.elementOf(Backup.serializer(), rest), lists, scrubber)
     }

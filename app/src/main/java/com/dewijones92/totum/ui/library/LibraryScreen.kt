@@ -68,6 +68,7 @@ import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountScreen
+import com.dewijones92.totum.ui.account.AccountSubPage
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ListPlace
 import com.dewijones92.totum.ui.common.ListThenDetail
@@ -127,7 +128,7 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
     AnswerPartRequests(consume = true) { asked ->
         openGroupId = null
         openPlaylistId = null
-        inside.settings = false
+        inside.account = null
         go(asked)
     }
     TrackPlace("library") { "page=${page.name.lowercase()} playlist=$openPlaylistId group=$openGroupId" }
@@ -231,16 +232,16 @@ private fun LibraryHome(
     )
 }
 
-private class InsideThePages(downloads: MutableState<DownloadsSection?>, settings: MutableState<Boolean>) {
+private class InsideThePages(downloads: MutableState<DownloadsSection?>, account: MutableState<AccountSubPage?>) {
     var downloads by downloads
-    var settings by settings
+    var account by account
 }
 
 @Composable
 private fun rememberInsideThePages(): InsideThePages {
     val downloads = rememberSaveable { mutableStateOf<DownloadsSection?>(null) }
-    val settings = rememberSaveable { mutableStateOf(false) }
-    return remember(downloads, settings) { InsideThePages(downloads, settings) }
+    val account = rememberSaveable { mutableStateOf<AccountSubPage?>(null) }
+    return remember(downloads, account) { InsideThePages(downloads, account) }
 }
 
 @Suppress("CyclomaticComplexMethod")
@@ -264,8 +265,8 @@ private fun LibraryPageContent(
         LibraryPage.SUBSCRIPTIONS -> AllSubscriptionsScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.ACCOUNT -> AccountScreen(
             container,
-            showSettings = inside.settings,
-            onShowSettings = { inside.settings = it },
+            open = inside.account,
+            onOpen = { inside.account = it },
             modifier = modifier,
             onBack = onBack,
         )

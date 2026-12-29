@@ -128,6 +128,7 @@ alone until they need more.
 | Row status (pillar / played / offline / played wash on every row) | ui | shipped | [row-status.md](row-status.md) |
 | Text wraps — nothing ends in three dots | ui | shipped | [text-wraps-never-truncates.md](text-wraps-never-truncates.md) |
 | Feed pagination (account feeds + channel tabs) | video | shipped | [feed-pagination.md](feed-pagination.md) |
+| Labels: a conversation, a clip, and who says so | both | shipped | [labels.md](labels.md) |
 | Shorts and live streams listed with the videos, tagged | video | shipped | [shorts-in-the-feed.md](shorts-in-the-feed.md) |
 | Two-way progress sync with YouTube (resume across devices) | video | shipped | [progress-sync.md](progress-sync.md) |
 | Brand: Totum name, palette and icon | branding | shipped | [brand.md](brand.md) |
@@ -139,6 +140,7 @@ alone until they need more.
 | The queue tidies itself weekly (played talk older than 14 days, failed downloads, and played downloads no longer queued) | queue | built 2026-11-06 (tests written 2026-11-07); frees played downloads from 2026-12-12 (JVM tests green; not seen on a phone) | [queue-tidy-up.md](queue-tidy-up.md) |
 | Backups are test-read weekly ("✅ Backup checked 2 days ago") | backup | built 2026-11-06; tests written (`DriveBackupCheckTest` reads every outcome, the row text since 2026-12-24); a real Drive location not checked | [backup-checked.md](backup-checked.md) |
 | A daily mobile-data limit (video plays as sound only past it; 📶 chip) | playback | built 2026-11-06 (tests owed; counter not yet seen on a phone) | [mobile-data-budget.md](mobile-data-budget.md) |
+| 📱 My devices: who is signed in to the home server, what each told about itself, a label and a note for each, signing one or all the others out, and the truth about the YouTube sign-in | settings | built 2026-12-29 (ADR 341; tests on GitHub; not yet tried against the home server) | [my-devices.md](my-devices.md) |
 | Search in Settings (fuzzy, jumps to the row or opens its page) | settings | built 2026-11-06 | [settings-search.md](settings-search.md) |
 | Share and copy link on every item menu; a group shares its list of titles | app | built 2026-11-06 (tests written 2026-11-07; ADR 134) | [share-link.md](share-link.md) |
 | The queue says how many items play with no signal (✈️ chip) and filters to them | queue | built 2026-11-06 (tests written 2026-11-07; ADR 136) | [offline-playable-chip.md](offline-playable-chip.md) |

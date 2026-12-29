@@ -38,6 +38,8 @@ public data class Backup(
     val groups: List<BackupGroup> = emptyList(),
     val cancelledDownloads: List<String> = emptyList(),
     val queueGroups: List<BackupQueueGroup> = emptyList(),
+    /** Only what a person set. What a feed or a video says of itself is read again. */
+    val labels: List<BackupLabel> = emptyList(),
 ) {
     public companion object {
         /**
@@ -127,6 +129,15 @@ public data class BackupProgress(
     val durationMs: Long? = null,
     val completedAtEpochMs: Long? = null,
     val updatedAtEpochMs: Long? = null,
+)
+
+/** Who talks and whether it is a clip (ADR 343), of one item or, with [ofMaker], of all from a channel or show. */
+@Serializable
+public data class BackupLabel(
+    val id: String,
+    val ofMaker: Boolean = false,
+    val voices: String? = null,
+    val clip: Boolean? = null,
 )
 
 @Serializable

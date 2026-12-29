@@ -231,7 +231,7 @@ class MainActivity : FragmentActivity() {
             openMusicPage.value = MusicPage.Album(null, album, getString(R.string.music_kind_album))
         }
         when (link) {
-            is SharedLink.Video -> container.playSharedVideo(link.url, way, SHARED_SOURCE, facts)
+            is SharedLink.Video -> container.playSharedVideo(link, way, SHARED_SOURCE, facts)
             is SharedLink.Album -> Unit
             is SharedLink.Channel -> {
                 Diag.log("share", "shared link names a channel; opening its page [$facts] -> ${link.label}")
@@ -308,18 +308,25 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-private fun AppContainer.playSharedVideo(url: HttpUrl, way: ChosenWay, source: SourceId, facts: String) {
-    Diag.log("share", "shared link -> $url [$facts] way=${way.diagName}")
+private fun AppContainer.playSharedVideo(link: SharedLink.Video, way: ChosenWay, source: SourceId, facts: String) {
+    val url = link.url
+    Diag.log("share", "shared link -> $url [$facts] way=${way.diagName} short=${link.isShort}")
     val placeholder = placeholderFor(url, source) ?: run {
         Diag.warn("share", "shared link has no video id, so nothing was queued -> $url")
         return
     }
     // App-scoped: a resolve can take a minute offline, and one tied to this activity was cancelled
     // by a rebuild, which now reads the share as a replay, so the link would be lost.
-    SharesInFlight.launch(applicationScope) { playShared(url, placeholder, way, source) }
+    SharesInFlight.launch(applicationScope) { playShared(link, placeholder, way, source) }
 }
 
-private suspend fun AppContainer.playShared(url: HttpUrl, placeholder: MediaItem, way: ChosenWay, source: SourceId) {
+private suspend fun AppContainer.playShared(
+    link: SharedLink.Video,
+    placeholder: MediaItem,
+    way: ChosenWay,
+    source: SourceId,
+) {
+    val url = link.url
     val startedAt = System.currentTimeMillis()
     var outcome = "stopped before it reached the queue"
     try {
@@ -334,7 +341,7 @@ private suspend fun AppContainer.playShared(url: HttpUrl, placeholder: MediaItem
             }
         outcome = "handed to the queue, still starting"
         val played = playbackQueue.playNow(
-            PlayableItem(item, PlayHandle.Video(url)),
+            PlayableItem(item.sharedAsAShort(link), PlayHandle.Video(url)),
             reason = PlayReason.Chosen(way),
         )
         outcome = "handed to the queue, played=$played"

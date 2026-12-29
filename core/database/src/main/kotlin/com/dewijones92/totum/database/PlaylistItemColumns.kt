@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.asAShortIfItIsOne
 import com.dewijones92.totum.domain.fillingSilenceFrom
 import com.dewijones92.totum.domain.persisted
 import com.dewijones92.totum.domain.playHandleFrom
@@ -97,7 +98,7 @@ internal fun playlistItemFrom(columns: PlaylistItemColumns): PlayableItem? {
         membersOnly = columns.membersOnly,
         sourceUrl = columns.sourceUrl?.let(HttpUrl::parse),
         album = columns.albumTitle?.let { AlbumRef(columns.albumId, it) },
-    )
+    ).asAShortIfItIsOne()
     return PlayableItem(item, playback)
 }
 
