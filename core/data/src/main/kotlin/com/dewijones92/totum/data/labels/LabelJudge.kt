@@ -38,7 +38,7 @@ internal enum class LabelRule(val by: LabelSource, val shown: Boolean) {
  */
 public object LabelJudge {
     /** Raise it with every change of a rule. */
-    public const val RULES: Int = 1
+    public const val RULES: Int = 2
 
     /** What each source says, silence included: a maker can change the words, and then the old answer has to go. */
     public fun judge(words: MakersWords): Map<LabelSource, Said> {
