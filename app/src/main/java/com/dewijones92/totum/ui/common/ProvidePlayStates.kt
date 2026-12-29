@@ -56,6 +56,7 @@ internal fun ProvidePlayStates(
         LocalPlayStates provides states,
         LocalExploreMode provides container.exploreMode,
         LocalActiveModes provides container.activeModes,
+        LocalQueueStays provides container.queueStays,
         LocalAppPreferences provides container.appPreferences,
         LocalTranscripts provides container.transcripts,
         LocalDigests provides container.aiFeatures.digestRuns,

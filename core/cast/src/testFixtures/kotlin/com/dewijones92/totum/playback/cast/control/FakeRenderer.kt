@@ -7,7 +7,7 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 
-internal fun <T> runSuspend(block: suspend () -> T): T {
+public fun <T> runSuspend(block: suspend () -> T): T {
     var result: Result<T>? = null
     block.startCoroutine(
         Continuation(EmptyCoroutineContext) { result = it },
@@ -15,47 +15,47 @@ internal fun <T> runSuspend(block: suspend () -> T): T {
     return checkNotNull(result) { "suspend block did not complete synchronously" }.getOrThrow()
 }
 
-internal class FakeRenderer(
+public class FakeRenderer(
     private val sink: String = "http-get:*:application/x-mpegURL:*,http-get:*:audio/mpeg:*",
     private val withVolume: Boolean = true,
 ) : AutoCloseable {
 
-    class Call(val action: String, val args: Map<String, String>)
+    public class Call(public val action: String, public val args: Map<String, String>)
 
-    val calls = mutableListOf<Call>()
+    public val calls: MutableList<Call> = mutableListOf()
 
-    @Volatile var transportState = "STOPPED"
+    @Volatile public var transportState: String = "STOPPED"
 
-    @Volatile var transportStatus = "OK"
+    @Volatile public var transportStatus: String = "OK"
 
-    @Volatile var relTime = "0:00:00"
+    @Volatile public var relTime: String = "0:00:00"
 
-    @Volatile var trackDuration = "0:00:00"
+    @Volatile public var trackDuration: String = "0:00:00"
 
-    @Volatile var volume = 30
+    @Volatile public var volume: Int = 30
 
-    @Volatile var refuse: Set<String> = emptySet()
+    @Volatile public var refuse: Set<String> = emptySet()
 
-    @Volatile var answers: Map<String, String> = emptyMap()
+    @Volatile public var answers: Map<String, String> = emptyMap()
 
-    @Volatile var down = false
+    @Volatile public var down: Boolean = false
 
-    @Volatile var slow: Pair<String, Long>? = null
+    @Volatile public var slow: Pair<String, Long>? = null
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { exchange -> answer(exchange) }
         start()
     }
 
-    val port: Int get() = server.address.port
+    public val port: Int get() = server.address.port
 
-    val descriptionUrl: String get() = "http://127.0.0.1:$port/description.xml"
+    public val descriptionUrl: String get() = "http://127.0.0.1:$port/description.xml"
 
-    fun actions(): List<String> = synchronized(calls) { calls.map { it.action } }
+    public fun actions(): List<String> = synchronized(calls) { calls.map { it.action } }
 
-    fun last(action: String): Call = synchronized(calls) { calls.last { it.action == action } }
+    public fun last(action: String): Call = synchronized(calls) { calls.last { it.action == action } }
 
-    fun count(action: String): Int = synchronized(calls) { calls.count { it.action == action } }
+    public fun count(action: String): Int = synchronized(calls) { calls.count { it.action == action } }
 
     private fun description(): String {
         val rendering = if (withVolume) {
@@ -151,5 +151,5 @@ internal class FakeRenderer(
         exchange.responseBody.use { it.write(bytes) }
     }
 
-    override fun close() = server.stop(0)
+    override fun close(): Unit = server.stop(0)
 }

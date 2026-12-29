@@ -25,6 +25,7 @@ class ScreenControlsTest {
             wantsAnItem = {},
             skip = { direction, _ -> skips += direction },
             jumped = { jumps++ },
+            wentAway = { _, _ -> error("no device went away") },
         ),
         whoPlays = { "player" },
     )

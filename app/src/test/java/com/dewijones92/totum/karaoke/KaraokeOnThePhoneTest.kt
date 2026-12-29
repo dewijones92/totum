@@ -242,6 +242,24 @@ class KaraokeOnThePhoneTest {
     }
 
     @Test
+    fun `a song that needs its other file here stays paused when its TV went away by itself`() = rig { rig ->
+        val song = rig.songs().first()
+        rig.playback.playsOnFlow.value = PlaysOn("Living room", showsPictures = true)
+        rig.queue.playNow(song)
+        rig.karaoke.setSinger(Singer.OFF)
+        rig.playback.seekTo(40_000)
+
+        rig.playback.setPlaying(false)
+        rig.playback.playsOnFlow.value = null
+
+        assertTrue(rig.queue.followTheDevice(null))
+        assertEquals("r7/media/without.mp4", rig.plays)
+        assertEquals(40_000L, rig.playback.lastStartPositionMs)
+        val waits = rig.playback.state.value
+        assertEquals("nobody asked to hear it here", listOf(false, false), listOf(waits?.wantsToPlay, waits?.isPlaying))
+    }
+
+    @Test
     fun `a jump made while the page is asked for another file is where that file starts`() = rig { rig ->
         val song = rig.songs().first()
         rig.queue.playNow(song)

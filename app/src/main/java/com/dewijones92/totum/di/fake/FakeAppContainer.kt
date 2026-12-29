@@ -163,6 +163,7 @@ import com.dewijones92.totum.playback.ExploreMode
 import com.dewijones92.totum.playback.NoOpPlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
+import com.dewijones92.totum.playback.QueueStays
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
@@ -568,6 +569,7 @@ class FakeAppContainer(
 
     override val recentActions: RecentActions = RecentActions()
     override val activeModes: StateFlow<List<ActiveMode>> = MutableStateFlow(emptyList())
+    override val queueStays: QueueStays = QueueStays(MutableStateFlow(null), {}, {})
     override val lastRuns: LastRuns = LastRuns(InMemoryLastRunStore())
     override val queueTidy: QueueTidy by lazy {
         QueueTidy(playbackQueue, playbackProgressStore, downloadManager, { emptySet() })
