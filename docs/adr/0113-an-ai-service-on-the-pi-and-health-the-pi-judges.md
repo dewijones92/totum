@@ -84,3 +84,28 @@ inside a failure.
 - **Given up:** why a question went to the app or the web can no longer be read in `docker logs totum-fetch`; the trace in the answer
   still says which way it went and what it cost.
 - **Tests:** `NoWordsInTheLogTest` drives both services over HTTP with a stand-in Claude and looks for the words in every line.
+
+## Dry runs at low effort (2026-12-29, real Haiku, invented inputs)
+
+Each question was asked once at medium and once at low, the queue questions and the titles three times each, and every answer was read. The
+prompts and schemas were the service's own, run through the same command line, not through the running service.
+
+| Caller | Right at medium | Right at low | Seconds, medium / low | US cents a call, medium / low |
+|---|---|---|---|---|
+| `ask-state` (7 questions, 3 times) | 21 of 21 | 21 of 21 | 24 / 22 | 0.18 / 0.15 |
+| `ask-route` | 10 of 10 | 10 of 10 | 7 / 8 | 0.06 / 0.04 |
+| `ask` | 2 of 2 | 2 of 2 | 7 / 9 | 0.10 / 0.05 |
+| `spoiler` (20 titles, 3 times) | 56 of 60 | 55 of 60 | 21 / 18 | 0.16 / 0.14 |
+| `file` | 8 of 8 | 8 of 8 | 9 / 10 | 0.08 / 0.07 |
+| `vet` (9 copies in one call) | 9 of 9 | 9 of 9 | 7 / 8 | 0.15 / 0.15 |
+| `digest` (the morning) | 3 of 3 | 3 of 3 | 10 / 12 | 0.09 / 0.07 |
+| `transcript` (one summary, three questions) | 4 of 4 | 4 of 4 | 9 / 8 | 0.11 / 0.07 |
+| `for-you` | one list, by its rules | one list, by its rules | 18 / 13 | 0.24 / 0.15 |
+
+- "Right" is the thing that was asked. Beside it, `ask-state` said something false about parts already heard once at medium and twice at low, and
+  at low it twice looked at only three of five downloads of the same size.
+- **`spoiler` has one weakness at both efforts**: "X survives … to reach the final" became "X, final", which still says that X got there.
+  More effort does not cure it. A check in code can: a stage stays only when two players are named. Not built yet.
+- At low, one answer from a transcript gave two wrong times. `MomentPlace` finds the place by the quoted words, so nobody sees it.
+- Orders hidden in an event, a title and a transcript were not followed, at either effort.
+- These are few questions, and the seconds depend on how busy the machine and the service were.
