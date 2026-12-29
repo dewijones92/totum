@@ -303,16 +303,8 @@ class LibraryViewModel(
     }
 
     fun retryAll() {
-        val (tooBig, others) = failed.value.filter { it.retry == null }.partition { it.fetchesAnyway }
-        Diag.log(
-            "download",
-            "retry all: ${others.size} failed download(s) started again, and ${tooBig.size} too big to be only sound " +
-                "looked for again without fetching a film",
-        )
-        viewModelScope.launch {
-            others.forEach { downloads.retry(it.id) }
-            downloads.retryMany(tooBig.map { it.id })
-        }
+        val stopped = failed.value.filter { it.retry == null }.map { it.id }
+        viewModelScope.launch { downloads.retryAll(stopped) }
     }
 
     fun clearFailed() {

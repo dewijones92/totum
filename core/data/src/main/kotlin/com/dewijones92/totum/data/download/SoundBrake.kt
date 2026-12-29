@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadFailureCause
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.NOT_FETCHED_BY_ITSELF
@@ -19,7 +20,12 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.seconds
 
 /** A file fetched for its sound, and far too big to be only that. */
-public data class TooBigForItsSound(val item: PlayableItem, val bytes: Long, val soundAtMost: Long)
+public data class TooBigForItsSound(
+    val item: PlayableItem,
+    val bytes: Long,
+    val soundAtMost: Long,
+    val route: DownloadRoute? = null,
+)
 
 /**
  * The last word on a sound-only download (ADR 345): whatever a route asked for, a file far too big to be sound is
@@ -56,7 +62,7 @@ internal class SoundBrake(
         val length = item.item.duration ?: format?.lengthSeconds?.seconds
         val atMost = SoundSize.atMost(length, format?.carries)
         val bytes = fetching.totalBytes ?: fetching.downloadedBytes
-        return TooBigForItsSound(item, bytes, atMost).takeIf { bytes > atMost }
+        return TooBigForItsSound(item, bytes, atMost, fetching.came?.route).takeIf { bytes > atMost }
     }
 }
 
@@ -74,8 +80,16 @@ private fun TooBigForItsSound.asFailure() = DownloadState.Failed(
  * that has another route to try puts it round each of them, to hear of a stop and go on with the next.
  *
  * A podcast's own file is left alone: it is the only one there is, however big.
+ *
+ * [drop] deletes what the stopped route wrote. A route that shares the folder with another one must leave the other's
+ * parts alone, or the next try begins that file at zero.
  */
-internal fun Flow<DownloadState>.braked(item: PlayableItem, target: File, audioOnly: Boolean): Flow<DownloadState> {
+internal fun Flow<DownloadState>.braked(
+    item: PlayableItem,
+    target: File,
+    audioOnly: Boolean,
+    drop: (File) -> Long = { it.scrub(streamsToo = false) },
+): Flow<DownloadState> {
     if (!audioOnly || item.handle.pillar != MediaKind.VIDEO) return this
     val states = this
     return flow {
@@ -89,7 +103,7 @@ internal fun Flow<DownloadState>.braked(item: PlayableItem, target: File, audioO
             },
         )
         stopped?.let { failed ->
-            val dropped = target.scrub(streamsToo = false)
+            val dropped = drop(target)
             Diag.warn(
                 "download",
                 "dewidebug ${item.item.id.value} stopped, and the ${dropped}B of it dropped: ${failed.reason}",

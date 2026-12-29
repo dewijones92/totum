@@ -48,10 +48,17 @@ also put round each route that has another one after it, so a stop goes on to th
 | | A file far too big |
 |---|---|
 | The app fetches it by itself | stopped, what came of it deleted, the next route asked. When none has less, nothing is fetched and the row says so, with **🎬 Fetch it anyway** |
-| A person tapped Download (also "on Wi-Fi only") | goes on, and they are told once: `🎬 Downloading a film of 1.05 GB, because there is no sound by itself …` |
+| A person tapped Download (also "on Wi-Fi only") | goes on, and they are told once: `🎬 Downloading a film of 1.05 GB, because there is no sound by itself …`; from the Pi: `🎬 Copying the whole film of 1.05 GB from the Pi for its sound …` |
 | A podcast's own file | never looked at: it is the only one there is |
 
-🔁 Try all again looks once more for the sound of such a row and fetches no film. Only a tap on the row itself does.
+**Only a tap on one row is a yes to a film.** 🔁 Try all again, and a group tried again, look once more for the sound and fetch no film. That holds for
+every row the app began by itself, also one that failed for another reason first, and also after a restart: the notes file keeps it (`nofilm`), apart
+from the network rule, which works as before. A file fetched at home on the Pi follows the same rule: the phone says when a file is one of many
+(`jobs/retry?many=true`), and a row there that is only a film says **🎬 Fetch it anyway** too. An older phone or Pi does not know `many`; a group
+tried again between those two still counts as a tap on each row.
+
+**A stop deletes only what the stopped route wrote.** A film at home that is stopped leaves the parts yt-dlp kept for the same item, so the next try
+goes on from them.
 
 **The copy cannot lose its cache again.** What the copy needs, the cache and a source that fills it (`TeeFill`), now travels with each offer. A stream
 cannot be offered without it, so "the cache is not open" is no longer a thing that can be said. The player and the cast relay read through one and

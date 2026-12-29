@@ -150,7 +150,7 @@ class SoundOnlyNeverFetchesAFilmByItselfTest {
         }
 
         fun tryAllAgain(): DownloadState = runBlocking {
-            manager.retryMany(listOf(talk.item.id))
+            manager.retryAll(listOf(talk.item.id))
             ended()
         }
 

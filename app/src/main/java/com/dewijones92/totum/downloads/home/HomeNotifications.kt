@@ -10,6 +10,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.LargerThanAsked
 import com.dewijones92.totum.data.download.TooBigForItsSound
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.TransferPlace
@@ -147,8 +148,9 @@ internal fun tellLargerThanAsked(context: Context, taken: LargerThanAsked) {
 
 internal fun tellBigForItsSound(context: Context, big: TooBigForItsSound) {
     val title = ItemShields.titleOf(big.item.item)
+    val fromHome = big.route == DownloadRoute.FROM_HOME
     val text = context.getString(
-        R.string.download_big_for_its_sound,
+        if (fromHome) R.string.download_big_from_home else R.string.download_big_for_its_sound,
         formatBytes(big.bytes),
         formatBytes(big.soundAtMost),
         title,

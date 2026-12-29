@@ -1716,7 +1716,7 @@ def check_nothing_says_the_owner_is_away() -> int:
     for path, text in sorted(texts.items()):
         for number in says_the_owner_is_away(text):
             problems += fail(
-                f"{path}:{number} says when Dewi is not at home. This repo is public: write who chose "
+                f"{path}:{number} says when the owner is not at home. This repo is public: write who chose "
                 "(\"the choices are Claude's\") or what it waits for (\"a real phone\"), and leave the rest out."
             )
     if not problems:

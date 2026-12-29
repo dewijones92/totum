@@ -45,13 +45,9 @@ public class HomeCopyFirst(
             val asked = effectiveCap?.takeUnless { audioOnly }?.let { AskedHeight(it, heightIsFirm()) }
             val pick = pickOf(home, asked, item.comesInOneSize)
             if (home != null) {
-                Diag.log(
-                    "download",
-                    "dewidebug \"${item.item.title}\": $pick [asked=${asked ?: "best"} " +
-                        "deviceBest=${reach ?: "uncapped"} " +
-                        "atHome=${home.height?.let { "${it}p" } ?: "height not known"} " +
-                        "oneSize=${item.comesInOneSize} audioOnly=$audioOnly ${home.url}]",
-                )
+                val sizes = "asked=${asked ?: "best"} deviceBest=${reach ?: "uncapped"}"
+                val held = home.inWords(item, audioOnly)
+                Diag.log("download", "dewidebug \"${item.item.title}\": $pick [$sizes $held]")
             }
             when {
                 pick == Pick.NO_SMALLER -> emit(DownloadState.Failed("$NO_SMALLER_COPY: it comes in one size"))
@@ -62,6 +58,10 @@ public class HomeCopyFirst(
             }
         }
 
+    private fun HomeCopy.inWords(item: PlayableItem, audioOnly: Boolean): String =
+        "atHome=${height?.let { "${it}p" } ?: "height not known"} oneSize=${item.comesInOneSize} " +
+            "audioOnly=$audioOnly $url"
+
     /** What the app fetches by itself is not a whole film from home either: its sound is looked for elsewhere. */
     private suspend fun FlowCollector<DownloadState>.homeUnlessItIsAFilm(
         item: PlayableItem,
@@ -69,7 +69,8 @@ public class HomeCopyFirst(
         target: File,
     ) {
         var tooBig: DownloadState.Failed? = null
-        fromHome(item, home, target, audioOnly = true, asked = null).braked(item, target, audioOnly = true)
+        fromHome(item, home, target, audioOnly = true, asked = null)
+            .braked(item, target, audioOnly = true, drop = File::scrubPlainFetch)
             .collect { state ->
                 val stopped = (state as? DownloadState.Failed)?.takeIf { it.hadNoSoundOfItsOwn }
                 if (stopped == null) emit(state) else tooBig = stopped

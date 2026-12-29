@@ -2807,5 +2807,8 @@ chain, from the download manager down, over a site that has only films.
 | A podcast of 900 MB is fetched as ever; a video's sound of that size only when a person asked | JVM | `:core:data` `APodcastIsNeverAFilmInDisguiseTest` (2) |
 | What yt-dlp picked, told as typed facts before the first byte; films only is told as that; the smallest is the smallest; a sound is told as one | contract, real yt-dlp, on the JVM and on the emulator | `:lib:ytdlp` `YtDlpEngineContract` (3 new) |
 | The bridge's half of it, without yt-dlp | Python | `totum_ytdlp_test.py` `WhatCameTest` (4); JVM `WhatWasChosenTest` (3), `ProcessYtDlpEngineTest` (1 new) |
+| Only a tap on the row is a yes to a film: a row that first failed of a full disk, tried again with all or with a group, is stopped, also after a restart; what a person asked for stays asked for | JVM | `:core:data` `OnlyATapOnTheRowIsAYesToAFilmTest` (3) |
+| The same for a file at home: `many` in the call, an older phone that does not send it, and the words on the button | JVM | `HomeJobsClientTest`, `HomeRoutesTest`, `AnUnreachablePiIsSaidTest`, `HomeRowTest` (1 new each, or a check more) |
+| A film at home that is stopped leaves another route's parts; one that goes on is told as copied from home | JVM | `:core:data` `HomeCopyFirstTest` (2 new) |
 | No selector for a sound, anywhere in the repository, goes on to a best film | preflight | `check_sound_never_ends_in_a_best_film`, `preflight_sound_selector_test.py` (5); `:lib:ytdlp` `SoundIsNeverTheBestFilmTest` (2) |
 | The player's real sources (`playbackSources`) make a download from the stream that plays, with no network | instrumented | `:core:playback` `ThePlayersOwnSourcesMakeADownloadTest` (1) |

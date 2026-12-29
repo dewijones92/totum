@@ -111,7 +111,7 @@ internal interface Home {
     suspend fun start(request: HomeJobRequest): Started
     suspend fun jobs(since: String? = null): HomeJobs
     suspend fun cancel(id: String)
-    suspend fun retry(id: String)
+    suspend fun retry(id: String, oneOfMany: Boolean)
     suspend fun fileOf(id: String): File?
     suspend fun receive(id: String, audioOnly: Boolean, declaredBytes: Long, body: InputStream): Received
     suspend fun signIn(handover: AccountHandover): Admission
@@ -336,7 +336,10 @@ internal class HomeDownloads(
 
     override suspend fun cancel(id: String): Unit = manager.delete(MediaItemId(id))
 
-    override suspend fun retry(id: String): Unit = manager.retry(MediaItemId(id))
+    override suspend fun retry(id: String, oneOfMany: Boolean) {
+        val item = MediaItemId(id)
+        if (oneOfMany) manager.retryMany(listOf(item)) else manager.retry(item)
+    }
 
     override suspend fun fileOf(id: String): File? = manager.observeDownloaded().first()
         .firstOrNull { it.playable.item.id.value == id }?.localPath?.let(::File)?.takeIf { it.isFile }

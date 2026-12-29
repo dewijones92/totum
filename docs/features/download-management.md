@@ -510,7 +510,8 @@ for `recoverStranded()`.
 - **A file far too big to be only the sound** of that length is noticed as soon as its size is known. What the app fetches by itself is stopped in its
   first bytes and deleted. What you tapped goes on, and a message says how big it is, once.
 - **Under Failed** such a row says `🎬 Only a film of 1.05 GB was to be had, and its sound weighs … at most, so it is not fetched by itself`, with
-  **🎬 Fetch it anyway**. 🔁 Try all again looks for the sound once more and fetches no film.
+  **🎬 Fetch it anyway**. 🔁 Try all again, and a group tried again, look for the sound once more and fetch no film, whatever the row failed of
+  before. On the Pi's list the same words and the same rule.
 - **The log says once per file what comes**: `dewidebug <id> fetches 🎧 sound by itself, format 251, webm, … by yt-dlp [asked for its sound; offered …;
   passed over: …]`. Not on any screen yet.
 - Not tried on a phone. Tests: [the list](../tests/_index.md).

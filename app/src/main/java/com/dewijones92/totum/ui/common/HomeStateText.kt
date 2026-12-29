@@ -11,13 +11,20 @@ import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.data.home.retrying
 import com.dewijones92.totum.data.home.transfer
+import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPlace
+import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.domain.percentOf
 
-internal class HomeRowOffers(val copyNow: Boolean, val retry: Boolean, @param:StringRes val remove: Int)
+internal class HomeRowOffers(
+    val copyNow: Boolean,
+    val retry: Boolean,
+    @param:StringRes val retryWords: Int,
+    @param:StringRes val remove: Int,
+)
 
 internal object HomeRow {
     @StringRes
@@ -32,9 +39,17 @@ internal object HomeRow {
         copyNow = job.state == HomeJobState.DONE && local !is DownloadState.Downloading &&
             (local !is DownloadState.Downloaded || local.audioOnly && !job.audioOnly),
         retry = job.state == HomeJobState.FAILED || job.retrying,
+        retryWords = when {
+            job.retrying -> R.string.downloads_retry_now
+            job.stoppedAtAFilm -> R.string.downloads_fetch_anyway
+            else -> R.string.downloads_retry
+        },
         remove = if (job.state == HomeJobState.DONE) R.string.home_delete else R.string.cancel,
     )
 }
+
+private val HomeJob.stoppedAtAFilm: Boolean
+    get() = error?.let { DownloadState.Failed(it).cause } == DownloadFailureCause.TOO_BIG_FOR_SOUND
 
 @Composable
 internal fun homeStateText(job: HomeJob): String = homeStateText(job, onPhone = false)
