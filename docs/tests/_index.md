@@ -2812,3 +2812,15 @@ chain, from the download manager down, over a site that has only films.
 | A film at home that is stopped leaves another route's parts; one that goes on is told as copied from home | JVM | `:core:data` `HomeCopyFirstTest` (2 new) |
 | No selector for a sound, anywhere in the repository, goes on to a best film | preflight | `check_sound_never_ends_in_a_best_film`, `preflight_sound_selector_test.py` (5); `:lib:ytdlp` `SoundIsNeverTheBestFilmTest` (2) |
 | The player's real sources (`playbackSources`) make a download from the stream that plays, with no network | instrumented | `:core:playback` `ThePlayersOwnSourcesMakeADownloadTest` (1) |
+
+## A download says what it is (2026-12-29, [ADR 346](../adr/0346-a-download-says-what-it-is.md))
+
+| What | Kind | Where |
+|---|---|---|
+| The speed over ten seconds, no time left before it is steady, another file is measured afresh | JVM unit | `:core:data` `PaceMeterTest` (5) |
+| Who asked, which file by which route, the speed and the tries, through the download manager; kept over a restart, gone with a deleted download, a limit to the file, a broken file; an older and a newer Pi | JVM | `:core:data` `ADownloadSaysWhatItIsTest` (9) |
+| The Pi tells its facts with a job | JVM | `:cli` `HomeTorrentJobsTest` (a check more) |
+| The state dump has them, and no secret from a last fault | JVM | `:core:data` `AppStateBuilderTest` (1 new) |
+| What is told and in which order, nothing where nothing is known, the names of codecs, the time it is ready said once | JVM unit | `:app` `ToldDownloadTest` (10) |
+| The sum on top of the page | JVM unit | `:app` `DownloadsSumTest` (2) |
+| The words on the page, the format on the row, the details, 📋 Copy, 🎬 Fetch it anyway in them, letters twice as large, one line drawn for news of one download, the notification; with pictures | instrumented | `:app` `ADownloadSaysWhatItIsOnItsPageTest` (9) |

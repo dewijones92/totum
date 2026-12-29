@@ -509,9 +509,23 @@ for `recoverStranded()`.
   route, and only when none has it the smallest film that has sound. A site with one file per video still gives that file.
 - **A file far too big to be only the sound** of that length is noticed as soon as its size is known. What the app fetches by itself is stopped in its
   first bytes and deleted. What you tapped goes on, and a message says how big it is, once.
-- **Under Failed** such a row says `🎬 Only a film of 1.05 GB was to be had, and its sound weighs … at most, so it is not fetched by itself`, with
+- **Under Failed** such a row says `🎬 There was only the whole film, 1.05 GB. Only its sound was wanted (at most …), so the film was not fetched`, with
   **🎬 Fetch it anyway**. 🔁 Try all again, and a group tried again, look for the sound once more and fetch no film, whatever the row failed of
   before. On the Pi's list the same words and the same rule.
 - **The log says once per file what comes**: `dewidebug <id> fetches 🎧 sound by itself, format 251, webm, … by yt-dlp [asked for its sound; offered …;
-  passed over: …]`. Not on any screen yet.
+  passed over: …]`. The pages say it too, see below.
+- Not tried on a phone. Tests: [the list](../tests/_index.md).
+
+## What a download is, on every page (2026-12-29, [ADR 346](../adr/0346-a-download-says-what-it-is.md))
+
+- **On the row:** `🎧 Sound only · Opus 128 kbit/s` or `🎬 Film · 1080p · H.264`, and under it how much of how much, the speed and the time left. Before
+  the file is known: `🎧 Sound only was asked for`, or `🎬 The film was asked for · at most 1080p`. A film that comes for its sound says
+  `🎬 A film, for its sound · 144p · H.264`. ℹ️ stands under the ✕ of a running row, and among the buttons of any other.
+- **ℹ️ Details:** codec, bitrate, container and format number, language, the route, what was tried before it, what there was to choose from, who asked,
+  when it began and ended, which try this is and what stopped the last one, the network it may use, where it is kept and the space left there. 📋 Copy takes
+  it all as text.
+- **On top of the page:** how many run, wait and failed, what is still to come, the space left on the phone and the mobile data used today.
+- **📱 On this phone:** the row names the file; Details are in the row's menu. A copy from before this change says nothing of it.
+- **🏠 On the Pi:** the same, from the Pi. A Pi that is not updated yet says only what it always said.
+- What is known outlives a restart (`download-facts.json`, the newest 1,000). A deleted download takes its facts along.
 - Not tried on a phone. Tests: [the list](../tests/_index.md).
