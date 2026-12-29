@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.Diag
+
 /**
  * Tells a Cast session that somebody ended in Totum from one that went away by itself. The framework says "ending"
  * only for the first: from its own dialog, the kid lock or a choice of another device. A session that was ended on the
@@ -29,6 +31,30 @@ internal class CastLink {
             isEnding || isEndedHere -> null
             else -> "it was ended on the device"
         }
+    }
+}
+
+/** The wait for a TV's answer when a link that broke is back. A device that was chosen meanwhile keeps the item. */
+internal class LinkIsBack(
+    private val isElsewhere: () -> Boolean,
+    private val there: (OnTheTv?) -> Unit,
+) {
+    private var asks = 0
+
+    fun ask(whatItHas: (answer: (OnTheTv?) -> Unit) -> Unit) {
+        val mine = ++asks
+        whatItHas { has ->
+            when {
+                mine != asks -> Unit
+                isElsewhere() -> Diag.log("cast", "dewidebug the TV answered, but another device was chosen meanwhile")
+                else -> there(has)
+            }
+        }
+    }
+
+    /** That link is gone, or another session took its place. */
+    fun isOver() {
+        asks++
     }
 }
 

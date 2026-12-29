@@ -96,7 +96,8 @@ internal class PhotoScreens(
 internal fun screensWithDevices(screens: ScreenTargets, offered: List<PlayOnOption>): ScreenTargets {
     val shown = offered.filter { !it.isPhone && it.target.kind.hasPicture }
         .map { ScreenTarget(it.id, it.target.label) }
-    return screens.copy(present = screens.present + shown)
+        .filter { it.name != screens.nearby?.name }
+    return screens.copy(present = screens.present + listOfNotNull(screens.nearby) + shown)
 }
 
 internal data class ScreenMirror(

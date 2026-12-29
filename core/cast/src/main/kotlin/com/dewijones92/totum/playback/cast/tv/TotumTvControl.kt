@@ -95,9 +95,15 @@ public class TotumTvControl private constructor(
         get() = NoOriginal.THIS_WAY_CANNOT_CARRY_IT.takeIf { canPlay == null }
 
     override fun takes(file: FileKind): TakesFile {
+        if (file.still && !showsStills) return TakesFile.No(NoOriginal.THIS_WAY_CANNOT_CARRY_IT)
         val picture = VideoCodecFamily.of(file.codec)?.mimeType
         val said = picture?.let { canPlay?.picture(it) }
         return if (said == Says.No) TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) else TakesFile.As(file.type)
+    }
+
+    override fun listsTheBitsOf(file: FileKind): Boolean {
+        val kind = VideoCodecFamily.of(file.codec)?.mimeType ?: return false
+        return canPlay?.lists(kind, file.bits ?: return true) == true
     }
 
     override fun hears(sound: String): Takes = when (canPlay?.sound(sound)) {

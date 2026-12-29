@@ -4,6 +4,7 @@ import com.dewijones92.totum.cli.serve.Routes
 import com.dewijones92.totum.cli.serve.query
 import com.dewijones92.totum.cli.serve.reply
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.home.NotSetUpAnswer
 import com.dewijones92.totum.data.jellyfin.JELLYFIN_ID
 import com.dewijones92.totum.data.jellyfin.JellyfinListing
 import com.dewijones92.totum.data.jellyfin.JellyfinProgress
@@ -32,11 +33,16 @@ internal class JellyfinRoutes(
 
     private fun progress(exchange: HttpExchange, method: String) {
         val sync = progress
-        if (sync == null || sync.userId() == null) {
+        val whose = sync?.whose()
+        if (whose == JellyfinProgressSync.Whose.NoAnswer) {
+            Diag.log("jellyfin", "$method /jellyfin/progress: Jellyfin did not say who its users are")
+            return exchange.reply(BAD_GATEWAY, """{"error":"❌ Jellyfin did not answer"}""")
+        }
+        if (sync == null || whose == JellyfinProgressSync.Whose.Nobody) {
             Diag.log("jellyfin", "$method /jellyfin/progress: no Jellyfin user to sync with")
             return exchange.reply(
-                UNAVAILABLE,
-                """{"error":"ℹ️ no Jellyfin user is set up for progress on the home server"}""",
+                NotSetUpAnswer.CODE,
+                NotSetUpAnswer.of("ℹ️ no Jellyfin user is set up for progress on the home server"),
             )
         }
         when (method) {
@@ -145,7 +151,6 @@ internal class JellyfinRoutes(
         const val STREAM = "/jellyfin/stream/"
         const val IMAGE = "/jellyfin/image/"
         const val PROGRESS = "/jellyfin/progress"
-        const val UNAVAILABLE = 503
         const val OK = 200
         const val PARTIAL = 206
         const val BAD_REQUEST = 400
@@ -167,10 +172,6 @@ internal class JellyfinNotSetUp : Routes {
 
     override fun handle(exchange: HttpExchange, method: String, path: String) {
         Diag.log("jellyfin", "$method $path: Jellyfin is not configured on this home server")
-        exchange.reply(UNAVAILABLE, """{"error":"ℹ️ Jellyfin isn't set up on the home server"}""")
-    }
-
-    private companion object {
-        const val UNAVAILABLE = 503
+        exchange.reply(NotSetUpAnswer.CODE, NotSetUpAnswer.of("ℹ️ Jellyfin isn't set up on the home server"))
     }
 }

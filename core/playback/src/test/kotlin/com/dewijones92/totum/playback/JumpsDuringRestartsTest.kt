@@ -84,6 +84,27 @@ class JumpsDuringRestartsTest {
     }
 
     @Test
+    fun `a start whose reads fail leaves no turn open for the jumps that follow`() = runTest {
+        jumps.began(ITEM)
+        runCatching { jumps.untilTheStart(ITEM) { error("the storage is busy") } }
+
+        jumps.jumped(ITEM, 2_000)
+
+        assertNull("an ordinary jump, long before the next restart", jumps.of(ITEM))
+    }
+
+    @Test
+    fun `a start whose reads went well still knows a jump made after them`() = runTest {
+        jumps.began(ITEM)
+        assertEquals("read", jumps.untilTheStart(ITEM) { "read" })
+        jumps.jumped(ITEM, 2_000)
+
+        assertEquals(2_000L, jumps.of(ITEM)?.toMs)
+        jumps.ended(ITEM)
+        assertNull(jumps.of(ITEM))
+    }
+
+    @Test
     fun `a switch gives its place to what was restarting the item before it, and to nothing else`() = runTest {
         jumps.during(ITEM, "switch") {
             jumps.switchedAt(ITEM, 75_000)

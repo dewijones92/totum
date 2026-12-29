@@ -28,6 +28,13 @@ song -c:a libopus song.opus
 song -c:a libmp3lame song.mp3
 song -c:a pcm_s24le song.wav
 
+# White and a beep for the second half of every second, with both beginning at the same moment.
+half='between(mod(t,1),0.5,0.99)'
+make -f lavfi -i "color=black:size=320x240:rate=50,drawbox=color=white:t=fill:enable='$half'" \
+    -f lavfi -i "aevalsrc='sin(2*PI*440*t)*$half':s=48000" -t $seconds \
+    -c:v libx265 -preset ultrafast -x265-params log-level=error -c:a aac in-step.mkv
+make -i hevc-aac.mkv -an -c copy silent-hevc.mkv
+
 make -f lavfi -i color=red:size=320x240:rate=25 "${tone[@]}" -t $seconds "${h264[@]}" -c:a aac bad-still.mp4
 make "${picture[@]}" -f lavfi -i anullsrc=sample_rate=48000 -t $seconds "${h264[@]}" -c:a aac bad-silent.mp4
 make -i h264-aac.mp4 -an -c copy bad-no-sound.mp4

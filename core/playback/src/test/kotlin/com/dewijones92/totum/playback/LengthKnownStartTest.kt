@@ -23,6 +23,15 @@ class LengthKnownStartTest {
     }
 
     @Test
+    fun `an item whose place a person chose while it opened is left there`() {
+        val start = LengthKnownStart()
+        start.placeIsChosen("a")
+
+        assertFalse(start.shouldAsk("a", 600_000, 5_000))
+        assertTrue("the next item", start.shouldAsk("b", 600_000, 0))
+    }
+
+    @Test
     fun `the same item loaded again asks again`() {
         val start = LengthKnownStart()
         start.shouldAsk("a", 600_000, 0)

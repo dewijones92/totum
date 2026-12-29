@@ -174,7 +174,7 @@ internal fun BoostControl(boost: VolumeBoost, onSetBoost: (VolumeBoost) -> Unit,
     }
 }
 
-private fun VolumeBoost.labelRes(): Int = when (this) {
+internal fun VolumeBoost.labelRes(): Int = when (this) {
     VolumeBoost.OFF -> R.string.boost_off
     VolumeBoost.AUTO -> R.string.boost_auto
     VolumeBoost.EVEN_OUT -> R.string.boost_even_out
@@ -193,21 +193,6 @@ internal fun SpeedTile(speed: Float, onSetSpeed: (Float) -> Unit, modifier: Modi
         active = speed != 1f,
         modifier = modifier,
         disabledReason = unavailableReason(PlayerFeature.SPEED),
-    )
-}
-
-@Composable
-internal fun BoostTile(boost: VolumeBoost, onSetBoost: (VolumeBoost) -> Unit, modifier: Modifier = Modifier) {
-    PickerTile(
-        icon = Icons.AutoMirrored.Outlined.VolumeUp,
-        label = stringResource(R.string.volume_boost),
-        shortLabel = stringResource(R.string.quick_boost),
-        current = boost,
-        options = VolumeBoost.entries,
-        optionLabel = { stringResource(it.labelRes()) },
-        onSelect = onSetBoost,
-        active = boost != VolumeBoost.OFF,
-        modifier = modifier,
     )
 }
 
