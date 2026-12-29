@@ -2,7 +2,7 @@
 title: Consistent everywhere, with its exceptions recorded
 kind: adr
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 108. Consistent everywhere, with its exceptions recorded
@@ -272,6 +272,9 @@ Everything you can play says where it is kept, 2026-12-24 ([ADR 278](0278-everyt
 - **The mini player and the player's title** say where the sound is playing *from* (ADR 209). The item page below says where it is kept.
 - **The Shorts reel** shows the title only, as above: the picture fills the screen, and a swipe moves on before anyone reads facts.
 - **Toasts, notifications and the dialogs a row opens** (how to download, where to put it, where to play): they ask or report one thing, and the row they came from says where it is kept.
+- **The Refine page of the queue** ([ADR 233](0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md)): it was asked for as a page with small rows, so that many can be seen at once. On an ordinary phone
+  the words do not fit beside the maker, and a title often fills two or three lines already, so many rows would grow by a line. The
+  queue it is opened from, one step back, says it for each row (added 2026-12-29, Claude's call).
 - **The episode picker for downloads**: choosing what to download is its whole job, so it already marks what is here, in its own list.
 - **A show's or a channel's page header**: every row right under it says its own, so the header would repeat them. An artist's page does say it, as it lists only some songs.
 - **Lists of shows and channels** (All subscriptions, the channel strip): those are sources, not things to play.

@@ -14,6 +14,7 @@ internal enum class SettingsSubPage {
     DIAGNOSTICS,
     NOT_FOR_ME,
     KID_TV,
+    MY_DEVICES,
 }
 
 internal enum class SettingsRow(
@@ -77,12 +78,6 @@ internal enum class SettingsRow(
         R.string.settings_silence_section,
         R.string.settings_silence_supporting,
         "pauses quiet gaps",
-    ),
-    SPEECH_BOOST(
-        R.string.speech_boost_section,
-        R.string.speech_boost_section,
-        R.string.speech_boost_supporting,
-        "volume loudness gate voice",
     ),
     AUTO_DOWNLOAD(
         R.string.settings_auto_download,
@@ -228,6 +223,13 @@ internal enum class SettingsRow(
         R.string.settings_home_server,
         R.string.settings_diagnostics_section,
         keywords = "pi prowlarr sign in domain torrent",
+    ),
+    MY_DEVICES(
+        R.string.devices_title,
+        R.string.settings_diagnostics_section,
+        R.string.devices_row_summary,
+        "sign out tablet signed in home server youtube tv",
+        SettingsSubPage.MY_DEVICES,
     ),
     SHARE_PLAYLISTS(
         R.string.settings_share_playlists,

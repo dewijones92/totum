@@ -1,5 +1,6 @@
 package com.dewijones92.totum.domain
 
+import com.dewijones92.totum.common.isYouTubeShortLink
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -37,7 +38,7 @@ public fun MediaItem.canBeALongOne(): Boolean = publishedAt != null &&
         MediaContentKind.AUDIOBOOK,
         -> false
     } &&
-    mediaUrl?.value?.contains("/shorts/") != true
+    mediaUrl?.isYouTubeShortLink() != true
 
 public fun pickLongOnes(
     candidates: List<MediaItem>,

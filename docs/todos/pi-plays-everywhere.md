@@ -153,7 +153,7 @@ to the phone with a notice; send-to is an insert; the YouTube owner is the reque
 (a second phone's hand-over or sign-out is refused); skip silence follows the per-kind rule on the Pi; a Chromecast is
 retried after a failure and stale idle statuses are ignored; connecting happens outside the deck lock; TV sound switches
 are greyed over a picture; play next on a remote row; the target poll is lifecycle-gated. See ADRs 152, 153, 154, 108.
-Still owed from them: carrying the phone's silence mode and speech gate to a target; hiding the Jellyfin tile when
+Still owed from them: carrying the phone's silence mode to a target; hiding the Jellyfin tile when
 Jellyfin is off; Add to queue and Peek on a remote row (recorded as exceptions).
 
 ### Tests

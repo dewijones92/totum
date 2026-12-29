@@ -2,7 +2,7 @@
 title: What was found, missed or shared is said in full, and a feed is read in the encoding it was sent in
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # 274. What was found, missed or shared is said in full, and a feed is read in the encoding it was sent in
@@ -73,7 +73,9 @@ The message of point 6 now covers other sites and the kinds of YouTube link that
   be pinned once that answer is there, because a pin keeps the name it was made with. One from YouTube Music opens as music.
 - **The replay rules are the ones a video has.** A phone locked for a child opens nothing, also when it was locked during the look-up.
 - **One place shows the page**: `SharedPages` holds the request, `AnswerSharedPages` in the shell closes the full player and Shorts and hands it to `ShellPages`, which
-  now holds the shell's channel and playlist pages together.
+  now holds the shell's channel and playlist pages together. Since 29 Dec 2026 a shared album goes this way too: it opens over
+  whatever was in front, also when the same album is shared twice, it does not open again after picture-in-picture, and a phone
+  locked for a child does not open it.
 
 A playlist page needs the YouTube sign-in, as it did from everywhere else. The name was only ever seen in a saved answer for "Liked music"; that an ordinary list
 carries it in the same place is not checked. Tests: `SharedLinkTest`, `SharedPagesTest`, `PlaylistPagingTest`, `PlaylistsResponseParserTest`; instrumented

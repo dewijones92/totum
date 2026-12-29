@@ -42,6 +42,7 @@ import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ListThenDetail
+import com.dewijones92.totum.ui.devices.MyDevicesScreen
 import com.dewijones92.totum.ui.importexport.ImportExportScreen
 import com.dewijones92.totum.ui.kidtv.KidTvScreen
 import com.dewijones92.totum.ui.report.ReportPlace
@@ -108,6 +109,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifi
             SettingsSubPage.DIAGNOSTICS -> DiagnosticsScreen(onBack = close, modifier = modifier)
             SettingsSubPage.NOT_FOR_ME -> NotForMeScreen(container.notForMe, onBack = close, modifier = modifier)
             SettingsSubPage.KID_TV -> KidTvScreen(container, onBack = close, modifier = modifier)
+            SettingsSubPage.MY_DEVICES -> MyDevicesScreen(container, onBack = close, modifier = modifier)
         }
     }
 }
@@ -124,7 +126,6 @@ private fun MainSettings(
         FeedAndQueueSettings(settings, prefs, container.lastRuns)
         NewUploadsSettings(container, settings)
         SkipSilenceSection(container, settings.silenceMode, prefs::setSilenceMode)
-        SpeechBoostSection(container, settings.speechGate, prefs::setSpeechGate)
         CaptionSettings(settings, prefs)
         DownloadSettings(settings, prefs)
         MorningSettings(container)
@@ -163,6 +164,7 @@ private fun MainSettings(
             ViewDiagnosticsRow(onOpen = { open(SettingsSubPage.DIAGNOSTICS) })
         }
         AnchoredRow(SettingsRow.HOME_SERVER) { HomeServerRow(container) }
+        AnchoredRow(SettingsRow.MY_DEVICES) { MyDevicesRow(onOpen = { open(SettingsSubPage.MY_DEVICES) }) }
         AnchoredRow(SettingsRow.SHARE_PLAYLISTS) { SharePlaylistsRow(settings, prefs) }
         AnchoredRow(SettingsRow.KARAOKE) { KaraokeRow(container.karaoke) }
         AnchoredRow(SettingsRow.CHECK_CONTENT) { CheckForContentRow(container) }
