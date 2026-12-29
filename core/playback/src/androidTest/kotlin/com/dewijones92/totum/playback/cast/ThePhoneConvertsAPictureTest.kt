@@ -180,6 +180,29 @@ class ThePhoneConvertsAPictureTest {
         assertTrue("$inTheHole", inTheHole.size == 4 && inTheHole.all { it.isA("red") })
     }
 
+    /** As where a picture stands still: ten seconds go in, and nothing that came out has been counted yet. */
+    @Test(timeout = 60_000)
+    fun everyPieceBeginsWithAKeyFrameThoughNothingIsKnownToBeOut() {
+        val sink = KnowsOfNothing()
+        val encoder = PictureEncoder(ConvertedShape(320, 180, 180, 30, 500), sink)
+        try {
+            PictureCanvas(encoder.input, 320, 180).use { canvas ->
+                canvas.takeIn(Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888))
+                (0L..9L).forEach { second ->
+                    encoder.before(second * 1_000_000)
+                    canvas.sendOut(second * 1_000_000, black = false)
+                    encoder.given()
+                }
+                encoder.end()
+                while (!encoder.isDone) if (encoder.drain() == 0) Thread.sleep(2)
+            }
+        } finally {
+            encoder.close()
+        }
+
+        assertEquals(listOf(0L, 4_000_000L, 8_000_000L), sink.keysUs)
+    }
+
     @Test
     fun anEncoderSaysThatItDoesNotTakeAShape() {
         val shape = ConvertedShape(100_000, 100_000, 1080, 30, 6_000)
@@ -214,6 +237,18 @@ class ThePhoneConvertsAPictureTest {
         }
 
         override fun toString() = "${atMs}ms middle=$middle top=$top"
+    }
+
+    private class KnowsOfNothing : ConvertSink {
+        val keysUs = mutableListOf<Long>()
+
+        override val nextKeyUs = 0L
+        override fun stale() = false
+        override fun waitWhileAhead() = Unit
+        override fun parameters(bytes: ByteArray) = Unit
+        override fun picture(atUs: Long, key: Boolean, bytes: ByteArray) {
+            if (key) keysUs += atUs
+        }
     }
 
     /** Lets the converter make what lies before [untilUs], and then keeps it waiting. */
