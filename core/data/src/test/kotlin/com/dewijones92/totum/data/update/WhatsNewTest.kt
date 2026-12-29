@@ -126,20 +126,21 @@ class WhatsNewTest {
     }
 
     @Test
-    fun `GitHub's reply carries the APK asset, its size and the notes`() = runTest {
+    fun `GitHub's reply carries the APK asset, its size, its checksum and the notes`() = runTest {
         val body = """
             {"tag_name": "v0.1.920", "html_url": "https://github.com/dewijones92/totum/releases/tag/v0.1.920",
              "published_at": "2026-11-13T10:00:00Z",
              "body": "## What's new\n- feat: one",
              "assets": [
                {"name": "totum.apk.sha256", "browser_download_url": "https://x.test/totum.apk.sha256", "size": 90},
-               {"name": "totum.apk", "browser_download_url": "https://x.test/totum.apk", "size": 33000000}
+               {"name": "totum.apk", "browser_download_url": "https://x.test/totum.apk", "size": 33000000,
+                "digest": "sha256:AB12"}
              ]}
         """.trimIndent()
 
         val found = GitHubLatestRelease({ FetchResult.Success(body) }).latest() as ReleaseLookup.Found
 
-        assertEquals(ReleaseApk(HttpUrl.of("https://x.test/totum.apk"), 33_000_000L), found.release.apk)
+        assertEquals(ReleaseApk(HttpUrl.of("https://x.test/totum.apk"), 33_000_000L, "ab12"), found.release.apk)
         assertEquals("## What's new\n- feat: one", found.release.notes)
     }
 

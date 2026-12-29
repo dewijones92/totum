@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.data.update.FetchReason
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.ReleaseApk
+import com.dewijones92.totum.data.update.UpdateSize
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.update.UpdateInstall
 import org.junit.Assert.assertEquals
@@ -71,6 +72,17 @@ class UpdateBannerSaysTest {
             ),
             says.lines,
         )
+    }
+
+    @Test
+    fun `how much smaller it is stands on the folded and the open banner, for that version only`() {
+        val size = UpdateSize(newest.version, toFetch = 16_300_000, whole = 54_676_876)
+        val shown = updateBannerSays(status, UpdateInstall.Idle, canFetch = true, size = size)
+        val another = updateBannerSays(status, UpdateInstall.Idle, canFetch = true, size.copy(version = older.version))
+
+        assertEquals(BannerLine(R.string.out_of_date_smaller, listOf("0.1.1352", 17L, 55L)), shown.lines.last())
+        assertEquals(BannerLine(R.string.out_of_date_smaller_brief, listOf("0.1.1352", 17L, 55L)), shown.brief)
+        assertEquals(says(UpdateInstall.Idle), another)
     }
 
     @Test

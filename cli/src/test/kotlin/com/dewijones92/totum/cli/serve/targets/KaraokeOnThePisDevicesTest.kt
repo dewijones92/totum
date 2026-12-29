@@ -53,9 +53,11 @@ import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.KeyStore
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
+import kotlin.concurrent.thread
 
 /** The real routes, deck and look-up with a made-up page of made-up songs, and a stand-in for the device's player. */
 class KaraokeOnThePisDevicesTest {
@@ -69,10 +71,15 @@ class KaraokeOnThePisDevicesTest {
     private var goneFrom: String? = null
     private var pageThereInstead: String? = null
     private var filmIsAt: String? = null
+    private val filmMayCome = CountDownLatch(1)
+    private var filmWaitsAt: String? = null
     private val page = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse =
-                if (request.url.host == goneFrom) gone() else answer(request.url.encodedPath)
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.url.encodedPath
+                if (request.url.host == filmWaitsAt && path.endsWith(".mp4")) filmMayCome.await(20, TimeUnit.SECONDS)
+                return if (request.url.host == goneFrom) gone() else answer(path)
+            }
         }
     }
     private val address by lazy { "http://$HOST:${page.port}/sing" }
@@ -367,6 +374,21 @@ class KaraokeOnThePisDevicesTest {
         rig.control(TargetControl(TargetAction.JUMP, index = 0))
 
         assertEquals(List(2) { "$address/songs/r7/media/with.mp4" }, rig.player.requests.map { it.url })
+    }
+
+    @Test
+    fun `a slow answer of the page before does not take a song back from the page it was sent with since`() {
+        val rig = Rig()
+        val other = "http://other.$HOST:${page.port}/sing"
+        filmWaitsAt = HOST
+        val slow = thread { rig.play() }
+        waitFor("the look-up on the first page") { page.requestCount > 2 }
+        rig.play(KaraokePageAsk(other))
+        filmMayCome.countDown()
+        slow.join(TimeUnit.SECONDS.toMillis(20))
+        rig.control(TargetControl(TargetAction.JUMP, index = 0, karaoke = KaraokePageAsk("http://third.$HOST:1/sing")))
+
+        assertEquals("$other/songs/r7/media/with.mp4", rig.player.requests.last().url)
     }
 
     @Test
