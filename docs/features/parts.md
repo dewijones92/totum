@@ -52,4 +52,7 @@ Logged under `parts`: which key was asked for, by which way, and whether it open
 `APartOpensLikeItsOwnAppTest` (icons and links with no page of Totum open), `WhatThePartIconsLookLikeTest`,
 `ASettingsSearchPickLandsOnItsRowTest`.
 
+**Known fault:** the recorder's window is now and then lost as it opens ([todo](../todos/the-recorders-window-is-lost-as-it-opens.md)). Its test here can be
+red because of it.
+
 Not checked: a real home screen, and how each one shapes and colours the icons.
