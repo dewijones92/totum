@@ -84,10 +84,18 @@ class HeardAtOnceTest {
         }
     }
 
-    private fun theDeviceTakesIt() {
-        has = Held.MadeHere(wanted)
+    private fun theDeviceTakesIt() = theDeviceGets(Held.MadeHere(wanted))
+
+    /** The device has the first piece of what it was sent, whatever that was made with. */
+    private fun theDeviceGets(made: Held) {
+        has = made
         heard.newPieceGiven("talk")
         plays = plays.copy(isPlaying = plays.wantsToPlay)
+        heard.playerSays()
+    }
+
+    private fun jumpsTo(leftMs: Long) {
+        plays = plays.copy(leftMs = leftMs)
         heard.playerSays()
     }
 
@@ -227,7 +235,7 @@ class HeardAtOnceTest {
     @Test
     fun `a page keeps the item and fetches its sound anew, after the old pieces are gone, also while it is paused`() {
         isAPage = true
-        plays = plays.copy(wantsToPlay = false, isPlaying = false, leftMs = 5_000)
+        plays = plays.copy(wantsToPlay = false, isPlaying = false)
         chooses(VolumeBoost.AUTO)
         passes(HeardAtOnce.QUIET_MS)
 
@@ -367,5 +375,121 @@ class HeardAtOnceTest {
         passes(HeardAtOnce.QUIET_MS)
 
         assertEquals(sentOnce, done)
+    }
+
+    @Test
+    fun `chosen in its last seconds it is sent after all once somebody jumps back`() {
+        plays = plays.copy(leftMs = 7_000)
+        chooses(VolumeBoost.AUTO)
+        passes(5_000)
+
+        jumpsTo(leftMs = 600_000)
+        assertEquals(Comes.ON_ITS_WAY, news?.comes)
+        jumpsTo(leftMs = 599_000)
+        passes(HeardAtOnce.QUIET_MS)
+
+        assertEquals(sentOnce, done)
+        theDeviceTakesIt()
+        assertNull(news)
+    }
+
+    @Test
+    fun `paused in its last seconds, put back and played on with the remote of the TV, it is sent too`() {
+        plays = plays.copy(wantsToPlay = false, isPlaying = false, leftMs = 7_000)
+        chooses(VolumeBoost.AUTO)
+        passes(5_000)
+        assertEquals(Comes.WITH_THE_NEXT_ITEM, news?.comes)
+
+        jumpsTo(leftMs = 600_000)
+        passes(5_000)
+        assertEquals(Comes.WHEN_IT_PLAYS_ON, news?.comes)
+        assertEquals(emptyList<String>(), done)
+        plays = plays.copy(wantsToPlay = true, isPlaying = true)
+        heard.playerSays()
+
+        assertEquals(sentOnce, done)
+    }
+
+    @Test
+    fun `a place that is seen before and behind its last seconds in turn sends nothing`() {
+        plays = plays.copy(leftMs = 7_900)
+        chooses(VolumeBoost.AUTO)
+        passes(5_000)
+
+        repeat(5) {
+            jumpsTo(leftMs = 8_100)
+            jumpsTo(leftMs = 7_800)
+            passes(HeardAtOnce.QUIET_MS)
+        }
+
+        assertEquals(emptyList<String>(), done)
+        assertEquals(Comes.WITH_THE_NEXT_ITEM, news?.comes)
+    }
+
+    @Test
+    fun `taken back while the new sending is being opened, it is sent once more and then never again`() {
+        val kept = MadeWith(SoundSettings())
+        val cut = MadeWith(SoundSettings(skipSilence = true))
+        wanted = cut
+        heard.changed("silences are cut")
+        passes(HeardAtOnce.QUIET_MS)
+        assertEquals(sentOnce, done)
+        has = Held.MadeHere(kept)
+        wanted = kept
+        heard.changed("silences are kept")
+        passes(HeardAtOnce.QUIET_MS)
+        assertEquals("what it had until now is what is wanted again", sentOnce, done)
+
+        theDeviceGets(Held.MadeHere(cut))
+        assertEquals(NewChoice(Comes.ON_ITS_WAY, silences = true), news)
+        passes(HeardAtOnce.QUIET_MS)
+        assertEquals(sentOnce + sentOnce, done)
+
+        theDeviceGets(Held.MadeHere(kept))
+        passes(HeardAtOnce.TOO_LATE_MS)
+        assertNull(news)
+        assertEquals(sentOnce + sentOnce, done)
+    }
+
+    @Test
+    fun `a device that never has what is wanted is sent it once for each choice, and not for ever`() {
+        val never = Held.MadeHere(MadeWith(SoundSettings()))
+        chooses(VolumeBoost.AUTO)
+        passes(HeardAtOnce.QUIET_MS)
+        chooses(VolumeBoost.EVEN_OUT)
+        repeat(5) {
+            theDeviceGets(never)
+            passes(HeardAtOnce.QUIET_MS)
+        }
+
+        assertEquals(2, done.count { it.startsWith("sent") })
+    }
+
+    @Test
+    fun `a page in its last seconds has nothing left to fetch, so the next one has it`() {
+        isAPage = true
+        plays = plays.copy(leftMs = 5_000)
+        chooses(VolumeBoost.AUTO)
+        passes(5_000)
+
+        assertEquals(emptyList<String>(), done)
+        assertEquals(Comes.WITH_THE_NEXT_ITEM, news?.comes)
+    }
+
+    @Test
+    fun `the last item of the queue takes its note with it, whatever that says`() {
+        for (leftMs in listOf(600_000L, 5_000L)) {
+            isThePhone = false
+            has = Held.MadeHere(MadeWith(SoundSettings()))
+            plays = PlaysThere("talk", wantsToPlay = true, isPlaying = true, leftMs = leftMs)
+            chooses(VolumeBoost.AUTO)
+            passes(HeardAtOnce.QUIET_MS)
+            assertTrue("$leftMs", news != null)
+
+            isThePhone = true
+            heard.playerSays()
+
+            assertNull("$leftMs", news)
+        }
     }
 }

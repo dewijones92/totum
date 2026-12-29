@@ -15,7 +15,10 @@ internal data class PlaysThere(
     val wantsToPlay: Boolean,
     val isPlaying: Boolean,
     val leftMs: Long?,
-)
+) {
+    /** A device needs some seconds to begin again, so nothing would be gained by it. */
+    val isNearlyOver: Boolean get() = leftMs != null && leftMs < HeardAtOnce.NEAR_ITS_END_MS
+}
 
 /** That device, and how it comes to a choice that was made after it had its pieces. */
 internal class PlaysAndHolds(
@@ -71,6 +74,9 @@ internal class HeardAtOnce(
     private var said: Pair<String, Comes>? = null
     private var lastSent: Waits? = null
 
+    /** The item for which something was chosen while it was being sent, so what it got may be the old choice. */
+    private var choseMeanwhile: String? = null
+
     /** Null too once the device was let go or lost: another one that gets the same item has nothing to do with it. */
     private val waits: Waits? get() = lastSent?.takeIf { sendings(it.mediaId) === it.card }
 
@@ -82,7 +88,14 @@ internal class HeardAtOnce(
     fun changed(why: String) {
         val device = there() ?: return
         val id = device.plays.mediaId
+        judge(device, why)
+        if (waits?.mediaId == id) choseMeanwhile = id
+    }
+
+    private fun judge(device: PlaysAndHolds, why: String) {
+        val id = device.plays.mediaId
         val next = nextFor(device)
+        choseMeanwhile = null
         Diag.log("cast", "dewidebug $id: $why while it plays there: ${next ?: "nothing to do"} [has=${held.of(id)}]")
         if (next != null) say(id, next.comes, next.change) else if (waits?.mediaId != id) say(id, null)
         ticker.cancel(look)
@@ -107,19 +120,19 @@ internal class HeardAtOnce(
 
     /** The state of the device that plays has changed. */
     fun playerSays() {
-        val plays = there()?.plays
+        val device = there()
+        val id = device?.plays?.mediaId
+        said?.first?.takeIf { it != id }?.let { say(it, null) }
         val waiting = waits
         when {
-            waiting != null && waiting.mediaId != plays?.mediaId -> forget()
-            waiting != null -> {
-                if (plays?.isPlaying == false) waiting.hasStopped = true
-                if (said?.second == Comes.ON_ITS_WAY) say(waiting.mediaId, Comes.ON_ITS_WAY, waiting.change)
-                settle()
-            }
-            said == plays?.let { it.mediaId to Comes.WHEN_IT_PLAYS_ON } && plays?.wantsToPlay == true -> {
+            waiting != null -> if (waiting.mediaId == id) settle() else forget()
+            device == null -> Unit
+            said?.second == Comes.WHEN_IT_PLAYS_ON -> if (device.plays.wantsToPlay) {
                 ticker.cancel(look)
                 look.run()
             }
+            said?.second == Comes.WITH_THE_NEXT_ITEM ->
+                if (!device.plays.isNearlyOver) judge(device, "there is time enough for it again")
         }
     }
 
@@ -133,8 +146,8 @@ internal class HeardAtOnce(
         }
         val change = made.changedTo(held.wantedNow(plays.mediaId)) ?: return null
         return when {
+            plays.isNearlyOver -> Next.WithTheNextItem(change)
             device.fetchAgain != null && has is Held.MadeHere && !change.silences -> Next.FetchedAgain(change)
-            plays.leftMs != null && plays.leftMs < NEAR_ITS_END_MS -> Next.WithTheNextItem(change)
             !plays.wantsToPlay -> Next.WhenItPlaysOn(change)
             else -> Next.SentAgain(change)
         }
@@ -172,21 +185,25 @@ internal class HeardAtOnce(
 
     private fun startWaiting(id: String, change: WhatChanged) {
         lastSent = Waits(id, change, now(), sendings(id))
+        choseMeanwhile = null
         say(id, Comes.ON_ITS_WAY, change)
         ticker.cancel(late)
         ticker.later(late, TOO_LATE_MS)
     }
 
     /** What is not made here is not seen here to be fetched either. Then it only stops and plays again. */
-    private fun Waits.isSeen(): Boolean = held.of(mediaId) is Held.MadeHere
+    private val Waits.isSeen: Boolean get() = held.of(mediaId) is Held.MadeHere
 
     private fun settle() {
         val waiting = waits ?: return
         val plays = there()?.plays ?: return
-        val hasIt = waiting.givenAfterMs != null || !waiting.isSeen() && waiting.hasStopped
+        if (!plays.isPlaying) waiting.hasStopped = true
+        if (said?.second == Comes.ON_ITS_WAY) say(waiting.mediaId, Comes.ON_ITS_WAY, waiting.change)
+        val hasIt = waiting.givenAfterMs != null || !waiting.isSeen && waiting.hasStopped
         if (hasIt && (plays.isPlaying || !plays.wantsToPlay)) isHeard(waiting)
     }
 
+    /** Silences and captions are settled when it is opened, so what was chosen after that is compared once more. */
     private fun isHeard(waiting: Waits) {
         Diag.log(
             "cast",
@@ -194,13 +211,14 @@ internal class HeardAtOnce(
                 "[first new piece after ${waiting.givenAfterMs ?: "?"}ms]",
         )
         forget()
-        say(waiting.mediaId, null)
+        val device = there()?.takeIf { it.plays.mediaId == choseMeanwhile }
+        if (device == null) say(waiting.mediaId, null) else judge(device, "something was chosen while it was sent")
     }
 
     private fun tooLate() {
         val waiting = waits ?: return
         val plays = there()?.plays
-        if (!waiting.isSeen() && plays?.isPlaying == true) return isHeard(waiting)
+        if (!waiting.isSeen && plays?.isPlaying == true) return isHeard(waiting)
         Diag.warn(
             "cast",
             "dewidebug ${waiting.mediaId}: the new choice is still not there after ${TOO_LATE_MS}ms " +
@@ -231,7 +249,6 @@ internal class HeardAtOnce(
         /** Several taps in a row are one change. */
         const val QUIET_MS = 700L
 
-        /** A device needs some seconds to begin again, so nothing would be gained by it. */
         const val NEAR_ITS_END_MS = 8_000L
 
         /** As long as a device may wait for one piece. */

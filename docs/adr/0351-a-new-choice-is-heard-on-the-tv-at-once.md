@@ -43,7 +43,10 @@ and it too could be given pieces made before. The players of the Pi did it right
   is, because every place on its clock moves.
 - **Paused, it is sent when you press play.** Many devices cannot load without playing, and a paused TV should not make a sound. Sending it tells
   the device to play too, and that play is only a play: with the Wi-Fi gone it would be sent again for ever.
-- **In the last 8 s nothing is sent**: a TV needs some seconds to begin again. The next item has the new sound.
+- **In the last 8 s nothing is sent**, not to the PC page either: a TV needs some seconds to begin again, and the page has its last pieces. The next
+  item has the new sound. When somebody jumps back in the same item, there is time enough again, and it is sent after all.
+- **A choice made while the last one is on its way is compared once more** when the device has the new pieces, because silences and captions are
+  settled when an item is opened. That is one more sending at most for each choice, and none when nothing differs.
 - **An original file, a live stream and a stream that is passed on stay as they are** for a choice about the sound. Our work on the sound is not
   in them, so sending them again would change nothing, and a live stream would lose its place. For all three the button
   says so ([ADR 304](0304-a-tv-that-plays-files-is-given-the-original.md)), also for a next item that the TV was given before the boost was switched.
@@ -51,7 +54,8 @@ and it too could be given pieces made before. The players of the Pi did it right
   ([ADR 323](0323-nothing-is-refused-while-a-way-is-left.md)). A sending that fails for another reason waits at its place; the queue does not go on, and
   [nothing tries it once more](../todos/a-tv-that-lost-the-item-over-a-new-choice-is-not-tried-again.md).
 - **The button that was pressed says how far it is**: `⏳ On its way to <TV>`, `⏸️ … when you press play`, `⏭️ … with the next`. "On its
-  way" ends when the device has asked for a new piece and plays. When it has not after 45 s, the button says `⚠️ <TV> did not take this yet`.
+  way" ends when the device has been given a new piece and plays; that the first one failed does not matter. An item that is over takes its note
+  with it. When it has not after 45 s, the button says `⚠️ <TV> did not take this yet`.
   Each of these controls is lit only where its choice counts, or is on its way.
   While a TV plays, the page has the captions as an icon only. What there is to say about them stands in a line below the strip of the TV.
 - **A control that changes nothing there says so.** `Sending.unavailable(feature)` answers from the facts of the sending, with the type that
