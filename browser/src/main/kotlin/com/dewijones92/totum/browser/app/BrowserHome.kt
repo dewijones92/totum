@@ -5,7 +5,6 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.edit
 import com.dewijones92.totum.browser.BrowserLog
 import com.dewijones92.totum.browser.EngineAge
 import com.dewijones92.totum.browser.Happened
@@ -18,12 +17,14 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.StorageController
 import java.time.LocalDate
 
-internal class BrowserHome(private val app: Application) {
+internal class BrowserHome(app: Application) {
     enum class Clearing { NOT_ASKED, ASKED, BUSY, DONE, FAILED }
 
+    private val leftovers = Leftovers(app)
     private val prefs = app.getSharedPreferences("totum-browser", Context.MODE_PRIVATE)
     private val runtime = Engine.runtime(app)
-    val guard: Guard = Guard(runtime, ::load, ::sessions, ::newWindow)
+    private var afterClearing: PageAddress? = null
+    val guard: Guard = Guard(runtime, ::load, ::sessions, ::newWindow, ::closeTabOf)
     val shelf: TabShelf = TabShelf(runtime, prefs, guard, isTablet = isTablet(app))
     val engineAge: Long? = EngineAge.daysOld(BuildConfig.ENGINE, LocalDate.now())
     val engineIsOld: Boolean = EngineAge.isOld(BuildConfig.ENGINE, LocalDate.now())
@@ -55,6 +56,10 @@ internal class BrowserHome(private val app: Application) {
     fun openInNewTab(address: PageAddress) {
         shelf.newTab(TabKind.ORDINARY)?.let { shelf.go(it, address) }
     }
+        if (clearing == Clearing.BUSY) {
+            afterClearing = address
+            return
+        }
 
     fun again() {
         val page = shelf.current ?: return
@@ -72,23 +77,23 @@ internal class BrowserHome(private val app: Application) {
     fun clearEverything() {
         clearing = Clearing.BUSY
         TabKind.entries.forEach(shelf::closeAll)
-        prefs.edit(commit = true) { clear() }
+        val editor = prefs.edit()
+        val tabsAreGone = editor.clear().commit()
         runtime.storageController.clearData(StorageController.ClearFlags.ALL).whenDone(
-            {
-                letGoOfClosedPages()
-                BrowserLog.happened(Happened.CLEARED)
-                clearing = Clearing.DONE
-            },
+            { leftovers.sweep { isClean -> cleared(isClean && tabsAreGone) } },
             {
                 Diag.warn("browser", "dewidebug not everything could be cleared", it)
-                BrowserLog.happened(Happened.CLEAR_FAILED)
-                clearing = Clearing.FAILED
+                cleared(isClean = false)
             },
         )
     }
 
-    @Suppress("DEPRECATION")
-    private fun letGoOfClosedPages() = app.onLowMemory()
+    private fun cleared(isClean: Boolean) {
+        BrowserLog.happened(if (isClean) Happened.CLEARED else Happened.CLEAR_FAILED)
+        clearing = if (isClean) Clearing.DONE else Clearing.FAILED
+        afterClearing?.let(::openInNewTab)
+        afterClearing = null
+    }
 
     private fun load(tab: TabId, address: PageAddress) = shelf.load(tab, address)
 

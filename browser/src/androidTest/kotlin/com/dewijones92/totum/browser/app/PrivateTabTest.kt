@@ -1,5 +1,6 @@
 package com.dewijones92.totum.browser.app
 
+import com.dewijones92.totum.browser.PageAddress
 import com.dewijones92.totum.browser.TabKind
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
@@ -67,10 +68,23 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
 
         onMain { browser.clearEverything() }
         until("everything is cleared") { browser.clearing == BrowserHome.Clearing.DONE }
+        assertEquals("when it says that everything is cleared", emptyList<String>(), filesWith(ordinary))
         onMain { browser.clearing = BrowserHome.Clearing.NOT_ASKED }
         assertFalse("it is signed out", cookieOf(TabKind.ORDINARY).contains(ordinary))
         Thread.sleep(WRITTEN_MS)
         assertEquals("after everything was cleared", emptyList<String>(), filesWith(ordinary))
+    }
+
+    @Test
+    fun aPageHandedOverWhileEverythingIsClearedOpensAfterwards() {
+        onMain {
+            browser.clearEverything()
+            browser.openInNewTab(checkNotNull(PageAddress.read(news.at("/me/later"))))
+        }
+        assertEquals(0, onMain { browser.shelf.tabs.all.size })
+        until("everything is cleared") { browser.clearing == BrowserHome.Clearing.DONE }
+        onMain { browser.clearing = BrowserHome.Clearing.NOT_ASKED }
+        titleIs("me")
     }
 
     @Test
