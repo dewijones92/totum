@@ -1309,7 +1309,7 @@
     <string name="out_of_date_retry">🔁 Try again</string>
     <string name="browser_tile">🌐 Browser</string>
     <string name="browser_tile_open">With uBlock Origin in it. Tap to open.</string>
-    <string name="browser_tile_get">With uBlock Origin in it. It is an app of its own, about %1$d MB. Tap to get it.</string>
+    <string name="browser_tile_get">With uBlock Origin in it. It is an app of its own, about %1$d\u00A0MB. Tap to get it.</string>
     <string name="browser_tile_get_unknown">With uBlock Origin in it. It is an app of its own. Tap to get it.</string>
     <string name="browser_tile_asking">⏳ Looking for the newest browser…</string>
     <string name="browser_tile_loading">⬇️ Downloading the browser: %1$d%%</string>

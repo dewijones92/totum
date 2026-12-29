@@ -49,7 +49,7 @@ class TheBrowserIsOfferedInTheLibraryTest {
     @Test
     fun itIsFetchedWithItsSizeThenInstalledThenOpened() {
         show()
-        says("about 99 MB")
+        says("about 99\u00A0MB")
         TestShots.take("browser-tile-offered")
         tap()
         install = UpdateInstall.Downloading(newest, 40)
