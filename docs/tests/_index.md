@@ -873,6 +873,7 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | The subscription list is not fetched twice in a session | `SubscriptionsFetchedOnceTest` | every commit |
 | A report's own numbers survive minification and reset per item | `PlayHandleLabelTest`, `AnalyticsResetPerItemTest` | every commit (the second on the emulator) |
 | Hold the top-right corner: a hold of 1.5 s in the 48 dp corner fires, a tap, a drift, a second finger or any other spot does not, a fired touch is not also a click, it can be held again; trigger to a report with the screenshot and the note against a fake uploader; a second report after the first (Settings row and the sheet); a report never blocks the next and a throw cannot wedge the counter; two concurrent uploads post a waiting report once | JVM unit `CornerHoldRecogniserTest` (20), `QuickReportTest` (10), `ReportSubmitterTest` (5), `DiagnosticsUploaderTest` (`two sends started together…`, seen red: 4 requests where 2 were right); instrumented `CornerHoldTest` (the modifier lets button taps through and swallows a fired touch), `QuickReportOverlayTest` (real window copy, sheet, note, report file with its screenshot, twice), `DiagnosticsNoteBoxTest.aSecondReportCanBeSentAfterTheFirst` (seen red: `diagnostics-note` not displayed on the second tap) | ADR 190. Not covered: the haptic tick, PixelCopy of a live video surface |
+| The report button is the first thing in the Library, full width and at least 72 dp high, on a phone, on a tablet on its side and with the largest letters; it opens the box of Settings, says when it goes to GitHub, is one button to a screen reader, and is not there under the kid lock; words about a waiting report take the place of its help line, and nothing below moves; a report from it says it came from the Library | instrumented `TheReportButtonIsOnTopOfTheLibraryTest`, `DiagnosticsNoteBoxTest.aReportFromTheTopOfTheLibrarySaysSo` | every commit |
 | What you type into "Send diagnostics" reaches the report, and the row says it is saved on the phone (never "Report sent") while it only waits | `DiagnosticsNoteTest`, `DiagnosticsContentTest`, `DiagnosticsNoteBoxTest` | every commit |
 | The 30 s look at the app's state opens the downloads table once, not once a look (120 an hour, idle or not), and opens it again after a failure | `ActivitySnapshotterTest` | every commit |
 | A repeated heartbeat is collapsed, and how long it repeated is still stated | `ActivitySnapshotterTest` | every commit |
@@ -2828,3 +2829,23 @@ chain, from the download manager down, over a site that has only films.
 | A film at home that is stopped leaves another route's parts; one that goes on is told as copied from home | JVM | `:core:data` `HomeCopyFirstTest` (2 new) |
 | No selector for a sound, anywhere in the repository, goes on to a best film | preflight | `check_sound_never_ends_in_a_best_film`, `preflight_sound_selector_test.py` (5); `:lib:ytdlp` `SoundIsNeverTheBestFilmTest` (2) |
 | The player's real sources (`playbackSources`) make a download from the stream that plays, with no network | instrumented | `:core:playback` `ThePlayersOwnSourcesMakeADownloadTest` (1) |
+
+## The clock (29 Dec 2026, ADR 337)
+
+| What | Kind | Test |
+|---|---|---|
+| A timer counts time that passed: another wall clock or time zone changes nothing; after a restart it goes on by the wall clock; how it ended (on time, late, while the phone was off) and when that sounds | JVM unit | `:lib:clock` `ATimerCountsRealTimeTest` |
+| Pause, go on, a minute more, set to, again, quiet, remove and put back; too many or too long is refused | JVM unit | `:lib:clock` `AskingATimerTest` |
+| Ready-made timers are made, changed, sorted, deleted and put back; the last lengths come first; a restore takes nothing away | JVM unit | `:lib:clock` `ReadyMadeTimersTest`, `ClockCodecTest` |
+| The stopwatch and its laps, over a restart too | JVM unit | `:lib:clock` `StopwatchTest` |
+| Any length to a whole day can be typed and stepped to, and the hours go round without losing the minutes | JVM unit | `:lib:clock` `AnyLengthCanBeSetTest` |
+| The colours, the steps, the soft signs, when the screen stays on, the small shifts | JVM unit | `:lib:clock` `BigViewRulesTest` |
+| One alarm for the soonest end; one sound for two ends; a refused sound; a locked clock refuses every change and still ends; unlocking stops the sound; timers live on without the process; a report without names | JVM unit | `:app` `ClockControllerTest` |
+| What plays here is lowered and comes back, other apps are asked; a sign that is over while the end still sounds | JVM unit | `:app` `LoweredPlaybackTest` |
+| A sound during the sleep timer's fade never makes the player louder, and gives back where the fade is by then | JVM unit | `:core:playback` `PlayerLoudnessTest`, `SleepTimerFadeTest` (1 new) |
+| Why an end would not be heard | JVM unit | `:app` `EndSoundTroubleTest` |
+| The disc stands out from the dial, and its colours differ without red and green | JVM unit | `:app` `TheDiscCanBeSeenTest` |
+| Which view a key, a shortcut or a locked clock shows, also when what it showed is gone; when the digits change | JVM unit | `:app` `WhatTheBigViewShowsTest` |
+| The padlock keeps each change once | JVM unit | `:app` `PadlockTest` |
+| The big view in each phase, upright, sideways, on a tablet and with the largest letters; one big Start; the end and a tap that stops the sound; locked, 25 taps and back change nothing and a 3-second hold unlocks; 💡 and 🌙 are remembered; the number shown is the length that starts; a timer too many says so and keeps what was typed; the page; pictures `big-*`, `page-*` | instrumented | `:app` `TheBigClockTest` |
+| With the real app and the screen off a timer ends on time, sounds as an alarm, turns the screen on, opens itself and goes quiet by itself; a paused one does not; picture `end-after-screen-off` | instrumented | `:app` `ATimerEndsWithTheScreenOffTest` |
