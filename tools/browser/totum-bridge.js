@@ -8,6 +8,10 @@ const answers = {
         await µb.isReadyPromise;
         return { ready: true };
     },
+    save: async ( ) => {
+        await µb.selfieManager.create();
+        return { saved: true };
+    },
 };
 
 const connect = ( ) => {

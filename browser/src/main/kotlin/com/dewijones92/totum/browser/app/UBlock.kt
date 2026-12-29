@@ -26,6 +26,7 @@ internal class UBlock(
     private var extension: WebExtension? = null
     private var everywhere: WebExtension.Action? = null
     private var port: WebExtension.Port? = null
+    private var onSaved: (Boolean) -> Unit = {}
     private val buttons = mutableStateMapOf<GeckoSession, WebExtension.Action>()
 
     var state by mutableStateOf(AdBlockerState.STARTING)
@@ -72,7 +73,12 @@ internal class UBlock(
     private val talk = object : WebExtension.PortDelegate {
         override fun onPortMessage(message: Any, from: WebExtension.Port) {
             if (from !== port) return
-            val ready = (message as? JSONObject)?.optBoolean("ready") == true
+            val said = message as? JSONObject
+            if (said?.optInt("n") == SAVES) {
+                onSaved(said.optBoolean("saved"))
+                return
+            }
+            val ready = said?.optBoolean("ready") == true
             settle(if (ready) AdBlockerState.READY else AdBlockerState.FAILED)
         }
 
@@ -137,6 +143,11 @@ internal class UBlock(
         extension?.let(tabs::onOpenOptionsPage)
     }
 
+    fun saveItsFilters(onSaved: (Boolean) -> Unit) {
+        this.onSaved = onSaved
+        port?.ask(SAVES, "save") ?: onSaved(false)
+    }
+
     fun closePopup() {
         popup?.close()
         popup = null
@@ -176,7 +187,11 @@ internal class UBlock(
         const val ID = "uBlock0@raymondhill.net"
         private const val PLACE = "resource://android/assets/ubo/"
         private const val LONGEST_START_MS = 90_000L
+        private const val SAVES = 2
     }
 }
 
-private fun WebExtension.Port.askWhetherReady() = postMessage(JSONObject().put("n", 1).put("what", "ready"))
+private fun WebExtension.Port.askWhetherReady() = ask(1, "ready")
+
+private fun WebExtension.Port.ask(number: Int, what: String) =
+    postMessage(JSONObject().put("n", number).put("what", what))
