@@ -19,7 +19,9 @@ android {
         buildConfigField("String", "BUNDLED_YT_DLP_EJS", "\"${libs.versions.ytdlpEjs.get()}\"")
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            // x86_64 is for the emulators. The release for phones is built with -PphoneOnly, without that Python.
+            abiFilters += "arm64-v8a"
+            if (!project.hasProperty("phoneOnly")) abiFilters += "x86_64"
         }
     }
 }

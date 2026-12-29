@@ -509,7 +509,7 @@ jobs:
           TV_SOUND: ${{ steps.tv-sound-kept.outputs.cache-hit == 'true' && 'kept' || steps.tv-sound.outcome }}
         run: |
           version="-PversionCode=$((100 + GITHUB_RUN_NUMBER)) -PversionName=0.1.${GITHUB_RUN_NUMBER} -PgitSha=${GITHUB_SHA:0:7}"
-          ./gradlew :app:assembleRelease --no-daemon ${version}
+          ./gradlew :app:assembleRelease --no-daemon ${version} -PphoneOnly
           # The TV app comes second, in at most eight minutes, and whatever goes wrong with it is a warning: the phone
           # app's APK is made by then and its release goes on without the TV app's (ADR 297).
           if [ "${BUILD_TV}" != false ] && [ "${TV_SOUND}" != success ] && [ "${TV_SOUND}" != kept ]; then
