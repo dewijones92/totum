@@ -11,8 +11,9 @@ began=$SECONDS
 result=0
 ./gradlew :cli:test --rerun --tests '*FussyReceiver*' || result=1
 grep -E '^[a-z0-9.-]+ ' "$TOTUM_RECEIVER_OUT/fussy.txt" || true
-results=cli/build/test-results/test/TEST-com.dewijones92.totum.cli.serve.cast.receivers.EverythingPlaysOnAFussyReceiverTest.xml
-if grep -q '<skipped' "$results"; then
+results=cli/build/test-results/test/TEST-com.dewijones92.totum.cli.serve.cast.receivers
+grep -h '^fussy phone:' "$results".*FussyReceiverTest.xml || true
+if grep -q '<skipped' "$results".*FussyReceiverTest.xml; then
     echo "::error::the fussy receivers were skipped"
     result=1
 fi

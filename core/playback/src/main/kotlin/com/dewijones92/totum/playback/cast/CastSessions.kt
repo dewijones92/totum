@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.cast.SessionAvailabilityListener
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
@@ -25,6 +27,8 @@ internal class CastSessions(
     private val gone: (lost: String?) -> Unit,
 ) : SessionAvailabilityListener {
     private val link = CastLink()
+    private val back = LinkIsBack(isElsewhere, there)
+    private val main = Handler(Looper.getMainLooper())
     private var manager: SessionManager? = null
     private var session: CastSession? = null
 
@@ -42,6 +46,13 @@ internal class CastSessions(
     override fun onCastSessionAvailable() {
         val now = manager?.currentCastSession
         session = now
+        back.isOver()
+        val isBack = link.isBack()
+        if (isBack && isElsewhere()) {
+            Diag.log("cast", "dewidebug the link to the TV is back, but another device was chosen meanwhile: let go")
+            now?.let(::letGo)
+            return
+        }
         receivers.attach(now?.remoteMediaClient)
         val device = now?.castDevice
         val name = device?.friendlyName ?: "the TV"
@@ -52,17 +63,24 @@ internal class CastSessions(
             Receiver(name, SendWay.CHROMECAST, device?.modelName, plays = screen.plays()),
         )
         val client = now?.remoteMediaClient
-        if (link.isBack() && client != null) askWhatItHas(now, client) else there(null)
+        if (isBack && client != null) back.ask { answer -> askWhatItHas(client, answer) } else there(null)
+    }
+
+    /**
+     * A session that stays would count as chosen, and choosing that TV later would then change nothing. What the TV
+     * plays goes on. Not at once, because the framework is still telling its listeners that the session is back.
+     */
+    private fun letGo(resumed: CastSession) {
+        main.post { manager?.takeIf { it.currentCastSession === resumed && isElsewhere() }?.endCurrentSession(false) }
     }
 
     /** Its last word is from before the link broke, and the client only reckons on from that. */
-    private fun askWhatItHas(asked: CastSession, client: RemoteMediaClient) {
+    private fun askWhatItHas(client: RemoteMediaClient, told: (OnTheTv?) -> Unit) {
         client.requestStatus().setResultCallback(
             { answer ->
-                if (session !== asked) return@setResultCallback
                 val has = OnTheTv(client.mediaInfo?.contentId, client.approximateStreamPosition, client.isPlaying)
                 Diag.log("cast", "dewidebug the link to the TV is back: answered=${answer.status.isSuccess} $has")
-                there(has.takeIf { answer.status.isSuccess })
+                told(has.takeIf { answer.status.isSuccess })
             },
             ASK_S,
             TimeUnit.SECONDS,
@@ -75,6 +93,7 @@ internal class CastSessions(
             return
         }
         receivers.detach()
+        back.isOver()
         val lost = link.lost(isSuspended = session?.isSuspended == true, isEnding = session?.isDisconnecting == true)
         session = null
         gone(lost)

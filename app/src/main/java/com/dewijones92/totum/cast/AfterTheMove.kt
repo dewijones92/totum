@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cast
 
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.WentAway
 
@@ -9,11 +10,16 @@ internal enum class AfterTheMove { NOTHING, REPLAY, REPLAY_UNLESS_RIGHT }
 
 /** [otherFile]: a karaoke song that plays from the file with the singer although that one is off, or the reverse. */
 internal fun afterTheMove(state: PlaybackState, onTv: Boolean, otherFile: Boolean): AfterTheMove = when {
+    !onTv && state.onCastDevice -> AfterTheMove.NOTHING
     onTv && otherFile && !state.hasEnded -> AfterTheMove.REPLAY
     !state.replayable -> AfterTheMove.NOTHING
     onTv -> AfterTheMove.REPLAY_UNLESS_RIGHT
     else -> AfterTheMove.REPLAY
 }
+
+/** The end of a Chromecast's session moves nothing to the phone when a device of another kind has the item by then. */
+internal fun anotherDeviceHas(state: PlaybackState?): Boolean =
+    state?.onCastDevice == true && state.sending?.to?.way !in setOf(null, SendWay.UNKNOWN, SendWay.CHROMECAST)
 
 /** On the way back from a TV that went away by itself nobody asked to hear the item here, so it waits (ADR 336). */
 internal fun asItWaits(before: PlaybackState?, gone: WentAway?): PlaybackState? =
