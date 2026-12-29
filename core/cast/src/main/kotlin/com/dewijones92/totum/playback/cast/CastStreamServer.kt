@@ -330,13 +330,38 @@ public class CastStreamServer(
     public fun sourceTrouble(mediaId: String): WhyItFailed? =
         latest[mediaId]?.let { ways.trouble(it.item, url = "") }
 
-    public fun walk(wanted: WantedThere): SendingWalk = SendingWalk(wanted, ways, memory)
+    public fun walk(wanted: WantedThere): SendingWalk {
+        val mediaId = wanted.item.mediaId
+        if (wanted.early) {
+            reach.comesLater(mediaId)
+            tvs.sendings(mediaId)?.comesLater(mediaId)
+        } else {
+            goesNow(mediaId)
+        }
+        return SendingWalk(wanted, ways, memory)
+    }
+
+    private fun goesNow(mediaId: String) {
+        reach.goes(mediaId)
+        tvs.sendings(mediaId)?.goes(mediaId)
+    }
 
     public fun chooseSound(receiver: String, choice: SoundSent): Unit = memory.choose(receiver, choice)
 
     private val ways: Ways = object : Ways {
         override fun look(wanted: WantedThere, item: CastItem, anyway: Boolean): Look =
-            originals.look(item, wanted.receiver, boundBase(), wanted.takes, anyway)
+            originals.look(item, boundBase(), wanted.takes, anyway)
+
+        override fun goes(item: CastItem, receiver: String, url: String?) {
+            originals.goes(receiver, url)
+            goesNow(item.mediaId)
+        }
+
+        override fun firstPieces(url: String) {
+            val session = sessions[OriginalCasts.tokenOf(url)] ?: return
+            kept.askedFor(session.token)
+            session.makeFirstPieces()
+        }
 
         override fun give(look: Look.Whole, wanted: WantedThere): Original.Given {
             val mediaId = look.item.mediaId
@@ -488,6 +513,21 @@ public class CastStreamServer(
                     )
                 },
             )
+        }
+
+        /** Past [handle], so that nothing believes the device asked for them. */
+        fun makeFirstPieces() {
+            val began = now()
+            val made = runCatching {
+                if (format == CastFormat.DASH) manifest() else hls(format.file)
+                audio.init()
+                repeat(FIRST_PIECES) { audio.segment(it) }
+                remuxed?.run {
+                    init()
+                    segment(0, videoReader)
+                }
+            }.fold({ "made" }, { "not made (${it.message}), so it is tried again when it is asked for" })
+            Diag.log("cast", "dewidebug ${item.mediaId}/$token: its first pieces are $made [${now() - began}ms]")
         }
 
         @Synchronized
@@ -1160,6 +1200,7 @@ public class CastStreamServer(
         whyConverted.remove(mediaId)
         videos.forget(mediaId)
         failures.forget(mediaId)
+        reach.letGo(mediaId)
         // An item that steps down is let go only to be sent again, so what was tried stays told.
         if (mediaId !in resent.steppingDown) tvs.sendings(mediaId)?.forget(mediaId)
         Diag.log("cast", "$mediaId: released ${mine.size} session(s)")
@@ -1373,6 +1414,7 @@ public class CastStreamServer(
 
         /** Its first piece is made before the device gets the address, at most three times over. */
         private const val CONVERT_MS: Long = 15_000L
+        private const val FIRST_PIECES = 2
         private const val FULL_HD = 1080
         private const val MAX_CODEC_STEPS = 2
         private const val MAX_VERSIONS = 3

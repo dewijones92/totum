@@ -30,12 +30,16 @@ import com.dewijones92.totum.domain.sending.isPlaying
 public class SendingRecorder(
     private var to: Receiver,
     private val times: UsualTimes = UsualTimes(),
-    private val now: () -> Long = System::currentTimeMillis,
+    now: () -> Long = System::currentTimeMillis,
     private val from: ComesFrom = ComesFrom.UNKNOWN,
     private val tell: (List<Sending>) -> Unit,
 ) {
+    internal val clock: () -> Long = now
     private var device = Sending(to = to, steps = StepKind.OF_THE_DEVICE.map(::Step), startedAtMs = now())
     internal val items = LinkedHashMap<String, Sending>()
+
+    /** Made ready while another one still plays. What happens to them is written down, and told once they go. */
+    internal val early = HashSet<String>()
 
     /** Can be set at any moment, also before the item is begun. */
     @get:Synchronized
@@ -63,7 +67,7 @@ public class SendingRecorder(
         val playsNow = items.values.lastOrNull { it.isPlaying }?.itemId
         while (items.size >= ITEMS_KEPT) items.remove(items.keys.first { it != playsNow })
         beforeFailing.keys.removeAll { (id, _) -> id != null && id !in items }
-        items[itemId] = anItem(itemId, to, from, now())
+        items[itemId] = anItem(itemId, to, from, clock())
         publish(items.getValue(itemId))
     }
 
@@ -72,8 +76,8 @@ public class SendingRecorder(
     public fun tryAnotherWay(itemId: String, why: Why) {
         val before = items[itemId] ?: return
         beforeFailing.keys.removeAll { it.first == itemId }
-        val dropped = Tried(before.toldWith(onlySound).picture, before.sound, why, now() - before.startedAtMs)
-        items[itemId] = anItem(itemId, to, from, now()).copy(tried = before.tried + dropped, without = before.without)
+        val dropped = Tried(before.toldWith(onlySound).picture, before.sound, why, clock() - before.startedAtMs)
+        items[itemId] = anItem(itemId, to, from, clock()).copy(tried = before.tried + dropped, without = before.without)
         publish(items.getValue(itemId))
     }
 
@@ -88,25 +92,25 @@ public class SendingRecorder(
         when (state) {
             is StepState.Going -> state.copy(percent = percent ?: state.percent)
             is StepState.Done, is StepState.Hangs, StepState.NotNeeded -> state
-            else -> StepState.Going(now(), percent)
+            else -> StepState.Going(clock(), percent)
         }
     }
 
     public fun done(kind: StepKind, itemId: String? = null): Unit = move(kind, itemId) { state ->
-        if (state is StepState.Done) state else StepState.Done(state.startedAt()?.let { now() - it })
+        if (state is StepState.Done) state else StepState.Done(state.startedAt()?.let { clock() - it })
     }
 
     /** Only a watch says this, after the time it allows. */
     public fun hangs(kind: StepKind, itemId: String? = null): Unit = move(kind, itemId) { state ->
         when (state) {
             is StepState.Done, is StepState.Failed, is StepState.Hangs -> state
-            else -> StepState.Hangs(state.startedAt() ?: now(), times.of(to.way, kind))
+            else -> StepState.Hangs(state.startedAt() ?: clock(), times.of(to.way, kind))
         }
     }
 
     public fun failed(kind: StepKind, why: Why, itemId: String? = null): Unit = move(kind, itemId) { state ->
         if (state !is StepState.Failed) beforeFailing[itemId to kind] = state
-        StepState.Failed(why, state.startedAt()?.let { now() - it })
+        StepState.Failed(why, state.startedAt()?.let { clock() - it })
     }
 
     public fun notNeeded(kind: StepKind, itemId: String): Unit = move(kind, itemId) { StepState.NotNeeded }
@@ -117,6 +121,7 @@ public class SendingRecorder(
     @Synchronized
     public fun forget(itemId: String) {
         beforeFailing.keys.removeAll { it.first == itemId }
+        early.remove(itemId)
         if (items.remove(itemId) != null) publish(device)
     }
 
@@ -128,7 +133,8 @@ public class SendingRecorder(
         if (after == state) return
         if (after is StepState.Done) after.tookMs?.let { times.took(to.way, kind, it) }
         val moved = before.copy(steps = before.steps.map { if (it.kind == kind) Step(kind, after) else it })
-        change(before, if (kind == StepKind.PLAYING && after is StepState.Done) moved.nowThatItPlays(now()) else moved)
+        val plays = kind == StepKind.PLAYING && after is StepState.Done
+        change(before, if (plays) moved.nowThatItPlays(clock()) else moved)
     }
 
     private fun change(before: Sending, after: Sending) {
@@ -138,13 +144,14 @@ public class SendingRecorder(
         publish(after, worthALine = after.withoutCounts() != before.withoutCounts())
     }
 
-    private fun publish(changed: Sending, worthALine: Boolean = true) {
+    internal fun publish(changed: Sending, worthALine: Boolean = true) {
         val whole = { sending: Sending ->
             val steps = if (sending.itemId == null) sending.steps else device.steps + sending.steps
-            sending.toldWith(onlySound).copy(to = to, steps = steps, saidAtMs = now())
+            sending.toldWith(onlySound).copy(to = to, steps = steps, saidAtMs = clock())
         }
-        if (worthALine) Diag.log(TAG, "dewidebug sending ${whole(changed).inOneLine()}")
-        tell(items.values.ifEmpty { listOf(device) }.map(whole))
+        val ahead = if (changed.itemId in early) "made ready ahead: " else ""
+        if (worthALine) Diag.log(TAG, "dewidebug sending $ahead${whole(changed).inOneLine()}")
+        tell(items.values.filterNot { it.itemId in early }.ifEmpty { listOf(device) }.map(whole))
     }
 
     private companion object {
@@ -153,6 +160,17 @@ public class SendingRecorder(
         /** The one that plays, the next one, and under a second name the same two on the Pi. */
         const val ITEMS_KEPT = 4
     }
+}
+
+/** What is told about it from now on waits until it [goes]. */
+public fun SendingRecorder.comesLater(itemId: String): Unit = synchronized(this) { early.add(itemId) }
+
+/** The device gets it now. Its time counts from here, not from when it was made ready. */
+public fun SendingRecorder.goes(itemId: String): Unit = synchronized(this) {
+    if (!early.remove(itemId)) return
+    val ready = items.remove(itemId) ?: return
+    items[itemId] = ready.copy(startedAtMs = clock())
+    publish(items.getValue(itemId))
 }
 
 /** No way to send it was found. A failure that was told before this says more, so that one stays. */

@@ -174,6 +174,24 @@ class SendingRecorderTest {
     }
 
     @Test
+    fun `an item that is made ready early is told once it goes, and its time counts from there`() {
+        recorder.begin("song")
+        recorder.done(StepKind.PLAYING, "song")
+        recorder.comesLater("next")
+        recorder.begin("next")
+        recorder.done(StepKind.MADE_READY, "next")
+        assertEquals(listOf("song"), told.last().map { it.itemId })
+
+        clock += 60_000
+        recorder.goes("next")
+        clock += 400
+        recorder.done(StepKind.PLAYING, "next")
+
+        assertEquals(listOf("song", "next"), told.last().map { it.itemId })
+        assertEquals(400L, last.playedAfterMs)
+    }
+
+    @Test
     fun `an item that cannot be sent says so, whether it was begun or not, and a failure told before stays`() {
         val why = Why(Reason.THIS_WAY_CANNOT_CARRY_IT)
         recorder.cannotBeSent("live", why)

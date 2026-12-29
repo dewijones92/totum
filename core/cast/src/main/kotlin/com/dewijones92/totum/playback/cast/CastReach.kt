@@ -21,10 +21,32 @@ public class CastReach(
     /** Items handed over that no receiver has asked for since. */
     private val notAskedFor = mutableSetOf<String>()
 
+    /** Made ready while another one plays, each with its token. The TV is not to ask for them yet. */
+    private val early = HashMap<String, String?>()
+
     public fun noAddress(): Unit = tvs.problem(CastProblem.NO_ADDRESS)
 
     @Synchronized
+    public fun comesLater(mediaId: String) {
+        early[mediaId] = null
+    }
+
+    @Synchronized
+    public fun goes(mediaId: String) {
+        early.remove(mediaId)?.let { handedOver(mediaId, it) }
+    }
+
+    @Synchronized
+    public fun letGo(mediaId: String) {
+        early.remove(mediaId)
+    }
+
+    @Synchronized
     public fun handedOver(mediaId: String, token: String) {
+        if (mediaId in early) {
+            early[mediaId] = token
+            return
+        }
         val handedAt = now()
         notAskedFor += mediaId
         if (vpnInTheWay()) {
@@ -56,6 +78,7 @@ public class CastReach(
         lastRequestAt = Long.MIN_VALUE
         warned = false
         notAskedFor.clear()
+        early.clear()
     }
 
     @Synchronized

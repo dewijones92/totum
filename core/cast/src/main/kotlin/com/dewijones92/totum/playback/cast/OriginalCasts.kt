@@ -71,14 +71,16 @@ internal class OriginalCasts(
         token: String,
         base: String?,
         takes: TakesFiles,
-    ): Original = when (val look = look(item, owner, base, takes)) {
-        is Look.None -> Original.None(look.why)
-        is Look.Whole -> look.unless?.let { Original.None(noneOf(item, it, look.kind).why) }
-            ?: give(look, owner, token)
+    ): Original {
+        letGoOfOthers(owner)
+        return when (val look = look(item, base, takes)) {
+            is Look.None -> Original.None(look.why)
+            is Look.Whole -> look.unless?.let { Original.None(noneOf(item, it, look.kind).why) }
+                ?: give(look, owner, token)
+        }
     }
 
-    fun look(item: CastItem, owner: String, base: String?, takes: TakesFiles, anyway: Boolean = false): Look {
-        letGoOfWhat(owner)
+    fun look(item: CastItem, base: String?, takes: TakesFiles, anyway: Boolean = false): Look {
         val address = item.wholeAddress()
         val takesNone = takes.takesNone?.takeUnless { anyway && it == NoOriginal.NO_SCREEN }
         return when {
@@ -156,8 +158,9 @@ internal class OriginalCasts(
         return Look.None(why, kind, cutUp)
     }
 
-    private fun letGoOfWhat(owner: String) {
-        val before = entries.filterValues { it.owner == owner }.keys
+    /** A device asks for what it had a little longer. */
+    fun letGoOfOthers(owner: String, than: String? = null) {
+        val before = entries.filter { (token, entry) -> entry.owner == owner && token != than }.keys
         if (before.isNotEmpty()) later(STILL_ASKED_FOR_MS) { before.forEach(entries::remove) }
     }
 
@@ -168,7 +171,7 @@ internal class OriginalCasts(
     fun askedFor(request: HttpRequest): Entry? = entries[tokenIn(request.path)]
 
     fun brokeOff(url: String): Boolean {
-        val entry = entries.remove(tokenIn("/c/" + url.substringAfter("/c/", ""))) ?: return false
+        val entry = entries.remove(tokenOf(url)) ?: return false
         Diag.warn("cast", "dewidebug ${entry.mediaId}: the original was not played [its source broke=${entry.broke}]")
         return entry.broke
     }
@@ -297,40 +300,42 @@ internal class OriginalCasts(
         }
     }
 
-    private companion object {
-        const val NAME = "original"
-        const val SUBTITLES = "subtitles.srt"
-        const val VIDEO = "video/"
-        const val AUDIO = "audio/"
-        const val STILL_ASKED_FOR_MS = 30_000L
-        const val LOG_FIRST = 10
-        const val LOG_EVERY = 50
-        const val FIRST_FEW = 64L
+    companion object {
+        fun tokenOf(url: String): String = tokenIn("/c/" + url.substringAfter("/c/", ""))
 
-        fun CastItem.wholeAddress(): String? = when {
+        private const val NAME = "original"
+        private const val SUBTITLES = "subtitles.srt"
+        private const val VIDEO = "video/"
+        private const val AUDIO = "audio/"
+        private const val STILL_ASKED_FOR_MS = 30_000L
+        private const val LOG_FIRST = 10
+        private const val LOG_EVERY = 50
+        private const val FIRST_FEW = 64L
+
+        private fun CastItem.wholeAddress(): String? = when {
             listening -> separateAudioUrl ?: uri
             separateAudioUrl == null -> uri
             else -> null
         }
 
-        fun tokenIn(path: String): String {
+        private fun tokenIn(path: String): String {
             val parts = path.substringBefore('?').trim('/').split('/')
             return if (parts.first() == "c") parts.getOrNull(1).orEmpty() else ""
         }
 
-        fun typeByName(address: String): String? {
+        private fun typeByName(address: String): String? {
             val said = Regex("[?&]mime=([^&]+)").find(address)?.takeIf { isYouTubes(address) }?.groupValues?.get(1)
             if (said != null) return URLDecoder.decode(said, Charsets.UTF_8.name())
             val name = address.substringBefore('?').substringBefore('#').substringAfterLast('/')
             return SharedFiles.typeOf(File(name), Sharing.MEDIA)?.takeUnless { it.startsWith("image/") }
         }
 
-        fun typeOf(named: String?, picture: Boolean): String = when {
+        private fun typeOf(named: String?, picture: Boolean): String = when {
             named == null -> if (picture) "video/mp4" else "audio/mpeg"
             else -> (if (picture) VIDEO else AUDIO) + named.substringAfter('/')
         }
 
-        fun endingOf(type: String): String = "." + (SharedFiles.endingOf(type) ?: type.substringAfter('/'))
+        private fun endingOf(type: String): String = "." + (SharedFiles.endingOf(type) ?: type.substringAfter('/'))
     }
 }
 

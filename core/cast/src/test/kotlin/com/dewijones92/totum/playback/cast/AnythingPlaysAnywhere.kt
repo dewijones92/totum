@@ -132,6 +132,10 @@ internal class PretendWays(private val media: Media, private val there: There) :
 
     override fun trouble(item: CastItem, url: String): WhyItFailed? = trouble
 
+    override fun goes(item: CastItem, receiver: String, url: String?) = Unit
+
+    override fun firstPieces(url: String) = Unit
+
     override fun <T> movingOn(mediaId: String, why: Why, open: () -> T): T = open()
 
     override fun tell(mediaId: String, facts: Sending.() -> Sending) {

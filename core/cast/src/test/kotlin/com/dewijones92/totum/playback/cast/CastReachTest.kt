@@ -97,4 +97,30 @@ class CastReachTest {
         repeat(2) { reach.reached("a", "tv") }
         assertEquals(listOf("a", "a"), fetchings())
     }
+
+    @Test
+    fun `the TV is not waited on for an item that is only made ready, but from when it begins`() {
+        reach.comesLater("b")
+        reach.handedOver("b", "token-b")
+        advanceTo(60_000)
+        assertEquals(emptyList<CastProblem?>(), problems)
+
+        reach.goes("b")
+        advanceTo(72_000)
+        assertEquals(listOf(CastProblem.TV_NOT_FETCHING), problems)
+    }
+
+    @Test
+    fun `an item that was let go before it began is waited on when it is played after all`() {
+        reach.comesLater("b")
+        reach.handedOver("b", "token-b")
+        reach.letGo("b")
+        reach.goes("b")
+        advanceTo(12_000)
+        assertEquals(emptyList<CastProblem?>(), problems)
+
+        reach.handedOver("b", "again")
+        advanceTo(24_000)
+        assertEquals(listOf(CastProblem.TV_NOT_FETCHING), problems)
+    }
 }

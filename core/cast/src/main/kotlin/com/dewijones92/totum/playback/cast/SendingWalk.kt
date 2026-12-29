@@ -29,6 +29,8 @@ public class WantedThere(
     public val takes: TakesFiles,
     public val showsAPicture: (url: String) -> Boolean = { !item.listening },
     public val goesOn: () -> Boolean = { true },
+    /** Another one still plays there, and keeps all it has until this one is loaded. */
+    public val early: Boolean = false,
 )
 
 internal interface Ways {
@@ -41,6 +43,11 @@ internal interface Ways {
     fun converted(item: CastItem, format: CastFormat, because: Reason, lower: Boolean): String?
     fun anotherVersion(mediaId: String): Boolean
     fun trouble(item: CastItem, url: String): WhyItFailed?
+
+    /** What the device had before may go, and from now on it should ask for this. */
+    fun goes(item: CastItem, receiver: String, url: String?)
+
+    fun firstPieces(url: String)
     fun <T> movingOn(mediaId: String, why: Why, open: () -> T): T
     fun tell(mediaId: String, facts: Sending.() -> Sending)
 }
@@ -80,10 +87,10 @@ public class SendingWalk internal constructor(
     private var soundWentAlone = false
     private var refusedOnce = false
     private var wentLower = false
+    private var isLoaded = false
     private val first: Opened?
 
     init {
-        memory.notPlayed(receiver)
         Diag.log(
             "cast",
             "dewidebug ${item.mediaId}: the ways to $receiver are ${left.joinToString()} " +
@@ -97,7 +104,18 @@ public class SendingWalk internal constructor(
     public val url: String? get() = first?.url
     public val picture: Boolean get() = first?.picture == true
 
-    public fun load(title: String, startAtMs: Long): CastLoad? = first?.asLoad(title, startAtMs)
+    /** The device gets it now. */
+    public fun load(title: String, startAtMs: Long): CastLoad? {
+        memory.notPlayed(receiver)
+        isLoaded = true
+        ways.goes(item, receiver, url)
+        return first?.asLoad(title, startAtMs)
+    }
+
+    /** Takes a while. After it, what the device asks for first is there at once. */
+    public fun makeFirstPieces() {
+        first?.takeIf { it.file == null }?.let { ways.firstPieces(it.url) }
+    }
 
     private fun theCase() = SendingCase(
         noOriginal = (look as? Look.None)?.why ?: (look as? Look.Whole)?.unless,
@@ -171,6 +189,7 @@ public class SendingWalk internal constructor(
         return if (next == null || !wanted.goesOn()) {
             NextWay.Over(WhyItFailed("no way of sending it was played", reason = Reason.EVERY_WAY_WAS_REFUSED))
         } else {
+            ways.goes(item, receiver, next.url)
             NextWay.Go(next.asLoad(title, atMs))
         }
     }
@@ -178,6 +197,7 @@ public class SendingWalk internal constructor(
     private fun open(): Opened? {
         while (true) {
             val rung = left.removeFirstOrNull() ?: return null
+            if (rung == Rung.CONVERTED && isTooEarly()) return null
             val opened = openOn(rung)
             val isTheWayAsItComes = opened == null && at == null && rung == Rung.PIECES
             if (isTheWayAsItComes) return null
@@ -187,6 +207,13 @@ public class SendingWalk internal constructor(
                 return opened
             }
         }
+    }
+
+    /** Two converters at once would make each other too slow. */
+    private fun isTooEarly(): Boolean {
+        if (!wanted.early || isLoaded) return false
+        Diag.log("cast", "dewidebug ${item.mediaId}: its picture must be converted, so it is not made ready ahead")
+        return true
     }
 
     private fun showsTooLittle(rung: Rung, opened: Opened): Boolean {

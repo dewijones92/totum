@@ -13,6 +13,7 @@ import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -219,6 +220,17 @@ class APictureTheTvCannotPlayIsConvertedTest {
         assertEquals(CastFormat.HLS.mime, first?.contentType)
         val original = server.walk(WantedThere(item, "Other", CastFormat.HLS, listsThem, shows)).load("Film", 0)
         assertEquals("video/mp4", original?.contentType)
+    }
+
+    @Test
+    fun `a picture that must be converted is not made ready while another one plays`() {
+        val shows = { url: String -> server.sendsPicture(url) ?: true }
+        val takes = TakesFiles { TakesFile.As(it.type) }
+        fun walk(early: Boolean) =
+            server.walk(WantedThere(inTenBits(), "TV", CastFormat.HLS, takes, shows, early = early))
+
+        assertNull("two converters at once are too slow", walk(early = true).url)
+        assertNotNull(walk(early = false).load("Film", 0))
     }
 
     @Test

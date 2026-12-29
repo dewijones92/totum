@@ -39,8 +39,11 @@ internal class SentOriginals(
         return given
     }
 
-    fun look(item: CastItem, owner: String, base: String?, takes: TakesFiles, anyway: Boolean): Look =
-        originals.look(item, owner, base, takes, anyway)
+    fun look(item: CastItem, base: String?, takes: TakesFiles, anyway: Boolean): Look =
+        originals.look(item, base, takes, anyway)
+
+    /** [owner] gets what is at [url] now, so what it had before may go. */
+    fun goes(owner: String, url: String?) = originals.letGoOfOthers(owner, than = url?.let(OriginalCasts::tokenOf))
 
     fun give(look: Look.Whole, owner: String, token: String, again: Boolean): Original.Given =
         originals.give(look, owner, token).also { handOver(look.item, look.kind, token, again) }
