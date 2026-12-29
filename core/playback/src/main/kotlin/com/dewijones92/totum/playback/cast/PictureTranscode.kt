@@ -76,7 +76,8 @@ internal class PictureTranscode(
         } else {
             lastFedUs = extractor.sampleTime
             if (!inHalves && isMpeg2 && Mpeg2Fields.areIn(room, bytes)) takeOneHalf()
-            asked { queue(bytes, order.marked(lastFedUs)) }
+            val isLonger = isMpeg2 && Mpeg2Fields.areThreeIn(room, bytes)
+            asked { queue(bytes, order.marked(lastFedUs, isLonger)) }
             extractor.advance()
         }
         return 1

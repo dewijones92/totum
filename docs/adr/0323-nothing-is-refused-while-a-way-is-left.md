@@ -70,6 +70,9 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
 - *Times the file does not have.* An MPEG-2 file writes down the time of only some pictures (our test film: 19 of 150). Media3 counts on from those in
   the order the pictures are stored, not shown, and so puts some up to 0.12 s too late. `PictureOrder` believes only what the file wrote, and
   every other picture comes a step after the one shown before it. A counted time is known by being exactly a step after the one stored before.
+  A film DVD of a country with 60 Hz holds 24 pictures a second, and every other one says that it stays up half a step longer; that is read too, also
+  where a recording changes between the two. A written time is always believed: where the count was too early the film
+  jumps to it, and where it was too late the next steps are a fifth shorter until it is right again, never out of order.
 - *An old film has to end.* Media3 1.11.1 hands out the last picture of an `.mpg` again each time its reader is asked at the end, so a converter never
   saw one. `StaysAtItsEnd` in `:lib:extractors` reads the end once. Whatever a source does, the converter also stops where the sound ends.
 - *Nothing stands still in silence.* When neither the reader, the decoder nor the encoder moves for ten seconds, that counts as a decoder that broke
@@ -159,6 +162,9 @@ there yet. A few seconds later is better than stopping.
 - **A `.mpg` of a Video CD (an MPEG-1 file) cannot be opened** on the phone: Media3 reads only the later kind. It has the original or nothing.
 - **H.264 in ten bits is known by the profile High 10** in an MP4 or an MKV. In an AVI or a TS nobody looks, and 4:2:2 and 4:4:4 are not counted. The
   original can be chosen only for a film whose sound the card offers a choice for.
+- **The place of an old film's pictures was only seen on made-up clips.** A written time that lies exactly a step after the picture stored before it
+  cannot be told from a counted one, so then the next written time puts the film right. A film of 60 whole pictures a second that repeats whole
+  pictures is not read as such.
 - **Only MPEG-2 says that it was taken in two halves.** H.264 from a TV broadcast can be too; Totum does not look, so it keeps its combs.
 - **No photo goes to a Chromecast from the phone.** Google's player cannot put another item in the place of the one that plays and bring it back safely.
 - **No real phone has converted a film for a real TV yet.** The mapping of HDR in 10 bits depends on the phone's own decoder and graphics.

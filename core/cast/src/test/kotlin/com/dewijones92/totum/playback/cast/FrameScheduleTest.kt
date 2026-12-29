@@ -59,66 +59,84 @@ class FrameScheduleTest {
         }
     }
 
-    /**
-     * Each picture as it is stored: when it is meant to be shown, and what the reader says. A decoder holds some
-     * back, so it has read three more when it gives one.
-     */
-    private fun places(isCountedOn: Boolean, stored: List<Pair<Long, Long>>): List<Long> {
+    /** When a picture is meant to be shown, and what the reader says of it. */
+    private class Stored(val meantMs: Long, val saidMs: Long, val isLonger: Boolean = false)
+
+    /** In stored order. A decoder holds some back, so it has read three more when it gives one. */
+    private fun places(isCountedOn: Boolean, stored: List<Stored>): List<Long> {
         val order = PictureOrder(isCountedOn)
         val marked = mutableListOf<Long>()
-        fun read(upTo: Int) = stored.take(upTo).drop(marked.size).forEach { marked += order.marked(it.second * 1_000) }
-        return stored.indices.sortedBy { stored[it].first }.mapIndexed { shown, at ->
-            read(upTo = shown + 4)
+        return stored.indices.sortedBy { stored[it].meantMs }.mapIndexed { shown, at ->
+            stored.take(shown + 4).drop(marked.size).forEach { marked += order.marked(it.saidMs * 1_000, it.isLonger) }
             order.placeOf(marked[at]) / 1_000
         }
     }
 
-    /** Two pictures out of three are stored after the one that is shown after them. */
-    private fun anOldFilm(pictures: Int, isWritten: (Int) -> Boolean): List<Pair<Long, Long>> {
-        val meant = listOf(0L) + (0 until pictures / 3).flatMap { listOf(it * 3 + 3L, it * 3 + 1L, it * 3 + 2L) }
+    /** Two pictures out of three are stored after the one that is shown after them. A longer one stays up for 60 ms. */
+    private fun anOldFilm(isLonger: (Int) -> Boolean = { false }, isWritten: (Int) -> Boolean): List<Stored> {
+        val meant = (0 until PICTURES).runningFold(0L) { ms, shown -> ms + if (isLonger(shown)) 60 else 40 }
+        val order = listOf(0) + (0 until PICTURES step 3).flatMap { listOf(it + 3, it + 1, it + 2) }
         var said = 0L
-        return meant.mapIndexed { stored, shown ->
-            said = if (isWritten(stored)) shown * 40 else said + 40
-            shown * 40 to said
+        return order.mapIndexed { stored, shown ->
+            said = if (stored == 0 || isWritten(stored)) meant[shown] else said + 40
+            Stored(meant[shown], said, isLonger(shown))
         }
     }
 
+    private fun List<Stored>.meant() = map { it.meantMs }.sorted()
+
+    private val fewTimes = mapOf<String, (Int) -> Boolean>(
+        "the first" to { false },
+        "one in twelve" to { it % 12 == 0 },
+        "one in seven" to { it % 7 == 0 },
+        "all but those stored late" to { it % 3 == 1 },
+        "all" to { true },
+    )
+
     @Test
     fun `times that are all written down stay as they are`() {
-        val film = listOf(0L, 133, 33, 67, 3_000, 3_017, 3_034, 3_084, 3_117)
+        val film = listOf(0L, 133, 33, 67, 3_000, 3_017, 3_034, 3_084, 3_117).map { Stored(it, it) }
 
-        assertEquals(film.sorted(), places(isCountedOn = false, stored = film.map { it to it }))
+        assertEquals(film.meant(), places(isCountedOn = false, stored = film))
     }
 
     @Test
-    fun `where few times are written down every picture is at its place`() {
-        val ways = mapOf<String, (Int) -> Boolean>(
-            "the first" to { it == 0 },
-            "one in twelve" to { it % 12 == 0 },
-            "one in seven" to { it % 7 == 0 },
-            "all but those stored late" to { it == 0 || it % 3 == 1 },
-        )
-        ways.forEach { (which, isWritten) ->
-            val places = places(isCountedOn = true, stored = anOldFilm(300, isWritten))
-            assertEquals(which, (0L..300).map { it * 40 }, places)
+    fun `where few times are written down every picture is at its place`() = fewTimes.forEach { (which, isWritten) ->
+        val film = anOldFilm(isWritten = isWritten)
+        assertEquals(which, film.meant(), places(isCountedOn = true, stored = film))
+    }
+
+    @Test
+    fun `so it is where every other picture stays up longer, and where that comes and goes`() {
+        val longer = listOf<(Int) -> Boolean>({ it % 2 == 0 }, { it % 2 == 0 && it / 50 % 2 == 0 })
+        longer.forEach { isLonger ->
+            fewTimes.forEach { (which, isWritten) ->
+                val film = anOldFilm(isLonger, isWritten)
+                assertEquals(which, film.meant(), places(isCountedOn = true, stored = film))
+            }
         }
     }
 
     @Test
     fun `without a word about it, times that run backwards still lose no picture`() {
-        val places = places(isCountedOn = false, stored = anOldFilm(300) { it % 7 == 0 })
+        val film = anOldFilm { it % 7 == 0 }
+        val places = places(isCountedOn = false, stored = film)
 
         assertEquals(places.sorted().distinct(), places)
-        assertTrue("$places", places.zip((0L..300).map { it * 40 }).all { (now, meant) -> now - meant in -10..120 })
+        assertTrue("$places", places.zip(film.meant()).all { (now, meant) -> now - meant in -10..120 })
     }
 
     @Test
-    fun `a film that began too late catches up without a picture out of order`() {
-        val late = listOf(0L to 120L) + (1L..40).map { it * 40 to it * 40 }
-        val places = places(isCountedOn = false, stored = late)
+    fun `a film that is behind its times catches up without a picture out of order`() {
+        val film = listOf(Stored(0, 120)) + (1L..40).map { Stored(it * 40, it * 40) }
+        val places = places(isCountedOn = true, stored = film)
 
         assertEquals(places.sorted().distinct(), places)
         assertTrue("$places", places.zipWithNext().all { (a, b) -> b - a in 30..45 })
         assertEquals(1_600L, places.last())
+    }
+
+    private companion object {
+        const val PICTURES = 300
     }
 }

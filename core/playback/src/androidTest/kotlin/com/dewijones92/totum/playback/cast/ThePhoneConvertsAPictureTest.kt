@@ -87,6 +87,15 @@ class ThePhoneConvertsAPictureTest {
         assertTrue("$seen", seen.zipWithNext().all { (a, b) -> b.atMs - a.atMs in 39..41 })
     }
 
+    /** The same film on a disc for 60 Hz: 24 pictures a second, and every other one stays up half as long again. */
+    @Test(timeout = 120_000)
+    fun aFilmDvdForSixtyHertzKeepsItsPace() {
+        val seen = converted("odd-three-two.mpg").map { it.atMs }
+        val meant = seen.indices.map { (it * 2 + (it + 1) / 2) * 1_001L / 60 }
+
+        assertTrue("$seen", seen.size > 140 && seen.zip(meant).all { (at, wanted) -> abs(at - wanted) <= 2 })
+    }
+
     @Test(timeout = 120_000)
     fun aPictureTakenInTwoHalvesHasNoCombs() {
         val seen = converted("odd-halves.mpg")
