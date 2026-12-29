@@ -10,6 +10,7 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.applying
 import com.dewijones92.totum.data.queue.placingRun
+import com.dewijones92.totum.data.queue.refusal
 import com.dewijones92.totum.data.queue.stampedSince
 import com.dewijones92.totum.data.targets.CaptionsAsk
 import com.dewijones92.totum.data.targets.KeepAwake
@@ -1993,7 +1994,7 @@ internal class TargetDeck(
     }
 
     private suspend fun edit(edit: QueueEdit, playingId: String? = null, stopIfCurrent: Boolean = false) {
-        val refusal = edits.refusal(edit, playingId, queue)
+        val refusal = edit.refusal(playingId, queue)
         if (refusal != null) {
             Diag.warn(
                 "targets",
