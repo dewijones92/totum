@@ -38,4 +38,15 @@ class PhotoScreenDevicesTest {
 
         assertEquals(own, screensWithDevices(own, emptyList()))
     }
+
+    @Test
+    fun `the nearby TV that is connected takes photos too, and is listed once`() {
+        val own = ScreenTargets(nearby = ScreenTarget("dlna-1", "label-lg-tv"))
+
+        val offered = listOf(option("lg-tv", TargetKind.TV), option("cast", TargetKind.CHROMECAST))
+
+        val shown = screensWithDevices(own, offered)
+
+        assertEquals(listOf("dlna-1", "cast"), shown.present.map { it.id })
+    }
 }

@@ -24,10 +24,19 @@ public class EarlyEnds {
     public val describe: String
         @Synchronized get() = atUs?.let { "${it / MICROS_PER_MS}ms seen $times time(s)" } ?: "none"
 
-    private companion object {
-        const val SAME_PLACE_US = 2_000_000L
-        const val TIMES = 3
-        const val OVER_MS = 30_000L
-        const val MICROS_PER_MS = 1000L
+    public companion object {
+        /** Whether an end at [atUs] comes too soon to be believed: an extractor turns a failed read into an end. */
+        public fun isTooSoon(atUs: Long, durationUs: Long, trustedUs: Long?): Boolean {
+            val slack = maxOf(LEAST_US, durationUs / FRACTION)
+            val isEarly = durationUs > 0 && atUs < durationUs - slack
+            return isEarly && (trustedUs == null || abs(trustedUs - atUs) >= SAME_PLACE_US)
+        }
+
+        private const val SAME_PLACE_US = 2_000_000L
+        private const val TIMES = 3
+        private const val OVER_MS = 30_000L
+        private const val MICROS_PER_MS = 1000L
+        private const val LEAST_US = 3_000_000L
+        private const val FRACTION = 50
     }
 }

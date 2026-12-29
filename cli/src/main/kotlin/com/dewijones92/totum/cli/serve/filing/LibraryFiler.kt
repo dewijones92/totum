@@ -93,6 +93,7 @@ class LibraryFiler(
         val outcome = Outcome.Moved(moved, plan, filingNote(plan, placed.fallback))
         Diag.log("filing", "filed \"$name\" -> ${moved.path} (${outcome.note})")
         following.landed(source, outcome)
+        if (!moved.isFile) return outcome
         placed.fallback?.let { warnTwice(name, plan, moved.relativeTo(root).path, it) }
         makeSidecars(moved)
         jellyfin?.created(shelf, moved.relativeTo(root).path)

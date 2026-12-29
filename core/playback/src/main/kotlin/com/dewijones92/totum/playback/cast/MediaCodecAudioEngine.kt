@@ -49,8 +49,7 @@ internal class MediaCodecAudioEngine(
             val f = extractor.getTrackFormat(audioTrack(extractor))
             val rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             val channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceIn(1, 2)
-            val durationUs = f.takeIf { it.containsKey(MediaFormat.KEY_DURATION) }?.getLong(MediaFormat.KEY_DURATION)
-                ?: C.TIME_UNSET
+            val durationUs = durationOf(f)
             Diag.log(
                 "cast",
                 "audio $label source: ${f.getString(MediaFormat.KEY_MIME)} ${rate}Hz ${channels}ch",
@@ -155,6 +154,9 @@ internal class MediaCodecAudioEngine(
         }, "cast-spare-$label").apply { isDaemon = true }.start()
     }
 
+    private fun durationOf(track: MediaFormat): Long =
+        if (track.containsKey(MediaFormat.KEY_DURATION)) track.getLong(MediaFormat.KEY_DURATION) else C.TIME_UNSET
+
     private fun extractor() = castExtractor(context, source.toUri())
 
     private fun audioTrack(extractor: MediaExtractorCompat): Int {
@@ -164,7 +166,9 @@ internal class MediaCodecAudioEngine(
         val summary = TrackSummary.of(mimes, seekable = null)
         Diag.warn("cast", "audio $label: no audio track to cast: $summary")
         if (mimes.isEmpty()) throw NoReadableTracks(label, summary)
-        error("no audio track in $label ($summary)")
+        val picture = mimes.indexOfFirst { it?.startsWith("video/") == true }
+        check(picture >= 0) { "no audio track in $label ($summary)" }
+        throw NoSoundInIt(durationOf(extractor.getTrackFormat(picture)), "$label has no sound ($summary)")
     }
 
     private companion object {

@@ -458,7 +458,7 @@ internal class InMemoryDownloadStore : DownloadStore {
     override suspend fun get(id: MediaItemId): DownloadState =
         states.value[id]?.state ?: DownloadState.NotDownloaded
 
-    override suspend fun remove(id: MediaItemId) { states.update { it - id } }
+    override suspend fun remove(id: MediaItemId): DownloadState = get(id).also { states.update { it - id } }
 
     override suspend fun noteOpened(id: MediaItemId): Boolean = states.value.containsKey(id)
 

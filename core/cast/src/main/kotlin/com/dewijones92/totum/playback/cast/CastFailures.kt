@@ -125,6 +125,7 @@ public class CastFailures(
 
         private fun ownWordsFor(cause: Throwable): String? = when {
             cause.has<NoReadableTracks>() -> trackListAtTheEnd
+            cause.has<NoSoundInIt>() -> "it has no sound, and its picture cannot be sent"
             else -> (cause as? SourceSaidNo)?.message
         }
 

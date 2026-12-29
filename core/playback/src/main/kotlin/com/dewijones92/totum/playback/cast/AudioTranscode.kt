@@ -129,9 +129,7 @@ internal class AudioTranscode(
     }
 
     private fun endedEarly(): String? {
-        val slack = maxOf(EARLY_END_US, plan.durationUs / EARLY_END_FRACTION)
-        if (plan.durationUs <= 0 || lastFedUs >= plan.durationUs - slack) return null
-        plan.trustedEndUs?.let { if (kotlin.math.abs(it - lastFedUs) < SAME_END_US) return null }
+        if (!EarlyEnds.isTooSoon(lastFedUs, plan.durationUs, plan.trustedEndUs)) return null
         return "source ended at ${lastFedUs / MILLI}ms of ${plan.durationUs / MILLI}ms " +
             "(the extractor turns a failed read into an end)"
     }
@@ -321,19 +319,13 @@ internal class AudioTranscode(
 
     private fun close() {
         decoder?.close()
-        encoder?.let { codec ->
-            runCatching { codec.stop() }
-            runCatching { codec.release() }
-        }
+        encoder?.letGo()
         extractor.release()
     }
 
     private companion object {
         const val IDLE_MS = 2L
         const val PREROLL_US = 200_000L
-        const val EARLY_END_US = 3_000_000L
-        const val EARLY_END_FRACTION = 50
-        const val SAME_END_US = 2_000_000L
         const val FEED = 0
         const val READ = 1
         const val DECODE = 2

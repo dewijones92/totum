@@ -39,6 +39,7 @@ internal fun Reason.wording(): Int = when (this) {
     Reason.STOPPED_WITH_AN_ERROR -> R.string.sending_why_error
     Reason.NEARLY_EVERY_DEVICE_PLAYS_IT -> R.string.sending_why_nearly_every
     Reason.OFTEN_STAYS_SILENT -> R.string.sending_why_often_silent
+    Reason.OFTEN_STAYS_BLACK -> R.string.sending_why_often_black
     Reason.CHOSEN_BY_YOU -> R.string.sending_why_chosen
     Reason.EVERY_WAY_WAS_REFUSED -> R.string.sending_why_every_way
     Reason.UNKNOWN -> R.string.sending_why_unknown
@@ -71,6 +72,7 @@ internal fun Reason.advice(): Int? = when (this) {
     Reason.THE_ORIGINAL_IS_SENT,
     Reason.NEARLY_EVERY_DEVICE_PLAYS_IT,
     Reason.OFTEN_STAYS_SILENT,
+    Reason.OFTEN_STAYS_BLACK,
     Reason.CHOSEN_BY_YOU,
     Reason.PLAYS_SOUND_ONLY,
     Reason.UNKNOWN,

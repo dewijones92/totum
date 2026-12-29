@@ -6,6 +6,7 @@ import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.Rung
 import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.Sounds
@@ -13,6 +14,7 @@ import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -53,7 +55,9 @@ class AnythingPlaysAnywhereTest {
                 Takes.NOT_SAID -> sound in oftenSilent
                 Takes.YES, null -> false
             }
-            assertEquals("${media.name} on ${there.name}", !converted, ended.tries.first().file != null)
+            val isSeldomShown = media.kind.bits != null && mayBeConverted(there, media)
+            val goes = !converted && !isSeldomShown
+            assertEquals("${media.name} on ${there.name}", goes, ended.tries.first().file != null)
         }
 
     @Test
@@ -171,6 +175,88 @@ class AnythingPlaysAnywhereTest {
         assertEquals(listOf(Sent(film.kind, null)), sendTo(updated, film, memory).tries)
     }
 
+    private fun mayBeConverted(there: There, media: Media) = there.fromAPhone && media.hasPicture &&
+        media.otherVersions.isEmpty() && there.takes.takesNone != NoOriginal.NO_SCREEN
+
+    @Test
+    fun `from a phone no film loses its picture where plain H264 is shown`() = everyPair { there, media, ended ->
+        if (mayBeConverted(there, media) && VideoCodecFamily.AVC in there.shows) {
+            assertTrue("${media.name} on ${there.name}, after ${ended.tries}", ended.plays?.hasAPicture == true)
+        }
+    }
+
+    @Test
+    fun `it is converted only where nothing else has its picture, and never for a sound`() =
+        everyPair { there, media, ended ->
+            val what = "${media.name} on ${there.name}, after ${ended.tries}"
+            if (!mayBeConverted(there, media)) assertTrue(what, ended.tries.none { it.converted != null })
+            if (ended.plays?.converted != null && media.kind.bits == null) {
+                assertFalse(what, there.playsFile(media.kind))
+                val shown = media.family?.takeIf { media.cutUp && it in there.shows }
+                assertTrue(what, shown == null || there.format != CastFormat.DASH && !there.format.cutsFilesOf(shown))
+            }
+        }
+
+    @Test
+    fun `H264 in ten bits is converted first, for many a TV shows black and refuses nothing`() =
+        everyPair { there, media, ended ->
+            if (media.kind.bits != null && mayBeConverted(there, media)) {
+                assertEquals("${media.name} on ${there.name}", FULL_HD, ended.tries.first().converted)
+                assertEquals(Reason.OFTEN_STAYS_BLACK, ended.ways.whyConverted)
+            }
+        }
+
+    @Test
+    fun `it goes as it is where the TV itself lists ten bits, where the original was chosen, and from a slow phone`() {
+        val film = Media("film", FileKind("video/mp4", "avc1", Sounds.AAC, bits = 10))
+        val tv = EVERY_KIND_OF_DEVICE.first()
+        val asItIs = listOf(Sent(film.kind, null))
+
+        assertEquals(asItIs, sendTo(totumTv("TV", AVC, setOf(Sounds.AAC), listsTenBits = true), film).tries)
+        val chosen = SendingMemory().apply { choose(tv.name, SoundSent.ORIGINAL) }
+        assertEquals(asItIs, sendTo(tv, film, chosen).tries)
+        assertEquals(asItIs, sendTo(tv, film.copy(keepsUp = false)).tries)
+        assertEquals(asItIs, sendTo(tv.copy(fromAPhone = false), film).tries)
+    }
+
+    @Test
+    fun `HEVC in ten bits goes as it is, as before`() {
+        assertEquals(null, DeepAvc.bitsOf("hvc1.2.4.L93.B0"))
+        assertEquals(null, DeepAvc.bitsOf("avc1.640028"))
+        assertEquals(10, DeepAvc.bitsOf("avc1.6E0028"))
+    }
+
+    @Test
+    fun `a TV that refused the film gets the converted one at once the next time`() {
+        val film = Media("film", FileKind("video/x-matroska", "hvc1", Sounds.AAC))
+        val tv = dlna("TV", "http-get:*:video/x-matroska:*", AVC) { false }
+        val memory = SendingMemory()
+
+        val first = sendTo(tv, film, memory)
+        assertEquals(listOf(Sent(film.kind, null), CONVERTED), first.tries)
+        assertEquals(Reason.REFUSED, first.ways.whyConverted)
+
+        assertEquals(listOf(CONVERTED), sendTo(tv, film, memory).tries)
+    }
+
+    @Test
+    fun `a converted picture that is refused is tried once more at 480p, and then the sound goes alone`() {
+        val film = Media("film", FileKind("video/x-msvideo", null, Sounds.MP3), cutUp = false)
+        val tv = EVERY_KIND_OF_DEVICE.first().copy(shows = emptySet())
+
+        val tries = sendTo(tv, film).tries
+
+        assertEquals(listOf(null, FULL_HD, LOWEST, null), tries.map { it.converted })
+        assertEquals(Sent(null, null), tries.last())
+    }
+
+    @Test
+    fun `on a phone that is too slow the sound goes alone, in the same try`() {
+        val film = Media("film", FileKind("video/x-msvideo", null, Sounds.MP3), cutUp = false, keepsUp = false)
+
+        assertEquals(listOf(Sent(film.kind, null), Sent(null, null)), sendTo(EVERY_KIND_OF_DEVICE.first(), film).tries)
+    }
+
     @Test
     fun `where nothing at all plays, it ends once with the reason, and each way was tried once`() {
         val deaf = EVERY_KIND_OF_DEVICE.map { it.deaf() }
@@ -229,6 +315,7 @@ class AnythingPlaysAnywhereTest {
             onTheWeb = dice.nextBoolean(),
             otherVersions = if (any.apart) versions else emptyList(),
             listening = any.listening || dice.nextInt(5) == 0,
+            keepsUp = dice.nextInt(4) != 0,
         )
     }
 
@@ -242,6 +329,7 @@ class AnythingPlaysAnywhereTest {
             format = CastFormat.entries.random(dice),
             takes = if (dice.nextInt(4) == 0) EVERY_KIND_OF_DEVICE.random(dice).takes else random.takes,
             playsPieces = dice.nextInt(6) != 0,
+            fromAPhone = dice.nextBoolean(),
         )
     }
 
@@ -254,6 +342,7 @@ class AnythingPlaysAnywhereTest {
     private companion object {
         const val PAIRS = 5_000
         val AVC = setOf(VideoCodecFamily.AVC)
+        val CONVERTED = Sent(null, VideoCodecFamily.AVC, converted = FULL_HD)
         val AVC_FILM = FileKind("video/mp4", "avc1", Sounds.AAC)
     }
 }

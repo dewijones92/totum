@@ -360,7 +360,7 @@ command).
 | [When a browser page cannot play an item sent by the Pi, its own reason is not on the card](the-reason-of-a-browser-page-is-not-on-the-card.md) | casting | low | open 2026-12-26 |
 | [A DLNA TV that still loads an item is told as playing it](a-dlna-tv-that-still-loads-is-told-as-playing.md) | casting | medium | open 2026-12-26 |
 | [A film in pieces with no index starts slowly on Kodi for Android](a-film-in-pieces-with-no-index-starts-slowly-on-kodi.md) | casting | low | open 2026-12-26 |
-| [🪜 Anything plays anywhere, what is left](anything-plays-anywhere-what-is-left.md) | casting | high | open 2026-12-28 (the ladder, every sound and live are built, ADR 323; the picture is next) |
+| [🪜 Anything plays anywhere, what is left](anything-plays-anywhere-what-is-left.md) | casting | high | open 2026-12-28 (the ladder, every sound, live, the converted picture, photos and subtitles are built, ADR 323; what a phone cannot decode is next) |
 | [The receiver bench does not see a small slide after a jump](the-bench-does-not-see-a-small-slide-after-a-jump.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
 | [A device that says place 0 as an item ends takes the item's real place away](letting-go-as-a-film-ends-starts-it-again.md) | casting | medium | done 2026-12-28 (ADR 201 amended; not seen on a real TV) |

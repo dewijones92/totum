@@ -2031,6 +2031,7 @@
     <string name="sending_why_not_started">It was sent, but it was not started by %1$s.</string>
     <string name="sending_why_error">It stopped with an error on %1$s.</string>
     <string name="sending_why_nearly_every">Totum sends this kind of sound, because nearly every device plays it.</string>
+    <string name="sending_why_often_black">Many devices show a black picture for this kind of film, so Totum converts it.</string>
     <string name="sending_why_often_silent">Many devices play nothing when they get this sound, so Totum converted it to stereo. The surround sound is lost.</string>
     <string name="sending_why_chosen">You chose to convert it for %1$s, so the surround sound is lost.</string>
     <string name="sending_why_every_way">Every way Totum has to send it was refused by %1$s.</string>

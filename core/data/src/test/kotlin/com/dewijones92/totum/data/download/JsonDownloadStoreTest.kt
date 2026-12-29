@@ -8,9 +8,14 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -18,6 +23,8 @@ import org.junit.Test
 import java.io.File
 import java.nio.file.Files
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class JsonDownloadStoreTest {
 
@@ -253,6 +260,46 @@ class JsonDownloadStoreTest {
     }
 
     @Test
+    fun `whoever reads while a change is on the disk and not yet in memory gets the change`() = runBlocking {
+        val id = MediaItemId("ep-1")
+        val moved = DownloadState.Downloaded("/lib/a.mkv")
+        val onDisk = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        val store = JsonDownloadStore(file, writeList = { list, text ->
+            list.writeText(text)
+            if (moved.localPath in text) {
+                onDisk.countDown()
+                goOn.await(LONG_S, TimeUnit.SECONDS)
+            }
+        })
+        store.put(item, DownloadState.Downloaded("/d/a.media"), audioOnly = false)
+        val moving = launch(Dispatchers.IO) { store.relocate(id, moved.localPath) }
+        assertTrue("the move was written", onDisk.await(LONG_S, TimeUnit.SECONDS))
+
+        val asked = async(Dispatchers.IO) { store.get(id) }
+        val listed = async(Dispatchers.IO) { store.observeRecords().first().single().state }
+        val downloaded = async(Dispatchers.IO) { store.observeDownloaded().first().single().localPath }
+        withTimeoutOrNull(A_MOMENT_MS) { awaitAll(asked, listed, downloaded) }
+        goOn.countDown()
+
+        assertEquals(moved, asked.await())
+        assertEquals(moved, listed.await())
+        assertEquals(moved.localPath, downloaded.await())
+        moving.join()
+    }
+
+    @Test
+    fun `removing a row says where its file was by then`() = runTest {
+        val id = MediaItemId("ep-1")
+        val store = JsonDownloadStore(file)
+        store.put(item, DownloadState.Downloaded("/d/a.media"), audioOnly = false)
+        store.relocate(id, "/lib/a.mkv")
+
+        assertEquals(DownloadState.Downloaded("/lib/a.mkv"), store.remove(id))
+        assertEquals(DownloadState.NotDownloaded, store.remove(id))
+    }
+
+    @Test
     fun `a failed write does not stop the next one from landing`() = runTest {
         val store = JsonDownloadStore(file)
         store.put(item, DownloadState.Downloading(10, 100), audioOnly = false)
@@ -322,5 +369,10 @@ class JsonDownloadStoreTest {
         store.put(item, DownloadState.Downloading(0, null), audioOnly = false)
 
         assertEquals(DownloadState.Downloading(0, null), JsonDownloadStore(file).get(MediaItemId("ep-1")))
+    }
+
+    private companion object {
+        const val LONG_S = 10L
+        const val A_MOMENT_MS = 500L
     }
 }

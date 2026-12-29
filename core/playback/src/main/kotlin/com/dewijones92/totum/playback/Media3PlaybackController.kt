@@ -59,6 +59,7 @@ import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.nearbyConnection
 import com.dewijones92.totum.playback.cast.nearbyMiss
+import com.dewijones92.totum.playback.cast.nearbyScreen
 import com.dewijones92.totum.playback.cast.newRefusalThere
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -1171,6 +1172,7 @@ public class Media3PlaybackController(
         _screens.value = ScreenTargets(
             present = screens?.keySet()?.map { ScreenTarget(it, screens.getString(it).orEmpty()) }.orEmpty(),
             pageUrl = extras.getString(CastStatus.EXTRA_SCREEN_PAGE),
+            nearby = extras.nearbyScreen(),
         )
         applyNearbyExtras(extras)
         applyPictureExtras(extras)

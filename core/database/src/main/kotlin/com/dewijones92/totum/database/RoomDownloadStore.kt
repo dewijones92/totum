@@ -70,9 +70,7 @@ public class RoomDownloadStore(
         return DownloadRequest(playlistItemFrom(row) ?: return null, row.audioOnly)
     }
 
-    override suspend fun remove(id: MediaItemId) {
-        dao.delete(id.value)
-    }
+    override suspend fun remove(id: MediaItemId): DownloadState = get(id).also { dao.delete(id.value) }
 
     override suspend fun noteOpened(id: MediaItemId): Boolean = dao.noteOpened(id.value, clock().toEpochMilli()) > 0
 

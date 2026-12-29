@@ -148,6 +148,18 @@ class TotumTvControlTest {
     }
 
     @Test
+    fun `only a TV that lists ten bits in so many words is said to show them`() {
+        pair()
+        val film = FileKind("video/mp4", "avc1", bits = 10)
+        fun lists(bits: Int?): Boolean {
+            player.plays = CanPlay(picture = listOf(CanPlay.Picture("video/avc", DecodedBy.HARDWARE, bits = bits)))
+            return control().also { assertTrue(runSuspend { it.reachable() }) }.listsTheBitsOf(film)
+        }
+
+        assertEquals(listOf(false, false, true), listOf(null, 8, 10).map(::lists))
+    }
+
+    @Test
     fun `a list too long for the phone's door is left out, and the TV still comes`() {
         player.plays = CanPlay(picture = List(500) { CanPlay.Picture("video/a-kind-$it", DecodedBy.HARDWARE) })
 

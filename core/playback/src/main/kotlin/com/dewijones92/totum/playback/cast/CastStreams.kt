@@ -22,6 +22,8 @@ import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
@@ -76,12 +78,19 @@ internal class CastStreams(
         boosts = { boost() != VolumeBoost.OFF },
         memory = memory,
         atTheSource = PatientUpstream(CachedUpstream(directHttpFactory(context))::get)::get,
+        pictures = PhonePictureEngines(context),
     )
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?
         get() = server.onTvNotStarting
         set(value) {
             server.onTvNotStarting = value
+        }
+
+    var onFallingBehind: ((mediaId: String) -> Unit)?
+        get() = server.onFallingBehind
+        set(value) {
+            server.onFallingBehind = value
         }
 
     var screens: ScreenLink?
@@ -160,7 +169,15 @@ internal class CastStreams(
         }
     }
 
+    /** Asks the source and may convert it, so it takes a while. */
+    fun still(photo: File, title: String, control: CastControl, to: String): CastLoad? {
+        val shows = { url: String -> server.sendsPicture(url) ?: true }
+        return server.walk(WantedThere(Stills.itemOf(photo), to, control.format, control, shows)).load(title, 0L)
+    }
+
     fun chooseSound(receiver: String, choice: SoundSent) = server.chooseSound(receiver, choice)
+
+    fun hasSubtitlesBeside(mediaId: String): Boolean = server.hasSubtitlesBeside(mediaId)
 
     fun refusedThere(mediaId: String): String? = server.refusedThere(mediaId)
 

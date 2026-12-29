@@ -96,6 +96,7 @@ internal fun bridge(
     onStartMissed: (String, Long) -> Unit = { _, _ -> },
     endsAtMs: (String) -> Long? = { null },
     sendings: (String) -> SendingRecorder? = { null },
+    onPhotoFailed: () -> Unit = {},
 ): CastControlBridge<FakeItem> = CastControlBridge(
     itemMeta = { NearbyItemMeta(it.id, it.title, it.durationMs) },
     urlFor = urlFor,
@@ -107,6 +108,7 @@ internal fun bridge(
     onStartMissed = onStartMissed,
     endsAtMs = endsAtMs,
     sendings = sendings,
+    onPhotoFailed = onPhotoFailed,
     now = now,
     io = io,
     scheduler = null,

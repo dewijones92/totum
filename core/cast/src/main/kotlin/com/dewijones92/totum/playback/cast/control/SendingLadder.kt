@@ -2,7 +2,8 @@ package com.dewijones92.totum.playback.cast.control
 
 import com.dewijones92.totum.domain.sending.Reason
 
-public enum class Rung { ORIGINAL, PIECES, OTHER_VERSION, SOUND_FILE, SOUND_ONLY, WHAT_PLAYS }
+/** [CONVERTED]: the phone makes the picture into plain H.264 while it is watched. */
+public enum class Rung { ORIGINAL, PIECES, OTHER_VERSION, CONVERTED, SOUND_FILE, SOUND_ONLY, WHAT_PLAYS }
 
 public enum class Takes { YES, NO, NOT_SAID }
 
@@ -19,6 +20,14 @@ public data class SendingCase(
     public val soundLiesApart: Boolean = false,
     public val soundGoesAlone: Boolean = true,
     public val playsWhatItCan: Boolean = false,
+    /** Whether this phone can make the picture into one that nearly every device plays. */
+    public val converts: Boolean = false,
+    /** A photo. It has no sound, and nothing cuts it into pieces. */
+    public val still: Boolean = false,
+    /** Subtitles are on, and the device reads none beside a file. */
+    public val subtitlesOnlyInPieces: Boolean = false,
+    /** Many a device shows black for such a picture and refuses nothing. */
+    public val seldomShown: Boolean = false,
     public val refusedBefore: Set<Rung> = emptySet(),
 )
 
@@ -51,6 +60,7 @@ public object SendingLadder {
 
     public fun rungsFor(case: SendingCase): List<Rung> {
         val whole = if (case.noOriginal in CANNOT_BE_GIVEN_LATER) emptyList() else listOf(Rung.ORIGINAL)
+        if (case.still) return aStill(case, whole)
         val cut = when {
             case.pictureWanted && case.picturePieces == Takes.NO -> emptyList()
             case.hasOtherVersions -> listOf(Rung.PIECES, Rung.OTHER_VERSION)
@@ -62,7 +72,26 @@ public object SendingLadder {
         } else {
             emptyList()
         }
-        return (full + soundAlone(case) + inPart).ifEmpty { listOf(Rung.PIECES) }
+        return (withConverted(full, case) + soundAlone(case) + inPart).ifEmpty { listOf(Rung.PIECES) }
+    }
+
+    private fun aStill(case: SendingCase, whole: List<Rung>): List<Rung> {
+        val asAFilm = if (case.converts) listOf(Rung.CONVERTED) else emptyList()
+        val isTaken = case.noOriginal == null && Rung.ORIGINAL !in case.refusedBefore
+        return if (isTaken) whole + asAFilm else asAFilm + whole
+    }
+
+    /** Where no refusal would ever come, the converted picture goes first. A person who chose the original gets it. */
+    public fun isConvertedFirst(case: SendingCase): Boolean = case.converts && case.pictureWanted &&
+        case.seldomShown && case.choice != SoundSent.ORIGINAL
+
+    /** What was refused before comes after the converted picture, so the next film begins without the refusals. */
+    private fun withConverted(full: List<Rung>, case: SendingCase): List<Rung> {
+        if (!case.converts || !case.pictureWanted) return full
+        if (Rung.CONVERTED in case.refusedBefore) return full + Rung.CONVERTED
+        if (isConvertedFirst(case)) return listOf(Rung.CONVERTED) + full
+        val (refused, open) = full.partition { it in case.refusedBefore }
+        return open + Rung.CONVERTED + refused
     }
 
     public fun movesARung(reason: Reason?): Boolean = reason !in NO_REFUSAL
@@ -80,6 +109,7 @@ public object SendingLadder {
         !isLeft -> true
         case.noOriginal != null -> false
         !isHeard(case.sound, case.hears, case.choice) -> false
+        case.subtitlesOnlyInPieces && Rung.PIECES !in case.refusedBefore -> false
         Rung.ORIGINAL in case.refusedBefore -> Rung.PIECES in case.refusedBefore
         else -> true
     }

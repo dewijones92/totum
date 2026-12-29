@@ -185,6 +185,9 @@ public enum class Reason {
 
     /** Many devices take the film with this sound and then play it without a sound. */
     OFTEN_STAYS_SILENT,
+
+    /** Many devices show black for this kind of picture, and say nothing. */
+    OFTEN_STAYS_BLACK,
     CHOSEN_BY_YOU,
     EVERY_WAY_WAS_REFUSED,
     UNKNOWN,

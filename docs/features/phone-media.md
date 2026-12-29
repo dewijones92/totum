@@ -25,7 +25,8 @@ for sending them to the Pi's targets. A Library tile
   **🖥️ Show on a screen** lists the browsers that have opened the phone's screen page (a TV's or a PC's) and mirrors the
   photo on view to the one you pick, slideshow included, until **⏹️ Stop showing** or the screen goes; with no screen open
   the viewer says how to get one. The same menu lists the Pi's TVs, Chromecasts and browsers (not speakers) while the phone is
-  on the home Wi-Fi, and picking one shows the photo there as a still.
+  on the home Wi-Fi, and picking one shows the photo there as a still. The nearby device the phone is connected to is in it too (not a Chromecast,
+  not a speaker, ADR 323). What played there waits, paused at its place, and comes back when the photo is put away.
 - **☁️ Google Photos**: **➕ Pick from Google Photos** opens Google's own picking page in the browser; what you choose is
   copied onto the phone (⬇️ on the progress strip, Cancel, a result) and shows in the same grid and, for videos, plays like
   any file. Until the build has a Google client it says "⚙️ Google Photos needs one-off setup" and does nothing.
