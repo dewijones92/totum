@@ -18,8 +18,7 @@ nothing loaded, so ▶️ must start the queue's current item, which then takes 
 to resolve, ignoring a second ▶️ meanwhile as the phone does), /standin/bump (the queue changed somewhere else),
 /standin/drop (the first item left the queue, so every row moved up by one), /standin/empty (the next ▶️ with nothing
 loaded is refused as an empty queue is), /standin/blip (the next poll fails as after a network blip, so the page says
-hello again), /standin/play-here and /standin/stop-here (the phone sends the page a video, which never arrives, and
-stops it) and /standin/starts (how many starts it was asked for and how many repeats it ignored).
+hello again), /standin/play-here (the phone sends the page a video, which never arrives; ⏏️ Disconnect stops it) and /standin/starts (how many starts it was asked for and how many repeats it ignored).
 /standin/visits is each hello and goodbye, with its time in ms.
 /standin/thumb/<n>.svg is the made-up picture of item n; item 4002's title is shielded and its picture marked blurred.
 SCREEN_DEVICE=tablet makes it a tablet, as ScreenLink says in the page it serves (ADR 292).
@@ -115,6 +114,8 @@ def queue_command(query):
             queue.update(pos=now_playing()["pos"], playing=not queue["playing"], at=time.time())
         elif action == "seek":
             queue.update(pos=int(query.get("pos", "0")), at=time.time())
+        elif action == "disconnect":
+            send_to_page({"do": "stop"})
         elif action not in ("back", "forward"):
             return 400, {"error": f"⚠️ no such action: {action}"}
     return 200, {"asked": True}
@@ -139,8 +140,6 @@ def standin_hook(path):
         elif path == "/standin/play-here":
             send_to_page({"do": "load", "load": 1, "url": "http://127.0.0.1:18787/never-loaded", "direct": True, "pos": 0,
                           "play": True, "rate": 1.0, "title": "A home film", "subs": None})
-        elif path == "/standin/stop-here":
-            send_to_page({"do": "stop"})
         elif path == "/standin/press-play":
             send_to_page({"do": "play"})
         elif path == "/standin/errors":

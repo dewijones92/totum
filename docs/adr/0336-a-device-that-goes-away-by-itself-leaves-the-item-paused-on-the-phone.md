@@ -34,6 +34,7 @@ still hears it go on, and a move from one device to another is no loss.
 - **The place** (`PagePlace`): the last report, and what ran since then, but not past the goodbye, not past the length, and never more than 5 s. After
   30 s of silence it is the last report itself. While a page is silent for more than 5 s, or has said goodbye, the player does not count as playing, so
   nothing is saved, counted or skipped.
+- **"⏏️ Disconnect" on the page** does the same at once, while a video plays there. The page stays open and offers "▶️ Watch here".
 - **Google Cast** says "ending" only when the session is ended from Totum or its dialog (`CastLink`). A link that breaks for a moment
   pauses the item here; when it comes back to a TV that still plays, it plays on there.
 - **A page that comes back** finds the item paused on the phone and offers "▶️ Watch here".

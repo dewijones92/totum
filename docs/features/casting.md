@@ -273,7 +273,7 @@ The item waits on the phone, paused, at the last place that was really heard, an
 ([ADR 336](../adr/0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)). That is so for a page that is closed
 or silent, a laptop that sleeps, a TV or a Totum TV that is switched off, and a cast that is ended on the TV. Choosing the phone in Totum still plays on.
 A page that is only fetched again plays on, if it is back within 6 s; a silent page is given up after 30 s. Coming back, it offers
-"▶️ Watch here". Logs: `[cast] dewidebug … went away by itself: …; … waits here, paused, at …ms` and `[playback] saving … at …ms: … went away
+"▶️ Watch here". "⏏️ Disconnect" on the page's bar does the same at once. Logs: `[cast] dewidebug … went away by itself: …; … waits here, paused, at …ms` and `[playback] saving … at …ms: … went away
 by itself`. Not yet seen with a real Chromecast.
 
 ## On the home VPN (2026-10-31)

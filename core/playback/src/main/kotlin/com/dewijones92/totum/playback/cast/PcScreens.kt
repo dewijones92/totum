@@ -54,12 +54,13 @@ internal class PcScreens(
     private val screen = ScreenPlayer(link, streams::urlForScreen)
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(screen, streams::timelineFor)
     private val controls = ScreenControls(session, ::whoPlays)
-    private val pageWatch = PageWatch(link, later = { ms, look -> main.postDelayed(look, ms) }) { why ->
+    private val pageGone: (String) -> Unit = { why ->
         if (session.current() === player) {
             session.wentAway(why, screen.staysWhereItWasHeard())
             tellWhichAreHere()
         }
     }
+    private val pageWatch = PageWatch(link, later = { ms, look -> main.postDelayed(look, ms) }, onGone = pageGone)
 
     var onRefused: (why: String) -> Unit by screen::onRefused
     var onBroke: (why: String) -> Unit by screen::onBroke
@@ -76,6 +77,14 @@ internal class PcScreens(
         link.onBye = { id, atMs ->
             tellWhichAreHere()
             main.post { if (id == screen.screenId) screen.saidGoodbye(atMs) }
+        }
+        link.onDisconnect = { id ->
+            main.post {
+                if (id == screen.screenId) {
+                    screen.saidGoodbye(System.currentTimeMillis())
+                    pageGone("it was disconnected on its page")
+                }
+            }
         }
         link.onWatch = { id -> main.post { watch(id) } }
         link.onSeek = { id, positionMs -> main.post { seek(id, positionMs) } }

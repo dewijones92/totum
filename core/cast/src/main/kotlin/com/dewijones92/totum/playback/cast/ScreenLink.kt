@@ -92,6 +92,9 @@ public class ScreenLink(
     public var onSeek: (String, Long) -> Unit = { _, _ -> }
 
     @Volatile
+    public var onDisconnect: (String) -> Unit = {}
+
+    @Volatile
     public var onCommand: ((String, ScreenTransportCommand) -> Unit)? = null
 
     @Volatile
@@ -373,6 +376,10 @@ public class ScreenLink(
             null
         }
         is ScreenCommand.PlayRow -> queue()?.play(command.position, command.key) ?: noQueueIfMissing()
+        ScreenCommand.Disconnect -> {
+            onDisconnect(id)
+            null
+        }
         is ScreenTransportCommand -> transport(id, command)
     }
 

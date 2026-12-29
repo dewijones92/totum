@@ -109,6 +109,18 @@ class ADeviceThatGoesAwayPausesHereTest {
     }
 
     @Test
+    fun disconnectOnThePagePausesItHereAndThePageStaysOnOffer(): Unit = runBlocking<Unit>(Dispatchers.Main) {
+        itPlaysOnThePage()
+        calls { page.says(THERE_MS) }
+        until("the phone knows the place") { (controller.state.value?.positionMs ?: 0) >= THERE_MS }
+
+        calls { page.disconnects() }
+
+        assertWaitsHere(PAGE_NAME)
+        assertTrue(controller.screens.value.present.any { it.id == page.id })
+    }
+
+    @Test
     fun aPageThatIsFetchedAgainGoesOnThere(): Unit = runBlocking<Unit>(Dispatchers.Main) {
         itPlaysOnThePage()
         calls { page.says(THERE_MS) }
@@ -241,6 +253,8 @@ class ADeviceThatGoesAwayPausesHereTest {
         fun opens() = ask("hello", "name" to PAGE_NAME, "codecs" to "AVC:1080", "height" to "1080")
 
         fun closes() = ask("bye")
+
+        fun disconnects() = ask("do", "action" to "disconnect")
 
         fun asksToWatch() = ask("watch")
 
