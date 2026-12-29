@@ -276,6 +276,10 @@ A page that is only fetched again plays on, if it is back within 6 s; a silent p
 "▶️ Watch here". "⏏️ Disconnect" on the page's bar does the same at once. Logs: `[cast] dewidebug … went away by itself: …; … waits here, paused, at …ms` and `[playback] saving … at …ms: … went away
 by itself`. Not yet seen with a real Chromecast.
 
+An item that is over on a nearby device and is asked for again (play, a jump, ⏮) is sent anew, from the place that was asked for, so the phone
+follows it again: its place, a pause on the device, its next end. Logs: `nearby: a jump to …ms sends the item anew`. A device that goes on
+fetching and is not heard for 20 s is written down: `nearby: the device fetched … bytes more and nothing was heard from it`.
+
 ## On the home VPN (2026-10-31)
 
 On `wg-home` the TV fetches through the home server instead of from the phone directly

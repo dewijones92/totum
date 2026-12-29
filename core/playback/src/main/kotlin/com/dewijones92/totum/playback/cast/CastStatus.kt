@@ -37,12 +37,16 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
     private var sending: List<Sending> = emptyList()
     private val sendings = PhoneSendings(onMain = { main.post(it) }) { all ->
         sending = all
+        all.forEach { one -> one.itemId?.let { id -> one.fetched?.let { onFetched(id, it.bytes) } } }
         publish()
     }
 
     /** What sends to a nearby device gives the item up; the card says why by itself. */
     @Volatile
     var onFileGone: (mediaId: String) -> Unit = {}
+
+    /** How much of an item was fetched here so far, whoever fetched it. */
+    var onFetched: (mediaId: String, bytes: Long) -> Unit = { _, _ -> }
 
     override fun current(): CastTv? = tv
 

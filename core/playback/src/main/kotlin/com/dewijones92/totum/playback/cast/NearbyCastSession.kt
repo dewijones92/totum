@@ -78,6 +78,7 @@ internal class NearbyCastSession(
 
     init {
         status.onFileGone = controlPlayer::fileGone
+        status.onFetched = controlPlayer::fetched
     }
 
     fun connect(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean = true) {

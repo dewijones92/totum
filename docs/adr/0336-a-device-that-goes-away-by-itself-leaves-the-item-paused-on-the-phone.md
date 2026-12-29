@@ -42,6 +42,30 @@ still hears it go on, and a move from one device to another is no loss.
   place counts, because the TV may have played on for a minute. An item that was started on the phone meanwhile keeps the phone's place.
 - **A page that comes back** finds the item paused on the phone and offers "▶️ Watch here".
 
+### An item that is over there is sent anew (added the same day)
+
+The other way round, a device played and the phone did not know it. A song had ended on a DLNA device and was played again half an hour later. The
+phone sent a jump to 0 and "play". The device played the song again; the phone had stopped asking after the first end, showed "buffering" at 0
+for ever, and never heard the second end.
+
+- **An item that is over on a device is sent anew** when it is asked for again: by play, a jump or ⏮. It starts at the place that was asked for. While it is
+  paused, a jump only sets the place, and play sends it, so nothing blinks up on the TV. A jump in an item that still plays stays a plain jump.
+- **One rule for asking.** While an item is on a device, does not wait on the phone and is not over, the device is asked how far it is.
+  `CastControlBridge.followLocked` applies it after every change. Nothing else starts or ends the asking (`DevicePoll`).
+- **A device that fetches and is not heard** for 20 s is written in the log, then once a minute while it lasts (`UnheardFetches`). The fetches come
+  by another way than the answers, so the line is also there when nobody asks the device.
+
+| Sibling | Had it the fault? |
+|---|---|
+| DLNA and Kodi, from the phone | Yes: it played unseen, and its second end was not heard |
+| AirPlay, from the phone | Worse: a jump and "play" did nothing after the end, and the phone showed "buffering". The same cure |
+| Totum TV, from the phone | Yes: a second end of the same load is never told. The same cure |
+| Repeat one | No: it sets the item anew |
+| "Mark as unplayed" after the end | Yes, by the same jump. The same cure |
+| The PC screen page | No: it reports by itself |
+| The Pi's players | No: the end hands the item back, so playing it again is a new start |
+| Google Cast from the phone | Not the same way: Google's own library tells of changes and nothing is asked. What play does there after an end was not tried |
+
 ## Not chosen
 
 - **Going on aloud on the phone.** It may be in a pocket or in another room.
@@ -55,9 +79,12 @@ still hears it go on, and a move from one device to another is no loss.
 - A TV that went on to the next item of its queue while the link was broken is given back the item that waits here, at the phone's place.
 - The Pi's own targets already hold their place and do not go on (`TargetDeck.lostLocked`); nothing changed there.
 - `ScreenSession.wentAway` has no default: whoever adds a kind of device must say what happens when it is lost.
+- In the log for an item that is played again: `nearby: a jump to 0ms sends the item anew`; for a device that is not heard: `nearby: the device
+  fetched … bytes more and nothing was heard from it for …ms`, with what the phone thinks. Google Cast and the page have no such line.
 - In the log: `… went away by itself: its page was closed [last report 60000ms, 1400ms ago, playing=true]; … waits here, paused, at 60400ms`.
 
 ## How it is tested
 
 `APageThatGoesAwayTest`, `CastLinkTest` and `TimeMappedCastPlayerTest` on the JVM; `ADeviceThatGoesAwayPausesHereTest` with the real service, a stand-in page and a stand-in Totum TV;
-`page-goodbye-check.py` closes and reloads the real page in a real browser and measures how long it is away. A Chromecast was not tried.
+`AnItemThatIsOverIsFollowedAgainTest` plays an item twice over the real bridge and the real DLNA code against a made-up renderer, and
+tries every order of three commands out of sixteen; `UnheardFetchesTest` has the log line. `page-goodbye-check.py` closes and reloads the real page in a real browser and measures how long it is away. A Chromecast was not tried.
