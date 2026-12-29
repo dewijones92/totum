@@ -12,7 +12,7 @@ updated: 2026-12-28
 - Builds on: [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) (one Kotlin DLNA and AirPlay stack)
 - Source: Dewi, 26 Dec 2026: "CastBay should be added as a first class citizen … to some sort of testing matrix. So it's always
   considered." And: "DLNA is a standard, apps are meant to work together", so when two apps misbehave with Totum, suspect Totum
-  first. How it is built is the coordinator's and Claude's choice, while Dewi is away.
+  first. How it is built is the coordinator's and Claude's choice.
 
 ## Context
 

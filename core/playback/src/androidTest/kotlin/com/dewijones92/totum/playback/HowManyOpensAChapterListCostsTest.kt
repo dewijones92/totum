@@ -66,7 +66,7 @@ class HowManyOpensAChapterListCostsTest {
             val folder = File(context.cacheDir, "chapters-$chapters")
             val store = SimpleCache(folder, NoOpCacheEvictor(), StandaloneDatabaseProvider(context))
             try {
-                FirstSound.of(URL, watched, PlaybackCache.relayFactory(store, ChunkedDataSource.Factory(watched)))
+                FirstSound.of(URL, watched, PlaybackCache.factory(store, ChunkedDataSource.Factory(watched)))
             } finally {
                 store.release()
                 folder.deleteRecursively()
