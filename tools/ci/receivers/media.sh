@@ -22,4 +22,11 @@ make -i video.mp4 -map 0:v "${apart[@]}+frag_keyframe" picture.mp4
 make -i video.mp4 "${apart[@]}+frag_keyframe" pieces.mp4
 make -i video.mp4 -c copy -movflags +empty_moov+default_base_moof+frag_keyframe noindex.mp4
 make -i video.mp4 -map 0:a "${apart[@]}" -frag_duration 5000000 sound.m4a
+# For the gap between two items: 12 s each, and a pitch of its own for each.
+for n in 1 2; do
+    make -f lavfi -i "$picture" -f lavfi -i "sine=frequency=$((440 * n))" -t 12 "${h264[@]}" "${sound[@]}" "gap-$n.mp4"
+    make -i "gap-$n.mp4" -map 0:a -c copy "gap-$n.m4a"
+    make -i "gap-$n.mp4" -map 0:v "${apart[@]}+frag_keyframe" "gap-$n-picture.mp4"
+    make -i "gap-$n.mp4" -map 0:a "${apart[@]}" -frag_duration 5000000 "gap-$n-sound.m4a"
+done
 ls -l

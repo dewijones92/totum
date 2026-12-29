@@ -119,7 +119,7 @@ jobs:
 
       - name: Install Kodi and compile
         run: |
-          tools/ci/apt-install.sh kodi xvfb ffmpeg pulseaudio libgl1-mesa-dri
+          tools/ci/apt-install.sh kodi xvfb ffmpeg pulseaudio pulseaudio-utils libgl1-mesa-dri
           ./gradlew :cli:testClasses
 
       - name: Play to it

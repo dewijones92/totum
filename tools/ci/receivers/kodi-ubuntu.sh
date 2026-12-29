@@ -12,6 +12,7 @@ start_receiver() {
     kodi_settings ~/.kodi/userdata
     Xvfb :99 -screen 0 1280x720x24 +extension GLX > "$TOTUM_RECEIVER_OUT/xvfb.log" 2>&1 &
     pulseaudio --start --exit-idle-time=-1
+    export TOTUM_RECEIVER_EAR=pulse
     LIBGL_ALWAYS_SOFTWARE=1 kodi --standalone > "$TOTUM_RECEIVER_OUT/kodi-out.txt" 2>&1 &
     kodi_answers || { tail "$TOTUM_RECEIVER_OUT/kodi-out.txt"; return 1; }
 }

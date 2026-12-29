@@ -5,6 +5,7 @@ import com.dewijones92.totum.cli.serve.cast.PiStreams
 import com.dewijones92.totum.cli.serve.cast.piMediaTools
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
+import com.dewijones92.totum.cli.serve.targets.TargetStream
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.domain.MediaContentKind
@@ -63,9 +64,9 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
                 arrives(kind, 1_000L..ARRIVES_MS, step)
             }
             Step.END -> endsOnce()
-            Step.QUEUE -> TwoInAQueue(player, host, File(media, short(kind)), ++loads).use { queue ->
+            Step.QUEUE -> InAQueue(player, host, twice(File(media, short(kind))), ++loads).use { queue ->
                 ended.clear()
-                title = queue.second
+                title = queue.last
                 queue.goesOnByItself(LIMIT_MS * 2) ?: arrives(kind, 1_000L..ARRIVES_MS, step)
             }
             Step.SOUND_FIRST -> soundThenPicture(kind)
@@ -253,16 +254,25 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     }
 }
 
-private class NotesTheWay(private val device: CastControl) : CastControl by device {
+internal class NotesTheWay(private val device: CastControl) : CastControl by device {
+    /** When a load was sent, and when the device had taken it. */
+    class Sent(val atMs: Long, val takenMs: Long)
+
+    val sent = CopyOnWriteArrayList<Sent>()
+
     @Volatile
     var last: CastLoad? = null
         private set
 
     override fun load(what: CastLoad) {
         last = what
+        val from = System.currentTimeMillis()
         device.load(what)
+        sent += Sent(from, System.currentTimeMillis())
     }
 }
+
+private fun twice(file: File) = List(2) { TargetStream(file.path) }
 
 private fun short(kind: Kind) = if (kind.shows == Shows.SONG) "short.m4a" else "short.mp4"
 
@@ -302,7 +312,7 @@ private class Shot(file: File) {
     }
 }
 
-private class FileWeb(private val folder: File) {
+internal class FileWeb(private val folder: File) {
     private val server = HttpServer.create(InetSocketAddress(PORT), 0)
 
     fun start() {

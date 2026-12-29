@@ -3,12 +3,15 @@ package com.dewijones92.totum.cli.serve.cast.receivers
 import com.dewijones92.totum.cli.serve.targets.ConnectingLink
 import com.dewijones92.totum.cli.serve.targets.TargetDeck
 import com.dewijones92.totum.cli.serve.targets.TargetPlayer
+import com.dewijones92.totum.cli.serve.targets.TargetSounds
+import com.dewijones92.totum.cli.serve.targets.TargetStream
 import com.dewijones92.totum.cli.serve.targets.youtubeItem
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.domain.PlayableItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,27 +20,46 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 
-internal class TwoInAQueue(private val player: TargetPlayer, host: String, file: File, number: Int) : AutoCloseable {
-    private val items = listOf(youtubeItem("first-$number"), youtubeItem("second-$number"))
+/** These after each other in the Pi's own queue, which goes on by itself. */
+internal class InAQueue(
+    private val player: TargetPlayer,
+    host: String,
+    private val streams: List<TargetStream>,
+    number: Int,
+) : AutoCloseable {
+    private val items = streams.indices.map { youtubeItem("$number-$it") }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val before = player.onEnded
+    private val sounds = object : TargetSounds {
+        override suspend fun urlFor(item: PlayableItem, picture: Boolean) = streamFor(item, picture).url
+
+        override suspend fun streamFor(item: PlayableItem, picture: Boolean) =
+            streams[item.item.id.value.substringAfterLast('-').toInt()]
+    }
     private val deck = TargetDeck(
         Target("receiver", "Receiver", TargetKind.TV),
         player,
         ConnectingLink(host),
-        { _, _ -> file.path },
-        File(Files.createTempDirectory("two-in-a-queue").toFile(), "deck.json"),
+        sounds,
+        File(Files.createTempDirectory("in-a-queue").toFile(), "deck.json"),
         scope = scope,
     )
 
-    val second: String = "Pimmy second-$number"
+    val last: String = "Pimmy $number-${streams.lastIndex}"
+
+    /** When each end was heard. */
+    val ends = CopyOnWriteArrayList<Long>()
 
     fun goesOnByItself(withinMs: Long): String? {
-        player.onEnded = { failed -> scope.launch { deck.ended(failed) } }
+        player.onEnded = { failed ->
+            ends += System.currentTimeMillis()
+            scope.launch { deck.ended(failed) }
+        }
         runBlocking { deck.enqueue(TargetQueueRequest(items, QueueMode.REPLACE, from = Requester("bench", "Bench"))) }
         val from = System.currentTimeMillis()
-        while (deck.state().at != 1) {
+        while (deck.state().at != streams.lastIndex) {
             val state = deck.state()
             if (System.currentTimeMillis() - from > withinMs) {
                 return "the queue stayed at ${state.at}, playing=${state.playing}, problem=${state.problem}"

@@ -19,6 +19,7 @@ for receiver in "$@"; do
     export TOTUM_RECEIVER=$receiver TOTUM_RECEIVER_OUT=$seen/$receiver
     mkdir -p "$TOTUM_RECEIVER_OUT"
     unset -f start_receiver stop_receiver
+    unset TOTUM_RECEIVER_EAR
     # shellcheck source=/dev/null
     . "$here/$receiver.sh"
     began=$SECONDS
@@ -35,6 +36,9 @@ for receiver in "$@"; do
             echo "::error::$receiver was skipped"
             result=1
         fi
+        ./gradlew :cli:test --rerun --tests '*.TheGapBetweenTwoTest' || result=1
+        { echo "#### The gap between two on $TOTUM_RECEIVER_VERSION"; echo; cat "$TOTUM_RECEIVER_OUT/gaps.md"; } |
+            tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
         echo "dewidebug $receiver took $((SECONDS - began)) s"
     fi
     stop_receiver
