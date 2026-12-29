@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,8 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,13 +35,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.bedtime.BedtimeScreen
 import com.dewijones92.totum.clock.ClockInSettings
-import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.dailyalarms.DailyAlarmsScreen
 import com.dewijones92.totum.di.AppContainer
-import com.dewijones92.totum.diagnostics.ReportFate
-import com.dewijones92.totum.diagnostics.ReportStatus
-import com.dewijones92.totum.diagnostics.WaitingReports
-import com.dewijones92.totum.diagnostics.diagnosticsNote
 import com.dewijones92.totum.domain.pictureHeightName
 import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.settings.AppPreferences
@@ -52,9 +44,9 @@ import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.importexport.ImportExportScreen
 import com.dewijones92.totum.ui.kidtv.KidTvScreen
+import com.dewijones92.totum.ui.report.ReportPlace
+import com.dewijones92.totum.ui.report.SendReportRow
 import com.dewijones92.totum.workapps.WorkAppsQuietScreen
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** One selectable video-quality cap for the per-network preference. */
 private data class QualityOption(val label: String, val height: Int)
@@ -174,7 +166,7 @@ private fun MainSettings(
         AnchoredRow(SettingsRow.SHARE_PLAYLISTS) { SharePlaylistsRow(settings, prefs) }
         AnchoredRow(SettingsRow.KARAOKE) { KaraokeRow(container.karaoke) }
         AnchoredRow(SettingsRow.CHECK_CONTENT) { CheckForContentRow(container) }
-        AnchoredRow(SettingsRow.SEND_DIAGNOSTICS) { DiagnosticsRow(container) }
+        AnchoredRow(SettingsRow.SEND_DIAGNOSTICS) { SendReportRow(container, ReportPlace.SETTINGS) }
         AnchoredRow(SettingsRow.REPORT_GESTURE) {
             SwitchRow(
                 label = stringResource(R.string.settings_report_gesture),
@@ -331,82 +323,6 @@ private fun ViewDiagnosticsRow(onOpen: () -> Unit) {
             )
         }
     }
-}
-
-internal const val SEND_DIAGNOSTICS_ROW_TAG = "send-diagnostics-row"
-
-@Composable
-private fun DiagnosticsRow(container: AppContainer) {
-    val submitter = container.reportSubmitter
-    val saving by submitter.inFlight.collectAsStateWithLifecycle()
-    val last by submitter.last.collectAsStateWithLifecycle()
-    val completed by submitter.completed.collectAsStateWithLifecycle()
-    val completedOnArrival = remember { submitter.completed.value }
-    val reportedHere = completed > completedOnArrival
-    var asking by rememberSaveable { mutableStateOf(false) }
-    val fallback = stringResource(R.string.settings_diagnostics_note)
-    val appSettings by container.appPreferences.settings.collectAsStateWithLifecycle()
-    val toGitHub = !appSettings.reportsToHome()
-    val homeReports = container.homeReports
-    val waiting by homeReports.waiting.collectAsStateWithLifecycle()
-    LaunchedEffect(completed, saving) { withContext(Dispatchers.IO) { homeReports.refreshWaiting() } }
-
-    if (asking) {
-        ReportDialog(
-            container = container,
-            onDismiss = { asking = false },
-            onSendToPi = { typed, screenshots ->
-                asking = false
-                submitter.submit(diagnosticsNote(typed, fallback), screenshots, "Settings")
-            },
-        )
-    }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(SEND_DIAGNOSTICS_ROW_TAG)
-            .clickable {
-                Diag.log("diagnostics", "dewidebug Settings report row tapped (in flight=$saving, last=$last)")
-                asking = true
-            }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(
-                    when {
-                        saving > 0 -> R.string.settings_diagnostics_saving
-                        toGitHub -> R.string.report_github_row
-                        else -> R.string.settings_diagnostics_send
-                    },
-                ),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                text = stringResource(
-                    if (toGitHub) R.string.report_github_row_summary else R.string.settings_diagnostics_summary
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (!toGitHub) ReportStatusLine(last.takeIf { reportedHere }, waiting)
-        }
-    }
-}
-
-internal const val WAITING_REPORTS_TAG = "diagnostics-waiting"
-
-/** The one line about how reports stand, on every screen that sends them. */
-@Composable
-internal fun ReportStatusLine(last: ReportFate?, waiting: WaitingReports) {
-    val status = ReportStatus.of(last, waiting) ?: return
-    Text(
-        text = status.words(LocalResources.current),
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.testTag(WAITING_REPORTS_TAG),
-    )
 }
 
 @Composable

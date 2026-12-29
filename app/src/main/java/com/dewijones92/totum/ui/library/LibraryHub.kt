@@ -59,12 +59,14 @@ internal fun LibraryHub(
     groups: LibraryGroups = LibraryGroups(),
     carryOn: LibraryCarryOn = LibraryCarryOn(),
     jellyfin: LibraryJellyfin = LibraryJellyfin(),
+    report: @Composable () -> Unit = {},
     kidTv: @Composable () -> Unit = {},
     kidsCorner: @Composable () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.destination_library))
         LazyColumn(modifier = Modifier.weight(1f).testTag(LIBRARY_LIST_TAG)) {
+            item(key = "report") { report() }
             carryOnSection(carryOn)
             item { GroupTiles(groups) }
             item { kidTv() }

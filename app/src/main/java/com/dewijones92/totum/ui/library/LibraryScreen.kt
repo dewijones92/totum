@@ -211,7 +211,6 @@ private fun LibraryHome(
     val inProgress by viewModel.inProgress.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
     val homeView by container.homeDownloads.view.collectAsStateWithLifecycle()
-    val homeRows = homeView.liveJobs
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val alarmsView by container.dailyAlarms.view.collectAsStateWithLifecycle()
     val carryOnModel: CarryOnViewModel = viewModel(factory = CarryOnViewModel.factory(container))
@@ -244,6 +243,7 @@ private fun LibraryHome(
         onOpenStarred = onOpenStarred,
         modifier = modifier,
         jellyfin = LibraryJellyfin(onOpenJellyfin),
+        report = { ReportOnTop(container) },
         kidTv = {
             LibraryTiles(
                 container,
@@ -255,7 +255,7 @@ private fun LibraryHome(
             )
         },
         kidsCorner = { SingAndPlayTiles(container, onOpenKaraoke, onOpenKidsCorner) },
-        downloads = downloadsSummary(downloaded.size, inProgress, failed, homeRows),
+        downloads = downloadsSummary(downloaded.size, inProgress, failed, homeView.liveJobs),
         carryOn = LibraryCarryOn(carryOnItems, carryOnModel::play),
         phoneAlbums = PhoneAlbums(albums, { askWhereToPlay(container, viewModel, it) }, viewModel::deleteAlbum),
         alarms = LibraryAlarms(alarmsDetail) {
