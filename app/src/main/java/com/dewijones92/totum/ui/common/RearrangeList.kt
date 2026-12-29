@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -77,6 +78,7 @@ internal fun <T : Any> RearrangeList(
     val listState = rememberLazyListState()
     val reorder = rememberReorder(listState, order, look.diagTag)
     val grip = remember { GripHold() }
+    val haptics = LocalHapticFeedback.current
     LazyColumn(state = listState, modifier = modifier.testTag(look.listTag)) {
         // The list scrolls to keep its first row in view, so without this, dragging that row takes
         // the whole list with it.
@@ -84,7 +86,12 @@ internal fun <T : Any> RearrangeList(
         itemsIndexed(order.rows, key = { _, item -> order.keyOf(item) }) { index, item ->
             val key = order.keyOf(item)
             ReorderableItem(reorder, key) { dragging ->
-                RowToRearrange(order, look, index, dragging, held = heldByItself(order, look, key)) {
+                val held = if (look.heldByTheRow) {
+                    Modifier.pickedUpWhenHeld(this, haptics, { order.onPickedUp(key) }, { order.onDropped(key) })
+                } else {
+                    Modifier
+                }
+                RowToRearrange(order, look, index, dragging, held) {
                     row(item)
                     DragGrip(
                         scope = this@ReorderableItem,
@@ -106,7 +113,7 @@ private fun <T : Any> RowToRearrange(
     look: RearrangeLook,
     index: Int,
     dragging: Boolean,
-    held: Modifier,
+    modifier: Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
     val up = stringResource(R.string.pin_move_up)
@@ -119,7 +126,7 @@ private fun <T : Any> RowToRearrange(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(look.spacing),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
             .testTag(look.rowTag(key))
@@ -128,27 +135,24 @@ private fun <T : Any> RowToRearrange(
                 customActions = listOfNotNull(overThe(index - 1, up), overThe(index + 1, down)) +
                     order.moreActions(item)
             }
-            .then(held)
             .padding(look.padding),
         content = content,
     )
 }
 
-@Composable
-private fun <T : Any> ReorderableCollectionItemScope.heldByItself(
-    order: Rearrangement<T>,
-    look: RearrangeLook,
-    key: String,
-): Modifier {
-    val haptics = LocalHapticFeedback.current
-    if (!look.heldByTheRow) return Modifier
-    return Modifier.longPressDraggableHandle(
+private fun Modifier.pickedUpWhenHeld(
+    scope: ReorderableCollectionItemScope,
+    haptics: HapticFeedback,
+    onPickedUp: () -> Unit,
+    onDropped: () -> Unit,
+): Modifier = with(scope) {
+    this@pickedUpWhenHeld.longPressDraggableHandle(
         onDragStarted = {
-            order.onPickedUp(key)
+            onPickedUp()
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         },
         onDragStopped = {
-            order.onDropped(key)
+            onDropped()
             haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
         },
     )
