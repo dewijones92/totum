@@ -505,6 +505,7 @@ public class Media3PlaybackController(
                                 lengthKnownStart.forget()
                                 applySubtitleLanguage(connected)
                             }
+                            goWhereThePersonJumped(connected)
                             startOnceLengthKnown(connected)
                             _state.value = connected.currentPlaybackState()
                         }
@@ -583,6 +584,7 @@ public class Media3PlaybackController(
                 Diag.log("playback", "${item.id.value} starts at ${start.positionMs}ms: ${start.why}")
                 saveOutgoingPlace(controller, item.id.value)
                 noteItemEnd(controller, ItemEndWatch.Reason.REPLACED)
+                whileItOpens.areOver()
                 becameCurrent(requestedContext)
                 askTheReceiver(controller, item.id.value, media3Item, start.positionMs)
                 controller.setMediaItem(media3Item, start.positionMs)
@@ -614,6 +616,22 @@ public class Media3PlaybackController(
 
     private fun noteForTheRewind(id: String, placeIsGiven: Boolean) =
         if (placeIsGiven) resumeRewind.replacedBy(id) else resumeRewind.forget()
+
+    private fun goWhereThePersonJumped(player: Player) {
+        val id = namedId(player)
+        val takesJumps = player.isCurrentMediaItemSeekable && !player.isCurrentMediaItemLive
+        // The session may tell what the player takes a moment after it told that the item has opened.
+        val isOpen = !player.currentTimeline.isEmpty && !player.hasNotLoaded &&
+            (!takesJumps || player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
+        val toMs = whileItOpens.dueIn(id?.let(::MediaItemId), isOpen) ?: return
+        if (!takesJumps) {
+            Diag.log("seek", "$id has opened, and nobody can jump in it, so it does not go to ${toMs}ms")
+            return
+        }
+        Diag.log("seek", "$id has opened, so it goes to ${toMs}ms, where the person jumped to while it opened")
+        id?.let(lengthKnownStart::placeIsChosen)
+        player.seekTo(toMs.coerceAtMost(player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
+    }
 
     private fun startOnceLengthKnown(player: Player) {
         val id = player.currentMediaItem?.mediaId?.ifBlank { null } ?: return
@@ -775,15 +793,23 @@ public class Media3PlaybackController(
     }
 
     override val jumps: JumpsDuringRestarts = JumpsDuringRestarts()
+    private val whileItOpens = JumpsWhileItOpens(jumps)
 
     /**
      * Before each seek that a person asked for; Totum's own, past a segment say, do not come here. The place is worked
      * out and not read back: a [MediaController] sent to the place it was last told of still gives the one before.
-     * One that has loaded nothing refuses the jump, and the start that is on its way can still go there.
+     * An item that has not opened refuses the jump, so it goes there when it has, or with its next start.
      */
     private fun MediaController.personJumps(command: Int, toMs: Long) {
-        val id = namedId(this)?.takeIf { isCommandAvailable(command) || hasNotLoaded } ?: return
-        jumps.jumped(MediaItemId(id), toMs.coerceIn(0, duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
+        val id = namedId(this)?.let(::MediaItemId) ?: return
+        val placeMs = toMs.coerceIn(0, duration.takeIf { it > 0 } ?: Long.MAX_VALUE)
+        when {
+            isCommandAvailable(command) -> {
+                whileItOpens.areOver()
+                jumps.jumped(id, placeMs)
+            }
+            hasNotLoaded -> whileItOpens.refused(id, placeMs)
+        }
     }
 
     /** The player's place, or the jump that it could not follow yet. */
