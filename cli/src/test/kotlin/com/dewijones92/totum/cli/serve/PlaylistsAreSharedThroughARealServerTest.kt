@@ -1,10 +1,10 @@
 package com.dewijones92.totum.cli.serve
 
 import com.dewijones92.totum.cli.testsupport.OwnedScope
+import com.dewijones92.totum.cli.testsupport.RealGate
 import com.dewijones92.totum.common.BotBackOff
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.PoliteGate
-import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.ask.AskAnswer
 import com.dewijones92.totum.data.ask.AskRequest
 import com.dewijones92.totum.data.ask.VetAnswer
@@ -18,8 +18,6 @@ import com.dewijones92.totum.data.playlist.shared.PlaylistSyncClient
 import com.dewijones92.totum.data.playlist.shared.SharedPlaylistBook
 import com.dewijones92.totum.data.playlist.shared.SharingSign
 import com.dewijones92.totum.polite.Politeness
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
@@ -33,12 +31,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
-import java.net.InetSocketAddress
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.security.MessageDigest
 
 /** Phones and tablets, the client the app uses, HTTP, the server as it runs on the Pi, and its file. */
 class PlaylistsAreSharedThroughARealServerTest {
@@ -49,7 +45,7 @@ class PlaylistsAreSharedThroughARealServerTest {
     private var clock = System.currentTimeMillis()
     private val file by lazy { File(tmp.root, "playlists/shared.json") }
     private var pi: Pi? = null
-    private var guard: Guard? = null
+    private var guard: RealGate? = null
 
     private val noBrain = object : Brain {
         override suspend fun suggest(request: AskRequest) = AskAnswer(emptyList())
@@ -177,7 +173,7 @@ class PlaylistsAreSharedThroughARealServerTest {
     fun `behind the real token check only a signed-in device is heard`() = runBlocking {
         val open = started()
         val token = "f".repeat(64)
-        val port = Guard(open.port, token).also { guard = it }.port
+        val port = RealGate(tmp.newFolder(), token) { open.port }.also { guard = it }.port
         val phone = device("phone", port, token)
         val stranger = device("phone", port, "not-a-token")
         phone.has("Mix", "a")
@@ -196,69 +192,5 @@ class PlaylistsAreSharedThroughARealServerTest {
             .method(method, HttpRequest.BodyPublishers.ofString(body))
         token?.let { request.header(HomeServerAuth.HEADER, it) }
         return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode()
-    }
-
-    /** `totum-auth` itself, asked before each request as nginx does on the Pi. */
-    private inner class Guard(private val behind: Int, token: String) {
-        private val data = tmp.newFolder()
-        private val authPort = TestPorts.free()
-        private val http = HttpClient.newHttpClient()
-        private val auth: Process
-        private val front: HttpServer
-        val port: Int
-
-        init {
-            val hash = MessageDigest.getInstance("SHA-256").digest(token.toByteArray())
-                .joinToString("") { "%02x".format(it) }
-            val now = System.currentTimeMillis() / 1000
-            File(data, "devices.json")
-                .writeText("""[{"id":"d1","name":"Phone","hash":"$hash","created":$now,"lastUsed":$now}]""")
-            auth = ProcessBuilder("python3", File("../server/totum-auth/server.py").path)
-                .redirectErrorStream(true).redirectOutput(File(data, "log.txt"))
-                .apply { environment().putAll(mapOf("DATA" to data.path, "PORT" to "$authPort")) }
-                .start()
-            waitForIt()
-            front = HttpServer.create(InetSocketAddress(0), 0).apply {
-                createContext("/", ::pass)
-                start()
-            }
-            port = front.address.port
-        }
-
-        private fun waitForIt() {
-            repeat(TRIES) {
-                if (runCatching { check(null, "/") }.isSuccess) return
-                Thread.sleep(TRY_AGAIN_MS)
-            }
-            error("totum-auth did not start: ${File(data, "log.txt").readText()}")
-        }
-
-        private fun check(token: String?, uri: String): Int {
-            val ask = HttpRequest.newBuilder(URI("http://localhost:$authPort/check")).header("X-Original-URI", uri)
-            token?.let { ask.header(HomeServerAuth.HEADER, it) }
-            return http.send(ask.build(), HttpResponse.BodyHandlers.discarding()).statusCode()
-        }
-
-        private fun pass(exchange: HttpExchange) {
-            val uri = exchange.requestURI.toString()
-            val allowed = check(exchange.requestHeaders.getFirst(HomeServerAuth.HEADER), uri)
-            if (allowed != ALLOWED) return exchange.reply(allowed, "")
-            val body = exchange.requestBody.readBytes()
-            val on = HttpRequest.newBuilder(URI("http://localhost:$behind$uri"))
-                .method(exchange.requestMethod, HttpRequest.BodyPublishers.ofByteArray(body))
-            val answer = http.send(on.build(), HttpResponse.BodyHandlers.ofString())
-            exchange.reply(answer.statusCode(), answer.body())
-        }
-
-        fun stop() {
-            front.stop(0)
-            auth.destroyForcibly().waitFor()
-        }
-    }
-
-    private companion object {
-        const val ALLOWED = 204
-        const val TRIES = 100
-        const val TRY_AGAIN_MS = 100L
     }
 }

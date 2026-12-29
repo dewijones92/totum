@@ -104,13 +104,20 @@ public class ScreenLink(
 
     public fun evictGone(afterMs: Long): List<String> = lock.withLock {
         val gone = screens.values.filter { clock() - it.seenAtMs >= afterMs }.map { it.id }
-        gone.forEach { id ->
+        drop(gone)
+        if (gone.isNotEmpty()) Diag.log(TAG, "screens not heard from for ${afterMs / MS_PER_S}s forgotten: $gone")
+        gone
+    }
+
+    /** As if it had never said hello. */
+    public fun forget(screenId: String): Unit = lock.withLock { drop(listOf(screenId)) }
+
+    private fun drop(ids: List<String>) {
+        ids.forEach { id ->
             screens.remove(id)
             sent.remove(id)
         }
-        pictures.forget(gone)
-        if (gone.isNotEmpty()) Diag.log(TAG, "screens not heard from for ${afterMs / MS_PER_S}s forgotten: $gone")
-        gone
+        pictures.forget(ids)
     }
 
     public fun heardWithin(id: String, ms: Long): Boolean =

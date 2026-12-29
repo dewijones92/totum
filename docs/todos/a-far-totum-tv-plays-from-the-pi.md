@@ -1,7 +1,7 @@
 ---
 title: A far Totum TV plays its own queue from the Pi
 kind: todo
-status: open — step 1 is being built; the gate is written, nothing is deployed
+status: open — step 1 is being built; the gate and the Pi's part are written, nothing is deployed
 area: casting/pi
 priority: high
 requested: 2026-12-29
@@ -15,7 +15,7 @@ The decisions are in [ADR 332](../adr/0332-a-totum-tv-away-from-home-plays-its-o
 
 1. **Sound from the Pi with the tablet off**
    - ✅ The gate: a TV's own token, which opens only its own calls and streams.
-   - ⏳ The Pi: `/tv/<id>/…`, the TV as a target, patience for a line that drops.
+   - ✅ The Pi: `/tv/<id>/…`, the TV as a target, patience for a line that drops. Not deployed.
    - ⏳ Totum TV: the home line beside the phone's session, and more sound kept in hand.
    - ⏳ Handing address and token from the phone to the TV, sealed.
    - ⏳ The phone: one row for the TV, also away from home; the TVs that were let in, and taking one back.
@@ -26,6 +26,5 @@ The decisions are in [ADR 332](../adr/0332-a-totum-tv-away-from-home-plays-its-o
 
 ## To do on the Pi, after asking Dewi
 
-- Look at nginx's `/fetch/` and `/auth/` locations: the read timeout is longer than the long poll, buffering is off, `Range` and POST pass,
-  and the gate is given `$request_uri`.
+- nginx needs no change (its running settings were read on 29 Dec 2026).
 - Back up `/var/lib/totum-auth`, then update and restart `totum-auth`. `totum-fetch` updates itself.

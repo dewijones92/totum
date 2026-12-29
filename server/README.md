@@ -31,6 +31,8 @@ State lives outside the repo, in `/var/lib/prowlarr`, `/var/lib/torrserver`, `/v
   signed-in phone asks for it at `/auth/tv`, and it opens only `/fetch/tv/<that TV's id>/…`. TVs are kept in
   `/var/lib/totum-auth/tvs.json`; the two commands above list and revoke them too. The gate judges `X-Original-URI` as it was sent, so
   nginx must fill it with `$request_uri`. `/check`, `/standing` and `/health` are for `bin_private` only: no nginx location leads to them.
+  `totum serve` asks `/standing` every 15 s for the TVs it knows, at `TOTUM_AUTH_URL` (default `http://totum-auth:8097`, so nothing to set), and
+  keeps their names in `home/.totum/targets/far-tvs.json`. Look for `far-tv` lines in `docker logs totum-fetch`.
 - Both partials are single-file mounts: rewrite them in place (`cat new > file`, keeping the inode), then
   `docker exec nginx_dewi nginx -t && docker exec nginx_dewi nginx -s reload`.
 

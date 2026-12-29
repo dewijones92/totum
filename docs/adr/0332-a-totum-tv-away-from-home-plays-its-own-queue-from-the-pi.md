@@ -67,6 +67,51 @@ stop when the mark is gone or has changed. This address is for the Pi's own netw
 **A stolen TV token** can play, stop or disturb that one TV's queue and hear what it plays. It cannot reach another TV, a person's list
 or any other service.
 
+## Decision: the Pi plays to it as to any other device (written)
+
+**One more target, not a second path.** `totum serve` answers `/tv/<id>/…` (`cli/serve/tv`). A TV that has called is a target of kind TV
+with the TV's own id, and its queue is a deck like every other ([ADR 152](0152-a-target-is-anything-the-pi-plays-to-and-each-has-its-own-queue.md)):
+the same player, the same ladder of ways to send, the same cast server. It stays listed while it is off, over a restart too. Before a phone
+has let a TV in, nothing of this shows anywhere.
+
+**The Pi does not lean on the gate.** It takes the id from the path only; an id or a key in the body is dropped. It opens the five screen
+calls, by POST, and the last four streams it gave to *that* TV, and answers 404 to all else. Both sides are tested with one table of
+addresses, `server/totum-auth/tv-addresses.json`.
+
+**Why the gate must judge the raw address.** nginx tidies a path before it hands it on: it decodes `%2e`, resolves `..` and joins `//`. The
+gate is given the address as it was sent. So an address that is written in two ways would be one thing to the gate and another to the Pi.
+The gate refuses every such address, and the two can never disagree. That check must not be loosened.
+
+**The id alone opens nothing.** It is in the path, so nginx's log has it. The token is in the header only.
+
+**No limit goes by the caller's address.** Both services see nginx as the caller, and an `X-Forwarded-For` is whatever the caller wrote. So
+the limits are per TV: one poll and two streams at once, where the newest takes the place of the oldest, and at most 8 calls of one TV
+and 4 TVs at a time. `totum serve` has that many threads more than before, so hanging TVs take none from a phone.
+
+**A line that drops is no loss.** A far TV holds minutes of sound. So:
+
+| Silent for | What the Pi does |
+|---|---|
+| 15 s | the place goes on as a guess; no sponsor skip, no "stalled", no pause followed |
+| 45 s | the TV shows as asleep, and a new play says to open Totum TV there |
+| 5 min | the queue stops, at the place where the TV was last heard |
+
+What the TV says when it is back counts, also an end that came meanwhile.
+
+**Sound only, and it says so.** A film plays its sound, with "📶 Only the sound for now: films straight from home come later".
+
+**It is told a path** (`/c/<session>/…`), never an address of the home network.
+
+**Taken back within a minute.** Every 15 s the Pi asks `/standing` for each TV it knows. When the token was taken back or replaced, its
+running calls are ended, a stream that nobody reads too; taken back, the TV also leaves the list. When the gate cannot be asked for 45 s,
+running calls are ended and the TV stays known.
+
+## Decision: what a phone and a TV seal for each other (written, not used yet)
+
+`TvSeal` in `:core:cast` seals a text with AES-GCM and a key made from the pairing's secret. It is bound to a purpose, to a direction and to
+a number that counts once and for 30 seconds, so a sealed text cannot be changed, repeated, sent back or used for something else. The
+TV's token will travel in it. It is general, so that later messages between the two do not each bring their own.
+
 ## Old and new together
 
 - A phone that asks an older `totum-auth` for a TV's token is answered 404, and the TV plays through the phone as before.
@@ -83,4 +128,7 @@ or any other service.
 
 ## Not proven
 
-- The real nginx has not been looked at: that it hands the gate the address as it was sent (`$request_uri`), and passes a POST on.
+- That it works through the real nginx. Its running settings were read on 29 Dec 2026: the gate gets `$request_uri`; `/fetch/` passes POST
+  and `Range`, does not buffer and waits 120 s for an answer (the TV's poll is held for 20 s); `/check` and `/standing` cannot be reached from
+  outside. No call of a TV has gone through it yet.
+- A line that is slow rather than gone: only the drops were tested.

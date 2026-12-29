@@ -41,6 +41,10 @@ import com.dewijones92.totum.cli.serve.targets.YouTubeProgress
 import com.dewijones92.totum.cli.serve.targets.withGuardedWork
 import com.dewijones92.totum.cli.serve.tasks.aiCompleterFromEnv
 import com.dewijones92.totum.cli.serve.tasks.aiTaskRoutesFrom
+import com.dewijones92.totum.cli.serve.tv.FarTvSource
+import com.dewijones92.totum.cli.serve.tv.FarTvs
+import com.dewijones92.totum.cli.serve.tv.TvDoor
+import com.dewijones92.totum.cli.serve.tv.farTvRoutes
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskAnswer
 import com.dewijones92.totum.data.ask.AskJob
@@ -226,7 +230,7 @@ internal class AskServer(
         const val BAD_REQUEST = 400
         const val NOT_FOUND = 404
         const val UNAVAILABLE = 503
-        const val THREADS = 16
+        const val THREADS = 16 + TvDoor.MOST_THREADS
         const val LOOPBACK_THREADS = 4
     }
 }
@@ -289,6 +293,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     val keepAwake = keepAwakeFromEnv()
     val browsers = BrowserScreens()
     val browserPage = streams.serveScreens(browsers.link)
+    val farTvs = FarTvs(File(targetsDir, "far-tvs.json"))
     val targets = TargetDecks(
         targetsDir,
         this,
@@ -297,6 +302,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
             speakersFromEnv(targetsDir, streams::forSpeaker, streams::doneWith, keepAwake),
             castDevicesFromEnv(streams, targetsDir, File(home.dataDir, "airplay"), phones),
             BrowserSource(browsers, streams),
+            FarTvSource(farTvs, streams),
             jellyfinClientsFrom(jellyfin),
         ),
         YouTubeProgress(home.watchHistory, home::signedInToYouTube),
@@ -318,6 +324,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     val routes = listOfNotNull(
         phones.hearing(targetRoutes),
         overnightDigestsFrom(home, completer),
+        farTvRoutes(farTvs, targets, streams),
         PhoneInboxRoutes(PhoneInboxStore(File(home.dataDir, "phone-inbox/inbox.json"))),
         PlaylistRoutes(sharedPlaylists),
         castOutFromEnv(this, streams, jellyfin, home::fileOf),
