@@ -12,7 +12,6 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
 import androidx.media3.cast.RemoteCastPlayer
-import androidx.media3.cast.SessionAvailabilityListener
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -32,20 +31,19 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
-import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.sending.Reason
-import com.dewijones92.totum.domain.sending.Receiver
-import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.extractors.totumExtractors
 import com.dewijones92.totum.playback.cast.CastHost
 import com.dewijones92.totum.playback.cast.CastReceiverWatch
+import com.dewijones92.totum.playback.cast.CastSessions
 import com.dewijones92.totum.playback.cast.CastStandIn
 import com.dewijones92.totum.playback.cast.CastStatus
 import com.dewijones92.totum.playback.cast.CastStepDownWatch
 import com.dewijones92.totum.playback.cast.CastStreams
 import com.dewijones92.totum.playback.cast.CastTv
 import com.dewijones92.totum.playback.cast.CodecRefusals
+import com.dewijones92.totum.playback.cast.GoneDevice
 import com.dewijones92.totum.playback.cast.NearbyCastSession
 import com.dewijones92.totum.playback.cast.NearbyRefusal
 import com.dewijones92.totum.playback.cast.PcScreens
@@ -65,10 +63,8 @@ import com.dewijones92.totum.playback.cast.WifiLanNetwork
 import com.dewijones92.totum.playback.cast.cachedHttpFactory
 import com.dewijones92.totum.playback.cast.control.FreshAddressOnce
 import com.dewijones92.totum.playback.cast.goesOnElsewhere
-import com.dewijones92.totum.playback.cast.plays
 import com.dewijones92.totum.playback.cast.publicCastRoute
 import com.dewijones92.totum.playback.cast.standInScreen
-import com.google.android.gms.cast.CastDevice
 import com.google.android.gms.cast.framework.CastContext
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -152,6 +148,15 @@ public class PlaybackService : MediaSessionService() {
     private val receiverWatch = CastReceiverWatch(
         onRefused = { why -> onCastRefusal(why) },
         onBroke = { why -> onCastFault(why) },
+    )
+
+    @UnstableApi
+    private val castSessions = CastSessions(
+        castStatus,
+        receiverWatch,
+        isElsewhere = { currentPlayer === screens?.player || currentPlayer === nearby?.player },
+        there = { goesOn -> castPlayer?.let { switchTo(it, goesOn) } },
+        gone = { lost -> if (lost == null) backHere() else wentAway(lost, heard = null) },
     )
     private val freshAddress = FreshAddressOnce()
     private var currentPlayer: Player? = null
@@ -526,6 +531,7 @@ public class PlaybackService : MediaSessionService() {
                     ?: Diag.warn("screen", "queue $direction from $source: no media session to tell the app through")
             },
             jumped = outsideJumps::jumpedOnAPage,
+            wentAway = ::wentAway,
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen ->
@@ -592,10 +598,8 @@ public class PlaybackService : MediaSessionService() {
             )
             return
         }
-        Diag.log(
-            "cast",
-            "dewidebug the Cast framework started in the playback service [${PlayServices.describe(this)}]"
-        )
+        Diag.log("cast", "dewidebug the Cast framework started in the service [${PlayServices.describe(this)}]")
+        castSessions.follow(castContext.sessionManager)
         val remote = RemoteCastPlayer.Builder(this)
             .setMediaItemConverter(TotumCastConverter(streams))
             .setTrackSelector(TotumCastTrackSelector())
@@ -618,37 +622,8 @@ public class PlaybackService : MediaSessionService() {
         cast.addListener(SendingWatch(castStatus::sendings, sentItem = { handoff.item }))
         streams.onTvNotStarting = { id, step -> castMain.post { castWatch.tvDidNotStart(id, step) } }
         screens?.observe(cast)
-        remote.setSessionAvailabilityListener(
-            object : SessionAvailabilityListener {
-                override fun onCastSessionAvailable() {
-                    val device = castContext.sessionManager.currentCastSession?.castDevice
-                    receiverWatch.attach(castContext.sessionManager.currentCastSession?.remoteMediaClient)
-                    val name = device?.friendlyName ?: "the TV"
-                    val screen = CastScreen.of(device?.modelName)
-                    val showsPictures = device?.hasCapability(CastDevice.CAPABILITY_VIDEO_OUT) ?: true
-                    castStatus.connected(
-                        CastTv(name, screen, showsPictures),
-                        Receiver(name, SendWay.CHROMECAST, device?.modelName, plays = screen.plays()),
-                    )
-                    switchTo(cast)
-                }
-
-                override fun onCastSessionUnavailable() {
-                    if (currentPlayer === screens?.player || currentPlayer === nearby?.player) {
-                        Diag.log(
-                            "cast",
-                            "the Cast session ended while another remote player is active; keeping it",
-                        )
-                        return
-                    }
-                    receiverWatch.detach()
-                    castStatus.connected(null)
-                    switchTo(localPlayer)
-                    streams.stopAll()
-                }
-            },
-        )
         castPlayer = cast
+        remote.setSessionAvailabilityListener(castSessions)
         castRemote = remote
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             CastStandIn.serveCurrent = serve@{ model, url ->
@@ -733,18 +708,42 @@ public class PlaybackService : MediaSessionService() {
             it.packageName == packageName && !session.isMediaNotificationController(it)
         }
         Diag.log("screen", "asking ${apps.size} app controller(s) for the queue's current item")
-        apps.forEach {
-            session.sendCustomCommand(
-                it,
-                SessionCommand(ACTION_SCREEN_WANTS_AN_ITEM, Bundle.EMPTY),
-                Bundle.EMPTY
-            )
-        }
+        val ask = SessionCommand(ACTION_SCREEN_WANTS_AN_ITEM, Bundle.EMPTY)
+        apps.forEach { session.sendCustomCommand(it, ask, Bundle.EMPTY) }
+    }
+
+    @UnstableApi
+    private fun backHere() {
+        castStatus.connected(null)
+        player?.let { switchTo(it) }
+        castStreams?.stopAll()
+    }
+
+    /**
+     * The one way back from a device that went away by itself: a page that was closed, a TV that was switched off, a
+     * link that broke. Nobody chose the phone, so the item waits here, paused, where it was last heard (ADR 336).
+     */
+    @UnstableApi
+    private fun wentAway(why: String, heard: String?) {
+        val phone = player ?: return
+        val from = currentPlayer
+        val device = castStatus.current()?.name ?: "a device"
+        val item = handoff.itemFor(from?.currentMediaItem)?.takeUnless { from?.playbackState == Player.STATE_ENDED }
+        val played = from?.goesOnElsewhere
+        if (from !== phone) switchTo(phone, goesOn = false)
+        val gone = if (from === phone || item == null) null else GoneDevice(device, item.mediaId, phone.currentPosition)
+        Diag.warn(
+            "cast",
+            "dewidebug $device went away by itself: $why [${heard ?: "its last report is in the lines above"}]; " +
+                "${gone?.itemId ?: "nothing"} waits here, paused, at ${gone?.atMs}ms [it was to play=$played]",
+        )
+        castStatus.wentAway(gone)
+        castStreams?.stopAll()
     }
 
     /** Hands the current item + position to [target] and points the session at it (local ↔ cast). */
     @UnstableApi
-    private fun switchTo(target: Player) {
+    private fun switchTo(target: Player, goesOn: Boolean? = null) {
         val previous = currentPlayer ?: return
         if (previous === target) return
         hiddenPicture.handOver(targetKind(target))
@@ -753,9 +752,9 @@ public class PlaybackService : MediaSessionService() {
         // so ending a cast resumes locally where the TV was instead of dying.
         val item = handoff.itemFor(previous.currentMediaItem)
         val position = previous.currentMediaItem?.let { previous.currentPosition } ?: handoff.positionMs
-        val goesOn = if (previous === nearby?.player) previous.goesOnElsewhere else previous.playWhenReady
+        val plays = goesOn ?: if (previous === nearby?.player) previous.goesOnElsewhere else previous.playWhenReady
         item?.let {
-            target.playWhenReady = goesOn
+            target.playWhenReady = plays
             target.trackSelectionParameters = previous.trackSelectionParameters
             target.setMediaItem(it, position)
             target.playbackParameters = previous.playbackParameters // carry playback speed across the handoff
@@ -765,7 +764,7 @@ public class PlaybackService : MediaSessionService() {
         val source = handoff.sourceOf(previous.currentMediaItem)
         Diag.log(
             "cast",
-            "handed ${item?.mediaId} over at ${position}ms, $source, with playWhenReady=$goesOn, " +
+            "handed ${item?.mediaId} over at ${position}ms, $source, with playWhenReady=$plays, " +
                 "captions=${previous.trackSelectionParameters.preferredTextLanguages.ifEmpty { listOf("off") }} " +
                 "(set before the load, so the receiver starts as the phone was)",
         )
@@ -1042,6 +1041,7 @@ public class PlaybackService : MediaSessionService() {
         WhyOnlySound.listen(null)
         castPlayer?.stopWatching()
         castRemote?.setSessionAvailabilityListener(null)
+        castSessions.stop()
         castPlayer?.release()
         mediaSession = null
         player = null

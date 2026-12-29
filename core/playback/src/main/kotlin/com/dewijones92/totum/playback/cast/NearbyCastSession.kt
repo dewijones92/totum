@@ -238,11 +238,7 @@ internal class NearbyCastSession(
             problem = "⚠️ ${name ?: "Device"} disconnected: $reason",
             volumePercent = null,
         )
-        if (session.current() === player) {
-            status.connected(null)
-            session.switchTo(session.phone)
-            streams.stopAll()
-        }
+        if (session.current() === player) session.wentAway(reason, null)
     }
 
     companion object {

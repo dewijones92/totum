@@ -20,6 +20,7 @@ to resolve, ignoring a second ▶️ meanwhile as the phone does), /standin/bump
 loaded is refused as an empty queue is), /standin/blip (the next poll fails as after a network blip, so the page says
 hello again), /standin/play-here and /standin/stop-here (the phone sends the page a video, which never arrives, and
 stops it) and /standin/starts (how many starts it was asked for and how many repeats it ignored).
+/standin/visits is each hello and goodbye, with its time in ms.
 /standin/thumb/<n>.svg is the made-up picture of item n; item 4002's title is shielded and its picture marked blurred.
 SCREEN_DEVICE=tablet makes it a tablet, as ScreenLink says in the page it serves (ADR 292).
 Everything the page asks for is printed, with keys and links shortened.
@@ -43,6 +44,7 @@ page = page.replace(b'data-device="phone"', f'data-device="{device}"'.encode())
 lock = threading.Lock()
 commands = []
 state = {"hello": False, "reports": []}
+visits = []
 seen = set()
 QUEUE_SIZE = 6869
 GONE = 4005
@@ -143,6 +145,8 @@ def standin_hook(path):
             send_to_page({"do": "play"})
         elif path == "/standin/errors":
             return 200, [report["error"] for report in state["reports"] if report["error"]]
+        elif path == "/standin/visits":
+            return 200, visits
         elif path != "/standin/starts":
             return 404, {"error": "no such hook"}
     say(f"test hook {path}: version={queue['version']} idle={queue['idle']} blip={queue['blip']} "
@@ -174,6 +178,10 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             say(f"the browser closed before it had the answer to {urlparse(self.path).path}")
 
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.do_GET()
+
     def do_GET(self):
         url = urlparse(self.path)
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
@@ -191,6 +199,11 @@ class Handler(BaseHTTPRequestHandler):
             if path not in seen:
                 seen.add(path)
                 say(f"first {path} came through the relay session path, query keys {sorted(query)}")
+        if path in ("/screen/hello", "/screen/bye"):
+            visits.append({"call": path.rsplit("/", 1)[1], "at": int(time.time() * 1000), "tab": query.get("tab")})
+        if path == "/screen/bye":
+            say("goodbye: the page was closed or is being fetched again")
+            return self.reply(200, {"bye": True})
         if path == "/screen":
             return self.reply(200, page, "text/html; charset=utf-8")
         if mode == "queue" and path == "/screen/hello":

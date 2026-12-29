@@ -2789,3 +2789,8 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | A jump while recovery waits for the network, and whether SABR is then tried: not for a jump far ahead, but for one back to the start | JVM unit | `:app` `AJumpWhileAStreamRecoversIsKeptTest` (5) |
 | With the real player and session: a jump just after a start was asked for, one to the very start with a saved place, and one from outside the app; Totum's own move is none | instrumented | `AJumpDuringARestartIsKeptTest` (3); `APictureNoDecoderTakesGoesOnAsSoundTest` jumps right after the message |
 | A jump asked for on the PC screen page is told to the app, and its other buttons are not | JVM unit | `:core:playback` `ScreenControlsTest` (1 new) |
+| A page that plays goes away (ADR 336): closed, silent, fetched again, in the background, back later, after a jump, while paused, near the end, two pages, left for a TV | JVM unit | `:core:playback` `APageThatGoesAwayTest` (14) |
+| Until the player itself says that it is paused, a lost device's item is seen as waiting | JVM unit | `:core:playback` `WaitsHereTest` (4) |
+| Whether a Cast session was ended here or went away, and a link that broke for a moment | JVM unit | `:core:playback` `CastLinkTest` (6) |
+| With the real service: a page that is closed and a Totum TV that is closed leave the item paused here at its place, a page that is fetched again goes on, and one's own choice of the phone plays on | instrumented | `ADeviceThatGoesAwayPausesHereTest` (4) |
+| The real page says goodbye when it is closed and not when it is hidden, and is back in time when it is fetched again, over a slow link too | browser | `tools/cast-bench/screen/page-goodbye-check.py`, in the job "PC screen page (browser)" |

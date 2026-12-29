@@ -103,9 +103,9 @@ class ATotumTvPlaysWhatThePhoneServesTest {
                 phone = phone,
                 switchTo = ::handOver,
                 current = { current },
-                hasItem = { current.currentMediaItem != null },
                 wantsAnItem = {},
                 skip = { direction, _ -> skips += direction },
+                wentAway = { why, _ -> error("the TV is not to go away: $why") },
             )
             pc = PcScreens(streams, status, "the-page-key", { ByteArray(0) }, session, paired)
             nearby = NearbyCastSession(streams, status, session, pc::totumTv)

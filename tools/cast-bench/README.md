@@ -61,7 +61,8 @@ test hooks (`/standin/idle`, `/standin/bump`, `/standin/drop`, `/standin/empty`,
 change the phone's side from the check script. **CI runs it on every Totum change** (`ci.yml`, "PC screen page (browser)") and keeps the
 pictures and the log as evidence on a pull request. `PAGE=<file>` runs it against another
 copy of the page, such as the one from before a change, to see a check fail. Needs python3 with playwright and its Chromium; leaves
-`queue-pc.png`, `queue-idle.png` and `queue-narrow.png` in the shots dir.
+`queue-pc.png`, `queue-idle.png` and `queue-narrow.png` in the shots dir. At its end `screen/page-goodbye-check.py` hides, reloads and closes
+the page and checks its goodbye (ADR 336); `/standin/visits` lists each hello and goodbye with its time.
 
 ## DLNA and AirPlay stand-ins (no device needed, silent)
 

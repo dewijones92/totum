@@ -60,6 +60,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.nearbyConnection
 import com.dewijones92.totum.playback.cast.nearbyMiss
 import com.dewijones92.totum.playback.cast.newRefusalThere
+import com.dewijones92.totum.playback.cast.wentAway
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
@@ -148,6 +149,10 @@ public class Media3PlaybackController(
     override val nearbyConnection: StateFlow<NearbyConnection?> = _nearbyConnection
     private val _nearbyMiss = MutableStateFlow<NearbyMiss?>(null)
     override val nearbyMiss: StateFlow<NearbyMiss?> = _nearbyMiss
+    private val _wentAway = MutableStateFlow<WentAway?>(null)
+    override val wentAway: StateFlow<WentAway?> = _wentAway
+    private val devicesGone = RisingCount()
+    private val waitsHere = WaitsHere(SystemClock::elapsedRealtime)
     private val _nearbyProblem = MutableStateFlow<String?>(null)
     override val nearbyProblem: StateFlow<String?> = _nearbyProblem
 
@@ -1175,7 +1180,20 @@ public class Media3PlaybackController(
         applyNearbyExtras(extras)
         applyPictureExtras(extras)
         logCastStatus()
+        applyGoneExtras(extras)
         _state.value = controller.currentPlaybackState()
+    }
+
+    /** A device that went away by itself, once. Its place is saved over any that was counted on since it was heard. */
+    private fun applyGoneExtras(extras: Bundle) {
+        val gone = extras.wentAway()
+        val isNews = devicesGone.rose(extras.getInt(CastStatus.EXTRA_GONE_COUNT))
+        if (gone != null && !isNews) return
+        _wentAway.value = gone
+        waitsHere.since(gone)
+        if (gone == null) return
+        Diag.log("playback", "saving ${gone.itemId.value} at ${gone.atMs}ms: ${gone.device} went away by itself")
+        scope.launch { progressStore.save(gone.itemId, gone.atMs, lastDurationMs, Chosen.BY_SEEKING) }
     }
 
     private fun applyPictureExtras(extras: Bundle) {
@@ -1748,7 +1766,7 @@ public class Media3PlaybackController(
         if (current != null) {
             castLoad.seen(current.mediaId, current, currentPosition.takeIf { !remote })
             noteBlankTitle(current)
-            return itemState(current)
+            return waitsHere.seen(itemState(current))
         }
         if (!remote || castDeviceName == null) return null
         return unnamedOnTheTv() ?: loadingOnTheTv()

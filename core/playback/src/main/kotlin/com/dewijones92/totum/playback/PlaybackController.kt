@@ -78,6 +78,9 @@ public interface PlaybackController {
     /** Latest user-visible problem connecting to or playing on a nearby DLNA or AirPlay device. */
     public val nearbyProblem: StateFlow<String?> get() = NO_NEARBY
 
+    /** The device that went away by itself last, until something plays on another one (ADR 336). */
+    public val wentAway: StateFlow<WentAway?> get() = NOTHING_GONE
+
     public fun connectNearby(
         device: DiscoveredDevice,
         credentials: HapCredentials? = null,
@@ -383,6 +386,16 @@ private val NO_NEARBY: StateFlow<String?> = MutableStateFlow(null)
 private val NOWHERE_ELSE: StateFlow<PlaysOn?> = MutableStateFlow(null)
 
 private val NO_CONNECTION: StateFlow<NearbyConnection?> = MutableStateFlow(null)
+
+private val NOTHING_GONE: StateFlow<WentAway?> = MutableStateFlow(null)
+
+/** [itemId] waits on the phone, paused, at [atMs]: the last place that was heard on [device]. */
+public data class WentAway(
+    public val device: String,
+    public val itemId: MediaItemId,
+    public val atMs: Long,
+    public val count: Int,
+)
 
 private val NO_MISS: StateFlow<NearbyMiss?> = MutableStateFlow(null)
 

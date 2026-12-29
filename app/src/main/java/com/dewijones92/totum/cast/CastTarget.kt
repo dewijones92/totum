@@ -225,6 +225,11 @@ fun startCastScreens(container: AppContainer, context: Context) {
         scope = container.applicationScope,
     ).start()
     container.applicationScope.tellWhyOnlySound(container.playbackQueue, WhyOnlySound::tell)
+    container.applicationScope.launch {
+        container.playbackController.wentAway.filterNotNull().collect {
+            container.teller.wentWell(context.getString(R.string.cast_went_away, it.device), "cast")
+        }
+    }
 }
 
 private val PlaybackState.replayable: Boolean
@@ -269,8 +274,14 @@ private class CastMoves(private val container: AppContainer, private val moving:
                     "nothing to replay",
             )
             onTv && alreadyRightForTheTv(state.itemId) -> Unit
-            else -> replay(where, state, before, settled != null)
+            else -> replay(where, state, if (onTv) before else asItWaits(before), settled != null)
         }
+    }
+
+    /** A TV that went away by itself: the item is loaded for the phone, but nobody asked to hear it here (ADR 336). */
+    private fun asItWaits(before: PlaybackState?): PlaybackState? {
+        val gone = container.playbackController.wentAway.value?.takeIf { it.itemId == before?.itemId } ?: return before
+        return before?.copy(positionMs = gone.atMs, wantsToPlay = false, isPlaying = false)
     }
 
     private suspend fun replay(where: String, state: PlaybackState, before: PlaybackState?, settled: Boolean) {
