@@ -232,7 +232,7 @@ class AFarTvPlaysThroughTheRealGateTest {
     }
 
     @Test
-    fun `it reaches nothing else, nor what another TV was given, and its word on its id counts for nothing`(): Unit = runBlocking {
+    fun `it reaches nothing else, nor what another TV was given, whatever id it says`(): Unit = runBlocking {
         val tv = MadeUpTv()
         val other = MadeUpTv(OTHER)
         tv.hello()
