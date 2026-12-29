@@ -53,6 +53,16 @@ public class JumpsDuringRestarts {
         restart.jumpedToMs?.let { Jump(it, restart.by) }
     }
 
+    /** The start of [id] ends its own turn after these [reads]. When they fail it never comes, so they end it. */
+    public suspend fun <T> untilTheStart(id: MediaItemId, reads: suspend () -> T): T {
+        var starts = false
+        return try {
+            reads().also { starts = true }
+        } finally {
+            if (!starts) ended(id)
+        }
+    }
+
     public suspend fun <T> during(id: MediaItemId, by: String, restart: suspend () -> T): T {
         began(id, by)
         return try {

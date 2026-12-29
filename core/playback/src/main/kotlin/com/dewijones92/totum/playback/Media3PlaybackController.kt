@@ -567,20 +567,7 @@ public class Media3PlaybackController(
         // Resume where this item was left (both pillars). Fetched first so we
         // can hand the start position straight to the player — no jump from 0.
         scope.launch {
-            // An explicit position wins: a re-resolved stream knows exactly where the dead
-            // one stopped, which is finer-grained than the periodically-saved progress.
-            val tuned = tuningFor(item.contentKind, PlaybackChoices(speedStore.speed(), skipSilence))
-            val chosen = when {
-                LocalManifests.isLive(uri) -> StartChoice(
-                    0,
-                    "live: from the edge of the stream, never a kept place (asked ${startPositionMs}ms)",
-                )
-                startPositionMs > 0 ->
-                    StartChoice(startPositionMs, "an explicit start (a re-fetch keeps its place), not rewound")
-                else -> startChoiceFor(item, tuned)
-            }
-            logTuning(item, tuned)
-            val boost = boostStore.boost()
+            val (tuned, chosen, boost) = jumps.untilTheStart(item.id) { readForTheStart(item, uri, startPositionMs) }
             withController { controller ->
                 val jump = jumps.of(item.id)
                 jumps.ended(item.id)
@@ -608,6 +595,25 @@ public class Media3PlaybackController(
                 if (startPaused) controller.pause() else controller.play()
             }
         }
+    }
+
+    private data class ReadForTheStart(val tuned: ItemTuning, val chosen: StartChoice, val boost: VolumeBoost)
+
+    // An explicit position wins: a re-resolved stream knows exactly where the dead
+    // one stopped, which is finer-grained than the periodically-saved progress.
+    private suspend fun readForTheStart(item: MediaItem, uri: String, startPositionMs: Long): ReadForTheStart {
+        val tuned = tuningFor(item.contentKind, PlaybackChoices(speedStore.speed(), skipSilence))
+        val chosen = when {
+            LocalManifests.isLive(uri) -> StartChoice(
+                0,
+                "live: from the edge of the stream, never a kept place (asked ${startPositionMs}ms)",
+            )
+            startPositionMs > 0 ->
+                StartChoice(startPositionMs, "an explicit start (a re-fetch keeps its place), not rewound")
+            else -> startChoiceFor(item, tuned)
+        }
+        logTuning(item, tuned)
+        return ReadForTheStart(tuned, chosen, boostStore.boost())
     }
 
     private fun noteForTheRewind(id: String, placeIsGiven: Boolean) =
