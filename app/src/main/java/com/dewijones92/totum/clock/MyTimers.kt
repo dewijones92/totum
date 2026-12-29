@@ -62,11 +62,13 @@ internal fun MyTimers(ready: List<ReadyTimer>, clock: ClockController, onBig: (B
     }
     ready.firstOrNull { it.id == editing }?.let { timer ->
         TimerEditor(R.string.clock_edit, timer.face, timer.lengthMs, onDismiss = { editing = null }) { face, lengthMs ->
-            editing = null
             val changed = timer.copy(face = face, lengthMs = lengthMs)
-            if (!clock.tell(ClockEvent.KeepReady(changed), "the timers page").refused) {
+            val kept = !clock.tell(ClockEvent.KeepReady(changed), "the timers page").refused
+            if (kept) {
+                editing = null
                 shortcuts.refresh(context.doorOf(changed))
             }
+            kept
         }
     }
 }

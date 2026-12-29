@@ -85,7 +85,7 @@ class BigViewRulesTest {
         assertEquals(59, TimeParts(0, 0, 0).stepped(TimePart.MINUTES, -1).minutes)
         assertEquals(0, TimeParts(0, 59, 0).stepped(TimePart.MINUTES, 1).minutes)
         assertEquals(4, TimeParts(0, 59, 0).stepped(TimePart.MINUTES, 5).minutes)
-        assertEquals(23, parts.with(TimePart.HOURS, 99).hours)
+        assertEquals(24, parts.with(TimePart.HOURS, 99).hours)
         assertFalse(TimeParts(0, 0, 0).allowed)
     }
 }

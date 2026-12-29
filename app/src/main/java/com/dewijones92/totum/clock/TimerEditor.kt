@@ -22,6 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 
@@ -31,11 +34,12 @@ internal fun TimerEditor(
     face: Face,
     lengthMs: Long,
     onDismiss: () -> Unit,
-    onSave: (Face, Long) -> Unit,
+    onSave: (Face, Long) -> Boolean,
 ) {
     var name by rememberSaveable { mutableStateOf(face.name) }
     var emoji by rememberSaveable { mutableStateOf(face.emoji) }
     var chosenMs by rememberSaveable { mutableLongStateOf(lengthMs) }
+    var refused by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
@@ -52,11 +56,18 @@ internal fun TimerEditor(
                 )
                 EmojiChoice(emoji) { emoji = it }
                 LengthSetter(chosenMs, { chosenMs = it })
+                if (refused) {
+                    Text(
+                        stringResource(R.string.clock_not_kept, ClockMachine.MOST_READY),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(Face(name, emoji), chosenMs) },
+                onClick = { refused = !onSave(Face(name, emoji), chosenMs) },
                 enabled = TimerLengths.allowed(chosenMs),
                 modifier = Modifier.testTag(SAVE_TAG),
             ) { Text(stringResource(R.string.clock_save)) }

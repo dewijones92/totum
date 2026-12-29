@@ -26,17 +26,19 @@ public data class TimeParts(val hours: Int, val minutes: Int, val seconds: Int) 
     public val allowed: Boolean get() = TimerLengths.allowed(totalMs)
 
     public fun stepped(part: TimePart, by: Int): TimeParts {
-        val values = part.last + 1
+        val fullDayFits = copy(hours = 0).totalMs == 0L
+        val values = if (part == TimePart.HOURS && !fullDayFits) part.last else part.last + 1
         return with(part, Math.floorMod(of(part) + by, values))
     }
 
     public fun with(part: TimePart, value: Int): TimeParts {
         val kept = value.coerceIn(0, part.last)
-        return when (part) {
+        val parts = when (part) {
             TimePart.HOURS -> copy(hours = kept)
             TimePart.MINUTES -> copy(minutes = kept)
             TimePart.SECONDS -> copy(seconds = kept)
         }
+        return if (parts.totalMs > TimerLengths.LONGEST_MS) of(TimerLengths.LONGEST_MS) else parts
     }
 
     public fun of(part: TimePart): Int = when (part) {
@@ -62,7 +64,7 @@ public data class TimeParts(val hours: Int, val minutes: Int, val seconds: Int) 
 
 public enum class TimePart(public val last: Int) { HOURS(LAST_HOUR), MINUTES(LAST_OF_SIXTY), SECONDS(LAST_OF_SIXTY) }
 
-private const val LAST_HOUR = 23
+private const val LAST_HOUR = 24
 private const val LAST_OF_SIXTY = 59
 
 internal fun ceilSeconds(ms: Long): Long = (ms + TimerLengths.SECOND_MS - 1) / TimerLengths.SECOND_MS

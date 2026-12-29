@@ -151,8 +151,7 @@ private fun NewTimer(memory: ClockMemory, clock: ClockController, onBig: (BigOf)
     }
     if (saving) {
         TimerEditor(R.string.clock_new_ready, Face(), lengthMs, onDismiss = { saving = false }) { face, chosenMs ->
-            saving = false
-            clock.keepNewReady(face, chosenMs, "the timers page")
+            (clock.keepNewReady(face, chosenMs, "the timers page") != null).also { kept -> saving = !kept }
         }
     }
 }

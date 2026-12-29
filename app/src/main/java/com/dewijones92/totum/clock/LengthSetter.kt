@@ -84,7 +84,7 @@ private fun PartField(value: Int, name: String, tag: String, onSet: (Int) -> Uni
     val style = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
     val shown = value.toString().padStart(2, '0')
     OutlinedTextField(
-        value = typed ?: shown,
+        value = typed?.takeIf { it.isEmpty() || it.toIntOrNull() == value } ?: shown,
         onValueChange = { text ->
             val digits = text.filter(Char::isDigit).takeLast(2)
             typed = digits

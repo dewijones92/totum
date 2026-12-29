@@ -10,19 +10,24 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.R
 import com.dewijones92.totum.support.keepsScreenOn
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
@@ -220,6 +225,37 @@ class TheBigClockTest {
         val started = test.clock.view.value.timers.single()
         assertEquals(12 * TimerLengths.MINUTE_MS + TimerLengths.SECOND_MS, started.lengthMs)
         assertEquals(listOf<BigOf?>(BigOf.Timer(started.id)), opened)
+    }
+
+    @Test
+    fun theNumberShownIsAlwaysTheLengthThatStarts() {
+        val test = ClockInATest()
+        compose.setContent {
+            TotumTheme { ClockScreen(test.clock, onBack = {}, onBig = opened::add, Modifier.fillMaxSize()) }
+        }
+        val minutes = compose.onNodeWithTag("$SETTER_TAG-MINUTES").performScrollTo()
+        minutes.performTextInput("12")
+        repeat(3) { compose.onNodeWithTag("$SETTER_TAG-MINUTES-more").performClick() }
+        minutes.assertTextContains("15")
+        minutes.performTextReplacement("75")
+        minutes.assertTextContains("59")
+        compose.onNodeWithTag(START_TAG).performScrollTo().performClick()
+        assertEquals(59 * TimerLengths.MINUTE_MS, test.clock.view.value.timers.single().lengthMs)
+    }
+
+    @Test
+    fun aTimerTooManySaysSoAndKeepsWhatWasTyped() {
+        val kept = List(ClockMachine.MOST_READY) { ReadyTimer("r$it", Face("n$it"), TimerLengths.MINUTE_MS) }
+        val test = ClockInATest(ClockMemory(ready = kept))
+        compose.setContent {
+            TotumTheme { ClockScreen(test.clock, onBack = {}, onBig = opened::add, Modifier.fillMaxSize()) }
+        }
+        compose.onNodeWithTag(KEEP_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(NAME_TAG).performTextInput("Soup")
+        compose.onNodeWithTag(SAVE_TAG).performClick()
+        compose.onNodeWithTag(NAME_TAG).assertTextContains("Soup")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNodeWithText(context.getString(R.string.clock_not_kept, ClockMachine.MOST_READY)).assertExists()
     }
 
     @Test

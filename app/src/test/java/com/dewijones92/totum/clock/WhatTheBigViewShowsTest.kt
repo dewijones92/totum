@@ -37,6 +37,15 @@ class WhatTheBigViewShowsTest {
     }
 
     @Test
+    fun `a locked view stays with what it showed, and goes on to what is there when that is gone`() {
+        val memory = ClockMemory(timers = listOf(running("short", MINUTE), running("shown", 9 * MINUTE)))
+        assertEquals(BigOf.Timer("shown"), memory.staysWhileLocked(BigOf.Timer("shown"), now))
+        assertEquals(BigOf.Stopwatch, memory.staysWhileLocked(BigOf.Stopwatch, now))
+        assertEquals(BigOf.Timer("short"), memory.staysWhileLocked(BigOf.Timer("gone"), now))
+        assertEquals(BigOf.Clock, ClockMemory().staysWhileLocked(BigOf.Timer("gone"), now))
+    }
+
+    @Test
     fun `the digits change as the second does, and never wait for nothing`() {
         assertEquals(250, untilNext(leftMs = 5_250, stepMs = 1_000))
         assertEquals(1_000, untilNext(leftMs = 5_000, stepMs = 1_000))

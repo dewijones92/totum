@@ -94,7 +94,7 @@ class ClockActivity : ComponentActivity() {
         val now = clock.now()
         val memory = clock.view.value
         val ended = (asked as? BigOf.Timer)?.let { memory.timer(it.id)?.ended } == true
-        big = if (clock.padlock.locked.value && !ended) big ?: memory.whatTheLockGuards(now) else asked
+        big = if (clock.padlock.locked.value && !ended) memory.staysWhileLocked(big, now) else asked
         val overTheLockScreen = big is BigOf.Timer
         setShowWhenLocked(overTheLockScreen)
         setTurnScreenOn(overTheLockScreen)

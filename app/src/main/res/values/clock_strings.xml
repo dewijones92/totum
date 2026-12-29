@@ -22,6 +22,7 @@
     <string name="clock_start">▶️ Start</string>
     <string name="clock_keep">⭐ Keep as my timer</string>
     <string name="clock_quick">⚡ Or start one of these at once:</string>
+    <string name="clock_not_kept">⚠️ Not kept. Delete one of your timers first: the most is %1$d.</string>
     <string name="clock_not_started">⚠️ Not started. Delete a timer first: the most at once is %1$d.</string>
 
     <string name="clock_pause">⏸️ Pause</string>

@@ -2800,13 +2800,14 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | Pause, go on, a minute more, set to, again, quiet, remove and put back; too many or too long is refused | JVM unit | `:lib:clock` `AskingATimerTest` |
 | Ready-made timers are made, changed, sorted, deleted and put back; the last lengths come first; a restore takes nothing away | JVM unit | `:lib:clock` `ReadyMadeTimersTest`, `ClockCodecTest` |
 | The stopwatch and its laps, over a restart too | JVM unit | `:lib:clock` `StopwatchTest` |
+| Any length to a whole day can be typed and stepped to, and the hours go round without losing the minutes | JVM unit | `:lib:clock` `AnyLengthCanBeSetTest` |
 | The colours, the steps, the soft signs, when the screen stays on, the small shifts | JVM unit | `:lib:clock` `BigViewRulesTest` |
 | One alarm for the soonest end; one sound for two ends; a refused sound; a locked clock refuses every change and still ends; unlocking stops the sound; timers live on without the process; a report without names | JVM unit | `:app` `ClockControllerTest` |
 | What plays here is lowered and comes back, other apps are asked; a sign that is over while the end still sounds | JVM unit | `:app` `LoweredPlaybackTest` |
 | A sound during the sleep timer's fade never makes the player louder, and gives back where the fade is by then | JVM unit | `:core:playback` `PlayerLoudnessTest`, `SleepTimerFadeTest` (1 new) |
 | Why an end would not be heard | JVM unit | `:app` `EndSoundTroubleTest` |
 | The disc stands out from the dial, and its colours differ without red and green | JVM unit | `:app` `TheDiscCanBeSeenTest` |
-| Which view a key, a shortcut or a locked clock shows; when the digits change | JVM unit | `:app` `WhatTheBigViewShowsTest` |
+| Which view a key, a shortcut or a locked clock shows, also when what it showed is gone; when the digits change | JVM unit | `:app` `WhatTheBigViewShowsTest` |
 | The padlock keeps each change once | JVM unit | `:app` `PadlockTest` |
-| The big view in each phase, upright, sideways, on a tablet and with the largest letters; one big Start; the end and a tap that stops the sound; locked, 25 taps and back change nothing and a 3-second hold unlocks; 💡 and 🌙 are remembered; the page; pictures `big-*`, `page-*` | instrumented | `:app` `TheBigClockTest` |
+| The big view in each phase, upright, sideways, on a tablet and with the largest letters; one big Start; the end and a tap that stops the sound; locked, 25 taps and back change nothing and a 3-second hold unlocks; 💡 and 🌙 are remembered; the number shown is the length that starts; a timer too many says so and keeps what was typed; the page; pictures `big-*`, `page-*` | instrumented | `:app` `TheBigClockTest` |
 | With the real app and the screen off a timer ends on time, sounds as an alarm, turns the screen on, opens itself and goes quiet by itself; a paused one does not; picture `end-after-screen-off` | instrumented | `:app` `ATimerEndsWithTheScreenOffTest` |

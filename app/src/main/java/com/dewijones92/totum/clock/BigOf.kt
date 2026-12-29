@@ -41,5 +41,8 @@ internal fun ClockMemory.shownFor(asked: BigOf): BigOf? = when (asked) {
     BigOf.Stopwatch, BigOf.Clock -> asked
 }
 
+internal fun ClockMemory.staysWhileLocked(big: BigOf?, now: Reading): BigOf =
+    big?.let(::shownFor) ?: whatTheLockGuards(now)
+
 internal fun ClockMemory.whatTheLockGuards(now: Reading): BigOf =
     (soonest(now) ?: timers.lastOrNull())?.let { BigOf.Timer(it.id) } ?: BigOf.Clock
