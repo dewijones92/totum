@@ -2,6 +2,9 @@ package com.dewijones92.totum.playback.cast
 
 import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.sending.Fetched
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +34,18 @@ class CastNewsIsToldOnTheMainThreadTest {
             assertEquals("$what threw on its own thread", null, refused)
             assertEquals("$what was told on", Looper.getMainLooper(), toldOn.poll(WAIT_S, TimeUnit.SECONDS))
         }
+    }
+
+    @Test
+    fun whatADeviceFetchesIsPassedOnToTheOneThatFollowsIt() {
+        val fetched = LinkedBlockingQueue<Pair<String, Long>>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            status.onFetched = { mediaId, bytes -> fetched.add(mediaId to bytes) }
+            status.connected(CastTv("Kitchen", CastScreen.of("Chromecast")))
+            status.sendings("film")!!.begin("film")
+            status.sendings("film")!!.about("film") { copy(fetched = Fetched(700L)) }
+        }
+        assertEquals("film" to 700L, fetched.poll(WAIT_S, TimeUnit.SECONDS))
     }
 
     private companion object {

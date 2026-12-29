@@ -341,11 +341,14 @@ with sync_playwright() as p:
     page.keyboard.press("Tab")
     ok, button = queue_button_becomes(page, "1", clickable=True, here=True)
     check("a key press brings both back", ok, button)
-    hook("stop-here")
+    page.screenshot(path=f"{shots}/queue-playing-here.png")
+    page.click("#leave")
     waited(page, "!document.getElementById('stage').classList.contains('on')"
                  " && !document.getElementById('bar').classList.contains('shown')")
     ok, button = queue_button_becomes(page, "1", clickable=True, here=False)
     check("with no video here the button stays, however long the mouse is still", ok, button)
+    check("⏏️ Disconnect ends the video here, goes away with it, and ▶️ Watch here is back",
+          not page.is_visible("#leave") and page.is_visible("#watch"))
     page.click("#qshow")
     check("and shown again", page.evaluate("document.body.classList.contains('queue')"))
 

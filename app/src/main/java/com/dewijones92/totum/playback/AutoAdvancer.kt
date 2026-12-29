@@ -7,7 +7,11 @@ import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.word
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 
 /**
@@ -62,6 +66,21 @@ internal class AutoAdvancer(
     /** Whether something played since the queue last went round, or it would go round items that all fail. */
     private var somethingPlayed = false
 
+    private val _staysAfter = MutableStateFlow<PlaybackEvent.Ended?>(null)
+
+    /** The end at which the queue stays because auto-play next is off, until another item ends or it goes on. */
+    val staysAfter: StateFlow<PlaybackEvent.Ended?> = _staysAfter.asStateFlow()
+
+    /** What would have followed at that end, had auto-play next been on. It must be on by now. */
+    fun goOnAfterAll() {
+        val ended = _staysAfter.getAndUpdate { null } ?: return
+        if (!isStillPlaying(ended.itemId)) {
+            Diag.log("advance", "dewidebug not going on after ${ended.itemId.value}: something else was chosen since")
+            return
+        }
+        scope.launch { choosing { advancePast(ended) } }
+    }
+
     fun start() {
         // Said out loud so "nothing ended" and "the advancer was not running" stop looking
         // identical in a report. Dewi asked whether a report showed auto-play-next failing;
@@ -71,7 +90,10 @@ internal class AutoAdvancer(
         scope.launch { nothingLeftOf.collect(::goPast) }
         scope.launch {
             events.collect { event ->
-                if (event is PlaybackEvent.Ended || event is PlaybackEvent.CrossedOver) somethingPlayed = true
+                if (event is PlaybackEvent.Ended || event is PlaybackEvent.CrossedOver) {
+                    somethingPlayed = true
+                    _staysAfter.value = null
+                }
                 when (event) {
                     is PlaybackEvent.Ended -> if (sleepsAfter(event.itemId)) {
                         Diag.log("advance", "not advancing past ${event.itemId.value}: the sleep timer stops after it")
@@ -142,6 +164,7 @@ internal class AutoAdvancer(
             // The one refusal left, and it still says so: an item ending with nothing happening
             // is otherwise indistinguishable from the advancer being dead.
             Diag.log("advance", "not advancing past $id: auto-play next is off")
+            _staysAfter.value = ended
             return
         }
         if (mode.repeatsGroup && restartGroup(ended.itemId)) {

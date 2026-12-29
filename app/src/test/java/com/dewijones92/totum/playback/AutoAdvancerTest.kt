@@ -3,9 +3,12 @@ package com.dewijones92.totum.playback
 import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.kidlock.KidRules
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -469,6 +472,70 @@ class AutoAdvancerTest {
 
         assertEquals(0, groupStartedAgain)
         assertEquals("the queue goes on past the group", 1, advanced)
+    }
+
+    @Test
+    fun `a queue that stays because auto-play next is off says where, and goes on once it is on`() = runTest {
+        enabled = false
+        val advancer = advancer()
+        runCurrent()
+
+        end("a")
+        assertEquals("a", advancer.staysAfter.value?.itemId?.value)
+        assertEquals(0, advanced)
+
+        enabled = true
+        advancer.goOnAfterAll()
+        advancer.goOnAfterAll()
+        runCurrent()
+        assertEquals("two taps are one", 1, advanced)
+        assertEquals(null, advancer.staysAfter.value)
+    }
+
+    @Test
+    fun `it does not go on for an item that is not the one in the player any more`() = runTest {
+        enabled = false
+        val advancer = advancer()
+        runCurrent()
+        end("a")
+
+        enabled = true
+        stillPlaying = false
+        advancer.goOnAfterAll()
+        runCurrent()
+
+        assertEquals(0, advanced)
+    }
+
+    @Test
+    fun `a sleep timer that stops the queue is not taken for auto-play next being off`() = runTest {
+        enabled = false
+        val advancer = advancer()
+        runCurrent()
+        end("a")
+
+        sleepAfter = "b"
+        end("b")
+
+        assertEquals(null, advancer.staysAfter.value)
+    }
+
+    @Test
+    fun `under the kid lock the queue goes on, and after unlocking it stays and says so`() = runTest {
+        val lock = MutableStateFlow(true)
+        backgroundScope.launch { lock.collect { enabled = KidRules.autoPlay(locked = it, chosen = false) } }
+        val advancer = advancer()
+        runCurrent()
+
+        end("a")
+        assertEquals(1, advanced)
+        assertEquals(null, advancer.staysAfter.value)
+
+        lock.value = false
+        runCurrent()
+        end("b")
+        assertEquals(1, advanced)
+        assertEquals("b", advancer.staysAfter.value?.itemId?.value)
     }
 
     private fun TestScope.wouldNotPlay(id: String) {
