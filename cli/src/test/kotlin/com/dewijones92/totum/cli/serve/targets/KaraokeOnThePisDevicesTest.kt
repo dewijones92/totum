@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.cli.serve.KaraokeHidden
 import com.dewijones92.totum.cli.serve.logLine
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.BackupItem
@@ -187,6 +188,7 @@ class KaraokeOnThePisDevicesTest {
         assertTrue(state.playing)
         assertEquals("$address/songs/r7/media/with.mp4", tv.player.requests.single().url)
         assertEquals("$address/songs/r7/media/with.mp3", speaker.player.requests.single().url)
+        listOf(tv, speaker).forEach { assertTrue(KaraokeHidden.isFile(it.player.requests.single().url)) }
     }
 
     @Test

@@ -41,6 +41,21 @@ class KaraokeHiddenTest {
     }
 
     @Test
+    fun `what nobody caught in a thread is told with its place in the code, and without the song or its page`() {
+        KaraokeHidden.host("kites.example")
+        val said = mutableListOf<String>()
+        val thread = Thread({ error("no kites.example/sing/wool-kite.mp3 for karaoke:wool-kite") }, "a player")
+
+        thread.uncaughtExceptionHandler = logsWhatNobodyCaught(said::add)
+        thread.start()
+        thread.join()
+
+        val line = said.single()
+        assertTrue(line, line.startsWith("[crash] nobody caught this in a player: ") && "KaraokeHiddenTest" in line)
+        assertFalse(line, "kites" in line || "wool-kite" in line)
+    }
+
+    @Test
     fun `a line about anything else is as it was`() {
         val line = "bar: playing 0/2 karaoke night, episode 3 from https://example.com/a.mp3"
 

@@ -32,14 +32,30 @@ public fun BackupItem.asTold(): BackupItem = if (!isKaraoke) {
 
 public fun TargetQueueRequest.asTold(page: KaraokePageAsk?): TargetQueueRequest {
     if (items.none { it.isKaraoke }) return this
-    return copy(items = items.map { it.asTold() }, sleep = sleep?.asTold(), karaoke = page)
+    return copy(
+        items = items.map { it.asTold() },
+        groupTitle = groupTold(groupId, groupTitle),
+        sleep = sleep?.asTold(),
+        karaoke = page,
+    )
 }
 
 /** [page] goes along while the device holds a karaoke song: a Pi that started again has forgotten it. */
 public fun TargetControl.asTold(page: KaraokePageAsk?): TargetControl {
-    val back = edit as? QueueEdit.PutBack
-    return copy(sleep = sleep?.asTold(), edit = back?.copy(item = back.item.asTold()) ?: edit, karaoke = page)
+    return copy(sleep = sleep?.asTold(), edit = (edit as? QueueEdit.PutBack)?.asTold() ?: edit, karaoke = page)
 }
+
+private fun QueueEdit.PutBack.asTold(): QueueEdit.PutBack = if (!item.isKaraoke) {
+    this
+} else {
+    copy(item = item.asTold(), groupTitle = groupTold(groupId, groupTitle))
+}
+
+/** The karaoke page's own group has the page's name in the app. Any other can have a song's name, or a person's. */
+private fun groupTold(id: String?, title: String?): String? =
+    if (title == null || id == KaraokeIds.SOURCE_NAME) title else GROUP
+
+private const val GROUP = "🎤"
 
 /** The timer's title is that of what it waits for, which can be a song. */
 private fun TargetSleepAsk.asTold(): TargetSleepAsk =

@@ -102,7 +102,7 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
         }
         Diag.log("targets", "dewidebug $id: $kind, asked for singer=$singer -> ${why ?: "singer=${found?.singer}"}")
         if (why == null) whyNot.remove(id) else whyNot[id] = why
-        return found?.address?.value.takeIf { why == null }
+        return found?.address?.value.takeIf { why == null }?.also(KaraokeHidden::file)
     }
 
     fun whyNone(item: PlayableItem): String = whyNot[item.item.id.value] ?: wordsFor(KaraokeProblem.NO_ANSWER)

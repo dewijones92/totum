@@ -7,6 +7,7 @@ import com.dewijones92.totum.cli.serve.cast.airPlayPair
 import com.dewijones92.totum.cli.serve.cast.webOsPair
 import com.dewijones92.totum.cli.serve.fileCheck
 import com.dewijones92.totum.cli.serve.logLine
+import com.dewijones92.totum.cli.serve.logsWhatNobodyCaught
 import com.dewijones92.totum.cli.serve.serveAsk
 import com.dewijones92.totum.cli.serve.sidecars
 import com.dewijones92.totum.cli.serve.tidyShows
@@ -36,6 +37,9 @@ fun main(args: Array<String>) {
         Diag.sink = Diag.Sink { _, tag, message, error ->
             System.err.println(logLine(tag, message, error))
         }
+    }
+    if (args.firstOrNull() == "serve") {
+        Thread.setDefaultUncaughtExceptionHandler(logsWhatNobodyCaught(System.err::println))
     }
     val polite = Politeness()
     val engine = RescueWatchingEngine.forSystemYtDlp(ProcessYtDlpEngine())

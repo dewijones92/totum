@@ -68,6 +68,21 @@ class KaraokeToldTest {
     }
 
     @Test
+    fun `the name of a list goes along only when it is the app's own word for the karaoke page`() {
+        val mine = TargetQueueRequest(listOf(video, song), QueueMode.PLAY, groupId = "list:1", groupTitle = "Tin boat")
+        val back = QueueEdit.PutBack(song, at = 2, groupId = "list:1", groupTitle = "Tin boat")
+
+        assertEquals("🎤", mine.asTold(page).groupTitle)
+        assertEquals("list:1", mine.asTold(page).groupId)
+        val own = mine.copy(groupId = KaraokeIds.SOURCE_NAME, groupTitle = "🎤 Karaoke")
+        assertEquals("🎤 Karaoke", own.asTold(page).groupTitle)
+        assertNull(mine.copy(groupId = null, groupTitle = null).asTold(page).groupTitle)
+        assertEquals("Tin boat", mine.copy(items = listOf(video)).asTold(page).groupTitle)
+        val told = TargetControl(TargetAction.EDIT, edit = back).asTold(null).edit as QueueEdit.PutBack
+        assertEquals("🎤", told.groupTitle)
+    }
+
+    @Test
     fun `the page's address is not in what a line of the log would say of it`() {
         assertFalse("songs.example" in "$page")
     }

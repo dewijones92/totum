@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve
 
+import com.dewijones92.totum.common.HttpUrl
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
@@ -18,6 +19,7 @@ internal object KaraokeHidden {
     private val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
     private val song = Regex("(?i)($NAMES_IT)([a-z0-9-]+)")
     private val hosts = ConcurrentHashMap<String, Regex>()
+    private val files = ConcurrentHashMap.newKeySet<String>()
 
     /** [host] served a page, a list or a song of it. From here on no line has it, or what follows it in an address. */
     fun host(host: String) {
@@ -25,6 +27,17 @@ internal object KaraokeHidden {
             Regex("(?i)(?:https?://)?${Regex.escape(it)}[^\\s\"'<>\\\\]*")
         }
     }
+
+    /**
+     * [address] is a song's own file. A player on the Pi gets it only through the relay, because a player's command
+     * line and its own log can be read here too.
+     */
+    fun file(address: String) {
+        HttpUrl.parse(address)?.host?.let(::host)
+        files.add(address)
+    }
+
+    fun isFile(address: String): Boolean = address in files
 
     /** Leaves the songs' ids, for an answer in which a phone looks for them. */
     fun withoutPages(text: String): String = hosts.values.fold(text) { said, host -> host.replace(said, PAGE) }
@@ -39,6 +52,11 @@ internal object KaraokeHidden {
         update(salt)
         digest(song.lowercase().toByteArray()).take(SHOWN_BYTES).joinToString("") { "%02x".format(it) }
     }
+}
+
+/** What nobody caught in a thread. The JVM would print it itself, past [KaraokeHidden]. */
+internal fun logsWhatNobodyCaught(say: (String) -> Unit) = Thread.UncaughtExceptionHandler { thread, thrown ->
+    say(logLine("crash", "nobody caught this in ${thread.name}: ${thrown.stackTraceToString()}", null))
 }
 
 internal fun logLine(tag: String, message: String, error: Throwable?): String =

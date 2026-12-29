@@ -34,8 +34,8 @@ The songs of a karaoke page of your own, as films with the words in them. Decisi
 - `:core:domain`: `KaraokeSongId`, `PlayHandle.Karaoke`, `PlayRoute.KaraokeStream`.
 - `StateScrub` (`:core:data`) and `KaraokeIds.toldName` give the neutral name; `ReportRedactor` (`:lib:common`) takes `names` out of free text.
 - `app/…/karaoke/`: `Karaoke` (one for the app), `KaraokeChoices` (what is saved), `KaraokePictureFetcher`. Screens in `ui/karaoke/`.
-- On the home server: `KaraokeSongs` (the pages in memory, the look-up at each start) and `KaraokeHidden` (what no line of its log may have), both in
-  `:cli`. On the phone `KaraokeOnDevices`; what is told to the Pi is in `:core:data` `KaraokeTold.kt`.
+- On the home server: `KaraokeSongs` (the pages in memory, the look-up at each start) and `KaraokeHidden` (what no line of its log may have, and which
+  files only the relay may open), both in `:cli`. On the phone `KaraokeOnDevices`; what is told to the Pi is in `:core:data` `KaraokeTold.kt`.
 - Logs: `dewidebug` lines with the tag `karaoke` say how many songs were read, which file was looked for and why there was none. They name a song by its id,
   and a report has the id taken out.
 
@@ -51,6 +51,7 @@ The songs of a karaoke page of your own, as films with the words in them. Decisi
 | A short name in free text goes only where it is told as a name | `:lib:common` `ReportRedactorTest`, `SkippedRulesChangeNothingTest`; `:app` `RedactionOnThePhoneTest` |
 | Sent to the Pi by its id and shown by its name, the page told only with a song, an older Pi, a refusal | `:app` `TargetsRepositoryTest`; `:core:data` `KaraokeToldTest` |
 | On the Pi: film and sound, the singer, a page that is silent, gone, false or at home, a new start; neither song nor page in the log, a file or an answer | `:cli` `KaraokeOnThePisDevicesTest`, `KaraokeHiddenTest` |
+| On the Pi: neither song nor page in what mpv, ffmpeg and ffprobe are started with, or in mpv's own log, also when the song cannot be passed on | `:cli` `NoPlayerSeesTheKaraokePageTest` |
 | Late answers: a newer choice wins, a changed address, a page that is asked once for all rows | `:app` `KaraokeOnThePhoneTest` |
 | Nothing goes to an AI, YouTube Music or YouTube's end-of-queue related lookup | `:app` `WhatAnAiIsToldOfKaraokeTest`, `AskViewModelTest`, `GoToArtistAndAlbumTest`, `RelatedAfterQueueTest`; `:core:data` `SpoilerShieldTest` |
 | On an emulator: Settings turns karaoke on and off without showing the address; the menu of a song; what a report leaves out is kept over a new start | `:app` `SettingsKaraokeRowTest`, `TheMenuOfAKaraokeSongTest`, `WhatWasOncePrivateIsKeptTest` |

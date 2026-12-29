@@ -30,12 +30,22 @@ queue can wait for days.
 | The queue file and the play log, both readable for their owner only from now on | its id | never |
 | Memory | its id | until the next start |
 | The log, the text of an error | a short name, different after each start | never |
+| The command line and the own log of mpv, ffmpeg and ffprobe | never | never; they get a relay address on the Pi itself |
 | An answer to a phone | its id, so that the phone can show its own name for it | never |
 
 **One place leaves it out of the log.** Every line passes `KaraokeHidden`: an id becomes a short name, and an address of a page becomes
 `<karaoke page>`. So a line written later by somebody who does not know the rule is safe too. The cast helpers wrote their errors straight to the
 terminal; these now go through the same log. A request that cannot be read is not quoted when it is about karaoke. A failed look-up is told by its
-kind, such as `SSLHandshakeException`, because the text of such an error names the host.
+kind, such as `SSLHandshakeException`, because the text of such an error names the host. What nobody caught in a thread of `serve` goes through the
+same place, because the JVM would print it itself.
+
+**No program on the Pi is given the address.** Everybody on the Pi can read the arguments of a running program, and mpv writes a log of its own. So
+mpv, ffmpeg and ffprobe open a song at the relay that podcasts on a speaker already use, `http://127.0.0.1:…/y/<token>`; for a song it serves the
+sound of a TV too. For a podcast that it cannot pass on, the relay sends the player to the source itself. For a song it answers with an error
+instead, and the log says why. The relay asks outside only, also when it is sent on.
+
+**The name of a list goes along only when it is the app's own word for the karaoke page.** Any other list with a song in it is "🎤" on the Pi, because a
+list can be named after a song or a person.
 
 **The address travels in the body of a signed-in request**, never in a URL. A second phone that reads the queue gets the id. It shows the name when it
 has read a page with that song, and else "🎤 a karaoke song".
@@ -53,6 +63,8 @@ A newer Pi does nothing about karaoke until somebody sends a song.
 
 - Every start asks the page for two small files, and for the first byte of the song's file.
 - The singer is chosen on the phone and counts from the next start on the device. A device has no switch of its own for it.
+- A song's file must be a plain one: an answer without a length, or compressed, does not play on a speaker of the Pi, where a podcast would.
+- A queue sent with a song in it loses the name of its list on the device, also for the other items.
 - The TV shows "🎤 a karaoke song" where it shows a title.
 - A device that fetches the film by itself learns the film's address. It has to, to play it.
 - A host that a page sends on to is left out of the Pi's log too, also where another item uses it.
