@@ -72,7 +72,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -315,20 +314,37 @@ class PlaybackQueue(
             load = { store.load().deduplicated() },
             applyLoaded = { saved -> _state.value = saved },
         )
-        controller.events.filterIsInstance<PlaybackEvent.CarriedOn>().onEach { event ->
-            Diag.log("queue", "${event.itemId.value} carried on from ${event.fromMs}ms to ${event.toMs}ms, saying so")
-            _notices.tryEmit(QueueNotice.CarriedOn(event.toMs, origins.of(event.itemId, event.toMs)))
-        }.launchIn(scope)
-        controller.events.filterIsInstance<PlaybackEvent.CouldNotPlay>()
-            .onEach { goOnWithWhatIsLeft(it.itemId, it.atMs, it.problem, it.hasSound) }
-            .launchIn(scope)
-        controller.events.filterIsInstance<PlaybackEvent.PictureLeftOut>()
-            .onEach { event ->
-                if (controller.playsOn.value == null && !playsAsSound(event.itemId)) {
-                    goOnWithWhatIsLeft(event.itemId, event.atMs, event.problem, event.hasSound)
-                }
+        controller.events.onEach(::follow).launchIn(scope)
+    }
+
+    /**
+     * One at a time and in the player's order. It can say in one go that it crossed to the next item and that this
+     * device cannot play it, so the crossover is adopted first: what is judged is the item that the queue is on.
+     */
+    private suspend fun follow(event: PlaybackEvent) {
+        when (event) {
+            is PlaybackEvent.CrossedOver -> {
+                val adopted = adoptCrossover(event.itemId)
+                Diag.log(
+                    "advance",
+                    "${event.fromItemId.value} ${if (event.finished) "ended" else "was skipped"}; the player " +
+                        "crossed to ${event.itemId.value} by itself -> queue adopted=$adopted",
+                )
             }
-            .launchIn(scope)
+            is PlaybackEvent.CarriedOn -> {
+                Diag.log(
+                    "queue",
+                    "${event.itemId.value} carried on from ${event.fromMs}ms to ${event.toMs}ms, saying so",
+                )
+                _notices.tryEmit(QueueNotice.CarriedOn(event.toMs, origins.of(event.itemId, event.toMs)))
+            }
+            is PlaybackEvent.CouldNotPlay ->
+                goOnWithWhatIsLeft(event.itemId, event.atMs, event.problem, event.hasSound)
+            is PlaybackEvent.PictureLeftOut -> if (controller.playsOn.value == null && !playsAsSound(event.itemId)) {
+                goOnWithWhatIsLeft(event.itemId, event.atMs, event.problem, event.hasSound)
+            }
+            is PlaybackEvent.Ended, is PlaybackEvent.RefusedThere -> Unit
+        }
     }
 
     /**
@@ -422,13 +438,28 @@ class PlaybackQueue(
     }
 
     private fun goOnPast(id: MediaItemId, why: String) {
-        val paused = controller.state.value?.takeIf { it.itemId == id }?.wantsToPlay == false
+        val state = controller.state.value?.takeIf { it.itemId == id }
+        val paused = state?.wantsToPlay == false
         Diag.warn(
             "playback",
             "dewidebug ${id.value} will not play here in any way at all, so " +
                 (if (paused) "the queue waits: it was paused" else "the queue may go on") + " [$why]",
         )
+        if (playingNow?.item?.id == id) doNotRunOnInSilence(id, state)
         if (!paused) _nothingLeftOf.tryEmit(id)
+    }
+
+    /**
+     * A track with no decoder is no error to the player: it runs on to an end that nobody heard, which would count as
+     * played and start whatever follows an end. ▶️ tries the item again, and is answered, because somebody asked.
+     */
+    private fun doNotRunOnInSilence(id: MediaItemId, state: PlaybackState?) {
+        if (followedByItself == id) followedByItself = null
+        val running = state?.takeIf { it.wantsToPlay && (it.isPlaying || it.isBuffering) } ?: return
+        if (controller.playsOn.value != null) return
+        val at = running.positionMs
+        Diag.log("playback", "dewidebug ${id.value} is stopped at ${at}ms: nothing of it is left to play")
+        controller.setPlaying(false)
     }
 
     private fun tellOfTheProblem(id: MediaItemId, problem: PlaybackProblem, soundPlays: Boolean) {

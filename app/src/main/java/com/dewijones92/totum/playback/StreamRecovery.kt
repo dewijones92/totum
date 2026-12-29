@@ -7,8 +7,11 @@ import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Gets playback going again after a stream stops for a reason the app can still act on, and
@@ -133,6 +136,8 @@ internal class StreamRecovery(
     },
     private val freshStarts: Flow<MediaItemId> = emptyFlow(),
     private val isPlaying: (MediaItemId) -> Boolean = { false },
+    /** Whether the player is on this item, playing or not: after a crossover it is there before the queue is. */
+    private val playerIsOn: (MediaItemId) -> Boolean = { false },
     private val forgetResolved: (MediaItemId) -> Unit = {},
     /**
      * Drops the SABR conversations this item left behind, so a REPLAY opens a cold one.
@@ -220,8 +225,7 @@ internal class StreamRecovery(
      * acts on the current item — and so replayed the NEW item at the OLD item's dead position (the
      * 2026-08-31 CI cross-item leak).
      */
-    @Volatile
-    private var currentStartedItem: MediaItemId? = null
+    private val currentStartedItem = MutableStateFlow<MediaItemId?>(null)
 
     fun start() {
         scope.launch {
@@ -232,11 +236,11 @@ internal class StreamRecovery(
                 generation++
                 attempts = 0
                 lastItem = itemId
-                currentStartedItem = itemId
                 lastPositionMs = 0
                 rescues = 0
                 steppedDownAtThisStuckPoint = false
                 soundKeptAtThisStuckPoint = false
+                currentStartedItem.value = itemId
                 runCatching { forgetHeldStreams(itemId) }
                     .onFailure { Diag.warn("playback", "could not drop held streams for ${itemId.value}", it) }
                 Diag.log("playback", "fresh start of ${itemId.value} — recovery starts over")
@@ -244,9 +248,15 @@ internal class StreamRecovery(
         }
     }
 
-    private fun isStale(failure: StreamFailure): Boolean {
-        val current = currentStartedItem ?: return false
+    private suspend fun isStale(failure: StreamFailure): Boolean {
+        val current = currentStartedItem.value ?: return false
         if (failure.itemId == current) return false
+        // The player crossed to it and it failed in one go: the queue's own start of it is on its way.
+        if (playerIsOn(failure.itemId) &&
+            withTimeoutOrNull(QUEUE_FOLLOWS_WITHIN_MS) { currentStartedItem.first { it == failure.itemId } } != null
+        ) {
+            return false
+        }
         Diag.log(
             "playback",
             "ignoring a stale failure for ${failure.itemId.value} at ${failure.positionMs}ms — " +
@@ -588,6 +598,7 @@ internal class StreamRecovery(
     private companion object {
         const val UNREADABLE_COPY = "⚠️ the saved file could not be read; try again to fetch it fresh"
         const val MAX_ATTEMPTS = 3
+        const val QUEUE_FOLLOWS_WITHIN_MS = 1_000L
 
         /** One, so a bad CDN node is covered and a refusing client is not argued with. */
         const val REFUSED_MAX_ATTEMPTS = 1

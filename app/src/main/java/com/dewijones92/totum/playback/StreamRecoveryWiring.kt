@@ -65,6 +65,7 @@ internal fun PlaybackQueue.startStreamRecovery(
         isPlaying = { id ->
             controller.state.value?.let { it.itemId == id && it.isPlaying } == true
         },
+        playerIsOn = { id -> controller.state.value?.itemId == id },
         forgetResolved = this::forgetResolved,
         forgetHeldStreams = { forgetLiveSabrStreamsFor(it.value) },
         // A SABR stall must stop that item being resolved over SABR again. Without this, recovery

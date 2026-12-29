@@ -55,6 +55,7 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
     private val clip by lazy { instrumentation.context.assets.open("clip.mp4").use { it.readBytes() } }
     private val files = mutableListOf<File>()
     private val told = mutableListOf<RefusedTap>()
+    private val crossed = mutableListOf<String>()
     private lateinit var listening: Job
 
     @Before
@@ -68,6 +69,7 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
         controller.setSkipSilence(false)
         queue.clear()
         listening = CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
+            launch { controller.events.collect { if (it is PlaybackEvent.CrossedOver) crossed += it.itemId.value } }
             queue.refusedTaps.collect { told += it }
         }
     }
@@ -111,6 +113,50 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
         assertPlays("next", picture = true)
         assertEquals("nothing-at-all", told.single().title)
         assertEquals("told that nothing of it plays", false, told.single().soundPlays)
+    }
+
+    @Test
+    fun afterACrossoverItsSoundGoesOnToo() = runBlocking(Dispatchers.Main) {
+        val asSound = MediaItemId("no-picture") to SoundOrPicture.Sound(SoundWhy.PICTURE_NOT_SHOWN_HERE)
+        crossingTo(film("no-picture", clip.withAPictureNoDecoderTakes()))
+
+        assertNotNull("not as sound. ${whatHappened()}", awaitUntil { queue.soundOrPicture.value == asSound })
+        assertPlays("no-picture", picture = false)
+        assertEquals("the player crossed by itself. ${whatHappened()}", listOf("no-picture"), crossed)
+    }
+
+    @Test
+    fun afterACrossoverOneWithNothingLeftIsFollowedByTheNextItem() = runBlocking(Dispatchers.Main) {
+        crossingTo(film("nothing-at-all", clip.withAPictureNoDecoderTakes().withoutItsSound()), film("next", clip))
+
+        assertPlays("next", picture = true)
+        assertEquals("the player crossed by itself. ${whatHappened()}", "nothing-at-all", crossed.first())
+    }
+
+    @Test
+    fun oneWithNothingLeftAndNothingAfterItIsStoppedAndPlayTriesItAgain() = runBlocking(Dispatchers.Main) {
+        queue.playNow(film("nothing-at-all", clip.withAPictureNoDecoderTakes().withoutItsSound()))
+        assertNotNull("it runs on in silence. ${whatHappened()}", awaitUntil { told.size == 1 && isStopped() })
+        delay(NOT_TOLD_TWICE_WITHIN_MS)
+
+        controller.togglePlayPause()
+
+        assertNotNull("play was not answered. ${whatHappened()}", awaitUntil { told.size == 2 && isStopped() })
+    }
+
+    private fun isStopped() = controller.state.value?.wantsToPlay == false
+
+    /**
+     * Whether it is told is not asked after a crossover: one that follows by itself is told once in ten minutes, and
+     * another test can have been first.
+     *
+     * The film before it plays from just before the point at which the next one is put in line.
+     */
+    private suspend fun crossingTo(vararg items: PlayableItem) {
+        container.appPreferences.setGaplessQueue(true)
+        queue.playAll(listOf(film("first", clip)) + items)
+        assertPlays("first", picture = true)
+        controller.seekTo(BEFORE_THE_NEXT_IS_IN_LINE_MS)
     }
 
     private suspend fun assertPlays(id: String, picture: Boolean) {
@@ -157,6 +203,8 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
     private companion object {
         const val TIMEOUT_MS = 60_000L
         const val NEAR_THE_END_MS = 87_000L
+        const val NOT_TOLD_TWICE_WITHIN_MS = 1_500L
+        const val BEFORE_THE_NEXT_IS_IN_LINE_MS = 75_000L
         const val TRAIL = 25
     }
 }

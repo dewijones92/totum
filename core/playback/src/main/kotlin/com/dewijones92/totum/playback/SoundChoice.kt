@@ -74,15 +74,24 @@ internal class SoundDecoderWatch(
     private var nothingWasLeft = false
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        // One that follows by itself is announced again when the item before it is taken off the list.
+        val followsByItself = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
         // Nothing replays an item that has nothing left, so the same one again is one that somebody started.
-        if (mediaItem?.mediaId != toldFor || nothingWasLeft) toldFor = null
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) judge()
+        if (mediaItem?.mediaId != toldFor || (nothingWasLeft && !followsByItself)) toldFor = null
+        if (followsByItself) judge()
     }
 
     override fun onTracksChanged(tracks: Tracks) = judge()
 
     override fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState == Player.STATE_READY) judge()
+    }
+
+    /** An item that nothing was left of was stopped, so ▶️ on it is a start of its own. */
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (!playWhenReady || !nothingWasLeft) return
+        toldFor = null
+        judge()
     }
 
     private fun judge() {

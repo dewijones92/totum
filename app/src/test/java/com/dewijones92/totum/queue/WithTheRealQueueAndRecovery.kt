@@ -96,7 +96,7 @@ abstract class WithTheRealQueueAndRecovery {
             repeat = { repeat },
             replay = { queue.replayCurrent(positionMs = 0) },
             fromTheTop = { queue.playFromTheTop(reshuffle = false) },
-            sleepsAfter = { it.value == sleepAfter },
+            sleepsAfter = { (it.value == sleepAfter).also { fires -> if (fires) sleepAfter = null } },
             nothingLeftOf = queue.nothingLeftOf,
             isStillPlaying = { queue.nowPlaying.value?.item?.id == it },
         ).start()
@@ -126,6 +126,7 @@ abstract class WithTheRealQueueAndRecovery {
         playWithoutThePicture = rung("sound", queue::playCurrentWithoutThePicture),
         linkQuality = { link },
         freshStarts = queue.freshStarts,
+        playerIsOn = { controller.state.value?.itemId == it },
         forgetResolved = queue::forgetResolved,
         onSabrStalled = {},
         isOnline = { !offline },
@@ -204,6 +205,7 @@ abstract class WithTheRealQueueAndRecovery {
         const val ID: String = "aaaaaaaaaaa"
         const val BEFORE: String = "bbbbbbbbbbb"
         const val AFTER: String = "ccccccccccc"
+        const val LAST: String = "ddddddddddd"
         const val HOME: String = "https://home.test/fetch/files/aaaaaaaaaaa"
         const val SOUND: String = "https://cdn.example.com/aaaaaaaaaaa.m4a"
         const val STREAM: String = "https://cdn.example.com/aaaaaaaaaaa.mp4"
@@ -212,6 +214,9 @@ abstract class WithTheRealQueueAndRecovery {
         const val A_MOMENT: Long = 2_000L
         val CANNOT_SHOW: PlaybackProblem.CannotDecode =
             PlaybackProblem.CannotDecode(TrackKind.VIDEO, "VP9", "ERROR_CODE_DECODING_FAILED")
+
+        val CANNOT_HEAR: PlaybackProblem.CannotDecode =
+            PlaybackProblem.CannotDecode(TrackKind.AUDIO, "AC-4", "NO_SOUND_DECODER")
 
         fun streamOf(id: String): String = "https://cdn.example.com/$id.mp4"
         fun watch(id: String): HttpUrl = HttpUrl.of("https://www.youtube.com/watch?v=$id")

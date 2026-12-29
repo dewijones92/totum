@@ -2,7 +2,7 @@
 title: A picture that fails here never stops the queue
 kind: adr
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 327. A picture that fails here never stops the queue
@@ -69,6 +69,17 @@ played. Now:
 **7. A sound with no decoder and no picture beside it is nothing.** Media3 lets such an item run in silence to its end. `SoundDecoderWatch` now
 reports it as one that cannot be decoded, so it is told ("❌ Couldn't play … this phone can't play this sound") and the next item plays.
 
+**8. The queue follows the player before it judges.** With the gapless queue the player crosses to the next item by itself, and can say in
+the same moment that this device cannot play it. The queue was still on the item before, so it told of the failure and did nothing. It now
+hears the player in one place and in the player's order (`PlaybackQueue.follow`), and adopts a crossover before anything else about that item.
+The same holds for a stream that fails there: `StreamRecovery` waits, one second at most, until the queue has started the item that the player
+is on already, instead of dropping the failure as one of an item that is over. And only the first play after a crossover may adopt what the
+player holds. The next one is a rescue: a decoder that fails at the crossover fails at 0 ms, and adopting would have kept the dead player.
+
+**9. What is given up on does not run on in silence.** A track with no decoder is no error to the player. It ran on to a real end, and that end
+started the next item after a sleep timer that had fired already, played the last item over and over with repeat one, and counted it as
+played. It is now stopped as soon as nothing is left of it, before the next item is looked for. ▶️ tries it again and is always answered.
+
 **The 🎧 Listen button of such a message is gone**: its sound plays by itself. One button is left, the way out.
 
 Rejected: passing over every YouTube item while YouTube asks to wait, which would stop a queue that a signed-in account still plays; giving a
@@ -84,10 +95,13 @@ in silence; remembering for good which codecs failed, because one broken file wo
 - An item that is tapped and does not resolve at its very first start is told, and the queue stays there, as before.
 - When the queue stops because YouTube asks to wait, it does not start again by itself when the wait is over.
 - While a TV or speaker plays, nothing of this applies: it decodes for itself.
+- An item that was stopped because nothing of it is left stays paused when a TV is connected or a copy arrives, until ▶️. The "play it on the
+  TV" button of its message starts it there. A player that stopped with an error is left as it was.
 - The log says each step with `dewidebug`: `a decoder here failed on … going on with …`, `the copy at home will not play; going on from its
   stream`, `this device cannot show its picture, so its sound plays`, `will not play here in any way at all`, `would not play -> the queue
-  goes on` or why it stops, `is not asked for: YouTube asks to wait`, and `not telling the user that …`.
+  goes on` or why it stops, `is stopped at … nothing of it is left to play`, `is not asked for: YouTube asks to wait`, and `not telling the user that …`.
 
-Tests: `APictureThatFailsNeverStopsTheQueueTest`, `AStreamThatIsGoneNeverStopsTheQueueTest`, `ATallerCopyAtHomeIsTheLastWayLeftTest`, `AutoAdvancerTest`, `StreamRecoveryTest`,
+Tests: `APictureThatFailsNeverStopsTheQueueTest`, `WhatFailsRightAfterACrossoverTest`, `WhatIsGivenUpOnDoesNotRunOnInSilenceTest`, `GaplessQueueTest`,
+`AStreamThatIsGoneNeverStopsTheQueueTest`, `ATallerCopyAtHomeIsTheLastWayLeftTest`, `AutoAdvancerTest`, `StreamRecoveryTest`,
 `PictureRuleTest`, `PictureDecoderWatchTest`, `SoundDecoderWatchTest`, `AStreamThatLostItsConnectionSaysSoTest`, `PolitenessTest`, `ADuplicateProblemIsToldOnceTest`, `AnUnplayableVideoSaysWhyTest`; on the emulator
 `APictureNoDecoderTakesGoesOnAsSoundTest` and `AnUnplayableVideoSaysWhyWordsTest`.

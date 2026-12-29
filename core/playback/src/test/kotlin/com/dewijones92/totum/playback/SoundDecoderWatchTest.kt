@@ -44,6 +44,9 @@ class SoundDecoderWatchTest {
         watch.onMediaItemTransition(item(id), reason)
     }
 
+    private fun play(wanted: Boolean) =
+        watch.onPlayWhenReadyChanged(wanted, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+
     private val ac4 = SoundTrackSeen("AC-4", decodable = false)
     private val dts = SoundTrackSeen("DTS", decodable = false)
     private val aac = SoundTrackSeen("AAC", decodable = true)
@@ -103,6 +106,35 @@ class SoundDecoderWatchTest {
         moveTo("torrent:abc:7", Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
         tracksAre(ac4)
         assertEquals(2, events.size)
+    }
+
+    @Test
+    fun `play on an item that was stopped because nothing of it plays says so again`() {
+        picture = false
+        tracksAre(ac4)
+
+        play(false)
+        assertEquals(1, events.size)
+        play(true)
+        assertEquals(2, events.size)
+    }
+
+    @Test
+    fun `one crossover that is announced twice is told once, also when nothing of the item plays`() {
+        picture = false
+        sound = listOf(ac4)
+        repeat(2) { moveTo("torrent:abc:8", Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) }
+
+        assertEquals(listOf("torrent:abc:8"), events.map { it.itemId.value })
+    }
+
+    @Test
+    fun `play on a film without its sound says nothing new`() {
+        tracksAre(ac4)
+
+        play(true)
+
+        assertEquals(1, events.size)
     }
 
     @Test

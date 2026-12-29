@@ -3,7 +3,7 @@ title: Permanent vs transient failure, and playback that goes nowhere
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Knowing when to stop asking
@@ -319,7 +319,12 @@ a retry, which used to leave the queue standing still. The message gives the str
 in. With no network the place is held instead. While YouTube asks to wait, one more item is asked for, and after that only what needs no asking
 plays. A sound that no decoder takes, in a file with no picture, is reported as `CannotDecode` and goes the same way.
 
-Tests: `APictureThatFailsNeverStopsTheQueueTest`, `AStreamThatIsGoneNeverStopsTheQueueTest`, `AutoAdvancerTest`; on the emulator `APictureNoDecoderTakesGoesOnAsSoundTest`.
+An item that nothing is left of is stopped, because a track with no decoder is no error to the player, which would run on in silence to an end
+that counts. ▶️ tries it again. When the player crosses to an item by itself (the gapless queue), the queue adopts that before it judges
+anything else the player says of the item (`PlaybackQueue.follow`).
+
+Tests: `APictureThatFailsNeverStopsTheQueueTest`, `AStreamThatIsGoneNeverStopsTheQueueTest`, `WhatFailsRightAfterACrossoverTest`,
+`WhatIsGivenUpOnDoesNotRunOnInSilenceTest`, `AutoAdvancerTest`; on the emulator `APictureNoDecoderTakesGoesOnAsSoundTest`.
 
 ## Dolby and DTS sound decoded in software via FFmpeg (2026-11-29)
 

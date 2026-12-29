@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Testing
@@ -2760,6 +2760,9 @@ Not covered: what TalkBack says aloud. The test sees the event that Android hand
 | The same rig for a stream that does not resolve any more: the disk, home, its sound, the next item, each from the same place; which reason is told; auto-play off, the sleep timer, paused; once in ten minutes and a tap always; no network waits; while YouTube asks to wait one more item is asked for, and what needs no asking plays | JVM unit | `:app` `AStreamThatIsGoneNeverStopsTheQueueTest` (13) |
 | A replay that starts nothing is the end of that stream, but the disk comes first; with no network the place is held, also when the wait is stopped by hand | JVM unit | `:app` `StreamRecoveryTest` (2), `AStreamThatLostItsConnectionSaysSoTest` (2 new) |
 | When YouTube asks to wait: a bot check until its back-off ends, too many requests | JVM unit | `:core:video` `PolitenessTest` (2) |
-| A sound with no decoder and no picture track is reported as nothing, at each start | JVM unit | `:core:playback` `SoundDecoderWatchTest` (2 new) |
+| The player crosses to the next item and says in one go that it cannot play it: a picture left out, a decoder that fails, a sound with no decoder, a stream that fails; each is judged as the item that plays | JVM unit | `:app` `WhatFailsRightAfterACrossoverTest` (4) |
+| An item that nothing is left of is stopped, so it comes to no end: the sleep timer, repeat one, auto-play off; ▶️ tries it again and is answered | JVM unit | `:app` `WhatIsGivenUpOnDoesNotRunOnInSilenceTest` (5) |
+| A sound with no decoder and no picture track is reported as nothing, at each start and at ▶️ | JVM unit | `:core:playback` `SoundDecoderWatchTest` (5 new) |
+| A picture left out is reported for an item that follows with the very same tracks, and at ▶️ when it has no sound | JVM unit | `:core:playback` `PictureDecoderWatchTest` (2 new) |
 | Sound only because this phone cannot show it: not on a TV, and tried again after a fresh start or Watch | JVM unit | `:app` `PictureRuleTest` (1 new) |
-| A film whose picture no decoder takes, with the real player: its sound plays with one message, then the next item with its picture; one with no sound either is followed by the next item | instrumented | `APictureNoDecoderTakesGoesOnAsSoundTest` (2) |
+| A film whose picture no decoder takes, with the real player: its sound plays with one message, then the next item with its picture; one with no sound either is followed by the next item; both again after a real gapless crossover; the last one is stopped, and ▶️ tries it again | instrumented | `APictureNoDecoderTakesGoesOnAsSoundTest` (5) |
