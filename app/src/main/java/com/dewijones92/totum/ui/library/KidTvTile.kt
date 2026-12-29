@@ -1,7 +1,7 @@
 package com.dewijones92.totum.ui.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +25,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.kidlock.KidTvStatus
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.pins.titleThrough
 import com.dewijones92.totum.ui.common.LocalItemShield
 import com.dewijones92.totum.ui.kidtv.TellKidTv
@@ -39,42 +40,44 @@ internal fun KidTvTile(container: AppContainer, onSetUp: () -> Unit) {
     TellKidTv(status)
     val scheme = MaterialTheme.colorScheme
     val pinTitle = pins.firstOrNull { it.key == choice.pinKey }?.titleThrough(LocalItemShield.current)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(scheme.tertiaryContainer)
-            .testTag(KID_TV_TILE_TAG),
-    ) {
-        Column(
+    PartMenu(TotumPart.KID_TV) { showMenu ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .weight(1f)
-                .clickable {
-                    Diag.log("kidlock", "the Kid TV tile was tapped while ${status::class.simpleName}")
-                    if (status is KidTvStatus.NotSetUp) onSetUp() else kidTv.tap("the Library tile")
-                }
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .background(scheme.tertiaryContainer)
+                .testTag(KID_TV_TILE_TAG),
         ) {
-            Text(
-                text = stringResource(R.string.kidtv_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = scheme.onTertiaryContainer,
-            )
-            Text(
-                text = kidTvStatusText(status, pinTitle, choice.tvName),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onTertiaryContainer,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-        IconButton(onClick = onSetUp) {
-            Icon(
-                Icons.Outlined.Settings,
-                contentDescription = stringResource(R.string.kidtv_set_up_description),
-                tint = scheme.onTertiaryContainer,
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .combinedClickable(onLongClickLabel = stringResource(R.string.part_home), onLongClick = showMenu) {
+                        Diag.log("kidlock", "the Kid TV tile was tapped while ${status::class.simpleName}")
+                        if (status is KidTvStatus.NotSetUp) onSetUp() else kidTv.tap("the Library tile")
+                    }
+                    .padding(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.kidtv_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onTertiaryContainer,
+                )
+                Text(
+                    text = kidTvStatusText(status, pinTitle, choice.tvName),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onTertiaryContainer,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            IconButton(onClick = onSetUp) {
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.kidtv_set_up_description),
+                    tint = scheme.onTertiaryContainer,
+                )
+            }
         }
     }
 }

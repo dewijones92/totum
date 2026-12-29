@@ -1,12 +1,9 @@
 package com.dewijones92.totum.ui.inbox
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,11 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,48 +29,7 @@ import com.dewijones92.totum.jobs.agoText
 import com.dewijones92.totum.ui.common.LocalNow
 import kotlinx.coroutines.launch
 
-const val NEW_FROM_PHONES_TILE_TAG = "library-new-from-phones-tile"
 const val SEND_TO_PHONE_DIALOG_TAG = "send-to-phone-dialog"
-
-@Composable
-internal fun NewFromPhonesTile(container: AppContainer, onOpen: () -> Unit) {
-    val hub = container.phoneInbox ?: return
-    val waiting by hub.received.entries.collectAsStateWithLifecycle()
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(scheme.secondaryContainer)
-            .clickable {
-                Diag.log("inbox", "dewidebug the New tile was tapped; ${waiting.size} waiting")
-                onOpen()
-            }
-            .padding(16.dp)
-            .testTag(NEW_FROM_PHONES_TILE_TAG),
-    ) {
-        Text(
-            stringResource(R.string.inbox_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = scheme.onSecondaryContainer,
-        )
-        Text(
-            stringResource(R.string.inbox_tile_blurb),
-            style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSecondaryContainer,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        if (waiting.isNotEmpty()) {
-            Text(
-                pluralStringResource(R.plurals.inbox_tile_ready, waiting.size, waiting.size),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSecondaryContainer,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-    }
-}
 
 @Composable
 internal fun PhoneSendAsk(container: AppContainer) {

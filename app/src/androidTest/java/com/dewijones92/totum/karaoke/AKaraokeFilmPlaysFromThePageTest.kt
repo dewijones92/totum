@@ -21,6 +21,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.karaokeSong
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
@@ -31,8 +32,8 @@ import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.PLACEMENT_NOW_TAG
 import com.dewijones92.totum.ui.karaoke.KARAOKE_SONGS_TAG
-import com.dewijones92.totum.ui.karaoke.KARAOKE_TILE_TAG
 import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
+import com.dewijones92.totum.ui.library.partTag
 import com.dewijones92.totum.ui.queue.GROUP_DOWNLOAD_YES_TAG
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -101,9 +102,9 @@ class AKaraokeFilmPlaysFromThePageTest {
         }
         compose.onNodeWithText(text(R.string.destination_library)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(LIBRARY_LIST_TAG).performScrollToNode(hasTestTag(KARAOKE_TILE_TAG))
-        shot("karaoke-tile", hasTestTag(KARAOKE_TILE_TAG))
-        compose.onNodeWithTag(KARAOKE_TILE_TAG).performClick()
+        compose.onNodeWithTag(LIBRARY_LIST_TAG).performScrollToNode(hasTestTag(partTag(TotumPart.KARAOKE)))
+        shot("karaoke-tile", hasTestTag(partTag(TotumPart.KARAOKE)))
+        compose.onNodeWithTag(partTag(TotumPart.KARAOKE)).performClick()
         val row = hasText(MadeUpKaraokePage.TITLE) and hasAnyAncestor(hasTestTag(KARAOKE_SONGS_TAG))
         compose.waitUntil(STARTS_MS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
         shot("karaoke-songs", row)

@@ -30,6 +30,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.parts.PartOnScreen
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountViewModel.FailureReason
 import com.dewijones92.totum.ui.account.AccountViewModel.UiState
@@ -52,7 +53,7 @@ fun AccountScreen(container: AppContainer, modifier: Modifier = Modifier, onBack
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
     if (showSettings) {
-        SettingsScreen(container, onBack = { showSettings = false }, modifier = modifier)
+        PartOnScreen(null) { SettingsScreen(container, onBack = { showSettings = false }, modifier = modifier) }
     } else {
         AccountContent(
             state = state,

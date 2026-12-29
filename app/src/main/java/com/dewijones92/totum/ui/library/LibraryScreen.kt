@@ -35,8 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,11 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
-import com.dewijones92.totum.clock.libraryClock
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.dailyalarms.DailyAlarmNotifications
-import com.dewijones92.totum.dailyalarms.DailyAlarmsActivity
-import com.dewijones92.totum.dailyalarms.dayPhrase
 import com.dewijones92.totum.data.download.Folded
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.di.AppContainer
@@ -64,6 +58,12 @@ import com.dewijones92.totum.domain.isPaused
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.downloads.AnswerDownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
+import com.dewijones92.totum.parts.AnswerPartRequests
+import com.dewijones92.totum.parts.PartOnScreen
+import com.dewijones92.totum.parts.PartWay
+import com.dewijones92.totum.parts.TotumPart
+import com.dewijones92.totum.parts.rememberWayOut
+import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountScreen
@@ -102,11 +102,6 @@ import com.dewijones92.totum.ui.subscriptions.AllSubscriptionsScreen
 import com.dewijones92.totum.ui.trip.TripScreen
 import kotlinx.coroutines.launch
 
-private enum class LibraryPage {
-    HOME, PLAYLISTS, HISTORY, SUBSCRIPTIONS, ACCOUNT, STATS, DOWNLOADS, JELLYFIN, KID_TV, TRIP, PHONE_MEDIA, LONG_ONES,
-    NEW_FROM_PHONES, KIDS_CORNER, KARAOKE,
-}
-
 @Composable
 fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
     var pageName by rememberSaveable { mutableStateOf(LibraryPage.HOME.name) }
@@ -128,8 +123,14 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
         pageName = LibraryPage.PLAYLISTS.name
         openPlaylistId = asked.value
     }
+    AnswerPartRequests(consume = true) { asked ->
+        openGroupId = null
+        openPlaylistId = null
+        go(asked)
+    }
     TrackPlace("library") { "page=${page.name.lowercase()} playlist=$openPlaylistId group=$openGroupId" }
 
+    val home = rememberWayOut(TotumPart.of(page)) { go(LibraryPage.HOME) }
     BackHandler(enabled = openGroupId != null || playlist != null || page != LibraryPage.HOME) {
         val from = if (openGroupId != null) "group" else if (playlist != null) "playlist" else page.name.lowercase()
         Diag.log("nav", "back from library $from")
@@ -138,43 +139,29 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
         } else if (playlist != null) {
             openPlaylistId = null
         } else {
-            go(LibraryPage.HOME)
+            home()
         }
     }
-    val home = { go(LibraryPage.HOME) }
     ListThenDetail(openGroupId, listKey = "library groups", list = {
         ListThenDetail(playlist, listKey = "library ${page.name.lowercase()}", list = {
             ListThenDetail(page.takeIf { it != LibraryPage.HOME }, listKey = "library home", list = {
                 LibraryHome(
                     container,
-                    onOpenPlaylists = { go(LibraryPage.PLAYLISTS) },
-                    onOpenHistory = { go(LibraryPage.HISTORY) },
-                    onOpenSubscriptions = { go(LibraryPage.SUBSCRIPTIONS) },
-                    onOpenAccount = { go(LibraryPage.ACCOUNT) },
-                    onOpenStats = { go(LibraryPage.STATS) },
-                    onOpenDownloads = { go(LibraryPage.DOWNLOADS) },
-                    onOpenKidTv = { go(LibraryPage.KID_TV) },
-                    onOpenTrip = { go(LibraryPage.TRIP) },
-                    onOpenPhoneMedia = { go(LibraryPage.PHONE_MEDIA) },
-                    onOpenLongOnes = { go(LibraryPage.LONG_ONES) },
-                    onOpenNewFromPhones = { go(LibraryPage.NEW_FROM_PHONES) },
-                    onOpenKidsCorner = { go(LibraryPage.KIDS_CORNER) },
-                    onOpenKaraoke = { go(LibraryPage.KARAOKE) },
-                    onOpenStarred = { openPlaylistId = STARRED_PLAYLIST.value },
                     onOpenGroup = { openGroupId = it },
-                    onOpenJellyfin = { go(LibraryPage.JELLYFIN) }.takeIf { container.jellyfin != null },
                     modifier = modifier,
                 )
             }) { open ->
-                LibraryPageContent(
-                    container,
-                    open,
-                    onBack = home,
-                    downloadsSection = downloadsSection,
-                    onDownloadsSection = { downloadsSection = it.name },
-                    onOpenPlaylist = { openPlaylistId = it },
-                    modifier = modifier,
-                )
+                PartOnScreen(TotumPart.of(open)) {
+                    LibraryPageContent(
+                        container,
+                        open,
+                        onBack = home,
+                        downloadsSection = downloadsSection,
+                        onDownloadsSection = { downloadsSection = it.name },
+                        onOpenPlaylist = { openPlaylistId = it },
+                        modifier = modifier,
+                    )
+                }
             }
         }) { open ->
             LocalPlaylistDetailScreen(container, open, onBack = { openPlaylistId = null }, modifier = modifier)
@@ -185,22 +172,7 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
 @Composable
 private fun LibraryHome(
     container: AppContainer,
-    onOpenPlaylists: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenSubscriptions: () -> Unit,
-    onOpenAccount: () -> Unit,
-    onOpenStats: () -> Unit,
-    onOpenDownloads: () -> Unit,
-    onOpenStarred: () -> Unit,
     onOpenGroup: (String) -> Unit,
-    onOpenJellyfin: (() -> Unit)?,
-    onOpenKidTv: () -> Unit,
-    onOpenTrip: () -> Unit,
-    onOpenPhoneMedia: () -> Unit,
-    onOpenLongOnes: () -> Unit,
-    onOpenNewFromPhones: () -> Unit,
-    onOpenKidsCorner: () -> Unit,
-    onOpenKaraoke: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val groupList by container.sourceGroupStore.observeGroups().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -212,7 +184,6 @@ private fun LibraryHome(
     val failed by viewModel.failed.collectAsStateWithLifecycle()
     val homeView by container.homeDownloads.view.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
-    val alarmsView by container.dailyAlarms.view.collectAsStateWithLifecycle()
     val carryOnModel: CarryOnViewModel = viewModel(factory = CarryOnViewModel.factory(container))
     val played by carryOnModel.history.collectAsStateWithLifecycle()
     val playStates = LocalPlayStates.current
@@ -226,43 +197,20 @@ private fun LibraryHome(
                 carryOnItems.joinToString { "${it.playable.item.id.value}@${it.progress.positionMs}ms" },
         )
     }
-    val context = LocalContext.current
-    val nextAlarm = remember(alarmsView) { container.dailyAlarms.board().nextToRing }
-    val resources = LocalResources.current
-    val alarmsDetail = nextAlarm?.let {
-        val day = resources.dayPhrase(it.date, container.dailyAlarms.localNow().toLocalDate())
-        stringResource(R.string.alarms_tile_next, DailyAlarmNotifications.hhmm(it.time), "$day · ${it.label}")
-    } ?: stringResource(R.string.alarms_tile_none)
+    val openPart = rememberPartOpener(container, PartWay.LIBRARY)
     LibraryHub(
-        onOpenPlaylists = onOpenPlaylists,
-        onOpenHistory = onOpenHistory,
-        onOpenSubscriptions = onOpenSubscriptions,
-        onOpenAccount = onOpenAccount,
-        onOpenStats = onOpenStats,
-        onOpenDownloads = onOpenDownloads,
-        onOpenStarred = onOpenStarred,
+        partIcons(container),
+        openPart,
         modifier = modifier,
-        jellyfin = LibraryJellyfin(onOpenJellyfin),
         report = { ReportOnTop(container) },
-        kidTv = {
-            LibraryTiles(
-                container,
-                onOpenKidTv,
-                onOpenPhoneMedia,
-                onOpenTrip,
-                onOpenLongOnes,
-                onOpenNewFromPhones,
-            )
+        buttons = {
+            KidTvTile(container, onSetUp = { openPart(TotumPart.KID_TV) })
+            TreatTile(container)
         },
-        kidsCorner = { SingAndPlayTiles(container, onOpenKaraoke, onOpenKidsCorner) },
+        kidsCorner = { KidsCornerTile(container.kidsCorner, onOpen = { openPart(TotumPart.KIDS_CORNER) }) },
         downloads = downloadsSummary(downloaded.size, inProgress, failed, homeView.liveJobs),
         carryOn = LibraryCarryOn(carryOnItems, carryOnModel::play),
         phoneAlbums = PhoneAlbums(albums, { askWhereToPlay(container, viewModel, it) }, viewModel::deleteAlbum),
-        alarms = LibraryAlarms(alarmsDetail) {
-            Diag.log("library", "dewidebug alarms tile opened the alarms page")
-            context.startActivity(DailyAlarmsActivity.intent(context))
-        },
-        clock = libraryClock(container.clock),
         groups = LibraryGroups(
             groups = groupList.map {
                 LibraryGroup(it.id.value, it.name, it.members.size, news[it.id.value]?.fresh?.size ?: 0)
@@ -319,6 +267,9 @@ private fun LibraryPageContent(
         LibraryPage.PHONE_MEDIA -> PhoneMediaScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.LONG_ONES -> LongOnesScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.NEW_FROM_PHONES -> NewFromPhonesScreen(container, onBack = onBack, modifier = modifier)
+        LibraryPage.STARRED ->
+            LocalPlaylistDetailScreen(container, STARRED_PLAYLIST, onBack = onBack, modifier = modifier)
+        LibraryPage.PHONE_USE -> PhoneUseScreen(container.phoneUse, onBack = onBack, modifier = modifier)
         LibraryPage.HOME -> Unit
     }
 }

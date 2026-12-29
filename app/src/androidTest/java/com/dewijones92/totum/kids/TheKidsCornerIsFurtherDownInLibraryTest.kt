@@ -7,13 +7,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +24,8 @@ import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
 import com.dewijones92.totum.ui.library.KIDS_CORNER_TILE_TAG
+import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
+import com.dewijones92.totum.ui.library.PARTS_GRID_TAG
 import org.junit.Rule
 import org.junit.Test
 
@@ -40,13 +37,12 @@ class TheKidsCornerIsFurtherDownInLibraryTest {
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     @Test
-    fun theTopOfLibraryShowsStatsAndTheTileFurtherDownOpensTheGrownUpsPage() {
+    fun theTileFurtherDownInLibraryOpensTheGrownUpsPage() {
         compose.setContent { TotumTheme(darkTheme = false) { AppShell(FakeAppContainer()) } }
         openLibrary()
-        compose.onNodeWithText(text(R.string.stats_tile)).assertIsDisplayed()
         TestShots.take("library-top")
 
-        compose.onNode(theList).performScrollToNode(hasTestTag(KIDS_CORNER_TILE_TAG))
+        compose.onNodeWithTag(LIBRARY_LIST_TAG).performScrollToNode(hasTestTag(KIDS_CORNER_TILE_TAG))
         compose.onNodeWithTag(KIDS_CORNER_TILE_TAG).assertIsDisplayed()
         TestShots.take("library-kids-corner")
 
@@ -55,7 +51,7 @@ class TheKidsCornerIsFurtherDownInLibraryTest {
     }
 
     @Test
-    fun onAnOrdinaryPhoneTheTopOfLibraryShowsStatsAndDownloads() {
+    fun onAnOrdinaryPhoneTheTopOfLibraryShowsThePartsAndDownloads() {
         compose.setContent {
             val screen = LocalWindowInfo.current.containerSize
             val pxPerDp = minOf(screen.width / WIDE_DP, screen.height / HIGH_DP)
@@ -68,7 +64,7 @@ class TheKidsCornerIsFurtherDownInLibraryTest {
             }
         }
         openLibrary()
-        compose.onNodeWithText(text(R.string.stats_tile)).assertIsDisplayed()
+        compose.onNodeWithTag(PARTS_GRID_TAG).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.library_downloads)).assertIsDisplayed()
         TestShots.take("library-top-ordinary-phone")
     }
@@ -77,10 +73,6 @@ class TheKidsCornerIsFurtherDownInLibraryTest {
         compose.onNodeWithText(text(R.string.destination_library)).performClick()
         compose.waitForIdle()
     }
-
-    private val theList
-        get() = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
-            hasScrollToNodeAction() and hasAnyDescendant(hasText(text(R.string.stats_tile)))
 
     private companion object {
         const val WIDE_DP = 360f
