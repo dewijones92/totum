@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +38,8 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.tell.teller
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.TotumDialog
+import com.dewijones92.totum.ui.common.setDialogContent
 import com.dewijones92.totum.ui.settings.SwitchRow
 
 class RecorderActivity : ComponentActivity() {
@@ -55,7 +55,7 @@ class RecorderActivity : ComponentActivity() {
         val from = intent?.getStringExtra(EXTRA_FROM) ?: FROM_SHORTCUT
         Diag.log(TAG, "dewidebug recorder options opened from the $from recording=${RecorderState.recording}")
         if (!RecorderState.recording) SystemTaps(this).restore()
-        setContent {
+        setDialogContent {
             TotumTheme {
                 val status by RecorderState.status.collectAsState()
                 if (status is RecorderStatus.Recording) {
@@ -176,9 +176,9 @@ private val choicesSaver = Saver<RecorderChoices, String>(save = { encodeChoices
 
 @Composable
 private fun RunningDialog(onStop: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.recorder_dialog_title)) },
+    TotumDialog(
+        title = stringResource(R.string.recorder_dialog_title),
+        onDismiss = onDismiss,
         text = { Text(stringResource(R.string.recorder_recording_now)) },
         confirmButton = { TextButton(onClick = onStop) { Text(stringResource(R.string.recorder_stop)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.recorder_cancel)) } },
@@ -196,9 +196,9 @@ private fun OptionsDialog(
     onStart: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.recorder_dialog_title)) },
+    TotumDialog(
+        title = stringResource(R.string.recorder_dialog_title),
+        onDismiss = onDismiss,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
