@@ -3,7 +3,7 @@ title: Skip-silence that actually skips
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # Skip-silence that actually skips
@@ -243,7 +243,8 @@ item gets the bigger buffer from the next item.
 | JVM | `SmartCutTest` (first 6) | the track says speech in speech and not in hiss, will not guess ahead of what it has heard, reads audio at 48 kHz as it does at 16 kHz; Smart cuts a noisy pause Standard must keep, never cuts a loud stretch that is not speech, and switched on after the cutter was made cuts the same as from the start (red at 0ms vs 1124ms before the fix) |
 | JVM, opt-in | `RealSpeechSmartTest` (6) | on the LibriVox clip: 75%+ of pause time as mastered, 85%+ at 18 dB down, never less than Standard at any level, a quiet guest keeps their words (fails at 956ms lost if the detector is ignored), the noisy demo clip saves 1.5x Standard's time, and a minute of audio is processed in well under 15s |
 | JVM | `LookAheadCutTest` (4) | a quiet guest (700) after a loud host (14000) keeps the start of every turn, and before one keeps the end, within 60ms; a cough in a quiet recording does not cut the words after it; the pauses are still cut. Three fail with the look-ahead off (1051-1303ms lost), and "keeps the end" fails when only the level ahead is used (1362ms) |
-| Device | `SilenceIsReallyCutTest` (9) | WAV, MP3 and stereo AAC podcasts, after a seek, at 2x, a video, and a video whose drawn frames are checked against the sound; a quiet podcast with the boost on is still cut. Time a notification's sound holds the player back is not counted (`SoundInterruptions`), and one case sounds one on purpose: the app's own 21:00 reminder had failed two CI runs that way. Every case also asserts the sound broke up at no more than two separate points. At 2x the last pause is also timed by itself, at most 500 ms (24 green runs: 0 to 9 ms; uncut it is 1,000 ms), because the time for the whole item left room for one uncut pause. Red on the old code at every case (table above), and the break-up guard fails at 4-5 points with a 250ms buffer |
+| Device | `SilenceIsReallyCutTest` (9) | WAV, MP3 and stereo AAC podcasts, after a seek, at 2x, a video, and a video whose drawn frames are checked against the sound; a quiet podcast with the boost on is still cut. Time a notification's sound holds the player back is not counted (`SoundInterruptions`), and one case sounds one on purpose: the app's own 21:00 reminder had failed two CI runs that way. Every case is judged by the player's own count of the silence it took out (`SilenceTakenOut`): at most half a pause of it may be left in, which a slow machine cannot change. The clock only has to show less than the recording lasts, and the output has to hold a second of sound, which is what keeps the cuts from breaking it up (a 250ms buffer broke it at 4-5 points). Until 29 Dec 2026 it judged the clock and counted every time the output ran dry, so a slow emulator was red three times though every pause was cut. Underruns are still in its log. Red on the old code at every case (table above), and red with the cutting switched off |
+| JVM | `SilenceTakenOutTest` (5) | the measuring part of that test, with made-up lines: a change of speed adds up, what was cut before a seek or in an earlier item does not make up for a pause left in, and a player that cut nothing counts as nothing |
 
 ## Two modes: Standard and Smart (2026-09-26)
 
