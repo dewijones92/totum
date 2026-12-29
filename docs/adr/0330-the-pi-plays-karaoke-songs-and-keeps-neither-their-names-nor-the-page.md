@@ -54,9 +54,9 @@ has read a page with that song, and else "🎤 a karaoke song".
 **After a new start the Pi has forgotten the page.** The phone names it again by itself with whatever it next asks of a device that holds a song. A
 device that comes to such a song before that says that it does not know the page.
 
-**A page on the home network is refused with a sentence**, before anything is asked of it. A name without a dot is such a page. The song
-then plays on the phone, as it did before. When only a song's file leads into the home network, the device finds that out as the song starts: it does
-not play it, says the same sentence, and goes on to the next item.
+**A page on the home network is refused with a sentence**, before anything is asked of it. A name without a dot is such a page. What was to play on
+the device then plays on the phone, as it did before; a song for "play next" is not added, and the phone says why. When only a song's file leads into
+the home network, the device finds that out as the song starts: it does not play it, says the same sentence, and goes on to the next item.
 
 **A Pi says that it can do this** (`TargetsAnswer.karaoke`). An older one is sent no karaoke song and no address: the song plays on the phone, as before.
 A newer Pi does nothing about karaoke until somebody sends a song.
@@ -67,8 +67,8 @@ A newer Pi does nothing about karaoke until somebody sends a song.
 - The singer is chosen on the phone, and goes along with the next thing the phone asks of the device. It counts from the first start after that: a
   song that the device starts by itself before it still has the earlier choice. The Pi holds one choice for all its devices, the one that a phone
   named last. A device has no switch of its own for it.
-- A song in a queue is looked up on the page it came with. When it is not there any more, or the old address shows something else, the page that a
-  phone named last is asked.
+- A song is looked up on the page it was last sent with, in whatever queue it stands. When it is not there any more, or the old address shows
+  something else, the page that a phone named last is asked.
 - A song's file must be a plain one: an answer without a length, or compressed, does not play on a speaker of the Pi, where a podcast would.
 - This is about the devices. A playlist that phones share through the Pi, and items sent to another phone, still hold a song's name there, because the
   other phone may not have the page (ADR 305). They hold no address.

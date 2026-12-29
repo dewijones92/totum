@@ -99,6 +99,7 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
         val id = item.item.id.value
         val kind = if (picture) KaraokeFileKind.FILM else KaraokeFileKind.SOUND
         val latest = newest
+        val cameWith = pageOf[id]
         val singer = if (latest?.singer == false) Singer.OFF else Singer.ON
         val (page, answer) = onItsPageOrTheNewest(id, latest?.address) { address ->
             KaraokePage({ address.orEmpty() }, KaraokeReader(::read)).lookUp(song, kind, singer)
@@ -115,7 +116,8 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
             return null
         }
         whyNot.remove(id)
-        page?.let { pageOf[id] = it }
+        // A phone can have sent the song again, with another page, while this one was asked.
+        page?.let { if (cameWith == null) pageOf.putIfAbsent(id, it) else pageOf.replace(id, cameWith, it) }
         return found?.address?.value?.also(KaraokeHidden::file)
     }
 
