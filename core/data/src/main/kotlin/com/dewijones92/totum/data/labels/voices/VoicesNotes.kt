@@ -1,18 +1,12 @@
 package com.dewijones92.totum.data.labels.voices
 
-import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.common.writeTextReplacing
-import com.dewijones92.totum.data.ask.AskJson
+import com.dewijones92.totum.data.labels.Notebook
+import com.dewijones92.totum.data.labels.NotebookFile
+import com.dewijones92.totum.data.labels.noted
 import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -61,73 +55,33 @@ public data class VoicesNotebook(
     val pieces: Int = 0,
 )
 
-public interface VoicesNotesFile {
-    public fun load(): VoicesNotebook
-
-    public fun save(book: VoicesNotebook)
-}
-
-public class InMemoryVoicesNotes(private var held: VoicesNotebook = VoicesNotebook()) : VoicesNotesFile {
-    override fun load(): VoicesNotebook = held
-
-    override fun save(book: VoicesNotebook) {
-        held = book
-    }
-}
-
-public class VoicesNotesOnDisk(private val file: File) : VoicesNotesFile {
-    override fun load(): VoicesNotebook = runCatching {
-        if (file.exists()) AskJson.decodeFromString(VoicesNotebook.serializer(), file.readText()) else VoicesNotebook()
-    }.getOrElse {
-        Diag.warn(TAG, "dewidebug labels: the notes of what was asked could not be read, starting afresh: $it")
-        VoicesNotebook()
-    }
-
-    override fun save(book: VoicesNotebook) {
-        runCatching { file.writeTextReplacing(AskJson.encodeToString(VoicesNotebook.serializer(), book)) }
-            .onFailure { Diag.warn(TAG, "dewidebug labels: the notes of what was asked could not be saved: $it") }
-    }
-}
-
-/**
- * Its file can hold thousands of notes, so it is read and written on [io], and never by looking at [book]. All that
- * needs the notes waits until they are read, so that an early one cannot take the place of those in the file.
- */
 public class VoicesNotes(
-    private val file: VoicesNotesFile,
+    file: NotebookFile<VoicesNotebook>,
     private val now: () -> Long = System::currentTimeMillis,
-    private val io: CoroutineContext = Dispatchers.IO,
+    io: CoroutineContext = Dispatchers.IO,
 ) {
-    private val oneAtATime = Mutex()
-
-    @Volatile
-    private var isRead = false
-    private val held = MutableStateFlow(VoicesNotebook())
+    private val notebook = Notebook(file, VoicesNotebook(), io)
 
     /** What is known by now: empty until the file is read. */
-    public val book: StateFlow<VoicesNotebook> get() = held.asStateFlow()
+    public val book: StateFlow<VoicesNotebook> get() = notebook.book
 
     /** Reads the file, the first time. */
     public suspend fun read() {
-        if (!isRead) withContext(io) { oneAtATime.withLock { readOnce() } }
+        notebook.read()
     }
 
     /** Whether [id] was never asked, was asked an older question, or had something in the way that can be over now. */
     public suspend fun isDue(id: MediaItemId): Boolean {
-        read()
-        val note = held.value.notes[id.value] ?: return true
+        val note = notebook.read().notes[id.value] ?: return true
         val since = (now() - note.at).milliseconds
         if (note.version < VoicesQuestion.VERSION) return since >= 1.days
         return note.outcome.again?.let { since >= it } == true
     }
 
-    public suspend fun today(): VoicesNotebook {
-        read()
-        return held.value.on(day())
-    }
+    public suspend fun today(): VoicesNotebook = notebook.read().on(day())
 
     /** For a report, which cannot wait: null while the file was not read. */
-    public fun ifRead(): VoicesNotebook? = if (isRead) held.value.on(day()) else null
+    public fun ifRead(): VoicesNotebook? = notebook.ifRead()?.on(day())
 
     public suspend fun note(
         id: MediaItemId,
@@ -136,10 +90,7 @@ public class VoicesNotes(
         from: WordsFrom? = null,
     ): VoicesNote {
         val note = VoicesNote(outcome, version, now(), from)
-        change {
-            val all = it.notes + (id.value to note)
-            it.copy(notes = if (all.size <= KEEP) all else all.latest())
-        }
+        change { it.copy(notes = it.notes.noted(id.value, note) { old -> old.at }) }
         return note
     }
 
@@ -147,31 +98,10 @@ public class VoicesNotes(
 
     public suspend fun countPiece(): Unit = change { it.copy(pieces = it.pieces + 1) }
 
-    private suspend fun change(how: (VoicesNotebook) -> VoicesNotebook) = withContext(io) {
-        oneAtATime.withLock {
-            readOnce()
-            held.value = how(held.value.on(day()))
-            file.save(held.value)
-        }
-    }
-
-    private fun readOnce() {
-        if (isRead) return
-        held.value = file.load()
-        isRead = true
-    }
+    private suspend fun change(how: (VoicesNotebook) -> VoicesNotebook) = notebook.change { how(it.on(day())) }
 
     private fun day(): Long = now().milliseconds.inWholeDays
 
     private fun VoicesNotebook.on(today: Long) =
         if (day == today) this else copy(day = today, transcripts = 0, pieces = 0)
-
-    private fun Map<String, VoicesNote>.latest(): Map<String, VoicesNote> =
-        entries.sortedBy { it.value.at }.takeLast(KEEP).associate { it.toPair() }
-
-    private companion object {
-        const val KEEP = 5_000
-    }
 }
-
-private const val TAG = "labels"

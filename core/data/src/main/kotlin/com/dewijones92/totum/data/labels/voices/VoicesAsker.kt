@@ -21,7 +21,7 @@ public interface VoicesSources {
     public fun whyNotNow(): String?
 
     /** YouTube says "slow down" or "not a bot": then nothing more is asked that day. */
-    public fun youTubeRefuses(): Boolean
+    public suspend fun youTubeRefuses(): Boolean
 
     /** The words that this phone has already. */
     public suspend fun saved(item: PlayableItem): TranscriptResult.Loaded?
@@ -38,6 +38,14 @@ public data class VoicesLimits(
     val transcriptsADay: Int = 30,
     val piecesADay: Int = 100,
     val betweenMs: Long = 20_000,
+)
+
+/** What is different in one round: how many transcripts the day may have by its end, and who listens. */
+public class VoicesTerms(
+    public val transcriptsADay: Int,
+    /** One more reason to stop, looked at before each item. */
+    public val whyNotNow: () -> String? = { null },
+    public val onNote: suspend (VoicesNote) -> Unit = {},
 )
 
 /**
@@ -72,31 +80,35 @@ public class VoicesAsker(
     public suspend fun readNotes(): Unit = notes.read()
 
     /** Goes through [items], the nearest first, until all are known or the day is used up. */
-    public suspend fun round(items: List<PlayableItem>) {
+    public suspend fun round(
+        items: List<PlayableItem>,
+        terms: VoicesTerms = VoicesTerms(limits.transcriptsADay),
+    ) {
         if (!running.tryLock()) return
         try {
             val known = book.knownNow()
             val due = items.filter {
                 it.item.canHaveLabels && known.of(it.item).voices == null && notes.isDue(it.item.id)
             }
-            if (due.isNotEmpty()) goThrough(due)
+            if (due.isNotEmpty()) goThrough(due, terms)
         } finally {
             running.unlock()
         }
     }
 
-    private suspend fun goThrough(due: List<PlayableItem>) {
+    private suspend fun goThrough(due: List<PlayableItem>, terms: VoicesTerms) {
         val began = now()
         val ended = LinkedHashMap<String, Int>()
         var stopped = "all were looked at"
         for (item in due) {
-            when (val step = whyRest()?.let(Step::Stop) ?: step(item)) {
+            when (val step = (whyRest() ?: terms.whyNotNow())?.let(Step::Stop) ?: step(item, terms)) {
                 is Step.Stop -> {
                     stopped = step.why
                     break
                 }
                 is Step.Noted -> {
                     ended.merge(step.note.told, 1, Int::plus)
+                    terms.onNote(step.note)
                     delay(limits.betweenMs)
                 }
                 Step.Passed -> Unit
@@ -107,7 +119,7 @@ public class VoicesAsker(
             TAG,
             "dewidebug labels: asked who talks in ${ended.values.sum()} of ${due.size} item(s) not known yet, in " +
                 "${now() - began}ms: $ended; stopped: $stopped; today ${today.transcripts} of " +
-                "${limits.transcriptsADay} transcript(s), ${today.pieces} of ${limits.piecesADay} piece(s)",
+                "${terms.transcriptsADay} transcript(s), ${today.pieces} of ${limits.piecesADay} piece(s)",
         )
     }
 
@@ -121,10 +133,10 @@ public class VoicesAsker(
         else -> sources.whyNotNow()
     }
 
-    private suspend fun step(item: PlayableItem): Step {
+    private suspend fun step(item: PlayableItem, terms: VoicesTerms): Step {
         unanswered[item.item.id]?.let { return ask(item, it) }
         val saved = sources.saved(item)
-        if (saved == null && notes.today().transcripts >= limits.transcriptsADay) return Step.Passed
+        if (saved == null && notes.today().transcripts >= terms.transcriptsADay) return Step.Passed
         val sections = when (val looked = sources.sections(item)) {
             is SegmentLookup.Answered -> looked.segments
             is SegmentLookup.Unavailable -> return noted(item, VoicesOutcome.SECTIONS_NOT_FETCHED)

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.labels.voices
 
+import com.dewijones92.totum.data.labels.NotebookFile
 import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -11,7 +12,7 @@ import org.junit.Test
 import kotlin.time.Duration.Companion.days
 
 class VoicesNotesTest {
-    private class AFile : VoicesNotesFile {
+    private class AFile : NotebookFile<VoicesNotebook> {
         var reads = 0
         var readBy: Thread? = null
         var holds = VoicesNotebook(

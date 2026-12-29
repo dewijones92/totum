@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.NotebookInMemory
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.transcript.Cue
@@ -60,7 +61,7 @@ class VoicesAskerTest {
         val sent = mutableListOf<String>()
 
         override fun whyNotNow() = why
-        override fun youTubeRefuses() = refuses
+        override suspend fun youTubeRefuses() = refuses
         override suspend fun saved(item: PlayableItem) = onThePhone
         override suspend fun fetch(item: PlayableItem) = fetched.also { fetchedFor += item.item.id.value }
         override suspend fun sections(item: PlayableItem) = skips
@@ -68,7 +69,7 @@ class VoicesAskerTest {
     }
 
     private val outside = Outside()
-    private val file = InMemoryVoicesNotes()
+    private val file = NotebookInMemory(VoicesNotebook())
     private var later = 0L
 
     private inner class Asking(private val scope: TestScope, limits: VoicesLimits = VoicesLimits()) {
@@ -187,6 +188,25 @@ class VoicesAskerTest {
         asking.asker.round(items(6))
         assertEquals(6, outside.sent.size)
         assertEquals(2, outside.fetchedFor.size)
+    }
+
+    @Test
+    fun `a round on the charger may fetch more, counts what the day had, and tells of each`() = runTest {
+        val asking = Asking(this, VoicesLimits(transcriptsADay = 2, piecesADay = 100, betweenMs = 0))
+        asking.asker.round(items(9))
+        assertEquals(2, outside.fetchedFor.size)
+        val told = mutableListOf<VoicesOutcome>()
+        asking.asker.round(items(9), VoicesTerms(transcriptsADay = 5) { told += it.outcome })
+        assertEquals("two by day and three more", 5, outside.fetchedFor.size)
+        assertEquals(List(3) { VoicesOutcome.SEVERAL }, told)
+    }
+
+    @Test
+    fun `a round on the charger stops when somebody begins to use Totum`() = runTest {
+        val asking = Asking(this)
+        val inUse = { "somebody uses Totum".takeIf { outside.sent.size == 2 } }
+        asking.asker.round(items(5), VoicesTerms(transcriptsADay = 100, whyNotNow = inUse))
+        assertEquals(2, outside.sent.size)
     }
 
     @Test

@@ -5,8 +5,8 @@ import com.dewijones92.totum.common.SubtitleFormat
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.NotebookInMemory
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
-import com.dewijones92.totum.data.labels.voices.InMemoryVoicesNotes
 import com.dewijones92.totum.data.labels.voices.VoicesAnswer
 import com.dewijones92.totum.data.labels.voices.VoicesAsker
 import com.dewijones92.totum.data.labels.voices.VoicesNote
@@ -213,7 +213,7 @@ class WhoTalksAtHomeTest {
             }
         }
         val before = VoicesNotebook(mapOf("made-up-old" to VoicesNote(VoicesOutcome.SEVERAL, version = 1, at = 0)))
-        val notes = VoicesNotes(InMemoryVoicesNotes(before), io = beside)
+        val notes = VoicesNotes(NotebookInMemory(before), io = beside)
         val asker = VoicesAsker(notes, LabelBook(InMemoryItemLabelStore(), backgroundScope), sources)
 
         asker.followQueue(flowOf(QueueSnapshot(listOf(QueueEntry(episode)))), backgroundScope, beside)
