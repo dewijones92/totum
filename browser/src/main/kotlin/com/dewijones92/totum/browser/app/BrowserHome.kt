@@ -60,6 +60,7 @@ internal class BrowserHome(context: Context) {
         val address = page.lastAsked ?: page.address
         val failed = page.trouble != null
         page.trouble = null
+        page.note = null
         if (failed || page.address == null) address?.let { shelf.go(page, it) } else page.session.reload()
     }
 

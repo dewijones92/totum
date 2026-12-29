@@ -98,7 +98,7 @@ class BrowserActivity : ComponentActivity() {
         when {
             page == null -> moveTaskToBack(true)
             page.isFullScreen -> page.session.exitFullScreen()
-            page.canGoBack -> page.session.goBack()
+            page.canGoBack -> page.back()
             home.shelf.tabs.all.size > 1 -> home.shelf.close(page.tab)
             else -> moveTaskToBack(true)
         }

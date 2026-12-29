@@ -37,7 +37,6 @@ internal class PageShows(
         page.isLoading = true
         page.progress = 0
         page.isSecure = false
-        page.note = null
     }
 
     override fun onPageStop(session: GeckoSession, success: Boolean) {

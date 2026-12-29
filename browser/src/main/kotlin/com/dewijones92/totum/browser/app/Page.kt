@@ -27,6 +27,16 @@ internal class Page(val tab: TabId, val session: GeckoSession) {
 
     val isEmpty: Boolean get() = address == null && lastAsked == null && !isLoading
 
+    fun back() {
+        note = null
+        session.goBack()
+    }
+
+    fun forward() {
+        note = null
+        session.goForward()
+    }
+
     fun ask(question: Question) {
         questions += question
     }

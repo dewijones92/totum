@@ -48,6 +48,7 @@ internal class PageGoes(
         if (goes) {
             page.lastAsked = PageAddress.read(request.uri)
             page.trouble = null
+            page.note = null
         }
         return answer(goes)
     }
