@@ -59,6 +59,9 @@ public class SmallerUpdate(
 
     @Volatile private var looked: Looked? = null
 
+    /** Attempts in a row that did not add a byte to what was here. */
+    @Volatile private var broughtNothing = 0
+
     /** Null when the whole file is fetched. */
     public suspend fun sizeOf(release: Release): UpdateSize? = withContext(io) {
         try {
@@ -81,7 +84,8 @@ public class SmallerUpdate(
             looked = Looked(release, null, e.message)
             e.message
         } catch (e: IOException) {
-            if (built.length() > before) {
+            broughtNothing = if (built.length() > before) 0 else broughtNothing + 1
+            if (built.length() > 0 && broughtNothing < ATTEMPTS_WITHOUT_A_BYTE) {
                 Diag.warn(TAG, "dewidebug v${release.version} stopped with ${built.length()}B put together, kept: $e")
                 emit(downloadFailedBy(e))
                 return@flow
@@ -241,6 +245,7 @@ public class SmallerUpdate(
         const val TELL_EVERY = 256 * 1024L
         const val PERCENT = 100
         const val MOST_PERCENT = 90
+        const val ATTEMPTS_WITHOUT_A_BYTE = 2
     }
 }
 

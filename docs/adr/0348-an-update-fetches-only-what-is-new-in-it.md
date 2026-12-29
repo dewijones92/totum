@@ -32,8 +32,8 @@ Both were put together from the older file and came out as the released one, byt
   looks at it. After that come the checks there were: package, key, version, and Android's own.
 - **In any doubt the whole file, as before**, and the log says why: no checksum, an unknown list, a server that does not send parts, a sum that is not right, more than
   90 % new, or a whole file that is nearly here already.
-- **A connection that breaks is no doubt.** The file grows from start to end, so its length says where to go on. A new attempt that brings nothing at all takes the
-  old way, which has its own words for what is wrong.
+- **A connection that breaks is no doubt.** The file grows from start to end, so its length says where to go on. After two attempts in a row
+  that bring nothing, or a first one, the whole file is asked for.
 - **The banner says it**: "⬇️ Update 0.1.1976 · 17 MB instead of 55 MB". It asks for the list when the banner is on the screen, once for each release.
 - **Room is looked at first.** Without enough free space nothing is fetched, and the banner says how much is missing.
 - **The Python files are the same from build to build.** With `SOURCE_DATE_EPOCH` set, Python writes a sum of the source into a compiled file instead of a time. It is

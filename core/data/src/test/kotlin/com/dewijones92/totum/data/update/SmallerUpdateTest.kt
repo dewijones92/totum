@@ -57,6 +57,7 @@ class SmallerUpdateTest {
     private var served = newBytes
     private var sendsParts = true
     private var breaksAt: Int? = null
+    private var silent = false
     private val ranges = CopyOnWriteArrayList<IntRange>()
     private var wholeAsked = 0
     private val server = MockWebServer().apply {
@@ -67,6 +68,9 @@ class SmallerUpdateTest {
     }
 
     private fun answer(range: String?): MockResponse {
+        if (silent && range != null) {
+            return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+        }
         if (range == null || !sendsParts) {
             wholeAsked++
             return MockResponse.Builder().body(Buffer().write(served)).build()
@@ -138,6 +142,10 @@ class SmallerUpdateTest {
         val broken = fetch().last() as DownloadState.Failed
         val kept = target.inPieces().length()
         breaksAt = null
+        silent = true
+        assertTrue("one attempt that brings nothing keeps it", fetch().last() is DownloadState.Failed)
+        assertEquals(kept, target.inPieces().length())
+        silent = false
         ranges.clear()
         fetch()
 
@@ -147,6 +155,21 @@ class SmallerUpdateTest {
         assertArrayEquals(newBytes, target.readBytes())
         assertFalse(target.inPieces().exists())
         assertEquals(0, wholeAsked)
+    }
+
+    @Test
+    fun `when nothing more comes twice in a row the whole file is asked for`() {
+        runBlocking { smaller.sizeOf(release()) }
+        breaksAt = newBytes.size - 1
+        fetch()
+        silent = true
+
+        assertTrue(fetch().last() is DownloadState.Failed)
+        assertEquals(0, wholeAsked)
+        fetch()
+
+        assertEquals(1, wholeAsked)
+        assertArrayEquals(newBytes, target.readBytes())
     }
 
     @Test
