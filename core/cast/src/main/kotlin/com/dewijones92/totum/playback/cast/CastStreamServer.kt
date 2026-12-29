@@ -82,6 +82,12 @@ public interface FirstSound {
     public fun given(mediaId: String)
 }
 
+/** Two facts, for the first piece that is asked for can fail, and then it is a later one that is given. */
+private class FirstOfSound {
+    val asked = AtomicBoolean(false)
+    val given = AtomicBoolean(false)
+}
+
 public interface CastHostPort {
     public val vpnInTheWay: Boolean
     public fun baseUrl(port: Int): String?
@@ -189,12 +195,12 @@ public class CastStreamServer(
     }
 
     override fun soundOf(mediaId: String): SoundGiven? =
-        latest[mediaId]?.let { SoundGiven(it.soundAsked.get(), if (it.mayCut) it.cuts else null) }
+        latest[mediaId]?.let { SoundGiven(it.firstOfSound.asked.get(), if (it.mayCut) it.cuts else null) }
 
     override fun renewSound(mediaId: String) {
         val session = latest[mediaId] ?: return
         session.audio.renew()
-        session.soundAsked.set(false)
+        session.firstOfSound = FirstOfSound()
     }
 
     override fun sameAgain(mediaId: String) {
@@ -526,7 +532,7 @@ public class CastStreamServer(
 
         @Volatile var isLeft = false
 
-        val soundAsked = AtomicBoolean(false)
+        @Volatile var firstOfSound = FirstOfSound()
 
         @Volatile private var soundKind: String? = null
 
@@ -873,11 +879,13 @@ public class CastStreamServer(
 
         /** The boost can be switched while it plays, so each piece says why it was made. */
         private fun soundSegment(n: Int): ByteArray = try {
-            val told = firstSound?.takeIf { latest[item.mediaId] === this && soundAsked.compareAndSet(false, true) }
-            told?.asked(item.mediaId)
+            val first = firstOfSound
+            ifLatest { if (first.asked.compareAndSet(false, true)) firstSound?.asked(item.mediaId) }
             audio.segment(n).also {
-                ifLatest { facts.about(item.mediaId) { copy(sound = sentSound()) } }
-                told?.given(item.mediaId)
+                ifLatest {
+                    facts.about(item.mediaId) { copy(sound = sentSound()) }
+                    if (first.given.compareAndSet(false, true)) firstSound?.given(item.mediaId)
+                }
             }
         } catch (e: IllegalStateException) {
             SoundDecoders.missing(e)?.let { mime ->

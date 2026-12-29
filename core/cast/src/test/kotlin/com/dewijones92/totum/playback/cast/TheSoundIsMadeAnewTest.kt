@@ -47,9 +47,10 @@ class TheSoundIsMadeAnewTest {
     private val port = TestPorts.free()
     private val tv = FakeCastTv()
     private val engines = mutableListOf<FakeAudioEngine>()
+    private var failures = 0
     private val asked = CopyOnWriteArrayList<String>()
     private val server = CastStreamServer(
-        engines = { FakeAudioEngine(segments = 6, durationUs = 100_000_000).also(engines::add) },
+        engines = { FakeAudioEngine(100_000_000, segments = 6, failures).also(engines::add) },
         skipSilence = { false },
         host = FakeCastHost("http://pi:$port"),
         tvs = tv,
@@ -188,5 +189,22 @@ class TheSoundIsMadeAnewTest {
         server.urlFor(talk)
 
         assertEquals(emptyList<Any>(), tv.told.single().tried)
+    }
+
+    @Test
+    fun `a first piece that fails is asked for, and the one after it is given`() {
+        failures = 1
+        val url = server.urlFor(talk)!!
+
+        val answers = generateSequence { runCatching { soundOf(url, 0) }.getOrDefault(0) }
+            .onEach { if (it != 200) Thread.sleep(50) }
+            .take(100)
+            .takeWhile { it != 200 }
+            .toList()
+
+        assertTrue("it never failed", answers.isNotEmpty())
+        assertEquals(listOf("asked talk", "given talk"), asked)
+        soundOf(url, 1)
+        assertEquals("only the first one is told", 2, asked.size)
     }
 }
