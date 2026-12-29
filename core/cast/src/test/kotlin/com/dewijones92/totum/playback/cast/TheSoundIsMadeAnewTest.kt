@@ -4,11 +4,15 @@ import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
+import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -128,6 +132,19 @@ class TheSoundIsMadeAnewTest {
 
         server.urlFor(talk.copy(neverCut = true))
         assertEquals(SoundGiven(isAskedFor = false, cuts = null), server.soundOf("talk"))
+    }
+
+    @Test
+    fun `the silences of a sound file on this phone are cut too, known by its name or by its bytes`() {
+        val file = File.createTempFile("a-talk", "").apply { writeText("only sound") }
+        val here = CastItem("here", file.path, skipsSilence = true)
+        server.urlFor(here.copy(picture = Picture.NO))
+        assertEquals("by its name", true, server.soundOf("here")?.cuts)
+
+        val takesNoFile = TakesFiles { TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) }
+        server.walk(WantedThere(here, "TV", CastFormat.HLS, takesNoFile))
+        assertEquals("by its bytes", true, server.soundOf("here")?.cuts)
+        file.delete()
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.sending.Part
 
 /** Where the picture and the sound of an item come from. Without [video] there is only sound. */
@@ -27,16 +28,21 @@ internal fun sourcesOf(item: CastItem): Sources? {
         return null
     }
     val verdict = AddressSays.whetherAPicture(uri)
+    val mayCarry = verdict.mayCarry && item.picture != Picture.NO
     return when {
         separateAudio != null && !listening ->
             Sources(uri, separateAudio, listening, item.ladder, "a separate video stream with its own audio")
-        !listening && verdict.mayCarry -> Sources(uri, uri, listening, pictureWhy = verdict.why)
+        !listening && mayCarry -> Sources(uri, uri, listening, pictureWhy = verdict.why)
         separateAudio != null -> Sources(null, separateAudio, listening, pictureWhy = "listening")
         else -> Sources(
             null,
             uri,
             listening,
-            pictureWhy = if (listening) "listening (the picture is off by choice)" else verdict.why,
+            pictureWhy = when {
+                listening -> "listening (the picture is off by choice)"
+                verdict.mayCarry -> "it has none"
+                else -> verdict.why
+            },
         )
     }
 }

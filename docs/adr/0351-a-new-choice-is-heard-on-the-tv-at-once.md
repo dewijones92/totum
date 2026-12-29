@@ -29,6 +29,8 @@ and it too could be given pieces made before. The players of the Pi did it right
 - **Skip silences counts too**, and how they are cut (Settings), where only the sound is sent. Beside a picture none are cut. The choice of
   now goes with the new sending: before, the item carried the one of the moment it was started. A song or a book keeps a choice of its own
   (`SilencesChosen` holds the choice together with the item it was made for).
+- **A sound file on this phone is only sound.** Each file on the phone counted as one that may have a picture, so its silences stayed in on a TV,
+  while those of the same episode from the web were cut. Now what is known of the item counts, or else what its bytes said when they were looked at.
 - **Captions count too** where they are written into what is sent: into the pieces for DLNA and AirPlay, and beside an original. Another language,
   on or off is sent again with the same rule. A language the item does not have changes nothing. Google Cast and the PC page are told while they
   play, as before.

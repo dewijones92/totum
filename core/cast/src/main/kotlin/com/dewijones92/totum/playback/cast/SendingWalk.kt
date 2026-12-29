@@ -228,7 +228,8 @@ public class SendingWalk internal constructor(
     }
 
     private fun pieces(item: CastItem): Opened? {
-        val url = ways.pieces(item, wanted.format, whyConverted()) ?: return null
+        val asItIs = if (kind?.picture == false) item.copy(picture = Picture.NO) else item
+        val url = ways.pieces(asItIs, wanted.format, whyConverted()) ?: return null
         val shows = !item.listening && kind?.picture != false && wanted.showsAPicture(url)
         return Opened(url, CastFormat.mimeOf(url, wanted.format), shows)
     }
