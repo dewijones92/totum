@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback
 
 import android.content.Context
 import androidx.core.content.edit
+import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,17 @@ import kotlinx.coroutines.withContext
 public class SharedPrefsVolumeBoostStore(context: Context) : VolumeBoostStore {
 
     private val prefs = context.getSharedPreferences("totum_volume_boost", Context.MODE_PRIVATE)
+
+    init {
+        val settings = context.getSharedPreferences("totum_settings", Context.MODE_PRIVATE)
+        settings.getString(KEY_RETIRED_SPEECH_GATE, null)?.let { way ->
+            val was = boostChosen()
+            val now = was?.afterSpeechAware(way)
+            if (now != null && now != was) prefs.edit(commit = true) { putString(KEY_BOOST, now.name) }
+            settings.edit { remove(KEY_RETIRED_SPEECH_GATE) }
+            Diag.log("boost", "the speech-aware boosts are gone: \"$way\" was stored, the boost was $was and is $now")
+        }
+    }
 
     private val savedCount = MutableStateFlow(0)
 
@@ -47,5 +59,6 @@ public class SharedPrefsVolumeBoostStore(context: Context) : VolumeBoostStore {
     private companion object {
         /** Not a SourceId, so it cannot collide with the old per-source entries. */
         const val KEY_BOOST = "boost"
+        const val KEY_RETIRED_SPEECH_GATE = "speech_gate"
     }
 }

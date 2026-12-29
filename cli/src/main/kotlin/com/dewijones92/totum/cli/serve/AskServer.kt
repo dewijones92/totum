@@ -32,6 +32,7 @@ import com.dewijones92.totum.cli.serve.power.PhoneLooks
 import com.dewijones92.totum.cli.serve.speakers.KeepAwakeSettings
 import com.dewijones92.totum.cli.serve.speakers.speakersFromEnv
 import com.dewijones92.totum.cli.serve.targets.DevicePlacesKeeper
+import com.dewijones92.totum.cli.serve.targets.KaraokeSongs
 import com.dewijones92.totum.cli.serve.targets.PlayJournalKeeper
 import com.dewijones92.totum.cli.serve.targets.SoundFiles
 import com.dewijones92.totum.cli.serve.targets.TargetDecks
@@ -289,10 +290,11 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     val keepAwake = keepAwakeFromEnv()
     val browsers = BrowserScreens()
     val browserPage = streams.serveScreens(browsers.link)
+    val karaoke = KaraokeSongs(OkHttpClient())
     val targets = TargetDecks(
         targetsDir,
         this,
-        targetStreamsFrom(home, jellyfin, polite),
+        targetStreamsFrom(home, jellyfin, polite, karaoke),
         listOf(
             speakersFromEnv(targetsDir, streams::forSpeaker, streams::doneWith, keepAwake),
             castDevicesFromEnv(streams, targetsDir, File(home.dataDir, "airplay"), phones),
@@ -313,7 +315,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     browsers.keepWatching(this, targets::sourcesChanged)
     val states = AskStates().also { sweepEvery(it) }
     val browserAddress = browserAddressOf(System.getenv("TOTUM_CAST_BASE")).takeIf { browserPage }
-    val targetRoutes = TargetRoutes(targets, browserAddress = { browserAddress }, acceptHanded = home::acceptHanded)
+    val targetRoutes = TargetRoutes(targets, { browserAddress }, home::acceptHanded, karaoke)
     val completer = aiCompleterFromEnv()
     val routes = listOfNotNull(
         phones.hearing(targetRoutes),
@@ -333,7 +335,12 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     awaitCancellation()
 }
 
-private fun targetStreamsFrom(home: HomeDownloads, jellyfin: Jellyfin?, polite: Politeness) = TargetStreams(
+private fun targetStreamsFrom(
+    home: HomeDownloads,
+    jellyfin: Jellyfin?,
+    polite: Politeness,
+    karaoke: KaraokeSongs,
+) = TargetStreams(
     home::soundOf,
     jellyfin?.let { j -> { id -> j.streamUrl(id) } },
     SoundFiles(File(System.getenv("TOTUM_SOUNDS") ?: "/sounds")),
@@ -342,6 +349,7 @@ private fun targetStreamsFrom(home: HomeDownloads, jellyfin: Jellyfin?, polite: 
     castFromHome = home::castOf,
     skipsFromHome = home::skipsOf,
     forgetAtHome = home::forgetAddressOf,
+    karaoke = karaoke,
 )
 
 internal suspend fun fileCheck(command: Command.FileCheck, out: (String) -> Unit): Int {
