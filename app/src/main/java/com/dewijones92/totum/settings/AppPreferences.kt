@@ -212,7 +212,10 @@ interface AppPreferences {
         val sendReportsToHome: Boolean = true,
         val reportGesture: Boolean = true,
     ) {
-        /** [homeServerToken] belongs to the server that gave it, so another address starts without one. */
+        /**
+         * [homeServerToken] belongs to the server that gave it, so another address starts without one. What was built
+         * with the address before keeps that one until the app starts again, and then asks it with the new token.
+         */
         fun withHomeServer(base: String, prowlarrApiKey: String): Settings {
             val isTheSame = base.trim().equals(homeServerBase, ignoreCase = true)
             return copy(
