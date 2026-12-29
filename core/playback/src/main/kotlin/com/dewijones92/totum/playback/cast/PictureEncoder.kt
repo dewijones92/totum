@@ -27,14 +27,22 @@ internal class PictureEncoder(
     private var askedForKeyAt = Long.MIN_VALUE
     private var sinceAsked = 0
 
-    val input = codec.startedToEncode(format())
-    val name: String get() = codec.name
-
     /** Whether the sink has a picture already. */
     var gaveAny = false
         private set
+
+    val input = asItTakesTheShape { codec.startedToEncode(format()) }
+    val name: String get() = codec.name
     var isDone = false
         private set
+
+    private inline fun <T> asItTakesTheShape(what: () -> T): T = try {
+        what()
+    } catch (e: IllegalArgumentException) {
+        throw ShapeRefused(shape, e)
+    } catch (e: IllegalStateException) {
+        throw if (gaveAny) e else ShapeRefused(shape, e)
+    }
 
     private fun format() = MediaFormat().apply {
         setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_VIDEO_AVC)
@@ -74,7 +82,7 @@ internal class PictureEncoder(
     fun drain(): Int {
         var drained = 0
         while (!isDone) {
-            val at = codec.dequeueOutputBuffer(info, 0)
+            val at = asItTakesTheShape { codec.dequeueOutputBuffer(info, 0) }
             when {
                 at >= 0 -> cameOut(at)
                 at == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> sink.parameters(parametersIn(codec.outputFormat))

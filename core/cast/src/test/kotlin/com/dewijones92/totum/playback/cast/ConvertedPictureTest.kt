@@ -136,6 +136,27 @@ class ConvertedPictureTest {
     }
 
     @Test
+    fun `an encoder that does not take 1080p gets 720p, and is asked again for the next film`() {
+        val engine = { FakePictureEngine { plan, _ -> if (plan.shape.rung > 720) refuse(plan) else 10.0 } }
+        assertEquals(720, picture(engine()).ready().height)
+
+        val next = engine()
+        assertEquals(720, picture(next).ready().height)
+        assertEquals(listOf(1080, 720), next.plans.map { it.shape.rung })
+    }
+
+    @Test
+    fun `an encoder that takes no shape at all is not called slow`() {
+        val engine = FakePictureEngine { plan, _ -> refuse(plan) }
+
+        assertEquals(Reason.CANNOT_BE_READ, assertThrows(CannotConvert::class.java) { picture(engine).ready() }.why)
+        assertEquals(listOf(1080, 720, 480), engine.plans.map { it.shape.rung })
+    }
+
+    private fun refuse(plan: ConvertPlan): Nothing =
+        throw ShapeRefused(plan.shape, IllegalArgumentException("not a size of mine"))
+
+    @Test
     fun `just real time is good enough for the last one`() {
         val engine = FakePictureEngine(clock = clock) { _, _ -> 1.05 }
 

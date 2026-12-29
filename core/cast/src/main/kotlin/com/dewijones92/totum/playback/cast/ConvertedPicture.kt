@@ -42,15 +42,16 @@ internal class ConvertedPicture(
         val offered = ConvertedShapes.of(source, maxHeight, measuredKbps)
         val shapes = offered.filter { pace.keepsUpWith(source, it) }
         Diag.log("cast", "dewidebug picture $label: $source for a device that takes ${maxHeight}p can become $shapes")
+        var refused: ShapeRefused? = null
         shapes.forEach { shape ->
             val trying = Making(shape, endUs, isLast = shape == offered.last())
             if (trying.keepsUp()) {
                 made = trying
                 return
             }
-            trying.onDemand.close()
-            pace.wasTooMuch(source, shape)
+            refused = trying.refused
         }
+        refused?.let { throw CannotConvert(Reason.CANNOT_BE_READ, "no size of $source is taken: ${it.message}", it) }
         throw CannotConvert(Reason.TOO_SLOW, "this phone is too slow for $source, even at ${offered.last()}")
     }
 
@@ -85,6 +86,9 @@ internal class ConvertedPicture(
 
         @Volatile private var parameters: AvcBytes.Parameters? = null
 
+        var refused: ShapeRefused? = null
+            private set
+
         val config: ByteArray get() = AvcBytes.config(checkNotNull(parameters) { "no picture was made yet" })
 
         override val pieces: Int get() = ((endUs + PIECE_US - 1) / PIECE_US).toInt()
@@ -95,10 +99,16 @@ internal class ConvertedPicture(
             Diag.log("cast", "dewidebug picture $label: its first piece at $shape was made in ${now() - began}ms")
             true
         } catch (e: IllegalStateException) {
-            val slow = generateSequence<Throwable>(e) { it.cause }.any { it is TooSlow }
             onDemand.close()
-            if (!slow) throw CannotConvert(Reason.CANNOT_BE_READ, "it could not be converted: ${e.message}", e)
+            val causes = generateSequence<Throwable>(e) { it.cause }
+            refused = causes.firstNotNullOfOrNull { it as? ShapeRefused }
+            val isSlow = causes.any { it is TooSlow }
+            if (!isSlow && refused == null) {
+                throw CannotConvert(Reason.CANNOT_BE_READ, "it could not be converted: ${e.message}", e)
+            }
             Diag.warn("cast", "dewidebug picture $label: $shape is too much for this phone (${e.message})")
+            // An encoder also refuses when others hold what it needs, so only slowness says something of the next film.
+            if (isSlow) pace.wasTooMuch(source, shape)
             false
         }
 

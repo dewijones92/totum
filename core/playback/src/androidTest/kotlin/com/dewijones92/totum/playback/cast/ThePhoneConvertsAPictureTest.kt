@@ -20,6 +20,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,6 +30,7 @@ import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URL
 import java.nio.ByteBuffer
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -149,6 +151,13 @@ class ThePhoneConvertsAPictureTest {
     }
 
     @Test
+    fun anEncoderSaysThatItDoesNotTakeAShape() {
+        val shape = ConvertedShape(100_000, 100_000, 1080, 30, 6_000)
+
+        assertThrows(ShapeRefused::class.java) { PictureEncoder(shape, FirstPieces(0)) }
+    }
+
+    @Test
     fun aDecoderThatBrokeDownMakesWayForAnother() {
         val decoders = PictureDecoders()
         val film = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_HEVC, 320, 180)
@@ -175,6 +184,26 @@ class ThePhoneConvertsAPictureTest {
         }
 
         override fun toString() = "${atMs}ms middle=$middle top=$top"
+    }
+
+    /** Lets the converter make what lies before [untilUs], and then keeps it waiting. */
+    private class FirstPieces(private val untilUs: Long) : ConvertSink {
+        val madeUs = CopyOnWriteArrayList<Long>()
+
+        @Volatile override var nextKeyUs = 0L
+
+        @Volatile var isOver = false
+
+        override fun stale() = isOver
+        override fun parameters(bytes: ByteArray) = Unit
+        override fun waitWhileAhead() {
+            while (nextKeyUs > untilUs && !isOver) Thread.sleep(20)
+        }
+
+        override fun picture(atUs: Long, key: Boolean, bytes: ByteArray) {
+            madeUs += atUs
+            if (key && atUs >= nextKeyUs) nextKeyUs = (atUs / PIECE_US + 1) * PIECE_US
+        }
     }
 
     private fun assertTheFilm(seen: List<Seen>, size: Pair<Int, Int>) {
@@ -279,6 +308,7 @@ class ThePhoneConvertsAPictureTest {
 
     private companion object {
         const val WAIT_US = 10_000L
+        const val PIECE_US = 4_000_000L
         val COLOURS = mapOf(
             "red" to listOf(1, 0, 0),
             "green" to listOf(0, 1, 0),

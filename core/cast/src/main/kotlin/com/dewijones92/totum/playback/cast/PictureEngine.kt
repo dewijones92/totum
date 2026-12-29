@@ -21,6 +21,10 @@ public data class ConvertedShape(
     override fun toString(): String = "${width}x$height, at most ${mostFps}fps, ${kbps}kbps"
 }
 
+/** The encoder does not take this shape. It may take a smaller one. */
+public class ShapeRefused(shape: ConvertedShape, cause: Throwable) :
+    IllegalStateException("the encoder does not take $shape: ${cause.message}", cause)
+
 public class ConvertPlan(
     public val shape: ConvertedShape,
     public val label: String,
