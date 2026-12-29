@@ -60,6 +60,7 @@ internal class PlaysTheMarket(private val compose: ComposeContentTestRule, priva
     }
 
     fun stirs(turns: Float) {
+        if (!games.hurried) games.untilItIsQuiet()
         val bowl = games.shown(KIDS_PAINT_BOWL_TAG, inside = true).single().boundsInRoot
         val board = compose.onNodeWithTag(KIDS_BOWL_TAG)
         val middle = Offset(bowl.center.x, bowl.top + bowl.height * RIM) - board.fetchSemanticsNode().positionInRoot
