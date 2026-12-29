@@ -107,7 +107,7 @@ private fun Planned(nth: Int, wide: Float, tall: Float, corner: Offset, modifier
         .then(modifier)
         .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithCache {
-            val thick = size.height * LINE
+            val thick = size.height * OUTLINE
             val shape = battlements(Size(size.width - thick, size.height - thick))
             val windows = windowsOf(nth)
             val dashes = PathEffect.dashPathEffect(floatArrayOf(thick * 2.4f, thick * 1.6f))
@@ -143,7 +143,7 @@ private fun battlements(size: Size) = Path().apply {
 
 internal fun windowsIn(wide: Float, tall: Float, many: Int): List<Rect> {
     val rows = if (many > 3) listOf(many - many / 2, many / 2) else listOf(many)
-    val storey = tall * (1f - BODY - LINE) / rows.size
+    val storey = tall * (1f - BODY - OUTLINE) / rows.size
     val slot = wide / (rows.first() + 0.5f)
     val across = minOf(tall * 0.26f, slot * 0.6f)
     val high = minOf(tall * 0.42f, storey * 0.66f)
@@ -178,4 +178,4 @@ internal const val KIDS_WALL_TAG = "kids-wall-"
 internal const val KIDS_PLAN_TAG = "kids-plan-"
 private const val TOOTH = 0.2f
 private const val BODY = 0.25f
-internal const val LINE = 0.07f
+internal const val OUTLINE = 0.07f

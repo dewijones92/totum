@@ -21,7 +21,7 @@ class CastleWindowsTest {
     @Test
     fun `the windows stand inside the wall, clear of its teeth, its outline and each other`() {
         blocks.forEach { block ->
-            val line = block.height * LINE
+            val line = block.height * OUTLINE
             val wall = Rect(line, block.height * 0.25f, block.width - line, block.height - line)
             (1..5).forEach { many ->
                 val windows = windowsIn(block.width, block.height, many)
