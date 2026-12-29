@@ -198,6 +198,7 @@ import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.common.Folds
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.InMemoryGestureLockStore
+import com.dewijones92.totum.ui.queue.OrderPicksOfQueues
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.WhatsNew
 import com.dewijones92.totum.uploads.InboxSources
@@ -404,6 +405,8 @@ class FakeAppContainer(
     }
 
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
+
+    override val orderPicks = OrderPicksOfQueues()
 
     override val channelChooser: ChannelChooser by lazy {
         ChannelChooser(ChannelCredits { ChannelCreditsResult.Failure("the fake container has no network") }, operations)
