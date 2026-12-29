@@ -27,7 +27,7 @@ Home server.
   out of date.
 - **🆕** marks a sign-in that was not there when this device last looked, until the page is left.
 - With no home server, no sign-in, no answer or an old server there is a line for each, with the button that helps. The same goes for Cancel
-  in the progress strip.
+  in the progress strip: the page says at once that it was stopped, also when the server never answers.
 
 This device signs itself out where it always did: Settings, Home server. The server gets three seconds to forget the device and three to end the
 sign-in; then the token goes from here in any case. **Another address there ends the sign-in at the old server too.** If that one cannot be
@@ -40,6 +40,7 @@ ends nothing.
   reads the fields it knows and keeps an entry that has others, so TVs can join the list with `"tv": true`.
 - `MyDevicesViewModel` and `MyDevicesScreen` (`ui/devices`). A sign-out runs on when the page is left, and shows in the progress strip.
 - `SignInName` (`homeserver`) is what this device is called there. `HomeServerSignIn` ends the old sign-in when there is a new one.
+  `signOutRequest` (`data/torrent`) is the one request that carries a token of its own, and only to the server that gave it.
 - No device name is written to the log or shown in the strip, because both can be part of a report.
 
 - `DeviceBook` (`:core:data`, `data/home`) has the rules for what is kept about a device. `totum serve` keeps it (`DeviceRoutes`: `POST /devices`,

@@ -54,14 +54,19 @@ maker and model as the name. Two tablets of one model therefore had one name, an
 - **A device signs in as its name and four letters of its id**, for example "Acme Tab 5 (a3f9)", the way the Pi's queues already name a
   phone. The name is the one typed in Totum, else the one given in Android's settings, else the model. It is not in a backup, because
   the next device to restore it would take the name.
-- **Signing in again ends this device's old sign-in** with the old token, after the new one is saved: to end it can take as long as the
-  network lets it, and the app may be closed meanwhile. Under a new name the server would not replace it, and it
+- **Signing in again ends this device's old sign-in** with the old token, after the new one is saved, and nothing waits for it: its server
+  may be gone. Under a new name the server would not replace it, and it
   would stay on the list for 30 days as a device that nobody has.
 - **A sign-in belongs to the server that gave it.** Another address in the settings drops the token at once. Until then every call sent the
   old token to the new address. Going back to the old address needs a sign-in there. The sign-in at the old server is ended there with its own
-  token. Parts of the app that keep the address they started with are given no token for another one until Totum starts again.
+  token. That token hangs on that one request (`signOutRequest`), from the moment of the change. The gate for tokens
+  (`HomeServerAuthInterceptor`) sends it over https to the very host and port that gave it. Led on to any other address, the new home
+  server included, the request goes without any token. Without an answer it is given up after 30 seconds, and the log says "not reached"
+  and names no address. Parts of the app that keep the address they started with are given no token for another one until Totum starts again.
 - **Signing this device out waits three seconds at most** for the home server to forget what it knew of it, three more for it to end the
   sign-in, and then goes on without. The questions run on by themselves.
+- **Cancel in the progress strip cuts off a question and not a command.** `HomePiCall` ends a `GET` at once. Anything else may have been done
+  at the server already, so its answer is waited for, but the page does not wait with it.
 - **No device name in the log or in the progress strip.** People name a device after themselves, and a log can leave the phone.
 
 ## What is known about a device

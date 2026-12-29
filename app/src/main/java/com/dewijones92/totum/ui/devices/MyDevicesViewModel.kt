@@ -18,6 +18,7 @@ import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.settings.AppPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -116,12 +117,13 @@ class MyDevicesViewModel(
         if (shown.value is UiState.NoList) shown.value = UiState.Asking
         looking = viewModelScope.launch {
             val thisLook = coroutineContext.job
+            // Beside the job that Cancel ends: what the server is told is seen through, and the page does not wait.
+            val asking = viewModelScope.async { look(settings.homeServerToken) }
             try {
-                val end = operations.track("my-devices", OperationKind.TASK, words.looking) {
-                    look(settings.homeServerToken)
-                }
+                val end = operations.track("my-devices", OperationKind.TASK, words.looking) { asking.await() }
                 if (end is OperationEnd.Failed) nothingMoreComes(Why.SOMETHING_ELSE, end.why)
             } catch (cancelled: CancellationException) {
+                asking.cancel()
                 if (looking === thisLook) nothingMoreComes(Why.STOPPED)
                 throw cancelled
             }
