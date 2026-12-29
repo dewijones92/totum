@@ -55,7 +55,7 @@ internal class FiledPlaces(private val store: JsonDownloadStore, private val jou
     private suspend fun pointAt(ids: Set<MediaItemId>, to: File, note: String) {
         forgetOlderRecordsAt(to, ids)
         ids.forEach { store.relocate(it, to.path, note) }
-        if (ids.all { store.request(it) == null }) dropWhatNobodyKeeps(to, ids)
+        if (ids.isNotEmpty() && ids.none { store.knows(it) }) dropWhatNobodyKeeps(to, ids)
     }
 
     /** The film was deleted while it was being moved here, so no record names the file and nobody could delete it. */

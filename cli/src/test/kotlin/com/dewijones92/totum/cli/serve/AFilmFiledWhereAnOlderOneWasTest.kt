@@ -15,6 +15,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.WATCH_PREFIX
 import com.dewijones92.totum.polite.Politeness
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -163,6 +164,42 @@ class AFilmFiledWhereAnOlderOneWasTest {
     }
 
     @Test
+    fun `a film whose row cannot be read is not deleted`() = runBlocking {
+        JsonDownloadStore(list).holds(NEWER, at = fetched)
+        list.writeText(list.readText().replace(Regex("\"playbackType\":\"\\w+\""), VIDEO))
+        val store = JsonDownloadStore(list)
+        assertEquals("a video with no address says nothing", null, store.request(MediaItemId(NEWER)))
+        write(filed, "the newer film")
+
+        FiledPlaces(store, notes).save(setOf(MediaItemId(NEWER)), fetched, filed, "a film", scope)
+
+        assertEquals("the newer film", filed.readText())
+    }
+
+    @Test
+    fun `a film whose row was written under an older id is not deleted`() = runBlocking {
+        JsonDownloadStore(list).holds(NEWER, at = fetched)
+        list.writeText(list.readText().replace(NEWER, "${WATCH_PREFIX}abcdefghijk"))
+        val store = JsonDownloadStore(list)
+        val id = store.observeRecords().first().single().item.item.id
+        write(filed, "the newer film")
+
+        FiledPlaces(store, notes).save(setOf(id), fetched, filed, "a film", scope)
+
+        assertEquals("abcdefghijk", id.value)
+        assertEquals("the newer film", filed.readText())
+    }
+
+    @Test
+    fun `a film that is filed for nobody in particular is not deleted`() = runBlocking {
+        write(filed, "the newer film")
+
+        FiledPlaces(JsonDownloadStore(list), notes).save(emptySet(), fetched, filed, "a film", scope)
+
+        assertEquals("the newer film", filed.readText())
+    }
+
+    @Test
     fun `a Jellyfin item at that path and a record at another path are left alone`() = runBlocking {
         val elsewhere = File(movies, "Another Film (2025)/Another Film (2025).mkv")
         val store = JsonDownloadStore(list)
@@ -243,5 +280,6 @@ class AFilmFiledWhereAnOlderOneWasTest {
         const val OLDER = "torrent:older:1"
         const val NEWER = "torrent:newer:1"
         const val JELLYFIN = "jellyfin:00000000000000000000000000000001"
+        const val VIDEO = "\"playbackType\":\"VIDEO\""
     }
 }

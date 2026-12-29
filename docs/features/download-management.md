@@ -29,7 +29,7 @@ updated: 2026-12-29
 > place while the new one was already on the disk, or come between the move and the note of it: the row went and the film stayed,
 > with nothing that names it. Now whoever reads `JsonDownloadStore` waits for a change in hand, `DownloadStore.remove` says where the
 > file was by then and `DefaultDownloadManager` deletes it there too, and `FiledPlaces` deletes a film whose row went during its move
-> (`dewidebug … was deleted while it was filed`). A film that is being fetched again is left alone. Found by a test that went red
+> (`dewidebug … was deleted while it was filed`). A film with any row at all, also one that cannot be read, is left alone. Found by a test that went red
 > once and by reading, not on the Pi. Tests: `JsonDownloadStoreTest`, `AFileMovedWhileItIsDeletedTest`, `AFilmFiledWhereAnOlderOneWasTest`.
 
 > 🗂️ **A download list that cannot be read is kept, not forgotten (2026-12-04, [ADR 213](../adr/0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md)).**

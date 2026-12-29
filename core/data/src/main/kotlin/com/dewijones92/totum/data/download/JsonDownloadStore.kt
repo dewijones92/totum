@@ -12,6 +12,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipSegment
+import com.dewijones92.totum.domain.canonicalItemId
 import com.dewijones92.totum.domain.fillingSilenceFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -170,6 +171,10 @@ public class JsonDownloadStore(
         settled().firstOrNull { it.item.itemId == id.value }?.let { row ->
             row.playable()?.let { DownloadRequest(it, row.audioOnly) }
         }
+
+    /** Whether there is a row at all, also one whose item cannot be read, or that was written under an older id. */
+    public suspend fun knows(id: MediaItemId): Boolean =
+        settled().any { it.item.itemId == id.value || canonicalItemId(it.item.itemId) == id.value }
 
     override suspend fun remove(id: MediaItemId): DownloadState {
         var was: DownloadState = DownloadState.NotDownloaded
