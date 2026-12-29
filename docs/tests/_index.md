@@ -24,6 +24,24 @@ an order of magnitude out.
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
 
+## My devices: who is signed in to the home server (29 Dec 2026, ADR 341)
+
+| What | Test |
+|---|---|
+| The list is asked with this device's token and read whole; an entry of an unknown kind, or with fields missing, stays on it; ending a sign-in names that device, and one the server had forgotten counts as ended; an old server, a page in place of the list and no answer are told apart; a device in a log has no name | `:core:data` `SignedInDevicesClientTest` (7) |
+| This device apart from the others; one reason for each way of having no list; a device leaves the list after the server's yes and never before; one that stayed says why; with no way to the server the rest are not asked; what is known of a device beside the list, or why it is missing; a label shown at once and sent nowhere, which outlives a sign-out; only a sign-in since the last look is new; nothing private in the log or the strip, and the redactor knows it | `:app` `MyDevicesViewModelTest` (14) |
+| Two tablets of one model have two names; a typed name comes first; the letters of the id survive the server's cut | `:app` `SignInNameTest` (4) |
+| Signing in again ends this device's old sign-in, with the old token; a sign-in at another home server does not send it that token; the new one is saved before the old one ends | `:app` `HomeServerSignInTest` (4 new) |
+| From the account page: one device signed out, then all the others with one that refuses; no home server; no answer and another try; the name of this device (pictures `my-devices`, `my-devices-confirm`, `my-devices-youtube`, `my-devices-no-answer`, `my-devices-name`); a device's own page with a label and a note, "Saved" in sight and the keyboard gone; a sign-out that fails is told beside its button; a home server from before the facts (pictures `my-devices-facts`, `my-device-page`, `my-device-marked`, `my-devices-marked`, `my-device-stayed`) | instrumented `:app` `MyDevicesScreenTest` (7) |
+| What the home server keeps of a device: its last word only; a new sign-in in the place of the old; nothing of one that signed out; an end to lengths and numbers | `:core:data` `DeviceBookTest` (7) |
+| A label of everyday words, or a name that is only this device's model, leaves a report as it was; one that tells something is taken out | JVM unit | `:app` `PrivateDeviceWordsTest` (3) |
+| A label follows its device to a new sign-in by the letters in the name, and never a twin's; a restore leaves what is labelled here; labels in the backup, unreadable ones never quoted, none in a state | JVM unit | `:core:data` `DeviceLabelsTest` (8); `:app` `DeviceLabelsBackupTest` (3), `AskStateSourceTest` (+1) |
+| The app's client of that book; an answer that cannot be read is not quoted in the log; a device tells of itself every quarter of an hour at most, and asks to be forgotten | `:core:data` `DeviceBookClientTest` (7) |
+| The same client against the real routes of `totum serve`: after a restart, the file's rights, what a sign-out leaves, what is logged | `:cli` `DeviceRoutesTest` (6) |
+| 🟢 now, 🟡 today, ⚪ long ago; out of date by the newest release or the newest device; a country's flag | `:app` `HeardTest` (4) |
+
+What the real `server.py` answers is pinned by its own `server_test.py`, not together with the app.
+
 ## Marking an item unplayed resets play progress to zero (27 Dec 2026, ADR 310)
 
 | What | Test |
