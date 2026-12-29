@@ -134,6 +134,20 @@ class TheNextOneIsMadeReadyWhileAnotherPlaysTest {
     }
 
     @Test
+    fun `letting it go leaves alone what is open for another`() {
+        val next = walk(stream("two"), onlyPieces, early = true)
+        val file = walk(file("three"), wholeFiles, early = true)
+        val played = checkNotNull(walk(stream("two"), onlyPieces).load("Two", 0))
+
+        next.letGo()
+        file.letGo()
+
+        assertEquals(listOf(404, 404), listOf(next.url, file.url).map { status(checkNotNull(it)) })
+        assertEquals(200, status(played.url))
+        assertEquals(listOf("two"), shown)
+    }
+
+    @Test
     fun `what the TV refused of the item that plays is still remembered`() {
         val kind = FileKind("audio/mpeg")
         memory.refused("TV", null, kind, Rung.ORIGINAL)

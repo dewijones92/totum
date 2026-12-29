@@ -21,6 +21,7 @@ import com.dewijones92.totum.playback.cast.control.SubtitlesBeside
 import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
+import java.util.concurrent.CopyOnWriteArrayList
 
 public class WantedThere(
     public val item: CastItem,
@@ -48,6 +49,9 @@ internal interface Ways {
     fun goes(item: CastItem, receiver: String, url: String?)
 
     fun firstPieces(url: String)
+
+    /** It is not sent after all. Only what is at [urls] goes: the same item can be open once more for another. */
+    fun letGo(item: CastItem, urls: List<String>)
     fun <T> movingOn(mediaId: String, why: Why, open: () -> T): T
     fun tell(mediaId: String, facts: Sending.() -> Sending)
 }
@@ -88,6 +92,7 @@ public class SendingWalk internal constructor(
     private var refusedOnce = false
     private var wentLower = false
     private var isLoaded = false
+    private val given = CopyOnWriteArrayList<String>()
     private val first: Opened?
 
     init {
@@ -117,6 +122,8 @@ public class SendingWalk internal constructor(
     public fun makeFirstPieces() {
         first?.takeIf { it.file == null }?.let { ways.firstPieces(it.url) }
     }
+
+    public fun letGo(): Unit = ways.letGo(item, given)
 
     private fun theCase() = SendingCase(
         noOriginal = (look as? Look.None)?.why ?: (look as? Look.Whole)?.unless,
@@ -251,12 +258,14 @@ public class SendingWalk internal constructor(
     }
 
     private fun whole(look: Look, inPart: Boolean = false): Opened? {
-        val given = (look as? Look.Whole)?.let { ways.give(it, wanted) } ?: return null
-        return Opened(given.url, given.type, given.file.kind.picture, given.file, inPart, given.subtitles)
+        val file = (look as? Look.Whole)?.let { ways.give(it, wanted) } ?: return null
+        given += file.url
+        return Opened(file.url, file.type, file.file.kind.picture, file.file, inPart, file.subtitles)
     }
 
     private fun pieces(item: CastItem): Opened? {
         val url = ways.pieces(item, wanted.format, whyConverted()) ?: return null
+        given += url
         val shows = !item.listening && kind?.picture != false && wanted.showsAPicture(url)
         return Opened(url, CastFormat.mimeOf(url, wanted.format), shows)
     }
@@ -268,6 +277,7 @@ public class SendingWalk internal constructor(
             else -> Reason.CANNOT_PLAY_THIS_FORMAT
         }
         val url = ways.converted(item, wanted.format, because, lower = wentLower) ?: return null
+        given += url
         return Opened(url, CastFormat.mimeOf(url, wanted.format), picture = wanted.showsAPicture(url))
     }
 

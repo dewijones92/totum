@@ -3,7 +3,11 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.domain.QualityLabel
 import java.util.concurrent.ConcurrentHashMap
 
-public class TvVideos(private val tvs: CastTvPort) {
+public class TvVideos(
+    private val tvs: CastTvPort,
+    /** Nobody is told of these yet. */
+    private val waits: (mediaId: String) -> Boolean = { false },
+) {
     private val refusals = ConcurrentHashMap<String, String>()
     private val sent = ConcurrentHashMap<String, QualityLabel>()
 
@@ -30,5 +34,6 @@ public class TvVideos(private val tvs: CastTvPort) {
         publish()
     }
 
-    private fun publish(): Unit = tvs.videos(HashMap(refusals), HashMap(sent))
+    public fun publish(): Unit =
+        tvs.videos(refusals.filterKeys { !waits(it) }, sent.filterKeys { !waits(it) })
 }

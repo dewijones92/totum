@@ -2,9 +2,10 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import kotlin.concurrent.thread
 
 /** Everything that decides what is sent. With one of them changed, what was made ready is no longer right. */
 public data class ReadyFor(
@@ -20,10 +21,11 @@ public data class ReadyFor(
  * [letGo] gets each one that is not played after all.
  */
 public class NextThere(
-    private val letGo: (SendingWalk) -> Unit,
+    private val letGo: (SendingWalk) -> Unit = SendingWalk::letGo,
     private val waitMs: Long = WAIT_MS,
     private val now: () -> Long = System::currentTimeMillis,
-    private val runs: (() -> Unit) -> Unit = { work -> thread(name = "next-there", isDaemon = true) { work() } },
+    /** One after the other, so that the one before has gone when the same item is made ready once more. */
+    private val runs: (() -> Unit) -> Unit = oneByOne(),
 ) {
     private class Made(val of: ReadyFor, val sinceMs: Long) {
         val walk = CompletableFuture<SendingWalk?>()
@@ -105,4 +107,14 @@ public class NextThere(
     private companion object {
         const val WAIT_MS = 5_000L
     }
+}
+
+private const val IDLE_S = 10L
+
+private fun oneByOne(): (() -> Unit) -> Unit {
+    val worker = ThreadPoolExecutor(1, 1, IDLE_S, TimeUnit.SECONDS, LinkedBlockingQueue()) { work ->
+        Thread(work, "next-there").apply { isDaemon = true }
+    }
+    worker.allowCoreThreadTimeOut(true)
+    return worker::execute
 }

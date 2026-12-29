@@ -58,10 +58,15 @@ public class RendererWatch(
 
     public val isLoaded: Boolean get() = loaded
 
+    /** The last one ended by itself, and nothing was loaded after it. */
+    @Volatile public var endedWell: Boolean = false
+        private set
+
     public fun beforeLoad() {
         synchronized(lock) {
             generation++
             loaded = false
+            endedWell = false
             sawPlaying = false
             settled = false
             startJump = null
@@ -134,7 +139,7 @@ public class RendererWatch(
         var tick = 0
         var idle = 0
         while (true) {
-            Thread.sleep(pollMs)
+            Thread.sleep(untilTheNextLookMs())
             if (!loaded) {
                 synchronized(lock) {
                     if (++idle >= IDLE_TICKS && !loaded) {
@@ -146,6 +151,18 @@ public class RendererWatch(
             }
             idle = 0
             poll(extrasToo = tick++ % EXTRAS_EVERY == 0)
+        }
+    }
+
+    /** A usual look finds the end up to [pollMs] late, so near the end it looks more often. */
+    internal fun untilTheNextLookMs(): Long {
+        val now = latest?.takeIf { loaded && it.playing } ?: return pollMs
+        val leftMs = now.durationMs?.minus(now.positionAt(clock())) ?: return pollMs
+        val usual = leftMs < -CLOSE_TO_THE_END_MS || leftMs >= CLOSE_TO_THE_END_MS + pollMs
+        return when {
+            usual -> pollMs
+            leftMs <= CLOSE_TO_THE_END_MS -> pollMs.coerceAtMost(CLOSER_POLL_MS)
+            else -> leftMs - CLOSE_TO_THE_END_MS
         }
     }
 
@@ -197,6 +214,7 @@ public class RendererWatch(
                     )
                     loaded = false
                     verdict = seen.errored || !sawPlaying
+                    endedWell = verdict == false
                 }
             }
         }
@@ -239,5 +257,7 @@ public class RendererWatch(
         const val IDLE_TICKS = 30
         const val LOST_AFTER = 3
         const val START_TIMEOUT_MS = 20_000L
+        const val CLOSE_TO_THE_END_MS = 2_000L
+        const val CLOSER_POLL_MS = 200L
     }
 }

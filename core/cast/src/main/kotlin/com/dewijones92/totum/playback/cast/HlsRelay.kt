@@ -283,6 +283,11 @@ internal class HlsCasts(
     }
 
     @Synchronized
+    fun letGo(token: String) {
+        if (relays.remove(token) != null) kept.gone(token)
+    }
+
+    @Synchronized
     fun clear() {
         relays.clear()
         kept.clear()

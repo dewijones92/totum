@@ -180,6 +180,10 @@ internal class OriginalCasts(
         entries.values.removeAll { it.mediaId == mediaId }
     }
 
+    fun letGo(token: String) {
+        entries.remove(token)
+    }
+
     fun clear() = entries.clear()
 
     private fun pictureIn(item: CastItem, file: WholeFile): FoundVideo? =

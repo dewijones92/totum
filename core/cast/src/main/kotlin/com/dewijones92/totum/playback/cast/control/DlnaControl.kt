@@ -155,6 +155,7 @@ public class DlnaControl(
         load(CastLoad(url, contentType, title, startAtMs, picture))
 
     override fun load(what: CastLoad) {
+        val isStopped = watch.endedWell
         watch.beforeLoad()
         whyFailed = null
         val shown = what.picture && picturesListed
@@ -167,7 +168,7 @@ public class DlnaControl(
         val described =
             Didl.item(what.title, what.url, Didl.protocolInfo(mime, what.file), upnpClass, what.file, what.subtitles)
         try {
-            runCatching { transport("Stop", by = patientSoap) }
+            if (!isStopped) runCatching { transport("Stop", by = patientSoap) }
             transport(
                 "SetAVTransportURI",
                 "CurrentURI" to what.url,

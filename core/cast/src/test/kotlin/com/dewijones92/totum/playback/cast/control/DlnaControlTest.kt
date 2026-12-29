@@ -61,6 +61,33 @@ class DlnaControlTest {
         assertEquals("1", renderer.last("Play").args["Speed"])
     }
 
+    private fun loadAnother(c: DlnaControl): List<String> {
+        val before = renderer.actions().size
+        c.load("http://pi:8771/c/cd/hls.m3u8", "application/vnd.apple.mpegurl", "Two", 0, picture = false)
+        return renderer.actions().drop(before)
+    }
+
+    @Test
+    fun `after an item that ended by itself there is nothing to stop, and in every other case there may be`() {
+        val c = ready()
+        loadAnother(c)
+        c.poll()
+        assertEquals("one still plays", listOf("Stop", "SetAVTransportURI", "Play"), loadAnother(c))
+
+        c.poll()
+        renderer.transportState = "STOPPED"
+        c.poll()
+        assertEquals(listOf(false), ended)
+        assertEquals(listOf("SetAVTransportURI", "Play"), loadAnother(c))
+        assertEquals("one plays again", listOf("Stop", "SetAVTransportURI", "Play"), loadAnother(c))
+
+        renderer.transportState = "STOPPED"
+        renderer.transportStatus = "ERROR_OCCURRED"
+        c.poll()
+        assertEquals(listOf(false, true), ended)
+        assertEquals("it broke", listOf("Stop", "SetAVTransportURI", "Play"), loadAnother(c))
+    }
+
     private fun described(r: FakeRenderer): Pair<String, String> {
         val didl = r.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
         return didl.substringAfter("<upnp:class>").substringBefore("</upnp:class>") to

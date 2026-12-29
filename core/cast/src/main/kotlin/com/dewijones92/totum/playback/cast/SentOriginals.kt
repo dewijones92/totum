@@ -110,5 +110,7 @@ internal class SentOriginals(
 
     fun release(mediaId: String) = originals.release(mediaId)
 
+    fun letGo(token: String) = originals.letGo(token)
+
     fun clear() = originals.clear()
 }

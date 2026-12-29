@@ -87,7 +87,8 @@ public class CastStreamServer(
     /** What the last session measured on the way to this TV. */
     @Volatile
     private var linkKbps: Int? = null
-    private val videos = TvVideos(tvs)
+    private val early = ConcurrentHashMap.newKeySet<String>()
+    private val videos = TvVideos(tvs, waits = early::contains)
     private val facts = SendingFacts(tvs)
     private val inTheFilm = FilmSubtitles(tools)
     private val source = TheSource(atTheSource, lookMs)
@@ -333,6 +334,7 @@ public class CastStreamServer(
     public fun walk(wanted: WantedThere): SendingWalk {
         val mediaId = wanted.item.mediaId
         if (wanted.early) {
+            early += mediaId
             reach.comesLater(mediaId)
             tvs.sendings(mediaId)?.comesLater(mediaId)
         } else {
@@ -342,6 +344,7 @@ public class CastStreamServer(
     }
 
     private fun goesNow(mediaId: String) {
+        if (early.remove(mediaId)) videos.publish()
         reach.goes(mediaId)
         tvs.sendings(mediaId)?.goes(mediaId)
     }
@@ -361,6 +364,19 @@ public class CastStreamServer(
             val session = sessions[OriginalCasts.tokenOf(url)] ?: return
             kept.askedFor(session.token)
             session.makeFirstPieces()
+        }
+
+        override fun letGo(item: CastItem, urls: List<String>) {
+            val tokens = urls.map(OriginalCasts::tokenOf)
+            tokens.forEach(originals::letGo)
+            tokens.forEach(hlsCasts::letGo)
+            tokens.mapNotNull { sessions.remove(it) }.forEach { session ->
+                kept.gone(session.token)
+                latest.remove(item.mediaId, session)
+                session.close()
+            }
+            // One that is sent by now is not early any more, and what was told of it stays.
+            if (item.mediaId in early) release(item.mediaId)
         }
 
         override fun give(look: Look.Whole, wanted: WantedThere): Original.Given {
@@ -1201,6 +1217,7 @@ public class CastStreamServer(
         videos.forget(mediaId)
         failures.forget(mediaId)
         reach.letGo(mediaId)
+        early.remove(mediaId)
         // An item that steps down is let go only to be sent again, so what was tried stays told.
         if (mediaId !in resent.steppingDown) tvs.sendings(mediaId)?.forget(mediaId)
         Diag.log("cast", "$mediaId: released ${mine.size} session(s)")
@@ -1255,6 +1272,7 @@ public class CastStreamServer(
 
     public fun stopAll() {
         refusals.forgetTentative()
+        early.clear()
         reach.clear()
         failures.clear()
         startWatch.clear()
