@@ -340,7 +340,7 @@
     <string name="download_fact_began">🕐 Began: %1$s</string>
     <string name="download_fact_ended">🏁 Finished: %1$s</string>
     <string name="download_fact_stopped">🛑 Stopped: %1$s</string>
-    <string name="download_fact_again">🔁 Retry %1$d of %2$d, last time — %3$s</string>
+    <string name="download_fact_again">🔁 Retry %1$d of %2$d, last time: %3$s</string>
     <string name="download_fact_wifi_only">📶 May use Wi-Fi only</string>
     <string name="download_fact_any_network">📶 May use Wi-Fi and mobile data</string>
     <string name="download_fact_kept">📁 Kept on: %1$s</string>

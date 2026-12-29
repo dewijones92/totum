@@ -2818,7 +2818,7 @@ chain, from the download manager down, over a site that has only films.
 | What | Kind | Where |
 |---|---|---|
 | The speed over ten seconds, no time left before it is steady, another file is measured afresh | JVM unit | `:core:data` `PaceMeterTest` (5) |
-| Who asked, which file by which route, the speed and the tries, through the download manager; kept over a restart, gone with a deleted download, a limit to the file, a broken file; an older and a newer Pi | JVM | `:core:data` `ADownloadSaysWhatItIsTest` (9) |
+| Who asked, which file by which route, the speed and the tries, through the download manager; kept over a restart, gone with a deleted download, a limit to the file, a broken file, 200 downloads in a handful of writes, what is told before the file is read; an older and a newer Pi | JVM | `:core:data` `ADownloadSaysWhatItIsTest` (13) |
 | The Pi tells its facts with a job | JVM | `:cli` `HomeTorrentJobsTest` (a check more) |
 | The state dump has them, and no secret from a last fault | JVM | `:core:data` `AppStateBuilderTest` (1 new) |
 | What is told and in which order, nothing where nothing is known, the names of codecs, the time it is ready said once | JVM unit | `:app` `ToldDownloadTest` (10) |

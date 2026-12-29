@@ -31,6 +31,10 @@ file beside the downloads, `download-facts.json`: not in Room, because losing th
 cancelling a download takes its facts along. The speed is measured over the last ten seconds and is never written down; the time left is told only
 once the speed has been steady for five seconds. When nothing comes for five seconds, the speed goes.
 
+**Nobody waits for that file.** The manager is built on the main thread, and a tap on a row starts a download there. So what is told is known in memory at
+once, and the file is read and written beside it: at most one write a second, always of the newest state, and never two at the same time. What is told
+before the file has been read wins over the file. **A process that dies loses the last second of it.** That is accepted, as only words are lost.
+
 **The words are in one place** (`ToldDownload`, `DownloadFactsText.kt`), used by every page, by the notification and by the item page:
 
 | Where | What |

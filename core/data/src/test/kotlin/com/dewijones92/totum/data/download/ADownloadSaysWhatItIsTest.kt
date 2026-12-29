@@ -70,6 +70,7 @@ class ADownloadSaysWhatItIsTest {
         nowMs = { testScheduler.currentTime },
         clockMs = { NOON + testScheduler.currentTime },
         automaticMayUse = { !it.metered },
+        factsOn = StandardTestDispatcher(testScheduler),
     )
 
     private fun TestScope.newScope() = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
@@ -143,6 +144,7 @@ class ADownloadSaysWhatItIsTest {
 
         val second = newScope()
         val after = manager(second)
+        runCurrent()
 
         val told = after.told()!!
         assertEquals(AskedBy.A_PERSON, told.askedBy)
@@ -181,10 +183,10 @@ class ADownloadSaysWhatItIsTest {
         scope.cancel()
     }
 
-    private fun factsFile() = File(temp.root, DownloadFactsBook.FILE)
+    private fun factsFile() = File(temp.root, DownloadFactsFile.NAME)
 
     @Test
-    fun `the height that was asked for is told of a film, and never of a sound`() {
+    fun `the height that was asked for is told of a film, and never of a sound`() = runTest {
         val book = book()
 
         book.began(id, DownloadOrigin.HAND, soundOnly = false, mostHeight = 1080)
@@ -194,28 +196,120 @@ class ADownloadSaysWhatItIsTest {
         assertNull(book.byItem.value[id]?.mostHeight)
     }
 
-    private fun book() = DownloadFactsBook(factsFile(), clockMs = { 0L }, nowMs = { 0L })
+    private fun TestScope.book(clockMs: () -> Long = { 0L }, written: MutableList<String> = mutableListOf()) =
+        DownloadFactsBook(
+            DownloadFactsFile(factsFile()) { text ->
+                written += text
+                factsFile().writeText(text)
+            },
+            clockMs,
+            nowMs = { 0L },
+            backgroundScope,
+            StandardTestDispatcher(testScheduler),
+        )
+
+    private fun TestScope.secondsGoBy(seconds: Int) = advanceTimeBy(seconds * DownloadFactsBook.WRITE_EVERY_MS + 1)
 
     @Test
-    fun `the file has a limit, and the oldest go first`() {
+    fun `the file has a limit, and the oldest go first`() = runTest {
         var now = 0L
-        val book = DownloadFactsBook(factsFile(), clockMs = { now }, nowMs = { 0L })
+        val book = book(clockMs = { now })
         repeat(DownloadFactsBook.MOST_KEPT + 2) {
             now = it.toLong()
             book.began(MediaItemId("$it"), DownloadOrigin.HAND, soundOnly = true)
         }
+        secondsGoBy(1)
 
-        val kept = book().byItem.value.keys
+        val kept = DownloadFactsFile(factsFile()).read().keys
 
         assertEquals(DownloadFactsBook.MOST_KEPT, kept.size)
         assertFalse(MediaItemId("0") in kept || MediaItemId("1") in kept)
+        assertEquals("and in memory", kept, book.byItem.value.keys)
     }
 
     @Test
-    fun `a broken file is no reason to stop`() {
-        factsFile().writeText("{ not json")
+    fun `two hundred downloads are a handful of writes, and the last one is in the file`() = runTest {
+        val written = mutableListOf<String>()
+        val book = book(written = written)
+        runCurrent()
 
-        assertEquals(emptyMap<MediaItemId, DownloadFacts>(), book().byItem.value)
+        repeat(200) {
+            val one = MediaItemId("$it")
+            book.began(one, DownloadOrigin.HAND, soundOnly = true)
+            book.came(one, theSound)
+            assertEquals("known at once", theSound, book.byItem.value[one]?.came)
+            advanceTimeBy(10)
+        }
+        assertTrue("${written.size} writes in two seconds", written.size in 1..3)
+        secondsGoBy(1)
+
+        assertTrue("${written.size} writes in all", written.size <= 4)
+        assertEquals(book.byItem.value, DownloadFactsFile(factsFile()).read())
+        assertEquals(200, book.byItem.value.size)
+
+        val before = written.size
+        secondsGoBy(10)
+        assertEquals("nothing is written without news", before, written.size)
+    }
+
+    @Test
+    fun `nobody waits for the disk, and news within a second is written together`() = runTest {
+        val written = mutableListOf<String>()
+        val book = book(written = written)
+        runCurrent()
+        book.began(id, DownloadOrigin.HAND, soundOnly = true)
+        assertTrue("the caller does not wait for the disk", written.isEmpty())
+        runCurrent()
+        assertEquals(1, written.size)
+
+        book.came(id, theSound)
+        book.ended(id)
+        advanceTimeBy(DownloadFactsBook.WRITE_EVERY_MS - 1)
+        assertEquals("not again within the second", 1, written.size)
+        secondsGoBy(1)
+
+        assertEquals("both in one write", 2, written.size)
+        assertEquals(book.byItem.value, DownloadFactsFile(factsFile()).read())
+    }
+
+    @Test
+    fun `what is told before the file is read wins over the file`() = runTest {
+        val gone = MediaItemId("gone")
+        val old = MediaItemId("old")
+        val finished = DownloadFacts(AskedBy.THE_APP, 1, 2, soundOnly = true)
+        DownloadFactsFile(factsFile()).write(mapOf(id to finished, gone to finished, old to finished))
+
+        val book = book(clockMs = { 9L })
+        book.began(id, DownloadOrigin.HAND, soundOnly = false, mostHeight = 1080)
+        book.forget(gone)
+        assertEquals("not read yet", setOf(id), book.byItem.value.keys)
+        secondsGoBy(2)
+
+        val asked = DownloadFacts(AskedBy.A_PERSON, 9, soundOnly = false, mostHeight = 1080)
+        assertEquals(mapOf(id to asked, old to finished), book.byItem.value)
+        assertEquals("on the disk too", book.byItem.value, DownloadFactsFile(factsFile()).read())
+    }
+
+    @Test
+    fun `a download that goes on after a restart keeps its beginning, though the file is read later`() = runTest {
+        DownloadFactsFile(factsFile())
+            .write(mapOf(id to DownloadFacts(AskedBy.THE_APP, 1, soundOnly = true, came = theSound)))
+
+        val book = book(clockMs = { 9L })
+        book.began(id, DownloadOrigin.AUTOMATIC, soundOnly = true)
+        runCurrent()
+
+        assertEquals(1L, book.byItem.value[id]?.beganAtMs)
+        assertEquals(theSound, book.byItem.value[id]?.came)
+    }
+
+    @Test
+    fun `a broken file is no reason to stop`() = runTest {
+        factsFile().writeText("{ not json")
+        val book = book()
+        runCurrent()
+
+        assertEquals(emptyMap<MediaItemId, DownloadFacts>(), book.byItem.value)
     }
 
     @Test

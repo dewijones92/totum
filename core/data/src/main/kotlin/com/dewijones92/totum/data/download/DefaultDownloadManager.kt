@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
@@ -37,6 +38,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Routes every download through one [strategy] and records progress in the
@@ -61,6 +63,7 @@ public class DefaultDownloadManager(
     private val health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
     private val captions: CaptionKeeper = CaptionKeeper.NONE,
     private val tellTooBig: (TooBigForItsSound) -> Unit = {},
+    factsOn: CoroutineContext = Dispatchers.IO,
 ) : DownloadManager {
 
     private val notes = DownloadNotes(File(downloadDir, NOTES_FILE))
@@ -75,7 +78,8 @@ public class DefaultDownloadManager(
 
     private val phases = DownloadPhases(clockMs)
 
-    private val book = DownloadFactsBook(File(downloadDir, DownloadFactsBook.FILE), clockMs, nowMs)
+    private val book =
+        DownloadFactsBook(DownloadFactsFile(File(downloadDir, DownloadFactsFile.NAME)), clockMs, nowMs, scope, factsOn)
 
     private val told = WhatDownloadsSay(store, phases, upgrades, book, automaticMayUse)
 

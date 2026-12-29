@@ -193,7 +193,7 @@ class ADownloadSaysWhatItIsOnItsPageTest {
             "↪️ Tried before that: 🎧 yt-dlp says there is no sound by itself",
             "📋 To choose from: no sound by itself, 3 films with sound",
             "🤖 Started by the app",
-            "🔁 Retry 2 of 5, last time — the connection broke",
+            "🔁 Retry 2 of 5, last time: the connection broke",
             "📶 May use Wi-Fi only",
             "📁 Kept on: 📱 Phone · $ROOM free",
         ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
@@ -231,7 +231,7 @@ class ADownloadSaysWhatItIsOnItsPageTest {
         TestShots.take("download-facts-failed")
         button.performClick()
 
-        compose.onNodeWithText("❌ $onlyAFilm").assertExists()
+        compose.onNode(hasText(onlyAFilm) and inTheSheet).assertExists()
         compose.onNode(hasText("🎬 Fetch it anyway") and inTheSheet).performScrollTo().performClick()
 
         assertEquals(listOf(failed.id), retried)

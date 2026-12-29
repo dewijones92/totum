@@ -12,7 +12,8 @@ import java.util.Locale
 
 @Suppress("CyclomaticComplexMethod")
 internal fun FactLine.text(resources: Resources, nowMs: Long = System.currentTimeMillis()): String = when (this) {
-    is FactLine.Fault -> resources.getString(R.string.download_fact_fault, reason)
+    is FactLine.Fault ->
+        reasonWithOneEmoji(reason) { resources.getString(R.string.download_fact_fault, it) }
     is FactLine.Waits -> transferText(resources, transfer)
     FactLine.NotKnownYet -> resources.getString(R.string.download_fact_not_known_yet)
     is FactLine.File -> resources.getString(R.string.download_fact_file, fileFacts(resources, this))
