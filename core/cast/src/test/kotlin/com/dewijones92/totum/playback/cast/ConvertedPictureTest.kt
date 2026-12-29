@@ -35,6 +35,13 @@ class ConvertedPictureTest {
     private fun ConvertedPicture.ready(maxHeight: Int = 1080, soundUs: Long? = null) =
         apply { prepare(maxHeight, null, soundUs) }
 
+    /** A run that has ended has also said how slow it was. */
+    private fun FakePictureEngine.holdsCodecsFor(runs: Int) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (open.get() != runs && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals("runs that hold codecs", runs, open.get())
+    }
+
     private fun times(piece: ByteArray): Pair<Long, Int> {
         val tfdt = piece.indexOfAscii("tfdt")
         val trun = piece.indexOfAscii("trun")
@@ -116,9 +123,7 @@ class ConvertedPictureTest {
         Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
         val engine = FakePictureEngine(PictureProbe("video/hevc", 1920, 1080, 4_000_000_000), clock)
         val picture = picture(engine, idleMs = 100).ready()
-        val deadline = System.currentTimeMillis() + 10_000
-        while (engine.open.get() > 0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
-        assertEquals("runs that hold codecs", 0, engine.open.get())
+        engine.holdsCodecsFor(runs = 0)
 
         assertEquals(List(6) { it * 4_000L to 100 }, List(6) { times(picture.segment(it, none)) })
         assertEquals(listOf(0L, 16_000_000L), engine.plans.map { it.startUs }.take(2))
@@ -136,6 +141,7 @@ class ConvertedPictureTest {
         val picture = picture(engine).ready()
 
         listOf(100, 200, 300, 400).forEach { picture.segment(it, none) }
+        engine.holdsCodecsFor(runs = 1)
         assertEquals(emptyList<String>(), fellBehind.toList())
     }
 
