@@ -37,7 +37,7 @@ before the testing stretch, 87.5% after
 | What the home server keeps of a device: its last word only; a new sign-in in the place of the old; nothing of one that signed out; an end to lengths and numbers | `:core:data` `DeviceBookTest` (7) |
 | A label of everyday words, or a name that is only this device's model, leaves a report as it was; one that tells something is taken out | JVM unit: `:app` `PrivateDeviceWordsTest` (3) |
 | A label follows its device to a new sign-in by the letters in the name, and never a twin's; a restore leaves what is labelled here; labels in the backup, unreadable ones never quoted, none in a state | JVM unit: `:core:data` `DeviceLabelsTest` (8); `:app` `DeviceLabelsBackupTest` (3), `AskStateSourceTest` (+1) |
-| The labels and notes that were written about the devices, their file and its name are in no state dump: the real file, and a dump built from the app's own files | instrumented `LabelsOfDevicesAreInNoStateDumpTest`; `:core:data` `StateDumpTest` |
+| The labels, the notes and what is in their file are in no state dump: the real file, and a dump built from the app's own files | instrumented `LabelsOfDevicesAreInNoStateDumpTest`; `:core:data` `StateDumpTest` |
 | The app's client of that book; an answer that cannot be read is not quoted in the log; a device tells of itself every quarter of an hour at most, and asks to be forgotten | `:core:data` `DeviceBookClientTest` (7) |
 | The same client against the real routes of `totum serve`: after a restart, the file's rights, what a sign-out leaves, what is logged | `:cli` `DeviceRoutesTest` (6) |
 | 🟢 now, 🟡 today, ⚪ long ago; out of date by the newest release or the newest device; a country's flag | `:app` `HeardTest` (4) |
