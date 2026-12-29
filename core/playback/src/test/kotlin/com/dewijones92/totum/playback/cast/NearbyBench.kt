@@ -5,7 +5,13 @@ import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.io.IOException
+import java.util.concurrent.Delayed
 import java.util.concurrent.Executor
+import java.util.concurrent.FutureTask
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 internal class FakeCastControl(
     override val format: CastFormat = CastFormat.HLS,
@@ -98,6 +104,8 @@ internal fun bridge(
     leaveItsPieces: (String, Long) -> Long = { _, tvMs -> tvMs },
     sendings: (String) -> SendingRecorder? = { null },
     onPhotoFailed: () -> Unit = {},
+    scheduler: ScheduledExecutorService? = null,
+    pollIntervalMs: Long = CastControlBridge.POLL_INTERVAL_MS,
 ): CastControlBridge<FakeItem> = CastControlBridge(
     itemMeta = { NearbyItemMeta(it.id, it.title, it.durationMs) },
     urlFor = urlFor,
@@ -113,8 +121,38 @@ internal fun bridge(
     onPhotoFailed = onPhotoFailed,
     now = now,
     io = io,
-    scheduler = null,
+    scheduler = scheduler,
+    pollIntervalMs = pollIntervalMs,
 )
+
+/** Asks the device only when a test says so, and only while the bridge wants it asked. */
+internal class PollsByHand : ScheduledThreadPoolExecutor(1) {
+    private val wanted = mutableListOf<Runnable>()
+
+    val howMany: Int get() = wanted.size
+
+    fun tick() = wanted.toList().forEach(Runnable::run)
+
+    override fun scheduleWithFixedDelay(
+        command: Runnable,
+        initialDelay: Long,
+        delay: Long,
+        unit: TimeUnit,
+    ): ScheduledFuture<*> {
+        wanted += command
+        return Asked { wanted -= command }
+    }
+
+    private class Asked(private val onCancel: () -> Unit) : FutureTask<Unit>({ }), ScheduledFuture<Unit> {
+        override fun done() {
+            if (isCancelled) onCancel()
+        }
+
+        override fun getDelay(unit: TimeUnit): Long = 0L
+
+        override fun compareTo(other: Delayed): Int = 0
+    }
+}
 
 internal fun FakeCastControl.hears(
     player: CastControlBridge<FakeItem>,

@@ -176,4 +176,44 @@ class TimeMappedCastPlayerTest {
         cast.play()
         assertEquals(listOf("setPlayWhenReady[false]", "play[]"), told)
     }
+
+    private fun here(id: String, plays: Boolean = false) = stubPlayer { method, _ ->
+        when (method) {
+            "getCurrentMediaItem" -> MediaItem.Builder().setMediaId(id).build()
+            "getPlayWhenReady" -> plays
+            else -> Unanswered
+        }
+    }
+
+    @Test
+    fun `the item that waits here since the link broke is where the TV is now`() {
+        val cast = castOf(null)
+        val has = OnTheTv("episode", atMs = 160_000, isPlaying = true)
+
+        assertEquals(160_000L, cast.placeOf(has, here("episode")))
+        assertEquals("paused there", 160_000L, cast.placeOf(has.copy(isPlaying = false), here("episode")))
+    }
+
+    @Test
+    fun `the place here stays when the TV has another item or none, and when it is played here meanwhile`() {
+        val cast = castOf(null)
+        val has = OnTheTv("episode", atMs = 160_000, isPlaying = true)
+
+        assertEquals(null, cast.placeOf(null, here("episode")))
+        assertEquals(null, cast.placeOf(has.copy(itemId = null), here("episode")))
+        assertEquals(null, cast.placeOf(has, here("another")))
+        assertEquals(null, cast.placeOf(has, here("episode", plays = true)))
+        assertEquals(null, cast.placeOf(has, null))
+    }
+
+    @Test
+    fun `the times of a stream with cut silences are still known after its server has let go of it`() {
+        var served: CastTimeline? = cut
+        val cast = TimeMappedCastPlayer(tv, { served }, ticker)
+        tvPositionMs = 100_000
+        assertEquals(200_000L, cast.currentPosition)
+        served = null
+
+        assertEquals(240_000L, cast.placeOf(OnTheTv("episode", atMs = 120_000, isPlaying = true), here("episode")))
+    }
 }

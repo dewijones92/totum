@@ -249,6 +249,7 @@ import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.downloads.home.PrefsKeptAtHome
 import com.dewijones92.totum.downloads.home.chosenForHome
 import com.dewijones92.totum.downloads.home.sendHome
+import com.dewijones92.totum.downloads.home.tellBigForItsSound
 import com.dewijones92.totum.downloads.home.tellLargerThanAsked
 import com.dewijones92.totum.downloads.observeStandings
 import com.dewijones92.totum.durations.LengthBackfill
@@ -306,6 +307,9 @@ import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.SharedPrefsLastRunStore
 import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.karaoke.PrefsKaraokeChoices
+import com.dewijones92.totum.karaoke.SongVolumes
+import com.dewijones92.totum.karaoke.songTracksDir
+import com.dewijones92.totum.karaoke.songVolumesFor
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.KidMode
 import com.dewijones92.totum.kidlock.KidRules
@@ -374,6 +378,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackTee
 import com.dewijones92.totum.playback.PlaybackVitals
+import com.dewijones92.totum.playback.QueueStays
 import com.dewijones92.totum.playback.SharedPrefsPlaybackSpeedStore
 import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.playback.SleepTimer
@@ -392,6 +397,7 @@ import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.playback.handOverFinishedDownloads
 import com.dewijones92.totum.playback.playRelatedAfterQueue
 import com.dewijones92.totum.playback.preloadableUrl
+import com.dewijones92.totum.playback.queueStaysAfter
 import com.dewijones92.totum.playback.startActiveModes
 import com.dewijones92.totum.playback.startPlaybackContext
 import com.dewijones92.totum.playback.startStreamRecovery
@@ -630,6 +636,7 @@ interface AppContainer {
     val jellyfin: JellyfinApi?
     val karaoke: Karaoke
     val songWords: SongWordsFinder
+    val songVolumes: SongVolumes
     val phoneMedia: PhoneMediaServices
     val trail: TrailNavigation
     val askCopies: AskCopies
@@ -882,6 +889,7 @@ interface AppContainer {
     val recentActions: RecentActions
     val exploreMode: ExploreMode
     val activeModes: StateFlow<List<ActiveMode>>
+    val queueStays: QueueStays
     val lastRuns: LastRuns
     val queueTidy: QueueTidy
     val mobileData: MobileDataMeter
@@ -1594,6 +1602,10 @@ class DefaultAppContainer(
 
     override val karaoke: Karaoke by lazy { Karaoke(PrefsKaraokeChoices(context), textFetcher) }
 
+    override val songVolumes: SongVolumes by lazy {
+        songVolumesFor(this, context, transferClient).also { it.start(applicationScope) }
+    }
+
     override val songWords: SongWordsFinder by lazy {
         SongWordsFinder(
             LrcLib.askedBy(BuildConfig.VERSION_NAME, httpClient, File(context.cacheDir, "song-words")),
@@ -1687,6 +1699,7 @@ class DefaultAppContainer(
             automaticMayUse = { signal -> autoDownloadAllowedOn(metered = signal.metered) },
             health = networkHealth,
             captions = downloadedCaptions,
+            tellTooBig = { tellBigForItsSound(context, it) },
         )
     }
 
@@ -2123,6 +2136,7 @@ class DefaultAppContainer(
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
+                songTracksBytes = { songTracksDir(context).listFiles().orEmpty().sumOf { it.length() } },
                 features = {
                     featureDiagnostics(
                         morning = aiFeatures.morningStore.state.value,
@@ -2300,7 +2314,8 @@ class DefaultAppContainer(
             atHome = homeDownloads::atHome,
             tallestHere = { playbackController.tallestWhereItPlays(tallestHere) },
             decodesAtAll = { height -> phoneCodecs.decodesAtAll(height) },
-            lookUpKaraoke = karaoke::lookUp,
+            lookUpKaraoke = { route -> karaoke.lookUp(route)?.also { songVolumes.beforeItStarts(route.song) } },
+            playsTheOtherFile = { id -> songVolumes.playsTheOtherFile(id) },
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.
             offline = ::isOffline,
@@ -2851,6 +2866,14 @@ class DefaultAppContainer(
     override val exploreMode: ExploreMode by lazy { exploreModeFor(this) }
     override val activeModes: StateFlow<List<ActiveMode>> by lazy {
         activeModesFor(this).stateIn(applicationScope, SharingStarted.Eagerly, emptyList())
+    }
+    override val queueStays: QueueStays by lazy {
+        QueueStays(
+            after = queueStaysAfter(this, autoAdvancer.staysAfter)
+                .stateIn(applicationScope, SharingStarted.WhileSubscribed(), null),
+            setAutoPlayNext = appPreferences::setAutoPlayNext,
+            goOn = autoAdvancer::goOnAfterAll,
+        )
     }
 
     override val lastRuns: LastRuns by lazy {

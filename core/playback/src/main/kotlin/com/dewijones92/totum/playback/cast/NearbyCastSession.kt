@@ -79,6 +79,7 @@ internal class NearbyCastSession(
 
     init {
         status.onFileGone = controlPlayer::fileGone
+        status.onFetched = controlPlayer::fetched
     }
 
     fun connect(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean = true) {
@@ -252,11 +253,7 @@ internal class NearbyCastSession(
             problem = "⚠️ ${name ?: "Device"} disconnected: $reason",
             volumePercent = null,
         )
-        if (session.current() === player) {
-            status.connected(null)
-            session.switchTo(session.phone)
-            streams.stopAll()
-        }
+        if (session.current() === player) session.wentAway(reason, null)
     }
 
     companion object {

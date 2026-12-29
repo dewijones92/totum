@@ -7,12 +7,16 @@ import com.dewijones92.totum.data.net.HttpTextFetcher
 import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.KaraokeSongId
 import com.dewijones92.totum.domain.PlayRoute
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration
 
 /** The owner's karaoke page, as the phone uses it (ADR 305). */
 class Karaoke(
@@ -33,13 +37,50 @@ class Karaoke(
     /** The songs looked up so far that the page has both with and without the singer. */
     val withBothVersions: StateFlow<Set<KaraokeSongId>> = _withBothVersions.asStateFlow()
 
+    /** The choice that the file which was last given out for a song was picked by. */
+    private val pickedFor = MutableStateFlow<Map<KaraokeSongId, Singer>>(emptyMap())
+
+    /** The choice for which the page was last asked for a file, whatever it said; empty after a new choice. */
+    private val askedFor = MutableStateFlow<Map<KaraokeSongId, Singer>>(emptyMap())
+
+    private val startsAt = MutableStateFlow<Map<KaraokeSongId, Duration>>(emptyMap())
+
+    /**
+     * Where [song] starts in the file that was last given out for it. Only the file says so: a film on a TV, or one
+     * whose picture was given up, shows no picture here and still has what comes before the song.
+     */
+    fun startsAtMs(song: KaraokeSongId): Flow<Long> =
+        startsAt.map { it[song]?.inWholeMilliseconds ?: 0 }.distinctUntilChanged()
+
+    private val _withParts = MutableStateFlow<Map<KaraokeSongId, KaraokeTracks>>(emptyMap())
+
+    /** The songs looked up so far whose parts the page has one by one. */
+    val withParts: StateFlow<Map<KaraokeSongId, KaraokeTracks>> = _withParts.asStateFlow()
+
     fun setAddress(address: String) {
         choices.setAddress(address)
         last = null
         _withBothVersions.value = emptySet()
+        _withParts.value = emptyMap()
     }
 
-    fun setSinger(singer: Singer) = choices.setSinger(singer)
+    fun setSinger(singer: Singer) = choosing { choices.setSinger(singer) }
+
+    fun setVolumes(volumes: TrackVolumes?, singerBackAt: Float? = null) =
+        choosing { choices.setVolumes(volumes, singerBackAt) }
+
+    private fun choosing(choose: () -> Unit) {
+        val before = settings.value.singer
+        choose()
+        if (settings.value.singer != before) askedFor.value = emptyMap()
+    }
+
+    /** Whether the page has another file of [song] for what is chosen now than the one that was last given out. */
+    fun hasAnotherFileNow(song: KaraokeSongId): Boolean =
+        song in withBothVersions.value && pickedFor.value[song] != settings.value.singer
+
+    /** Whether the page was asked for that file already since the choice was made, and did not give it. */
+    fun wasAskedForIt(song: KaraokeSongId): Boolean = askedFor.value[song] == settings.value.singer
 
     /**
      * Always asks the page. When the address was changed meanwhile, the answer is dropped
@@ -71,18 +112,37 @@ class Karaoke(
     /** Where [route]'s song plays from right now, or null when the page cannot say. */
     suspend fun lookUp(route: PlayRoute.KaraokeStream): PlayRoute.AudioStream? {
         val kind = if (route.soundOnly) KaraokeFileKind.SOUND else KaraokeFileKind.FILM
-        val (asked, singer) = settings.value
+        val chosen = settings.value
+        val asked = chosen.address
+        val singer = chosen.singer
+        askedFor.update { it + (route.song to singer) }
         val answer = KaraokePage({ asked }, reader).lookUp(route.song, kind, singer)
         Diag.log(
             "karaoke",
             "dewidebug ${route.playable.item.id.value} $kind singer=$singer -> " +
-                answer.inWords { "singer=${it.choice.file.singer} canSwitch=${it.choice.canSwitch}" },
+                answer.inWords {
+                    val file = it.choice.file
+                    "singer=${file.singer} canSwitch=${it.choice.canSwitch} startsAt=${file.songStartsAt} " +
+                        "parts=${it.tracks?.parts}"
+                },
         )
         val found = answer.orNull()?.takeIf { asked == settings.value.address } ?: return null
         remember(listOf(found.song))
         _withBothVersions.update { if (found.choice.canSwitch) it + route.song else it - route.song }
+        pickedFor.update { it + (route.song to singer) }
+        startsAt.update { it + (route.song to found.choice.file.songStartsAt) }
+        _withParts.update { songs -> found.tracks?.let { songs + (route.song to it) } ?: (songs - route.song) }
         val item = route.playable.item.copy(mediaUrl = found.choice.file.address, thumbnailUrl = found.song.picture)
         return PlayRoute.AudioStream(route.playable.copy(item = item), viaAudioOnlyUrl = route.soundOnly)
+    }
+
+    /** The words of [song], timed from where the song starts. [startsAtMs] says where that is in what plays. */
+    suspend fun words(song: KaraokeSongId): KaraokeAnswer<List<SungLine>> {
+        val asked = settings.value.address
+        val answer = KaraokePage({ asked }, reader).words(song)
+        val told = answer.inWords { "${it.size} line(s)" }
+        Diag.log("karaoke", "dewidebug ${KaraokeIds.id(song).value} words -> $told")
+        return answer.takeIf { asked == settings.value.address } ?: KaraokeAnswer.No(KaraokeProblem.SONG_IS_GONE)
     }
 
     private fun keep(address: String, songs: List<KaraokeSong>?) {

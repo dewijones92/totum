@@ -1,6 +1,9 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Carries
+import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
@@ -11,6 +14,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StreamTee
 import com.dewijones92.totum.domain.TeeOutcome
 import com.dewijones92.totum.domain.TeeProgress
+import com.dewijones92.totum.domain.WhatCame
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.fillingSilenceFrom
 import com.dewijones92.totum.domain.isPermanent
@@ -122,7 +126,8 @@ class DefaultDownloadManagerTest {
             advanceTimeBy(6_000)
             runCurrent()
 
-            assertEquals(DownloadState.Downloading(10, 58), store.puts.last())
+            val came = WhatCame(DownloadRoute.FROM_THE_STREAM, FetchedFormat(Carries.SOUND, sizeBytes = 58))
+            assertEquals(DownloadState.Downloading(10, 58, came = came), store.puts.last())
         }
 
     @Test

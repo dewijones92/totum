@@ -117,7 +117,7 @@ class ADownloadSkipsCodecsThePhoneCannotPlayTest {
 
     @Test
     fun `a sound-only download never asks about video codecs`() = runTest {
-        assertEquals("ba/b", selector(audioOnly = true, maxHeight = 480, avoid = { listOf("av01") }))
+        assertEquals("ba", selector(audioOnly = true, maxHeight = 480, avoid = { listOf("av01") }))
         assertEquals(emptyList<Int?>(), askedFor)
     }
 }

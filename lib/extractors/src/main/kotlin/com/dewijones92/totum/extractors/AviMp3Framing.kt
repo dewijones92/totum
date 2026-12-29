@@ -32,7 +32,9 @@ internal class AviMp3Framing(private val delegate: ExtractorsFactory) : Extracto
     override fun createExtractors(): Array<Extractor> = delegate.createExtractors().map(::framed).toTypedArray()
 
     override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
-        delegate.createExtractors(uri, responseHeaders).map(::framed).toTypedArray()
+        delegate.createExtractors(uri, responseHeaders).map(::framed)
+            .map { if (uri.hasSongTracks()) LabelsSongTracks(it) else it }
+            .toTypedArray()
 
     override fun experimentalSetTextTrackTranscodingEnabled(textTrackTranscodingEnabled: Boolean): ExtractorsFactory =
         apply { delegate.experimentalSetTextTrackTranscodingEnabled(textTrackTranscodingEnabled) }

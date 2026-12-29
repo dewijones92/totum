@@ -144,6 +144,8 @@ class PlaybackQueue(
      */
     private val decodesAtAll: (height: Int) -> Boolean = { true },
     private val lookUpKaraoke: suspend (PlayRoute.KaraokeStream) -> PlayRoute.AudioStream? = { null },
+    /** A karaoke song whose singer was switched on or off without a new start; no other device can do that. */
+    private val playsTheOtherFile: (MediaItemId) -> Boolean = { false },
     /**
      * Whether there is no usable network right now.
      *
@@ -1496,7 +1498,7 @@ class PlaybackQueue(
     private val modeSwitch = QueueModeSwitch(controller, {
         playingNow
     }, { playNow(it, byYou = false) }) { item, position, video ->
-        becameCurrent(item, fresh = true, reason = null)
+        becameCurrent(item, fresh = true, reason = null, isSwitch = true)
         if (position <= 0) origins.starting(item.item.id)
         route(item, position, forceVideo = video)
     }
@@ -1521,20 +1523,23 @@ class PlaybackQueue(
         val state = controller.state.value?.takeIf { it.itemId == id && !it.hasEnded }
         if (now == null || state == null || item.pictureForSwitching != Picture.YES) return false
         val wanted = decide(item).sound
-        if (wanted.isSound == now.isSound) {
+        val otherFile = playsTheOtherFile(id)
+        if (wanted.isSound == now.isSound && !otherFile) {
             _soundOrPicture.compareAndSet(id to now, id to wanted)
             return false
         }
-        Diag.log("playback", "dewidebug ${id.value} goes from $now to $wanted on ${device ?: "this phone"}")
-        controller.disarmNext("${id.value} changes between sound and picture for another device")
+        val where = device ?: "this phone"
+        Diag.log("playback", "dewidebug ${id.value} goes from $now to $wanted on $where, otherFile=$otherFile")
+        controller.disarmNext("${id.value} gets another file for another device")
         val changed = rescueIntent.keeping(id, "switch", "the device changed") {
             play(item, state.positionMs, retry = true)
         }
         if (!changed) {
-            val stays = if (wanted.isSound) now else SoundOrPicture.Sound(SoundWhy.PICTURE_NOT_LOADED)
+            val pictureIsMissing = now.isSound && !wanted.isSound
+            val stays = if (pictureIsMissing) SoundOrPicture.Sound(SoundWhy.PICTURE_NOT_LOADED) else now
             _soundOrPicture.compareAndSet(id to wanted, id to stays)
+            if (pictureIsMissing) _notices.tryEmit(QueueNotice.StaysWithoutItsPicture(item, device))
         }
-        if (!changed && !wanted.isSound) _notices.tryEmit(QueueNotice.StaysWithoutItsPicture(item, device))
         return changed
     }
 
@@ -1660,7 +1665,13 @@ class PlaybackQueue(
     private var choices = 0L
     private var armedAtChoice: Long? = null
 
-    private fun becameCurrent(queued: PlayableItem, fresh: Boolean, reason: PlayReason?) {
+    /** [isSwitch]: between sound and picture. Nobody asked for the item afresh, so a jump in it still counts. */
+    private fun becameCurrent(
+        queued: PlayableItem,
+        fresh: Boolean,
+        reason: PlayReason?,
+        isSwitch: Boolean = false,
+    ) {
         plays++
         if (fresh) choices++
         if (fresh && reason?.wentOnByItself == false) asksToPlay.update { it + 1 }
@@ -1681,6 +1692,7 @@ class PlaybackQueue(
             followedByItself = queued.item.id.takeIf { reason?.wentOnByItself == true }
             pictureRule.startsAfresh()
             launcher.startsAfresh()
+            if (!isSwitch) controller.jumps.startedAfresh(queued.item.id)
             rescueIntent.freshPlay(queued.item.id)
             _freshStarts.tryEmit(queued.item.id)
         }

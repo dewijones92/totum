@@ -28,6 +28,7 @@ kotlin {
 dependencies {
     api(project(":core:cast"))
     api(project(":core:domain"))
+    api(project(":core:karaoke"))
     api(project(":core:sound"))
     implementation(project(":lib:extractors"))
     api(project(":lib:sabr"))
@@ -48,6 +49,7 @@ dependencies {
     implementation(libs.play.services.cast.framework)
 
     testImplementation(project(":core:data"))
+    testImplementation(testFixtures(project(":core:cast")))
     testImplementation(testFixtures(project(":lib:common")))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

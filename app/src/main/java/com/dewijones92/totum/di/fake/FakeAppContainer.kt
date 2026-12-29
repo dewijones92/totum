@@ -121,6 +121,9 @@ import com.dewijones92.totum.jobs.InMemoryLastRunStore
 import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.karaoke.InMemoryKaraokeChoices
 import com.dewijones92.totum.karaoke.Karaoke
+import com.dewijones92.totum.karaoke.NoSongPlayer
+import com.dewijones92.totum.karaoke.SongTracksMaker
+import com.dewijones92.totum.karaoke.SongVolumes
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kids.InMemoryKidsStore
 import com.dewijones92.totum.kids.KidsCorner
@@ -155,6 +158,7 @@ import com.dewijones92.totum.playback.ExploreMode
 import com.dewijones92.totum.playback.NoOpPlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
+import com.dewijones92.totum.playback.QueueStays
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
@@ -416,6 +420,15 @@ class FakeAppContainer(
     }
 
     override val operations: Operations = Operations()
+    override val songVolumes: SongVolumes = SongVolumes(
+        karaoke,
+        SongTracksMaker(File("nowhere"), ending = ".wav", fetch = { null }, decode = { null }),
+        NoSongPlayer,
+        operations,
+        metered = { false },
+        label = "the parts",
+    )
+
     override val sharedPages: SharedPages by lazy { sharedPagesOf(this) }
 
     override val homeServerSignIn: HomeServerSignIn by lazy {
@@ -548,6 +561,7 @@ class FakeAppContainer(
 
     override val recentActions: RecentActions = RecentActions()
     override val activeModes: StateFlow<List<ActiveMode>> = MutableStateFlow(emptyList())
+    override val queueStays: QueueStays = QueueStays(MutableStateFlow(null), {}, {})
     override val lastRuns: LastRuns = LastRuns(InMemoryLastRunStore())
     override val queueTidy: QueueTidy by lazy {
         QueueTidy(playbackQueue, playbackProgressStore, downloadManager, { emptySet() })

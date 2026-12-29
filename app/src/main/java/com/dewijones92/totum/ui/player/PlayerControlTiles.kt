@@ -83,6 +83,7 @@ private fun RenderSoundSpeedControl(
             )
         }
         SoundSpeedControl.SINGER -> controls.toggles.singer?.let { SingerTile(it, modifier) }
+        SoundSpeedControl.VOLUMES -> controls.toggles.volumes?.let { SongVolumesTile(it, modifier) }
     }
 }
 

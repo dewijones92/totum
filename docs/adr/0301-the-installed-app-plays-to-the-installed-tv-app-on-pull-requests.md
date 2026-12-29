@@ -11,7 +11,7 @@ updated: 2026-12-29
 - Date: 2026-12-26
 - Builds on: [ADR 299](0299-every-casting-change-is-played-to-real-receivers.md) (the receiver matrix)
 - Source: Dewi, 26 Dec 2026: test on GitHub's computers with "like real apps, like our app against our TV app, our app against Kodi", with "really smart,
-  fast tests", so as "to not introduce regressions". How it is built is the coordinator's and Claude's choice, while Dewi is away.
+  fast tests", so as "to not introduce regressions". How it is built is the coordinator's and Claude's choice.
 
 ## Context
 

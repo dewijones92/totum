@@ -325,6 +325,8 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 317 | [Each chapter of the kids' story is a world with its own map, and most new things to do are a sorting or a rubbing](0317-each-chapter-of-the-kids-story-is-a-world-with-its-own-map.md) | Accepted |
 | 318 | [The kids' story ends with a festival made of what the child did, and the next ride differs](0318-the-kids-story-ends-with-a-festival-made-of-what-the-child-did-and-the-next-ride-differs.md) | Accepted |
 | 320 | [The words of a song come with their times from LRCLIB](0320-the-words-of-a-song-come-with-their-times-from-lrclib.md) | Accepted |
+| 321 | [The words fill the screen and a colour goes along with the singing](0321-the-words-fill-the-screen-and-a-colour-goes-along-with-the-singing.md) | Accepted |
+| 322 | [The parts of a karaoke song lie side by side in one file](0322-the-parts-of-a-karaoke-song-lie-side-by-side-in-one-file.md) | Accepted |
 | 323 | [Nothing is refused while a way is left](0323-nothing-is-refused-while-a-way-is-left.md) | Accepted |
 | 324 | [Totum TV decodes for itself, and says what it can and cannot play](0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md) | Accepted |
 | 325 | [The heading of the queue group you are in stays at the top](0325-the-heading-of-the-queue-group-you-are-in-stays-at-the-top.md) | Accepted |
@@ -332,4 +334,6 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 327 | [A picture that fails here never stops the queue](0327-a-picture-that-fails-here-never-stops-the-queue.md) | Accepted |
 | 328 | [Gradle asks Google's copy of Maven Central first, and goes on when it fails](0328-gradle-asks-googles-copy-of-maven-central-first.md) | Accepted |
 | 331 | [A jump made during a rescue is kept](0331-a-jump-made-during-a-rescue-is-kept.md) | Accepted |
+| 336 | [A device that goes away by itself leaves the item paused on the phone](0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md) | Accepted |
+| 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |
 | 351 | [A new choice is heard on the TV at once](0351-a-new-choice-is-heard-on-the-tv-at-once.md) | Accepted |

@@ -7,7 +7,7 @@ updated: 2026-12-29
 
 # 327. A picture that fails here never stops the queue
 
-- Status: Accepted (the choices are Claude's while Dewi is away). Tested with stand-ins and on GitHub's emulator, not yet on a phone
+- Status: Accepted (the choices are Claude's). Tested with stand-ins and on GitHub's emulator, not yet on a phone
 - Date: 2026-12-28
 - Supersedes in part: [ADR 157](0157-a-player-error-with-no-recovery-tells-the-user-and-offers-listen.md) (🎧 Listen as an offer) and
   the two buttons of [ADR 313](0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md)

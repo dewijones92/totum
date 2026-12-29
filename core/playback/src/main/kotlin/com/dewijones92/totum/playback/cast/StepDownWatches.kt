@@ -4,12 +4,7 @@ import android.os.Handler
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.domain.sending.Reason
-import com.dewijones92.totum.domain.sending.StepKind
-import com.dewijones92.totum.playback.cast.control.FreshAddressOnce
 import com.dewijones92.totum.playback.namedItemId
-import kotlin.concurrent.thread
 
 /**
  * What happens when a TV refuses or stops an item, for every player that casts. When this phone converts too slowly,
@@ -18,11 +13,10 @@ import kotlin.concurrent.thread
 @UnstableApi
 internal class StepDownWatches(
     private val streams: CastStreams,
-    private val status: CastStatus,
+    private val source: SourceQuestions,
     private val main: Handler,
     private val playsNow: () -> Player?,
 ) {
-    private val freshAddress = FreshAddressOnce()
     private val senders = mutableListOf<Sender>()
 
     /** One of the players that send to a device, and the ways to send its item again. */
@@ -62,8 +56,8 @@ internal class StepDownWatches(
             player,
             streams::stepDown,
             sentItem = sentItem,
-            anotherWay = ::anotherWay,
-            lookAtTheSource = ::newAddress,
+            anotherWay = source::anotherWay,
+            lookAtTheSource = source::look,
             leaveItsPieces = { streams.leaveItsPieces(it, tvMs = 0) },
         )
         player.addListener(watch)
@@ -73,28 +67,5 @@ internal class StepDownWatches(
 
     fun add(sender: Sender) {
         senders += sender
-    }
-
-    /** The question may wait for the source, so it is never asked on the main thread. */
-    private fun anotherWay(id: String, then: (sent: String?) -> Unit) {
-        thread(name = "cast-refused", isDaemon = true) {
-            val sent = streams.refusedThere(id)
-            main.post { then(sent) }
-        }
-    }
-
-    /** An address that ran out is asked for anew, by the app, that knows where the item came from. */
-    private fun newAddress(id: String, atMs: Long) {
-        thread(name = "cast-source", isDaemon = true) {
-            val trouble = streams.sourceTrouble(id)
-            val asks = trouble?.reason == Reason.ADDRESS_RAN_OUT && freshAddress.isDue(id)
-            Diag.log("cast", "dewidebug $id: the source ${trouble?.why ?: "answers"}; a new address is asked for=$asks")
-            trouble?.let { status.sendings(id)?.failed(StepKind.PLAYING, it.onTheCard, id) }
-            if (asks && trouble != null) {
-                status.nearbyRefused(
-                    NearbyRefusal(id, trouble.why, atMs, mayMoveOn = false, wantsANewAddress = true),
-                )
-            }
-        }
     }
 }

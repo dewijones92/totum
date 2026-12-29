@@ -97,7 +97,7 @@ otherwise, or said nothing.
 - **The last events survive a restart.** `EventTail` writes the newest 300 events every 10 seconds when they changed;
   at the next start they are restored into the report buffer marked "[before restart]" (`Breadcrumbs.restore`).
   What happened in the last ten seconds before a kill is still lost.
-  *Amended 2026-12-25 (Claude's call while Dewi is away):* the file has one JSON object a line, and a save adds only the lines
+  *Amended 2026-12-25 (Claude's call):* the file has one JSON object a line, and a save adds only the lines
   that are new; it used to write the whole file again, up to 360 times an hour. The first save after a start, and one after
   every 1,000 added lines, writes the newest lines to a new file and renames it over the old one; the new lines are added first, so a
   kill at any point loses nothing that was saved. A line cut in half at the end is skipped alone. A file in the old form (one
