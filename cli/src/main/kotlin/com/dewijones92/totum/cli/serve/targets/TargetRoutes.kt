@@ -16,6 +16,7 @@ import com.dewijones92.totum.data.targets.TargetRevisions
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.data.targets.TargetsJson
+import com.dewijones92.totum.domain.KaraokeIds
 import com.sun.net.httpserver.HttpExchange
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -26,6 +27,7 @@ internal class TargetRoutes(
     private val decks: TargetDecks,
     private val browserAddress: () -> String? = { null },
     private val acceptHanded: suspend (TargetQueueRequest) -> Unit = {},
+    private val karaoke: KaraokeSongs? = null,
 ) : Routes {
     private val lists = AnsweredLists()
     private val reads = TargetReadTally()
@@ -40,6 +42,7 @@ internal class TargetRoutes(
             method != "POST" -> exchange.reply(NOT_FOUND, """{"error":"no such route"}""")
             path == "/targets/queue" -> withDeck(exchange, TargetQueueRequest.serializer()) { deck, request ->
                 val began = System.currentTimeMillis()
+                refuseWhatCannotPlay(request)
                 acceptHanded(request)
                 when (val result = deck.accept(request)) {
                     is EnqueueResult.Accepted -> {
@@ -60,7 +63,7 @@ internal class TargetRoutes(
                 }
             }
             path == "/targets/control" ->
-                withDeck(exchange, TargetControl.serializer()) { deck, control -> deck.control(control) }
+                withDeck(exchange, TargetControl.serializer()) { deck, control -> controlled(deck, control) }
             else -> exchange.reply(NOT_FOUND, """{"error":"no such route"}""")
         }
     }
@@ -70,7 +73,8 @@ internal class TargetRoutes(
         val have = TargetRevisions.decodeHave(asked)
         val held = decks.all()
         val answered = TargetRevisions.answer(held, have, marksOf(exchange), lists)
-        val answer = TargetsAnswer(answered, browserAddress(), queueEdits = QueueEdit.VERSION)
+        val answer =
+            TargetsAnswer(answered, browserAddress(), queueEdits = QueueEdit.VERSION, karaoke = karaoke != null)
         val body = TargetsJson.encodeToString(TargetsAnswer.serializer(), answer)
         reads.note(asked.size, have.size, held, answered, body.length)
         exchange.reply(OK, body)
@@ -105,7 +109,7 @@ internal class TargetRoutes(
         val id = exchange.query("id") ?: return exchange.reply(BAD_REQUEST, """{"error":"which target? (?id=)"}""")
         val text = exchange.requestBody.bufferedReader().readText()
         val body = runCatching { TargetsJson.decodeFromString(serializer, text) }.getOrElse {
-            Diag.warn("targets", "unreadable ${exchange.requestURI.path}: ${text.take(LOGGED)}", it)
+            noteUnreadable(exchange.requestURI.path, text, it)
             return exchange.reply(BAD_REQUEST, """{"error":"unreadable request"}""")
         }
         val deck = decks.deck(id) ?: return exchange.reply(NOT_FOUND, """{"error":"❌ No target $id"}""")
@@ -124,6 +128,24 @@ internal class TargetRoutes(
                 UNPROCESSABLE,
                 """{"error":${AskJson.encodeToString(String.serializer(), refused.message)}}"""
             )
+        }
+    }
+
+    private suspend fun refuseWhatCannotPlay(request: TargetQueueRequest) {
+        karaoke?.refusal(request)?.let { throw Refusal(it) }
+    }
+
+    private suspend fun controlled(deck: TargetDeck, control: TargetControl): TargetState {
+        control.karaoke?.let { karaoke?.hear(it) }
+        return deck.control(control)
+    }
+
+    /** What was sent can name a karaoke song and its page, and so can the error about it. */
+    private fun noteUnreadable(path: String, text: String, error: Throwable) {
+        if (text.contains(KaraokeIds.SOURCE_NAME, ignoreCase = true)) {
+            Diag.warn("targets", "unreadable $path about karaoke: ${text.length} chars, ${error.javaClass.simpleName}")
+        } else {
+            Diag.warn("targets", "unreadable $path: ${text.take(LOGGED)}", error)
         }
     }
 

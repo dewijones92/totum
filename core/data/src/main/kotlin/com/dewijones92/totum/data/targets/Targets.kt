@@ -224,6 +224,8 @@ public data class TargetsAnswer(
     val targets: List<TargetState>,
     val browserAddress: String? = null,
     val queueEdits: Int = 0,
+    /** Whether the Pi can look a karaoke song up; one of an older version cannot (ADR 330). */
+    val karaoke: Boolean = false,
 )
 
 @Serializable
@@ -255,6 +257,8 @@ public data class TargetQueueRequest(
     val skipCategories: List<String>? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val places: Map<String, Long>? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val karaoke: KaraokePageAsk? = null,
 ) {
     val group: QueueGroup? get() = groupOf(groupId, groupTitle)
 }
@@ -300,6 +304,7 @@ public data class TargetControl(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val playingId: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val edit: QueueEdit? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val revision: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val karaoke: KaraokePageAsk? = null,
 )
 
 public fun QueueEntry.toTargetEntry(from: Requester? = null, ownerId: String? = null): TargetEntry = TargetEntry(

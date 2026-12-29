@@ -28,7 +28,12 @@ public fun interface HttpTextFetcher {
 
 public sealed interface FetchResult {
     public data class Success(val body: String) : FetchResult
-    public data class Failure(val detail: String, val httpStatus: Int? = null) : FetchResult
+    /** [kind] is the exception's class. Unlike [detail] it never names the host. */
+    public data class Failure(
+        val detail: String,
+        val httpStatus: Int? = null,
+        val kind: String? = null,
+    ) : FetchResult
 }
 
 /** OkHttp-backed [HttpTextFetcher]. */
@@ -61,7 +66,9 @@ public class OkHttpTextFetcher(private val client: OkHttpClient) : HttpTextFetch
                     }
                 }
             } catch (e: IOException) {
-                ConditionalFetch.Failed(FetchResult.Failure(e.message ?: "network error"))
+                ConditionalFetch.Failed(
+                    FetchResult.Failure(e.message ?: "network error", kind = e.javaClass.simpleName),
+                )
             }
         }
 
