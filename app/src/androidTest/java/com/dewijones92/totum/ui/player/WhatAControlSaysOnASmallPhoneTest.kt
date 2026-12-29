@@ -100,7 +100,7 @@ class WhatAControlSaysOnASmallPhoneTest {
                 Comes.WITH_THE_NEXT_ITEM to "gets it with the next",
                 Comes.NOT_TAKEN to "did not take this yet",
             )
-            bothShapes(comes.name.lowercase().replace('_', '-'), "${words[comes]}.*Even out$", "${words[comes]}.*: On$")
+            bothShapes(comes.name.lowercase().replace('_', '-'), "${words[comes]}.*Even out$", "${words[comes]}.*: 🟢 On$")
         }
     }
 
