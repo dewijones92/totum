@@ -15,10 +15,10 @@ public class TvPort(
     private val about: () -> TvAbout,
     private val pairing: TvPairing,
     private val memory: TvMemory,
-    private val clock: () -> Long = System::currentTimeMillis,
+    clock: () -> Long = System::currentTimeMillis,
     private val onInvited: (TvInvitation) -> Unit,
 ) {
-    private val given = LinkedHashMap<String, Long>()
+    private val numbers = OneUseNumbers(clock)
 
     public fun reply(request: HttpRequest): HttpReply {
         val path = request.path.substringBefore('?')
@@ -60,7 +60,7 @@ public class TvPort(
     private fun once(request: HttpRequest, query: Map<String, String>): HttpReply {
         val phone = phoneOf(query)
         if (phone != null) {
-            val once = newOnce()
+            val once = numbers.give()
             val proof = TvKeys.prove(phone.secret, once, query["dare"].orEmpty())
             return yes(TvWire.json.encodeToString(TvOnce(once, proof)))
         }
@@ -79,7 +79,7 @@ public class TvPort(
         val once = query["once"].orEmpty()
         val port = query["port"]?.toIntOrNull()?.takeIf { it in PORTS }
         val refusal = when {
-            !use(once) -> TvRefusal.TOO_LATE
+            !numbers.use(once) -> TvRefusal.TOO_LATE
             port == null -> TvRefusal.NOT_UNDERSTOOD
             else -> null
         }
@@ -93,35 +93,15 @@ public class TvPort(
         return yes("{}")
     }
 
-    @Synchronized
-    private fun newOnce(): String {
-        forgetOld()
-        while (given.size >= MOST_GIVEN) given.remove(given.keys.first())
-        return TvPairing.randomId().also { given[it] = clock() }
-    }
-
-    @Synchronized
-    private fun use(once: String): Boolean {
-        forgetOld()
-        return given.remove(once) != null
-    }
-
-    private fun forgetOld() {
-        val now = clock()
-        given.entries.removeAll { now - it.value >= ONCE_LASTS_MS }
-    }
-
     private fun yes(body: String) = HttpReply.Bytes(Http.OK, JSON, body.toByteArray())
 
     private fun no(why: TvNo) = HttpReply.Bytes(Http.FORBIDDEN, JSON, TvWire.json.encodeToString(why).toByteArray())
 
-    internal companion object {
-        private const val TAG = "tv-receiver"
-        private const val JSON = "application/json"
-        private const val ID_CHARS = 64
-        private const val NAME_CHARS = 40
-        private const val MOST_GIVEN = 32
-        const val ONCE_LASTS_MS = 30_000L
-        private val PORTS = 1_024..65_535
+    private companion object {
+        const val TAG = "tv-receiver"
+        const val JSON = "application/json"
+        const val ID_CHARS = 64
+        const val NAME_CHARS = 40
+        val PORTS = 1_024..65_535
     }
 }
