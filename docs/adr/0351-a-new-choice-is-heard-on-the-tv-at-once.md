@@ -43,7 +43,8 @@ and it too could be given pieces made before. The players of the Pi did it right
   in them, so sending them again would change nothing, and a live stream would lose its place. For the original the button says so
   ([ADR 304](0304-a-tv-that-plays-files-is-given-the-original.md)).
 - **A device that refuses the new sending** gets the next way, from the same place, as after any refusal
-  ([ADR 323](0323-nothing-is-refused-while-a-way-is-left.md)). A sending that fails for another reason waits at its place; the queue does not go on.
+  ([ADR 323](0323-nothing-is-refused-while-a-way-is-left.md)). A sending that fails for another reason waits at its place; the queue does not go on, and
+  [nothing tries it once more](../todos/a-tv-that-lost-the-item-over-a-new-choice-is-not-tried-again.md).
 - **The button that was pressed says how far it is**: `⏳ On its way to <TV>`, `⏸️ … when you press play`, `⏭️ … with the next`. "On its
   way" ends when the device has asked for a new piece and plays. When it has not after 45 s, the button says `⚠️ <TV> did not take this yet`.
 - **A control that changes nothing there says so.** `Sending.unavailable(feature)` answers from the facts of the sending, with the type that
