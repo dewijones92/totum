@@ -29,6 +29,7 @@ import com.dewijones92.totum.jobs.BackupCheckWorker
 import com.dewijones92.totum.jobs.MorningWorker
 import com.dewijones92.totum.jobs.QueueTidyWorker
 import com.dewijones92.totum.jobs.TripWorker
+import com.dewijones92.totum.labels.LabelsWorker
 import com.dewijones92.totum.longones.freshenChannels
 import com.dewijones92.totum.notifications.NewContentWorker
 import com.dewijones92.totum.pictures.SavedPicturesWorker
@@ -113,6 +114,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         BackupCheckWorker.schedule(this)
         TripWorker.schedule(this)
         SavedPicturesWorker.schedule(this)
+        LabelsWorker.schedule(this)
         MorningWorker.schedule(this)
         container.applicationScope.launch { container.groupNews.warm() }
         val metered = { container.networkHealth.now().metered }

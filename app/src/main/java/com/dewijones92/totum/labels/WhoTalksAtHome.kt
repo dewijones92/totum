@@ -75,7 +75,7 @@ class WhoTalksAtHome(
     private val sponsorBlock: suspend (videoId: String, kinds: Set<SkipCategory>) -> SegmentLookup,
     private val jobs: () -> HttpAiJobs?,
     private val metered: () -> Boolean,
-    private val refused: () -> Boolean,
+    private val refused: suspend () -> Boolean,
 ) : VoicesSources {
     override fun whyNotNow(): String? {
         val now = settings()
@@ -87,7 +87,7 @@ class WhoTalksAtHome(
         }
     }
 
-    override fun youTubeRefuses(): Boolean = refused()
+    override suspend fun youTubeRefuses(): Boolean = refused()
 
     override suspend fun saved(item: PlayableItem): TranscriptResult.Loaded? = words.saved(item)
 
@@ -114,7 +114,7 @@ class WhoTalksAtHome(
 internal fun QueueSnapshot.toAskWhoTalks(): List<PlayableItem> =
     entries.drop(maxOf(place, 0)).map { it.item }.filter { it.canHaveATranscript() }
 
-private val MediaItem.isTheOwnersOwn: Boolean get() = keptOnTheHomeServer || isOnThisPhone || isKaraoke
+internal val MediaItem.isTheOwnersOwn: Boolean get() = keptOnTheHomeServer || isOnThisPhone || isKaraoke
 
 private fun PlayableItem.canHaveATranscript(): Boolean = !item.isTheOwnersOwn && when (handle.pillar) {
     MediaKind.VIDEO ->

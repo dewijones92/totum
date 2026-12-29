@@ -65,6 +65,9 @@ private val SETTINGS = listOf(
     },
     Setting("copyHomeOnWifi", { it.copyHomeOnWifi }) { _, found -> setCopyHomeOnWifi(found.copyHomeOnWifi) },
     Setting("askWhoTalks", { it.askWhoTalks }) { _, found -> setAskWhoTalks(found.askWhoTalks) },
+    Setting("labelsWhileCharging", { it.labelsWhileCharging }) { _, found ->
+        setLabelsWhileCharging(found.labelsWhileCharging)
+    },
     Setting("sharePlaylists", { it.sharePlaylists }) { _, found -> setSharePlaylists(found.sharePlaylists) },
     Setting("mediaFilter", { it.mediaFilter }) { _, found -> setMediaFilter(found.mediaFilter) },
     Setting("skipCategories", { it.skipCategories }) { _, found -> setSkipCategories(found.skipCategories) },

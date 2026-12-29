@@ -301,4 +301,10 @@ internal enum class SettingsRow(
         R.string.settings_ask_who_talks_summary,
         "label conversation interview several people monologue transcript ai home server",
     ),
+    LABELS_WHILE_CHARGING(
+        R.string.settings_labels_charging,
+        R.string.settings_feed_section,
+        R.string.settings_labels_charging_summary,
+        "label conversation clip shorts night charger battery description transcript",
+    ),
 }

@@ -123,7 +123,7 @@ private fun MainSettings(
     val prefs = container.appPreferences
     Column {
         QualitySection(settings, prefs, container)
-        FeedAndQueueSettings(settings, prefs, container.lastRuns)
+        FeedAndQueueSettings(settings, prefs, container.lastRuns, container.labelsWhileCharging)
         NewUploadsSettings(container, settings)
         SkipSilenceSection(container, settings.silenceMode, prefs::setSilenceMode)
         CaptionSettings(settings, prefs)

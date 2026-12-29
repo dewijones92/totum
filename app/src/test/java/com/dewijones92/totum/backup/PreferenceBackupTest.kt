@@ -100,6 +100,14 @@ class PreferenceBackupTest {
     }
 
     @Test
+    fun `whether labels are worked out while charging comes back, both ways`() {
+        listOf(true, false).forEach { on ->
+            val came = roundTrip({ setLabelsWhileCharging(!on) }) { setLabelsWhileCharging(on) }
+            assertEquals(on, came.labelsWhileCharging)
+        }
+    }
+
+    @Test
     fun `each repeat, silence and filter choice comes back as itself`() {
         RepeatMode.entries.forEach { mode ->
             assertEquals("$mode", mode, roundTrip { setRepeatMode(mode) }.repeatMode)
