@@ -15,7 +15,8 @@ import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.diagnostics.DiagnosticsStore
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
-import com.dewijones92.totum.ui.settings.SEND_DIAGNOSTICS_ROW_TAG
+import com.dewijones92.totum.ui.library.LibraryScreen
+import com.dewijones92.totum.ui.report.ReportPlace
 import com.dewijones92.totum.ui.settings.SettingsScreen
 import org.json.JSONObject
 import org.junit.After
@@ -107,7 +108,7 @@ class DiagnosticsNoteBoxTest {
 
         settings()
         repeat(TWO_REPORTS) { round ->
-            compose.onNodeWithTag(SEND_DIAGNOSTICS_ROW_TAG).performScrollTo().performClick()
+            compose.onNodeWithTag(ReportPlace.SETTINGS.tag).performScrollTo().performClick()
             compose.onNodeWithTag("diagnostics-note").assertIsDisplayed().performTextInput("report number ${round + 1}")
             compose.onAllNodesWithText(SEND).onLast().performClick()
             compose.waitUntil(REPORT_WRITTEN_MS) {
@@ -118,6 +119,21 @@ class DiagnosticsNoteBoxTest {
         val notes = DiagnosticsStore.pending(context).filter { it !in before }
             .map { JSONObject(it.readText()).optString("note") }
         assertEquals(setOf("report number 1", "report number 2"), notes.toSet())
+    }
+
+    @Test
+    fun aReportFromTheTopOfTheLibrarySaysSo() {
+        val before = DiagnosticsStore.pending(context).toSet()
+
+        compose.setContent { LibraryScreen(container) }
+        compose.onNodeWithTag(ReportPlace.LIBRARY.tag).performClick()
+        compose.onNodeWithTag("diagnostics-note").assertIsDisplayed()
+        compose.onAllNodesWithText(SEND).onLast().performClick()
+        compose.waitUntil(REPORT_WRITTEN_MS) { DiagnosticsStore.pending(context).any { it !in before } }
+
+        val written = DiagnosticsStore.pending(context).first { it !in before }.readText()
+        assertEquals("Sent by hand from the Library", JSONObject(written).optString("note"))
+        assertTrue("the log does not say where it was sent from", "report from Library" in written)
     }
 
     /** Cancelling must not send: a half-written thought is not a report. */

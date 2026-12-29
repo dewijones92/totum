@@ -212,7 +212,7 @@ class TheShellStaysClearOfTheStatusBarTest {
         }
         show(FakeAppContainer(downloadManager = downloads))
         tab(R.string.destination_library)
-        compose.onNodeWithText(compose.activity.getString(R.string.library_downloads)).performClick()
+        compose.openDownloadsInLibrary()
         compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(DOWNLOAD_GROUP_TAG).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(DOWNLOAD_GROUP_TOGGLE_TAG).performClick()
         compose.waitForIdle()
