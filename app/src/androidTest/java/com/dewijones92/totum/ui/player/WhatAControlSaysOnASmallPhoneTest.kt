@@ -48,7 +48,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The longest sentences on a phone of 360 by 640 with the largest letters: each shape of a tile, and the player's page. */
+/** The longest sentences at 360 by 640 with the largest letters: in each shape of a tile, and on the player's page. */
 @RunWith(AndroidJUnit4::class)
 class WhatAControlSaysOnASmallPhoneTest {
 
