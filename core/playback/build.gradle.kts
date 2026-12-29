@@ -28,6 +28,7 @@ kotlin {
 dependencies {
     api(project(":core:cast"))
     api(project(":core:domain"))
+    api(project(":core:karaoke"))
     api(project(":core:sound"))
     implementation(project(":lib:extractors"))
     api(project(":lib:sabr"))

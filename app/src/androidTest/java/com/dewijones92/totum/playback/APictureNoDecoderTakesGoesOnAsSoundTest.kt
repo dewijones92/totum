@@ -55,6 +55,7 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
     private val clip by lazy { instrumentation.context.assets.open("clip.mp4").use { it.readBytes() } }
     private val files = mutableListOf<File>()
     private val told = mutableListOf<RefusedTap>()
+    private var whenTold: () -> Unit = {}
     private val crossed = mutableListOf<String>()
     private lateinit var listening: Job
 
@@ -70,7 +71,10 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
         queue.clear()
         listening = CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
             launch { controller.events.collect { if (it is PlaybackEvent.CrossedOver) crossed += it.itemId.value } }
-            queue.refusedTaps.collect { told += it }
+            queue.refusedTaps.collect {
+                told += it
+                whenTold()
+            }
         }
     }
 
@@ -87,6 +91,9 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
 
     @Test
     fun itsSoundGoesOnWithAMessageAndThenTheNextItemPlaysWithItsPicture() = runBlocking(Dispatchers.Main) {
+        // The message comes just before the sound is started again, from the place where the picture failed. From there
+        // its end is further off than this test waits, so the next item comes only when a jump made now is kept.
+        whenTold = { controller.seekTo(NEAR_THE_END_MS) }
         queue.enqueue(film("next", clip))
         queue.playNow(film("no-picture", clip.withAPictureNoDecoderTakes()))
 
@@ -98,15 +105,6 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
             queue.soundOrPicture.value,
         )
         assertPlays("no-picture", picture = false)
-        // The message comes just before the sound is started again: until then the film itself still runs, and a jump
-        // in it is undone by that start.
-        assertNotNull(
-            "its sound does not play on. ${whatHappened()}",
-            awaitUntil { (controller.state.value?.positionMs ?: 0) > UNDER_WAY_MS },
-        )
-
-        controller.seekTo(NEAR_THE_END_MS)
-
         assertPlays("next", picture = true)
         assertEquals("told once. ${whatHappened()}", 1, told.size)
     }
@@ -241,8 +239,7 @@ class APictureNoDecoderTakesGoesOnAsSoundTest {
 
     private companion object {
         const val TIMEOUT_MS = 60_000L
-        const val UNDER_WAY_MS = 1_500L
-        const val NEAR_THE_END_MS = 87_000L
+        const val NEAR_THE_END_MS = 80_000L
         const val NOT_TOLD_TWICE_WITHIN_MS = 1_500L
         const val IT_STAYS_FOR_MS = 3_000L
         const val BEFORE_THE_NEXT_IS_IN_LINE_MS = 75_000L

@@ -46,7 +46,8 @@ are remembered for the song, in every version of it: a small file on the phone h
 neither the song nor LRCLIB's number, which anybody can look up. A page that is not an answer, such as a hotel's sign-in page, is not kept.
 "Words and times: LRCLIB" stands under them.
 
-**Nobody is asked about a song of the owner's karaoke page.** It is private, and its words are in the picture.
+**Nobody but the page is asked about a song of the owner's karaoke page.** It is private, and its words are on the page
+([ADR 321](0321-the-words-fill-the-screen-and-a-colour-goes-along-with-the-singing.md)).
 
 **One list of lines that follow**, `LinesThatFollow`, for the transcript and for a song. It tells a screen reader which line is current, which
 the transcript did not do before.
@@ -54,7 +55,6 @@ the transcript did not do before.
 ## Consequences
 
 - A song with no artist is not looked for: a title alone finds other songs.
-- The own timed words of a karaoke page's songs come with the colour sweep.
 - Songs, on the phone, only. The words are not on a TV yet.
 - A picture of the screen that a person sends with a report shows the words when they are open, as it shows anything else on the screen.
 - If LRCLIB is away, YouTube Music's text is shown as before.

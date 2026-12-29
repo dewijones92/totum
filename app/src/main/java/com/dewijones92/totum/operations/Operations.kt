@@ -36,6 +36,7 @@ enum class OperationKind(val toastsResult: Boolean = true) {
     TREAT,
     HOLD_PLACE,
     TUNE_RADIO,
+    SONG_PARTS(toastsResult = false),
     UPDATE(toastsResult = false),
 }
 
