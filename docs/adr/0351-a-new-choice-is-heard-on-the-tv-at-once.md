@@ -76,6 +76,10 @@ and it too could be given pieces made before. The players of the Pi did it right
 - An item with a boost of its own that goes to a Google Cast device by the home server's address is loaded twice at its start, because its boost
   is known just after it was sent. Before, it played with the wrong boost.
 - The app that plays decides how fast it is. Times of a real TV are not measured.
+- Measured with a real receiver app, CastBay, beside Totum on one emulator in CI: a quiet made-up film was at -86.5 dB, the boost was pressed at
+  second 15 of the film, and at second 17 it was at -73.2 dB. Without this change the boost was only heard at second 29, after the pieces that
+  CastBay had already fetched. The number is what Android writes down about all the sound it puts out, while only CastBay plays. It is not a
+  measurement of a loudspeaker, and it is taken while the boost still rises.
 - An original with captions beside it is not seen here to be fetched anew, so there "on its way" ends when the device plays again.
 - What the Pi plays gets other kinds of segments from the next item on, as before. The line in Settings says so.
 - The sound alone of a film that a device refused has its silences left in, and Skip silences [does not say so

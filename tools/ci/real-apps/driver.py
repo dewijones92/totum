@@ -588,7 +588,9 @@ class Bench:
             raise Red(f"the receiver was at second {before} when it was let go, and the phone is at {now:.1f}")
 
     def a_boost_is_heard_in_the_same_film(self):
-        """The boost that is pressed while the film plays there is heard at once, from the same place (ADR 351)."""
+        """The boost that is pressed while the film plays there is heard at once, from the same place (ADR 351).
+
+        What is measured is all the sound that Android puts out, while only the receiver plays: not a loudspeaker."""
         self.fresh()
         self.open_file("Film with a quiet sound")
         self.choose_receiver()
