@@ -33,8 +33,10 @@ import androidx.media3.session.SessionResult
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.extractors.totumExtractors
 import com.dewijones92.totum.playback.cast.CastHost
 import com.dewijones92.totum.playback.cast.CastReceiverWatch
@@ -45,12 +47,15 @@ import com.dewijones92.totum.playback.cast.CastStreams
 import com.dewijones92.totum.playback.cast.CastTv
 import com.dewijones92.totum.playback.cast.CodecRefusals
 import com.dewijones92.totum.playback.cast.NearbyCastSession
+import com.dewijones92.totum.playback.cast.NearbyRefusal
 import com.dewijones92.totum.playback.cast.PcScreens
 import com.dewijones92.totum.playback.cast.PlayServices
+import com.dewijones92.totum.playback.cast.PrefsMemoryStore
 import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.PrefsRefusalStore
 import com.dewijones92.totum.playback.cast.ScreenPage
 import com.dewijones92.totum.playback.cast.ScreenSession
+import com.dewijones92.totum.playback.cast.SendingMemory
 import com.dewijones92.totum.playback.cast.SendingWatch
 import com.dewijones92.totum.playback.cast.TimeMappedCastPlayer
 import com.dewijones92.totum.playback.cast.TotumCastConverter
@@ -58,6 +63,7 @@ import com.dewijones92.totum.playback.cast.TotumCastTrackSelector
 import com.dewijones92.totum.playback.cast.WhyOnlySound
 import com.dewijones92.totum.playback.cast.WifiLanNetwork
 import com.dewijones92.totum.playback.cast.cachedHttpFactory
+import com.dewijones92.totum.playback.cast.control.FreshAddressOnce
 import com.dewijones92.totum.playback.cast.goesOnElsewhere
 import com.dewijones92.totum.playback.cast.plays
 import com.dewijones92.totum.playback.cast.publicCastRoute
@@ -67,6 +73,7 @@ import com.google.android.gms.cast.framework.CastContext
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
+import kotlin.concurrent.thread
 
 /**
  * Foreground media service so playback continues when the app is backgrounded.
@@ -140,7 +147,13 @@ public class PlaybackService : MediaSessionService() {
     @UnstableApi
     private val castStatus = CastStatus { controllers.tellTheApp(mediaSession, it) }
     private val castMain = Handler(Looper.getMainLooper())
-    private val receiverWatch = CastReceiverWatch()
+    private var onCastRefusal: (why: String) -> Unit = {}
+    private var onCastFault: (why: String) -> Unit = {}
+    private val receiverWatch = CastReceiverWatch(
+        onRefused = { why -> onCastRefusal(why) },
+        onBroke = { why -> onCastFault(why) },
+    )
+    private val freshAddress = FreshAddressOnce()
     private var currentPlayer: Player? = null
 
     @UnstableApi
@@ -493,6 +506,7 @@ public class PlaybackService : MediaSessionService() {
             host = host,
             tvs = castStatus,
             refusals = CodecRefusals(PrefsRefusalStore(this)),
+            memory = SendingMemory(PrefsMemoryStore(this)),
             publicRoute = publicCastRoute(),
         )
         castStreams = streams
@@ -510,7 +524,15 @@ public class PlaybackService : MediaSessionService() {
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen ->
-            screen.addListener(CastStepDownWatch(screen, streams::stepDown))
+            val watch = CastStepDownWatch(
+                screen,
+                streams::stepDown,
+                anotherWay = anotherWayFrom(streams),
+                lookAtTheSource = newAddressAfter(streams),
+            )
+            screen.addListener(watch)
+            screens?.onRefused = watch::refused
+            screens?.onBroke = watch::broke
             screen.addListener(SendingWatch(castStatus::sendings))
         }
         val nearbySession = NearbyCastSession(
@@ -525,6 +547,31 @@ public class PlaybackService : MediaSessionService() {
         screens?.observe(nearbySession.player)
         nearby = nearbySession
         setUpChromecast(streams, localPlayer)
+    }
+
+    /** The question may wait for the source, so it is never asked on the main thread. */
+    @UnstableApi
+    private fun anotherWayFrom(streams: CastStreams): (String, (String?) -> Unit) -> Unit = { id, then ->
+        thread(name = "cast-refused", isDaemon = true) {
+            val sent = streams.refusedThere(id)
+            castMain.post { then(sent) }
+        }
+    }
+
+    /** An address that ran out is asked for anew, by the app, that knows where the item came from. */
+    @UnstableApi
+    private fun newAddressAfter(streams: CastStreams): (String, Long) -> Unit = { id, atMs ->
+        thread(name = "cast-source", isDaemon = true) {
+            val trouble = streams.sourceTrouble(id)
+            val asks = trouble?.reason == Reason.ADDRESS_RAN_OUT && freshAddress.isDue(id)
+            Diag.log("cast", "dewidebug $id: the source ${trouble?.why ?: "answers"}; a new address is asked for=$asks")
+            trouble?.let { castStatus.sendings(id)?.failed(StepKind.PLAYING, it.onTheCard, id) }
+            if (asks && trouble != null) {
+                castStatus.nearbyRefused(
+                    NearbyRefusal(id, trouble.why, atMs, mayMoveOn = false, wantsANewAddress = true),
+                )
+            }
+        }
     }
 
     @UnstableApi
@@ -550,7 +597,15 @@ public class PlaybackService : MediaSessionService() {
             .build()
         val cast = TimeMappedCastPlayer(remote, streams::timelineFor)
         cast.addListener(watchTheTv(cast))
-        val castWatch = CastStepDownWatch(cast, streams::stepDown, sentItem = { handoff.item })
+        val castWatch = CastStepDownWatch(
+            cast,
+            streams::stepDown,
+            sentItem = { handoff.item },
+            anotherWay = anotherWayFrom(streams),
+            lookAtTheSource = newAddressAfter(streams),
+        )
+        onCastRefusal = castWatch::refused
+        onCastFault = castWatch::broke
         cast.addListener(castWatch)
         cast.addListener(SendingWatch(castStatus::sendings, sentItem = { handoff.item }))
         streams.onTvNotStarting = { id, step -> castMain.post { castWatch.tvDidNotStart(id, step) } }

@@ -18,6 +18,7 @@ import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
@@ -172,16 +173,17 @@ class WhatTheServerTellsTheCardTest {
     @Test
     fun `an original whose file was deleted is said to be gone at the first miss, and is not sent another way`() {
         val item = soundFile()
-        val given = originalOf(item)
-        val load = server.loadOf(given, "Song", startAtMs = 0) { error("it is not sent another way") }
+        val load = loaded(item)
         assertTrue(File(item.uri).delete())
 
-        assertEquals(502, get(given.url).first)
-        assertEquals("a question about it reads nothing", 200, get(given.url, "HEAD").first)
+        assertEquals(502, get(load.url).first)
+        assertEquals("a question about it reads nothing", 200, get(load.url, "HEAD").first)
 
         assertEquals(listOf("song"), tv.filesGone)
         assertEquals(Why(Reason.FILE_IS_GONE), (state(StepKind.FETCHES_SOUND) as StepState.Failed).why)
-        assertNull("no other way brings it back", checkNotNull(load.ifRefused).invoke(0))
+        val over = load.ifRefused?.invoke(0) as NextWay.Over
+        assertEquals("no other way brings it back", Reason.FILE_IS_GONE, over.why.reason)
+        assertTrue("and none was tried", told.tried.isEmpty())
         assertEquals("and the card keeps the reason", Reason.FILE_IS_GONE, told.failure?.reason)
     }
 
@@ -317,19 +319,21 @@ class WhatTheServerTellsTheCardTest {
         assertEquals("the silences of a film are never cut", withoutTheOriginal(Extra.BOOST), told.without)
     }
 
+    private fun loaded(item: CastItem): CastLoad {
+        val wanted = WantedThere(item, "TV", CastFormat.HLS, TakesFiles { TakesFile.As(it.type) })
+        return checkNotNull(server.walk(wanted).load(item.mediaId, startAtMs = 0))
+    }
+
     @Test
     fun `after a refused original the boost reaches the TV again, and what was tried is told`() {
         boosted = true
         val item = soundFile()
-        val given = originalOf(item)
-        val load = server.loadOf(given, "Song", startAtMs = 0) { atMs ->
-            server.urlFor(item, CastFormat.HLS)?.let { CastLoad(it, "application/x-mpegURL", "Song", atMs, false) }
-        }
+        val load = loaded(item)
 
         assertEquals("with the original", withoutTheOriginal(Extra.BOOST), told.without)
         assertTrue("nothing was tried before", told.tried.isEmpty())
 
-        val instead = checkNotNull(load.ifRefused?.invoke(0)).what
+        val instead = (load.ifRefused?.invoke(0) as NextWay.Go).what
         get(instead.url)
 
         assertEquals(emptyList<Without>(), told.without)
@@ -345,11 +349,10 @@ class WhatTheServerTellsTheCardTest {
 
     @Test
     fun `what a refused original still had under way is not counted for the way after it`() {
-        val item = film("avc-bframes-moov-end.mp4")
-        val given = originalOf(item)
-        get(given.url)
+        val load = loaded(film("avc-bframes-moov-end.mp4"))
+        get(load.url)
 
-        checkNotNull(server.loadOf(given, "Film", startAtMs = 0) { null }).ifRefused?.invoke(0)
+        load.ifRefused?.invoke(0)
         synchronized(laterOn) { laterOn.toList() }.forEach { it() }
 
         assertNull(told.fetched)

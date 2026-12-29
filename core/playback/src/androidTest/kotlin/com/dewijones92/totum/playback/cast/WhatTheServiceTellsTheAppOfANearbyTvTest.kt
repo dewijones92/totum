@@ -49,6 +49,9 @@ class WhatTheServiceTellsTheAppOfANearbyTvTest {
             next().newRefusalThere(counted),
         )
 
+        status.nearbyRefused(NearbyRefusal("zib", "it ran out", 9_000L, false, wantsANewAddress = true))
+        assertEquals(true, next().newRefusalThere(counted)?.wantsANewAddress)
+
         status.nearbyVolume(5)
         assertEquals("other news does not tell it again", null, next().newRefusalThere(counted))
     }

@@ -9,6 +9,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.cast.control.Sounds
 import java.io.ByteArrayOutputStream
 
 internal class MkvVideo private constructor(
@@ -23,6 +24,7 @@ internal class MkvVideo private constructor(
     private val frameMs: Long,
     override val durationMs: Long,
     private val clock: FrameClock,
+    override val sound: String?,
 ) : RemuxedVideo {
     data class Cue(val timeMs: Long, val offset: Long)
 
@@ -173,6 +175,7 @@ internal class MkvVideo private constructor(
                 frameMs = video.defaultDurationNs?.let { (it + NANOS_PER_MS / 2) / NANOS_PER_MS } ?: FALLBACK_FRAME_MS,
                 clock = FrameClock.of(video.defaultDurationNs),
                 durationMs = (units * scale / NANOS_PER_MS).toLong(),
+                sound = soundTrack(tracksFound.bytes, tracksFound.element),
             )
         }
 
@@ -240,6 +243,19 @@ internal class MkvVideo private constructor(
             )
         }
 
+        private fun soundTrack(head: ByteArray, tracks: Ebml.Element): String? {
+            fun number(at: Ebml.Element?): Long? = at?.let { Ebml.uint(head, it.dataStart, it.length) }
+            val sounds = Ebml.children(head, tracks.dataStart, tracks.dataEnd)
+                .filter { it.id == Ebml.TRACK_ENTRY }
+                .map { Ebml.fields(head, it) }
+                .filter { number(it[TRACK_TYPE]) == TYPE_SOUND }
+                .toList()
+            val heard = sounds.firstOrNull { number(it[FLAG_DEFAULT]) != 0L } ?: sounds.firstOrNull()
+            return heard?.get(Ebml.CODEC_ID)
+                ?.let { String(head, it.dataStart, it.length, Charsets.US_ASCII).trimEnd('\u0000') }
+                ?.let(Sounds::ofMatroska)
+        }
+
         private fun vp9Config(head: ByteArray, picture: Map<Long, Ebml.Element>, width: Int, height: Int): ByteArray {
             val colour = picture[COLOUR]?.let { Ebml.fields(head, it) }.orEmpty()
             fun number(id: Long) = colour[id]?.let { Ebml.uint(head, it.dataStart, it.length).toInt() }
@@ -300,6 +316,8 @@ internal class MkvVideo private constructor(
         private const val TRACK_NUMBER = 0xD7L
         private const val TRACK_TYPE = 0x83L
         private const val TYPE_VIDEO = 1L
+        private const val TYPE_SOUND = 2L
+        private const val FLAG_DEFAULT = 0x88L
         private const val DEFAULT_DURATION = 0x23E383L
         private const val CONTENT_ENCODINGS = 0x6D80L
         private const val COLOUR = 0x55B0L

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Shape
+import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.Step
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
@@ -43,6 +45,7 @@ import com.dewijones92.totum.domain.sending.Tried
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.WholeDrawing
@@ -265,6 +268,47 @@ class SendingCardTest {
         assertEquals("⏸️ Paused on $TV", words.sentence(saving, paused = true))
         assertFalse(words.saysDataIsSaved(saving, paused = true))
     }
+
+    @Test
+    fun aFilmWhoseSurroundSoundWasConvertedSaysSoAndOffersTheOriginal() {
+        folds.set(Fold.SENDING, true)
+        show(converted(SoundOffer.SEND_THE_ORIGINAL), forAPicture = true)
+
+        compose.onNodeWithText("The surround sound is lost.", substring = true).assertExists()
+        compose.onNodeWithTag(SENDING_SOUND_TAG).assertExists()
+        drawing.keep("the-card-converted-surround")
+    }
+
+    /** At the size it has on a phone: enlarged for a picture, the button stands below the edge of a small screen. */
+    @Test
+    fun theSoundIsChosenWithATapAlsoOnASmallScreen() {
+        folds.set(Fold.SENDING, true)
+        show(converted(SoundOffer.SEND_THE_ORIGINAL), width = 320.dp)
+
+        compose.onNodeWithTag(SENDING_SOUND_TAG).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf(SoundSent.ORIGINAL), control.nearbySounds)
+
+        sending = converted(SoundOffer.CONVERT_IT)
+        compose.waitForIdle()
+        compose.onNodeWithTag(SENDING_SOUND_TAG).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf(SoundSent.ORIGINAL, SoundSent.CONVERTED), control.nearbySounds)
+    }
+
+    @Test
+    fun aDeviceThatThisPhoneDoesNotSendToOffersNoSoundChoice() {
+        control.nearbyDeviceFlow.value = null
+        folds.set(Fold.SENDING, true)
+        show(converted(SoundOffer.SEND_THE_ORIGINAL))
+
+        compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
+        compose.onNodeWithTag(SENDING_SOUND_TAG).assertDoesNotExist()
+    }
+
+    private fun converted(offer: SoundOffer) = playing().copy(
+        sound = Part.Sent(Shape("AAC", "MP4"), Made.Converted(Shape("DTS"), Why(Reason.OFTEN_STAYS_SILENT))),
+        soundOffer = offer,
+    )
+
     private fun sentence() = compose.onNodeWithTag(SENDING_SENTENCE_TAG).getUnclippedBoundsInRoot()
 
     private fun buttonTop() = compose.onNodeWithTag(NEARBY_DISCONNECT_TAG).getUnclippedBoundsInRoot().top

@@ -173,6 +173,7 @@ class ATotumTvPlaysWhatThePhoneServesTest {
 
         val sent = tvPlayer.lastLoad!!
         assertTrue("${sent.positionMs}", sent.positionMs >= STARTS_AT_MS)
+        assertTrue("a TV that does not say what it plays: ${sent.url}", sent.url.endsWith("/manifest.mpd"))
         assertTrue("the TV is served by this phone", URL(sent.url).openStream().use { it.readBytes() }.isNotEmpty())
         eventually("the TV shows whose film it is") {
             (face as? TvFace.Playing).let { it?.title == "A film" && it.by == "A maker" }

@@ -189,6 +189,17 @@ def asked_for_at(log):
     return reached
 
 
+def crash_in(log, mark):
+    """What a red journey's sentence must add of the emulator's own video decoder, which crashes now and then. While the
+    journey's mark is still in Android's log, no line after it can have been lost."""
+    since = log.rpartition(mark)
+    if not since[1]:
+        return "; whether the emulator's video decoder crashed is unknown, because its log no longer reaches back that far"
+    if re.search(r'Codec2 component "c2\.goldfish\.\S+" died', since[2]):
+        return "; the emulator's own video decoder crashed during this journey"
+    return ""
+
+
 class CastBay:
     """Android tells no reader what is on the second screen, so CastBay's own log says which page it shows, and of what."""
     name = "CastBay"
@@ -669,6 +680,8 @@ class Bench:
                 self.note(f"round {number}, {name}: ➖ not tried, because \"{before.__name__.replace('_', ' ')}\" was red")
                 continue
             try:
+                mark = f"round {number} of {name} begins"
+                shell(f"log -t totum-bench '{mark}'")
                 if journey == journeys[0] and number > 1:
                     self.new_phone()
                 journey()
@@ -682,6 +695,7 @@ class Bench:
             except (Red, subprocess.SubprocessError, OSError, AttributeError, KeyError) as why:
                 self.keep(f"red {name}")
                 missing = f"on {self.receiver.name}: {why if isinstance(why, Red) else repr(why)}"
+                missing += crash_in(shell("logcat -d -s totum-bench:I CCodec:E"), mark)
                 gap = self.receiver.gaps.get(journey.__name__)
                 red += not gap
                 result = f"🟡 a known gap, {gap}; {missing}" if gap else f"❌ {missing}"
