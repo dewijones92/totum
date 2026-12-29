@@ -24,12 +24,16 @@ has the rules, their marks and why some of them are silent.
   1,000 characters from the middle of the transcript of what comes next in the queue, and says whether several people talk. It never gets the
   parts SponsorBlock marks, the title, or anything of your own files. At most 30 transcripts and 100 pieces a day, and not on mobile data.
   Only "several" is shown.
+- **While it charges**: Settings → "🏷️ Work out labels while it charges", on. On the charger, on Wi-Fi and while nobody uses Totum, it reads the
+  descriptions of up to 200 videos of the queue a night, the biggest channels first, and up to 100 transcripts. "#shorts" videos get their length, so
+  that the short ones count as shorts. The switch says how far it is, why it waits, and what the last night brought.
 - **In a report**: `queue.labels`, numbers only. The log says what a hand set, but not on which item or show, and the state dump that
   follows a report leaves the labels of the backup out.
 - **In a backup**: what a hand set. A restore adds it, and what the phone it goes to already says itself stays.
 
 ## Not yet
 
-- Videos in a feed that were never looked up have no description on the phone, so only a hand can label them.
+- Videos that are only in a feed, not in the queue, have no description on the phone, so only a hand can label them.
+- Two devices with the same videos each read them.
 - The search has the labels on its rows but no filter for them.
 - "Clip of <the whole one>", with a way to open that.

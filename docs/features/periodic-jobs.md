@@ -3,7 +3,7 @@ title: Periodic jobs and their last run
 kind: feature
 status: built 2026-11-06; tests written in part 2026-12-12 (the last-run record, `agoOf` and the morning timing; `PeriodicJob.run`'s outcome mapping still owed)
 area: platform
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 > **Status correction (2026-12-12).** This said "tests to follow" for five weeks. `MorningWorkerTest` had in fact existed since the
@@ -14,7 +14,7 @@ updated: 2026-12-25
 # Periodic jobs and their last run
 
 Batch A's shared seam ([ADR 129](../adr/0129-periodic-jobs-remember-their-last-run-and-data-is-counted-from-the-uid.md)).
-`PeriodicJob(name, interval, network)` (`app/.../jobs/PeriodicJob.kt`) schedules a unique periodic WorkManager job and
+`PeriodicJob(name, interval, network, …, whileCharging)` (`app/.../jobs/PeriodicJob.kt`) schedules a unique periodic WorkManager job and
 runs it: a start line, a `JobOutcome` (`Done(detail)`, `Failed(reason, retry)`, `Skipped(why)`) mapped to the result,
 a thrown exception recorded as a failure, cancellation rethrown. `LastRuns` (`LastRun.kt`) persists per job when it
 last ran, whether it succeeded, a detail line and when it last succeeded; `Context.agoText` is the one formatter for
@@ -29,6 +29,7 @@ last ran, whether it succeeded, a detail line and when it last succeeded; `Conte
 | `backup-check` | `BackupCheckWorker` | 7 days | connected | which copy read, or why not, see [backup-checked](backup-checked.md) |
 | `trip-mode` | `TripWorker` | 15 min | unmetered | one trip pass while a trip is armed ("12 of 18 on the phone"), skipped otherwise, see [trip-mode](trip-mode.md) |
 | `saved-pictures` | `SavedPicturesWorker` | 2 h | unmetered | how many downloaded items have a saved picture (skipped under instrumentation), see [saved-pictures](saved-pictures.md) |
+| `labels` | `LabelsWorker` | 60 min | unmetered, on the charger, battery not low | why it stopped, how many watch pages are noted, and what the night brought (skipped while Totum is used, and under instrumentation), see [labels](labels.md) |
 
 The three older workers kept their unique names, intervals and constraints, so existing scheduled work is kept.
 
@@ -58,6 +59,7 @@ Written (JVM, `app/src/test/.../jobs/`):
   recorded as nothing at all (it used to say "ok"); an ordinary failure of either still ends as done.
 - `AgoOfTest`: 59.999 s is just now, 1 min, 59 min, 59 min 59.999 s, 1 h, 23 h, 23 h 59 min 59.999 s, 1 day, 2 days; counts round
   down; a time in the future reads as just now.
+- `AJobWaitsForTheChargerTest` (instrumented): with `whileCharging` a job does not run on the battery, and runs once the phone is plugged in.
 - `MorningWorkerTest` (the original four, plus three): the one-hour "too soon" rule at exactly 06:30:00 and a second either side;
   07:29:59 and 07:30:01; and every minute of a day, where both the first run and the re-armed run land on 07:30, the first run is
   ahead and within a day, and the re-armed one is at least an hour and at most 25 hours away.

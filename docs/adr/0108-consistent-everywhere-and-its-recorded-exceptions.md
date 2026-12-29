@@ -61,6 +61,8 @@ Recorded exceptions (kept on purpose):
 - **The Shorts reel and the "new content" notification show the title only**: a full-screen reel and a
   notification line are not rows.
 - **The cast strip keeps its own spinner**: it is the TV's live status, not a task with an end.
+- **Labels worked out while the phone charges** show in Settings, not in the strip or a notification: the job never runs while Totum is on the screen
+  ([ADR 343](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md)).
 - **The queue's sort sheet ticks "As listed" after a sort**: a queue sort reorders the queue (ADR 66).
 - **`canonicalItemId` only rewrites exact watch URLs**: it mirrors the v26 database migration, so widening it would
   stop restored ids matching stored rows.

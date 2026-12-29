@@ -191,12 +191,39 @@ podcasts are often corrected by hand; a report counts those corrections by whose
 guest's turns alone), and an answer for 62 in 100. That is above the bar too, so a show's own transcript is asked about as well. The wording had been
 changed with these same recordings in view, as captions, so this number is a weaker proof than the second half is.
 
+## While the phone charges (29 Dec 2026)
+
+By day only the rows next to the playing one are looked up, so most of a long queue has no description on the phone, and nothing says of those rows
+whether they are clips. The rest is done while nobody needs the phone or YouTube.
+
+**When.** One periodic job, `labels`, at most every hour and 8 minutes long. Android starts it only on the charger, with a battery that is not low, on
+Wi-Fi. Totum itself adds: not while it is on the screen and not while it plays. It looks again before every item, so opening Totum ends it after the
+question that is under way. All its calls are on the background lane of the one gate, behind taps and feeds.
+
+**What.** The watch page of each video from the place in the queue on, once: for its description, and for a date and views that the row lacks. The channel
+with the most left to read goes first, and in it what comes next. A page that was read for another reason counts. One that failed is asked again after a day.
+A video with "#shorts" in its title and no length gets its length asked for, because only that can tell ([the rule](../features/shorts-in-the-feed.md)). Nothing is
+ever taken out of the queue. Transcripts go on as by day, with 100 instead of 30.
+
+**How much.** 200 questions a night for pages and lengths, one every 20 seconds, and 100 transcripts a day; the 100 pieces a day for the AI at home stay. A
+night goes from noon to noon, so midnight does not double it. What a night did not use is gone: after ten days without a charger there are 200 and not 2,000.
+
+**A refusal** ("slow down" or "not a bot"), whoever ran into it, ends it for 24 hours, for descriptions and transcripts, by night and by day. That time, the
+count of the night and which pages were read are in one file, so a new start of the app changes nothing. The file has ids, times and counts, and no words. It is in
+neither the backup nor a state dump.
+
+**It shows in Settings and nowhere else**: how many descriptions are read, why it is not going on right now, and what the last night brought. The rule is that work
+shows in the progress strip, and in a notification when it outlives the screen. This job is an exception, recorded here: it never runs while Totum is on the screen, so
+the strip has nothing to show, and a notification every hour of the night would tell nobody anything that they could act on. The other jobs in the background (new
+uploads, group news, saved pictures) do the same, but no decision said so until now.
+
 ## Considered
 
 - **Three pieces of 350 characters, and 3,000 characters.** Both answer more often (table above). The shortest was asked for and passes.
 - **A small model on the phone.** GLiClass small was right for 26 in 100, took 1.6 s a text and 559 MB. Jeff needs a graphics card. Neither
   is used.
 - **Two hosts named in the feed or in the text**: a feed names both every week, also when one is on holiday.
+- **To tell which video a clip is from** by comparing transcripts. It is a job of its own, and only worth it if the counts show many clips.
 - **The number of people**: wrong 3 times in 11, so it is not said.
 
 ## Consequences
@@ -205,4 +232,6 @@ changed with these same recordings in view, as captions, so this number is a wea
   answered to an older one is then asked again, within the limits of a day.
 - A change of a rule raises `LabelJudge.RULES`, which is part of the feeds' `PARSE_GENERATION`: every feed is then read in full once.
 - A clip does not say of what, and "Play the full one" is not offered: the words do not say it well enough. Comparing the videos themselves could.
+- Each device reads for its own queue. Two devices with the same videos read them twice, because nothing that devices share today carries labels. A label set by
+  hand travels only with a backup.
 - The filters say "known": "👥 Only known conversations" leaves out what nobody can tell, "✂️ Hide known clips" keeps it.
