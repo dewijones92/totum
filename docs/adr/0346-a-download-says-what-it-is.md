@@ -35,6 +35,23 @@ once the speed has been steady for five seconds. When nothing comes for five sec
 once, and the file is read and written beside it: at most one write a second, always of the newest state, and never two at the same time. What is told
 before the file has been read wins over the file. **A process that dies loses the last second of it.** That is accepted, as only words are lost.
 
+**The notes the download manager decides by (`download-notes.txt`: cancels, "no film", who asked, the height, new copies under way) are written beside
+the caller too, but nothing of them may be lost.** They are read at once when the manager is built, because decisions need them, and a change is known in
+memory at once. The writing (`NotesOnDisk`) does not wait and does not join by time: each change is written straight away, one write at a time, and
+changes that wait together become one write of the newest state. **Whoever acts on the strength of a note waits until it is on the disk**:
+
+| Who waits | What would go wrong |
+|---|---|
+| A cancel on the phone, before it deletes the parts and the record and tells it | the queue would fetch the item again |
+| A cancel at home, before the Pi is asked to stop | the queue would fetch the item on the phone |
+| The start of a fetch, before its record is made and its first byte comes | after a restart a film could come where only the sound was wanted, or mobile data be used; the parts of a new copy would be deleted as nobody's |
+| A film asked for while its sound is coming, before the tap is answered | after a restart only the sound would come |
+| A fetch started again after the app stopped, before it asks for anything | a download that kills the app each time would never be given up |
+
+**Nobody else waits.** Deleting a download deletes on the strength of the tap, and an old note about it does no harm. A copy that has landed and a
+failed new copy are told from memory; a process that dies in the few thousandths of a second before the write loses
+that one change. When the disk takes nothing, those who wait go on after the attempt, and it is logged, as before.
+
 **The words are in one place** (`ToldDownload`, `DownloadFactsText.kt`), used by every page, by the notification and by the item page:
 
 | Where | What |

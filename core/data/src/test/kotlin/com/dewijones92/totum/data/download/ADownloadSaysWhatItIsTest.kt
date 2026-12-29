@@ -70,7 +70,7 @@ class ADownloadSaysWhatItIsTest {
         nowMs = { testScheduler.currentTime },
         clockMs = { NOON + testScheduler.currentTime },
         automaticMayUse = { !it.metered },
-        factsOn = StandardTestDispatcher(testScheduler),
+        disk = StandardTestDispatcher(testScheduler),
     )
 
     private fun TestScope.newScope() = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())

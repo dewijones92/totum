@@ -185,6 +185,7 @@ internal class HomeDownloads(
         scope = scope,
         mayDelete = holds::ownsFile,
         heightOf = { file -> mediaTools?.let { withContext(Dispatchers.IO) { VideoHeightProbe(it).heightOf(file) } } },
+        disk = Dispatchers.IO,
     )
 
     private val posters = PosterRepair(store, posterFor)

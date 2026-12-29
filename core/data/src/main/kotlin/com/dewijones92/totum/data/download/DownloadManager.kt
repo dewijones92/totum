@@ -91,6 +91,9 @@ public interface DownloadManager {
 
     public fun rememberCancelled(ids: Collection<MediaItemId>): Unit = Unit
 
+    /** Returns when what [rememberCancelled] was told is on the disk, for whoever then stops the download elsewhere. */
+    public suspend fun cancelsWritten(): Unit = Unit
+
     /**
      * Starts a failed download over.
      *

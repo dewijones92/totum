@@ -16,7 +16,6 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
@@ -39,11 +38,15 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * Routes every download through one [strategy] and records progress in the
  * [store]. Both pillars share this: a podcast enclosure and a video are both just a
  * [PlayableItem], and the handle says which mechanics apply.
+ *
+ * What it notes about the downloads is written on [disk]. The app and the Pi give it their IO threads, so that nobody
+ * who taps waits for a file; without it the writing is done where [scope] runs.
  */
 // The count is DownloadManager's own interface surface plus three small helpers; splitting it would
 // scatter the one thing this class knows, which is how a download is started, stopped and recorded.
@@ -63,10 +66,10 @@ public class DefaultDownloadManager(
     private val health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
     private val captions: CaptionKeeper = CaptionKeeper.NONE,
     private val tellTooBig: (TooBigForItsSound) -> Unit = {},
-    factsOn: CoroutineContext = Dispatchers.IO,
+    disk: CoroutineContext = EmptyCoroutineContext,
 ) : DownloadManager {
 
-    private val notes = DownloadNotes(File(downloadDir, NOTES_FILE))
+    private val notes = DownloadNotes(File(downloadDir, NOTES_FILE), scope, disk)
 
     private val upgrades = Upgrades(downloadDir, notes, clockMs)
 
@@ -79,7 +82,7 @@ public class DefaultDownloadManager(
     private val phases = DownloadPhases(clockMs)
 
     private val book =
-        DownloadFactsBook(DownloadFactsFile(File(downloadDir, DownloadFactsFile.NAME)), clockMs, nowMs, scope, factsOn)
+        DownloadFactsBook(DownloadFactsFile(File(downloadDir, DownloadFactsFile.NAME)), clockMs, nowMs, scope, disk)
 
     private val told = WhatDownloadsSay(store, phases, upgrades, book, automaticMayUse)
 
@@ -140,6 +143,7 @@ public class DefaultDownloadManager(
         var retryable: DownloadState.Failed? = null
         val writes = DownloadWrites(store, item)
         if (retryLoop.rightNow(origin) == FetchRight.ALLOWED) notes.restarts.beganToFetch(media.id)
+        notes.onDisk.caughtUp()
         val brake = SoundBrake(stops = notes.stopsAtAFilm(media.id)) { big ->
             if (toldTooBig.add(media.id)) tellTooBig(big)
         }
@@ -402,11 +406,12 @@ public class DefaultDownloadManager(
         return false
     }
 
-    private fun videoFollows(media: MediaItem, height: AskedHeight?, origin: DownloadOrigin) {
+    private suspend fun videoFollows(media: MediaItem, height: AskedHeight?, origin: DownloadOrigin) {
         notes.asked(media.id, height)
         notes.origin(media.id, origin)
         forgetCancelOnTap(media, origin)
         upgrades.videoWantedAfterTheSound(media.id)
+        notes.onDisk.caughtUp()
         Diag.log(
             "download",
             "dewidebug \"${media.title}\": the video is asked for while its sound is being fetched; the video " +
@@ -465,8 +470,9 @@ public class DefaultDownloadManager(
             upgrades.begun(media.id, kept, audioOnly)
         } else {
             upgrades.fetchedAfresh(media.id, audioOnly)
-            store.put(item, DownloadState.Downloading(0, null), audioOnly)
         }
+        notes.onDisk.caughtUp()
+        if (kept == null) store.put(item, DownloadState.Downloading(0, null), audioOnly)
         _events.tryEmit(DownloadEvent(media, DownloadState.Downloading(0, null)))
         val name = if (kept != null) {
             DownloadFileNames.currentUpgrade(media.id)
@@ -562,6 +568,8 @@ public class DefaultDownloadManager(
         )
     }
 
+    override suspend fun cancelsWritten(): Unit = notes.onDisk.caughtUp()
+
     private suspend fun stop(id: MediaItemId): Boolean {
         val job = takeRunning(id)
         try {
@@ -579,6 +587,7 @@ public class DefaultDownloadManager(
             upgrades.ended(id)
             book.backToTheCopyHeld(id)
             rememberCancelled(listOf(id))
+            notes.onDisk.caughtUp()
             val media = store.request(id)?.item?.item
             media?.let { _events.tryEmit(DownloadEvent(it, store.get(id))) }
             Diag.log(
@@ -597,6 +606,7 @@ public class DefaultDownloadManager(
         upgrades.ended(id)
         notes.cancelledNow(id)
         cancelledMemory.value = notes.cancelledIds()
+        notes.onDisk.caughtUp()
         // The partial file goes too. Leaving it would be invisible bytes: no record points at it,
         // so nothing in the app could ever show it or delete it.
         val removedBytes = files.leftoversOf(id).sumOf { it.scrub() }

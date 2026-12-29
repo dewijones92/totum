@@ -73,6 +73,7 @@ internal class HomeActs(
         ids: Collection<MediaItemId>,
         why: String,
         remember: (Collection<MediaItemId>) -> Unit,
+        remembered: suspend () -> Unit,
     ) {
         val running = runningAmong(ids)
         val lastHeardRunning = ids.filter { it !in live.value && heardOf(it)?.busy == true }
@@ -86,6 +87,7 @@ internal class HomeActs(
         remember(running + lastHeardRunning)
         val runningWhenAsked = running.mapNotNull(::heardOf)
         scope.launch {
+            remembered()
             if (lastHeardRunning.isNotEmpty()) readAgain("cancel ($why), some known only from the list as last heard")
             val sent = (runningWhenAsked + runningAmong(lastHeardRunning).mapNotNull(::heardOf)).map { job ->
                 job to client?.cancel(job.id)

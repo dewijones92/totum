@@ -158,7 +158,7 @@ class ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest {
     fun `a download that never got leave to start is never given up on, and then lands`() = runTest {
         val stuck = Attempts(listOf(DownloadState.Downloading(40, 1_000)))
         val onMobileData = ControllableConnectivity(Signal(online = true, metered = true))
-        DownloadNotes(File(tempFolder.root, "download-notes.txt")).origin(item.id, DownloadOrigin.AUTOMATIC)
+        notesIn(tempFolder.root).origin(item.id, DownloadOrigin.AUTOMATIC)
         store.put(item.asPlayable(), DownloadState.Downloading(0, null), audioOnly = true)
 
         repeat(RUNS) {

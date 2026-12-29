@@ -1697,6 +1697,7 @@ class DefaultAppContainer(
             health = networkHealth,
             captions = downloadedCaptions,
             tellTooBig = { tellBigForItsSound(context, it) },
+            disk = Dispatchers.IO,
         )
     }
 
