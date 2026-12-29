@@ -26,19 +26,26 @@ internal class JellyfinProgressSync(
     @Volatile
     private var user: String? = null
 
-    fun userId(): String? {
-        user?.let { return it }
-        val found = resolveUser()
-        if (found != null) user = found
-        return found
+    /** [Whose.Nobody] is for the owner to change. [Whose.NoAnswer] passes by itself, so it is worth asking again. */
+    sealed interface Whose {
+        data class User(val id: String) : Whose
+        data object Nobody : Whose
+        data object NoAnswer : Whose
     }
 
-    private fun resolveUser(): String? {
-        val body = jellyfin.get("/Users") ?: return null.also {
+    fun whose(): Whose {
+        user?.let { return Whose.User(it) }
+        return resolveUser().also { if (it is Whose.User) user = it.id }
+    }
+
+    fun userId(): String? = (whose() as? Whose.User)?.id
+
+    private fun resolveUser(): Whose {
+        val body = jellyfin.get("/Users") ?: return Whose.NoAnswer.also {
             Diag.warn(TAG, "the Jellyfin users could not be listed, so no progress is synced")
         }
         val users = runCatching { Json.parseToJsonElement(body).jsonArray }.getOrNull()
-            ?: return null.also { Diag.warn(TAG, "the Jellyfin user list made no sense") }
+            ?: return Whose.NoAnswer.also { Diag.warn(TAG, "the Jellyfin user list made no sense") }
         val enabled = users.mapNotNull { it as? JsonObject }.filter { !it.disabled() }
         val named = userHint?.takeIf { it.isNotBlank() }?.let { hint ->
             enabled.firstOrNull { it.text("Id").equals(hint, ignoreCase = true) || it.text("Name").equals(hint, true) }
@@ -50,12 +57,12 @@ internal class JellyfinProgressSync(
                 "no single Jellyfin user to sync with: ${enabled.size} enabled, TOTUM_JELLYFIN_USER " +
                     "${if (userHint.isNullOrBlank()) "not set" else "matched none"}; set it to the user's name",
             )
-            return null
+            return Whose.Nobody
         }
-        val id = chosen.text("Id")
+        val id = chosen.text("Id") ?: return Whose.NoAnswer
         val how = if (named != null) "named" else "the only one"
         Diag.log(TAG, "progress syncs with the Jellyfin user ${chosen.text("Name")} ($id), $how")
-        return id
+        return Whose.User(id)
     }
 
     fun read(ids: List<String>): List<JellyfinProgress>? {

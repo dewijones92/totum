@@ -45,6 +45,10 @@ public val Sending.failure: Why?
 public val Sending.needsALook: Boolean
     get() = steps.any { it.state is StepState.Hangs || it.state is StepState.Failed }
 
+/** The volume boost is on, and the device gets the sound without it. */
+public val Sending.leavesTheBoostOut: Boolean
+    get() = without.any { it.extra == Extra.BOOST }
+
 private val Part.isAsItIs: Boolean get() = this is Part.Sent && made == Made.AsItIs
 
 private fun Sending.nextStep(): StepKind? = steps.firstOrNull { it.state == StepState.Waiting }?.kind

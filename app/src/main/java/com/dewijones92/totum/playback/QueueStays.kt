@@ -25,5 +25,5 @@ internal fun staysOnlyForAutoPlay(
     passOver: (PlayableItem) -> String?,
 ): Boolean {
     if (inputs.autoPlay || inputs.playing?.id != ended || inputs.sleepStopsAfter == ended) return false
-    return inputs.repeat.reshuffles || nextLineOf(inputs.copy(autoPlay = true), passOver) !is NextLine.Unknown
+    return nextLineOf(inputs.copy(autoPlay = true), passOver) !is NextLine.Unknown
 }

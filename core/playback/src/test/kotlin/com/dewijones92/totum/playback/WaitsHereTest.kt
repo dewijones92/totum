@@ -3,6 +3,8 @@ package com.dewijones92.totum.playback
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Between the news that a device is gone and the player's word that it is paused, nobody may see it play. */
@@ -56,10 +58,23 @@ class WaitsHereTest {
     }
 
     @Test
+    fun `Play that is pressed here before the player says that it is paused ends the wait`() {
+        aDeviceGoes()
+        assertTrue("Play is what the button offers, and not pause", waits.holds("ep:1"))
+        assertFalse(waits.holds("ep:2"))
+
+        waits.isOver()
+
+        assertFalse(waits.holds("ep:1"))
+        assertEquals(stale, waits.seen(stale))
+    }
+
+    @Test
     fun `it is not held for ever`() {
         aDeviceGoes()
         now = WaitsHere.SETTLES_WITHIN_MS + 1
 
         assertEquals(stale, waits.seen(stale))
+        assertFalse(waits.holds("ep:1"))
     }
 }

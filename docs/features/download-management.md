@@ -25,6 +25,13 @@ updated: 2026-12-29
 > written`) and rethrows it to the caller. See also [ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md):
 > a playing YouTube audio stream is its own download, so the audio is no longer fetched twice.
 
+> 🚚 **A film deleted while it is being filed does not stay behind (2026-12-29).** On the Pi, a delete could read the film's old
+> place while the new one was already on the disk, or come between the move and the note of it: the row went and the film stayed,
+> with nothing that names it. Now whoever reads `JsonDownloadStore` waits for a change in hand, `DownloadStore.remove` says where the
+> file was by then and `DefaultDownloadManager` deletes it there too, and `FiledPlaces` deletes a film whose row went during its move
+> (`dewidebug … was deleted while it was filed`). A film with any row at all, also one that cannot be read, is left alone. Found by a test that went red
+> once and by reading, not on the Pi. Tests: `JsonDownloadStoreTest`, `AFileMovedWhileItIsDeletedTest`, `AFilmFiledWhereAnOlderOneWasTest`.
+
 > 🗂️ **A download list that cannot be read is kept, not forgotten (2026-12-04, [ADR 213](../adr/0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md)).**
 > `JsonDownloadStore` used to treat an unreadable `downloads.json` as empty and the first new job wrote `[]` over it. It now
 > reads the list row by row: a row that cannot be decoded is dropped and logged with its index and reason

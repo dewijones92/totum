@@ -1152,6 +1152,7 @@ class DefaultAppContainer(
             offline = ::isOffline,
             scope = applicationScope,
             unsent = UnsentPositions.saved(context),
+            signIn = { appPreferences.settings.value.homeServerToken },
         )
     }
 

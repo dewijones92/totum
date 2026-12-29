@@ -12,7 +12,7 @@ internal class TheSource(
 ) {
     fun trouble(address: String, brokeOff: Boolean): WhyItFailed? = when {
         SourceGone.isGone(address) -> WhyItFailed(SourceGone.WORDS, reason = Reason.FILE_IS_GONE)
-        !address.startsWith("http") || CastStreamServer.isAList(address) -> null
+        !address.startsWith("http") || AddressSays.isAList(address) -> null
         else -> asked(address) ?: notReached("its source broke off").takeIf { brokeOff }
     }
 

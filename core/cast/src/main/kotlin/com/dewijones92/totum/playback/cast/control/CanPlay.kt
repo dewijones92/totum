@@ -77,6 +77,10 @@ public data class CanPlay(
         morePictures,
     )
 
+    /** Only what was said in so many words counts. One that is silent about its bits has not said it. */
+    public fun lists(kind: String, bits: Int): Boolean =
+        picture.orEmpty().any { it.kind.equals(kind, ignoreCase = true) && it.bits != null && it.bits >= bits }
+
     public fun sound(kind: String, channels: Int? = null): Says = answer(
         sound?.filter { it.kind.equals(kind, ignoreCase = true) && channels isWithin it.channels }?.map { it.by },
         moreSounds,
