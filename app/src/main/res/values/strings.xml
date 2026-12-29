@@ -102,7 +102,16 @@
         <item quantity="other">🔢 %1$d in order</item>
     </plurals>
     <string name="queue_in_order_hint">👆 Tap rows in the order you want them to play, or hold a row to give it a number. Tapping a row to play it is paused until you press Done or Cancel.</string>
+    <string name="queue_in_order_hint_short">👆 Tap rows in order, or hold one to choose its number.</string>
     <string name="queue_in_order_clear">Clear</string>
+    <string name="queue_in_order_refine">↕️ Refine</string>
+    <string name="queue_refine_title">↕️ Refine %1$d</string>
+    <string name="queue_refine_hint">👆 Drag a row, or touch its number to choose another.</string>
+    <string name="queue_refine_too_few">ℹ️ Fewer than two rows have a number, so there is no order to change. Go back and tap more rows.</string>
+    <string name="queue_refine_number_spoken">Number %1$d</string>
+    <string name="queue_refine_to_top">Move to the top</string>
+    <string name="queue_refine_to_end">Move to the end</string>
+    <string name="queue_refine_take_away">Take its number away</string>
     <plurals name="queue_in_order_done">
         <item quantity="one">🔢 %1$d put in order at the front of the queue</item>
         <item quantity="other">🔢 %1$d put in order at the front of the queue</item>
