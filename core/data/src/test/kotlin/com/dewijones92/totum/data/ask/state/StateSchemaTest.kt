@@ -45,6 +45,9 @@ class StateSchemaTest {
         val open: Boolean,
     )
 
+    @Serializable
+    data class Box(val label: String, val smaller: Box? = null, val others: List<Box> = emptyList())
+
     private val sample = Json.parseToJsonElement(
         """{"things":[{"name":"a","price":1.5,"stock":null,"mood":"calm","tags":["x"],"shelf":{"top":1,"low":2}},""" +
             """{"name":"b","price":2.0,"stock":3,"mood":"loud"}],"open":true}""",
@@ -106,6 +109,17 @@ class StateSchemaTest {
     @Test
     fun `free-form json is left open`() {
         assertTrue(property("things.[].extra").keys.none { it == "properties" })
+    }
+
+    @Test
+    fun `a type inside itself is described once, and named where it comes again`() {
+        val properties = StateSchema.of(Box.serializer().descriptor).getValue("properties").jsonObject
+        val smaller = properties.getValue("smaller").jsonObject
+
+        assertEquals("string", properties.getValue("label").jsonObject.getValue("type").jsonPrimitive.content)
+        assertEquals("The same fields as the Box it is in", smaller.getValue("description").jsonPrimitive.content)
+        assertEquals(listOf("object", "null"), smaller.getValue("type").jsonArray.map { it.jsonPrimitive.content })
+        assertFalse("properties" in properties.getValue("others").jsonObject.getValue("items").jsonObject)
     }
 
     @Test

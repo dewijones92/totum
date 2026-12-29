@@ -2828,6 +2828,7 @@ chain, from the download manager down, over a site that has only films.
 | The player's page names the file of a copy that is here, not of one that failed | JVM unit | `:app` `ItemFactsTest` (1 new) |
 | The Pi tells its facts with a job | JVM | `:cli` `HomeTorrentJobsTest` (a check more) |
 | The state dump has them, and no secret from a last fault | JVM | `:core:data` `AppStateBuilderTest` (1 new) |
+| What the AI is told about the state dump ends, though the facts of a new copy hold those of the old one | JVM unit | `:core:data` `StateSchemaTest` (1 new) |
 | What is told and in which order, nothing where nothing is known, the names of codecs, the time it is ready said once, the older copy while a new one comes, a torrent and a video without a media address | JVM unit | `:app` `ToldDownloadTest` (13) |
 | The sum on top of the page: what holds waits, the Pi's next tries and failures, a film whose sound is still to come | JVM unit | `:app` `DownloadsSumTest` (6) |
 | The words on the page, the format on the row, the details, 📋 Copy, 🎬 Fetch it anyway in them, letters twice as large, one line drawn for news of one download, the notification, the details that stay open, the free space that goes down, a waiting copy from the Pi; with pictures | instrumented | `:app` `ADownloadSaysWhatItIsOnItsPageTest` (12) |

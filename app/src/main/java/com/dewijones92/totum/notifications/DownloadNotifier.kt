@@ -42,6 +42,7 @@ internal class DownloadNotifier(
 
     private val manager = NotificationManagerCompat.from(context)
     private val children by lazy { RunningDownloadNotifications(context, manager, fromHome, { facts[it] }) { base() } }
+
     @Volatile
     private var facts: Map<MediaItemId, DownloadFacts> = emptyMap()
 

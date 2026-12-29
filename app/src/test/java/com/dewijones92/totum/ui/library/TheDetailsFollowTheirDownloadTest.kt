@@ -23,7 +23,8 @@ import org.junit.Test
 class TheDetailsFollowTheirDownloadTest {
 
     private val address = HttpUrl.of("https://www.youtube.com/watch?v=a")
-    private val item = MediaItem(MediaItemId("a"), SourceId("s"), "Made up", null, null, mediaUrl = address)
+    private val item =
+        MediaItem(MediaItemId("a"), SourceId("s"), "Made up", publishedAt = null, duration = null, mediaUrl = address)
     private val facts = DownloadFacts(soundOnly = true, endedAtMs = 5)
     private val asked = mutableListOf<MediaItemId>()
 
