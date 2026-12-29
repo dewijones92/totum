@@ -5,6 +5,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.playback.cast.control.CanPlay
+import com.dewijones92.totum.playback.cast.control.CannotPlay
 import java.net.URLDecoder
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
@@ -22,6 +24,7 @@ public data class ScreenReport(
     val atMs: Long,
     val load: Long? = null,
     val volumePercent: Int? = null,
+    val cannot: List<CannotPlay> = emptyList(),
 )
 
 public data class NowPlaying(
@@ -44,6 +47,7 @@ public data class Screen(
     val tab: String = "",
     val byeAtMs: Long = 0,
     val switchesPicture: Boolean = false,
+    val canPlay: CanPlay? = null,
 )
 
 public enum class ScreenHost(public val word: String) {
@@ -211,7 +215,16 @@ public class ScreenLink(
         val codecs = query["codecs"].orEmpty()
         val height = query["height"]?.toDoubleOrNull()?.toInt()
         val after = lock.withLock { sent[id]?.lastOrNull()?.first ?: 0L }
-        screens[id] = Screen(id, name, clock(), codecs, height, tab, switchesPicture = query["switches"] == "1")
+        screens[id] = Screen(
+            id = id,
+            name = name,
+            seenAtMs = clock(),
+            codecs = codecs,
+            height = height,
+            tab = tab,
+            switchesPicture = query["switches"] == "1",
+            canPlay = CanPlay.read(query["plays"]),
+        )
         noteHello(before, screens.getValue(id), from)
         if (before == null || before.name != name) onScreensChanged(present())
         val can = """{"queue":${queue() != null},"control":${onCommand != null}}"""
@@ -281,6 +294,7 @@ public class ScreenLink(
             atMs = clock(),
             load = query["load"]?.toLongOrNull(),
             volumePercent = query["vol"]?.toIntOrNull()?.coerceIn(0, MAX_PERCENT),
+            cannot = CannotPlay.read(query["cannot"]),
         )
         report.error?.let { Diag.warn(TAG, "screen $id reports an error: $it") }
         onReport(id, report)
@@ -510,12 +524,14 @@ public data class ScreenLoad(
     val rate: Float,
     val title: String,
     val subs: String?,
+    val playWhatYouCan: Boolean = false,
 )
 
 public fun loadCommand(it: ScreenLoad): String =
     """{"do":"load","load":${it.load},"url":${quoted(it.stream.url)},"pos":${it.positionMs},"play":${it.play},""" +
         """"rate":${it.rate},"title":${quoted(it.title)},"subs":${it.subs?.let(::quoted)}""" +
-        """${if (it.stream.direct) ""","direct":true""" else ""}}"""
+        """${if (it.stream.direct) ""","direct":true""" else ""}""" +
+        """${if (it.playWhatYouCan) ""","anyway":true""" else ""}}"""
 
 public fun showPictureCommand(url: String, title: String, direct: Boolean = false): String =
     """{"do":"show","url":${quoted(url)},"title":${quoted(title)}${if (direct) ""","direct":true""" else ""}}"""

@@ -10,6 +10,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.inspector.MediaExtractorCompat
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.extractors.totumExtractors
 import com.dewijones92.totum.playback.BoostingAudioProcessor
 import com.dewijones92.totum.playback.ChunkedDataSource
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
@@ -17,7 +18,6 @@ import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.TrackSummary
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.homeServerAware
-import com.dewijones92.totum.playback.totumExtractors
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.tv
 
+import com.dewijones92.totum.playback.cast.control.CanPlay
 import java.util.concurrent.CopyOnWriteArrayList
 
 public class FakeMemory : TvMemory {
@@ -25,6 +26,8 @@ public class FakeTvPlayer : TvPlayer {
     public val told: CopyOnWriteArrayList<String> = CopyOnWriteArrayList()
 
     @Volatile public var lastLoad: TvLoad? = null
+
+    @Volatile public var plays: CanPlay? = null
 
     public fun becomes(next: TvPlayerNow) {
         state = next
@@ -73,6 +76,8 @@ public class FakeTvPlayer : TvPlayer {
     }
 
     override fun now(): TvPlayerNow = state
+
+    override fun canPlay(): CanPlay? = plays
 }
 
 public const val TV_ID: String = "tv-for-tests"

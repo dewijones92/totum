@@ -37,6 +37,11 @@ class VideoCodecFamilyTest {
     }
 
     @Test
+    fun `the type a family is called by leads back to it`() = VideoCodecFamily.entries.forEach { family ->
+        assertEquals(family, VideoCodecFamily.ofMime(family.mimeType))
+    }
+
+    @Test
     fun `no prefix belongs to two families`() {
         val owners = VideoCodecFamily.entries.flatMap { family -> family.prefixes.map { it to family } }
         owners.forEach { (prefix, family) ->

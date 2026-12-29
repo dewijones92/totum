@@ -64,6 +64,9 @@
     <string name="playing_loading">⏳ Loading…</string>
     <string name="playing_paused">⏸️ Paused</string>
     <string name="playing_ended">🏁 Finished</string>
+    <string name="playing_no_picture">🙈 No picture: this TV cannot show %1$s</string>
+    <string name="playing_no_sound">🔇 No sound: this TV cannot play %1$s</string>
+    <string name="playing_too_slow">🐢 This TV is too slow for this picture (%1$s), so it may stutter</string>
     <string name="playing_from">📱 From %1$s</string>
     <string name="playing_from_another">🏠 From %1$s</string>
     <string name="playing_back_again">⏹️ Press Back again to stop</string>

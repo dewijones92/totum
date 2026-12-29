@@ -1,4 +1,4 @@
-package com.dewijones92.totum.playback
+package com.dewijones92.totum.extractors
 
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -22,7 +22,7 @@ import com.dewijones92.totum.common.Diag
 import java.io.EOFException
 
 @UnstableApi
-internal fun totumExtractors(): ExtractorsFactory = AviMp3Framing(DefaultExtractorsFactory())
+public fun totumExtractors(): ExtractorsFactory = AviMp3Framing(DefaultExtractorsFactory())
 
 @OptIn(ExperimentalApi::class)
 @UnstableApi
