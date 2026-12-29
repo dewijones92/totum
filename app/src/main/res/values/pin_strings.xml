@@ -14,4 +14,6 @@
         <item quantity="one">📱 1 song on this phone</item>
         <item quantity="other">📱 %1$d songs on this phone</item>
     </plurals>
+    <string name="pin_icon_renewed">🔄 Not started: this icon came from an older Totum. It is renewed now, so tap it once more.</string>
+    <string name="pin_icon_old">⏸️ Not started: only an icon that Totum made itself may start something. Tap it under 📌 Pinned, or add it to the home screen again.</string>
 </resources>

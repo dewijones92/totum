@@ -41,5 +41,7 @@ unplayed** episode.
 
 - One feature serves both pillars; adding a kind of pin is one variant and one `when` branch, enforced by
   the compiler.
+- **Amended by [ADR 338](0338-other-apps-can-work-with-totum.md) (2026-12-29):** the icons open `totum://pin/<key>` through
+  `HomeIconActivity`, which no other app can reach. The same link sent to `MainActivity`, which any app can do, starts nothing.
 - A home-screen icon whose pin was removed in the app says so instead of doing nothing.
 - Some launchers refuse pin requests; the pin then stays in the app and a toast says so.

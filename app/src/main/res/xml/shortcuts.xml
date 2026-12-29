@@ -51,8 +51,9 @@
         android:shortcutShortLabel="@string/treat_shortcut_short"
         android:shortcutLongLabel="@string/treat_shortcut_long">
         <intent
-            android:action="com.dewijones92.totum.TREAT"
+            android:action="android.intent.action.VIEW"
+            android:data="totum://part/treat"
             android:targetPackage="com.dewijones92.totum"
-            android:targetClass="com.dewijones92.totum.MainActivity" />
+            android:targetClass="com.dewijones92.totum.parts.HomeIconActivity" />
     </shortcut>
 </shortcuts>

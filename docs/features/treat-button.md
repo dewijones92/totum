@@ -48,7 +48,7 @@ Decision: [ADR 196](../adr/0196-the-treat-button-puts-a-film-on-the-tv-for-a-whi
 `treat/TreatChoice` (the saved defaults, the running treat, their stores and the Drive backup key `treat.v1`),
 `treat/TreatRules` (the plan: the timer request and the fall back, which pins and targets are offered), `treat/Treat` (the
 orchestrator with ports, like `KidTv`), `treat/TreatWiring` (the ports from the container, the notification),
-`treat/TreatRequests` (the shortcut), `ui/library/TreatTile`, `ui/treat/TreatSheet` and `TreatText`. On the home server:
+`treat/TreatRequests` (its icons, which come in through `HomeIconActivity`), `ui/library/TreatTile`, `ui/treat/TreatSheet` and `TreatText`. On the home server:
 `TargetSleepAsk.stop` and `DeckSleep`'s stop step. On the phone: `TargetsRepository.playOnly` (a play with no fall back to the
 phone), `awaitStart` and `endPlayback`; `OperationKind.TREAT` and `Operation.detail`.
 

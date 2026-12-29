@@ -31,7 +31,8 @@ kept, travels in the backup and comes back with a restore
 | Storage, backup | `pins/PinStore.kt`, `pins/PinBackup.kt` |
 | An icon that opens a page instead of playing (a [timer](clock.md)) | `pins/HomeScreenDoor.kt`, asked for and kept up to date by the same `HomeScreenShortcuts.requestPin` and `refresh` |
 | Playing a pin | `pins/PinPlayer.kt` (the tile menu's Shuffle and song-seed go through `PinTileActions`, which also records the pin reason) |
-| Home-screen and app-icon shortcuts (one dynamic Recently shortcut; the static ones, see [the recorder doc](totum-recorder.md), keep the other launcher slots) | `pins/HomeScreenShortcuts.kt`, `xml/shortcuts.xml`, `MainActivity.handlePinIntent` |
+| Home-screen and app-icon shortcuts (one dynamic Recently shortcut; the static ones, see [the recorder doc](totum-recorder.md), keep the other launcher slots) | `pins/HomeScreenShortcuts.kt`, `xml/shortcuts.xml` |
+| The closed door behind every icon, and what a link for a pin from another app gets instead ([ADR 338](../adr/0338-other-apps-can-work-with-totum.md)) | `parts/HomeIconActivity.kt`, `pins/PinIcons.kt`; `HomeScreenShortcuts.moveOldIcons` moves the icons made before, at every start |
 | What a card says, where it is kept, and how much of a collection is | `ui/common/ItemCard.kt`, `ui/common/KeptLines.kt`, `pins/PinHoldings.kt` |
 | Rearranging | `ui/common/PinRearrange.kt`, `PinStore.move`; the list is `ui/common/RearrangeList.kt`, shared with the queue's Refine page, and `ui/common/DragGrip.kt` is shared with the queue too |
 | Menu entries, the row, the page toggles | `ui/common/Pins.kt`, `ui/common/PinnedRow.kt`, `MediaItemSheet.kt` |
@@ -46,6 +47,7 @@ kept, travels in the backup and comes back with a restore
 | unit | `app/…/pins/AShieldedPinShowsNoPictureTest` | a home-screen icon for a video the spoiler shield hides asks for no picture |
 | unit | `app/…/pins/PinMoveTest`, `PinHoldingsTest` | moving a pin, also while others come and go; what a show or album holds |
 | instrumented | `app/…/ui/PinCardsTest`, `PinRearrangeTest` | what a card says, titles in line, large letters; the ways into Rearrange, dragging, Move up / Move down |
+| instrumented | `app/…/pins/OnlyTotumsOwnIconsStartSomethingTest` | a pin's icon plays; the same link from another app starts and locks nothing and says why; an icon of the version before is moved, keeps its name, and plays (and locks, when it was made to) when tapped; the old action of the Treat asks for none; the Treat of the app's icon goes through the closed door |
 
 ## Tests owed (2026-11-06 consistency sweep)
 

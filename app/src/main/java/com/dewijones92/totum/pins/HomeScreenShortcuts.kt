@@ -1,7 +1,6 @@
 package com.dewijones92.totum.pins
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -17,7 +16,10 @@ import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.ItemShields
+import com.dewijones92.totum.parts.HomeIconActivity
 import com.dewijones92.totum.ui.common.kindWords
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class HomeScreenShortcuts(private val context: Context) {
 
@@ -86,10 +88,28 @@ class HomeScreenShortcuts(private val context: Context) {
                 art?.let(IconCompat::createWithBitmap) ?: IconCompat.createWithResource(context, R.mipmap.ic_launcher)
             )
             .setIntent(
-                Intent(Intent.ACTION_VIEW, deepLink(pin.key, lockOnOpen), context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                HomeIconActivity.intent(context, deepLink(pin.key, lockOnOpen)),
             )
             .build()
+
+    suspend fun moveOldIcons(why: String, among: Int = ShortcutManagerCompat.FLAG_MATCH_PINNED): Set<String> =
+        withContext(Dispatchers.IO) {
+            val old = runCatching { ShortcutManagerCompat.getShortcuts(context, among) }.getOrDefault(emptyList())
+                .filter { keyFrom(it.intent.data) != null && it.intent.component?.className == OPEN_DOOR }
+            if (old.isEmpty()) return@withContext emptySet()
+            val moved = runCatching { ShortcutManagerCompat.updateShortcuts(context, old.map(::behindTheClosedDoor)) }
+            Diag.log("pin", "dewidebug ${old.size} home-screen icon(s) of an older Totum moved, $why: $moved")
+            if (moved.getOrDefault(false)) old.mapNotNull { keyFrom(it.intent.data) }.toSet() else emptySet()
+        }
+
+    private fun behindTheClosedDoor(old: ShortcutInfoCompat): ShortcutInfoCompat {
+        val key = requireNotNull(keyFrom(old.intent.data))
+        return ShortcutInfoCompat.Builder(context, old.id)
+            .setShortLabel(old.shortLabel)
+            .setLongLabel(old.longLabel ?: old.shortLabel)
+            .setIntent(HomeIconActivity.intent(context, deepLink(key, locksOnOpen(old.intent.data))))
+            .build()
+    }
 
     private suspend fun artwork(pin: Pin): Bitmap? {
         val url = pin.artUrlThrough(ItemShields)
@@ -117,6 +137,7 @@ class HomeScreenShortcuts(private val context: Context) {
         private const val LONG_LABEL = 60
         private const val ICON_PX = 192
 
+        private val OPEN_DOOR = MainActivity::class.java.name
         private const val LOCK = "lock"
         private const val LOCKED_SUFFIX = "#locked"
         private const val LOCK_MARK = "👶 "

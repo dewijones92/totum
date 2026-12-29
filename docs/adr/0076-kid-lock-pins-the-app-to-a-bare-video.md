@@ -34,7 +34,7 @@ plus Totum's own controls hidden, full screen.
   reopen it underneath.
 - Entry points: a 👶 Kid lock tile in the player, and "👶 Add to home screen, locked for a child" on any pin that can
   show a picture (not albums, artists, radios or artist songs); that shortcut plays its pin and locks
-  (`totum://pin/<key>?lock=1`). What plays next is the queue's ordinary next item.
+  (`totum://pin/<key>?lock=1`, since [ADR 338](0338-other-apps-can-work-with-totum.md) only from Totum's own icon). What plays next is the queue's ordinary next item.
 
 ## Kid mode (2026-11-01)
 

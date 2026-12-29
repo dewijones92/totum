@@ -26,11 +26,11 @@ import com.dewijones92.totum.kidlock.KidLockWindow
 import com.dewijones92.totum.parts.PartDoors
 import com.dewijones92.totum.parts.PartRequests
 import com.dewijones92.totum.pins.HomeScreenShortcuts
-import com.dewijones92.totum.pins.PinPlayed
+import com.dewijones92.totum.pins.PinIconTaps
+import com.dewijones92.totum.pins.PinIcons
 import com.dewijones92.totum.recorder.TapCircles
 import com.dewijones92.totum.subscriptions.SubscriptionsExport
 import com.dewijones92.totum.theme.TotumTheme
-import com.dewijones92.totum.treat.TreatRequests
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.ask.AskRequests
 import com.dewijones92.totum.ui.common.LocalNow
@@ -104,7 +104,6 @@ class MainActivity : FragmentActivity() {
         if (!restored) DownloadsRequests.handle(intent, via = "onCreate")
         if (!restored) AskRequests.handle(intent, via = "onCreate")
         if (!restored) SearchRequests.handle(intent, via = "onCreate", arrival = { intent.arrival(restored) })
-        if (!restored) TreatRequests.handle(intent, this, container.treat, via = "onCreate")
         handleShareIntent(intent, via = "onCreate", restored = restored)
     }
 
@@ -120,7 +119,6 @@ class MainActivity : FragmentActivity() {
         DownloadsRequests.handle(intent, via = "onNewIntent")
         AskRequests.handle(intent, via = "onNewIntent")
         SearchRequests.handle(intent, via = "onNewIntent", arrival = { intent.arrival(restored = false) })
-        TreatRequests.handle(intent, this, container.treat, via = "onNewIntent")
         handleShareIntent(intent, via = "onNewIntent", restored = false)
     }
 
@@ -153,35 +151,21 @@ class MainActivity : FragmentActivity() {
         return true
     }
 
-    private fun handlePinIntent(intent: Intent, via: String, restored: Boolean): Boolean {
-        val key = HomeScreenShortcuts.keyFrom(intent.data) ?: return false
+    private fun handlePinIcon(intent: Intent, via: String, restored: Boolean): Boolean {
+        val tap = PinIconTaps.take()
+        val key = HomeScreenShortcuts.keyFrom(intent.data)
+        if (tap != null) {
+            PinIcons(container).play(this, tap) { openPlayerRequest.intValue++ }
+            return true
+        }
+        if (key == null) return false
         val arrival = intent.arrival(restored)
-        if (arrival != ShareArrival.FRESH) {
-            Diag.log("pin", "ignored a replayed shortcut $key [${arrival.why}; via=$via]")
-            return true
-        }
-        val pin = container.pinStore.find(key) ?: container.recentActions.find(key)
-        if (pin == null) {
-            Diag.warn("pin", "home-screen shortcut $key is no longer pinned; nothing played [via=$via]")
-            container.teller.failed(getString(R.string.pin_gone), "pin")
-            return true
-        }
-        val lockOnOpen = HomeScreenShortcuts.locksOnOpen(intent.data)
-        container.applicationScope.launch {
-            val played = container.pinPlayer.play(pin, from = "home-screen shortcut via $via", local = lockOnOpen)
-            if (lockOnOpen) {
-                if (played is PinPlayed.Started) {
-                    container.kidLock.lock("home-screen shortcut $key (picture=${played.showsPicture})")
-                } else {
-                    Diag.warn("kidlock", "locked shortcut $key did not start ($played); not locking")
-                }
-            }
-            if (played is PinPlayed.Started && played.showsPicture) {
-                openPlayerRequest.intValue++
-                Diag.log("pin", "$key is a video; opening the player (request ${openPlayerRequest.intValue})")
-            }
-        }
         setIntent(Intent())
+        if (arrival == ShareArrival.FRESH) {
+            PinIcons(container).refuseTheOpenDoor(this, key)
+        } else {
+            Diag.log("pin", "ignored a replayed shortcut $key [${arrival.why}; via=$via]")
+        }
         return true
     }
 
@@ -206,7 +190,7 @@ class MainActivity : FragmentActivity() {
             PartDoors(container).follow(this, intent, via, arrival = { intent.arrival(restored) }) {
                 setIntent(Intent())
             } ||
-            handlePinIntent(intent, via, restored) ||
+            handlePinIcon(intent, via, restored) ||
             handleSharedFiles(intent, via, restored)
 
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {
@@ -291,7 +275,7 @@ class MainActivity : FragmentActivity() {
 
     private fun Intent.isFreshShare(restored: Boolean): Boolean =
         arrival(restored) == ShareArrival.FRESH &&
-            (sharedWatchUrl() != null || HomeScreenShortcuts.keyFrom(data) != null)
+            (sharedWatchUrl() != null || PinIconTaps.isWaiting)
 
     companion object {
         private val SHARED_SOURCE = SourceId("shared")

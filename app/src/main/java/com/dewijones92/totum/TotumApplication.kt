@@ -97,6 +97,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         container.startQueueAutoDownload()
         container.pictures?.start()
         container.applicationScope.launch {
+            container.homeScreenShortcuts?.moveOldIcons("Totum started")
             combine(container.pinStore.pins, container.recentActions.recent) { pins, recent -> pins to recent }
                 .collect { (pins, recent) -> container.homeScreenShortcuts?.publish(pins, recent) }
         }
