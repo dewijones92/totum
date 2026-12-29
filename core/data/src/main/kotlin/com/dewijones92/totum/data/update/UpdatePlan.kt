@@ -32,7 +32,7 @@ internal fun fetchedOf(note: String, built: Long): Pair<Long, Long>? {
     var fetched = 0L
     var toFetch = 0L
     for (step in note.trim().split(' ')) {
-        val bytes = step.drop(1).toLongOrNull() ?: return null
+        val bytes = step.drop(1).toLongOrNull()?.takeIf { it >= 0 } ?: return null
         if (step.startsWith(FETCHED)) {
             fetched += (built - at).coerceIn(0, bytes)
             toFetch += bytes

@@ -64,7 +64,7 @@ class UpdateFilesTest {
         assertFalse(heldAt(84).halfHere)
         assertTrue("15 of the 30", heldAt(85).halfHere)
 
-        for (damaged in listOf("", "c50 f", "c50 fx c20")) {
+        for (damaged in listOf("", "c50 f", "c50 fx c20", "c50 f-5")) {
             note.writeText(damaged)
             assertFalse(damaged, heldAt(95).halfHere)
         }
