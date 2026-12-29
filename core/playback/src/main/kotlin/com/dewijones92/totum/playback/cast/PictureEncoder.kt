@@ -54,7 +54,7 @@ internal class PictureEncoder(
         setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
         setInteger(MediaFormat.KEY_BIT_RATE, shape.kbps * BITS_PER_KBIT)
         setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-        setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, PIECE_S)
+        setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, KeyFramesInPlace.PIECE_S)
         setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
         setInteger(MediaFormat.KEY_PRIORITY, AS_FAST_AS_IT_GOES)
         setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709)
@@ -110,7 +110,6 @@ internal class PictureEncoder(
     private companion object {
         const val BITS_PER_KBIT = 1_000
         const val USUAL_FPS = 30
-        const val PIECE_S = 4
         const val AS_FAST_AS_IT_GOES = 1
     }
 }

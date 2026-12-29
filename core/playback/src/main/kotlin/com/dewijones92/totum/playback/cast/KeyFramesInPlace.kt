@@ -77,9 +77,10 @@ internal class KeyFramesInPlace(
     override fun toString(): String = "$asked key frames asked for, $missed did not come where they were asked for, " +
         "waited ${waitedMs}ms, stood still $stoodStill times, keeps $keptBack back"
 
-    private companion object {
-        const val PIECE_US = 4_000_000L
-        const val NANOS_PER_MILLI = 1_000_000L
-        const val STANDS_STILL_NS = 500 * NANOS_PER_MILLI
+    companion object {
+        const val PIECE_S = 4
+        private const val PIECE_US = PIECE_S * 1_000_000L
+        private const val NANOS_PER_MILLI = 1_000_000L
+        private const val STANDS_STILL_NS = 500 * NANOS_PER_MILLI
     }
 }
