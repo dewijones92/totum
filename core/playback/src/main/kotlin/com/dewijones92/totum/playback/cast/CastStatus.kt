@@ -172,6 +172,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
             putLong(EXTRA_NEARBY_REFUSED_AT, it.atMs)
             putBoolean(EXTRA_NEARBY_REFUSED_MOVES_ON, it.mayMoveOn)
             putBoolean(EXTRA_NEARBY_REFUSED_FILE_GONE, it.fileIsGone)
+            putBoolean(EXTRA_NEARBY_REFUSED_RAN_OUT, it.wantsANewAddress)
         }
     }
 
@@ -196,6 +197,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         const val EXTRA_NEARBY_REFUSED_AT: String = "nearby_refused_at"
         const val EXTRA_NEARBY_REFUSED_MOVES_ON: String = "nearby_refused_moves_on"
         const val EXTRA_NEARBY_REFUSED_FILE_GONE: String = "nearby_refused_file_gone"
+        const val EXTRA_NEARBY_REFUSED_RAN_OUT: String = "nearby_refused_ran_out"
         const val EXTRA_PICTURE_PARKED: String = "picture_parked"
     }
 }

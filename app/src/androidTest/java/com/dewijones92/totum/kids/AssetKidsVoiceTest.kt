@@ -1,12 +1,12 @@
 package com.dewijones92.totum.kids
 
-import android.media.MediaMetadataRetriever
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.support.PhoneInHand.eventually
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -15,7 +15,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 class AssetKidsVoiceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val assets = instrumentation.targetContext.assets
     private val voice = AssetKidsVoice(instrumentation.targetContext)
     private val troubles = CopyOnWriteArrayList<String>()
     private lateinit var before: Diag.Sink
@@ -51,13 +50,34 @@ class AssetKidsVoiceTest {
     fun aSoundMadeInCodeComesFirstAndThenTheWord() {
         val egg = Clip(WordId("egg"), Language.WELSH)
         var saidAtOnce: Clip? = egg
+        var soundsAtOnce = false
         onMain {
             voice.say(listOf(egg), after = Noise.BELL.sound)
             saidAtOnce = voice.saying.value
+            soundsAtOnce = voice.sounding.value
         }
         assertNull("the word did not wait for the bell", saidAtOnce)
+        assertTrue("the bell counts as silence", soundsAtOnce)
         assertTrue("the word never came", eventually(ENDS_WITHIN_MS) { voice.saying.value == egg })
-        assertTrue("it never came to an end", eventually(ENDS_WITHIN_MS) { voice.saying.value == null })
+        assertTrue("it never came to an end", eventually(ENDS_WITHIN_MS) { !voice.sounding.value })
+        assertNull(voice.saying.value)
+        assertEquals(emptyList<String>(), troubles)
+    }
+
+    @Test
+    fun aSoundAloneIsNotOverBeforeItsEnd() {
+        val call = Instrument.PIANO.song(listOf(0, 1, 0))
+        val began = SystemClock.elapsedRealtime()
+        onMain { voice.say(emptyList(), after = call) }
+        assertTrue("nothing sounds", voice.sounding.value)
+        assertTrue("it never came to an end", eventually(ENDS_WITHIN_MS) { !voice.sounding.value })
+        val took = SystemClock.elapsedRealtime() - began
+        val lasts = call.size * 1_000L / OwnTake.RATE
+        assertTrue("silence after ${took}ms, and the sound lasts ${lasts}ms", took > lasts * 9 / 10)
+        onMain { voice.squeak(Noise.TOOT.sound) }
+        assertTrue("a squeak counts as silence", voice.sounding.value)
+        onMain { voice.stop() }
+        assertFalse("it sounds on after it was stopped", voice.sounding.value)
         assertEquals(emptyList<String>(), troubles)
     }
 
@@ -80,11 +100,6 @@ class AssetKidsVoiceTest {
     }
 
     private fun onMain(does: () -> Unit) = instrumentation.runOnMainSync(does)
-
-    private fun lengthOf(clip: Clip): Long = MediaMetadataRetriever().use { reader ->
-        assets.openFd(clip.asset).use { reader.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-        checkNotNull(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)).toLong()
-    }
 
     private companion object {
         const val ENDS_WITHIN_MS = 20_000L

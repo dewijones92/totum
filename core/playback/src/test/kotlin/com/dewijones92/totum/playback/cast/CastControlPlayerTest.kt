@@ -8,6 +8,7 @@ import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
@@ -100,7 +101,8 @@ class CastControlPlayerTest {
         val player = bridge(urlFor = { item, _ ->
             val url = "http://192.168.0.5:8765/c/${item.id}/original.mp4"
             NearbyStream(url, direct = false, picture = true) { title, startAtMs ->
-                CastLoad(url, kind.type, title, startAtMs, picture = true, file = FileFacts(kind, 9)) { null }
+                val over = NextWay.Over(WhyItFailed("no way is left"))
+                CastLoad(url, kind.type, title, startAtMs, picture = true, file = FileFacts(kind, 9), { over })
             }
         })
         player.attach(control)

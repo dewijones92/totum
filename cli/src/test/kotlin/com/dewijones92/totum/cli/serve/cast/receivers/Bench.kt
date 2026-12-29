@@ -17,6 +17,8 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -33,7 +35,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private val host = wanted("TOTUM_RECEIVER_SEES_US_AT")
     private val streams =
         PiStreams(ProcessedSound(), "http://$host:$STREAMS", STREAMS, tools = piMediaTools(File(out, "work")))
-    private val control = OriginalFirst(receiver.name, receiver.control())
+    private val sent = NotesTheWay(receiver.control())
+    private val control = OriginalFirst(receiver.name, sent)
     private val player = ChromecastPlayer(receiver.name, control, streams)
     private val ended = CopyOnWriteArrayList<Boolean>()
     private var loads = 0
@@ -68,6 +71,12 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
             Step.SOUND_FIRST -> soundThenPicture(kind)
         }
     }.getOrElse { "failed: $it" }
+
+    /** What the receiver was given last, so that a row that works also says whether it was the original. */
+    fun wayThatPlays(): String {
+        val load = sent.last ?: return "nothing"
+        return load.file?.let { "the original, ${it.kind}" } ?: "pieces, ${load.contentType}"
+    }
 
     fun stop() {
         player.stop()
@@ -151,7 +160,11 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=bench")),
     )
 
-    private fun place(seen: Seen): Long? = seen.positionMs ?: control.reading()?.takeIf { it.playing }?.positionMs
+    private fun place(seen: Seen): Long? = if (seen.shows == Shows.NOTHING) {
+        null
+    } else {
+        seen.positionMs ?: control.reading()?.takeIf { it.playing }?.positionMs
+    }
 
     private fun arrives(kind: Kind, place: LongRange, step: Step): String? {
         val from = System.currentTimeMillis()
@@ -168,9 +181,9 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         val shot = File(out, "${kind.name}-${step.name}.png".lowercase())
         receiver.screenshot(shot)
         Thread.sleep(MOVES_MS)
-        val moved = (place(receiver.seen()) ?: 0) - at
+        val stands = wrongWithTheMove(at, place(receiver.seen()), MOVES_MS)
         return when {
-            moved !in MOVES_MS / 2..MOVES_MS * 2 -> "it stands: moved ${moved}ms in ${MOVES_MS}ms from ${at}ms"
+            stands != null -> stands
             kind == Kind.UPRIGHT_VIDEO -> noPicture(shot, TOP_OF_AN_UPRIGHT_ONE, BOTTOM_OF_AN_UPRIGHT_ONE)
             kind.shows == Shows.FILM -> noPicture(shot, LEFT_HALF, RIGHT_HALF)
             ended.isNotEmpty() -> "it was called ended while it played"
@@ -237,6 +250,17 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         const val GREEN_SHARE = 0.6
         const val CHANGED_SHARE = 0.02
         const val PERCENT = 100
+    }
+}
+
+private class NotesTheWay(private val device: CastControl) : CastControl by device {
+    @Volatile
+    var last: CastLoad? = null
+        private set
+
+    override fun load(what: CastLoad) {
+        last = what
+        device.load(what)
     }
 }
 

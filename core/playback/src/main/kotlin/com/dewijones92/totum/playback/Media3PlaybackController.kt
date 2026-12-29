@@ -55,6 +55,7 @@ import com.dewijones92.totum.playback.cast.NearbyCommandWire
 import com.dewijones92.totum.playback.cast.RisingCount
 import com.dewijones92.totum.playback.cast.SendingsHeard
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.nearbyConnection
 import com.dewijones92.totum.playback.cast.nearbyMiss
@@ -197,6 +198,17 @@ public class Media3PlaybackController(
                 bundleOf(NearbyCastSession.EXTRA_NEARBY_VOLUME_PERCENT to clamped),
             )
             _state.value = it.currentPlaybackState()
+        }
+    }
+
+    @OptIn(markerClass = [UnstableApi::class])
+    override fun chooseNearbySound(choice: SoundSent) {
+        Diag.log("nearby-cast", "dewidebug the sound goes as $choice, chosen on the card")
+        withController {
+            it.sendCustomCommand(
+                SessionCommand(NearbyCastSession.ACTION_NEARBY_SOUND, Bundle.EMPTY),
+                bundleOf(NearbyCastSession.EXTRA_NEARBY_SOUND_CHOICE to choice.name),
+            )
         }
     }
 
@@ -543,6 +555,7 @@ public class Media3PlaybackController(
         // leave the player on one item with another's source/segments/chapters.
         val generation = ++playGeneration
         requestedContext = ItemContext.of(item, kind, skipSegments, subtitles)
+        val follows = followsThePlayer(item.id.value, uri, audioUrl, startPositionMs)
         val media3Item = media3ItemFor(item, kind, uri, audioUrl, subtitles, 0, audioOnly, pinnedPicture, picture)
             .withLadder(videoLadder)
         // Resume where this item was left (both pillars). Fetched first so we
@@ -566,7 +579,7 @@ public class Media3PlaybackController(
                 // A newer play() superseded this one while we were loading — drop it,
                 // so its media item and state never clobber the current item.
                 if (generation != playGeneration) return@withController
-                if (adopting(controller, item.id.value, uri, audioUrl, startPositionMs)) {
+                if (follows && controller.currentMediaItem?.mediaId == item.id.value) {
                     itemContext = requestedContext
                     applyChoices(controller, tuned, boost, audioOnly, item.id.value)
                     if (startPaused) controller.pause()
@@ -639,8 +652,12 @@ public class Media3PlaybackController(
         if (boost != volumeBoost) setVolumeBoost(boost) else sendBoost(controller)
     }
 
-    private fun adopting(controller: MediaController, id: String, uri: String, audioUrl: HttpUrl?, startMs: Long) =
-        startMs <= 0 && nextInLine.adopt(id, uri, audioUrl?.value) && controller.currentMediaItem?.mediaId == id
+    /**
+     * Asked as the play begins, not once it has loaded: only the first play after a crossover is the queue that follows
+     * the player. The next one is a rescue, also when it starts from 0 ms, and that needs the item built again.
+     */
+    private fun followsThePlayer(id: String, uri: String, audioUrl: HttpUrl?, startMs: Long): Boolean =
+        startMs <= 0 && nextInLine.adopt(id, uri, audioUrl?.value)
 
     private fun Media3MediaItem.withLadder(ladder: List<VideoRung>): Media3MediaItem {
         if (ladder.isEmpty()) return this
@@ -1545,7 +1562,7 @@ public class Media3PlaybackController(
             return
         }
         val problem = error.problem()
-        val hasSound = connected.currentTracks.containsType(C.TRACK_TYPE_AUDIO)
+        val hasSound = connected.currentTracks.hasSoundForThisDevice()
         val format = error.erroredFormat()
         Diag.warn(
             "playback",
@@ -2056,20 +2073,6 @@ internal fun PlaybackException.isSabrPrematureEnd(): Boolean {
     }
     return false
 }
-
-/**
- * Which HTTP statuses mean "this address is dead, the content is not".
- *
- * Split out from the cause-chain walk above so the judgement is unit-testable: building a
- * Media3 [HttpDataSource.InvalidResponseCodeException] needs an `android.net.Uri`, which a
- * JVM test cannot make, and the codes are the part that would actually be wrong. 403 is an
- * expired signature and 410 a retired URL, so both earn a re-resolve. 404 means the content
- * itself is gone and 5xx would fail identically on a fresh URL, so neither does.
- */
-internal fun isExpiredStatus(code: Int): Boolean = code == HTTP_FORBIDDEN || code == HTTP_GONE
-
-private const val HTTP_FORBIDDEN = 403
-private const val HTTP_GONE = 410
 
 /**
  * A stream URL short enough to log and safe to keep.

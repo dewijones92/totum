@@ -24,7 +24,10 @@ internal class TargetStreams(
     private val jellyfinSubtitles: (suspend (String) -> StreamCaptions)? = null,
     private val castFromHome: (suspend (PlayableItem, Boolean) -> CastItem?)? = null,
     private val skipsFromHome: (suspend (PlayableItem, String, Set<SkipCategory>) -> SegmentLookup)? = null,
+    private val forgetAtHome: (PlayableItem) -> Unit = {},
 ) : TargetSounds {
+
+    override fun forgetAddressOf(item: PlayableItem) = forgetAtHome(item)
 
     override fun resumeFor(item: PlayableItem): Long? {
         val videoId = (item.handle as? PlayHandle.Video)?.watchUrl?.youTubeVideoId() ?: return null

@@ -6,6 +6,9 @@ import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -82,6 +85,40 @@ class CastStreamServerHlsPictureTest {
         assertTrue(tv.sent.toString(), tv.sent.containsKey("film"))
         assertTrue(tv.refused.isEmpty())
     }
+
+    @Test
+    fun `a film that is repackaged whole first keeps its picture over HLS`() {
+        val whole = resource("avc-fragmented-sidx.mp4", "whole.mp4")
+        val ffmpeg = File(dir, "ffmpeg").apply {
+            writeText("#!/bin/sh\nfor last; do :; done\ncp '${whole.path}' \"${'$'}last\"\n")
+            setExecutable(true)
+        }
+        val tools = MediaTools(ffmpeg, null, File(dir, "cache"), File(dir, "keep"))
+        val withTools = CastStreamServer({ FakeAudioEngine() }, { false }, host, tv, tools, port)
+        val film = resource("picture.ts", "film.ts")
+
+        val url = withTools.urlFor(CastItem("film", film.path, durationMs = 6_000), CastFormat.HLS)!!
+        val master = String(get(url).second)
+        val video = String(get(url.substringBeforeLast('/') + "/hls-video.m3u8").second)
+
+        assertTrue(master, master.contains("RESOLUTION=320x180"))
+        assertEquals(video, 3, lines(video).count { it.startsWith("#EXT-X-BYTERANGE:") })
+        withTools.stopAll()
+    }
+
+    @Test
+    fun `an unknown device is given HEVC in pieces only where a refusal finds another way`() {
+        tv.screen = null
+        val film = CastItem("film", resource("hevc-audio-first.mkv", "film.mkv").path, durationMs = 4_000)
+
+        val walked = server.walk(WantedThere(film, "TV", CastFormat.HLS, TakesFiles { NO_MATROSKA }, ::hasPicture))
+        val atOnce = hls(film).second
+
+        assertTrue(walked.url, String(get(walked.url!!).second).contains("CODECS=\"hev1."))
+        assertFalse(atOnce, atOnce.contains("hev1"))
+    }
+
+    private fun hasPicture(url: String): Boolean = server.sendsPicture(url) == true
 
     @Test
     fun `a downloaded MP4 that is not fragmented is cut the same way over HLS`() {
@@ -502,5 +539,6 @@ class CastStreamServerHlsPictureTest {
 
     private companion object {
         val FFMPEG = setOf("mp4", "m4s")
+        val NO_MATROSKA = TakesFile.No(NoOriginal.THIS_WAY_CANNOT_CARRY_IT)
     }
 }

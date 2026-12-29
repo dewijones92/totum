@@ -111,6 +111,16 @@ public class CastRungs(
 
     public val switches: Boolean get() = rungs.size > 1
 
+    public fun changesByItself(): Boolean = switches.also {
+        if (it) {
+            Diag.log(
+                "cast",
+                "$mediaId: stalled, but this screen has every picture in hand and changes it without a new start; " +
+                    "its own judge decides (see [screen])",
+            )
+        }
+    }
+
     public fun nextCeiling(measuredKbps: Int? = null): PictureCeiling? {
         val sent = rungs.firstOrNull()?.first ?: return null
         val next = PictureLadder.stepDown(showable.map { it.rung }, sent.rung, held)

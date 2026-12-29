@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.airplay.AirPlayFiles
@@ -9,6 +10,7 @@ import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.CastTrack
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import kotlinx.coroutines.delay
 import java.io.BufferedWriter
 import java.io.IOException
@@ -46,6 +48,9 @@ internal class PyCastControl(
     @Volatile private var loaded = false
 
     @Volatile private var problem: String? = null
+
+    @Volatile override var whyFailed: WhyItFailed? = null
+        private set
 
     @Volatile private var loadedUrl: String? = null
 
@@ -232,8 +237,12 @@ internal class PyCastControl(
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         val sent = sendLoad(url, CastWire.load(url, contentType, title, startAtMs))
         Diag.log("cast-target", "$label: load sent=$sent type=$contentType from=${startAtMs}ms \"$title\"")
+        whyFailed = if (sent) null else notStarted()
         if (!sent) onEnded(true)
     }
+
+    private fun notStarted() =
+        WhyItFailed(problem ?: "the $kind helper does not run", reason = Reason.DID_NOT_CONNECT)
 
     @Synchronized
     private fun sendLoad(url: String, command: String): Boolean {

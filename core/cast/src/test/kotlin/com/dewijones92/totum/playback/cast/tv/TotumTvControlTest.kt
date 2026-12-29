@@ -8,11 +8,14 @@ import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.DecodedBy
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.Sounds
+import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,6 +108,30 @@ class TotumTvControlTest {
         player.plays = said
 
         assertEquals(said, connected().canPlay)
+    }
+
+    @Test
+    fun `its own list answers what it hears, and is another one after an update`() {
+        val dts = CanPlay.Sound(Sounds.DTS, DecodedBy.SOFTWARE)
+        player.plays = CanPlay(sound = listOf(dts))
+        val control = connected()
+
+        assertEquals(Takes.YES, control.hears(Sounds.DTS))
+        assertEquals(Takes.NO, control.hears(Sounds.TRUE_HD))
+        assertTrue(control.playsWhatItCan)
+        val before = control.saysItTakes
+
+        player.plays = CanPlay(sound = listOf(dts, CanPlay.Sound(Sounds.TRUE_HD, DecodedBy.SOFTWARE)))
+        val updated = control().also { assertTrue(runSuspend { it.reachable() }) }
+        assertEquals(Takes.YES, updated.hears(Sounds.TRUE_HD))
+        assertNotEquals(before, updated.saysItTakes)
+    }
+
+    @Test
+    fun `a TV that lists pictures only leaves open what it hears`() {
+        player.plays = CanPlay(picture = listOf(CanPlay.Picture("video/avc", DecodedBy.HARDWARE)))
+
+        assertEquals(Takes.NOT_SAID, connected().hears(Sounds.DTS))
     }
 
     @Test
@@ -228,7 +255,12 @@ class TotumTvControlTest {
 
     @Test
     fun `an older TV, which does not say what it plays, is given no original`() {
-        assertEquals(NoOriginal.THIS_WAY_CANNOT_CARRY_IT, connected().takesNone)
+        val older = connected()
+
+        assertEquals(NoOriginal.THIS_WAY_CANNOT_CARRY_IT, older.takesNone)
+        assertEquals(Takes.NOT_SAID, older.hears(Sounds.DTS))
+        assertNull(older.saysItTakes)
+        assertFalse("it does not know the word", older.playsWhatItCan)
     }
 
     @Test

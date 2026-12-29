@@ -6,6 +6,7 @@ import android.media.MediaFormat
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.inspector.MediaExtractorCompat
 import com.dewijones92.totum.common.Diag
@@ -33,7 +34,8 @@ internal class AudioTranscode(
     private val frames = ArrayList<ByteArray>()
     private val chain: List<AudioProcessor> = listOfNotNull(cutter, booster)
     private var tvSamples = 0L
-    private var decoder: MediaCodec? = null
+    private var decoder: CastSoundDecoder? = null
+    private var resampler: SonicAudioProcessor? = null
     private var encoder: MediaCodec? = null
     private var segment = plan.first
     private var inputSamples = 0L
@@ -84,10 +86,7 @@ internal class AudioTranscode(
                 "in ${System.currentTimeMillis() - seekStarted}ms (landed at ${landedUs / MILLI}ms, " +
                 "skipped $skipped packet(s) undecoded to ${extractor.sampleTime / MILLI}ms)",
         )
-        decoder = MediaCodec.createDecoderByType(inFormat.getString(MediaFormat.KEY_MIME)!!).apply {
-            configure(inFormat, null, null, 0)
-            start()
-        }
+        decoder = CastSoundDecoders.of(inFormat, plan.label)
         val out = MediaFormat.createAudioFormat(
             MediaFormat.MIMETYPE_AUDIO_AAC,
             plan.format.sampleRate,
@@ -113,16 +112,15 @@ internal class AudioTranscode(
         val codec = decoder ?: return 0
         var fed = 0
         while (!sourceDone && pending.size < MAX_PENDING) {
-            val i = codec.dequeueInputBuffer(0)
-            if (i < 0) break
-            val n = timed(READ) { extractor.readSampleData(codec.getInputBuffer(i)!!, 0) }
+            val room = codec.room() ?: break
+            val n = timed(READ) { extractor.readSampleData(room, 0) }
             if (n < 0) {
                 endedEarly()?.let { throw EarlyEnd(lastFedUs, it) }
-                codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                codec.end()
                 sourceDone = true
             } else {
                 lastFedUs = extractor.sampleTime
-                codec.queueInputBuffer(i, 0, n, lastFedUs, 0)
+                codec.queue(n, lastFedUs)
                 extractor.advance()
             }
             fed++
@@ -140,32 +138,40 @@ internal class AudioTranscode(
 
     private fun drainDecoder(): Int {
         val codec = decoder ?: return 0
-        var drained = 0
-        while (!decodedDone) {
-            val o = codec.dequeueOutputBuffer(info, 0)
-            if (o >= 0) {
-                drained++
-                decodedOne(codec, o)
-            } else if (o != MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                break
-            }
+        if (decodedDone) return 0
+        val drained = codec.drain { sound -> stereo(sound)?.let { atTheRate(it, sound.sampleRate) }?.let(::processed) }
+        if (codec.isDone) {
+            finish()
+            decodedDone = true
         }
         return drained
     }
 
-    private fun decodedOne(codec: MediaCodec, o: Int) {
-        trimmed(codec.getOutputBuffer(o)!!, codec.outputFormat)?.let(::processed)
-        codec.releaseOutputBuffer(o, false)
-        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
-            var tail: ByteBuffer? = null
-            chain.forEach { processor ->
-                tail?.let(processor::queueInput)
-                processor.queueEndOfStream()
-                tail = copy(processor.output)
-            }
-            tail?.let(pending::add)
-            decodedDone = true
+    private fun finish() {
+        var tail: ByteBuffer? = null
+        (listOfNotNull(resampler) + chain).forEach { processor ->
+            tail?.let(processor::queueInput)
+            processor.queueEndOfStream()
+            tail = copy(processor.output)
         }
+        tail?.takeIf { it.hasRemaining() }?.let(pending::add)
+    }
+
+    private fun atTheRate(pcm: ByteBuffer, rate: Int): ByteBuffer? {
+        if (rate == plan.format.sampleRate && resampler == null) return pcm
+        val sonic = resampler ?: resamplerFrom(rate)
+        check(rate == resampledFrom) { "the sound went from ${resampledFrom}Hz to ${rate}Hz halfway" }
+        sonic.queueInput(pcm)
+        return copy(sonic.output).takeIf { it.hasRemaining() }
+    }
+
+    private fun resamplerFrom(rate: Int) = SonicAudioProcessor().apply {
+        Diag.log("cast", "dewidebug audio ${plan.label}: ${rate}Hz becomes ${plan.format.sampleRate}Hz for the TV")
+        setOutputSampleRateHz(plan.format.sampleRate)
+        configure(AudioProcessor.AudioFormat(rate, plan.format.channels, C.ENCODING_PCM_16BIT))
+        flush(AudioProcessor.StreamMetadata.DEFAULT)
+        resampledFrom = rate
+        resampler = this
     }
 
     private fun processed(pcm: ByteBuffer) {
@@ -287,23 +293,18 @@ internal class AudioTranscode(
     private fun ptsUs() = inputSamples * TranscodePlan.MICROS / plan.format.sampleRate
 
     private var mixedDown = false
+    private var resampledFrom = 0
 
-    private fun trimmed(out: ByteBuffer, decoded: MediaFormat): ByteBuffer? {
-        if (info.size <= 0) return null
-        val channels = decoded.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-        val rate = decoded.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-        check(rate == plan.format.sampleRate) {
-            "decoder gives ${rate}Hz ${channels}ch, stream promised " +
-                "${plan.format.sampleRate}Hz ${plan.format.channels}ch"
-        }
-        out.position(info.offset).limit(info.offset + info.size)
-        if (info.presentationTimeUs < plan.startUs) {
-            val skipSamples = ((plan.startUs - info.presentationTimeUs) * rate / TranscodePlan.MICROS).toInt()
+    /** From where it was asked for, and in the channels the TV gets. */
+    private fun stereo(sound: DecodedSound): ByteBuffer? {
+        val channels = sound.channels
+        val pcm = sound.pcm
+        if (sound.timeUs < plan.startUs) {
+            val skipSamples = ((plan.startUs - sound.timeUs) * sound.sampleRate / TranscodePlan.MICROS).toInt()
             val skip = skipSamples * BYTES_PER_SAMPLE * channels
-            if (skip >= info.size) return null
-            out.position(info.offset + skip)
+            if (skip >= pcm.remaining()) return null
+            pcm.position(pcm.position() + skip)
         }
-        val pcm = out.slice().order(ByteOrder.nativeOrder()).takeIf { it.hasRemaining() } ?: return null
         if (channels == plan.format.channels) return pcm
         if (!mixedDown) {
             mixedDown = true
@@ -319,7 +320,8 @@ internal class AudioTranscode(
         ByteBuffer.allocateDirect(b.remaining()).order(ByteOrder.nativeOrder()).put(b).apply { flip() }
 
     private fun close() {
-        listOfNotNull(decoder, encoder).forEach { codec ->
+        decoder?.close()
+        encoder?.let { codec ->
             runCatching { codec.stop() }
             runCatching { codec.release() }
         }

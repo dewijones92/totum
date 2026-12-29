@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for Totum; written by tools/kids-pictures/own.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200"
+    tools:ignore="VectorPath,VectorRaster">
+    <path
+        android:fillColor="#c9b88f"
+        android:pathData="M14 26a20 20 0 1 0 40 0a20 20 0 1 0 -40 0z" />
+    <path
+        android:fillColor="#c9b88f"
+        android:pathData="M35 48a21 21 0 1 0 42 0a21 21 0 1 0 -42 0z" />
+    <path
+        android:fillColor="#c9b88f"
+        android:pathData="M54 74a22 22 0 1 0 44 0a22 22 0 1 0 -44 0z" />
+    <path
+        android:fillColor="#c9b88f"
+        android:pathData="M71 102a23 23 0 1 0 46 0a23 23 0 1 0 -46 0z" />
+    <path
+        android:fillColor="#c9b88f"
+        android:pathData="M89 130a25 25 0 1 0 50 0a25 25 0 1 0 -50 0z" />
+    <path
+        android:fillColor="#c9b88f"
+        android:pathData="M113 154a27 27 0 1 0 54 0a27 27 0 1 0 -54 0z" />
+    <path
+        android:fillColor="#c9b88f"
+        android:pathData="M141 168a29 29 0 1 0 58 0a29 29 0 1 0 -58 0z" />
+    <path
+        android:fillColor="#fff6dc"
+        android:pathData="M19 26a15 15 0 1 0 30 0a15 15 0 1 0 -30 0z" />
+    <path
+        android:fillColor="#fff6dc"
+        android:pathData="M40 48a16 16 0 1 0 32 0a16 16 0 1 0 -32 0z" />
+    <path
+        android:fillColor="#fff6dc"
+        android:pathData="M59 74a17 17 0 1 0 34 0a17 17 0 1 0 -34 0z" />
+    <path
+        android:fillColor="#fff6dc"
+        android:pathData="M76 102a18 18 0 1 0 36 0a18 18 0 1 0 -36 0z" />
+    <path
+        android:fillColor="#fff6dc"
+        android:pathData="M94 130a20 20 0 1 0 40 0a20 20 0 1 0 -40 0z" />
+    <path
+        android:fillColor="#fff6dc"
+        android:pathData="M118 154a22 22 0 1 0 44 0a22 22 0 1 0 -44 0z" />
+    <path
+        android:fillColor="#fff6dc"
+        android:pathData="M146 168a24 24 0 1 0 48 0a24 24 0 1 0 -48 0z" />
+</vector>

@@ -21,7 +21,7 @@ internal class FrameClock private constructor(val timescale: Long, private val t
         val MILLISECONDS = FrameClock(MILLIS, 0)
 
         fun of(frameNs: Long?): FrameClock {
-            if (frameNs == null || frameNs !in SLOWEST_FRAME_NS downTo FASTEST_FRAME_NS) return MILLISECONDS
+            if (frameNs == null || frameNs !in FASTEST_FRAME_NS..SLOWEST_FRAME_NS) return MILLISECONDS
             STANDARD.firstOrNull { (timescale, ticks) ->
                 abs(frameNs - ticks * NANOS / timescale) * TOLERANCE_PARTS < frameNs
             }?.let { (timescale, ticks) -> return FrameClock(timescale, ticks) }

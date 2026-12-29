@@ -25,8 +25,9 @@ import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.SendingRecorder
+import com.dewijones92.totum.playback.cast.SendingWalk
+import com.dewijones92.totum.playback.cast.WantedThere
 import com.dewijones92.totum.playback.cast.control.CastControl
-import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.startedFromTheBeginning
 import com.dewijones92.totum.playback.cast.plays
 import com.dewijones92.totum.playback.cast.soundOnly
@@ -76,6 +77,8 @@ internal class ChromecastPlayer(
     override val failure: String? get() = unreachableWhy
 
     override val sourceUnreachable: Boolean get() = unreachableWhy != null
+
+    override val addressRanOut: Boolean get() = control.whyFailed?.reason == Reason.ADDRESS_RAN_OUT
 
     override val live: Boolean get() = liveNow
 
@@ -226,38 +229,34 @@ internal class ChromecastPlayer(
             defaultSubtitleLanguage = wantedCaptions,
         )
         val item = if (control.showsPictures && request.picture) named else named.soundOnly()
-        val whole = theOriginal(request, item)
-        val load = whole ?: processed(request, item, request.startAtMs)
+        val load = if (streams.available) walk(request, item).load(request.title, request.startAtMs) else null
         if (load != null) {
             mediaId = item.mediaId
             soundOnlyNote(request)
             control.load(load)
-            if (whole == null) watchTheCutEnd(item.mediaId)
+            if (load.file == null) watchTheCutEnd(item.mediaId)
         } else {
             loadAsItComes(request)
         }
     }
 
-    private fun theOriginal(request: PlayRequest, item: CastItem): CastLoad? {
-        if (!streams.available || control.format == CastFormat.DASH) return null
-        return streams.originals.loadOf(tv, item, request, control) { theOtherWay(request, item, it) }
-    }
-
-    private fun theOtherWay(request: PlayRequest, item: CastItem, atMs: Long): CastLoad? {
-        val load = processed(request, item, atMs)
-        if (mediaId != item.mediaId) {
-            streams.release(item.mediaId)
-            return null
-        }
-        watchTheCutEnd(item.mediaId)
-        return load
-    }
-
-    private fun processed(request: PlayRequest, item: CastItem, atMs: Long): CastLoad? {
+    private fun walk(request: PlayRequest, item: CastItem): SendingWalk {
         val format = control.format
-        val manifest = (if (streams.available) streams.urlFor(tv, item, request.sound, format) else null) ?: return null
-        val picture = !item.listening && sendsPicture(request, manifest, format)
-        return CastLoad(manifest, CastFormat.mimeOf(manifest, format), request.title, atMs, picture)
+        val wanted = WantedThere(
+            item,
+            receiver = label,
+            format,
+            takes = control,
+            showsAPicture = { url -> sendsPicture(request, url, format) },
+            goesOn = { isStillWanted(item.mediaId) },
+        )
+        return streams.walk(tv, wanted, request.sound)
+    }
+
+    private fun isStillWanted(id: String): Boolean {
+        val wanted = mediaId == id
+        if (wanted) watchTheCutEnd(id) else streams.release(id)
+        return wanted
     }
 
     private fun playStill(request: PlayRequest) {

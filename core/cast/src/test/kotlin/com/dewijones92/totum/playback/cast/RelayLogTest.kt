@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.concurrent.thread
 
 class RelayLogTest {
 
@@ -158,5 +159,19 @@ class RelayLogTest {
         assertEquals(2_000, l.measuredKbps())
         repeat(8) { l.request(bytes = 1_000_000, transferMs = 1_000) }
         assertEquals("the old ones no longer count", 8_000, l.measuredKbps())
+    }
+
+    @Test
+    fun `asking what is in flight is safe while the only request ends`() {
+        val busy = RelayLog("t", { 0 }, sink = {})
+        val requests = thread { repeat(ROUNDS) { busy.begin(null).done(1, aborted = false) } }
+
+        while (requests.isAlive) busy.noteInFlight()
+
+        assertFalse(busy.noteInFlight())
+    }
+
+    private companion object {
+        const val ROUNDS = 300_000
     }
 }
