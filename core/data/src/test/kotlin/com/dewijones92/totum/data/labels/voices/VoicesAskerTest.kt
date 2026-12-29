@@ -242,15 +242,13 @@ class VoicesAskerTest {
     }
 
     @Test
-    fun `YouTube's slow down ends the day, and not signed in or switched off asks nobody`() = runTest {
+    fun `while YouTube says to slow down nobody is asked, and not when not signed in or switched off either`() = runTest {
         val asking = Asking(this)
         outside.refuses = true
         asking.asker.round(items(2))
-        outside.refuses = false
-        asking.asker.round(items(2))
-        assertEquals("the same day", emptyList<String>(), outside.fetchedFor)
+        assertEquals(emptyList<String>(), outside.fetchedFor)
 
-        later = 1.days.inWholeMilliseconds
+        outside.refuses = false
         outside.why = "not signed in to a home server"
         asking.asker.round(items(2))
         assertEquals(emptyList<String>(), outside.fetchedFor)

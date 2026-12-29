@@ -20,7 +20,7 @@ public interface VoicesSources {
     /** Why nothing may be asked now (switched off, no home server, mobile data), or null. */
     public fun whyNotNow(): String?
 
-    /** YouTube says "slow down" or "not a bot": then nothing more is asked that day. */
+    /** YouTube says "slow down" or "not a bot", now or in the last day. */
     public suspend fun youTubeRefuses(): Boolean
 
     /** The words that this phone has already. */
@@ -126,10 +126,7 @@ public class VoicesAsker(
     private suspend fun whyRest(): String? = when {
         now() < restUntil -> "resting after a refusal"
         notes.today().pieces >= limits.piecesADay -> "enough asked for today"
-        sources.youTubeRefuses() -> {
-            restUntil = now() + 1.days.inWholeMilliseconds
-            "YouTube says to slow down"
-        }
+        sources.youTubeRefuses() -> "YouTube says to slow down"
         else -> sources.whyNotNow()
     }
 
