@@ -30,8 +30,8 @@ Both lists in `settings.gradle.kts`, for plugins and for libraries, ask
 - **The copy may be passed over when it fails**, and then Central is asked.
 - **The copy is first, not last.** Behind Central it would not be asked after a 429 at all. With Central told to go on, it would, but every
   file whose POM had already come from Central would still fail.
-- **For plugins Central goes on too.** Most of ours are only on the Gradle Plugin Portal, which is asked after it, so a 429 from Central
-  would end the search before the portal. For libraries Central stays the last word: nothing is behind it.
+- **For plugins Central goes on too.** One of ours, foojay's, is only on the Gradle Plugin Portal, which is asked after it, so a 429 from
+  Central would end the search before the portal. For libraries Central stays the last word: nothing is behind it.
 - **"Insecure" in the setting's name** is about a build that quietly takes another file while a repository is away. Here the next one has
   the same files under the same names. We have no dependency verification or locking, so neither got looser; Google is one more
   party we trust for these files, as we already do for AndroidX.

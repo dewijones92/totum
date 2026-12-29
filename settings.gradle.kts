@@ -13,7 +13,7 @@ pluginManagement {
             url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
             allowInsecureContinueWhenDisabled = true
         }
-        // Goes on as well, because most plugins are only on the portal below.
+        // Goes on as well, because the foojay plugin is only on the portal below.
         mavenCentral { allowInsecureContinueWhenDisabled = true }
         gradlePluginPortal()
     }
