@@ -373,7 +373,7 @@ public class CastStreamServer(
         val step = anotherVersion(mediaId) { Why(Reason.REFUSED) }
         if (step != null) return listOfNotNull(step.toText, step.toCodec?.name).joinToString(" · ")
         convertedNext(session)?.let { return it }
-        resent.soundOnlyNext.add(mediaId)
+        resent.soundOnly.add(mediaId)
         resent.steppingDown.add(mediaId)
         tvs.sendings(mediaId)?.tryAnotherWay(mediaId, Why(Reason.REFUSED))
         Diag.warn("cast", "dewidebug $mediaId: the TV refused every picture of it, so its sound goes alone")
@@ -1085,7 +1085,7 @@ public class CastStreamServer(
         sourcesOf(item.lookedAt(lookMs)).also { if (it == null) facts.givenAsItIs(item.mediaId) }
 
     public fun urlFor(item: CastItem, format: CastFormat = CastFormat.DASH): String? {
-        if (!resent.soundOnlyNext.remove(item.mediaId)) {
+        if (!resent.goesWithoutPicture(item.mediaId)) {
             return pieces(item, format, mayConvert = conversions.allowedFor(item, resent.wasRefused(item.mediaId)))
         }
         return pieces(item.soundOnly(), format)
