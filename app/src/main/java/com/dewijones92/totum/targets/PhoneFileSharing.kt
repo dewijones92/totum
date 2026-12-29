@@ -44,9 +44,10 @@ internal suspend fun PhoneFileSharing.prepared(
     asked: TargetQueueRequest,
     karaoke: KaraokeOnDevices,
 ): Prepared {
-    if (asked.items.any { it.isKaraoke } && !karaoke.canPlay()) {
-        Diag.warn("targets", "dewidebug $label: refusing karaoke songs: an older home server, or no karaoke page")
-        return Prepared.Refuse(PhoneFiles.noKaraokeYet)
+    val noKaraoke = if (asked.items.any { it.isKaraoke }) karaoke.whyNot() else null
+    if (noKaraoke != null) {
+        Diag.warn("targets", "dewidebug $label: refusing karaoke songs: $noKaraoke")
+        return Prepared.Refuse(noKaraoke)
     }
     val request = karaoke.asTold(asked)
     val files = request.items.count { PhoneFiles.localPathOf(it) != null }

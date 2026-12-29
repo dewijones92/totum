@@ -61,9 +61,11 @@ class KaraokeOnThePisDevicesTest {
     private val rigs = mutableListOf<Rig>()
 
     private var status = 200
+    private var goneFrom: String? = null
     private val page = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = answer(request.url.encodedPath)
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.url.host == goneFrom) MockResponse(code = 404) else answer(request.url.encodedPath)
         }
     }
     private val address by lazy { "http://$HOST:${page.port}/sing" }
@@ -270,6 +272,20 @@ class KaraokeOnThePisDevicesTest {
 
         assertTrue("reason=$reason", "does not know the karaoke page" in reason)
         assertEquals("$address/songs/r7/media/with.mp4", rig.player.requests.single().url)
+    }
+
+    @Test
+    fun `a queued song stays with its page, and follows it when that is gone and a phone named another`() {
+        val rig = Rig()
+        val moved = "http://moved.$HOST:${page.port}/sing"
+        rig.play()
+        rig.control(TargetControl(TargetAction.JUMP, index = 0, karaoke = KaraokePageAsk(moved)))
+        goneFrom = HOST
+        rig.control(TargetControl(TargetAction.JUMP, index = 0))
+
+        val asked = rig.player.requests.map { it.url.substringBefore("/songs") }
+        assertEquals(listOf(address, address, moved), asked)
+        assertTheLogTellsNothing()
     }
 
     @Test

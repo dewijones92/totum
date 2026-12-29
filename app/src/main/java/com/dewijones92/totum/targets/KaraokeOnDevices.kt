@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.targets.KaraokePageAsk
+import com.dewijones92.totum.data.targets.PhoneFiles
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
@@ -26,7 +27,12 @@ class KaraokeOnDevices(
         piCan = can
     }
 
-    internal fun canPlay(): Boolean = piCan && page() != null
+    /** Why a song cannot go to a device from here. Null when it can. */
+    internal fun whyNot(): String? = when {
+        !piCan -> PhoneFiles.noKaraokeYet
+        page() == null -> PhoneFiles.noKaraokePage
+        else -> null
+    }
 
     internal fun asTold(request: TargetQueueRequest): TargetQueueRequest = request.asTold(page())
 

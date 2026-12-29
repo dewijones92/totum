@@ -142,8 +142,12 @@ class TargetsRepositoryTest {
         handOver = { item -> HandedResolve(item.item.id.value, "stored-lookup") },
         phoneFiles = phoneFiles,
         playLog = { item, on, _ -> recorded += item.item.id.value to on },
-        karaoke = KaraokeOnDevices({ karaokePage }, { id -> tinBoat.takeIf { it.item.id == id } }),
+        karaoke = KaraokeOnDevices(
+            { karaokePage.takeIf { hasThePage } },
+            { id -> tinBoat.takeIf { it.item.id == id } },
+        ),
     )
+    private var hasThePage = true
     private val karaokePage = KaraokePageAsk("https://songs.example/sing", singer = false)
     private val tinBoat =
         PlayableItem(item("karaoke:tin-boat").item, PlayHandle.Karaoke(KaraokeSongId.parse("tin-boat")!!))
@@ -449,6 +453,19 @@ class TargetsRepositoryTest {
         assertEquals(1, playedHere.size)
         val end = ended.single().end as OperationEnd.Failed
         assertTrue(end.why, PhoneFiles.noKaraokeYet in end.why)
+    }
+
+    @Test
+    fun `without the karaoke page a song stays here, and the reason says that the page is missing`() = runTest {
+        hasThePage = false
+        selectTv(karaoke = true)
+
+        repository.take(listOf(tinBoat), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        assertTrue(api.queued.isEmpty())
+        val end = ended.single().end as OperationEnd.Failed
+        assertTrue(end.why, PhoneFiles.noKaraokePage in end.why)
     }
 
     @Test
