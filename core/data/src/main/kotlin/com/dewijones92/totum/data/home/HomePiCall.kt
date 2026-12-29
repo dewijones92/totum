@@ -17,6 +17,7 @@ public class HomePiCall(
     private val token: () -> String,
     private val diagTag: String = DEFAULT_TAG,
     private val misses: PiRouteMisses = PiRouteMisses.process,
+    private val unavailableIsNotSetUp: Boolean = false,
 ) {
     public suspend fun <T> call(
         what: String,
@@ -49,7 +50,12 @@ public class HomePiCall(
                         val error = errorOf(text)
                         val tooOld = isUnknownRoute(error)
                         if (tooOld) misses.record(what)
-                        HomeAnswer.No(reasonFor(response.code, error), response.code, piTooOld = tooOld)
+                        HomeAnswer.No(
+                            reasonFor(response.code, error),
+                            response.code,
+                            piTooOld = tooOld,
+                            notSetUp = unavailableIsNotSetUp && response.code == UNAVAILABLE && error != null,
+                        )
                     }
                 }
             } catch (e: IOException) {
@@ -86,6 +92,7 @@ public class HomePiCall(
         public const val MADE_NO_SENSE: String = "❌ The home server's answer made no sense"
         public const val NEEDS_UPDATING: String = "⚠️ The home server needs updating for this"
         private const val UNKNOWN_ROUTE = "no such route"
+        private const val UNAVAILABLE = 503
         private const val DEFAULT_TAG = "home"
         private const val LOGGED = 200
     }

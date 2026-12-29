@@ -26,6 +26,7 @@ internal class JellyfinResumeStore(
     private val offline: () -> Boolean,
     private val scope: CoroutineScope,
     private val unsent: UnsentPositions,
+    signIn: () -> String,
     private val clock: () -> Long = System::currentTimeMillis,
     private val readTimeoutMs: Long = READ_TIMEOUT_MS,
     private val pushEveryMs: Long = PUSH_EVERY_MS,
@@ -33,6 +34,7 @@ internal class JellyfinResumeStore(
 
     private val scheduled = ConcurrentHashMap.newKeySet<String>()
     private val sendingUnsent = Mutex()
+    private val nobodyKeepsPlaces = NobodyKeepsPlaces(signIn)
 
     /** From when a position that goes through is a reason to try the waiting ones too. Null: none is known to wait. */
     @Volatile
@@ -92,10 +94,18 @@ internal class JellyfinResumeStore(
     private suspend fun readRemote(itemId: MediaItemId, jellyfinId: String): JellyfinProgress? {
         val client = api() ?: return null.also { Diag.log(TAG, "${itemId.value}: no home server, not asked") }
         if (offline()) return null.also { Diag.log(TAG, "${itemId.value}: offline, the Pi was not asked") }
+        if (!nobodyKeepsPlaces.mayAskFor(jellyfinId)) return null
         val answer = withTimeoutOrNull(readTimeoutMs) { client.progress(listOf(jellyfinId)) }
+        if (answer is HomeAnswer.Ok) nobodyKeepsPlaces.over()
         return when (answer) {
             null -> null.also { Diag.warn(TAG, "${itemId.value}: the Pi did not answer within ${readTimeoutMs}ms") }
-            is HomeAnswer.No -> null.also { Diag.warn(TAG, "${itemId.value}: the Pi said no: ${answer.reason}") }
+            is HomeAnswer.No -> null.also {
+                if (answer.notSetUp) {
+                    nobodyKeepsPlaces.told(jellyfinId, answer.reason)
+                } else {
+                    Diag.warn(TAG, "${itemId.value}: the Pi said no: ${answer.reason}")
+                }
+            }
             is HomeAnswer.Ok -> answer.value.progress.firstOrNull { it.id == jellyfinId }
                 ?: JellyfinProgress(id = "")
         }
@@ -149,6 +159,7 @@ internal class JellyfinResumeStore(
 
     suspend fun sendUnsent(why: String) {
         sendingUnsent.withLock {
+            if (nobodyKeepsPlaces.isKnown()) return
             othersDueAt = null
             val waiting = unsent.oldestFirst()
             if (waiting.isNotEmpty()) {
@@ -161,13 +172,13 @@ internal class JellyfinResumeStore(
                 } else {
                     val sending = send(progress)
                     if (sending != Sending.TAKEN) othersWaitAfter(sending)
-                    if (sending == Sending.NOT_REACHED) break
+                    if (sending == Sending.NOT_REACHED || sending == Sending.NOT_SET_UP) break
                 }
             }
         }
     }
 
-    private enum class Sending { TAKEN, REFUSED, NOT_REACHED }
+    private enum class Sending { TAKEN, REFUSED, NOT_REACHED, NOT_SET_UP }
 
     private suspend fun send(progress: JellyfinProgress): Sending {
         val client = api()
@@ -176,8 +187,10 @@ internal class JellyfinResumeStore(
             Diag.log(TAG, "${progress.id}: position kept to send later ($why) [$progress]")
             return Sending.NOT_REACHED
         }
+        if (nobodyKeepsPlaces.isKnown()) return Sending.NOT_SET_UP
         return when (val answer = client.report(progress)) {
             is HomeAnswer.Ok -> {
+                nobodyKeepsPlaces.over()
                 val newest = unsent.remove(progress)
                 Diag.log(
                     TAG,
@@ -186,15 +199,20 @@ internal class JellyfinResumeStore(
                 )
                 Sending.TAKEN
             }
-            is HomeAnswer.No -> {
-                Diag.warn(
-                    TAG,
-                    "${progress.id}: the Pi did not take the position, kept to send later " +
-                        "[$progress]: ${answer.reason}",
-                )
-                if (answer.unreachable) Sending.NOT_REACHED else Sending.REFUSED
-            }
+            is HomeAnswer.No -> notTaken(progress, answer)
         }
+    }
+
+    private fun notTaken(progress: JellyfinProgress, answer: HomeAnswer.No): Sending {
+        if (answer.notSetUp) {
+            nobodyKeepsPlaces.told(progress.id, answer.reason)
+            return Sending.NOT_SET_UP
+        }
+        Diag.warn(
+            TAG,
+            "${progress.id}: the Pi did not take the position, kept to send later [$progress]: ${answer.reason}",
+        )
+        return if (answer.unreachable) Sending.NOT_REACHED else Sending.REFUSED
     }
 
     private fun jellyfinIdOf(itemId: MediaItemId): String? =
