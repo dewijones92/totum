@@ -90,10 +90,10 @@ class OtherKindsOfSegmentsAtOnceTest {
         kinds.value = both
         runCurrent()
 
-        play("the next talk", listOf(sponsor))
+        play("next-talk", listOf(sponsor))
         runCurrent()
 
-        assertEquals(listOf("talk", "the next talk"), asked)
+        assertEquals(listOf("talk", "next-talk"), asked)
         assertEquals(listOf(intro, sponsor), skipped)
     }
 
