@@ -88,7 +88,8 @@ internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
     }
     Evening()
     val done = { travels.finish(voyage.luggage.copy(cake = cake)) }.takeIf { dances }
-    StopScreen(travels, look, voice, "happy-birthday", onDone = done) {
+    val asks = { travels.say("happy-birthday") }.takeUnless { dances }
+    StopScreen(travels, look, voice, "happy-birthday", onDone = done, asks = asks) {
         OnABoard { board ->
             val seats = if (board.wide > board.high) SIDEWAYS else UPRIGHT
             Guests(board, seats, travels, look.clock, dances)
@@ -323,7 +324,7 @@ private fun Candlelight(
             from = Dot(at.x - beside, at.y),
             to = Dot(at.x + beside, at.y),
             act = Act.BLOW,
-            glow = at,
+            around = Ringed(at, board.share(0.18f), stands = false),
         ) { blow(nth) }
     }
 }

@@ -53,9 +53,10 @@ internal fun EchoStop(travels: Travels, look: Look) {
     var echo by remember { mutableStateOf(MusicMeadow.echo(step, Random)) }
     var played by remember { mutableStateOf<Int?>(null) }
     var mine by remember { mutableStateOf(false) }
+    var again by remember { mutableIntStateOf(0) }
     val practice = LocalPractice.current
     val frog = rememberLively()
-    LaunchedEffect(echo.nth, echo.slips, practice.asked, travels.language) {
+    LaunchedEffect(echo.nth, echo.slips, again, practice.asked, travels.language) {
         mine = false
         played = null
         echo = echo.again()
@@ -80,7 +81,14 @@ internal fun EchoStop(travels: Travels, look: Look) {
         if (next.done) practice.done(Act.ECHO)
         echo = next
     }
-    WholeStop(travels, look, "drum", echo.done, ground = { GroundAt(Place.MEADOW, look) }) { board ->
+    WholeStop(
+        travels = travels,
+        look = look,
+        asked = "drum",
+        done = echo.done,
+        asks = { again++ },
+        ground = { GroundAt(Place.MEADOW, look) },
+    ) { board ->
         val seen = step < Step.THIRD
         Beads(board, echo.pattern.map { pad -> DRUMS[pad].takeIf { seen } }, echo.played, look)
         val side = board.share(0.3f)
@@ -91,9 +99,10 @@ internal fun EchoStop(travels: Travels, look: Look) {
             key(pad) { Drum(board, pad, lit = played == pad) { beat(pad) } }
         }
         val next = echo.asked
-        if (mine && next != null) {
+        if (next != null) {
             val at = board.middleOf(drumAt(next), drumShare(next) * 0.9f)
-            Helping(echo, board, at, at, Act.ECHO) { beat(next) }
+            val drum = Ringed(drumAt(next), board.share(drumShare(next)), thing = "$KIDS_DRUM_TAG$next")
+            Helping(echo, board, at, at, Act.ECHO, drum, ready = mine) { beat(next) }
         }
     }
 }
@@ -148,11 +157,14 @@ internal fun SoundsStop(travels: Travels, look: Look) {
     var again by remember { mutableIntStateOf(0) }
     val practice = LocalPractice.current
     val curtain = rememberLively()
+    var heard by remember { mutableStateOf(false) }
     LaunchedEffect(sounds.nth, again, practice.asked, travels.language) {
         val hidden = sounds.asked ?: return@LaunchedEffect
+        heard = false
         travels.settles(if (sounds.nth == 0 && again == 0) AFTER_THE_WORD_MS else AFTER_A_WORD_MS)
         curtain.touch()
         travels.plays(hidden.sounds.song(A_CALL))
+        heard = true
     }
     fun choose(one: Instrument) {
         if (sounds.done) return
@@ -166,12 +178,19 @@ internal fun SoundsStop(travels: Travels, look: Look) {
         }
         sounds = next
     }
-    WholeStop(travels, look, "music", sounds.done, ground = { GroundAt(Place.MEADOW, look) }) { board ->
-        val heard = sounds.asks.take(sounds.nth).map { it.sounds }
+    WholeStop(
+        travels = travels,
+        look = look,
+        asked = "music",
+        done = sounds.done,
+        asks = { again++ },
+        ground = { GroundAt(Place.MEADOW, look) },
+    ) { board ->
+        val found = sounds.asks.take(sounds.nth).map { it.sounds }
         Behind(board, curtain, open = sounds.done, look) {
             if (sounds.done) travels.sounds(Noise.CHIME) else again++
         }
-        heard.forEachIndexed { nth, one ->
+        found.forEachIndexed { nth, one ->
             val side = board.share(0.17f)
             val place = Modifier.standing(board, side) { Dot(0.14f, 0.3f + 0.2f * nth) }
             key(one) { Hopping(one.drawn, side, now = true, look, place) }
@@ -196,7 +215,9 @@ internal fun SoundsStop(travels: Travels, look: Look) {
         val asked = sounds.asked ?: return@WholeStop
         val at = Dot((asked.among.indexOf(asked.sounds) + 0.5f) / asked.among.size, 0.98f)
         val middle = board.middleOf(at, share)
-        Helping(sounds.nth, board, middle, middle, Act.ALIKE) { choose(asked.sounds) }
+        val tag = "$KIDS_SOUND_TAG${asked.sounds.name.lowercase()}"
+        val around = Ringed(at, board.share(share), thing = tag)
+        Helping(sounds.nth, board, middle, middle, Act.ALIKE, around, ready = heard) { choose(asked.sounds) }
     }
 }
 

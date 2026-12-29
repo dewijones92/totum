@@ -30,10 +30,12 @@ class VoiceOfTheGames(
 
     private var sound = Sound.NOT_ASKED
     private var tune: Tune? = null
+    private var there = true
     override val saying: StateFlow<Clip?> = voice.saying
     override val sounding: StateFlow<Boolean> = voice.sounding
 
     fun open() {
+        there = true
         maySpeak()
     }
 
@@ -42,6 +44,18 @@ class VoiceOfTheGames(
         plays(null)
         phone.giveBack()
         sound = Sound.NOT_ASKED
+    }
+
+    fun leaves() {
+        there = false
+        Diag.log(KidsCorner.TAG, "the games are not on the screen; nothing sounds")
+        voice.stop()
+        music.stop()
+    }
+
+    fun returns() {
+        there = true
+        tune?.let(::plays)
     }
 
     fun plays(next: Tune?) {
@@ -75,6 +89,7 @@ class VoiceOfTheGames(
     override fun stop() = voice.stop()
 
     private fun maySpeak(): Boolean = when {
+        !there -> quiet("they are not on the screen")
         alarmRings() -> quiet("an alarm rings")
         sound == Sound.OURS -> true
         sound == Sound.WAITING -> quiet("something else sounds for a while")

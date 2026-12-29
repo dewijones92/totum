@@ -3,10 +3,13 @@
 package com.dewijones92.totum.ui.kids
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
@@ -16,10 +19,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -37,17 +41,22 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Act
-import com.dewijones92.totum.kids.Cue
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Face
+import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.Reward
-import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsCloud
 import com.dewijones92.totum.theme.KidsEveningCloud
 import com.dewijones92.totum.theme.KidsEveningSky
@@ -61,44 +70,107 @@ import com.dewijones92.totum.theme.KidsMeadowSky
 import com.dewijones92.totum.theme.KidsMountain
 import com.dewijones92.totum.theme.KidsMountainFar
 import com.dewijones92.totum.theme.KidsRainbow
+import com.dewijones92.totum.ui.common.rememberAnimatorScale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
 internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
-    val flown = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val flight = remember { Flight(scope) }
     val luggage = travels.voyage.luggage
-    val rewards = LocalRewards.current
-    val star = remember { starPath() }
+    val moves = rememberAnimatorScale() > 0f
     LaunchedEffect(Unit) {
         travels.say("aeroplane")
-        flown.animateTo(1f, tween(FLIES_MS, easing = LinearEasing))
+        flight.flies(moves)
         travels.settles(STANDS_MS * 3)
         travels.finish(luggage)
     }
-    Below { flown.value }
-    Whales(travels) { flown.value }
-    StopScreen(travels, look, voice, "aeroplane", onDone = { travels.finish(luggage) }) {
+    Below { flight.flown }
+    val nearsLand by remember { derivedStateOf { flight.flown >= GOES_ON_AT } }
+    val isReadAloud = rememberScreenReader()
+    val mayGoOn = nearsLand || isReadAloud
+    LaunchedEffect(mayGoOn) { if (mayGoOn) Diag.log(KidsCorner.TAG, "the flight shows the way on") }
+    val goOn = { travels.finish(luggage) }.takeIf { mayGoOn }
+    StopScreen(travels, look, voice, "aeroplane", onDone = goOn) {
         OnABoard { board ->
-            val side = board.share(0.86f)
-            PlaneRewardsTrail(rewards, look.clock, star)
-            Box(
-                Modifier
-                    .standing(board, side) { Dot(0.5f, 0.84f) }
-                    .graphicsLayer {
-                        val at = flown.value
-                        val bobs = sin(look.clock.floatValue * 1.3f)
-                        translationY = size.height * (bobs * 0.02f + leaning(at) * 0.012f)
-                        rotationZ = bobs * 1.4f + leaning(at)
-                    }
-                    .testTag(KIDS_PLANE_TAG),
-            ) {
-                Drawn("plane", side)
-                if (Reward.GOLDEN_WHEEL in rewards) PlaneStarEmblem(side, star)
-                Windows(luggage.friends, side, rewards)
-                Pilot(side, look.clock)
+            val practice = LocalPractice.current
+            PlaneRewardsTrail(LocalRewards.current, look.clock, remember { starPath() })
+            Plane(board, flight, luggage, look) {
+                travels.say("aeroplane", after = Noise.CHIME)
+                flight.loops()
+                flight.touched(practice)
             }
+            MetOnTheWay(board, travels, { flight.flown }) { flight.touched(practice) }
         }
+    }
+}
+
+@Composable
+private fun Plane(board: Board, flight: Flight, luggage: Luggage, look: Look, onTouch: () -> Unit) {
+    val side = board.share(PLANE)
+    val rewards = LocalRewards.current
+    val spoken = stringResource(R.string.kids_a_plane)
+    Box(
+        Modifier
+            .standing(board, side) { PLANE_AT }
+            .swelling(KIDS_PLANE_TAG)
+            .graphicsLayer {
+                val bobs = sin(look.clock.floatValue * 1.3f)
+                val up = (1f - cos(flight.looped * 2 * PI.toFloat())) / 2
+                translationY = size.height * (bobs * 0.02f + leaning(flight.flown) * 0.012f - up * 0.14f)
+                rotationZ = bobs * 1.4f + leaning(flight.flown) - 360f * flight.looped
+                scaleX = 1f - 0.3f * up
+                scaleY = scaleX
+            }
+            .testTag(KIDS_PLANE_TAG)
+            .semantics { contentDescription = spoken }
+            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onTouch() },
+    ) {
+        Drawn("plane", side)
+        if (Reward.GOLDEN_WHEEL in rewards) PlaneStarEmblem(side, remember { starPath() })
+        Windows(luggage.friends, side, rewards)
+        Pilot(side, look.clock)
+    }
+    val middle = board.middleOf(PLANE_AT, PLANE * 1.08f)
+    val around = Ringed(middle, side * 0.94f, side * 0.6f, stands = false, thing = KIDS_PLANE_TAG, round = 0.28f)
+    Helping(flight.met, board, middle, middle, Act.WHALES, around, onlyAsked = flight.met, help = onTouch)
+}
+
+internal class Flight(private val scope: CoroutineScope) {
+    private val way = Animatable(0f)
+    private val round = Animatable(0f)
+    val flown: Float get() = way.value
+    val looped: Float get() = round.value
+    var met by mutableStateOf(false)
+        private set
+
+    suspend fun flies(moves: Boolean) {
+        if (moves) {
+            way.animateTo(1f, tween(FLIES_MS, easing = LinearEasing))
+            return
+        }
+        Meeting.TIMES.forEach {
+            way.snapTo(it)
+            delay(FLIES_MS.toLong() / Meeting.TIMES.size)
+        }
+    }
+
+    fun loops() {
+        if (round.isRunning) return
+        scope.launch {
+            round.animateTo(1f, tween(LOOPS_MS, easing = FastOutSlowInEasing))
+            round.snapTo(0f)
+        }
+    }
+
+    fun touched(practice: Practice) {
+        if (!met) practice.done(Act.WHALES)
+        met = true
     }
 }
 
@@ -233,42 +305,6 @@ private fun DrawScope.waves(at: Float) = repeat(WAVES) { nth ->
     drawRoundRect(KidsLight, Offset(x, y), Size(wide, wide * 0.1f), CornerRadius(wide * 0.05f), alpha = 0.45f)
 }
 
-@Composable
-private fun Whales(travels: Travels, flown: () -> Float) = OnABoard { board ->
-    val spoken = Words.written(travels.clip("whale"))
-    val side = maxOf(board.share(0.26f), 72.dp)
-    val practice = LocalPractice.current
-    var met by remember { mutableStateOf(emptySet<Int>()) }
-    val cue = rememberCue(met.isEmpty(), Act.WHALES, Help(onlyAsked = met.isNotEmpty())) { delay(SHOWS_MS + STAYS_MS) }
-    val clock = LocalClock.current
-    fun touched(nth: Int) {
-        if (met.isEmpty()) practice.done(Act.WHALES)
-        met = met + nth
-        travels.say("whale", after = Noise.SPLASH)
-    }
-    WHALES.forEachIndexed { nth, meets ->
-        key(nth) {
-            val place = Modifier.standing(board, side) { Dot(0.5f + (meets - flown()) * AWAY, 0.97f) }
-            if (cue != Cue.NONE) {
-                Spacer(place.drawBehind { glowing(center, size.width * 0.6f, clock.floatValue) })
-            }
-            Greeting(
-                drawn = "🐳",
-                side = side,
-                spoken = spoken,
-                tag = "$KIDS_WHALE_TAG$nth",
-                clock = clock,
-                onTouch = { touched(nth) },
-                modifier = place,
-                seed = nth,
-            )
-            if (cue == Cue.HAND) {
-                Box(place, Alignment.BottomEnd) { Drawn("✋", side * 0.5f, Modifier.testTag(KIDS_HAND_TAG)) }
-            }
-        }
-    }
-}
-
 private val CLOUDS = listOf(
     Triple(0.2f, 0.12f, 0.15f),
     Triple(0.75f, 0.24f, 0.11f),
@@ -282,10 +318,12 @@ private val WINDOWS = listOf(0.49f, -0.13f, 0.18f)
 private val PASSENGER_WINDOWS = listOf(0.18f, -0.13f, -0.42f)
 private const val DRIVER_WINDOW = 0.49f
 private const val PILOT = 0.82f
-private val WHALES = listOf(0.34f, 0.66f)
 internal const val KIDS_PLANE_TAG = "kids-plane"
-internal const val KIDS_WHALE_TAG = "kids-whale-"
 private const val SEA_LEVEL = 0.72f
 private const val AWAY = 4f
 private const val WAVES = 9
 private const val FLIES_MS = 22_000
+private const val LOOPS_MS = 1_500
+private const val GOES_ON_AT = 0.5f
+private const val PLANE = 0.86f
+private val PLANE_AT = Dot(0.5f, 0.84f)

@@ -63,8 +63,10 @@ internal fun StopScreen(
     voice: KidsVoice,
     asked: String?,
     onDone: (() -> Unit)? = null,
+    asks: (() -> Unit)? = asked?.let { { travels.say(it) } },
     board: @Composable BoxScope.() -> Unit,
 ) = Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+    AsksAgain(asks)
     Framed(
         look = look,
         sign = Sign(travels.language, travels.others, travels::turn),

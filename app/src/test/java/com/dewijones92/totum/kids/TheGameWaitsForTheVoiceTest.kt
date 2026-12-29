@@ -48,4 +48,32 @@ class TheGameWaitsForTheVoiceTest {
         voice.settles(atLeastMs = 1_300)
         assertEquals(1_300 + LONGEST_WAIT_MS, currentTime)
     }
+
+    @Test
+    fun `it is quiet when no word came for the whole time`() = runTest {
+        sounds(fromMs = 0, untilMs = 1_000)
+        sounds(fromMs = 1_200, untilMs = 2_000)
+        voice.isQuiet(forMs = 450)
+        assertEquals(2_450L, currentTime)
+    }
+
+    @Test
+    fun `a voice that says nothing at all is waited for no longer than that time`() = runTest {
+        voice.isQuiet(forMs = 450)
+        assertEquals(450L, currentTime)
+    }
+
+    @Test
+    fun `a voice that never comes to rest is not waited for for good`() = runTest {
+        voice.sounding.value = true
+        voice.isQuiet(forMs = 450)
+        assertEquals(LONGEST_WAIT_MS, currentTime)
+    }
+
+    @Test
+    fun `a row of beats is waited for to its last one, however long it is`() = runTest {
+        repeat(40) { nth -> sounds(fromMs = nth * 600L, untilMs = nth * 600L + 400) }
+        voice.isQuiet(forMs = 450)
+        assertEquals(39 * 600L + 400 + 450, currentTime)
+    }
 }

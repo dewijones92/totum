@@ -121,6 +121,22 @@ class FartherWorldsTest {
     }
 
     @Test
+    fun whoeverOnlyListensHearsThePatternOnceMoreAndCanStillPlayIt() {
+        games.showTheVoyage(stops.at(Stop.ECHO))
+        stops.open(Stop.ECHO)
+        stops.music.echoes(beats = 1)
+        val pattern = stops.music.heardBeats(beats = 2)
+        val heard = games.voice.before.size
+        games.until { games.voice.before.size > heard }
+        assertEquals("the same pattern comes again", pattern, stops.music.heardBeats(beats = 2))
+        assertEquals("heard once more, not twice", heard + 2, games.voice.before.size)
+        pattern.forEach { games.touch("$KIDS_DRUM_TAG$it") }
+        stops.music.echoes(beats = 3)
+        games.pass(ENDS_MS)
+        assertDone(Stop.ECHO)
+    }
+
+    @Test
     fun whoeverAsksHalfwayHearsThePatternAgainAndBeginsItAgain() {
         games.showTheVoyage(stops.at(Stop.ECHO))
         stops.open(Stop.ECHO)

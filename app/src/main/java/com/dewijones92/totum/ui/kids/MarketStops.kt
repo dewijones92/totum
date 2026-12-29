@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Feeling
@@ -94,7 +95,7 @@ internal fun LanternsStop(travels: Travels, look: Look) {
         }
         val asked = pattern.asked
         val to = board.middleOf(rope.foot(minOf(pattern.hung, pattern.row.lastIndex)), rope.share)
-        val asks = Asks(pattern.hung, asked?.let(colours::indexOf), to)
+        val asks = Asks(pattern.hung, asked?.let(colours::indexOf), to) { colours[it] == asked }
         val offers = OfferLook(Act.PATTERN, KIDS_LANTERN_TAG, { word(colours[it]) })
         Offering(board, bench, colours.size, asks, offers, travels, ::hang) { nth, side ->
             Lantern(MIXED[colours[nth]], side)
@@ -139,7 +140,7 @@ internal fun FeelingsStop(travels: Travels, look: Look) {
             val side = board.share(seats.share)
             val feeling = friends.feels(place)
             val happy = friends.placed.any { friends.pieces[it].goesTo == place }
-            Box(Modifier.standing(board, side) { seats.foot(place) }) {
+            Box(Modifier.standing(board, side) { seats.foot(place) }.testTag("$KIDS_SEAT_TAG$place")) {
                 Hopping(if (happy) "😀" else feeling.drawn, side, now = happy, look)
             }
         }
@@ -187,3 +188,4 @@ private val OTHER_WORDS = listOf("drum", "soap", "guitar")
 internal const val KIDS_FRUIT_TAG = "kids-fruit-for-"
 internal const val KIDS_LANTERN_TAG = "kids-lantern-"
 internal const val KIDS_HELP_TAG = "kids-help-"
+internal const val KIDS_SEAT_TAG = "kids-seat-"

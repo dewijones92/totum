@@ -39,6 +39,7 @@ import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Baking
 import com.dewijones92.totum.kids.BakingStep
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Goal
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Noise
@@ -172,14 +173,15 @@ private fun Eggs(board: Board, baking: Baking, onCrack: (Int) -> Unit) {
                 side = side,
                 spoken = egg,
                 tag = "$KIDS_EGG_TAG$nth",
-                onDrop = { there -> (there.y < 0.75f).also { if (it) onCrack(nth) } },
+                lands = above(0.75f, Dot(0.5f, 0.52f)) { onCrack(nth) },
                 onTap = { onCrack(nth) },
             ) { Drawn("🥚", side) }
         }
     }
     val next = (0 until Baking.MOST_EGGS).firstOrNull { it !in baking.cracked } ?: return
     val middle = board.middleOf(eggAt(next, down = 0.98f), 0.24f)
-    Helping(baking.cracked, board, middle, Dot(0.5f, 0.52f), Act.EGGS) { onCrack(next) }
+    val around = Ringed(eggAt(next, down = 0.98f), side, thing = "$KIDS_EGG_TAG$next")
+    Helping(baking.cracked, board, middle, Dot(0.5f, 0.52f), Act.EGGS, around) { onCrack(next) }
 }
 
 private fun eggAt(nth: Int, down: Float) = Dot(0.5f + (nth - (Baking.MOST_EGGS - 1) / 2f) * 0.28f, down)
@@ -261,7 +263,7 @@ private fun Bowl(board: Board, baking: Baking, onStir: (Dot, Dot) -> Unit, onLif
             from = Dot(rim.x - across, rim.y),
             to = Dot(rim.x + across, rim.y),
             act = Act.STIR,
-            glow = rim,
+            around = Ringed(rim, board.share(BOWL * 0.8f), board.share(BOWL * 0.24f), stands = false),
         ) { stirItAll() }
     }
 }
@@ -285,10 +287,24 @@ private fun Oven(board: Board, baking: Baking, onBaked: () -> Unit) {
         side = tray,
         spoken = stringResource(R.string.kids_into_the_oven),
         tag = KIDS_TRAY_TAG,
-        onDrop = { there -> (there.x > 0.42f).also { if (it) inside = true } },
+        lands = Landing(
+            goals = listOf(Goal(board.middleOf(OVEN, 0.5f))),
+            reach = 0f,
+            holds = { foot -> 0.takeIf { foot.x > 0.42f } },
+        ) { _, _ ->
+            inside = true
+            true
+        },
         onTap = { inside = true },
     ) { Mixture(tray, baking, turned = 0f) }
-    Helping(inside, board, board.middleOf(TRAY, 0.4f), board.middleOf(OVEN, 0.5f), Act.OVEN) { inside = true }
+    Helping(
+        step = inside,
+        board = board,
+        from = board.middleOf(TRAY, 0.4f),
+        to = board.middleOf(OVEN, 0.5f),
+        act = Act.OVEN,
+        around = Ringed(TRAY, tray, thing = KIDS_TRAY_TAG),
+    ) { inside = true }
 }
 
 internal const val COUNTER = 0.62f

@@ -68,6 +68,7 @@ public data class Guide(val times: Int, val misses: Int = 0, val asked: Int = 0)
         public const val FIRST_TIME_MS: Long = 1_200
         public const val SOON_MS: Long = 5_000
         public const val LATER_MS: Long = 8_000
+        public val ASKS_AFTER_MS: List<Long> = listOf(7_000, 14_000, 28_000)
         private const val QUIET_MS = 4_000L
         private const val MISSES = 2
         private const val SHOWN_TIMES = 2
@@ -91,6 +92,13 @@ public fun Round.shownSpot(times: Int, asked: Int): Int? = when (this) {
         1 -> partnerOf(turned.single()).takeIf { times == 0 && matched.isEmpty() || asked >= ASKED_TWICE }
         else -> null
     }
+}
+
+public fun Round.asksAgain(): Clip? = when (this) {
+    is ListenRound -> pictures.indices.firstOrNull { it !in heard }?.let { pictures[it].word.clip(language) }
+    is CountRound -> numbers.getOrNull(counted.size)?.clip(language)
+    is FindRound -> question
+    is PairsRound -> turned.singleOrNull()?.let { cards[it].word.clip(language) }
 }
 
 private const val ASKED_TWICE = 2

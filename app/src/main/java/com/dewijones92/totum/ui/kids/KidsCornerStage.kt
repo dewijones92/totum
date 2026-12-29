@@ -91,7 +91,11 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     var there by remember { mutableStateOf(true) }
     LifecycleStartEffect(Unit) {
         there = true
-        onStopOrDispose { there = false }
+        corner.inTheGames.returns()
+        onStopOrDispose {
+            there = false
+            corner.inTheGames.leaves()
+        }
     }
     var tune by remember { mutableStateOf<Tune?>(null) }
     LaunchedEffect(tune, there) { corner.hears(tune.takeIf { there }) }
@@ -160,7 +164,7 @@ internal fun KidsGames(
 ) {
     val visit = remember { Visit(rounds, voice, first, played) }
     val halt = remember { Halt() }
-    val company = rememberCompany()
+    val company = rememberCompany(endsInMs)
     val clock = rememberSceneClock(watched = company.here)
     val mascot = rememberMascot(clock, travels?.voyage?.wardrobe ?: Wardrobe()) { Squeak.of(it)?.let(voice::squeak) }
     Listens(mascot, voice)
@@ -182,7 +186,11 @@ internal fun KidsGames(
         travels?.tells = mascot::feels
     }
     SideEffect { pace.now(showing(evening, away, now, halt), falling = weather.falls) }
-    LaunchedEffect(evening) { if (evening) mascot.feels(Happening.Bedtime) }
+    LaunchedEffect(evening) {
+        if (!evening) return@LaunchedEffect
+        voice.stop()
+        mascot.feels(Happening.Bedtime)
+    }
     val tune = tuneFor(evening, away).takeIf { company.here }
     LaunchedEffect(tune) { hears(tune) }
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
@@ -194,6 +202,7 @@ internal fun KidsGames(
         LocalPractice provides practice,
         LocalClock provides clock,
         LocalCompany provides company,
+        LocalVoice provides voice,
     ) {
         val touched = Modifier.noticing(company, mascot::looksAt) {
             practice.touched()

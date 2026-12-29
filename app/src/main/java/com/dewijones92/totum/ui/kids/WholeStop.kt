@@ -16,6 +16,7 @@ internal fun WholeStop(
     done: Boolean,
     first: List<String> = listOf(asked),
     ends: suspend () -> Unit = {},
+    asks: () -> Unit = { travels.say(first) },
     ground: @Composable () -> Unit,
     content: @Composable BoxScope.(Board) -> Unit,
 ) {
@@ -28,7 +29,8 @@ internal fun WholeStop(
         travels.finish(travels.voyage.luggage)
     }
     ground()
-    StopScreen(travels, look, travels.voice, asked) { OnABoard(content = content) }
+    val again = asks.takeUnless { done }
+    StopScreen(travels, look, travels.voice, asked, asks = again) { OnABoard(content = content) }
     if (done) Petals()
 }
 

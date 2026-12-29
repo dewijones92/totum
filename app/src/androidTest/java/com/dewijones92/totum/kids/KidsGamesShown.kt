@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.support.PhoneInHand
@@ -71,9 +73,13 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     var voyage = Voyage()
         private set
     private var travels: Travels? = null
+    private var practice: Practice? = null
+    val misses: Int get() = practice?.misses ?: 0
     var notPinned = false
     var progress = Progress()
     var known = Guide.KNOWN
+    var hurried = false
+    var owner: LifecycleOwner? = null
     var pressedInstead: ((String) -> Unit)? = null
     val did = mutableListOf<Act>()
     var endsInMs: Long? = null
@@ -182,10 +188,12 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
                     firstToPass = 0,
                     travels = travels,
                     endsInMs = { endsInMs },
-                    practice = remember { Practice(known = { known }, did = { did += it }) },
+                    practice = remember { Practice(known = { known }, did = { did += it }).also { practice = it } },
                 )
             }
-            if (notPinned) WithAWayOut(pinned = false, onUnlock = { unlocks++ }, games) else games()
+            CompositionLocalProvider(LocalLifecycleOwner provides (owner ?: LocalLifecycleOwner.current)) {
+                if (notPinned) WithAWayOut(pinned = false, onUnlock = { unlocks++ }, games) else games()
+            }
         }
 
     fun tap(spot: Int) {
@@ -194,7 +202,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     }
 
     fun touch(tag: String) {
-        untilItIsQuiet()
+        if (!hurried) untilItIsQuiet()
         pressedInstead?.let { return it(tag) }
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
@@ -205,7 +213,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         compose.waitForIdle()
     }
 
-    fun stillThere(tag: String): Boolean = shown(tag).isNotEmpty()
+    fun stillThere(tag: String): Boolean = shown(tag, inside = true).isNotEmpty()
 
     fun untilItEnds() = until { !stillThere(KIDS_HOME_TAG) }
 
@@ -263,10 +271,11 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     private fun sidesOf(tag: String): List<Float> = shown(tag).map { minOf(it.size.width, it.size.height) / pxPerDp }
 
-    private fun shown(tag: String): List<SemanticsNode> = compose.onAllNodes(
+    fun shown(tag: String, inside: Boolean = false): List<SemanticsNode> = compose.onAllNodes(
         SemanticsMatcher("is a $tag") {
             it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(tag) == true
         },
+        useUnmergedTree = inside,
     ).fetchSemanticsNodes()
 
     fun assertBigEnough(count: Int, sides: List<Float> = cards()) {
