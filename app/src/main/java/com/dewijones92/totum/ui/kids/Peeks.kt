@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.R
 
 @Composable
 internal fun MangoStandsBy(look: Look, modifier: Modifier = Modifier, small: Boolean = false) {
@@ -16,8 +18,9 @@ internal fun MangoStandsBy(look: Look, modifier: Modifier = Modifier, small: Boo
         return Box(modifier) { if (practice.canShow) ShowMeAgain(SIGN) { practice.showAgain() } }
     }
     val high = if (small) SMALL_MANGO else look.room.teller * WITH_ROOM_TO_JUMP
+    val name = stringResource(R.string.kids_mango)
     Box(modifier) {
-        MangoHere(mascot, look.clock, Modifier.height(high)) { practice.showAgain() }
+        MangoHere(mascot, look.clock, Modifier.height(high), name) { practice.showAgain() }
         if (practice.canShow) {
             ShowMeAgain(signBeside(high), Modifier.align(Alignment.BottomEnd)) { practice.showAgain() }
         }

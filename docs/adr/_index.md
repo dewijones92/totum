@@ -322,6 +322,8 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 314 | [The picture follows what the link carries, on the phone, on a cast and on the PC screen page](0314-the-picture-follows-what-the-link-carries.md) | Accepted |
 | 315 | [Totum TV plays what other apps send over DLNA, once somebody at the TV allowed it](0315-totum-tv-plays-what-other-apps-send-over-dlna-once-somebody-allowed-it.md) | Accepted |
 | 316 | [The kids' corner is one story that gives the rainbow its colours back](0316-the-kids-corner-is-one-story-that-gives-the-rainbow-its-colours-back.md) | Accepted |
+| 317 | [Each chapter of the kids' story is a world with its own map, and most new things to do are a sorting or a rubbing](0317-each-chapter-of-the-kids-story-is-a-world-with-its-own-map.md) | Accepted |
+| 318 | [The kids' story ends with a festival made of what the child did, and the next ride differs](0318-the-kids-story-ends-with-a-festival-made-of-what-the-child-did-and-the-next-ride-differs.md) | Accepted |
 | 324 | [Totum TV decodes for itself, and says what it can and cannot play](0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md) | Accepted |
 | 325 | [The heading of the queue group you are in stays at the top](0325-the-heading-of-the-queue-group-you-are-in-stays-at-the-top.md) | Accepted |
 | 326 | [The actions of a whole list come back with a small scroll up](0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md) | Accepted |

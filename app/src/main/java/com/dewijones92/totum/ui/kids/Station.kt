@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -110,9 +111,12 @@ private fun Tiles(visit: Visit, night: Boolean, look: Look, there: Boolean) =
     ) {
         val flags = visit.languages.size > 1
         if (look.room.low) {
-            Row(Modifier.fillMaxSize(), Arrangement.spacedBy(EDGE), Alignment.CenterVertically) {
-                if (flags) FlagRope(visit, look, across = 2)
-                Box(Modifier.weight(1f)) { GameChooser(visit, night, look.clock) }
+            BoxWithConstraints {
+                val across = if (maxHeight < TWO_ROPES && maxWidth > ONE_ROPE) visit.languages.size + 1 else 2
+                Row(Modifier.fillMaxSize(), Arrangement.spacedBy(EDGE), Alignment.CenterVertically) {
+                    if (flags) FlagRope(visit, look, across)
+                    Box(Modifier.weight(1f)) { GameChooser(visit, night, look.clock) }
+                }
             }
         } else {
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(GAP)) {
@@ -125,6 +129,8 @@ private fun Tiles(visit: Visit, night: Boolean, look: Look, there: Boolean) =
 internal val EDGE = 16.dp
 internal val CORNER = 72.dp
 private val GAP = 8.dp
+private val TWO_ROPES = 132.dp
+private val ONE_ROPE = 600.dp
 private val LOW = 500.dp
 private val LARGE = 900.dp
 private val FLAGS = 600.dp

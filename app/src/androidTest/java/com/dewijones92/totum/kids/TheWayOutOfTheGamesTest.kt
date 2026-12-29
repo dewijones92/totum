@@ -294,7 +294,7 @@ class TheWayOutOfTheGamesTest {
 
     private fun theJourneyIsFree(name: String, widthDp: Int, heightDp: Int) {
         games.notPinned = true
-        val aCap = Wardrobe().after(Stop.PATCH, ride = 0)
+        val aCap = Wardrobe().after(Stop.PATCH)
         games.showTheVoyage(Voyage(train = Stop.BAKERY, wardrobe = aCap), widthDp, heightDp, driver = aDriver())
         theIconIsFree("map-$name")
         assertEquals(emptyList<String>(), games.flagsOverPlaces())
