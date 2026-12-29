@@ -16,6 +16,7 @@ import com.dewijones92.totum.support.keepsScreenOn
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,25 +45,49 @@ class DailyAlarmDeviceTest {
 
     private fun putTheRealBoardBack() {
         val real = (context as TotumApplication).container.dailyAlarms.board()
-        val realTitle = notifications.board(real).extras.getString("android.title")
         AlarmBoardService.reconcile(context, real)
         val deadline = System.currentTimeMillis() + RESTORE_MS
         var steadyPolls = 0
         while (System.currentTimeMillis() < deadline && steadyPolls < STEADY_POLLS) {
             Thread.sleep(RESTORE_POLL_MS)
-            if (postedBoardTitle() == realTitle) {
+            if (wordsOfThePostedBoard() == wordsOf(real)) {
                 steadyPolls++
             } else {
                 steadyPolls = 0
                 AlarmBoardService.reconcile(context, real)
             }
         }
-        assertEquals("the real board was not back up before the next test started", realTitle, postedBoardTitle())
+        assertEquals(
+            "the real board was not back up before the next test started",
+            wordsOf(real),
+            wordsOfThePostedBoard(),
+        )
     }
 
-    private fun postedBoardTitle() = manager.activeNotifications
-        .firstOrNull { it.id == DailyAlarmNotifications.BOARD_ID && it.tag == null }
-        ?.notification?.extras?.getString("android.title")
+    /** The app's real board has the same id, and at some hour the same title: only all the words tell them apart. */
+    private fun Notification.words(): List<String> =
+        listOf("android.title", "android.bigText").map { extras.getCharSequence(it).toString() } +
+            actions.orEmpty().map { it.title.toString() }
+
+    private fun wordsOf(board: AlarmBoard): List<String> = notifications.board(board).words()
+
+    private fun postedBoard(): Notification? = manager.activeNotifications
+        .firstOrNull { it.id == DailyAlarmNotifications.BOARD_ID && it.tag == null }?.notification
+
+    private fun wordsOfThePostedBoard(): List<String>? = postedBoard()?.words()
+
+    private fun pinned(board: AlarmBoard): Notification {
+        val wanted = wordsOf(board)
+        AlarmBoardService.reconcile(context, board)
+        val deadline = System.currentTimeMillis() + WAIT_MS
+        var posted = postedBoard()
+        while (posted?.words() != wanted && System.currentTimeMillis() < deadline) {
+            Thread.sleep(POLL_MS)
+            posted = postedBoard()
+        }
+        assertEquals("the board of this test was never up", wanted, posted?.words())
+        return posted!!
+    }
 
     @Test
     fun theQuestionOffersYesOtherTimeAndNo() {
@@ -83,8 +108,7 @@ class DailyAlarmDeviceTest {
             zone,
         )
 
-        AlarmBoardService.reconcile(context, board)
-        val posted = waitFor(DailyAlarmNotifications.BOARD_ID, titled = "Next: Pick up time 17:30")!!
+        val posted = pinned(board)
 
         assertEquals("Next: Pick up time 17:30", posted.extras.getString("android.title"))
         val lines = posted.extras.getCharSequence("android.bigText").toString().lines()
@@ -137,25 +161,37 @@ class DailyAlarmDeviceTest {
         val monday = LocalDate.of(2026, 10, 5)
         val now = ZonedDateTime.of(monday.atTime(18, 0), zone).toInstant()
 
-        AlarmBoardService.reconcile(
-            context,
-            alarmBoard(listOf(alarm), mapOf(alarm.id to DayState.Done(monday, Outcome.DECLINED)), now, zone)
-        )
+        val declined = mapOf(alarm.id to DayState.Done(monday, Outcome.DECLINED))
+        val posted = pinned(alarmBoard(listOf(alarm), declined, now, zone))
 
-        val posted = waitFor(DailyAlarmNotifications.BOARD_ID, titled = "🚫 No alarm today")
-        assertEquals("🚫 No alarm today", posted?.extras?.getString("android.title"))
-        assertTrue(posted!!.extras.getCharSequence("android.bigText").toString().startsWith("17:30 Pick up time"))
+        assertEquals("🚫 No alarm today", posted.extras.getString("android.title"))
+        assertTrue(posted.extras.getCharSequence("android.bigText").toString().startsWith("17:30 Pick up time"))
+    }
+
+    @Test
+    fun theRealBoardOfAnEveningIsNotTakenForTheBoardOfATest() {
+        val monday = LocalDate.of(2026, 10, 5)
+        val lateEvening = ZonedDateTime.of(monday.atTime(23, 59), zone).toInstant()
+        val evening = alarmBoard(listOf(DailyAlarm.FRIDGE), emptyMap(), lateEvening, zone)
+        val ofATest = alarmBoard(listOf(alarm), emptyMap(), lateEvening, zone)
+
+        val posted = pinned(evening)
+
+        assertEquals("🚫 No alarm today", posted.extras.getString("android.title"))
+        assertEquals("they have one title", wordsOf(ofATest).first(), wordsOfThePostedBoard()?.first())
+        assertNotEquals("and are told apart by the rest", wordsOf(ofATest), wordsOfThePostedBoard())
+        val rows = pinned(ofATest).extras.getCharSequence("android.bigText").toString()
+        assertTrue(rows, rows.startsWith("17:30 Pick up time"))
     }
 
     @Test
     fun withEveryAlarmOffTheBoardOffersToTurnThemOn() {
         val now = ZonedDateTime.of(LocalDate.of(2026, 10, 5).atTime(9, 0), zone).toInstant()
 
-        AlarmBoardService.reconcile(context, alarmBoard(listOf(alarm.copy(enabled = false)), emptyMap(), now, zone))
+        val posted = pinned(alarmBoard(listOf(alarm.copy(enabled = false)), emptyMap(), now, zone))
 
-        val posted = waitFor(DailyAlarmNotifications.BOARD_ID, titled = "⚪ Alarms off")
-        assertEquals("⚪ Alarms off", posted?.extras?.getString("android.title"))
-        assertEquals(listOf("Turn on", "⚡ Quick alarm", "Open"), posted!!.actions.map { it.title.toString() })
+        assertEquals("⚪ Alarms off", posted.extras.getString("android.title"))
+        assertEquals(listOf("Turn on", "⚡ Quick alarm", "Open"), posted.actions.map { it.title.toString() })
         assertTrue("still pinned", posted.flags and Notification.FLAG_FOREGROUND_SERVICE != 0)
     }
 
@@ -172,8 +208,7 @@ class DailyAlarmDeviceTest {
     private fun boardWithTwoAlarmsOff(): Notification {
         val now = ZonedDateTime.of(LocalDate.of(2026, 10, 5).atTime(9, 0), zone).toInstant()
         val off = listOf(alarm, DailyAlarm.FRIDGE).map { it.copy(enabled = false) }
-        AlarmBoardService.reconcile(context, alarmBoard(off, emptyMap(), now, zone))
-        return waitFor(DailyAlarmNotifications.BOARD_ID, titled = "⚪ Alarms off")!!
+        return pinned(alarmBoard(off, emptyMap(), now, zone))
     }
 
     @Test
