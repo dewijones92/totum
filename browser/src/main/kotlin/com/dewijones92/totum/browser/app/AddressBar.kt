@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,7 +48,9 @@ internal fun AddressBar(home: BrowserHome, onTabs: () -> Unit, onMenu: () -> Uni
             BarButton("🔄", R.string.bar_reload, page?.lastAsked != null, home::again)
         }
         Box(Modifier.weight(1f)) {
-            KeyboardThatForgets(isPrivate) { AddressField(page, isPrivate, home::open) }
+            KeyboardThatForgets(isPrivate) {
+                key(page?.tab) { AddressField(page, isPrivate, home::open) }
+            }
         }
         if (page != null) {
             val blocked = home.guard.ublock.blockedOn(page.session)

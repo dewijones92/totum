@@ -45,3 +45,15 @@ internal class Page(val tab: TabId, val session: GeckoSession) {
         questions -= question
     }
 }
+
+    fun changed(old: Question, new: Question) {
+        val at = questions.indexOf(old)
+        if (at >= 0) questions[at] = new
+    }
+
+    fun leaveWishes() {
+        questions.filterIsInstance<Question.MayIt>().forEach {
+            it.leave()
+            answered(it)
+        }
+    }

@@ -34,6 +34,7 @@ internal class PageShows(
     override fun onKill(session: GeckoSession) = gone()
 
     override fun onPageStart(session: GeckoSession, url: String) {
+        page.leaveWishes()
         page.isLoading = true
         page.progress = 0
         page.isSecure = false
@@ -59,6 +60,7 @@ internal class PageShows(
         page.isLoading = false
         page.isFullScreen = false
         page.questions.clear()
+        page.leaveWishes()
         page.trouble = Trouble.CRASHED
     }
 }

@@ -101,8 +101,8 @@
     <string name="ask_no">⛔ No</string>
     <string name="ask_leave">🚪 Leave this page? What you typed may be lost.</string>
     <string name="ask_send_again">🔁 Load this page again? It sends again what you typed.</string>
-    <string name="ask_protected">🔐 %1$s wants to play a protected film. For that it gets a number that belongs to this device.</string>
-    <string name="ask_cookies">🍪 %1$s wants to use its cookies inside this page. Then it can see that you are here.</string>
+    <string name="ask_protected">🔐 %1$s wants to play a protected film. For that it gets a number that belongs to this device. A yes counts until you clear everything.</string>
+    <string name="ask_cookies">🍪 %1$s wants to use its cookies inside this page. Then it can see that you are here. A yes may count for later visits too, until you clear everything.</string>
     <string name="ask_sign_in">🔑 Sign in to %1$s</string>
     <string name="ask_sign_in_plain">🔓 This connection is not encrypted, so others may read the password.</string>
     <string name="ask_name">Name</string>

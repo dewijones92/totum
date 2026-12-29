@@ -51,7 +51,7 @@ internal class PageWishes(private val page: Page) : PermissionDelegate {
                 what = what,
                 site = site,
                 yes = { result.complete(ContentPermission.VALUE_ALLOW) },
-                leave = { result.complete(ContentPermission.VALUE_DENY) },
+                leave = { result.complete(ContentPermission.VALUE_PROMPT) },
             ),
         )
         return result

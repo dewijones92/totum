@@ -111,7 +111,7 @@ private fun SignInDialog(question: Question.SignIn, after: (() -> Unit) -> () ->
 @Composable
 private fun ChooseDialog(question: Question.Choose, after: (() -> Unit) -> () -> Unit, leave: () -> Unit) {
     var chosen by remember(question) {
-        mutableStateOf(question.choices.filter { it.chosen && it.enabled }.map(Choice::id).toSet())
+        mutableStateOf(question.choices.filter { it.chosen }.map(Choice::id).toSet())
     }
     AlertDialog(
         onDismissRequest = leave,

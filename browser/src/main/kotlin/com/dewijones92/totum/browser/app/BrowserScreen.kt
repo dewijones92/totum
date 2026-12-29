@@ -71,7 +71,9 @@ internal fun BrowserScreen(home: BrowserHome) {
     ClearDialog(home)
     home.guard.ublock.popup?.let { BlockerDialog(it, home.guard.ublock::closePopup) }
     page?.questions?.firstOrNull()?.let { question ->
-        QuestionDialog(question) { page.answered(question) }
+        KeyboardThatForgets(home.shelf.tabs.current?.kind == TabKind.PRIVATE) {
+            QuestionDialog(question) { page.answered(question) }
+        }
     }
 }
 

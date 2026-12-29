@@ -88,13 +88,7 @@ internal class PageAsks(private val page: Page) : PromptDelegate {
     }
 
     override fun onChoicePrompt(session: GeckoSession, prompt: ChoicePrompt) = ask(prompt) { answer, leave ->
-        Question.Choose(
-            title = prompt.title,
-            choices = prompt.choices.flatMap { flat(it, 0) },
-            many = prompt.type == ChoicePrompt.Type.MULTIPLE,
-            done = { answer { prompt.confirm(it.toTypedArray()) } },
-            leave = leave,
-        )
+        choose(prompt, answer, leave)
     }
 
     override fun onFilePrompt(
@@ -104,6 +98,15 @@ internal class PageAsks(private val page: Page) : PromptDelegate {
         page.note = R.string.note_upload
         return GeckoResult.fromValue(prompt.dismiss())
     }
+
+    private fun choose(prompt: ChoicePrompt, answer: (() -> PromptResponse) -> Unit, leave: () -> Unit) =
+        Question.Choose(
+            title = prompt.title,
+            choices = prompt.choices.flatMap { flat(it, 0) },
+            many = prompt.type == ChoicePrompt.Type.MULTIPLE,
+            done = { answer { prompt.confirm(it.toTypedArray()) } },
+            leave = leave,
+        )
 
     private fun flat(choice: ChoicePrompt.Choice, depth: Int): List<Choice> {
         if (choice.separator) return emptyList()
@@ -131,10 +134,19 @@ internal class PageAsks(private val page: Page) : PromptDelegate {
         make: (answer: (() -> PromptResponse) -> Unit, leave: () -> Unit) -> Question,
     ): GeckoResult<PromptResponse> {
         val result = GeckoResult<PromptResponse>()
-        val answer = { respond: () -> PromptResponse -> if (!prompt.isComplete) result.complete(respond()) }
-        val question = make(answer) { answer(prompt::dismiss) }
+        fun answerTo(asked: BasePrompt) = { respond: () -> PromptResponse ->
+            if (!asked.isComplete) result.complete(respond())
+        }
+        var question = make(answerTo(prompt)) { answerTo(prompt)(prompt::dismiss) }
         prompt.delegate = object : PromptDelegate.PromptInstanceDelegate {
             override fun onPromptDismiss(prompt: BasePrompt) = page.answered(question)
+
+            override fun onPromptUpdate(prompt: BasePrompt) {
+                if (prompt !is ChoicePrompt) return
+                val next = choose(prompt, answerTo(prompt)) { answerTo(prompt)(prompt::dismiss) }
+                page.changed(question, next)
+                question = next
+            }
         }
         page.ask(question)
         return result
