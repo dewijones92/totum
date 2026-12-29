@@ -119,7 +119,7 @@ class TheLargestFitsTheSmallestScreenTest(
         @JvmStatic
         @Parameterized.Parameters(name = "{0}x{1} moves {2}")
         fun screens() = listOf(360 to 640, 640 to 360).flatMap { (wide, high) ->
-            listOf(true, false).map { arrayOf(wide, high, it) }
+            listOf(true, false).map { arrayOf<Any>(wide, high, it) }
         }
     }
 }
