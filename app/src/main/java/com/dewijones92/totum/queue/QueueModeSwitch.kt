@@ -23,6 +23,8 @@ internal class QueueModeSwitch(
         val position = state?.takeUnless { it.hasEnded }?.positionMs ?: 0L
         controller.disarmNext("mode changed for ${expected.value}")
         Diag.log("playback", "switching ${expected.value} in place at ${position}ms (forceVideo=$forceVideo)")
-        return reroute(item, position, forceVideo)
+        return controller.jumps.during(expected, "switch between sound and picture") {
+            reroute(item, position, forceVideo)
+        }
     }
 }

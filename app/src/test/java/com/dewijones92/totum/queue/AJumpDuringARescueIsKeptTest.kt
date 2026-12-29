@@ -1,0 +1,250 @@
+package com.dewijones92.totum.queue
+
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
+import com.dewijones92.totum.playback.SeekSteps
+import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.video.VideoPlaybackLauncher
+import com.dewijones92.totum.video.VideoResolver
+import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** A rescue takes the place first and starts seconds later. What a person jumps to in between is where it starts. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AJumpDuringARescueIsKeptTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val controller = FakePlaybackController()
+
+    private fun queue() = PlaybackQueue(
+        controller = controller,
+        launcher = VideoPlaybackLauncher(
+            VideoResolver(FakeYtDlpEngine(), SkipSegmentSource { emptyList() }),
+            controller,
+            FakeYouTubeWatchHistory(),
+            InMemoryPlayHistoryStore(),
+        ),
+        scope = CoroutineScope(dispatcher),
+        refresh = { delay(RESCUE_MS) },
+    )
+
+    private fun episode(id: String = "ep:1") = PlayableItem(
+        item = MediaItem(
+            id = MediaItemId(id),
+            sourceId = SourceId("feed"),
+            title = "An episode",
+            publishedAt = null,
+            duration = null,
+            mediaUrl = HttpUrl.of("https://feed.test/ep.mp3"),
+        ),
+        handle = PlayHandle.Podcast(audioUrl = HttpUrl.of("https://feed.test/ep.mp3")),
+    )
+
+    /** One rescue from [PLACE] with [meanwhile] in the middle of it. */
+    private fun TestScope.rescued(queue: PlaybackQueue, meanwhile: suspend () -> Unit) {
+        launch { queue.replayCurrent(positionMs = PLACE) }
+        advanceTimeBy(RESCUE_MS / 2)
+        launch { meanwhile() }
+        advanceUntilIdle()
+    }
+
+    private fun TestScope.playing(): PlaybackQueue = queue().also {
+        launch { it.playAll(listOf(episode())) }
+        advanceUntilIdle()
+    }
+
+    private fun assertStartedAt(positionMs: Long, jumpedDuring: String?) {
+        assertEquals("the place it started at", positionMs, controller.lastStartPositionMs)
+        assertEquals("whether that was a jump", jumpedDuring, controller.lastJump?.during)
+    }
+
+    @Test
+    fun `the rescue starts where the person jumped to`() = runTest(dispatcher) {
+        rescued(playing()) { controller.seekTo(JUMP) }
+
+        assertStartedAt(JUMP, jumpedDuring = "replay")
+    }
+
+    @Test
+    fun `the last of two jumps wins`() = runTest(dispatcher) {
+        rescued(playing()) {
+            controller.seekTo(JUMP)
+            controller.seekTo(JUMP / 2)
+            controller.seekForward()
+        }
+
+        assertStartedAt(JUMP / 2 + SeekSteps.FORWARD_MS, jumpedDuring = "replay")
+    }
+
+    @Test
+    fun `a jump to the very start is a jump, and not a look at the saved place`() = runTest(dispatcher) {
+        rescued(playing()) { controller.seekTo(0) }
+
+        assertStartedAt(0, jumpedDuring = "replay")
+    }
+
+    @Test
+    fun `an item marked unplayed meanwhile starts at its beginning`() = runTest(dispatcher) {
+        rescued(playing()) { controller.resetToStart(MediaItemId("ep:1")) }
+
+        assertStartedAt(0, jumpedDuring = "replay")
+    }
+
+    @Test
+    fun `a place that only moved on is no jump`() = runTest(dispatcher) {
+        rescued(playing()) { controller.emitState(controller.state.value!!.copy(positionMs = PLACE + 5_000)) }
+
+        assertStartedAt(PLACE, jumpedDuring = null)
+    }
+
+    @Test
+    fun `a jump from before the rescue is in its place already`() = runTest(dispatcher) {
+        val queue = playing()
+        controller.seekTo(JUMP)
+
+        rescued(queue) {}
+
+        assertStartedAt(PLACE, jumpedDuring = null)
+    }
+
+    @Test
+    fun `it is kept on a TV too`() = runTest(dispatcher) {
+        val queue = playing()
+        controller.emitState(controller.state.value!!.copy(onCastDevice = true))
+
+        rescued(queue) { controller.seekTo(JUMP) }
+
+        assertStartedAt(JUMP, jumpedDuring = "replay")
+    }
+
+    @Test
+    fun `an item played instead does not start at a jump on the one before it`() = runTest(dispatcher) {
+        val queue = playing()
+        rescued(queue) {
+            controller.seekTo(JUMP)
+            queue.playAll(listOf(episode("ep:2")))
+        }
+        assertEquals("ep:2", controller.lastItem?.id?.value)
+        assertStartedAt(0, jumpedDuring = null)
+
+        queue.playAll(listOf(episode()))
+        advanceUntilIdle()
+
+        assertStartedAt(0, jumpedDuring = null)
+    }
+
+    @Test
+    fun `tapping the item again lets go of the jump`() = runTest(dispatcher) {
+        val queue = playing()
+        rescued(queue) {
+            controller.seekTo(JUMP)
+            queue.playAll(listOf(episode()))
+            delay(1)
+            assertNull("the tap starts where any tap does", controller.lastJump)
+        }
+
+        assertStartedAt(PLACE, jumpedDuring = null)
+    }
+
+    @Test
+    fun `the next rescue takes its own place`() = runTest(dispatcher) {
+        val queue = playing()
+        rescued(queue) { controller.seekTo(JUMP) }
+
+        rescued(queue) {}
+
+        assertStartedAt(PLACE, jumpedDuring = null)
+    }
+
+    @Test
+    fun `a jump during the first of two rescues at once is kept by both`() = runTest(dispatcher) {
+        val queue = playing()
+        rescued(queue) {
+            controller.seekTo(JUMP)
+            assertTrue("the quicker one did not play", queue.playCurrentWithoutThePicture(PLACE))
+            assertStartedAt(JUMP, jumpedDuring = "sound-only rescue")
+        }
+
+        assertEquals("the slower one undid it", JUMP, controller.lastStartPositionMs)
+    }
+
+    /** The launcher starts some rescues by itself: another picture, SABR, one height lower. They end here too. */
+    @Test
+    fun `a start that does not go through the queue goes to the jump`() = runTest(dispatcher) {
+        val rescues = RescueIntent(controller) { 0L }
+        val item = episode().item
+        controller.play(item, MediaKind.VIDEO)
+
+        launch {
+            rescues.keeping(item.id, "SABR rescue", askedBy = "stall") {
+                delay(RESCUE_MS)
+                controller.play(item, MediaKind.VIDEO, startPositionMs = PLACE)
+                true
+            }
+        }
+        advanceTimeBy(RESCUE_MS / 2)
+        controller.seekTo(JUMP)
+        advanceUntilIdle()
+
+        assertStartedAt(JUMP, jumpedDuring = "SABR rescue (stall)")
+    }
+
+    @Test
+    fun `a rescue that fails leaves no jump behind`() = runTest(dispatcher) {
+        val rescues = RescueIntent(controller) { 0L }
+        val item = episode().item
+        controller.play(item, MediaKind.VIDEO)
+
+        rescues.keeping(item.id, "SABR rescue") {
+            controller.seekTo(JUMP)
+            false
+        }
+        controller.play(item, MediaKind.VIDEO, startPositionMs = PLACE)
+
+        assertStartedAt(PLACE, jumpedDuring = null)
+    }
+
+    @Test
+    fun `a jump while it changes between sound and picture is kept`() = runTest(dispatcher) {
+        val playable = episode()
+        controller.play(playable.item, MediaKind.VIDEO)
+        val switch = QueueModeSwitch(controller, playing = { playable }, playNow = { false }) { item, at, _ ->
+            delay(RESCUE_MS)
+            controller.play(item.item, MediaKind.VIDEO, startPositionMs = at)
+            true
+        }
+
+        launch { switch.current(playable.item.id) }
+        advanceTimeBy(RESCUE_MS / 2)
+        controller.seekTo(JUMP)
+        advanceUntilIdle()
+
+        assertStartedAt(JUMP, jumpedDuring = "switch between sound and picture")
+    }
+
+    private companion object {
+        const val RESCUE_MS = 26_000L
+        const val PLACE = 60_000L
+        const val JUMP = 900_000L
+    }
+}

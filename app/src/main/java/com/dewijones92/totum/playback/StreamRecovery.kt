@@ -134,6 +134,8 @@ internal class StreamRecovery(
         wait()
         true
     },
+    /** Around all that is done for one failure: its place is taken when it fails, and the waits come after that. */
+    private val keepingJumps: suspend (MediaItemId, suspend () -> Unit) -> Unit = { _, recovering -> recovering() },
     private val freshStarts: Flow<MediaItemId> = emptyFlow(),
     private val isPlaying: (MediaItemId) -> Boolean = { false },
     /** Whether the player is on this item, playing or not: after a crossover it is there before the queue is. */
@@ -229,7 +231,7 @@ internal class StreamRecovery(
 
     fun start() {
         scope.launch {
-            failures.collect(::recover)
+            failures.collect { failure -> keepingJumps(failure.itemId) { recover(failure) } }
         }
         scope.launch {
             freshStarts.collect { itemId ->

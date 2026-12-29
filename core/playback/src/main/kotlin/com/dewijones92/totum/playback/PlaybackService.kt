@@ -165,6 +165,9 @@ public class PlaybackService : MediaSessionService() {
     private val handoffTick = Handler(Looper.getMainLooper())
     private var settingItems = false
 
+    @UnstableApi
+    private val outsideJumps = OutsideJumps({ mediaSession }, controllers)
+
     @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
     override fun onCreate() {
         super.onCreate()
@@ -194,6 +197,7 @@ public class PlaybackService : MediaSessionService() {
         player.addAnalyticsListener(SubtitleTrail())
         player.addAnalyticsListener(SeekLoadTrail())
         player.addListener(UnaskedRewindGuard { player })
+        player.addListener(outsideJumps)
         silentTail.start()
         currentPlayer = player
         player.addListener(
@@ -534,6 +538,7 @@ public class PlaybackService : MediaSessionService() {
             screens?.onRefused = watch::refused
             screens?.onBroke = watch::broke
             screen.addListener(SendingWatch(castStatus::sendings))
+            screen.addListener(outsideJumps)
         }
         val nearbySession = NearbyCastSession(
             streams = streams,
@@ -544,6 +549,7 @@ public class PlaybackService : MediaSessionService() {
         )
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
         nearbySession.player.addListener(SendingWatch(castStatus::sendings))
+        nearbySession.player.addListener(outsideJumps)
         screens?.observe(nearbySession.player)
         nearby = nearbySession
         setUpChromecast(streams, localPlayer)
@@ -607,6 +613,7 @@ public class PlaybackService : MediaSessionService() {
         onCastRefusal = castWatch::refused
         onCastFault = castWatch::broke
         cast.addListener(castWatch)
+        cast.addListener(outsideJumps)
         cast.addListener(SendingWatch(castStatus::sendings, sentItem = { handoff.item }))
         streams.onTvNotStarting = { id, step -> castMain.post { castWatch.tvDidNotStart(id, step) } }
         screens?.observe(cast)

@@ -13,6 +13,7 @@ import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.ItemActionRequest
+import com.dewijones92.totum.playback.JumpsDuringRestarts
 import com.dewijones92.totum.playback.NearbyConnection
 import com.dewijones92.totum.playback.NearbyMiss
 import com.dewijones92.totum.playback.PlaybackContext
@@ -302,6 +303,16 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     public var lastStartPositionMs: Long = 0
         private set
 
+    /** The jump that the most recent [play] started at, in place of the position it was given. */
+    public var lastJump: JumpsDuringRestarts.Jump? = null
+        private set
+
+    override val jumps: JumpsDuringRestarts = JumpsDuringRestarts()
+
+    private fun personJumped() {
+        _state.value?.let { jumps.jumped(it.itemId, it.positionMs) }
+    }
+
     public var lastAudioOnly: Boolean = false
 
     public var lastVideoLadder: List<VideoRung> = emptyList()
@@ -347,7 +358,8 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         lastSkipSegments = skipSegments
         lastLocalPath = localPath
         lastAudioUrl = audioUrl
-        lastStartPositionMs = startPositionMs
+        lastJump = jumps.of(item.id)
+        lastStartPositionMs = lastJump?.toMs ?: startPositionMs
         lastAudioOnly = audioOnly
         _state.value = PlaybackState(
             itemId = item.id,
@@ -419,10 +431,12 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     override fun seekTo(positionMs: Long) {
         _state.update { it?.copy(positionMs = positionMs.coerceAtLeast(0)) }
+        personJumped()
     }
 
     override fun resetToStart(itemId: MediaItemId) {
         resetItems += itemId
+        if (_state.value?.itemId == itemId) jumps.jumped(itemId, 0)
         if (armedNext == itemId) disarmNext("${itemId.value} was marked unplayed")
         _state.update { state ->
             if (state?.itemId != itemId) {
@@ -440,10 +454,12 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     override fun seekBackward() {
         _state.update { it?.copy(positionMs = (it.positionMs - SeekSteps.BACK_MS).coerceAtLeast(0)) }
+        personJumped()
     }
 
     override fun seekForward() {
         _state.update { it?.copy(positionMs = it.positionMs + SeekSteps.FORWARD_MS) }
+        personJumped()
     }
 
     public val savedSpeeds: MutableList<Float> = CopyOnWriteArrayList()
