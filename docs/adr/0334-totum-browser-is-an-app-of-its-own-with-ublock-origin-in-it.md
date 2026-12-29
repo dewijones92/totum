@@ -62,6 +62,9 @@ and nothing else: it cannot read a tab, steer the browser or lead it into the ho
 **What this cannot stop:** another browser on the same device, a page inside another app, and somebody who removes Totum: without Totum there is no lock
 to ask about. For a device a child keeps, Android's own parental controls are the stronger way.
 
+**A gap for now:** when the browser comes back to the front with a page already open, that page stays in view until Totum has answered. That is usually
+a moment, and at most 10 seconds, when Totum has to start first. The second part covers the page when the answer takes longer than about half a second.
+
 ### Visits
 
 A TV is "my TV" or "just visiting". On a visit the browser will be one private session that keeps nothing on the TV and ends with the browser, with the
@@ -108,6 +111,7 @@ never finishes half of an older browser, because the old file is gone from its a
 
 `:core:browser` on the JVM: addresses, walls, tabs, the door, the age of the engine. On Android 8, 14 and 16, against small made-up sites on the
 device itself: the walls and the private tab, each once with uBlock Origin and once without, where the same advert must then be seen; that
-no file on the device holds a private tab's cookie, or an ordinary one's after "Clear everything"; and what another app can do at the door. The build
+no file of the browser holds anything a private tab's site was given or kept (cookies, storage, a typed word, the address), nor an ordinary one's after
+"Clear everything"; and what another app can do at the door. The build
 that is shrunk for a release is opened once on Android 14, because shrinking can break what the other tests see working. The kid lock's answer is tested in Totum. Every one of these
 devices is an emulator with the chip of a PC: they say nothing about ARM, real speed or protected films.
