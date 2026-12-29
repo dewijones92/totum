@@ -39,13 +39,13 @@ import com.dewijones92.totum.dailyalarms.DailyAlarmsScreen
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.pictureHeightName
 import com.dewijones92.totum.parts.PartWay
-import com.dewijones92.totum.parts.has
 import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.importexport.ImportExportScreen
 import com.dewijones92.totum.ui.kidtv.KidTvScreen
+import com.dewijones92.totum.ui.library.partsHere
 import com.dewijones92.totum.ui.library.rememberPartOpener
 import com.dewijones92.totum.ui.report.ReportPlace
 import com.dewijones92.totum.ui.report.SendReportRow
@@ -80,7 +80,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifi
     var subPageName by rememberSaveable { mutableStateOf<String?>(null) }
     val subPage = subPageName?.let(SettingsSubPage::valueOf)
     val focus = remember { SettingsFocus() }
-    val parts = remember(container) { partsWithoutARow.filter(container::has) }
+    val parts = partsHere(container).filter { it in partsWithoutARow }
     val open: (SettingsSubPage?) -> Unit = { subPageName = it?.name }
     val close = { open(null) }
     ListThenDetail(subPage, listKey = "settings", onBack = close, list = {

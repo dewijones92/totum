@@ -85,9 +85,10 @@ class EveryPartOpensTest {
     private fun ask(part: TotumPart, way: PartWay): Boolean =
         compose.runOnUiThread { PartDoors(container).open(compose.activity, part, way) }.also { compose.waitForIdle() }
 
-    private fun toTheLibrary() {
-        compose.onNode(hasText(compose.activity.getString(R.string.destination_library)) and hasClickAction())
-            .performClick()
+    private fun toTheLibrary() = toTheTab(R.string.destination_library)
+
+    private fun toTheTab(name: Int) {
+        compose.onNode(hasText(compose.activity.getString(name)) and hasClickAction()).performClick()
         compose.waitForIdle()
     }
 
@@ -138,6 +139,34 @@ class EveryPartOpensTest {
         openSettings()
         assertTrue(ask(TotumPart.ACCOUNT, PartWay.OWN_ICON))
         compose.onAllNodesWithTag(account).assertCountEquals(1)
+    }
+
+    @Test
+    fun accountAskedForFromAnotherTabIsNotTheSettingsLeftOpenThere() {
+        val account = partHomeTag(TotumPart.ACCOUNT)
+        show()
+        toTheGrid()
+        compose.onNodeWithTag(partTag(TotumPart.ACCOUNT)).performScrollTo().performClick()
+        openSettings()
+        toTheTab(R.string.destination_queue)
+        compose.onAllNodesWithTag(LIBRARY_LIST_TAG).assertCountEquals(0)
+        assertTrue(ask(TotumPart.ACCOUNT, PartWay.OWN_ICON))
+        compose.onAllNodesWithTag(account).assertCountEquals(1)
+    }
+
+    @Test
+    fun theSettingsSearchFindsKaraokeAsSoonAsItIsOn() {
+        val line = hasTestTag(SETTINGS_RESULT_TAG) and hasText(compose.activity.getString(TotumPart.KARAOKE.line))
+        show()
+        toTheGrid()
+        compose.onNodeWithTag(partTag(TotumPart.ACCOUNT)).performScrollTo().performClick()
+        openSettings()
+        val name = compose.activity.resources.nameOf(TotumPart.KARAOKE)
+        compose.onNodeWithTag(FILTER_FIELD_TAG).performTextInput(name)
+        compose.onAllNodes(line).assertCountEquals(0)
+        compose.runOnUiThread { container.karaoke.setAddress("https://sing.example/list") }
+        compose.waitForIdle()
+        compose.onAllNodes(line).assertCountEquals(1)
     }
 
     @Test

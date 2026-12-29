@@ -17,9 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,7 +29,6 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
-import com.dewijones92.totum.parts.AnswerPartRequests
 import com.dewijones92.totum.parts.PartOnScreen
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountViewModel.FailureReason
@@ -41,7 +37,6 @@ import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.CopyableText
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.LinkText
-import com.dewijones92.totum.ui.library.LibraryPage
 import com.dewijones92.totum.ui.settings.SettingsScreen
 
 /**
@@ -51,25 +46,29 @@ import com.dewijones92.totum.ui.settings.SettingsScreen
  * [AccountViewModel] state.
  */
 @Composable
-fun AccountScreen(container: AppContainer, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
+fun AccountScreen(
+    container: AppContainer,
+    showSettings: Boolean,
+    onShowSettings: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+) {
     val viewModel: AccountViewModel = viewModel(factory = AccountViewModel.factory(container))
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var showSettings by rememberSaveable { mutableStateOf(false) }
-    AnswerPartRequests(consume = false) { asked -> if (asked == LibraryPage.ACCOUNT) showSettings = false }
 
     BackHandler(enabled = showSettings) {
         Diag.log("nav", "back closes Settings over Account")
-        showSettings = false
+        onShowSettings(false)
     }
     if (showSettings) {
-        PartOnScreen(null) { SettingsScreen(container, onBack = { showSettings = false }, modifier = modifier) }
+        PartOnScreen(null) { SettingsScreen(container, onBack = { onShowSettings(false) }, modifier = modifier) }
     } else {
         AccountContent(
             state = state,
             onSignIn = viewModel::signIn,
             onCancel = viewModel::cancel,
             onSignOut = viewModel::signOut,
-            onOpenSettings = { showSettings = true },
+            onOpenSettings = { onShowSettings(true) },
             onBack = onBack,
             modifier = modifier,
         )
@@ -256,5 +255,5 @@ private fun AccountSignedInPreview() {
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true)
 @Composable
 private fun AccountScreenPreview() {
-    TotumTheme { AccountScreen(FakeAppContainer()) }
+    TotumTheme { AccountScreen(FakeAppContainer(), showSettings = false, onShowSettings = {}) }
 }

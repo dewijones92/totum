@@ -40,7 +40,8 @@ Library, while the arrow went to Account. Back is Totum's again as soon as someb
 What plays goes on.
 
 **5. `totum://part/<key>` opens a page and does no more.** Any app and any web page can send it. It never starts a recording, a cast or a
-timer, and it never locks. An unknown key is refused in words, because an icon of a later version can outlive a downgrade.
+timer, and it never locks. Back goes to where the link was, also from a part with a screen of its own: Totum's page, which took the link,
+steps aside for it. An unknown key is refused in words, because an icon of a later version can outlive a downgrade.
 
 **6. "Locked as it opens" belongs to our own icon.** The kids' corner can be put on the home screen so that it starts the games with the
 phone locked to them. That icon starts `HomeIconActivity`, which is not exported: Android opens a pinned shortcut with the rights of the

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.parts
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -55,7 +56,7 @@ class PartDoors(private val container: AppContainer) {
     }
 
     internal fun follow(
-        context: Context,
+        activity: Activity,
         intent: Intent,
         via: String,
         arrival: () -> ShareArrival,
@@ -66,18 +67,25 @@ class PartDoors(private val container: AppContainer) {
         val arrived = arrival()
         taken()
         if (arrived == ShareArrival.FRESH) {
-            open(context, key, PartWay.LINK)
+            if (open(activity, key, PartWay.LINK)) makeWay(activity, key)
         } else {
             Diag.log(TAG, "ignored a replayed link to a part [${arrived.why}; via=$via]")
         }
         return true
     }
 
+    private fun makeWay(activity: Activity, key: String?) {
+        if (TotumPart.of(key)?.opens !is PartOpens.Screen || container.kidLock.locked.value) return
+        activity.stepAside("$key has its own screen, so Totum's page goes back to where the link was")
+    }
+
     private fun go(context: Context, part: TotumPart, way: PartWay) {
         PartRequests.visit(part, way)
         when (val opens = part.opens) {
             is PartOpens.Page -> PartRequests.open(opens.page)
-            is PartOpens.Screen -> context.startActivity(opens.intent(context, way))
+            is PartOpens.Screen -> context.startActivity(
+                opens.intent(context, way).apply { if (way == PartWay.LINK) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) },
+            )
             PartOpens.Ask -> AskRequests.open(way.words)
             PartOpens.Treat ->
                 if (way == PartWay.OWN_ICON) {

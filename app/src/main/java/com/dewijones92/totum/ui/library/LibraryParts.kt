@@ -24,10 +24,11 @@ internal fun rememberPartOpener(container: AppContainer, way: PartWay): (TotumPa
 }
 
 @Composable
-internal fun partIcons(container: AppContainer): List<PartIcon> {
+internal fun partsHere(container: AppContainer): List<TotumPart> {
     val karaoke by container.karaoke.settings.collectAsStateWithLifecycle()
-    val here = remember(container, karaoke) {
-        TotumPart.entries.filter { it.place == PartPlace.GRID && container.has(it) }
-    }
-    return here.map { PartIcon(it, newsOf(it, container)) }
+    return remember(container, karaoke) { TotumPart.entries.filter(container::has) }
 }
+
+@Composable
+internal fun partIcons(container: AppContainer): List<PartIcon> =
+    partsHere(container).filter { it.place == PartPlace.GRID }.map { PartIcon(it, newsOf(it, container)) }

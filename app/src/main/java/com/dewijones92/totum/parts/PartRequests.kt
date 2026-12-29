@@ -49,11 +49,15 @@ object PartRequests {
     fun leave(part: TotumPart?, activity: Activity?): Boolean {
         if (part == null || activity == null || part != visiting) return false
         visiting = null
-        val alone = activity.isTaskRoot
-        Diag.log(PartDoors.TAG, "dewidebug back from ${part.key} leaves Totum, as it came (own task=$alone)")
-        if (alone) activity.moveTaskToBack(true) else activity.finish()
+        activity.stepAside("back from ${part.key} leaves Totum, as it came")
         return true
     }
+}
+
+internal fun Activity.stepAside(why: String) {
+    val alone = isTaskRoot
+    Diag.log(PartDoors.TAG, "dewidebug $why (own task=$alone)")
+    if (alone) moveTaskToBack(true) else finish()
 }
 
 @Composable

@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -111,11 +112,11 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
     var openPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     val playlist = openPlaylistId?.let(::PlaylistId)
     var openGroupId by rememberSaveable { mutableStateOf<String?>(null) }
-    var downloadsSection by rememberSaveable { mutableStateOf<String?>(null) }
+    val inside = rememberInsideThePages()
     AnswerDownloadsRequests(consume = true) { asked ->
         openGroupId = null
         openPlaylistId = null
-        downloadsSection = asked.name
+        inside.downloads = asked
         pageName = LibraryPage.DOWNLOADS.name
     }
     AnswerPlaylistRequests(consume = true) { asked ->
@@ -126,6 +127,7 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
     AnswerPartRequests(consume = true) { asked ->
         openGroupId = null
         openPlaylistId = null
+        inside.settings = false
         go(asked)
     }
     TrackPlace("library") { "page=${page.name.lowercase()} playlist=$openPlaylistId group=$openGroupId" }
@@ -155,9 +157,8 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
                     LibraryPageContent(
                         container,
                         open,
+                        inside,
                         onBack = home,
-                        downloadsSection = downloadsSection,
-                        onDownloadsSection = { downloadsSection = it.name },
                         onOpenPlaylist = { openPlaylistId = it },
                         modifier = modifier,
                     )
@@ -230,14 +231,25 @@ private fun LibraryHome(
     )
 }
 
+private class InsideThePages(downloads: MutableState<DownloadsSection?>, settings: MutableState<Boolean>) {
+    var downloads by downloads
+    var settings by settings
+}
+
+@Composable
+private fun rememberInsideThePages(): InsideThePages {
+    val downloads = rememberSaveable { mutableStateOf<DownloadsSection?>(null) }
+    val settings = rememberSaveable { mutableStateOf(false) }
+    return remember(downloads, settings) { InsideThePages(downloads, settings) }
+}
+
 @Suppress("CyclomaticComplexMethod")
 @Composable
 private fun LibraryPageContent(
     container: AppContainer,
     open: LibraryPage,
+    inside: InsideThePages,
     onBack: () -> Unit,
-    downloadsSection: String?,
-    onDownloadsSection: (DownloadsSection) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -250,13 +262,19 @@ private fun LibraryPageContent(
         )
         LibraryPage.HISTORY -> PlayHistoryScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.SUBSCRIPTIONS -> AllSubscriptionsScreen(container, onBack = onBack, modifier = modifier)
-        LibraryPage.ACCOUNT -> AccountScreen(container, modifier = modifier, onBack = onBack)
+        LibraryPage.ACCOUNT -> AccountScreen(
+            container,
+            showSettings = inside.settings,
+            onShowSettings = { inside.settings = it },
+            modifier = modifier,
+            onBack = onBack,
+        )
         LibraryPage.STATS -> StatsScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.DOWNLOADS -> DownloadsScreen(
             container,
             onBack = onBack,
-            section = downloadsSection?.let { name -> DownloadsSection.entries.firstOrNull { it.name == name } },
-            onSection = onDownloadsSection,
+            section = inside.downloads,
+            onSection = { inside.downloads = it },
             modifier = modifier,
         )
         LibraryPage.JELLYFIN -> JellyfinScreen(container, onBack = onBack, modifier = modifier)

@@ -13,6 +13,7 @@ import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.clock.ClockActivity
+import com.dewijones92.totum.recorder.RecorderActivity
 import com.dewijones92.totum.support.ActivityWatch
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PhoneInHand
@@ -38,10 +39,12 @@ class APartOpensLikeItsOwnAppTest {
     private val container = (context as TotumApplication).container
     private val clockPages = ActivityWatch(ClockActivity::class.java)
     private val mainPages = ActivityWatch(MainActivity::class.java)
+    private val recorderPages = ActivityWatch(RecorderActivity::class.java)
+    private val watches = listOf(clockPages, mainPages, recorderPages)
 
     @Before
     fun fromTheHomeScreen() {
-        listOf(clockPages, mainPages).forEach((context as Application)::registerActivityLifecycleCallbacks)
+        watches.forEach((context as Application)::registerActivityLifecycleCallbacks)
         PhoneInHand.wake()
         goHome()
     }
@@ -52,7 +55,7 @@ class APartOpensLikeItsOwnAppTest {
         PartRequests.movedOn("the test is over")
         PartRequests.consumed()
         goHome()
-        listOf(clockPages, mainPages).forEach((context as Application)::unregisterActivityLifecycleCallbacks)
+        watches.forEach((context as Application)::unregisterActivityLifecycleCallbacks)
     }
 
     private fun goHome() {
@@ -125,6 +128,18 @@ class APartOpensLikeItsOwnAppTest {
         assertTrue("History is not shown: ${PhoneInHand.inFront()}", isShown(TotumPart.HISTORY))
         back()
         assertTrue("back stayed in Totum: ${PhoneInHand.inFront()}", PhoneInHand.eventually { !totumIsInFront })
+    }
+
+    @Test
+    fun aLinkToAPartWithItsOwnScreenGoesBackToWhereTheLinkWas() {
+        listOf(TotumPart.CLOCK to clockPages, TotumPart.RECORDER to recorderPages).forEach { (part, pages) ->
+            follow("totum://part/${part.key}")
+            assertTrue("${part.key} is not shown", PhoneInHand.eventually(OPENS_IN_MS) { pages.inFront })
+            back()
+            val left = PhoneInHand.eventually { !totumIsInFront }
+            assertTrue("back from ${part.key} stayed in Totum: ${PhoneInHand.inFront()}", left)
+            assertFalse("Totum's own page is there after ${part.key}", mainPages.inFront)
+        }
     }
 
     @Test
