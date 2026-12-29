@@ -67,4 +67,12 @@ class WhatIsSentTest {
         assertTrue("mpegurl" !in WhatItPlays.sink(setOf("video/x-vnd.on2.vp9")))
         assertTrue("http-get:*:audio/flac:*" in WhatItPlays.sink(setOf("AUDIO/FLAC")))
     }
+
+    @Test
+    fun `a TV with its own sound decoder takes the files that hold that sound`() {
+        val taken = WhatItPlays.sink(setOf("audio/true-hd", "audio/alac", "audio/ac3")).split(',')
+
+        listOf("audio/x-matroska", "audio/mp4", "audio/ac3").forEach { assertTrue(it, "http-get:*:$it:*" in taken) }
+        assertTrue(taken.none { "video/" in it })
+    }
 }

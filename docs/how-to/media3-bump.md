@@ -1,7 +1,7 @@
 ---
 title: Before a Media3 bump, what to run and what of ours to read against it
 kind: reference
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Before a Media3 bump
@@ -34,6 +34,11 @@ Two kinds of name say that a test pins what Media3 does **today, not what we wan
 - `aKnownCost...` is the most it may cost, and stays green when Media3 gets better. The numbers are in the log under
   `dewidebug`, and today's are in [the todo](../todos/a-book-with-many-chapters-can-start-late.md).
 
+## Take
+
+`:lib:media3-ffmpeg` holds Media3's own files (ADR 324). The TV app's workflow is red until `tools/ffmpeg/same-as-media3.sh --take` has
+fetched them for the new version. Look at what changed in them, above all in `ffmpeg_jni.cc`.
+
 ## Read
 
 What of ours extends, wraps or relies on Media3, and what 1.11.1 changed there. The rows for `PlaybackService` and its session
@@ -41,7 +46,7 @@ callbacks are in pull request #148.
 
 | Ours | Theirs | 1.10.1 to 1.11.1 |
 |---|---|---|
-| `totumExtractors()` (`AviMp3Framing.kt`), also used by `MediaCodecAudioEngine` | `DefaultExtractorsFactory`, `Mp4Extractor`, `FragmentedMp4Extractor` | ⚠️ chapter titles are read before the first sound ([todo](../todos/a-book-with-many-chapters-can-start-late.md)); ⚠️ a fragmented MP4 with no index is looked up from its end. The factory has a new method we do not pass on (`setParseHagcMetadata`), which nothing calls |
+| `totumExtractors()` (`AviMp3Framing.kt` in `:lib:extractors`), also used by `MediaCodecAudioEngine` and Totum TV | `DefaultExtractorsFactory`, `Mp4Extractor`, `FragmentedMp4Extractor` | ⚠️ chapter titles are read before the first sound ([todo](../todos/a-book-with-many-chapters-can-start-late.md)); ⚠️ a fragmented MP4 with no index is looked up from its end. The factory has a new method we do not pass on (`setParseHagcMetadata`), which nothing calls |
 | `TracksFromTheSeekHead`, `DelegatingExtractor`, `BoundedInput`, `FrameRateStamp`, `Mp3Framer` | `Extractor`, `ExtractorInput`, `TrackOutput`, `MatroskaExtractor`, `AviExtractor` | the interfaces are the same. Media3 now finds an MKV's late track list itself, so ours is nearly a duplicate |
 | `SabrDataSource` | `DataSource`, `ProgressiveMediaPeriod` | the same, but see the fragmented MP4 above: it cannot follow a jump |
 | `TotumCastConverter` | `DefaultMediaItemConverter` | ⚠️ the stream type is no longer sent as a recording |

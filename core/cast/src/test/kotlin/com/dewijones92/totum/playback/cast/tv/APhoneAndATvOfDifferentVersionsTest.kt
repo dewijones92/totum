@@ -10,7 +10,12 @@ import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.ScreenTransportCommand
 import com.dewijones92.totum.playback.cast.airplay.SrpClient
 import com.dewijones92.totum.playback.cast.airplay.SrpServer
+import com.dewijones92.totum.playback.cast.control.CanPlay
+import com.dewijones92.totum.playback.cast.control.CannotPlay
+import com.dewijones92.totum.playback.cast.control.DecodedBy
+import com.dewijones92.totum.playback.cast.control.Hdr
 import com.dewijones92.totum.playback.cast.control.JdkUpnpHttp
+import com.dewijones92.totum.playback.cast.control.Says
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import com.dewijones92.totum.playback.cast.queryOf
 import com.dewijones92.totum.playback.cast.screenProfile
@@ -24,6 +29,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
@@ -150,8 +156,9 @@ class APhoneAndATvOfDifferentVersionsTest {
 
     @Test
     fun `an older phone plays on this TV`() = all.forEach { old ->
-        val player = FakeTvPlayer()
-        val port = tv(player, FakeMemory().apply { keep(PairedPhone(OLD_PHONE, "A phone", old["secret"])) })
+        val player = FakeTvPlayer().apply { plays = CanPlay.read(old["plays"]) }
+        val memory = FakeMemory().apply { keep(PairedPhone(OLD_PHONE, "A phone", old["secret"])) }
+        val port = tv(player, memory)
         val asked = CopyOnWriteArrayList<String>()
         val toSend = CopyOnWriteArrayList<String>()
         fun heard(call: String) = asked.lastOrNull { "/screen/$call" in it }
@@ -183,6 +190,13 @@ class APhoneAndATvOfDifferentVersionsTest {
         eventually("the remote is heard") { heard("do")?.let { queryOf(it)["action"] } == "next" }
         listOf("ask-hello" to "hello", "ask-poll" to "poll", "ask-state-playing" to "state", "ask-do" to "do")
             .forEach { (then, call) -> assertStillAsks(old[then], heard(call)!!) }
+        assertEquals("said beside what was always said", old["plays"], queryOf(heard("hello")!!)["plays"])
+
+        toSend += old["load-anyway"]
+        eventually("it is sent once more, to be played as far as it can be") { player.lastLoad?.load == 2L }
+        assertTrue(player.lastLoad!!.playWhatYouCan)
+        player.becomes(player.state.copy(cannot = CannotPlay.read(old["cannot"])))
+        eventually("what does not play is told") { queryOf(heard("state")!!)["cannot"] == old["cannot"] }
 
         toSend += old["stop"]
         eventually("it stops") { player.told.last() == "stop" && queryOf(heard("state")!!)["playing"] == "0" }
@@ -230,6 +244,7 @@ class APhoneAndATvOfDifferentVersionsTest {
         control.onEnded = { ended += it }
         assertTrue(control.whyUnreachable, runSuspend { control.reachable() })
         assertStillSays(old["hello"], tvAsks("ask-hello"))
+        assertNull("an older TV does not say what it plays", control.canPlay)
 
         control.load("http://203.0.113.9:1234/c/a-token/manifest.mpd", "application/dash+xml", "A song", 5_000, false)
         control.pause(true)
@@ -255,6 +270,7 @@ class APhoneAndATvOfDifferentVersionsTest {
         assertEquals(listOf<ScreenTransportCommand>(ScreenTransportCommand.Next), buttons)
         tvAsks("ask-state-failed")
         assertEquals(TotumTvControl.wordsFor(TvFailure(TvFailure.Kind.PICTURE, "HEVC 2160p")), control.whyFailed)
+        assertEquals(emptyList<CannotPlay>(), control.cannotPlay)
         control.load("http://203.0.113.9:1234/c/a-token/manifest.mpd", "application/dash+xml", "A song", 0, false)
         ask(phonePort, old["ask-state-ended"].with("key", key).with("load", "2"))
         assertEquals("a failure, then an honest end", listOf(true, false), ended)
@@ -299,6 +315,21 @@ class APhoneAndATvOfDifferentVersionsTest {
         val said = TvCalls("127.0.0.1", port).startPairing(OLD_PHONE, "A phone")
 
         assertEquals(TvAnswer.No(TvRefusal.NOT_UNDERSTOOD), said)
+    }
+
+    @Test
+    fun `what a TV says of itself is read and written as it is written down`() = all.forEach { old ->
+        val plays = CanPlay.read(old["plays"])!!
+        assertEquals(old["plays"], plays.onTheWire())
+        assertEquals(Says.Yes(DecodedBy.HARDWARE), plays.picture("video/hevc", height = 2160, fps = 50, bits = 10))
+        assertEquals(Says.No, plays.picture("video/av01", height = 1080))
+        assertEquals(Says.Yes(DecodedBy.PASSED_ON), plays.sound("audio/eac3", channels = 6))
+        assertEquals(setOf(Hdr.HDR10, Hdr.HLG), plays.hdr)
+
+        val cannot = CannotPlay.read(old["cannot"])
+        assertEquals(old["cannot"], CannotPlay.onTheWire(cannot))
+        assertEquals(listOf(CannotPlay.Part.PICTURE, CannotPlay.Part.SOUND), cannot.map { it.part })
+        assertEquals(listOf(CannotPlay.Why.TOO_SLOW, CannotPlay.Why.NO_DECODER), cannot.map { it.why })
     }
 
     @Test

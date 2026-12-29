@@ -13,6 +13,10 @@ on:
       - "core/cast/build.gradle.kts"
       - "core/cast/src/main/**"
       - "core/cast/src/testFixtures/**"
+      - "lib/extractors/src/main/**"
+      - "lib/media3-ffmpeg/**"
+      - "tools/formats/make-tv-clips.sh"
+      - "tools/ffmpeg/**"
       - "gradle/libs.versions.toml"
       - ".github/workflows/tv.yml"
   schedule:
@@ -65,8 +69,35 @@ jobs:
         with:
           cache-read-only: true
 
+      - name: The sound decoder's files are those of our Media3
+        if: ${{ matrix.api == 27 }}
+        run: tools/ffmpeg/same-as-media3.sh
+
+      # For the emulator only. The release builds the two kinds that TVs have (ADR 324).
+      - name: Build the TV app's own sound decoder
+        timeout-minutes: 10
+        run: tools/ffmpeg/build-media3-ffmpeg.sh x86
+
+      # Not kept in the repo: 25 small films, one of each kind (ADR 324).
+      - name: Make the films that the tests play
+        if: ${{ matrix.api == 27 }}
+        timeout-minutes: 8
+        run: |
+          tools/ci/apt-install.sh ffmpeg
+          tools/formats/make-tv-clips.sh tv/build/films/films
+
       - name: Build the app, small as a release is, and its tests
         run: ./gradlew :tv:assembleRelease :tv:assembleDebug :tv:assembleDebugAndroidTest --no-daemon
+
+      - name: It is still a small app, with its decoder in it
+        run: |
+          apk=tv/build/outputs/apk/release/tv-release.apk
+          size="$(stat -c %s "${apk}")"
+          unzip -l "${apk}" > "${RUNNER_TEMP}/in-the-app.txt"
+          grep '\.so$' "${RUNNER_TEMP}/in-the-app.txt"
+          echo "the TV app is ${size} bytes"
+          grep -q 'lib/x86/libffmpegJNI.so' "${RUNNER_TEMP}/in-the-app.txt"
+          if [ "${size}" -gt 4000000 ]; then echo "::error::the TV app grew over 4 MB (ADR 324)"; exit 1; fi
 
       - name: Enable KVM
         run: |

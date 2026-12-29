@@ -1,4 +1,4 @@
-package com.dewijones92.totum.playback
+package com.dewijones92.totum.extractors
 
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.Extractor

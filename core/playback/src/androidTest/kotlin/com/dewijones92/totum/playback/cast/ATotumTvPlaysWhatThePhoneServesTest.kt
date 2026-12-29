@@ -14,6 +14,8 @@ import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SkipDirection
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.control.CanPlay
+import com.dewijones92.totum.playback.cast.control.DecodedBy
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.FakeMemory
@@ -31,6 +33,7 @@ import com.dewijones92.totum.playback.cast.tv.TvReceiver
 import com.dewijones92.totum.playback.cast.tv.TvTimings
 import com.dewijones92.totum.playback.cast.tv.eventually
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -190,6 +193,26 @@ class ATotumTvPlaysWhatThePhoneServesTest {
         onMain { nearby.disconnect() }
         eventually("the TV waits again") { face is TvFace.Waiting }
         assertTrue(onMain { phone.currentPosition } in 9_000L..12_000L)
+    }
+
+    @Test
+    fun aTvThatSaysWhatItPlaysIsGivenTheOriginalAndThePackedFilmWhenItWouldNotPlayIt() {
+        tvPlayer.plays = CanPlay(picture = listOf(CanPlay.Picture("video/avc", DecodedBy.HARDWARE)))
+        pair()
+        playTheFilmOnThePhone()
+        connect()
+
+        val original = tvPlayer.lastLoad!!
+        assertTrue(original.url, original.url.endsWith("/original.mp4"))
+        assertArrayEquals(film.readBytes(), URL(original.url).openStream().use { it.readBytes() })
+
+        val failure = TvFailure(TvFailure.Kind.DECODER, "H.264")
+        tvPlayer.becomes(TvPlayerNow(load = original.load, failure = failure))
+        eventually("the packed film is sent instead", SLOW_MS) { tvPlayer.lastLoad!!.load != original.load }
+
+        val packed = tvPlayer.lastLoad!!
+        assertTrue(packed.url, packed.url.endsWith("/manifest.mpd"))
+        assertTrue("${packed.positionMs}", packed.positionMs >= STARTS_AT_MS)
     }
 
     @Test

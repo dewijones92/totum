@@ -10,16 +10,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.media3.common.C
-import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.domain.CodecWords
+import com.dewijones92.totum.playback.cast.control.CanPlay
+import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvLoad
 import com.dewijones92.totum.playback.cast.tv.TvPlayer
@@ -29,12 +30,32 @@ import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
 internal class ExoTvPlayer(
     private val context: Context,
     private val volume: TvVolume,
+    private val plays: () -> CanPlay? = { null },
+    listeners: Array<AudioProcessor> = emptyArray(),
     private val show: (then: (Boolean) -> Unit) -> Unit,
 ) : TvPlayer {
     private class Seen(val now: TvPlayerNow, val atMs: Long, val rate: Float)
 
     private val main = Handler(Looper.getMainLooper())
     private val anyWebAddress = AnyWebAddress()
+    private val avoided = AvoidedDecoders()
+    private val decoders = DecodersInOrder(context, avoided, listeners)
+    private val parts = PartsThatPlay(avoided)
+    private val whoDecodes = WhoDecodes()
+    private val picture = WatchesThePicture(
+        main = main,
+        onTooSlow = { format ->
+            parts.tooSlow(format)
+            look()
+        },
+        onNeverAppears = { format ->
+            val gaveUp = listOfNotNull(avoided.openedForThePicture)
+            val trouble = DecoderTrouble(CannotPlay.Part.PICTURE, format, tooMuch = false, decoders = gaveUp)
+            if (exo?.let { parts.goOnAfter(trouble, it) } != true) {
+                fail(TvFailure(TvFailure.Kind.DECODER, format.words()))
+            }
+        },
+    )
 
     @Volatile private var phone: String? = null
 
@@ -45,6 +66,13 @@ internal class ExoTvPlayer(
     private var opening = false
     private var begun = false
     private var wanted = false
+
+    private val isMeantToPlay: Boolean
+        get() = when {
+            loaded == null -> false
+            opening -> wanted
+            else -> exo?.run { playWhenReady && playbackSuppressionReason == NOTHING_HOLDS_IT } == true
+        }
 
     override var onChange: () -> Unit = {}
 
@@ -60,9 +88,10 @@ internal class ExoTvPlayer(
 
     private fun player(): ExoPlayer {
         main.removeCallbacks(putAway)
-        return exo ?: phoneOnlyPlayer(context) { phone }.also {
+        return exo ?: phoneOnlyPlayer(context, decoders) { phone }.also {
             volume.applyTo(it)
             it.addListener(Watcher())
+            it.addAnalyticsListener(whoDecodes)
             exo = it
         }
     }
@@ -76,6 +105,9 @@ internal class ExoTvPlayer(
         begun = false
         wanted = load.play
         val exo = player()
+        parts.starts(load, exo)
+        picture.starts(exo)
+        decoders.speed = load.rate
         exo.setPlaybackSpeed(load.rate)
         exo.playWhenReady = false
         if (load.anyAddress) {
@@ -116,12 +148,23 @@ internal class ExoTvPlayer(
     }
 
     override fun seekTo(positionMs: Long) = onMain {
+        picture.jumps()
         exo?.seekTo(positionMs)
         look()
     }
 
     override fun rate(rate: Float) = onMain {
-        if (rate > 0f) exo?.setPlaybackSpeed(rate)
+        if (rate > 0f) {
+            decoders.speed = rate
+            exo?.run {
+                setPlaybackSpeed(rate)
+                if (rate != 1f && whoDecodes.isPassedOn && playbackState != Player.STATE_IDLE) {
+                    Diag.log(TAG, "dewidebug what is passed on cannot be played at $rate, so it is decoded here")
+                    stop()
+                    prepare()
+                }
+            }
+        }
         look()
     }
 
@@ -135,6 +178,8 @@ internal class ExoTvPlayer(
         failure = null
         phone = null
         opening = false
+        parts.stops()
+        picture.stops()
         exo?.run {
             stop()
             clearMediaItems()
@@ -158,6 +203,8 @@ internal class ExoTvPlayer(
         )
     }
 
+    override fun canPlay(): CanPlay? = plays()
+
     private fun onMain(work: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) work() else main.post(work)
     }
@@ -172,10 +219,11 @@ internal class ExoTvPlayer(
                 load = loaded?.load ?: 0L,
                 positionMs = exo?.currentPosition?.coerceAtLeast(0) ?: 0L,
                 durationMs = length,
-                playing = wantsToPlay() && state != Player.STATE_ENDED && failure == null,
+                playing = isMeantToPlay && state != Player.STATE_ENDED && failure == null,
                 buffering = (opening || state == Player.STATE_BUFFERING) && failure == null,
                 ended = state == Player.STATE_ENDED && failure == null,
                 failure = failure,
+                cannot = parts.cannot,
             ),
             SystemClock.elapsedRealtime(),
             exo?.playbackParameters?.speed ?: 1f,
@@ -183,18 +231,11 @@ internal class ExoTvPlayer(
         onChange()
     }
 
-    private fun wantsToPlay(): Boolean {
-        val exo = exo
-        return when {
-            exo == null || loaded == null -> false
-            opening -> wanted
-            else -> exo.playWhenReady && exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
-        }
-    }
-
     private fun fail(why: TvFailure) {
         if (failure != null) return
         failure = why
+        parts.failed(why)
+        picture.stops()
         Diag.warn(TAG, "dewidebug load ${loaded?.load} cannot play here: ${why.kind} ${why.detail}")
         exo?.stop()
         look()
@@ -204,16 +245,11 @@ internal class ExoTvPlayer(
         override fun onEvents(player: Player, events: Player.Events) = look()
 
         override fun onTracksChanged(tracks: Tracks) {
-            val picture = tracks.cannotPlay(C.TRACK_TYPE_VIDEO)
-            val sound = tracks.cannotPlay(C.TRACK_TYPE_AUDIO)
-            when {
-                tracks.areProtected() -> fail(TvFailure(TvFailure.Kind.PROTECTED))
-                picture != null -> fail(TvFailure(TvFailure.Kind.PICTURE, picture))
-                sound != null -> fail(TvFailure(TvFailure.Kind.SOUND, sound))
-            }
+            parts.judge(tracks)?.let(::fail)
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (failure == null && exo?.let { parts.goOnAfter(error, it) } == true) return look()
             val format = (error as? ExoPlaybackException)?.rendererFormat
             val kind = kindOf(error.errorCode, begun, format?.sampleMimeType, error.cause)
             Diag.warn(
@@ -229,21 +265,7 @@ internal class ExoTvPlayer(
     private companion object {
         const val TAG = "tv-player"
         const val REST_MS = 10_000L
+        const val NOTHING_HOLDS_IT = Player.PLAYBACK_SUPPRESSION_REASON_NONE
         val ABOUT_THE_FORMAT = setOf(TvFailure.Kind.PICTURE, TvFailure.Kind.SOUND, TvFailure.Kind.DECODER)
     }
 }
-
-@OptIn(UnstableApi::class)
-private fun Tracks.cannotPlay(type: Int): String? {
-    if (!containsType(type) || isTypeSupported(type, true)) return null
-    return groups.first { it.type == type }.getTrackFormat(0).words()
-}
-
-@OptIn(UnstableApi::class)
-private fun Tracks.areProtected(): Boolean = listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
-    .filter { containsType(it) && !isTypeSupported(it, true) }
-    .any { type -> groups.first { it.type == type }.getTrackFormat(0).drmInitData != null }
-
-@OptIn(UnstableApi::class)
-private fun Format.words(): String =
-    listOfNotNull(CodecWords.of(sampleMimeType, codecs), height.takeIf { it > 0 }?.let { "${it}p" }).joinToString(" ")

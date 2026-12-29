@@ -1,4 +1,4 @@
-package com.dewijones92.totum.playback
+package com.dewijones92.totum.extractors
 
 import androidx.annotation.OptIn
 import androidx.media3.common.C

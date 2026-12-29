@@ -152,6 +152,7 @@ public class TvReceiver(
                 facts = facts(),
                 polls = JdkUpnpHttp(POLL_READ_MS, CONNECT_MS, followsRedirects = false),
                 calls = JdkUpnpHttp(CALL_READ_MS, CONNECT_MS, followsRedirects = false),
+                canPlay = player::canPlay,
             ),
             player = player,
             timings = timings,

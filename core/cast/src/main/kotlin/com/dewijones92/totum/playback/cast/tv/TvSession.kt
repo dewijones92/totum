@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.Http
+import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.control.UpnpAnswer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -11,7 +12,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
-public data class TvFacts(val id: String, val name: String, val codecs: String, val height: Int?)
+public data class TvFacts(
+    val id: String,
+    val name: String,
+    val codecs: String,
+    val height: Int?,
+)
 
 public class TvTimings(
     public val reportMs: Long = 1_000L,
@@ -44,6 +50,7 @@ private data class TvCommand(
     val title: String = "",
     val direct: Boolean = false,
     val level: Double = 1.0,
+    val anyway: Boolean = false,
 )
 
 @Serializable
@@ -191,6 +198,7 @@ internal class TvSession(
             command.play,
             command.rate,
             command.title,
+            playWhatYouCan = command.anyway,
         )
         loaded = load
         if (address == null) {
@@ -221,6 +229,7 @@ internal class TvSession(
             "ended" to flag(now.ended && failure == null),
             "error" to failure?.onTheWire().orEmpty(),
             "vol" to now.volumePercent?.toString().orEmpty(),
+            "cannot" to CannotPlay.onTheWire(now.cannot.takeIf { refused == null }.orEmpty()),
         )
         if (answer?.status != Http.OK) return
         heardAtMs = clock()

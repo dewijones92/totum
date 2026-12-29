@@ -1,4 +1,4 @@
-package com.dewijones92.totum.playback
+package com.dewijones92.totum.extractors
 
 internal sealed interface MatroskaHead {
     data class TracksFirst(val tracksAt: Long) : MatroskaHead
