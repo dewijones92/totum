@@ -224,10 +224,10 @@ class OutOfDateBannerTest {
         val size = UpdateSize(AppVersion.parse("0.1.1352")!!, toFetch = 16_900_000, whole = 54_676_876)
         narrowBanners(UpdateInstall.Idle, folds = folds, size = size)
 
-        assertFits("🆕 v0.1.1352 · 17 MB instead of 55 MB")
+        assertFits("🆕 v0.1.1352 · 17\u00A0MB instead of 55\u00A0MB")
         TestShots.take("update-smaller-folded")
         composeTestRule.runOnUiThread { folds.set(Fold.UPDATE, true) }
-        assertFits("⬇️ Update 0.1.1352 · 17 MB instead of 55 MB")
+        assertFits("⬇️ Update 0.1.1352 · 17\u00A0MB instead of 55\u00A0MB")
         TestShots.take("update-smaller-open")
     }
 

@@ -24,6 +24,8 @@ size and checksum. Compared in the real releases:
 Both were put together from the older file and came out as the released one, byte for byte. Of the 23.4 MB, 14.5 are the app's code, 2.4 its texts and tables, and
 6.3 the Python files. Those last ones differ in every build only because each compiled file has the time of the build in it, 4 bytes in each.
 
+Two builds one after the other with what is decided here differ in four files, 14.5 MB, nearly all of it the code. No Python file is among them.
+
 ## Decision
 
 - **The list first.** `contentsOf` reads the last 128 KB of the release and of the installed APK. Whatever has the same name, checksum and sizes in both is copied from

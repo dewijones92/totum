@@ -1289,8 +1289,8 @@
     <string name="polite_bot_signed_out_title">🤖 YouTube is blocking this network</string>
     <string name="polite_bot_signed_out_detail">YouTube will not play here until you sign in: Library → Account → Sign in</string>
     <string name="out_of_date_detail">🆕 You\'re on v%1$s. v%2$s is out.</string>
-    <string name="out_of_date_smaller">⬇️ Update %1$s · %2$d MB instead of %3$d MB</string>
-    <string name="out_of_date_smaller_brief">🆕 v%1$s · %2$d MB instead of %3$d MB</string>
+    <string name="out_of_date_smaller">⬇️ Update %1$s · %2$d\u00A0MB instead of %3$d\u00A0MB</string>
+    <string name="out_of_date_smaller_brief">🆕 v%1$s · %2$d\u00A0MB instead of %3$d\u00A0MB</string>
     <string name="out_of_date_update">Update</string>
     <string name="out_of_date_download_brief">⬇️ Update</string>
     <string name="out_of_date_ready_brief">✅ v%1$s is ready to install</string>
