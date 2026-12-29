@@ -44,6 +44,8 @@ public class AppUpdateCheck(
 
     @Volatile private var lastAnsweredAtMs: Long? = null
 
+    @Volatile private var lastGlancedAtMs: Long? = null
+
     @Volatile private var lastProblem: String? = null
 
     private val lock = Any()
@@ -99,8 +101,16 @@ public class AppUpdateCheck(
         return Checked(verdict, problem)
     }
 
+    /** Until it is cancelled: for as long as Totum is on the screen. */
+    public suspend fun watchAtTheFront(every: Duration) {
+        while (true) {
+            checkAtTheFront()
+            delay(every)
+        }
+    }
+
     public suspend fun checkAtTheFront() {
-        if (installed == null) return
+        if (installed == null || glance()) return
         val at = now()
         val sinceAsked = lastCheckedAtMs?.let { at - it }
         val sinceAnswered = lastAnsweredAtMs?.let { at - it }
@@ -116,6 +126,21 @@ public class AppUpdateCheck(
             return
         }
         checkNow("app at the front, last answer ${sinceAnswered?.let { "${it}ms ago" } ?: "never"}")
+    }
+
+    /** True when GitHub said which release is the newest. The release itself is only asked for when it is a new one. */
+    private suspend fun glance(): Boolean {
+        val known = mutableStatus.value.latestKnown ?: return false
+        val at = now()
+        if (lastGlancedAtMs?.let { at - it in 0 until GLANCE_AGAIN_AFTER.inWholeMilliseconds } == true) return true
+        val newest = source.newestTag()?.let(AppVersion::parse) ?: return false
+        lastGlancedAtMs = at
+        if (newest > known) {
+            checkNow("app at the front, and v$newest is out")
+        } else {
+            Diag.log(TAG, "dewidebug app at the front: the newest is still v$newest, known=v$known")
+        }
+        return true
     }
 
     public suspend fun newerBuildSeen(seen: AppVersion, where: String) {
@@ -140,11 +165,13 @@ public class AppUpdateCheck(
         put("update.status", describe(mutableStatus.value))
         put("update.checkedAtMs", lastCheckedAtMs?.toString() ?: "never")
         put("update.answeredAtMs", lastAnsweredAtMs?.toString() ?: "never")
+        put("update.glancedAtMs", lastGlancedAtMs?.toString() ?: "never")
         put("update.lastProblem", lastProblem ?: "none")
     }
 
     private companion object {
         const val TAG = "update"
+        val GLANCE_AGAIN_AFTER = 1.minutes
         val ASK_AGAIN_AFTER = 5.minutes
         val ANSWER_KEEPS_FOR = 15.minutes
 
