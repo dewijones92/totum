@@ -62,6 +62,7 @@ internal class OriginalCasts(
     private val fetched: (mediaId: String, soFar: Fetched) -> Unit,
 ) {
     private val entries = ConcurrentHashMap<String, Entry>()
+    private val howMany = AtomicInteger()
 
     val inUse: Boolean get() = entries.isNotEmpty()
 
@@ -106,7 +107,7 @@ internal class OriginalCasts(
         val beside = item.subtitlesOn?.takeIf { look.maySayWhereSubtitlesAre && kind.picture }?.let { on ->
             SubtitlesBeside("${look.base}/c/$token/$SUBTITLES", SubtitleFiles.SUB_RIP, on.language)
         }
-        entries[token] = Entry(look, owner, meterOf(item, token), beside, subtitlesFrom)
+        entries[token] = Entry(look, owner, meterOf(item, token), beside, subtitlesFrom, howMany.incrementAndGet())
         val url = "${look.base}/c/$token/$NAME${endingOf(kind.type)}"
         Diag.log(
             "cast",
@@ -161,9 +162,14 @@ internal class OriginalCasts(
         if (before.isNotEmpty()) later(STILL_ASKED_FOR_MS) { before.forEach(entries::remove) }
     }
 
-    /** The device has a whole file, so it hears of other subtitles only when that is sent again. */
+    /**
+     * The device has a whole file, so it hears of other subtitles only when that is sent again. What it had before
+     * is kept for a while, and the map is in no order.
+     */
     fun captionsOf(mediaId: String): CaptionsGiven? = entries.values
-        .lastOrNull { it.mediaId == mediaId && it.canHaveSubtitles }
+        .filter { it.mediaId == mediaId }
+        .maxByOrNull { it.nth }
+        ?.takeIf { it.canHaveSubtitles }
         ?.item?.let { CaptionsGiven(it.subtitles, it.defaultSubtitleLanguage) }
 
     fun askedFor(request: HttpRequest): Entry? = entries[tokenIn(request.path)]
@@ -229,6 +235,7 @@ internal class OriginalCasts(
         val meter: FetchedMeter,
         private val beside: SubtitlesBeside?,
         private val subtitlesFrom: (String, String?) -> UpstreamReply,
+        val nth: Int,
     ) {
         val item = look.item
         private val kind = look.kind
