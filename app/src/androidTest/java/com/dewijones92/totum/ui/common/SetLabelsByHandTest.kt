@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -130,8 +131,9 @@ class SetLabelsByHandTest {
     }
 
     /** All of it is there: nothing is cut off, and nothing runs off the side. */
-    private fun assertReadsInFull(text: String) {
-        val node = compose.onNodeWithText(text, useUnmergedTree = true).performScrollTo().fetchSemanticsNode()
+    private fun assertReadsInFull(text: String, times: Int = 1) = repeat(times) { which ->
+        val all = compose.onAllNodesWithText(text, useUnmergedTree = true).assertCountEquals(times)
+        val node = all[which].performScrollTo().fetchSemanticsNode()
         compose.assertWordsShowWhole(text, hasText(text))
         val screen = compose.onNodeWithTag(SCREEN).fetchSemanticsNode().boundsInRoot
         val right = node.positionInRoot.x + node.size.width
@@ -164,8 +166,15 @@ class SetLabelsByHandTest {
             clip,
             words(R.string.label_whole),
             words(R.string.label_always, maker),
-        ).forEach(::assertReadsInFull)
+        ).forEach { assertReadsInFull(it) }
+        assertReadsInFull(words(R.string.label_let_totum), times = 2)
         TestShots.take("labels-set-largest-letters")
+
+        tap(words(R.string.label_always, maker))
+        val on = words(R.string.label_always_on, maker, "${words(R.string.label_several)} · $clip")
+        rowsSaying(on, 1)
+        assertReadsInFull(on)
+        TestShots.take("labels-always-on-largest-letters")
     }
 
     private fun playing(item: MediaItem) = PlaybackState(
@@ -216,7 +225,7 @@ class SetLabelsByHandTest {
             several,
             words(R.string.item_fact_clip),
             words(R.string.label_cannot_tell),
-        ).forEach(::assertReadsInFull)
+        ).forEach { assertReadsInFull(it) }
         TestShots.take("labels-on-the-item-page-largest-letters")
     }
 
