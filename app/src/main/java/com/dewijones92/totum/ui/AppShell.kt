@@ -124,6 +124,8 @@ fun AppShell(
 ) {
     var selected by rememberSaveable { mutableStateOf(TopLevelDestination.Videos) }
     var showFullPlayer by rememberSaveable { mutableStateOf(false) }
+    // Not the same as asked for: with nothing playing there is no player to see, and the page below is in front.
+    var playerShown by remember { mutableStateOf(false) }
     var shortsReel by remember { mutableStateOf<ReelStart?>(null) }
     // "Go to channel" / "Go to podcast" work from ANY row because the shell hosts the destination once.
     val pages = remember { ShellPages() }
@@ -185,7 +187,8 @@ fun AppShell(
         ProvidePlayStates(container, onOpenSource = openSource) {
             Box(modifier = modifier.fillMaxSize()) {
                 val refining = refinesTheOrder(container)
-                val shellCovered = showFullPlayer || shortsReel != null || pages.open || refining
+                val pageCovered = playerShown || shortsReel != null
+                val shellCovered = pageCovered || pages.open || refining
                 ShellScaffold(
                     container,
                     banners,
@@ -198,11 +201,13 @@ fun AppShell(
                 ) { shortsReel = it }
 
                 // Same as the Videos tab's overlays: back should close the channel, not quit.
-                ShellOverlays(container, pages)
+                CompositionLocalProvider(LocalAnimationsHidden provides pageCovered) { ShellOverlays(container, pages) }
                 // Full player overlays the whole app (above the mini player + nav) when
                 // expanded; the mini player keeps the audio/video running underneath.
                 if (showFullPlayer) {
-                    PlayerHost(shell != null, controller, container, watchViewModel) { showFullPlayer = false }
+                    PlayerHost(shell != null, controller, container, watchViewModel, { playerShown = it }) {
+                        showFullPlayer = false
+                    }
                 }
 
                 // The Shorts reel is a full-screen overlay (above the nav + mini player),
@@ -465,10 +470,16 @@ private fun PlayerHost(
     controller: PlaybackController,
     container: AppContainer,
     watchViewModel: WatchViewModel,
+    onShown: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val dock = rememberDockShown(container.targets)
     val remote = (dock as? DockShown.Remote)?.remote
+    val shown = remote != null || phonePlaying
+    DisposableEffect(shown) {
+        onShown(shown)
+        onDispose { onShown(false) }
+    }
     when {
         remote != null -> TargetPlayerHost(container, remote, onDismiss)
         phonePlaying -> FullPlayerHost(controller, container, watchViewModel, onDismiss)

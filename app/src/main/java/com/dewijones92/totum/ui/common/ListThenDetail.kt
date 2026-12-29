@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.common
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -20,7 +19,7 @@ internal fun <T : Any> ListThenDetail(
     LaunchedEffect(listKey, showing) {
         if (showing) Diag.log("place", "$listKey kept while a page is open over it")
     }
-    BackHandler(enabled = showing && onBack != null) {
+    PageBackHandler(enabled = showing && onBack != null) {
         Diag.log("nav", "back closes the page over $listKey")
         onBack?.invoke()
     }

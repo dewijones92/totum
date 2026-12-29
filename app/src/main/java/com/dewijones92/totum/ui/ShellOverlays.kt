@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +20,7 @@ import com.dewijones92.totum.ui.common.DownloadChoiceAsk
 import com.dewijones92.totum.ui.common.EpisodePicker
 import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.LockedDownloadAsk
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.ui.common.PlacementChoiceAsk
 import com.dewijones92.totum.ui.inbox.PhoneSendAsk
 import com.dewijones92.totum.ui.library.AddedFilesAsk
@@ -61,10 +61,10 @@ internal fun ShellOverlays(
     )
     CollectionDownloadAsk(container.collectionDownloads)
     RefineOrderOverlay(container)
-    key(source) { BackHandler(enabled = source != null) { pages.closeSource() } }
+    key(source) { PageBackHandler(enabled = source != null) { pages.closeSource() } }
     source?.let { open -> HeaderScrollHost("page ${open.title}") { SourcePage(container, open, pages) } }
     // A playlist opened from that channel overlay, on top of it. Same shape, same reason.
-    key(playlist) { BackHandler(enabled = playlist != null) { pages.closePlaylist() } }
+    key(playlist) { PageBackHandler(enabled = playlist != null) { pages.closePlaylist() } }
     playlist?.let { open ->
         HeaderScrollHost("playlist ${open.title}") {
             PlaylistScreen(

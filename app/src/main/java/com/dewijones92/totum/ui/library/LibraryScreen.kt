@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.library
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,6 +71,7 @@ import com.dewijones92.totum.ui.common.ListPlace
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.LocalPlayStates
 import com.dewijones92.totum.ui.common.MediaItemRow
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.TrackPlace
 import com.dewijones92.totum.ui.common.filter
@@ -130,7 +130,7 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
     }
     TrackPlace("library") { "page=${page.name.lowercase()} playlist=$openPlaylistId group=$openGroupId" }
 
-    BackHandler(enabled = openGroupId != null || playlist != null || page != LibraryPage.HOME) {
+    PageBackHandler(enabled = openGroupId != null || playlist != null || page != LibraryPage.HOME) {
         val from = if (openGroupId != null) "group" else if (playlist != null) "playlist" else page.name.lowercase()
         Diag.log("nav", "back from library $from")
         if (openGroupId != null) {

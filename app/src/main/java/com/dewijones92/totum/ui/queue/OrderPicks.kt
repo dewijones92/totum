@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.queue
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.ui.common.LocalAnimationsHidden
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.ui.common.lettersAreLarge
 import kotlin.math.abs
 
@@ -183,8 +182,7 @@ private fun OrderPicks.sayIfActive(what: String) {
 @Composable
 internal fun PutInOrderBar(picks: OrderPicks, low: Boolean, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val latest by rememberUpdatedState(picks)
-    // After picture-in-picture this is composed last, so Back would come here first with the player still over it.
-    BackHandler(enabled = picks.active && !LocalAnimationsHidden.current) { latest.cancel("back") }
+    PageBackHandler(enabled = picks.active) { latest.cancel("back") }
     Surface(
         tonalElevation = 6.dp,
         shadowElevation = 6.dp,

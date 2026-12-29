@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.common
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -184,7 +183,7 @@ fun <T> SelectableList(
 ) {
     val present = remember(items) { items.map(key).toSet() }
     LaunchedEffect(present) { selection.retainOnly(present) }
-    BackHandler(enabled = selection.active) { selection.clear("back") }
+    PageBackHandler(enabled = selection.active) { selection.clear("back") }
     Column(modifier) {
         if (selection.active) {
             val chosen = items.filter { selection.isSelected(key(it)) }

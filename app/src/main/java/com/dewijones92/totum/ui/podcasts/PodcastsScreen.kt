@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.podcasts
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +52,7 @@ import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaSort
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.ui.common.PodcastFeedSaver
 import com.dewijones92.totum.ui.common.ScreenHeader
 import com.dewijones92.totum.ui.common.SelectableMediaList
@@ -82,7 +82,7 @@ fun PodcastsScreen(container: AppContainer, modifier: Modifier = Modifier) {
 
     TrackPlace("podcasts") { "openFeed=${openFeed?.title ?: "-"} subs=${state.subscriptions.size}" }
 
-    BackHandler(enabled = openFeed != null) {
+    PageBackHandler(enabled = openFeed != null) {
         Diag.log("nav", "back from podcast \"${openFeed?.title}\" to the podcast list")
         openFeed = null
     }
