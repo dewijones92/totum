@@ -20,6 +20,15 @@ public object HomeAddress {
         }
     }
 
+    public fun isHome(address: InetAddress): Boolean {
+        val bytes = address.address.map { it.toInt() and BYTE }
+        return when {
+            address is Inet4Address -> isHomeV4(bytes)
+            bytes.take(TRANSLATED_V4.size) == TRANSLATED_V4 -> isHomeV4(bytes.takeLast(V4_PARTS))
+            else -> !isPublicV6(bytes)
+        }
+    }
+
     private fun isHomeName(name: String): Boolean =
         '.' !in name || HOME_ENDINGS.any { name.endsWith(it) }
 
@@ -39,14 +48,10 @@ public object HomeAddress {
         return NOT_PUBLIC_V4.any { (start, bits) -> number shr (V4_BITS - bits) == start shr (V4_BITS - bits) }
     }
 
-    private fun isHomeV6(name: String): Boolean {
-        val address = try {
-            InetAddress.getByName(name.substringBefore('%'))
-        } catch (_: UnknownHostException) {
-            return true
-        }
-        val bytes = address.address.map { it.toInt() and BYTE }
-        return if (address is Inet4Address) isHomeV4(bytes) else !isPublicV6(bytes)
+    private fun isHomeV6(name: String): Boolean = try {
+        isHome(InetAddress.getByName(name.substringBefore('%')))
+    } catch (_: UnknownHostException) {
+        true
     }
 
     private fun isPublicV6(bytes: List<Int>): Boolean {
@@ -58,6 +63,7 @@ public object HomeAddress {
     private const val V4_PARTS = 4
     private const val V4_BITS = 32
     private const val TUNNEL_6TO4 = 0x2002
+    private val TRANSLATED_V4 = listOf(0x00, 0x64, 0xFF, 0x9B) + List(8) { 0x00 }
     private val PUBLIC_V6 = 0x2000..0x3FFF
     private val SPECIAL_2001 = setOf(0x0000, 0x0DB8)
     private val HEX = Regex("0x[0-9a-f]*")

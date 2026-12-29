@@ -2,6 +2,7 @@ package com.dewijones92.totum.browser
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.net.InetAddress
 
 class HomeAddressTest {
     @Test
@@ -25,8 +26,17 @@ class HomeAddressTest {
         val away = listOf(
             "news.example", "www.news.example.", "93.184.215.14", "8.8.8.8", "172.32.0.1", "172.15.0.1", "100.128.0.1",
             "192.169.0.1", "11.0.0.1", "[2606:4700::1111]", "[2a00:1450:4009::200e]", "localhost.example",
-            "local.example",
+            "local.example", "[64:ff9b::808:808]",
         )
         assertEquals(emptyList<String>(), away.filter(HomeAddress::isHome))
+    }
+
+    @Test
+    fun `what a name turned out to be is judged like an address that is written out`() {
+        val found = mapOf(
+            "192.168.1.1" to true, "127.0.0.1" to true, "::1" to true, "fd00::1" to true, "64:ff9b::a00:1" to true,
+            "8.8.8.8" to false, "2606:4700::1111" to false, "64:ff9b::808:808" to false,
+        )
+        assertEquals(found, found.mapValues { (address, _) -> HomeAddress.isHome(InetAddress.getByName(address)) })
     }
 }

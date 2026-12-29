@@ -3,6 +3,7 @@ package com.dewijones92.totum.browser.app
 import com.dewijones92.totum.browser.Asked
 import com.dewijones92.totum.browser.BrowserLog
 import com.dewijones92.totum.browser.Happened
+import com.dewijones92.totum.browser.HomeAddress
 import com.dewijones92.totum.browser.PageAddress
 import com.dewijones92.totum.browser.Passage
 import com.dewijones92.totum.browser.Walls
@@ -52,9 +53,29 @@ internal class PageGoes(
             return GeckoResult.deny()
         }
         page.goesTo(to)
-        if (to == null || !isTrustedAndSentElsewhere(request, from, to)) return GeckoResult.allow()
-        page.askAgain = to
-        return GeckoResult.deny()
+        if (to == null) return GeckoResult.allow()
+        if (isTrustedAndSentElsewhere(request, from, to)) {
+            page.askAgain = to
+            return GeckoResult.deny()
+        }
+        val asked = Asked(request.uri, from, byThePerson = request.isDirectNavigation && page.isTrusted)
+        return if (Walls().mustBeLookedUp(asked, page.typed)) unlessItLeadsHome(to) else GeckoResult.allow()
+    }
+
+    private fun unlessItLeadsHome(to: PageAddress): GeckoResult<AllowOrDeny> = guard.looksUp(to.host).then(
+        { found ->
+            val isHome = found.orEmpty().any(HomeAddress::isHome)
+            if (isHome) isStoppedAtTheHome(to)
+            answer(!isHome)
+        },
+        { GeckoResult.allow() },
+    )
+
+    private fun isStoppedAtTheHome(to: PageAddress) {
+        BrowserLog.happened(Happened.WALL_HOME_NETWORK)
+        if (page.lastAsked != to) return
+        page.trouble = Trouble.HOME
+        page.isLoading = false
     }
 
     private fun isTrustedAndSentElsewhere(

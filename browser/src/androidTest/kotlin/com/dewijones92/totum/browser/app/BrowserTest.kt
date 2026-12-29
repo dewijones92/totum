@@ -10,12 +10,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.mozilla.geckoview.GeckoPreferenceController
+import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.WebExtensionController
+import java.net.InetAddress
 
 internal abstract class BrowserTest(private val withUBlock: Boolean) {
     protected val news = FakeWeb { answer(it) }
     protected val home = FakeWeb { FakeWeb.page("inside the home", "a made-up router") }
     protected lateinit var screen: ActivityScenario<BrowserActivity>
+    private lateinit var theEngineLooksUp: (String) -> GeckoResult<Array<InetAddress>>
     protected val browser: BrowserHome get() = app.home
     protected val page: Page get() = checkNotNull(browser.shelf.current)
     protected val title: String get() = browser.shelf.tabs.current?.title.orEmpty()
@@ -31,6 +34,11 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
         uBlockStarts = true
         prefer("network.dns.localDomains", FakeWeb.NAMES.joinToString(","))
         prefer("network.lna.address_space.public.override", "127.0.0.1:${news.port}")
+        theEngineLooksUp = browser.guard.looksUp
+        browser.guard.looksUp = { name ->
+            if (name in FakeWeb.PUBLIC) FakeWeb.onTheInternet() else theEngineLooksUp(name)
+        }
+        prefer("dom.disable_open_during_load", false)
         prefer("dom.securecontext.allowlist", FakeWeb.NEWS)
         prefer("media.devices.insecure.enabled", true)
         prefer("media.getusermedia.insecure.enabled", true)
@@ -42,6 +50,7 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
     fun closeTheBrowser() {
         onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
         uBlock(true)
+        if (::theEngineLooksUp.isInitialized) browser.guard.looksUp = theEngineLooksUp
         screen.close()
         news.close()
         home.close()

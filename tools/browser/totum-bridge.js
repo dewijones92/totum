@@ -22,7 +22,7 @@ const answers = {
     },
     save: async ( ) => {
         await µb.selfieManager.create();
-        return { saved: true };
+        return { saved: µb.selfieIsInvalid === false };
     },
 };
 

@@ -10,8 +10,11 @@ import com.dewijones92.totum.browser.PageAddress
 import com.dewijones92.totum.browser.TabId
 import com.dewijones92.totum.browser.WaitsForTheAdBlocker
 import com.dewijones92.totum.common.Diag
+import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoWebExecutor
+import java.net.InetAddress
 
 internal class Guard(
     runtime: GeckoRuntime,
@@ -23,6 +26,7 @@ internal class Guard(
     private val gate = WaitsForTheAdBlocker(load)
     private var blocker = AdBlockerState.STARTING
     private var wayHomeIsShut = false
+    var looksUp: (String) -> GeckoResult<Array<InetAddress>> = GeckoWebExecutor(runtime)::resolve
     val ublock = UBlock(runtime, ::blockerIs, onNewTab, onCloseTab)
 
     var state by mutableStateOf(AdBlockerState.STARTING)

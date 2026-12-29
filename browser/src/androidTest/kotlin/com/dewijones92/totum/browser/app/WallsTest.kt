@@ -40,6 +40,12 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
             "going",
             "<h1>Made-up news</h1><script>location.href = decodeURIComponent(location.search.slice(1));</script>",
         )
+        "/opens" -> FakeWeb.page(
+            "opening",
+            """<h1>Made-up news</h1><script>
+            window.open(decodeURIComponent(location.search.slice(1)), '_blank', 'noopener');
+            </script>""",
+        )
         "/sends" -> FakeWeb.goesTo("$inside/sent")
         "/sends-by-name" -> FakeWeb.goesTo(home.at("/sent", FakeWeb.HIDDEN_HOME))
         "/moved" -> FakeWeb.goesTo(news.at("/quiet", FakeWeb.ADS))
@@ -88,8 +94,22 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
             screen.close()
             screen = ActivityScenario.launch(asks)
             until("the tab is there") { browser.shelf.current?.lastAsked != null }
-            until("it was stopped", isSo = ::wasStopped)
+            until("it was stopped or got there") { wasStopped() || home.paths().isNotEmpty() }
+            onMain { browser.again() }
+            Thread.sleep(SETTLES_MS)
             assertEquals(address, emptyList<String>(), home.paths())
+            onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
+        }
+    }
+
+    @Test
+    fun aNewWindowLeadsNobodyIntoTheHomeByAName() {
+        TabKind.entries.forEach { kind ->
+            open(news.at("/opens?" + home.at("/", FakeWeb.HIDDEN_HOME)), kind)
+            until("the window is there") { browser.shelf.tabs.all.size == 2 && page.lastAsked != null }
+            until("it was stopped or got there") { wasStopped() || home.paths().isNotEmpty() }
+            Thread.sleep(SETTLES_MS)
+            assertEquals(kind.name, emptyList<String>(), home.paths())
             onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
         }
     }
@@ -123,8 +143,11 @@ internal class WallsTest(private val withUBlock: Boolean) : BrowserTest(withUBlo
 
     @Test
     fun thePersonMayTypeAnAddressInsideTheHome() {
-        assertTrue(onMain { browser.open("127.0.0.1:${home.port}") })
-        titleIs("inside the home")
+        listOf("127.0.0.1:${home.port}", home.at("/", FakeWeb.HIDDEN_HOME)).forEach { typed ->
+            assertTrue(onMain { browser.open(typed) })
+            until("it is open") { title == "inside the home" && page.address?.whole.orEmpty().contains(typed) }
+            onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
+        }
     }
 
     @Test

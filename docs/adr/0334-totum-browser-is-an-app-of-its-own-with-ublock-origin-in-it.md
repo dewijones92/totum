@@ -43,6 +43,11 @@ hides, brings back and survives its own update inside an app of ours, and that t
   requests to the local network is on. The engine lets a whole page through by default when a name turns into a home address later; that is switched
   off, and no page opens before it is. When that cannot be switched off, no page opens at all. The person may still type a home address. On Android 17 the system itself stops the browser there,
   because it does not ask for that permission.
+- **A name is looked up before its page opens.** The engine only stops a step from a page on the internet into the home. A new tab has no page yet, so
+  there it stops nothing: not a name that another app hands over, and not one that a page opens in a new window. So the browser asks the engine what the
+  name stands for, before each page that the person did not type, and opens nothing when one of the answers is in the home. When there is no answer the
+  engine goes on and says itself that there is no such site. What this cannot stop: a name that gives a public address when it is looked up and one
+  in the home a moment later, in a tab that has no page yet. In a tab with a page the engine's own block still stands behind it.
 - **Only what the person typed counts as the person.** The engine trusts an address that the app itself gives it, also when its name turns out to be in
   the home. So a page from another app, from a tab of last time or after 🔄 is loaded as if it came from outside, and the engine stops it there. When a
   typed site sends the person on to another site, that one is loaded anew as from outside too, as soon as the engine

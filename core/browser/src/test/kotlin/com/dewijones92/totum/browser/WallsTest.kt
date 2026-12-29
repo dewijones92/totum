@@ -31,6 +31,20 @@ class WallsTest {
         assertEquals(home.associateWith { WhyNot.HOME_NETWORK }, home.associateWith { judge(it, from = null) })
     }
 
+    private fun isLookedUp(to: String, from: PageAddress? = news, byThePerson: Boolean = false, typed: String? = null) =
+        walls.mustBeLookedUp(Asked(to, from, byThePerson), PageAddress.read(typed))
+
+    @Test
+    fun `a name is looked up unless the person or the home itself asked for it`() {
+        assertEquals(true, isLookedUp("http://other.example/"))
+        assertEquals(true, isLookedUp("http://other.example/", from = null))
+        assertEquals(true, isLookedUp("http://other.example/", typed = "http://news.example/"))
+        assertEquals(false, isLookedUp("http://other.example/", byThePerson = true))
+        assertEquals(false, isLookedUp("http://other.example/two", typed = "http://other.example/"))
+        assertEquals(false, isLookedUp("http://other.example/", from = router))
+        assertEquals(false, isLookedUp("about:blank"))
+    }
+
     @Test
     fun `the person may open a home address, and go on from there`() {
         assertEquals(null, judge("http://192.168.1.1/", from = null, byThePerson = true))

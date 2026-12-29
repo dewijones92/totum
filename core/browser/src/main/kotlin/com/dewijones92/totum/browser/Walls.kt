@@ -28,6 +28,12 @@ public class Walls(private val ownExtension: String? = null) {
         }
     }
 
+    public fun mustBeLookedUp(asked: Asked, typed: PageAddress?): Boolean {
+        val page = PageAddress.read(asked.to) ?: return false
+        val mayGoHome = asked.byThePerson || asked.from?.isHome == true || page.host == typed?.host
+        return !mayGoHome && !page.isHome
+    }
+
     private fun judge(page: PageAddress, asked: Asked): Passage {
         val mayGoHome = asked.byThePerson || asked.from?.isHome == true
         return if (page.isHome && !mayGoHome) Passage.Refused(WhyNot.HOME_NETWORK) else Passage.Open

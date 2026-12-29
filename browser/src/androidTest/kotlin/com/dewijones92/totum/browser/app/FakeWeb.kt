@@ -4,6 +4,8 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import org.mozilla.geckoview.GeckoResult
+import java.net.InetAddress
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -32,7 +34,11 @@ internal class FakeWeb(private val answer: (String) -> MockResponse) : AutoClose
         const val NEWS = "news.example"
         const val ADS = "ads.example"
         const val HIDDEN_HOME = "rebind.example"
-        val NAMES = listOf(NEWS, ADS, HIDDEN_HOME)
+        val PUBLIC = listOf(NEWS, ADS)
+        val NAMES = PUBLIC + HIDDEN_HOME
+
+        fun onTheInternet(): GeckoResult<Array<InetAddress>> =
+            GeckoResult.fromValue(arrayOf(InetAddress.getByName("93.184.215.14")))
 
         fun page(title: String, body: String, vararg headers: Pair<String, String>): MockResponse =
             MockResponse.Builder()

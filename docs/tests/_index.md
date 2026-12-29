@@ -32,7 +32,7 @@ must then reach the page.
 | What | Test |
 |---|---|
 | Which address is home however it is written, what a page may lead to, what is typed and what is searched for, tabs and what is kept of them, the door, the age of the engine, a log line without an address | `:core:browser`, 9 test classes |
-| No page reaches the home network or leads there, nor does a name handed over by another app, a redirect of a typed site, or 🔄; typing the address does; back leaves a page that could not be opened; no page opens another app; camera, microphone, place and messages are refused; the app has few permissions | instrumented `:browser` `WallsTest`, twice |
+| No page reaches the home network or leads there, nor does a name handed over by another app or opened in a new window, a redirect of a typed site, or 🔄; typing the address does; back leaves a page that could not be opened; no page opens another app; camera, microphone, place and messages are refused; the app has few permissions | instrumented `:browser` `WallsTest`, twice |
 | A private tab leaves no file on the device that names what it did, and an ordinary one does; uBlock blocks in a private tab; "Clear everything" signs out and leaves no file with a word of the site; a page handed over meanwhile opens afterwards | instrumented `:browser` `PrivateTabTest`, twice |
 | A tablet asks a site for its page for a computer, a phone for the one for a phone | instrumented `:browser` `ATabletGetsThePageOfAComputerTest` |
 | What another app can hand over at the door, and what it cannot; the icon, "open with" and share stay shut while the kid lock is on; an answer to an earlier knock counts for nothing, and a page is opened once | instrumented `:browser` `OtherAppsAtTheDoorTest` |
