@@ -311,9 +311,11 @@ class SilenceIsReallyCutTest {
     /**
      * The player's own count of what it took out decides. The clock only says that it was not heard either: no machine
      * plays the sound with its pauses in less time than it lasts. [pauses] are the ones still to come at the start.
+     *
+     * The player is stopped first: it writes the count when its sound is thrown away, and not by itself at the end.
      */
     private suspend fun assertCut(what: String, tookMs: Long, pauses: Int = GAPS, speed: Float = 1f) {
-        controller.setSkipSilence(false)
+        controller.player?.stop()
         val audioMs = pauses * (TONE_MS + GAP_MS).toLong()
         val enoughMs = pauses * GAP_MS - GAP_MS / 2L
         fun takenOut() = SilenceTakenOut(said(), audioMs)

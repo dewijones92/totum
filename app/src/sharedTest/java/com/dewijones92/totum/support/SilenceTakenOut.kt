@@ -4,8 +4,8 @@ package com.dewijones92.totum.support
  * How much silence the player took out of the last [audioMs] of sound that it was given, by its own count.
  *
  * The count is the same on any machine: a slow one takes longer to play the sound, and does not cut less of it.
- * It is in the line that the player writes when a stretch of sound ends: at a seek, a change of speed, or when skip
- * silences goes off.
+ * It is in the line that the player writes when a stretch of sound is over: at a seek, a change of speed or a stop. The
+ * end of the recording alone does not write it.
  */
 class SilenceTakenOut(log: List<String>, audioMs: Long) {
 
