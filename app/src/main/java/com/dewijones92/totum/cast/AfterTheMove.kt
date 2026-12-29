@@ -3,6 +3,7 @@ package com.dewijones92.totum.cast
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.WentAway
 
 /** What happens to the item that plays when a Chromecast takes it over, or gives it back. */
@@ -18,8 +19,8 @@ internal fun afterTheMove(state: PlaybackState, onTv: Boolean, otherFile: Boolea
 }
 
 /** The end of a Chromecast's session moves nothing to the phone when a device of another kind has the item by then. */
-internal fun anotherDeviceHas(state: PlaybackState?): Boolean =
-    state?.onCastDevice == true && state.sending?.to?.way !in setOf(null, SendWay.UNKNOWN, SendWay.CHROMECAST)
+internal fun anotherDeviceHas(there: PlaysOn?): Boolean =
+    there != null && there.way != SendWay.UNKNOWN && there.way != SendWay.CHROMECAST
 
 /** On the way back from a TV that went away by itself nobody asked to hear the item here, so it waits (ADR 336). */
 internal fun asItWaits(before: PlaybackState?, gone: WentAway?): PlaybackState? =

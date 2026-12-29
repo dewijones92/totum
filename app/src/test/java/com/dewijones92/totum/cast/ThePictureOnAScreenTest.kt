@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.cast.OnlySound
@@ -41,6 +42,7 @@ import org.junit.Test
 class ThePictureOnAScreenTest {
 
     private val tv = PlaysOn("Living room", showsPictures = true)
+    private val chromecast = PlaysOn("Den", showsPictures = true, way = SendWay.CHROMECAST)
 
     private inner class Rig(private val test: TestScope) {
         val engine = FakeYtDlpEngine()
@@ -49,6 +51,7 @@ class ThePictureOnAScreenTest {
         var metered = false
         var offline = false
         var onItsWay = false
+        var chromecastSession = false
         val copies = mutableMapOf<String, LocalCopy>()
         val told = mutableListOf<QueueNotice>()
         val onTheCard = mutableListOf<OnlySound?>()
@@ -72,7 +75,8 @@ class ThePictureOnAScreenTest {
             listOf("one", "two").forEach { isThere(it) }
             test.backgroundScope.launch { queue.notices.collect { told += it } }
             test.backgroundScope.tellWhyOnlySound(queue) { onTheCard += it }
-            PictureFollowsTheDevice(playback.playsOn, queue, { false }, { onItsWay }, test.backgroundScope).start()
+            PictureFollowsTheDevice(playback.playsOn, queue, { chromecastSession }, { onItsWay }, test.backgroundScope)
+                .start()
             test.runCurrent()
         }
 
@@ -148,6 +152,33 @@ class ThePictureOnAScreenTest {
 
         on(null)
         assertEquals("back on the phone it is sound again", "one-audio", shows)
+    }
+
+    @Test
+    fun `straight from a Chromecast to another TV a song gets its picture, and is sound again on the phone`() = rigged {
+        plays(song("one"))
+        val before = playback.played.size
+        chromecastSession = true
+        on(chromecast)
+        assertEquals("a Chromecast has its own way over", before, playback.played.size)
+
+        on(tv.copy(way = SendWay.DLNA))
+        assertEquals("one-video", shows)
+
+        on(null)
+        assertEquals("one-audio", shows)
+    }
+
+    @Test
+    fun `back from a Chromecast nothing is loaded here, also when its session is over first`() = rigged {
+        plays(song("one"))
+        val before = playback.played.size
+        chromecastSession = true
+        on(chromecast)
+        chromecastSession = false
+        on(null)
+
+        assertEquals(before, playback.played.size)
     }
 
     @Test
