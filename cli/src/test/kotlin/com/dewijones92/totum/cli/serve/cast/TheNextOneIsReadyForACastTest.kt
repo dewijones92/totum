@@ -32,7 +32,7 @@ class TheNextOneIsReadyForACastTest {
     private fun ask(file: File) = PlayRequest(
         file.path,
         "10.0.0.5",
-        SoundSettings(boost = VolumeBoost.STRONG),
+        SoundSettings(boost = VolumeBoost.AUTO),
         startAtMs = 0,
         picture = false,
         title = file.name,
@@ -87,7 +87,7 @@ class TheNextOneIsReadyForACastTest {
     fun `with another boost it is made anew, and the one with the old boost is never played`() {
         player.play(one)
         makeReady(two)
-        val louder = two.copy(sound = SoundSettings(boost = VolumeBoost.MAX))
+        val louder = two.copy(sound = SoundSettings(boost = VolumeBoost.OFF, skipSilence = true))
         makeReady(louder)
 
         player.play(louder)
