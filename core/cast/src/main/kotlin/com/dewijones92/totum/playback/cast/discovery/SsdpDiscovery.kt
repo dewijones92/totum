@@ -75,15 +75,18 @@ public object SsdpDiscovery {
         )
     }
 
+    /** Null when no search could be made, which is not the same as a search that nobody answered. */
     public fun scan(
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
         http: UpnpHttp = JdkUpnpHttp(),
         bindInterface: NetworkInterface? = null,
-    ): List<DiscoveredDevice> = scanTarget(
+        bindSocket: (DatagramSocket) -> Unit = {},
+    ): List<DiscoveredDevice>? = scanTarget(
         target = InetSocketAddress(InetAddress.getByName(MULTICAST_HOST), MULTICAST_PORT),
         timeoutMs = timeoutMs,
         http = http,
         bindInterface = bindInterface,
+        bindSocket = bindSocket,
     )
 
     internal fun scanTarget(
@@ -92,7 +95,8 @@ public object SsdpDiscovery {
         http: UpnpHttp = JdkUpnpHttp(),
         mxSeconds: Int = DEFAULT_MX_SECONDS,
         bindInterface: NetworkInterface? = null,
-    ): List<DiscoveredDevice> {
+        bindSocket: (DatagramSocket) -> Unit = {},
+    ): List<DiscoveredDevice>? {
         val locations = linkedMapOf<String, SsdpLocation>()
         Diag.log(
             TAG,
@@ -100,7 +104,7 @@ public object SsdpDiscovery {
                 "iface=${bindInterface?.name ?: "default"} timeoutMs=$timeoutMs",
         )
         try {
-            openSocket(bindInterface).use { socket ->
+            openSocket(bindInterface, bindSocket).use { socket ->
                 for (st in SEARCH_TARGETS) {
                     val payload = buildSearchPacket(mxSeconds, searchTarget = st)
                     socket.send(DatagramPacket(payload, payload.size, target))
@@ -109,7 +113,8 @@ public object SsdpDiscovery {
                 collectReplies(socket, deadline, locations)
             }
         } catch (e: IOException) {
-            Diag.warn(TAG, "dewidebug SSDP scan socket error: ${e.message}", e)
+            Diag.warn(TAG, "dewidebug SSDP scan socket error after ${locations.size} location(s): ${e.message}", e)
+            if (locations.isEmpty()) return null
         }
         val devices = locations.values.mapNotNull { describeRenderer(it, http) }
         Diag.log(
@@ -119,16 +124,26 @@ public object SsdpDiscovery {
         return devices
     }
 
-    private fun openSocket(bindInterface: NetworkInterface?): DatagramSocket {
-        if (bindInterface == null) return DatagramSocket()
-        return runCatching {
-            MulticastSocket().apply {
-                networkInterface = bindInterface
-                timeToLive = MULTICAST_TTL
-            }
-        }.onFailure { err ->
-            Diag.warn(TAG, "dewidebug SSDP failed to bind multicast to ${bindInterface.name}: ${err.message}")
-        }.getOrElse { DatagramSocket() }
+    private fun openSocket(
+        bindInterface: NetworkInterface?,
+        bindSocket: (DatagramSocket) -> Unit,
+    ): DatagramSocket {
+        val socket = if (bindInterface == null) {
+            DatagramSocket()
+        } else {
+            runCatching {
+                MulticastSocket().apply {
+                    networkInterface = bindInterface
+                    timeToLive = MULTICAST_TTL
+                }
+            }.onFailure { err ->
+                Diag.warn(TAG, "dewidebug SSDP failed to bind multicast to ${bindInterface.name}: ${err.message}")
+            }.getOrElse { DatagramSocket() }
+        }
+        runCatching { bindSocket(socket) }.onFailure { err ->
+            Diag.warn(TAG, "dewidebug SSDP bindSocket hook failed: ${err.message}")
+        }
+        return socket
     }
 
     private fun collectReplies(

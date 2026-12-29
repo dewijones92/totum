@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
+import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.innertube.feeds.SeenProgress
 import com.dewijones92.totum.playback.cast.CastItem
 import java.io.File
@@ -23,7 +24,10 @@ internal class TargetStreams(
     private val jellyfinSubtitles: (suspend (String) -> StreamCaptions)? = null,
     private val castFromHome: (suspend (PlayableItem, Boolean) -> CastItem?)? = null,
     private val skipsFromHome: (suspend (PlayableItem, String, Set<SkipCategory>) -> SegmentLookup)? = null,
+    private val forgetAtHome: (PlayableItem) -> Unit = {},
 ) : TargetSounds {
+
+    override fun forgetAddressOf(item: PlayableItem) = forgetAtHome(item)
 
     override fun resumeFor(item: PlayableItem): Long? {
         val videoId = (item.handle as? PlayHandle.Video)?.watchUrl?.youTubeVideoId() ?: return null
@@ -61,6 +65,7 @@ internal class TargetStreams(
             listening = !picture,
             durationMs = item.item.duration?.inWholeMilliseconds,
             subtitles = captions.tracks,
+            picture = item.picture,
         )
         return TargetStream(url, cast, captions.whyNone)
     }

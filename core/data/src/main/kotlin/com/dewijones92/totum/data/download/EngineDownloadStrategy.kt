@@ -72,11 +72,14 @@ public class EngineDownloadStrategy(
         into.mkdirs()
         var keep = true
         try {
-            val selector = selectorFor(audioOnly, maxHeight)
+            val deviceBest = bestHeight()
+            val effectiveCap = listOfNotNull(maxHeight, deviceBest).minOrNull()?.takeIf { !audioOnly }
+            val selector = selectorFor(audioOnly, effectiveCap)
             Diag.log(
                 "download",
-                "${item.item.id.value} yt-dlp selector $selector [audioOnly=$audioOnly maxHeight=$maxHeight " +
-                    "deviceBestHeight=${bestHeight() ?: "uncapped"} heldFromBefore=${work.sizeOfTree()}B]",
+                "dewidebug ${item.item.id.value} yt-dlp selector $selector [audioOnly=$audioOnly " +
+                    "maxHeight=$maxHeight deviceBestHeight=${deviceBest ?: "uncapped"} " +
+                    "effectiveCap=${effectiveCap ?: "uncapped"} heldFromBefore=${work.sizeOfTree()}B]",
             )
             val request = DownloadRequest(
                 url = url,
@@ -197,10 +200,9 @@ public class EngineDownloadStrategy(
      * a video with no such track still downloads rather than failing -- the fallback IS the point,
      * because most videos have exactly one audio track and must be unaffected.
      */
-    private fun selectorFor(audioOnly: Boolean, maxHeight: Int?): String {
+    private fun selectorFor(audioOnly: Boolean, capped: Int?): String {
         val language = preferredAudioLanguages().firstOrNull()?.takeIf { it.isNotBlank() }?.substringBefore('-')
         if (audioOnly) return soundSelector(language)
-        val capped = maxHeight ?: bestHeight()
         val codecs = videoCodecsToAvoid(capped).joinToString("") { "[vcodec!^=?$it]" }
 
         /** Best video + best audio, merged; falls back to the best single stream. */

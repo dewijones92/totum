@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Casting
@@ -37,6 +37,10 @@ plays a stream the phone serves, so Totum's queue, autoplay, boost and position 
 - **Formats for the TV:** 4K VP9 and HEVC on the LG (H.264 only to 1080p, never AV1), 1080p on the Chromecast Ultra
   (measured); starting or stopping a cast switches the current video to the right stream. The TV is sent only the best
   picture it can show (ADR 122).
+- **Everything names the device that plays (28 Dec 2026):** while this device's queue plays on a nearby one, by Google Cast, AirPlay, DLNA or
+  Totum TV, a row says "▶️ Playing on <device>" and not "on this phone" (`PhoneNow.castTo`), the Queue tab has a chip "📺 <device>, plays this
+  phone's queue", and "➕ Play on…" counts the nearby devices. The history says "Played on <device>" for what began while casting; an item that
+  was sent there halfway still says this phone.
 - **You can see you are casting:** "📺 Casting to <device>" across the mini player and the full player, with the Cast
   button in it.
 - **Sound only, said out loud:** a video the TV cannot show gets Totum's processed sound, and the strip
@@ -90,6 +94,10 @@ best the target can show (per-codec limits in `CastScreen`; a PC screen reports 
 capabilities, so Edge gets AV1 and 4K). After two stalls in 90 s Totum re-sends the item one height lower, at the same
 place, and the card says what is sent now, what was tried before and why it was dropped (ADR 303). Logs: `the TV gets … only [… ceiling=…]`, `the TV stalled at …ms after playing`, `stepping
 down from … to …p`, `sending …p instead of …`.
+
+**On a slow link (2026-12-28, [ADR 314](../adr/0314-the-picture-follows-what-the-link-carries.md)):** the step down goes to the
+tallest picture that the relay's measured speed carries, so it restarts once and not height by height. The PC screen page is
+different: see below.
 
 ## The TV's volume (2026-11-06)
 
@@ -247,6 +255,17 @@ the start asked … ms ago is still in flight …, so this one is ignored / star
 rows for "…" (…): asked from=… count=…; sent #…..#… of … (current=…, version=…)`, and the first use
 `SCREEN_PAGE_COMMAND`. Checked end to end only against a stand-in phone in a headless Chromium, by CI on every change
 (`tools/cast-bench/screen/queue-screen.sh`, the job "PC screen page (browser)"); not yet with a real phone.
+
+**On a slow link (2026-12-28, [ADR 314](../adr/0314-the-picture-follows-what-the-link-carries.md)):** the page keeps up to a minute
+of picture and sound ahead (50 MB at most, 20 s at least), tells the phone when it waits, how much it has and how fast the link
+is, and has up to five lower pictures in its manifest. The phone tells it to go down after stalls, or before one when the link
+does not carry the picture and the buffer runs dry, and up again after a calm minute. Nothing starts again for that. The page
+adds up small pieces to measure the link, so 144p finds out too that it is better. A new boost or speech gate makes it fetch
+sound and picture again, all but the next 8 s (20 s while the picture is lowered). It says "⏳ Waiting for more of it to arrive: the link gives … Mbit/s now", and "🐢 The link is slow, so the picture is …p" for as
+long as it is lowered. When it stands still with film in hand (a PC that slept, for example) it says 😴 and starts itself again
+at the same place. Logs: `[screen] screen … flow: …` every 30 s, `… the picture goes down/up from … to … because …`, `… plays
+again after waiting …ms`, `… has media in hand but stands still`. Checked in CI by `tools/cast-bench/screen/slow-link-check.py`;
+not yet seen over the real relay.
 
 ## On the home VPN (2026-10-31)
 
@@ -535,6 +554,11 @@ When only the sound goes out although there is a picture, the card says why: mob
 could not be loaded, or only the sound saved and no internet. The reason is the queue's own (`WhyOnlySound`). While a device waits at an item that
 failed, the failure stays on the card, on a device of the Pi too.
 
+What the system says about a file, with its path, goes to the log only. The card says "Totum could not read the file" or "The file is no
+longer there" (`CastFailures.whyOf`; Claude's choice, 26 Dec 2026). A file that is gone is told at the first miss, because asking again does
+not bring it back; anything else after three failures in a minute. On a DLNA, AirPlay or Kodi device an item whose file is gone is then given up
+at once, and the queue's notice says "its file is no longer on this phone" (ADR 201, amended 28 Dec 2026).
+
 A failure that is over goes from the card, and its step is again what it was. The code that decides fills it through `SendingRecorder`; `SendingWords` puts it into words. A device that says nothing gets "not known".
 In the log: `dewidebug sending <item> to "<device>" over <way> …`, one line for each change. In a report: `cast.sending` and
 `targets.<id>.sending`, the same line. While a device is being connected to, the progress strip says so, with Cancel.
@@ -633,12 +657,36 @@ asked for. The device sees one address of ours, good for that item only.
 - A film in pieces inside (fMP4, as some recorders write it) goes as it is too, with an index or without one.
   Without an index a long one starts slowly on Kodi for Android: about 20 s for 10 minutes on GitHub's emulator, and more the longer the film
   is. If its pieces of sound and picture do not line up, both Kodis fall back 3 to 5 s at a kept place and at a jump.
-- What comes apart (YouTube with its picture), a live stream and only the sound of a film go as before, and so does every Chromecast and every Totum TV.
-- A device that does not list that kind of file is not offered it. One that refuses it is given what it got before, once, from the same
-  place, and is not offered that kind again until it is let go.
+- What comes apart (YouTube with its picture) and only the sound of a film go as before, and so does every Chromecast.
+- A Totum TV is given the original when it says what it can play. An older one gets our pieces as before.
+- What happens when the device refuses it, and which films are converted first, is in the next section.
 - The volume boost and Skip silences do not change a file that is sent as it is. The card says so, for whichever of them is switched on.
-- In a report: `the original, <kind>, <bytes>` with who it was given to, `not given as its original: <why>`, and
-  `would not play the original of …; trying the other way once`.
+- In a report: `the original, <kind>, <bytes>` with who it was given to, and `not given as its original: <why>`.
+
+## The next way when a device refuses (2026-12-28, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md))
+
+Totum tries the ways it has one after the other, each once, from the same place: the original, our own pieces with the sound as AAC, another
+version the source has, the sound alone. Only then it says that it does not play, and why. It is the same for a Chromecast, a DLNA TV, AirPlay,
+Kodi, a PC page and a Totum TV. An item that no way plays is never marked as played.
+
+- A network that breaks, a device that is gone, a file that is gone and a source that does not answer are no refusals. They end it with that
+  reason.
+- **An address that ran out** (403 or 410, some hours after it was given) is looked up again once and the item goes on from its place, from
+  the phone and from the Pi. In a report: `its address ran out`, `so it was asked for anew`; on the Pi `the address of … had run out at …`.
+- **A film with DTS or TrueHD gets converted stereo sound** unless the device lists that sound, because many TVs play it silently. The picture
+  is not touched. The card says the surround sound is lost and has **🔊 Send the original sound**. With AC-3 or E-AC-3 the film goes as it is and
+  the card has **🔇 No sound? Convert it**. The choice holds for that device.
+- **A Totum TV says itself which sounds it decodes.** Those go as they are, and every other one is converted at once. When every way was
+  refused, it is asked to play what it can: the picture without the sound, or the sound without the picture. The card says which is missing.
+- An AVI with DTS goes as the original all the same: converted, it would have no picture.
+- What worked and what was refused is remembered per device and kind of file, for 14 days or until the device lists something else. It
+  changes the order only.
+- Any sound the phone plays can be converted, also DTS, TrueHD, 96 kHz and 24 bits.
+- A live stream reaches a DLNA TV, AirPlay and Kodi as HLS, a few seconds behind.
+- **Not yet:** converting a picture, a converted file for a device that reads no HLS, more than two channels, and the choice about the sound for
+  a device the Pi plays to ([what is left](../todos/anything-plays-anywhere-what-is-left.md)).
+- In a report: `the ways to <device> are …` with every fact that decided, `refused by <device>; now …, then …`, `… is no refusal`,
+  `<way> plays on <device>`, and for the sound `is decoded by …` and `…Hz becomes …Hz`.
 
 ## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
 
@@ -660,9 +708,17 @@ worse than on main.
 | a live stream | ✅ | ✅ | ✅ | ✅ |
 | a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
 
+Beside them, five stand-ins that each take only what a device of their kind takes are played seventeen kinds of file, on the way a real one
+goes: a TV for H.264 and AAC only, one for pieces only, an old TV that reads no pieces, a speaker, and a box that plays everything. What
+they accept is decoded: the picture moves, the sound is heard, both are as long as the file.
+
 What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart is
 still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
 pieces do not have it, so they are the next step.
+
+The matrix plays from the Pi's code. The installed phone app itself is tried too (`.github/workflows/real-apps.yml`,
+[ADR 301](../adr/0301-the-installed-app-plays-to-the-installed-tv-app-on-pull-requests.md)): its buttons are pressed on an emulator, and
+CastBay, or at night Kodi, has to do what was asked.
 
 The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and
 the PC page are not in the matrix; `CastStreamServer*Test`, the player soak and "PC screen page (browser)" cover them. Checks for a
@@ -670,3 +726,11 @@ person: [eight checks in front of a real TV](../how-to/check-a-real-tv.md).
 
 A relayed picture is called `video/r0.mp4` or `video.mp4`, because FFmpeg 6.1 and later refuse a piece of a list without a file ending.
 The matrix found that on its first day: Ubuntu's Kodi played such a video as sound alone.
+
+## DLNA over Wi-Fi while a VPN is on, VPN search warning, and HLS subtitles (2026-12-27, [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) amended)
+
+- **DLNA discovery and UPnP HTTP stay on Wi-Fi when a VPN is active.** On Android with a full-tunnel VPN (`0.0.0.0/0`), unbound SSDP sockets and UPnP HTTP calls were routed into the tunnel (`tun0`), missing or failing to reach local DLNA renderers. `WifiLanNetwork` in `:core:playback` resolves the active non-VPN Wi-Fi `Network` (`TRANSPORT_WIFI` + `NET_CAPABILITY_NOT_VPN`, excluding VPN interface names) and binds both SSDP sockets (`SsdpDiscovery.scan(bindSocket = …)`) and UPnP HTTP (`JdkUpnpHttp(openConnection = …)` for discovery and `DlnaControl`), with clean fallback when no Wi-Fi `Network` exists. `CastAddress.choose` also excludes VPN interface prefixes (`tun`, `wg`, `ppp`, `tap`, `utun`, `ipsec`) when picking the LAN IP handed to TVs.
+- **VPN warning pop-up when searching for nearby devices.** When a VPN is active (`CastVpnCheck.isVpnActive` / `NearbyScanner.vpnActive`) and the user opens any device search (`PlayOnRow`, `TargetChips` `+ More`, `PlayOnSheetAction`, or `CastButton`), `VpnDeviceSearchWarningDialog` warns in plain English that finding or playing on nearby TVs and speakers often misses devices or behaves badly while a VPN is on, offering **Search anyway** and **VPN settings**. `VpnSearchWarningGate` ensures it never loops on scan ticks during the same open picker and never appears when VPN is off.
+- **Subtitles on DLNA and AirPlay HLS casts.** `HlsPlaylist.master` now emits `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",…` and `SUBTITLES="subs"` on `#EXT-X-STREAM-INF` whenever subtitle tracks exist (marking the user's selected language `DEFAULT=YES,AUTOSELECT=YES` via `CaptionPick`, and omitting subtitles cleanly when none exist). `CastStreamServer` serves each track's VOD media playlist (`subtitles/N.m3u8`, also permitted through `/cast-out`) and cleaned WebVTT bytes (`subtitles/N.vtt` via `SubtitleFiles`, with CORS headers), sharing the exact same builder with `HlsRelay`. `Didl.item` and `CastLoad` support an optional standard `<res protocolInfo="http-get:*:text/vtt:*">` subtitle resource, intentionally left unset on HLS loads so DLNA renderers that only inspect one `<res>` (such as CastBay or Kodi) are never confused while HLS carries the full track group.
+
+Not yet verified on a physical phone over a live full-tunnel VPN or on a real TV; covered by JVM unit tests and the Android Compose test (`VpnDeviceSearchWarningTest`, shot `vpn-device-search-warning`).

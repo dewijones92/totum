@@ -41,6 +41,9 @@ class AutoAdvancerTest {
     private var exploring = false
     private var explored = 0
     private var otherKindLeft: Pair<Listening, Int>? = null
+    private val nothingLeftOf = MutableSharedFlow<MediaItemId>(extraBufferCapacity = EVENTS)
+    private var stillPlaying = true
+    private var groupStartedAgain = 0
 
     private fun TestScope.advancer() = AutoAdvancer(
         events = events,
@@ -66,7 +69,13 @@ class AutoAdvancerTest {
             if (exploring) explored++
             exploring
         },
+        restartGroup = {
+            groupStartedAgain++
+            true
+        },
         otherKindLeft = { otherKindLeft },
+        nothingLeftOf = nothingLeftOf,
+        isStillPlaying = { stillPlaying },
     ).also { it.start() }
 
     @Test
@@ -358,6 +367,113 @@ class AutoAdvancerTest {
         runCurrent()
 
         assertEquals(0, advanced)
+    }
+
+    @Test
+    fun `an item that would not play in any way is followed by the next one`() = runTest {
+        advancer()
+        runCurrent()
+
+        wouldNotPlay("a")
+
+        assertEquals(1, advanced)
+    }
+
+    @Test
+    fun `an item that would not play stops the queue when auto-play next is off`() = runTest {
+        enabled = false
+        advancer()
+        runCurrent()
+
+        wouldNotPlay("a")
+
+        assertEquals(0, advanced)
+    }
+
+    @Test
+    fun `an item that would not play stops the queue when the sleep timer stops after it`() = runTest {
+        sleepAfter = "a"
+        advancer()
+        runCurrent()
+
+        wouldNotPlay("a")
+
+        assertEquals(0, advanced)
+    }
+
+    @Test
+    fun `an item that would not play changes nothing once something else was chosen`() = runTest {
+        stillPlaying = false
+        advancer()
+        runCurrent()
+
+        wouldNotPlay("a")
+
+        assertEquals(0, advanced)
+    }
+
+    @Test
+    fun `repeat one and Explore do not hold the queue at an item that would not play`() = runTest {
+        repeat = RepeatMode.ONE
+        exploring = true
+        advancer()
+        runCurrent()
+
+        wouldNotPlay("a")
+
+        assertEquals(0, replayed)
+        assertEquals(0, explored)
+        assertEquals(1, advanced)
+    }
+
+    @Test
+    fun `a last item that would not play brings no related video`() = runTest {
+        queueHasNext = false
+        advancer()
+        runCurrent()
+
+        wouldNotPlay("a")
+
+        assertEquals(1, advanced)
+        assertEquals(0, fellBackToRelated)
+    }
+
+    @Test
+    fun `a queue that repeats goes round past an item that would not play, once for each time something played`() =
+        runTest {
+            queueHasNext = false
+            repeat = RepeatMode.QUEUE
+            advancer()
+            runCurrent()
+
+            wouldNotPlay("a")
+            assertEquals("nothing of it played yet, so it would go round for ever", 0, wrapped)
+
+            queueHasNext = true
+            end("b")
+            queueHasNext = false
+            wouldNotPlay("a")
+            assertEquals(1, wrapped)
+
+            wouldNotPlay("a")
+            assertEquals("nothing played on the way round", 1, wrapped)
+        }
+
+    @Test
+    fun `a group that repeats does not go round items that all fail`() = runTest {
+        repeat = RepeatMode.GROUP
+        advancer()
+        runCurrent()
+
+        wouldNotPlay("a")
+
+        assertEquals(0, groupStartedAgain)
+        assertEquals("the queue goes on past the group", 1, advanced)
+    }
+
+    private fun TestScope.wouldNotPlay(id: String) {
+        nothingLeftOf.tryEmit(MediaItemId(id))
+        runCurrent()
     }
 
     private fun TestScope.end(id: String) {

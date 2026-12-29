@@ -60,6 +60,18 @@ public sealed interface PlaybackEvent {
         override val itemId: MediaItemId,
         public val atMs: Long,
         public val problem: PlaybackProblem,
+        /** Whether it has a sound that a decoder here takes. */
+        public val hasSound: Boolean,
+    ) : PlaybackEvent
+
+    /**
+     * The player left the picture out without an error, because no decoder here takes it. With [hasSound] its sound
+     * plays, and without it nothing does.
+     */
+    public data class PictureLeftOut(
+        override val itemId: MediaItemId,
+        public val atMs: Long,
+        public val problem: PlaybackProblem.CannotDecode,
         public val hasSound: Boolean,
     ) : PlaybackEvent
 
@@ -69,5 +81,9 @@ public sealed interface PlaybackEvent {
         public val device: String?,
         public val reason: String,
         public val mayMoveOn: Boolean,
+        /** It is not the device: the file was deleted from this phone. */
+        public val fileIsGone: Boolean = false,
+        /** It is not the device: the address it was sent is good for some hours only. True once for an item. */
+        public val wantsANewAddress: Boolean = false,
     ) : PlaybackEvent
 }

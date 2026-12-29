@@ -7,12 +7,15 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.torrent.hasAudioOnlyFetch
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.describe
 import com.dewijones92.totum.domain.diagnosticName
+import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.domain.playsWithNoSignal
+import com.dewijones92.totum.domain.toldTitle
 import com.dewijones92.totum.downloads.DownloadKeepAliveService
 import com.dewijones92.totum.playback.ActiveMode
 import com.dewijones92.totum.playback.PlaybackCacheReport
@@ -70,6 +73,7 @@ internal class DiagnosticSnapshot(
         val features: () -> Map<String, String> = { emptyMap() },
         val home: () -> Map<String, String> = { emptyMap() },
         val firstUses: () -> Map<String, String> = { emptyMap() },
+        val songTracksBytes: () -> Long = { 0 },
     )
 
     fun capture(): Map<String, String> = buildMap {
@@ -80,7 +84,7 @@ internal class DiagnosticSnapshot(
         val currentIndex = queue?.currentIndex ?: -1
         block("playing") {
             val state = playbackController.state.value
-            put("playing.title", state?.title ?: "nothing")
+            put("playing.title", toldTitleOf(state))
             put("playing.itemId", state?.itemId?.value ?: "-")
             put("playing.kind", state?.kind?.name ?: "-")
             put("playing.positionMs", state?.positionMs?.toString() ?: "-")
@@ -115,7 +119,10 @@ internal class DiagnosticSnapshot(
                 "queue.place",
                 queue?.anchor?.let { "after an excursion: ${it.value} (index ${queue.place})" } ?: "the cursor"
             )
-            put("queue.items", listedAround(entries, currentIndex, LISTED_BEFORE, LISTED_AFTER) { it.item.item.title })
+            put(
+                "queue.items",
+                listedAround(entries, currentIndex, LISTED_BEFORE, LISTED_AFTER) { it.item.item.toldTitle }
+            )
             put(
                 "queue.groups",
                 groupRunsAround(entries.map { it.group?.title }, currentIndex, LISTED_BEFORE, LISTED_AFTER)
@@ -141,6 +148,7 @@ internal class DiagnosticSnapshot(
         block("home") { putAll(live.home()) }
         block("firstUses") { putAll(live.firstUses()) }
         block("playbackCache") { putAll(PlaybackCacheReport.state()) }
+        block("cache.songTracksMb") { put("cache.songTracksMb", (live.songTracksBytes() shr MB_SHIFT).toString()) }
     }
 
     private fun MutableMap<String, String>.putPictureCeiling(state: PlaybackState?) {
@@ -277,7 +285,7 @@ internal class DiagnosticSnapshot(
         put(
             "downloads.queueStates",
             listedAround(entries, currentIndex, LISTED_BEFORE, LISTED_AFTER) { entry ->
-                val title = entry.item.item.title.take(DIAG_TITLE_CHARS)
+                val title = entry.item.item.toldTitle.take(DIAG_TITLE_CHARS)
                 "$title=${states[entry.item.item.id].forDiagnostics()}"
             },
         )
@@ -351,12 +359,17 @@ internal fun groupRunsAround(groups: List<String?>, current: Int, before: Int, a
     return "[items ${from + 1}-$to of ${groups.size}] $listed"
 }
 
+private const val MB_SHIFT = 20
+
+private fun toldTitleOf(state: PlaybackState?): String =
+    if (state == null) "nothing" else KaraokeIds.toldName(state.itemId.value, state.title)
+
 private fun playingFacts(listed: MediaItem?, state: PlaybackState?): String {
     val queued = listOf(
         "published=${listed?.publishedAt ?: listed?.publishedText ?: "-"}",
         "views=${listed?.viewsText ?: "-"}",
         "length=${listed?.duration ?: "-"}",
-        "by=${listed?.author ?: "-"}",
+        "by=${listed?.takeUnless { it.isKaraoke }?.author ?: "-"}",
     )
     val player = listOf(
         "published=${state?.publishedAt ?: state?.publishedText ?: "-"}",

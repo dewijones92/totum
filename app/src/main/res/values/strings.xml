@@ -131,6 +131,7 @@
     <string name="queue_reorder">Drag to reorder</string>
     <string name="queue_group_reorder">Drag %1$s to reorder</string>
     <string name="queue_group_menu">More for %1$s</string>
+    <string name="queue_row_group_menu">Group: %1$s</string>
     <string name="queue_group_shuffle">Shuffle this group</string>
     <string name="queue_group_sort">Sort this group…</string>
     <string name="queue_undo_refused">⚠️ Can\'t undo: the queue changed after that</string>
@@ -177,10 +178,22 @@
         <item quantity="other">Remove the %1$d songs of %2$s from this phone?</item>
     </plurals>
     <string name="lyrics_title">Lyrics</string>
+    <string name="sing_along">🎤 Sing along</string>
+    <string name="sing_along_close">Close the big words</string>
+    <string name="sing_along_no_times">🕐 These words have no times, so they do not follow the song</string>
     <string name="lyrics_show">Show lyrics</string>
     <string name="lyrics_hide">Hide lyrics</string>
     <string name="lyrics_loading">⏳ Loading the lyrics</string>
-    <string name="lyrics_none">📭 YouTube Music has no lyrics for this song</string>
+    <string name="lyrics_none">📭 No lyrics were found for this song</string>
+    <string name="lyrics_ask">🤔 Totum is not sure which words fit this recording. Which ones?</string>
+    <string name="lyrics_ask_none">🚫 None of these</string>
+    <string name="lyrics_others">📜 Other words for this song</string>
+    <string name="lyrics_wrong">🔀 Wrong words?</string>
+    <string name="lyrics_sooner">⏪ 0.1 s sooner</string>
+    <string name="lyrics_later">⏩ 0.1 s later</string>
+    <string name="lyrics_nudged_sooner">⏱️ The words come %1$s s sooner</string>
+    <string name="lyrics_nudged_later">⏱️ The words come %1$s s later</string>
+    <string name="lyrics_from_lrclib">Words and times: LRCLIB</string>
     <string name="lyrics_failed">❌ Couldn\'t load the lyrics. Tap to try again</string>
     <string name="notifications_title">New uploads</string>
     <string name="notifications_subtitle">📥 The newest from every channel you subscribe to, not one group</string>
@@ -192,6 +205,11 @@
 
     <string name="sleep_timer">Sleep timer</string>
 
+    <string name="fold_show">Show more</string>
+    <string name="fold_hide">Show less</string>
+    <string name="header_more">More</string>
+    <string name="more_item_on">On</string>
+    <string name="more_item_off">Off</string>
     <string name="sort_label">Sort</string>
     <string name="sort_and_filter">Sort and filter</string>
     <string name="sort_by">🔃 Sort by</string>
@@ -236,6 +254,7 @@
     <string name="torrent_best_trusted">💚 trusted</string>
     <string name="torrent_filter_all">All (%1$d)</string>
     <string name="torrent_filter_trusted">💚 Trusted only (%1$d)</string>
+    <string name="torrent_filters_folded">🎚️ Filters: %1$s</string>
     <plurals name="torrent_show_more">
         <item quantity="one">⬇️ Show %1$d more</item>
         <item quantity="other">⬇️ Show %1$d more</item>
@@ -304,16 +323,34 @@
     <string name="related_error">❌ Couldn\'t load related videos.</string>
 
     <string name="comments_title">Comments</string>
+    <string name="comments_title_with_count">%1$s · %2$s</string>
+    <string name="comments_sort_top">🔥 Top</string>
+    <string name="comments_sort_newest">🕒 Newest</string>
     <string name="comments_loading">⏳ Loading comments…</string>
     <string name="comments_empty">📭 No comments.</string>
     <string name="comments_disabled">🚫 Comments are turned off for this video.</string>
     <string name="comments_error">❌ Couldn\'t load comments.</string>
-    <!-- Compact reply count next to a comment; English-only app. -->
-    <string name="comments_replies" tools:ignore="PluralsCandidate">%1$d replies</string>
+    <string name="comments_show_more">Show more comments</string>
+    <string name="comments_loading_more">⏳ Loading more comments…</string>
+    <string name="comments_load_more_error">❌ Couldn\'t load more comments.</string>
+    <string name="comments_pinned">📌 Pinned</string>
+    <string name="comments_creator">Creator</string>
+    <string name="comments_verified">Verified author</string>
+    <string name="comments_hearted">❤️ Creator</string>
+    <string name="comments_edited">Edited</string>
+    <string name="comments_copy_what">comment</string>
+    <string name="comments_replies_view">💬 View replies</string>
+    <string name="comments_replies_many">💬 %1$s replies</string>
+    <plurals name="comments_replies_count">
+        <item quantity="one">💬 %1$d reply</item>
+        <item quantity="other">💬 %1$d replies</item>
+    </plurals>
     <string name="replies_hide">Hide replies</string>
     <string name="replies_loading">⏳ Loading replies…</string>
     <string name="replies_error">❌ Couldn\'t load replies.</string>
     <string name="replies_show_more">Show more replies</string>
+    <string name="replies_loading_more">⏳ Loading more replies…</string>
+    <string name="replies_load_more_error">❌ Couldn\'t load more replies.</string>
     <string name="like">Like</string>
     <string name="liked">👍 Liked</string>
     <string name="dislike">Dislike</string>
@@ -541,6 +578,11 @@
     <string name="seek_forward">Skip forward 30 seconds</string>
     <string name="fullscreen_enter">Fullscreen</string>
     <string name="fullscreen_exit">Exit fullscreen</string>
+    <string name="fullscreen_controls">Controls</string>
+    <string name="fullscreen_group_sound_and_speed">Sound &amp; speed</string>
+    <string name="fullscreen_group_picture_and_captions">Picture &amp; subtitles</string>
+    <string name="fullscreen_group_playback_and_tools">Playback &amp; tools</string>
+    <string name="fullscreen_group_actions">Actions</string>
     <string name="download">Download</string>
     <string name="download_the_sound">🎧 Download the sound only</string>
     <string name="download_choice_title">⬇️ Download “%1$s”</string>
@@ -656,7 +698,7 @@
     <string name="status_played">Played</string>
     <string name="status_unplayed">Not played yet</string>
     <string name="mark_played">Mark as played</string>
-    <string name="mark_unplayed">Mark as unplayed</string>
+    <string name="mark_unplayed">Mark as unplayed, back to 0:00</string>
     <string name="download_channel_name">Downloads</string>
     <string name="download_channel_description">Progress and results for offline downloads.</string>
     <plurals name="download_progress_title">
@@ -879,6 +921,7 @@
         <item quantity="one">⬇️ %1$d of %2$d on this phone · 1 still to fetch</item>
         <item quantity="other">⬇️ %1$d of %2$d on this phone · %3$d still to fetch</item>
     </plurals>
+    <string name="queue_offline_paused_signal_brief">⏸️ Waiting for signal</string>
     <plurals name="queue_offline_paused_signal">
         <item quantity="one">⏸️ Waiting for signal · %1$d of %2$d on this phone · 1 download paused</item>
         <item quantity="other">⏸️ Waiting for signal · %1$d of %2$d on this phone · %3$d downloads paused</item>
@@ -992,6 +1035,8 @@
     <string name="notice_stays_without_its_picture">🎧 %1$s goes on as sound on %2$s: its picture could not be loaded</string>
     <string name="notice_stays_without_its_picture_here">🎧 %1$s goes on as sound: its picture could not be loaded</string>
     <string name="notice_picture_stepped_down">📉 The picture kept freezing, so it now plays at %1$s</string>
+    <string name="notice_link_stepped_down">🐢 The link is slow, so the picture now plays at %1$s</string>
+    <string name="notice_file_is_gone">⏭️ %1$s was passed over: its file is no longer on this phone</string>
     <string name="notice_would_not_play_there">⏭️ %1$s would not play on %2$s: %3$s</string>
     <string name="notice_repeat_one_off">🔁 Repeat one is off for “%1$s”, so it can play on</string>
     <string name="notice_queue_load_timed_out">⚠️ The queue loaded too slowly: changes are not saved</string>
@@ -1019,6 +1064,7 @@
     <string name="refused_way_fetch_copy">⬇️ Get a %1$dp copy</string>
     <string name="refused_player_error">playback failed (%1$s)</string>
     <string name="refused_no_track_list">this file\'s track list is at its end, so this phone can\'t read it</string>
+    <string name="only_the_sound_plays">🎧 Only the sound plays: %2$s. “%1$s”</string>
     <string name="sound_no_decoder_silent">🔇 “%1$s” plays without sound: no decoder for %2$s on this phone</string>
     <string name="sound_no_decoder_another_track">🔇 No decoder for %2$s on this phone, so “%1$s” plays its %3$s sound track instead</string>
     <string name="sound_no_decoder_strip">🔇 No sound: no decoder for %1$s on this phone</string>
@@ -1043,7 +1089,7 @@
     <string name="hold_to_confirm">⏳ Hold to confirm</string>
     <string name="keep_them">Keep them</string>
     <string name="queue_group_select">☑️ Select these</string>
-    <string name="queue_group_start_again">↩️ Start again (mark unplayed)</string>
+    <string name="queue_group_start_again">↩️ Start again (mark unplayed, back to 0:00)</string>
     <plurals name="queue_group_started_again">
         <item quantity="one">↩️ %d item starts from the beginning</item>
         <item quantity="other">↩️ %d items start from the beginning</item>
@@ -1137,6 +1183,10 @@
     <string name="mode_kid_lock">👶 Kid mode</string>
     <string name="mode_quiet_hours">🔕 Work apps quiet</string>
     <string name="mode_sleep_timer">⏰ Sleep timer on</string>
+    <plurals name="modes_and_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
     <string name="player_tab_up_next">Up next</string>
     <string name="player_tab_related">Related</string>
     <string name="player_tab_comments">Comments</string>
@@ -1240,6 +1290,10 @@
     <string name="polite_bot_signed_out_detail">YouTube will not play here until you sign in: Library → Account → Sign in</string>
     <string name="out_of_date_detail">🆕 You\'re on v%1$s. v%2$s is out.</string>
     <string name="out_of_date_update">Update</string>
+    <string name="out_of_date_download_brief">⬇️ Update</string>
+    <string name="out_of_date_ready_brief">✅ v%1$s is ready to install</string>
+    <string name="out_of_date_refused_brief">❌ v%1$s was not installed</string>
+    <string name="out_of_date_failed_brief">❌ v%1$s did not download</string>
     <string name="out_of_date_download">⬇️ Download and install</string>
     <string name="out_of_date_obtainium">Obtainium</string>
     <string name="out_of_date_release_page">Release page</string>
@@ -1374,6 +1428,9 @@
     <string name="cast_vpn_banner_nearby_body">Your VPN is routing your local network, so nearby TVs may not be able to reach this phone. Turn off the VPN or exclude Totum in your VPN app.</string>
     <string name="cast_vpn_open_settings">VPN settings</string>
     <string name="cast_vpn_settings_failed">⚠️ The VPN settings could not be opened</string>
+    <string name="cast_vpn_search_title">⚠️ VPN is on</string>
+    <string name="cast_vpn_search_body">Finding or playing on nearby TVs and speakers often misses devices or behaves badly while a VPN is on. Turning the VPN off usually fixes it.</string>
+    <string name="cast_vpn_search_continue">Search anyway</string>
     <string name="cast_strip_saving_data">📶 Sound only, to save mobile data</string>
     <string name="cast_strip_show_picture">Show the picture</string>
     <string name="library_starred">Starred</string>
@@ -1573,6 +1630,7 @@
     <string name="home_notice_larger">⚠️ Copied from 🏠 Pi at %1$s, not %2$s: there was no smaller one to be had · %3$s</string>
     <string name="download_big_for_its_sound">🎬 Downloading a film of %1$s, because there is no sound by itself (that would be %2$s at most). You can cancel it in Downloads · %3$s</string>
     <string name="home_notice_no_room">⚠️ Not enough space on the phone (needs %1$s, has %2$s) · %3$s</string>
+    <string name="ops_update">⬇️ Getting %1$s</string>
     <string name="ops_home_percent">⏳ %1$d%%</string>
     <string name="ops_retrying">⏳ Retrying %1$d of %2$d at %3$s: %4$s</string>
     <plurals name="ops_home_done">
@@ -1712,6 +1770,11 @@
     <string name="player_unavailable_phone_loaded">📱 Only loaded for what this phone plays, not %1$s</string>
     <string name="target_chip_phone">📱 This phone</string>
     <string name="target_chip_more">➕ Play on…</string>
+    <plurals name="target_chip_more_nearby">
+        <item quantity="one">➕ Play on… · 📡 1 nearby</item>
+        <item quantity="other">➕ Play on… · 📡 %1$d nearby</item>
+    </plurals>
+    <string name="nearby_chip_doing">▶️ Plays %1$s\'s queue</string>
     <string name="target_send_to">📡 Send to…</string>
     <string name="play_on_label">▶️ Play on</string>
     <string name="play_on_current">%1$s ▾</string>
@@ -1844,6 +1907,10 @@
     <string name="sending_failed_play">❌ It does not play on %1$s</string>
     <string name="sending_show">Show what is happening</string>
     <string name="sending_hide">Hide what is happening</string>
+    <string name="sending_sound_send_original">🔊 Send the original sound</string>
+    <string name="sending_sound_send_original_what">Films come with their own surround sound from now on. If this device then stays silent, choose the converted sound here again.</string>
+    <string name="sending_sound_convert">🔇 No sound? Convert it</string>
+    <string name="sending_sound_convert_what">The surround sound of films is made into stereo for this device from now on.</string>
     <string name="sending_copy">📋 Copy these details</string>
     <string name="sending_copied_what">details</string>
 
@@ -1943,6 +2010,7 @@
     <string name="sending_why_no_picture">Sound is all that is played by %1$s.</string>
     <string name="sending_why_carry">This file cannot be sent this way to %1$s.</string>
     <string name="sending_why_unreadable">Totum could not read the file.</string>
+    <string name="sending_why_gone">The file is no longer there. It was deleted or moved.</string>
     <string name="sending_why_boost">Totum makes the sound louder, because volume boost is on.</string>
     <string name="sending_why_silence">Totum cuts out the silences, because skipping silence is on.</string>
     <string name="sending_why_sound_asked">You chose to listen, not to watch.</string>
@@ -1960,12 +2028,17 @@
     <string name="sending_why_no_address">This phone has no Wi-Fi address, so nothing reaches %1$s.</string>
     <string name="sending_why_vpn">A VPN on this phone carries your home network, so this phone cannot be reached by %1$s.</string>
     <string name="sending_why_source">The place this comes from could not be reached.</string>
+    <string name="sending_why_ran_out">Its web address was good for some hours only, and those are over.</string>
     <string name="sending_why_sound_format">This phone cannot read the kind of sound in it.</string>
     <string name="sending_why_not_started">It was sent, but it was not started by %1$s.</string>
     <string name="sending_why_error">It stopped with an error on %1$s.</string>
     <string name="sending_why_nearly_every">Totum sends this kind of sound, because nearly every device plays it.</string>
+    <string name="sending_why_often_silent">Many devices play nothing when they get this sound, so Totum converted it to stereo. The surround sound is lost.</string>
+    <string name="sending_why_chosen">You chose to convert it for %1$s, so the surround sound is lost.</string>
+    <string name="sending_why_every_way">Every way Totum has to send it was refused by %1$s.</string>
     <string name="sending_why_unknown">Totum does not know why.</string>
     <string name="sending_try_another_copy">👉 Another copy of it may work.</string>
+    <string name="sending_try_download_again">👉 If it was a download, download it again.</string>
     <string name="sending_try_lower_picture">👉 A lower picture quality may work.</string>
     <string name="sending_try_another_way">👉 Tap the cast button and choose another way or another device.</string>
     <string name="sending_try_watch">👉 Choose Watch to send the picture too.</string>
@@ -1978,6 +2051,7 @@
     <string name="sending_try_connect_again">👉 Tap the cast button to connect again.</string>
     <string name="sending_try_join_wifi">👉 Connect this phone to the same Wi-Fi as the device.</string>
     <string name="sending_try_vpn_off">👉 Turn the VPN off, or leave Totum out in the VPN app. Then cast again.</string>
+    <string name="sending_try_play_again">👉 Play it again. Totum then asks for a new address.</string>
     <string name="sending_try_internet">👉 Look whether this phone is on the internet. Then play it again.</string>
     <string name="sending_try_other_sound">👉 Choose another copy of it, one with AAC or MP3 sound.</string>
     <string name="sending_try_again">👉 Play it again. If that does not help, tap the cast button and choose another way.</string>

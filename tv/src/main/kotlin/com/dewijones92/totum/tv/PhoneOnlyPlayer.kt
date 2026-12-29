@@ -5,20 +5,32 @@ import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import com.dewijones92.totum.extractors.totumExtractors
+import com.dewijones92.totum.playback.cast.Http
+import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.tv.TvLoad
 import okhttp3.OkHttpClient
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 @OptIn(UnstableApi::class)
-internal fun phoneOnlyPlayer(context: Context, phone: () -> String?): ExoPlayer = ExoPlayer.Builder(context)
-    .setMediaSourceFactory(DefaultMediaSourceFactory(phoneOnly(phone)))
+internal fun phoneOnlyPlayer(
+    context: Context,
+    decoders: RenderersFactory,
+    phone: () -> String?,
+): ExoPlayer = ExoPlayer.Builder(context, decoders)
+    .setMediaSourceFactory(filesFrom(phoneOnly(phone)))
     .setLoadControl(
         DefaultLoadControl.Builder()
             .setTargetBufferBytes(bufferBytes(context))
@@ -36,21 +48,39 @@ internal fun phoneOnlyPlayer(context: Context, phone: () -> String?): ExoPlayer 
             .build()
     }
 
+@OptIn(UnstableApi::class)
+internal class AnyWebAddress {
+    private val sources by lazy { filesFrom(OkHttpDataSource.Factory(client().build())) }
+
+    fun sourceOf(load: TvLoad): MediaSource {
+        val list = load.mime?.let { mime ->
+            when (mime) {
+                in DlnaControl.HLS_MIMES -> MimeTypes.APPLICATION_M3U8
+                Http.MPD -> MimeTypes.APPLICATION_MPD
+                else -> null
+            }
+        }
+        return sources.createMediaSource(MediaItem.Builder().setUri(load.url).setMimeType(list).build())
+    }
+}
+
 internal class NotFromThePhone(host: String?) : IOException("not an address of the phone: $host")
 
 @OptIn(UnstableApi::class)
 private fun phoneOnly(phone: () -> String?): DataSource.Factory {
-    val client = OkHttpClient.Builder()
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .connectTimeout(CONNECT_S, TimeUnit.SECONDS)
-        .readTimeout(READ_S, TimeUnit.SECONDS)
-        .build()
+    val client = client().followRedirects(false).followSslRedirects(false).build()
     return ResolvingDataSource.Factory(OkHttpDataSource.Factory(client)) { asked ->
         if (asked.uri.encodedAuthority != phone()) throw NotFromThePhone(asked.uri.host)
         asked
     }
 }
+
+@OptIn(UnstableApi::class)
+private fun filesFrom(source: DataSource.Factory) = DefaultMediaSourceFactory(source, totumExtractors())
+
+private fun client() = OkHttpClient.Builder()
+    .connectTimeout(CONNECT_S, TimeUnit.SECONDS)
+    .readTimeout(READ_S, TimeUnit.SECONDS)
 
 private fun bufferBytes(context: Context): Int =
     context.getSystemService(ActivityManager::class.java).memoryClass / BUFFER_SHARE * MB

@@ -41,6 +41,7 @@ internal object SessionCommandAccess {
         NearbyCastSession.ACTION_NEARBY_DISCONNECT,
         NearbyCastSession.ACTION_NEARBY_ABANDON,
         NearbyCastSession.ACTION_NEARBY_VOLUME,
+        NearbyCastSession.ACTION_NEARBY_SOUND,
     ) + (ItemAction.entries.map { it.command } - buttons)
 
     val screensOwn: List<Int> = listOf(
@@ -62,7 +63,7 @@ internal class ControllerAccess(private val ownUid: Int = Process.myUid()) {
 
     fun isOurs(controller: MediaSession.ControllerInfo): Boolean = controller.uid == ownUid
 
-    private fun isTheApp(session: MediaSession, controller: MediaSession.ControllerInfo): Boolean =
+    fun isTheApp(session: MediaSession, controller: MediaSession.ControllerInfo): Boolean =
         isOurs(controller) && !session.isMediaNotificationController(controller)
 
     fun connect(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult {

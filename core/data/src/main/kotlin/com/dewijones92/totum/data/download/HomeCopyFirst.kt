@@ -31,6 +31,7 @@ public class HomeCopyFirst(
     private val http: DownloadStrategy,
     private val next: DownloadStrategy,
     private val tellLarger: (LargerThanAsked) -> Unit = {},
+    private val deviceBestHeight: () -> Int? = { null },
 ) : DownloadStrategy {
 
     override fun download(item: PlayableItem, target: File, audioOnly: Boolean): Flow<DownloadState> =
@@ -39,12 +40,15 @@ public class HomeCopyFirst(
     override fun download(item: PlayableItem, target: File, audioOnly: Boolean, maxHeight: Int?): Flow<DownloadState> =
         flow {
             val home = atHome(item)?.takeIf { audioOnly || !it.audioOnly }
-            val asked = maxHeight?.takeUnless { audioOnly }?.let { AskedHeight(it, heightIsFirm()) }
+            val reach = deviceBestHeight().takeUnless { item.comesInOneSize }
+            val effectiveCap = listOfNotNull(maxHeight, reach).minOrNull()
+            val asked = effectiveCap?.takeUnless { audioOnly }?.let { AskedHeight(it, heightIsFirm()) }
             val pick = pickOf(home, asked, item.comesInOneSize)
             if (home != null) {
                 Diag.log(
                     "download",
                     "dewidebug \"${item.item.title}\": $pick [asked=${asked ?: "best"} " +
+                        "deviceBest=${reach ?: "uncapped"} " +
                         "atHome=${home.height?.let { "${it}p" } ?: "height not known"} " +
                         "oneSize=${item.comesInOneSize} audioOnly=$audioOnly ${home.url}]",
                 )

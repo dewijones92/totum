@@ -16,10 +16,14 @@ import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.HttpRequest
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.MediaTools
+import com.dewijones92.totum.playback.cast.MemoryStore
 import com.dewijones92.totum.playback.cast.OpenedCast
 import com.dewijones92.totum.playback.cast.PatientUpstream
 import com.dewijones92.totum.playback.cast.ScreenLink
+import com.dewijones92.totum.playback.cast.SendingMemory
+import com.dewijones92.totum.playback.cast.SendingWalk
 import com.dewijones92.totum.playback.cast.UpstreamReply
+import com.dewijones92.totum.playback.cast.WantedThere
 import com.dewijones92.totum.polite.Politeness
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -35,6 +39,7 @@ internal class PiStreams(
     private val audioCache: SegmentCache? = null,
     private val mayAskYouTubeAgain: () -> Boolean = { true },
     lookMs: Long = CastStreamServer.LOOK_MS,
+    refusals: MemoryStore? = null,
 ) {
     private class Playing(item: CastItem, val sound: SoundSettings) {
         val durationUs: Long? = item.durationMs?.let { it * MICROS_PER_MS }
@@ -64,10 +69,9 @@ internal class PiStreams(
         alsoServes = { request -> lanCheck(request) ?: relay.handle(request) },
         upstream = upstream,
         lookMs = lookMs,
+        memory = SendingMemory(refusals),
         boosts = { id -> (playing[id]?.sound ?: SoundSettings()).boost != VolumeBoost.OFF },
     )
-
-    val originals = PiOriginals(server, tvs) { item, sound -> playing[item.mediaId] = Playing(item, sound) }
 
     val available: Boolean get() = base != null
 
@@ -83,14 +87,14 @@ internal class PiStreams(
         return true
     }
 
-    fun urlFor(tv: PiCastTv, item: CastItem, sound: SoundSettings, format: CastFormat = CastFormat.DASH): String? {
+    fun walk(tv: PiCastTv, wanted: WantedThere, sound: SoundSettings): SendingWalk {
+        val item = wanted.item
         tvs.expect(item.mediaId, tv)
         playing[item.mediaId] = Playing(item, sound)
-        return server.urlFor(item, format).also {
+        return server.walk(wanted).also {
             Diag.log(
                 "cast-target",
-                "${tv.label}: ${item.mediaId} -> ${it ?: "given as it is"} as " +
-                    "${if (it == null) format.name else CastFormat.mimeOf(it, format)} " +
+                "${tv.label}: ${item.mediaId} -> ${it.url ?: "given as it is"} for ${wanted.format.name} " +
                     "(uri=${shownHost(item.uri)} " +
                     "separateAudio=${item.separateAudioUrl != null} ladder=${item.ladder.size} " +
                     "listening=${item.listening})",
@@ -196,6 +200,7 @@ internal fun piStreamsFromEnv(
     polite: Politeness,
     defaultPort: Int,
     audioCacheDir: File? = null,
+    refusalsFile: File? = null,
 ): PiStreams = PiStreams(
     ProcessedSound(),
     System.getenv("TOTUM_CAST_BASE"),
@@ -208,5 +213,6 @@ internal fun piStreamsFromEnv(
         polite.botBackOff,
     ),
     audioCache = audioCacheDir?.let(SegmentCache::fromEnv),
+    refusals = refusalsFile?.let(::FileMemoryStore),
     mayAskYouTubeAgain = { polite.botBackOff.allows("the rest of a sound that broke off") },
 )

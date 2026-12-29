@@ -37,6 +37,9 @@ public class DlnaControl(
 
     @Volatile private var deviceVolume: Int? = null
 
+    @Volatile override var whyFailed: WhyItFailed? = null
+        private set
+
     private val watch = RendererWatch(
         label,
         clock,
@@ -142,11 +145,16 @@ public class DlnaControl(
     override fun takes(file: FileKind): TakesFile =
         SinkList(listed).spellingOf(file.type)?.let(TakesFile::As) ?: TakesFile.No(NoOriginal.NOT_ON_ITS_LIST)
 
+    override fun hears(sound: String): Takes = SinkList(listed).hears(sound)
+
+    override val saysItTakes: String? get() = listed.ifBlank { null }
+
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean): Unit =
         load(CastLoad(url, contentType, title, startAtMs, picture))
 
     override fun load(what: CastLoad) {
         watch.beforeLoad()
+        whyFailed = null
         val shown = what.picture && picturesListed
         val mime = what.contentType.takeIf { what.file != null } ?: hlsMimeFrom(listed, shown) ?: what.contentType
         val upnpClass = if (shown) Didl.VIDEO else Didl.MUSIC
@@ -162,6 +170,7 @@ public class DlnaControl(
             transport("Play", "Speed" to "1", by = patientSoap)
         } catch (e: java.io.IOException) {
             Diag.warn("cast-target", "$label: load of \"${what.title}\" was refused: ${e.message}")
+            whyFailed = notReached(descriptionUrl, e)
             watch.refused()
             return
         }
@@ -272,11 +281,11 @@ public class DlnaControl(
 
     public companion object {
         private const val POLL_MS = 1_000L
-        private const val LOAD_TIMEOUT_MS = 20_000
+        public const val LOAD_TIMEOUT_MS: Int = 20_000
         private const val SINK_LOGGED = 240
         private const val MAX_PERCENT = 100
         private val HTTP_OK = 200..299
-        private val HLS_MIMES = setOf(
+        public val HLS_MIMES: Set<String> = setOf(
             "application/vnd.apple.mpegurl",
             "application/x-mpegurl",
             "audio/mpegurl",

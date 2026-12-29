@@ -35,10 +35,8 @@ internal fun LazyListScope.yoursSection(results: Results.Loaded, state: UiState,
     hitSection(
         title = { stringResource(R.string.search_section_yours) },
         section = section,
-        afterHeader = notes.takeIf { hasRows && it.isNotEmpty() }?.let { shown ->
-            {
-                shown.forEach { note -> SectionMessage(note) }
-            }
+        afterHeader = {
+            if (hasRows && notes.isNotEmpty()) item { notes.forEach { note -> SectionMessage(note) } }
         },
     ) { hit: SearchHit.YoursHit ->
         when (hit) {

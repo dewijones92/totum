@@ -37,6 +37,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.pickInMore
 import com.dewijones92.totum.ui.scrollListToText
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -92,8 +93,7 @@ class PutInOrderTest {
     }
 
     private fun startNumbering() {
-        compose.onNodeWithTag(PUT_IN_ORDER_TAG).performClick()
-        compose.waitForIdle()
+        compose.pickInMore(PUT_IN_ORDER_TAG)
     }
 
     @Test

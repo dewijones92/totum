@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for Totum; written by tools/kids-pictures/own.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200"
+    tools:ignore="VectorPath,VectorRaster">
+    <path
+        android:strokeColor="#8d5b43"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M98 14V146" />
+    <path
+        android:fillColor="#3f8fe0"
+        android:pathData="M90 24Q28 80 20 136H90Z" />
+    <path
+        android:fillColor="#86c4fb"
+        android:pathData="M106 34Q160 84 168 136H106Z" />
+    <path
+        android:fillColor="#3f8fe0"
+        android:pathData="M10 148H190Q176 190 140 190H56Q24 190 10 148Z" />
+    <path
+        android:fillColor="#fffdf2"
+        android:pathData="M10 148H190L186 160H14Z" />
+    <path
+        android:fillColor="#fffdf2"
+        android:pathData="M63 174a7 7 0 1 0 14 0a7 7 0 1 0 -14 0z" />
+    <path
+        android:fillColor="#fffdf2"
+        android:pathData="M93 174a7 7 0 1 0 14 0a7 7 0 1 0 -14 0z" />
+    <path
+        android:fillColor="#fffdf2"
+        android:pathData="M123 174a7 7 0 1 0 14 0a7 7 0 1 0 -14 0z" />
+</vector>

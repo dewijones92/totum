@@ -2,7 +2,7 @@
 title: History and every row say which device an item was played on, or is in progress on
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-28
 ---
 
 # 220. History and every row say which device an item was played on, or is in progress on
@@ -38,8 +38,8 @@ mark (`DeviceMarks`, ADR 170) already existed, but only for an item PLAYING righ
 - **Older rows show nothing.** A row recorded before this change has null columns and no device is shown for it: nothing is
   guessed. Replaying an item overwrites its device with the new one, as it already moves the row to the front. Backup and
   restore (`BackupService.restoreHistory`) carry no device, as before.
-- **Phone plays are "This phone".** The phone's `recordPlay` and `VideoPlaybackLauncher` pass `targets.phonePlayedOn()`,
-  which is null when no home server is set up (`TargetsRepository.available` is false), because with one device there is
+- **Phone plays are "This phone".** (A play on a nearby device is amended below, 2026-12-28.) The phone's
+  `recordPlay` and `VideoPlaybackLauncher` pass `targets.phonePlayedOn()`, which is null when no home server is set up (`TargetsRepository.available` is false), because with one device there is
   nothing to tell apart. A phone casting to a Chromecast or a nearby device is still recorded as This phone: the phone is
   the player there.
 - **Pi plays are recorded from what the phone reads.** (Amended by [ADR 224](0224-the-pi-keeps-the-play-log-and-the-phone-collects-it-into-history.md):
@@ -97,3 +97,11 @@ The remote queue heading chose between "Playing" and "Paused" only, so a deck th
 stream being found) read "⏸️ Paused". `remoteHeadingWords` (beside `deviceStateWords` in `DeviceMarkBadge.kt`) now picks
 the state for the heading: starting first, then playing, then paused, and the idle words with nothing queued; the words
 themselves still come only from `deviceStateWords`. Test: `DeviceMarksTest` (seen red: "Paused" for a starting deck).
+
+## 2026-12-28 amendment: a play on a nearby device is recorded under that device
+
+While this phone's queue plays on a Chromecast or another nearby device, its plays are recorded under that device
+("📺 Played on <its name>") and no longer as This phone: the person saw it there. `phonePlayedOn()` is gone. Both places that
+record a play of this phone's queue ask `TargetsRepository.queuePlayedOn(castTo)`, where `castTo` is the nearby device in use or
+null. It answers the nearby device, then This phone when a home server is set up, then nothing. A nearby device needs no home
+server to be named. Rows recorded earlier keep what they say. Test: `DeviceMarksTest` (what a row then says).

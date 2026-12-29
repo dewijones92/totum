@@ -3,10 +3,12 @@ package com.dewijones92.totum.playback.cast.tv
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.SCREEN_WRONG_KEY
+import com.dewijones92.totum.playback.cast.control.CanPlay
 import com.dewijones92.totum.playback.cast.control.UpnpAnswer
 import com.dewijones92.totum.playback.cast.control.UpnpHttp
 import java.io.IOException
 import java.net.URI
+import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicInteger
 
 internal class TvLine(
@@ -14,9 +16,11 @@ internal class TvLine(
     private val facts: TvFacts,
     private val polls: UpnpHttp,
     private val calls: UpnpHttp,
+    private val canPlay: () -> CanPlay?,
 ) {
     private val tab = TvPairing.randomId()
     private val unanswered = AtomicInteger()
+    private var toldItIsLong = false
 
     val phone: String get() = invitation.phone.name
 
@@ -25,7 +29,19 @@ internal class TvLine(
         "name" to facts.name,
         "codecs" to facts.codecs,
         "height" to facts.height?.toString().orEmpty(),
+        "plays" to whatItPlays(),
     )
+
+    private fun whatItPlays(): String {
+        val said = canPlay()?.onTheWire().orEmpty()
+        val chars = URLEncoder.encode(said, "UTF-8").length
+        if (chars <= MOST_CHARS) return said
+        if (!toldItIsLong) {
+            toldItIsLong = true
+            Diag.warn(TAG, "dewidebug what this TV plays takes $chars characters, too many for a phone; not said")
+        }
+        return ""
+    }
 
     fun poll(after: Long): UpnpAnswer? = attempt(polls, "poll", listOf("after" to after.toString()))
 
@@ -56,6 +72,7 @@ internal class TvLine(
     private companion object {
         const val TAG = "tv-receiver"
         const val LOG_EVERY = 20
+        const val MOST_CHARS = 12 * 1024
         val STREAM_PATHS = listOf("/c/", "/p/")
     }
 }

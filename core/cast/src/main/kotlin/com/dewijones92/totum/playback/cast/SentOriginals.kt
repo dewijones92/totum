@@ -9,12 +9,9 @@ import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
-import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.FileKind
-import com.dewijones92.totum.playback.cast.control.InsteadOfIt
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 
 internal class SentOriginals(
     private val tvs: CastTvPort,
@@ -27,7 +24,6 @@ internal class SentOriginals(
     private val originals = casts { mediaId, soFar ->
         tvs.sendings(mediaId)?.about(mediaId) { copy(fetched = soFar) }
     }
-    private val refused = ConcurrentHashMap.newKeySet<String>()
 
     val inUse: Boolean get() = originals.inUse
 
@@ -39,14 +35,22 @@ internal class SentOriginals(
         takes: TakesFiles,
     ): Original {
         val given = originals.open(item, owner, token, base, takes)
-        if (given is Original.Given) {
-            tell(item, given.file.kind)
-            reach.handedOver(item.mediaId, token)
-        }
+        if (given is Original.Given) handOver(item, given.file.kind, token, again = false)
         return given
     }
 
-    private fun tell(item: CastItem, kind: FileKind) {
+    fun look(item: CastItem, owner: String, base: String?, takes: TakesFiles, anyway: Boolean): Look =
+        originals.look(item, owner, base, takes, anyway)
+
+    fun give(look: Look.Whole, owner: String, token: String, again: Boolean): Original.Given =
+        originals.give(look, owner, token).also { handOver(look.item, look.kind, token, again) }
+
+    private fun handOver(item: CastItem, kind: FileKind, token: String, again: Boolean) {
+        tell(item, kind, again)
+        reach.handedOver(item.mediaId, token)
+    }
+
+    private fun tell(item: CastItem, kind: FileKind, again: Boolean) {
         val container = SendingFacts.containerOf(kind.type)
         SendingFacts(tvs).givenAsItIs(
             item.mediaId,
@@ -54,14 +58,15 @@ internal class SentOriginals(
             itsPicture = if (kind.picture) {
                 Part.Sent(SendingFacts.shapeOf(kind.codec, height = null).copy(container = container), Made.AsItIs)
             } else {
-                SendingFacts.noPicture(item.listening)
+                SendingFacts.noPicture(item)
             },
             itsSound = if (kind.picture) {
-                SendingFacts.AS_IT_IS
+                Part.Sent(Shape(codec = SendingFacts.nameOfSound(kind.sound)), Made.AsItIs)
             } else {
                 Part.Sent(Shape(container = container), Made.AsItIs)
             },
             lacks = notIn(item, kind.picture),
+            again = again,
         )
     }
 
@@ -76,11 +81,13 @@ internal class SentOriginals(
         val reply = try {
             asked.reply(request)
         } catch (e: IOException) {
-            failures.failed(asked.mediaId, "the original", e)
+            failures.failed(asked.mediaId, "the original", SourceGone.orSame(asked.address, e))
             throw e
         }
+        // A HEAD reads nothing from the file, so its answer does not say that the file is there.
+        if (request.method == "HEAD") return reply
         failures.worked(asked.mediaId)
-        if (request.method == "HEAD" || replyStatus(reply) >= Http.CLIENT_ERROR) return reply
+        if (replyStatus(reply) >= Http.CLIENT_ERROR) return reply
         tvs.sendings(asked.mediaId)?.fetches(asked)
         return asked.meter.counting(reply, request)
     }
@@ -93,37 +100,7 @@ internal class SentOriginals(
         about(mediaId) { copy(without = notIn(asked.item, asked.picture)) }
     }
 
-    fun loadOf(
-        given: Original.Given,
-        title: String,
-        startAtMs: Long,
-        otherWay: (atMs: Long) -> CastLoad?,
-    ): CastLoad = CastLoad(given.url, given.type, title, startAtMs, given.file.kind.picture, given.file) { atMs ->
-        val over = originals.refused(given.url)
-        insteadOf(over) { otherWay(atMs) }?.let {
-            InsteadOfIt(it, theDeviceWouldNot = over.why == OriginalRefusal.THE_DEVICE_WOULD_NOT)
-        }
-    }
-
-    private fun insteadOf(over: RefusedOriginal, otherWay: () -> CastLoad?): CastLoad? {
-        val mediaId = over.mediaId ?: return otherWay()
-        val reason = when (over.why) {
-            OriginalRefusal.THE_DEVICE_WOULD_NOT -> Reason.REFUSED
-            OriginalRefusal.ITS_SOURCE_BROKE -> Reason.CANNOT_BE_READ
-        }
-        tvs.sendings(mediaId)?.run {
-            tryAnotherWay(mediaId, Why(reason))
-            about(mediaId) { copy(without = emptyList()) }
-        }
-        refused.add(mediaId)
-        return try {
-            otherWay()
-        } finally {
-            refused.remove(mediaId)
-        }
-    }
-
-    fun isRefused(mediaId: String): Boolean = mediaId in refused
+    fun brokeOff(url: String): Boolean = originals.brokeOff(url)
 
     fun release(mediaId: String) = originals.release(mediaId)
 

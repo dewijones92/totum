@@ -172,6 +172,8 @@ fun MediaItemRow(
     onPutInOrderFromHere: (() -> Unit)? = null,
     /** Queue-only: moves what is playing to just after this row. */
     onPlayingAfterThis: (() -> Unit)? = null,
+    /** Queue-only: the group this row is in, so that what the group's heading offers is one tap away. */
+    inGroup: RowGroup? = null,
     /** Drawn over the artwork, for a state that belongs to the row (the queue's order number). */
     thumbnailOverlay: (@Composable BoxScope.() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
@@ -246,9 +248,9 @@ fun MediaItemRow(
             onMoveToTop = onMoveToTop,
             onMoveToBottom = onMoveToBottom,
             onSetPlayed = onSetPlayed,
-            played = playState.isPlayed,
+            playedActions = PlayedSheetActions.forState(playState),
             onDismiss = { showSheet = false },
-            extras = sheetExtrasFor(item, onStartRadio, onStartDiscover),
+            extras = sheetExtrasFor(item, onStartRadio, onStartDiscover).copy(group = inGroup),
             onPutInOrderFromHere = onPutInOrderFromHere,
             onPlayingAfterThis = onPlayingAfterThis,
         )

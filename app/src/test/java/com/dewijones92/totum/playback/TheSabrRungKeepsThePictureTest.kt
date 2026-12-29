@@ -62,10 +62,7 @@ class TheSabrRungKeepsThePictureTest {
         failures = failures,
         onSabrStalled = {},
         replay = { true },
-        moveOn = {
-            movedOn++
-            true
-        },
+        nothingIsLeft = { movedOn++ },
         playWithoutTheStream = { at ->
             if (diskHasIt) playedFromDisk += at
             diskHasIt

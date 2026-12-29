@@ -22,6 +22,7 @@ import com.dewijones92.totum.data.backup.BackupProgress
 import com.dewijones92.totum.data.backup.BackupReadResult
 import com.dewijones92.totum.data.backup.BackupSubscription
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.domain.PhoneMediaIds
 import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -81,7 +82,7 @@ public object StateDump {
         val inputs = given.copy(secrets = given.secrets + credentials)
         watch.stage("rows")
         val gathered = AppStateBuilder.gather(inputs, watch::everyRow)
-        val redactor = ReportRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true)
+        val redactor = ReportRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true, names = inputs.names)
         val once = StateScrubber(redactor)
         val ofBackup = StateScrubber(redactor, first = BackupCodec::withoutLegacyToken)
         val ofState = StateScrubber(redactor, times = 2)
@@ -202,9 +203,22 @@ public object StateDump {
         ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.toByteArray(Charsets.UTF_8)) } }
             .toByteArray()
 
+    /** Without the files on the phone it came from: the dump shortens their ids, and a short id is never stored. */
     public fun backupOf(dump: JsonObject): Backup? {
         val section = dump["backup"] ?: return null
-        return (BackupCodec.decode(section.toString()) as? BackupReadResult.Ok)?.backup
+        return (BackupCodec.decode(section.toString()) as? BackupReadResult.Ok)?.backup?.withoutShortIds()
+    }
+
+    private fun Backup.withoutShortIds(): Backup {
+        fun List<BackupItem>.whole() = filterNot { PhoneMediaIds.isShort(it.itemId) }
+        return copy(
+            playlists = playlists.map { it.copy(items = it.items.whole()) },
+            history = history.whole(),
+            queue = queue.whole(),
+            progress = progress.filterNot { PhoneMediaIds.isShort(it.itemId) },
+            cancelledDownloads = cancelledDownloads.filterNot(PhoneMediaIds::isShort),
+            queueGroups = queueGroups.map { it.copy(itemIds = it.itemIds.filterNot(PhoneMediaIds::isShort)) },
+        )
     }
 
     private fun fileJson(values: Map<String, Any?>): JsonObject =

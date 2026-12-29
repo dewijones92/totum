@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+import importlib.util
+import pathlib
+import unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("driver", ROOT / "tools/ci/real-apps/driver.py")
+driver = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(driver)
+
+HEAD = "12-28 10:00:00.000  6857  7197 I dewidebug: [cast] "
+CHOICE = HEAD + "dewidebug address choice for port 8765: http://10.0.2.15:8765 because there is no relay to use\n"
+
+
+def gave(item, address="10.0.2.16"):
+    return f"{HEAD}dewidebug {item} -> http://{address}:8765/c/0a1b/original.m4a: the original, audio/mp4, 9 bytes\n"
+
+
+def asked(item, how="GET #1"):
+    return f"{HEAD}dewidebug {item}: 10.0.2.16 {how} of the original, range=null\n"
+
+
+class WhereTheReceiverReachedThePhoneTest(unittest.TestCase):
+    ONE, TWO = "phone:audio:1.L21hZGUvdXA", "phone:audio:2.L21hZGUvdXA"
+
+    def test_one_short_request_is_enough(self):
+        self.assertEqual("10.0.2.16", driver.asked_for_at(CHOICE + gave(self.ONE) + asked(self.ONE)))
+        self.assertEqual("10.0.2.16", driver.asked_for_at(gave(self.ONE) + asked(self.ONE, "HEAD #12")))
+
+    def test_a_receiver_that_never_asks_is_told_of(self):
+        self.assertIsNone(driver.asked_for_at(CHOICE + gave(self.ONE)))
+        self.assertIsNone(driver.asked_for_at(""))
+
+    def test_only_what_was_given_last_counts(self):
+        first = gave(self.ONE) + asked(self.ONE)
+        self.assertIsNone(driver.asked_for_at(first + gave(self.TWO)))
+        self.assertIsNone(driver.asked_for_at(first + gave(self.TWO) + asked(self.ONE, "GET #2")))
+        self.assertIsNone(driver.asked_for_at(first + gave(self.ONE)))
+
+    def test_the_address_is_the_one_that_was_given(self):
+        self.assertEqual("10.0.2.15", driver.asked_for_at(gave(self.ONE, "10.0.2.15") + asked(self.ONE)))
+
+    def test_a_refused_original_and_then_a_converted_stream(self):
+        fetching = f"{HEAD}{self.ONE}: the TV (10.0.2.16) is fetching from the phone\n"
+        refused = gave(self.ONE) + fetching + asked(self.ONE)
+        stream = (f"{HEAD}{self.ONE} -> http://10.0.2.16:8765/c/2c3d/hls.m3u8 (video=none, picture because it has none, "
+                  "audio=processed from disk, listening=true, silences kept)\n")
+        self.assertIsNone(driver.asked_for_at(refused + stream))
+        self.assertEqual("10.0.2.16", driver.asked_for_at(
+            refused + stream + fetching + f"{HEAD}10.0.2.16 GET hls.m3u8 in 12ms\n"))
+
+
+class ThePhone:
+    """A phone whose second screen lets the first `lost` swipes through. Time passes only when somebody waits."""
+
+    def __init__(self, lost, start=(0, 0, 640, 360)):
+        self.lost, self.window, self.now = lost, start, 100.0
+        self.swipes, self.shut = [], 0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def shell(self, command):
+        if command == "dumpsys window windows":
+            left, top, right, bottom = self.window
+            return f"Window{{1a2b u0 Overlay #1: 1280x720}}:\n    Frames: frame=[{left},{top}][{right},{bottom}] last"
+        if command == "cmd statusbar collapse":
+            self.shut += 1
+            return ""
+        x, y, to_x, to_y, took = map(int, command.removeprefix("input -d 0 swipe ").split())
+        self.swipes.append((self.now, x, y))
+        self.now += took / 1000
+        if len(self.swipes) > self.lost:
+            left, top, right, bottom = self.window
+            self.window = (left + to_x - x, top + to_y - y, right + to_x - x, bottom + to_y - y)
+        return ""
+
+
+class TheSecondScreenLeavesTheHeaderTest(unittest.TestCase):
+    def moved_on(self, phone):
+        bench = driver.Bench.__new__(driver.Bench)
+        bench.notes = []
+        with mock.patch.object(driver, "shell", phone.shell), \
+                mock.patch.object(driver.time, "monotonic", phone.monotonic), \
+                mock.patch.object(driver.time, "sleep", phone.sleep):
+            bench.out_of_the_header()
+        return bench.notes[-1]
+
+    def test_one_swipe_is_enough_when_it_is_taken(self):
+        phone = ThePhone(lost=0)
+        self.assertIn("(0, 0, 640, 360) to (200, 700, 840, 1060); swipes: 1", self.moved_on(phone))
+        self.assertEqual((1, 0), (len(phone.swipes), phone.shut))
+
+    def test_a_lost_swipe_is_made_again_after_a_pause_and_what_it_opened_is_shut(self):
+        phone = ThePhone(lost=2)
+        self.assertIn("swipes: 3", self.moved_on(phone))
+        times = [when for when, _, _ in phone.swipes]
+        self.assertTrue(all(later - sooner >= driver.SWIPE_AGAIN_S for sooner, later in zip(times, times[1:])), times)
+        self.assertEqual(1, phone.shut)
+
+    def test_a_swipe_starts_where_the_window_lies_by_then(self):
+        phone = ThePhone(lost=1)
+        taken = phone.shell
+
+        def shifts(command):
+            answer = taken(command)
+            if command.startswith("input") and len(phone.swipes) == 1:
+                phone.window = (100, 200, 740, 560)
+            return answer
+        phone.shell = shifts
+        self.moved_on(phone)
+        self.assertEqual([(320, 180), (420, 380)], [(x, y) for _, x, y in phone.swipes])
+
+    def test_a_window_that_never_moves_is_told_of_in_the_same_time_as_before(self):
+        phone = ThePhone(lost=1000)
+        with self.assertRaisesRegex(driver.Red, r"at \(0, 0, 640, 360\), after \d+ swipes \(waited 20 s\)"):
+            self.moved_on(phone)
+        self.assertLess(phone.now - 100, 22)
+
+
+class WhatARedJourneySaysOfTheDecoderTest(unittest.TestCase):
+    MARK = "round 1 of a film plays begins"
+    BEGAN = f"12-28 10:00:00.000  6000  6000 I totum-bench: {MARK}\n"
+    CRASH = '12-28 10:00:07.000  5005  5100 E CCodec  : Codec2 component "c2.goldfish.h264.decoder" died.\n'
+
+    def test_a_crash_during_the_journey_is_named(self):
+        self.assertIn("decoder crashed during", driver.crash_in(self.BEGAN + self.CRASH, self.MARK))
+
+    def test_a_crash_before_the_journey_is_not(self):
+        self.assertEqual("", driver.crash_in(self.CRASH + self.BEGAN, self.MARK))
+
+    def test_a_log_without_the_beginning_says_unknown(self):
+        self.assertIn("unknown", driver.crash_in(self.CRASH, self.MARK))
+        self.assertIn("unknown", driver.crash_in("", self.MARK))
+
+
+if __name__ == "__main__":
+    unittest.main()

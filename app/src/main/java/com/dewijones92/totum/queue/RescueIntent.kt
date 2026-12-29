@@ -39,6 +39,7 @@ internal class RescueIntent(
     }
 
     fun freshPlay(id: MediaItemId) {
+        controller.jumps.startedAfresh(id)
         val start = FreshStart(id, clock())
         val (stale, rescuing) = synchronized(guards) {
             lastFreshStart = start
@@ -81,13 +82,12 @@ internal class RescueIntent(
         id: MediaItemId,
         rescue: String,
         askedBy: String = rescue,
+        playsOn: Boolean = false,
         block: suspend () -> Boolean,
     ): Boolean {
         val current = Rescue(id, askedBy)
-        synchronized(guards) {
-            guards[id] = (guards[id] ?: 0) + 1
-            running += current
-        }
+        guard(current, playsOn)
+        controller.jumps.began(id, if (askedBy == rescue) rescue else "$rescue ($askedBy)")
         var holding: Boolean? = null
         fun observe(state: PlaybackState?) {
             if (state?.itemId != id) return
@@ -124,10 +124,17 @@ internal class RescueIntent(
                 true
             } finally {
                 watcher.cancel()
+                controller.jumps.ended(id)
                 synchronized(guards) { running -= current }
                 if (release(id)) controller.holdPausedForNextPlay(null)
             }
         }
+    }
+
+    private fun guard(rescue: Rescue, playsOn: Boolean) = synchronized(guards) {
+        guards[rescue.id] = (guards[rescue.id] ?: 0) + 1
+        running += rescue
+        if (playsOn) overridden += rescue.id
     }
 
     private fun release(id: MediaItemId): Boolean = synchronized(guards) {

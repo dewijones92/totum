@@ -32,6 +32,8 @@ internal class ScreenSession(
     val hasItem: () -> Boolean,
     val wantsAnItem: () -> Unit,
     val skip: (SkipDirection, String) -> Unit,
+    /** A person moved what plays, on a page and so without the session. */
+    val jumped: () -> Unit = {},
 )
 
 @UnstableApi
@@ -50,6 +52,9 @@ internal class PcScreens(
     private val screen = ScreenPlayer(link, streams::urlForScreen)
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(screen, streams::timelineFor)
     private val controls = ScreenControls(session, ::whoPlays)
+
+    var onRefused: (why: String) -> Unit by screen::onRefused
+    var onBroke: (why: String) -> Unit by screen::onBroke
 
     init {
         streams.screens = link
@@ -112,6 +117,16 @@ internal class PcScreens(
         if (hadItem) player.play() else session.wantsAnItem()
     }
 
+    fun freshSound(why: String) {
+        val id = screen.screenId?.takeIf { session.current() === player } ?: return
+        Diag.log(
+            TAG,
+            "screen $id fetches its sound again, and the picture with it: $why, and up to a minute of the old sound " +
+                "is in hand there. What plays in the next seconds stays, and more of it while its picture is lowered",
+        )
+        link.send(id, FRESH_SOUND_COMMAND)
+    }
+
     fun seek(id: String, tvPositionMs: Long) {
         val screenIsActive = session.current() === player
         if (!screenIsActive || screen.screenId != id) {
@@ -124,6 +139,7 @@ internal class PcScreens(
         }
         Diag.log(TAG, "the seek bar on screen $id: ${tvPositionMs}ms")
         screen.seekTo(tvPositionMs)
+        session.jumped()
     }
 
     fun observe(source: Player) = source.addListener(

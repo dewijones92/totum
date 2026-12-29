@@ -24,7 +24,12 @@ public data class Sending(
     val startedAtMs: Long = 0,
     val playedAfterMs: Long? = null,
     val saidAtMs: Long = 0,
+    /** What may be chosen for the sound of the film, for this device from now on. Null when there is no choice. */
+    val soundOffer: SoundOffer? = null,
 )
+
+@Serializable
+public enum class SoundOffer { SEND_THE_ORIGINAL, CONVERT_IT }
 
 @Serializable
 public data class Receiver(
@@ -147,6 +152,7 @@ public enum class Reason {
     PLAYS_SOUND_ONLY,
     THIS_WAY_CANNOT_CARRY_IT,
     CANNOT_BE_READ,
+    FILE_IS_GONE,
     BOOST_IS_ON,
     SILENCE_SKIPPING_IS_ON,
     ONLY_SOUND_WAS_ASKED_FOR,
@@ -166,6 +172,9 @@ public enum class Reason {
     NO_ADDRESS,
     VPN_IN_THE_WAY,
     SOURCE_NOT_REACHED,
+
+    /** Its address is good for some hours only, and those are over. */
+    ADDRESS_RAN_OUT,
     SOUND_CANNOT_BE_DECODED,
 
     /** It was fetched and then nothing played. */
@@ -173,5 +182,10 @@ public enum class Reason {
     STOPPED_WITH_AN_ERROR,
 
     NEARLY_EVERY_DEVICE_PLAYS_IT,
+
+    /** Many devices take the film with this sound and then play it without a sound. */
+    OFTEN_STAYS_SILENT,
+    CHOSEN_BY_YOU,
+    EVERY_WAY_WAS_REFUSED,
     UNKNOWN,
 }

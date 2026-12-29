@@ -1,5 +1,6 @@
 package com.dewijones92.totum.domain.sending
 
+import com.dewijones92.totum.domain.PhoneMediaIds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -33,7 +34,7 @@ public object SendingText {
 
 /** One line for the log and a report: the same facts as on the card. */
 public fun Sending.inOneLine(): String = buildString {
-    append("${itemId ?: "no item"} to \"${to.name}\" over ${to.way} ")
+    append("${itemId?.let(PhoneMediaIds::withoutPath) ?: "no item"} to \"${to.name}\" over ${to.way} ")
     append("[model=${to.model ?: "?"}]: ")
     append(steps.joinToString(", ") { "${it.kind} ${it.state.inShort()}" })
     append("; picture ${picture.inShort()}; sound ${sound.inShort()}; from $from")

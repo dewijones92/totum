@@ -50,10 +50,7 @@ class KeepTheSoundWhenThePictureIsRefusedTest {
         failures = failures,
         onSabrStalled = {},
         replay = { true },
-        moveOn = {
-            movedOn++
-            true
-        },
+        nothingIsLeft = { movedOn++ },
         playWithoutTheStream = { at ->
             if (diskHasIt) playedFromDisk += at
             diskHasIt
@@ -87,12 +84,12 @@ class KeepTheSoundWhenThePictureIsRefusedTest {
     }
 
     /**
-     * The rescue must not become a LOOP: the ladder has to reach `moveOn` eventually.
+     * The rescue must not become a LOOP: the ladder has to reach `nothingIsLeft` eventually.
      *
      * Both new rungs set `attempts = 0` on success, copying the disk rung — where it is safe, because a
      * local file cannot 403. The sound rung starts another NETWORK stream, and neither rung emits
      * `freshStarts` or bumps `generation`, so every failure of the rescue walked the ladder again from
-     * the top and `moveOn` was unreachable.
+     * the top and `nothingIsLeft` was unreachable.
      *
      * The guaranteed variant is the app's normal state: in AUDIO or metered AUTO mode the failing stream
      * IS the audio-only one, and `forgetResolved` clears only the resolver cache — not the launcher's
@@ -115,7 +112,7 @@ class KeepTheSoundWhenThePictureIsRefusedTest {
             runCurrent()
         }
 
-        assertEquals("the ladder must reach moveOn rather than rescuing forever", 1, movedOn)
+        assertEquals("the ladder must reach its end rather than rescuing forever", 1, movedOn)
     }
 
     /** A copy on the disk still wins: no data, and it cannot stall. */

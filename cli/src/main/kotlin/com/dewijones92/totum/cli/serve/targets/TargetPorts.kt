@@ -57,6 +57,7 @@ internal interface TargetPlayer {
     val failure: String? get() = null
     val sourceUnreachable: Boolean get() = false
     val audioOutputFailed: Boolean get() = false
+    val addressRanOut: Boolean get() = false
     val soundCutShort: Boolean get() = false
     val notice: String? get() = null
     val live: Boolean get() = false
@@ -116,6 +117,9 @@ internal fun interface TargetSounds {
     fun refusedUntil(item: PlayableItem): Long? = null
 
     fun resumeFor(item: PlayableItem): Long? = null
+
+    /** The next look-up asks for a new address, and does not give what is held. */
+    fun forgetAddressOf(item: PlayableItem) = Unit
 
     suspend fun segmentsFor(item: PlayableItem, categories: Set<SkipCategory>): SegmentLookup =
         SegmentLookup.Answered(emptyList())

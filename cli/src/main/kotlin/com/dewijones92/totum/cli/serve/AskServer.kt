@@ -285,7 +285,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     val targetsDir = File(home.dataDir, "targets")
     val phones = PhoneLooks()
     val audioCacheDir = System.getenv("TOTUM_AUDIO_CACHE_DIR")?.let(::File) ?: File(dataDir, "audio-cache")
-    val streams = piStreamsFromEnv(mediaTools, polite, DEFAULT_CAST_PORT, audioCacheDir)
+    val streams = piStreamsFromEnv(mediaTools, polite, DEFAULT_CAST_PORT, audioCacheDir, File(dataDir, "refused.json"))
     val keepAwake = keepAwakeFromEnv()
     val browsers = BrowserScreens()
     val browserPage = streams.serveScreens(browsers.link)
@@ -340,6 +340,7 @@ private fun targetStreamsFrom(home: HomeDownloads, jellyfin: Jellyfin?, polite: 
     jellyfinSubtitles = jellyfinSubtitleLookup(jellyfin),
     castFromHome = home::castOf,
     skipsFromHome = home::skipsOf,
+    forgetAtHome = home::forgetAddressOf,
 )
 
 internal suspend fun fileCheck(command: Command.FileCheck, out: (String) -> Unit): Int {

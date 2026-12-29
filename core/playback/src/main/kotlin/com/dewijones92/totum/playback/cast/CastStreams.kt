@@ -22,13 +22,15 @@ import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
-import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import com.dewijones92.totum.playback.picture
 import java.io.File
 
 @OptIn(markerClass = [UnstableApi::class])
+@Suppress("TooManyFunctions")
 internal class CastStreams(
     context: Context,
     boost: () -> VolumeBoost,
@@ -39,6 +41,7 @@ internal class CastStreams(
     host: CastHost,
     tvs: CastTvPort,
     refusals: CodecRefusals = CodecRefusals(),
+    memory: SendingMemory = SendingMemory(),
     private val publicRoute: PublicCastRoute? = null,
 ) {
     private val boostNow = boost
@@ -71,6 +74,8 @@ internal class CastStreams(
         sharesFrom = PhoneFolders.sharedFrom(context),
         subtitlesFrom = PoliteSubtitles({ SharedGate.gate })::get,
         boosts = { boost() != VolumeBoost.OFF },
+        memory = memory,
+        atTheSource = PatientUpstream(CachedUpstream(directHttpFactory(context))::get)::get,
     )
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?
@@ -128,10 +133,13 @@ internal class CastStreams(
         format: CastFormat,
         takes: TakesFiles = TakesFiles { TakesFile.As(it.type) },
         onlyFromThePhone: Boolean = false,
+        to: String? = NEARBY,
+        subtitleLanguage: String? = null,
     ): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
-        val castItem = item.toCastItem(uri)
-        var given: Original.Given? = null
+        val castItem = item.toCastItem(uri, subtitleLanguage)
+        val shows = { url: String -> showsAPicture(item, castItem, url) }
+        var walk: SendingWalk? = null
         val routed = publicRoute.takeUnless { onlyFromThePhone }.routedStream(
             item = castItem,
             model = model,
@@ -140,19 +148,23 @@ internal class CastStreams(
             onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
             format = format,
         ) {
-            if (format != CastFormat.DASH) given = server.originalFor(castItem, NEARBY, takes) as? Original.Given
-            given?.url ?: server.urlFor(castItem, format)
-        } ?: return null
-        val whole = given ?: return NearbyStream(routed.url, routed.direct, showsAPicture(item, castItem, routed.url))
-        return NearbyStream(whole.url, routed.direct, whole.file.kind.picture) { title, startAtMs ->
-            server.loadOf(whole, title, startAtMs) { atMs ->
-                server.urlFor(castItem, format)?.let { url ->
-                    val picture = showsAPicture(item, castItem, url)
-                    CastLoad(url, CastFormat.mimeOf(url, format), title, atMs, picture)
-                }
+            if (to == null) {
+                server.urlFor(castItem, format)
+            } else {
+                server.walk(WantedThere(castItem, to, format, takes, shows)).also { walk = it }.url
             }
+        } ?: return null
+        val there = walk ?: return NearbyStream(routed.url, routed.direct, shows(routed.url))
+        return NearbyStream(routed.url, routed.direct, there.picture) { title, startAtMs ->
+            checkNotNull(there.load(title, startAtMs)) { "a way that has an address can be loaded" }
         }
     }
+
+    fun chooseSound(receiver: String, choice: SoundSent) = server.chooseSound(receiver, choice)
+
+    fun refusedThere(mediaId: String): String? = server.refusedThere(mediaId)
+
+    fun sourceTrouble(mediaId: String): WhyItFailed? = server.sourceTrouble(mediaId)
 
     private fun showsAPicture(item: MediaItem, castItem: CastItem, url: String): Boolean {
         val isVideo = item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO
@@ -190,7 +202,7 @@ internal class CastStreams(
     }
 }
 
-private fun MediaItem.toCastItem(uri: String): CastItem {
+private fun MediaItem.toCastItem(uri: String, subtitleLanguage: String? = null): CastItem {
     val extras = requestMetadata.extras
     val listening = extras?.getBoolean(EXTRA_AUDIO_ONLY) == true
     return CastItem(
@@ -204,6 +216,8 @@ private fun MediaItem.toCastItem(uri: String): CastItem {
         subtitles = localConfiguration?.subtitleConfigurations.orEmpty()
             .filter { TvSubtitles.carries(it.mimeType) }
             .map { CastSubtitleSource(it.uri.toString(), it.language, it.label?.toString()) },
+        defaultSubtitleLanguage = subtitleLanguage,
+        picture = extras.picture(),
     )
 }
 

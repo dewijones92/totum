@@ -141,7 +141,7 @@ private fun TheMessage(message: Message, onButton: () -> Unit, onAway: () -> Uni
             }
             .testTag(MESSAGE_TAG),
     ) {
-        if (LocalDensity.current.fontScale >= BUTTON_BELOW_FROM) {
+        if (lettersAreLarge()) {
             Column {
                 Words(message.words)
                 message.button?.let { ButtonOf(it, onButton, Modifier.align(Alignment.End).padding(bottom = 4.dp)) }
@@ -215,7 +215,6 @@ private fun Modifier.aboveTheKeyboard(): Modifier {
         .offset { IntOffset(0, -(keyboard.getBottom(this) - below).coerceAtLeast(0)) }
 }
 
-private const val BUTTON_BELOW_FROM = 1.5f
 private const val FAR = 0.35f
 private val WIDEST = 600.dp
 private val LOWEST = 48.dp

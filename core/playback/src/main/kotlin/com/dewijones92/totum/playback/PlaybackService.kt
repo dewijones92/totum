@@ -10,9 +10,11 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.cast.SessionAvailabilityListener
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -21,6 +23,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.FilteringMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
@@ -33,8 +36,11 @@ import androidx.media3.session.SessionResult
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.extractors.totumExtractors
 import com.dewijones92.totum.playback.cast.CastHost
 import com.dewijones92.totum.playback.cast.CastReceiverWatch
 import com.dewijones92.totum.playback.cast.CastStandIn
@@ -44,18 +50,23 @@ import com.dewijones92.totum.playback.cast.CastStreams
 import com.dewijones92.totum.playback.cast.CastTv
 import com.dewijones92.totum.playback.cast.CodecRefusals
 import com.dewijones92.totum.playback.cast.NearbyCastSession
+import com.dewijones92.totum.playback.cast.NearbyRefusal
 import com.dewijones92.totum.playback.cast.PcScreens
 import com.dewijones92.totum.playback.cast.PlayServices
+import com.dewijones92.totum.playback.cast.PrefsMemoryStore
 import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.PrefsRefusalStore
 import com.dewijones92.totum.playback.cast.ScreenPage
 import com.dewijones92.totum.playback.cast.ScreenSession
+import com.dewijones92.totum.playback.cast.SendingMemory
 import com.dewijones92.totum.playback.cast.SendingWatch
 import com.dewijones92.totum.playback.cast.TimeMappedCastPlayer
 import com.dewijones92.totum.playback.cast.TotumCastConverter
 import com.dewijones92.totum.playback.cast.TotumCastTrackSelector
 import com.dewijones92.totum.playback.cast.WhyOnlySound
+import com.dewijones92.totum.playback.cast.WifiLanNetwork
 import com.dewijones92.totum.playback.cast.cachedHttpFactory
+import com.dewijones92.totum.playback.cast.control.FreshAddressOnce
 import com.dewijones92.totum.playback.cast.goesOnElsewhere
 import com.dewijones92.totum.playback.cast.plays
 import com.dewijones92.totum.playback.cast.publicCastRoute
@@ -65,6 +76,7 @@ import com.google.android.gms.cast.framework.CastContext
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
+import kotlin.concurrent.thread
 
 /**
  * Foreground media service so playback continues when the app is backgrounded.
@@ -138,7 +150,13 @@ public class PlaybackService : MediaSessionService() {
     @UnstableApi
     private val castStatus = CastStatus { controllers.tellTheApp(mediaSession, it) }
     private val castMain = Handler(Looper.getMainLooper())
-    private val receiverWatch = CastReceiverWatch()
+    private var onCastRefusal: (why: String) -> Unit = {}
+    private var onCastFault: (why: String) -> Unit = {}
+    private val receiverWatch = CastReceiverWatch(
+        onRefused = { why -> onCastRefusal(why) },
+        onBroke = { why -> onCastFault(why) },
+    )
+    private val freshAddress = FreshAddressOnce()
     private var currentPlayer: Player? = null
 
     @UnstableApi
@@ -149,6 +167,9 @@ public class PlaybackService : MediaSessionService() {
     private val handoff = CastHandoff<MediaItem> { it.mediaId }
     private val handoffTick = Handler(Looper.getMainLooper())
     private var settingItems = false
+
+    @UnstableApi
+    private val outsideJumps = OutsideJumps({ mediaSession }, controllers)
 
     @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
     override fun onCreate() {
@@ -179,6 +200,7 @@ public class PlaybackService : MediaSessionService() {
         player.addAnalyticsListener(SubtitleTrail())
         player.addAnalyticsListener(SeekLoadTrail())
         player.addListener(UnaskedRewindGuard { player })
+        player.addListener(outsideJumps)
         silentTail.start()
         currentPlayer = player
         player.addListener(
@@ -404,7 +426,10 @@ public class PlaybackService : MediaSessionService() {
                         ?: VolumeBoost.OFF,
                 )
                 val gate = SpeechGate.fromStoredName(args.getString(EXTRA_SPEECH_GATE))
-                if (gate != booster.speechGate) booster.speechGate = gate
+                if (gate != booster.speechGate) {
+                    booster.speechGate = gate
+                    screens?.freshSound("the speech gate is ${gate.name} now")
+                }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             if (customCommand.customAction == ACTION_USER_SPEED) {
@@ -450,7 +475,9 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     private fun applyVolumeBoost(boost: VolumeBoost) {
+        val changed = booster.level != boost
         booster.level = boost
+        if (changed) screens?.freshSound("the boost is ${boost.name} now")
     }
 
     /**
@@ -486,6 +513,7 @@ public class PlaybackService : MediaSessionService() {
             host = host,
             tvs = castStatus,
             refusals = CodecRefusals(PrefsRefusalStore(this)),
+            memory = SendingMemory(PrefsMemoryStore(this)),
             publicRoute = publicCastRoute(),
         )
         castStreams = streams
@@ -500,18 +528,60 @@ public class PlaybackService : MediaSessionService() {
                 mediaSession?.let { queueSkip.skip(it, direction, source) }
                     ?: Diag.warn("screen", "queue $direction from $source: no media session to tell the app through")
             },
+            jumped = outsideJumps::jumpedOnAPage,
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen ->
-            screen.addListener(CastStepDownWatch(screen, streams::stepDown))
+            val watch = CastStepDownWatch(
+                screen,
+                streams::stepDown,
+                anotherWay = anotherWayFrom(streams),
+                lookAtTheSource = newAddressAfter(streams),
+            )
+            screen.addListener(watch)
+            screens?.onRefused = watch::refused
+            screens?.onBroke = watch::broke
             screen.addListener(SendingWatch(castStatus::sendings))
+            screen.addListener(outsideJumps)
         }
-        val nearbySession = NearbyCastSession(streams, castStatus, sessionHooks) { screens?.totumTv(it) }
+        val nearbySession = NearbyCastSession(
+            streams = streams,
+            status = castStatus,
+            session = sessionHooks,
+            totumTv = { screens?.totumTv(it) },
+            upnpHttp = { timeoutMs -> WifiLanNetwork.upnpHttp(this, timeoutMs) },
+        )
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
         nearbySession.player.addListener(SendingWatch(castStatus::sendings))
+        nearbySession.player.addListener(outsideJumps)
         screens?.observe(nearbySession.player)
         nearby = nearbySession
         setUpChromecast(streams, localPlayer)
+    }
+
+    /** The question may wait for the source, so it is never asked on the main thread. */
+    @UnstableApi
+    private fun anotherWayFrom(streams: CastStreams): (String, (String?) -> Unit) -> Unit = { id, then ->
+        thread(name = "cast-refused", isDaemon = true) {
+            val sent = streams.refusedThere(id)
+            castMain.post { then(sent) }
+        }
+    }
+
+    /** An address that ran out is asked for anew, by the app, that knows where the item came from. */
+    @UnstableApi
+    private fun newAddressAfter(streams: CastStreams): (String, Long) -> Unit = { id, atMs ->
+        thread(name = "cast-source", isDaemon = true) {
+            val trouble = streams.sourceTrouble(id)
+            val asks = trouble?.reason == Reason.ADDRESS_RAN_OUT && freshAddress.isDue(id)
+            Diag.log("cast", "dewidebug $id: the source ${trouble?.why ?: "answers"}; a new address is asked for=$asks")
+            trouble?.let { castStatus.sendings(id)?.failed(StepKind.PLAYING, it.onTheCard, id) }
+            if (asks && trouble != null) {
+                castStatus.nearbyRefused(
+                    NearbyRefusal(id, trouble.why, atMs, mayMoveOn = false, wantsANewAddress = true),
+                )
+            }
+        }
     }
 
     @UnstableApi
@@ -537,8 +607,17 @@ public class PlaybackService : MediaSessionService() {
             .build()
         val cast = TimeMappedCastPlayer(remote, streams::timelineFor)
         cast.addListener(watchTheTv(cast))
-        val castWatch = CastStepDownWatch(cast, streams::stepDown, sentItem = { handoff.item })
+        val castWatch = CastStepDownWatch(
+            cast,
+            streams::stepDown,
+            sentItem = { handoff.item },
+            anotherWay = anotherWayFrom(streams),
+            lookAtTheSource = newAddressAfter(streams),
+        )
+        onCastRefusal = castWatch::refused
+        onCastFault = castWatch::broke
         cast.addListener(castWatch)
+        cast.addListener(outsideJumps)
         cast.addListener(SendingWatch(castStatus::sendings, sentItem = { handoff.item }))
         streams.onTvNotStarting = { id, step -> castMain.post { castWatch.tvDidNotStart(id, step) } }
         screens?.observe(cast)
@@ -1078,11 +1157,18 @@ internal class MergingAudioVideoFactory(
     private fun sourceFor(mediaItem: MediaItem): MediaSource {
         val audioUrl = mediaItem.requestMetadata.extras?.getString(EXTRA_AUDIO_URL)
         PlaybackTee.handed(mediaItem.mediaId, mediaItem.localConfiguration?.uri?.toString(), audioUrl)
+        SongTracks.soundFor(mediaItem.mediaId)?.let { return withSound(mediaItem, it) }
         heldSourceFor(mediaItem)?.let { return it }
         val video = default.createMediaSource(mediaItem)
         if (audioUrl.isNullOrEmpty()) return video
         val audio = default.createMediaSource(MediaItem.fromUri(audioUrl))
         return MergingMediaSource(video, audio)
+    }
+
+    /** The picture and the words of [item] with [sound]; the item stays what it was, also when it has no picture. */
+    private fun withSound(item: MediaItem, sound: File): MediaSource {
+        val silent = FilteringMediaSource(default.createMediaSource(item), setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_TEXT))
+        return MergingMediaSource(silent, default.createMediaSource(MediaItem.fromUri(sound.toUri())))
     }
 }
 

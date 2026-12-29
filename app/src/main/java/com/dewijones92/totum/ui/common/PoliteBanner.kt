@@ -24,6 +24,7 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.saysNoSmallerCopy
 import com.dewijones92.totum.downloads.home.fetchSmallerCopy
 import com.dewijones92.totum.navigation.TopLevelDestination
+import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.ui.queue.PlayOnRow
@@ -192,8 +193,10 @@ fun ShellBanners(
     WhatsNewCardHost(container.whatsNew)
     CheckForAnUpdateAtTheFront(container)
     Column(Modifier.heightIn(min = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())) {
-        OutOfDateBanner(container.appUpdate, container.appInstaller)
-        val first = update !is UpdateStatus.OutOfDate
+        // The strip below shows the update coming in, with its Cancel: one place says it, never two (ADR 312).
+        val updating = running.any { it.kind == OperationKind.UPDATE }
+        if (!updating) OutOfDateBanner(container.appUpdate, container.appInstaller)
+        val first = updating || update !is UpdateStatus.OutOfDate
         OperationsStrip(running, padStatusBar = first, onCancel = container.operations::cancel)
         val politeContent = contents.polite
         val roomContent = contents.room

@@ -12,10 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -133,13 +129,6 @@ fun rememberOrderPicks(queueName: String): OrderPicks {
         onDispose { picks.cancel("the queue left the screen") }
     }
     return picks
-}
-
-@Composable
-internal fun PutInOrderButton(onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.testTag(PUT_IN_ORDER_TAG)) {
-        Icon(Icons.Filled.FormatListNumbered, contentDescription = stringResource(R.string.queue_put_in_order))
-    }
 }
 
 @Composable

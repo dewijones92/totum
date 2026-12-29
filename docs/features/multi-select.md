@@ -3,7 +3,7 @@ title: Multi-select on every list
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Multi-select on every list
@@ -22,7 +22,8 @@ own menu, so nothing was lost.
   account playlist, New uploads, History, Library downloads, a local playlist, Search song and video
   results, Queue): Play next · Add to queue · Add to playlist · Download… (if any is not on disk; opens the ADR 80 sheet to
   choose 🎧 sound or 🎬 video and the quality) ·
-  Delete downloaded file (if any is) · Mark played · Mark unplayed. Play next and Add to queue keep the
+  Delete downloaded file (if any is) · Mark as played (if any is not). **Mark as unplayed, back to 0:00** follows Add to queue
+  when any is started or played ([ADR 310](../adr/0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md)). Play next and Add to queue keep the
   list's order.
 - **Music lists** (since 2026-12-24, [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md)): an album's tracks, an artist's top songs, all songs and the
   songs played here, all through `SelectableSongs`. When everything chosen is a song, Download says "🎧 Download the songs" and

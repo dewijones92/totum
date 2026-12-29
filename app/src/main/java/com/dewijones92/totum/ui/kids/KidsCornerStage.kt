@@ -25,7 +25,9 @@ import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -36,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
@@ -47,9 +50,12 @@ import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
+import com.dewijones92.totum.kids.Tune
+import com.dewijones92.totum.kids.hears
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Squeak
 import com.dewijones92.totum.kids.mango.Wardrobe
+import com.dewijones92.totum.kids.times
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMapSea
 import com.dewijones92.totum.ui.common.UnlockIcon
@@ -80,11 +86,26 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
         }
     }
     LaunchedEffect(Unit) { corner.inTheGames.hushForAlarms() }
+    LaunchedEffect(Unit) { corner.inTheGames.keepsMusicUnder() }
     LaunchedEffect(Unit) { corner.driver.open() }
+    var there by remember { mutableStateOf(true) }
+    LifecycleStartEffect(Unit) {
+        there = true
+        onStopOrDispose { there = false }
+    }
+    var tune by remember { mutableStateOf<Tune?>(null) }
+    LaunchedEffect(tune, there) { corner.hears(tune.takeIf { there }) }
     WithAWayOut(pinned, { why -> kidLock.unlock("$why, in the games (Android has not pinned the app)") }) {
         CompositionLocalProvider(LocalDriver provides driver) {
             val travels = remember {
-                Travels(corner.voyage(), corner.settings.value, corner.inTheGames, corner.recorded, corner::keep)
+                Travels(
+                    first = corner.voyage(),
+                    settings = corner.settings.value,
+                    everything = corner.inTheGames,
+                    recorded = corner.recorded,
+                    progress = { corner.progress.value },
+                    keep = corner::keep,
+                )
             }
             KidsGames(
                 rounds = remember { corner.rounds() },
@@ -93,6 +114,8 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
                 travels = travels,
                 played = corner::played,
                 endsInMs = corner::visitEndsInMs,
+                practice = remember { Practice(known = { corner.progress.value.times(it) }, did = corner::did) },
+                hears = { tune = it },
             )
         }
     }
@@ -132,6 +155,8 @@ internal fun KidsGames(
     travels: Travels? = null,
     played: (Round, Effort) -> Boolean = { _, _ -> false },
     endsInMs: () -> Long? = { null },
+    practice: Practice = remember { Practice() },
+    hears: (Tune?) -> Unit = {},
 ) {
     val visit = remember { Visit(rounds, voice, first, played) }
     val halt = remember { Halt() }
@@ -158,21 +183,29 @@ internal fun KidsGames(
     }
     SideEffect { pace.now(showing(evening, away, now, halt), falling = weather.falls) }
     LaunchedEffect(evening) { if (evening) mascot.feels(Happening.Bedtime) }
+    val tune = tuneFor(evening, away).takeIf { company.here }
+    LaunchedEffect(tune) { hears(tune) }
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
     val land = landOf(now?.let(::placeOf) ?: halt.place, air)
     CompositionLocalProvider(
         LocalWritten provides written,
         LocalMango provides mascot,
         LocalRewards provides visit.rewards,
+        LocalPractice provides practice,
+        LocalClock provides clock,
+        LocalCompany provides company,
     ) {
-        val touched = Modifier.noticing(company, mascot::looksAt) { mascot.feels(Happening.Touched) }
+        val touched = Modifier.noticing(company, mascot::looksAt) {
+            practice.touched()
+            mascot.feels(Happening.Touched)
+        }
         BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).then(touched)) {
             val room = roomIn(constraints)
             val look = Look(land, clock, room)
             SideEffect { visit.fits(room.low) }
             when {
                 evening -> Evening(visit.goodNight(away?.language), halt.abed, air, look, voice)
-                away != null -> VoyageScreen(away, visit, look, air.night, company)
+                away != null -> VoyageScreen(away, visit, look, air.night)
                 else -> AtTheTrain(visit, halt, look, air, voice, travels, moves)
             }
         }
@@ -263,6 +296,12 @@ private fun ToTheMap(travels: Travels, modifier: Modifier) {
 private fun Rolls(trip: Trip, speed: Float) = LaunchedEffect(trip, trip.over) {
     Diag.log(KidsCorner.TAG, if (trip.over) "the train is in the meadow" else "the train leaves for the meadow")
     withContext(MovesAt(speed)) { if (trip.over) trip.settle() else trip.go() }
+}
+
+private fun tuneFor(evening: Boolean, away: Travels?): Tune? = when {
+    evening -> null
+    away != null -> away.tune
+    else -> Tune.GAMES
 }
 
 private fun showing(evening: Boolean, away: Travels?, round: Round?, halt: Halt): Showing = when {

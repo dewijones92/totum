@@ -3,7 +3,7 @@ title: Quality and speed as an on-video overlay
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 
 # Quality and speed live on the video
@@ -108,3 +108,18 @@ vertically only and the text below carries its own margin, so the video is full-
 The quality menu reads "1080p · AV1", "1440p · VP9" (`QualityLabel`, the same label the cast strip uses). The ladder
 offers one codec per height, the one the device's decoders rank first (hardware AV1, then VP9, HEVC, H.264; never
 software AV1), so the label says which one was chosen. A stream whose codec is unknown stays "720p".
+
+## Fullscreen controls parity (2026-12-27, [ADR 311](../adr/0311-every-player-control-declares-its-fullscreen-placement-and-shares-one-controls-seam.md))
+
+Every control on the player page is now modelled in one sealed `PlayerControl` hierarchy (`ui/player/PlayerControls.kt`),
+where each entry declares its `FullscreenPlacement` at compile time. Only `StageControl.DISMISS` is `WindowedOnly`
+(fullscreen returns to the player via Exit fullscreen). Both the windowed player (`PlayerQuickStrip`, `SecondaryControls`)
+and the fullscreen `FullscreenControlsSheet` side panel share one `PlayerSurfaceControls` bundle and exhaustive
+`RenderPlayerControl` dispatcher (`ui/player/PlayerControlTiles.kt`), so Skip silences, volume boost, Listen/Watch,
+karaoke singer, sleep timer, repeat, auto-play next, fast start, save moment, trail, kid lock, chapters, like/dislike/watch
+later, Play on screen, Cast and More options are all reachable in one tap from fullscreen via the top-right Controls button
+without cluttering the video. Opening the panel pauses overlay auto-hide, suspends brightness/volume swipes and hold-to-lock
+so the panel scrolls cleanly, closes on Back before leaving fullscreen, and closes immediately if the padlock engages.
+
+Tests: `:app` JVM `PlayerControlsParityTest` (5) and instrumented `FullscreenControlsParityTest` (4, with screenshots
+`fullscreen-controls-sheet`, `fullscreen-skip-silence-on` and `fullscreen-controls-sheet-large-font`).

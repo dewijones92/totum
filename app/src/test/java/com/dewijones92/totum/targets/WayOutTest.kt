@@ -123,13 +123,6 @@ class WayOutTest {
     }
 
     @Test
-    fun `only a TV that is on comes before Listen`() {
-        assertTrue(WayOut.PlayOn(lounge).comesBeforeListen)
-        assertFalse(WayOut.PlayOn(asleep).comesBeforeListen)
-        assertFalse(WayOut.FetchCopy(1080).comesBeforeListen)
-    }
-
-    @Test
     fun `a film kept on the home server has one size, so no smaller copy is offered`() {
         assertNull(way(tooBig, item("jellyfin:abc"), listOf(phone), reach = 1080, downloaded = true))
     }

@@ -48,6 +48,7 @@ import com.dewijones92.totum.domain.skipsSilence
 import com.dewijones92.totum.playback.CaptionChoice
 import com.dewijones92.totum.playback.cast.PictureStallJudge
 import com.dewijones92.totum.playback.cast.control.DeviceTries
+import com.dewijones92.totum.playback.cast.control.FreshAddressOnce
 import com.dewijones92.totum.playback.cast.control.MovedOn
 import com.dewijones92.totum.playback.cast.control.PauseMirror
 import com.dewijones92.totum.playback.cast.control.PauseVerdict
@@ -132,6 +133,7 @@ internal class TargetDeck(
     private val hiddenLooks = LogOnChange("targets")
     private var audioRetriedItem: String? = null
     private var audioRetriedAtMs = 0L
+    private val freshAddress = FreshAddressOnce(clock)
     private val provenance = Provenances()
     private val edits = DeckEdits(target.id)
     private var reachedAhead: String? = null
@@ -644,12 +646,8 @@ internal class TargetDeck(
             TargetAction.NEXT -> moveTo(queue.place + 1)
             TargetAction.PREVIOUS -> moveTo((queue.place - 1).coerceAtLeast(0))
             TargetAction.JUMP -> index?.let { moveTo(it) }
-            TargetAction.SEEK -> control.positionMs?.let {
-                Diag.log("targets", "dewidebug ${target.id}: seek to ${it}ms asked, held place was ${placeMs}ms")
-                seekTo(it)
-                noteThePlaceSoughtTo(it)
-                skips.sought(it)
-            }
+            TargetAction.SEEK -> control.positionMs?.let { seekRequested(it, control.itemId) }
+                ?: control.itemIds?.forEach { seekRequested(0L, it) }
             TargetAction.VOLUME -> Unit
             TargetAction.STOP -> {
                 problem = null
@@ -674,6 +672,25 @@ internal class TargetDeck(
         }
         save()
         return state()
+    }
+
+    private fun seekRequested(positionMs: Long, askedId: String?) {
+        val currentId = queue.current?.itemId()
+        if (askedId != null && currentId != askedId) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: $askedId is to start at ${positionMs}ms; the player stays on $currentId",
+            )
+            if (positionMs == 0L) {
+                brokenOff.sought(askedId, 0L)
+                startPlaces.sought(askedId, 0L, null)
+            }
+            return
+        }
+        Diag.log("targets", "dewidebug ${target.id}: seek to ${positionMs}ms asked, held place was ${placeMs}ms")
+        seekTo(positionMs)
+        noteThePlaceSoughtTo(positionMs)
+        skips.sought(positionMs)
     }
 
     private fun noteThePlaceSoughtTo(ms: Long) {
@@ -880,8 +897,34 @@ internal class TargetDeck(
             }
             return
         }
+        val ranOutAt = lock.withLock { whereItsAddressRanOut(failed) }
+        if (ranOutAt != null) {
+            reachingFirst(needsLink = true, because = "asking for a new address") {
+                startGuarded(queue.currentIndex, StartAsk.SameAgain(ranOutAt), "its address had run out")
+            }
+            return
+        }
         val there = !playing || looked("the player ending") != LinkPresence.Gone
         reachingFirst(needsLink = false, because = "the player ending") { endedLocked(failed, there) }
+    }
+
+    /** The place to go on from with a new address, or null when that is not what is wrong. */
+    private fun whereItsAddressRanOut(failed: Boolean): Long? {
+        val item = queue.current?.item ?: return null
+        val wasOn = playing && resolving == null && pending == null
+        if (!failed || !wasOn) return null
+        if (!player.addressRanOut) return null
+        val itemId = item.item.id.value
+        val place = playerPlace() ?: lastReadOf(itemId) ?: placeMs
+        val due = freshAddress.isDue(itemId)
+        Diag.warn(
+            "targets",
+            "dewidebug ${target.id}: the address of $itemId had run out at ${place}ms; " +
+                if (due) "a new one is asked for" else "a new one was asked for already, so it failed",
+        )
+        if (!due) return null
+        sounds.forgetAddressOf(item)
+        return place
     }
 
     private fun audioRetryDue(failed: Boolean): Boolean {

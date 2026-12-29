@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +90,9 @@ public interface PlaybackController {
 
     public fun setNearbyVolume(percent: Int) {}
 
+    /** How the surround sound of a film goes to the nearby device now, and from now on. */
+    public fun chooseNearbySound(choice: SoundSent) {}
+
     /**
      * Emits when the current stream died in a way a freshly-resolved URL would fix.
      *
@@ -158,8 +162,13 @@ public interface PlaybackController {
     /** The next [play] of [itemId] prepares it paused instead of starting it; null cancels. */
     public fun holdPausedForNextPlay(itemId: MediaItemId?)
 
+    /** What a person jumps to while an item is being started again. */
+    public val jumps: JumpsDuringRestarts
+
     /** Seeks the current item to [positionMs] (clamped to [0, duration]). */
     public fun seekTo(positionMs: Long)
+
+    public fun resetToStart(itemId: MediaItemId) {}
 
     /** Jumps back by the configured increment (10s). */
     public fun seekBackward()

@@ -15,6 +15,7 @@ internal fun Reason.wording(): Int = when (this) {
     Reason.PLAYS_SOUND_ONLY -> R.string.sending_why_no_picture
     Reason.THIS_WAY_CANNOT_CARRY_IT -> R.string.sending_why_carry
     Reason.CANNOT_BE_READ -> R.string.sending_why_unreadable
+    Reason.FILE_IS_GONE -> R.string.sending_why_gone
     Reason.BOOST_IS_ON -> R.string.sending_why_boost
     Reason.SILENCE_SKIPPING_IS_ON -> R.string.sending_why_silence
     Reason.ONLY_SOUND_WAS_ASKED_FOR -> R.string.sending_why_sound_asked
@@ -32,10 +33,14 @@ internal fun Reason.wording(): Int = when (this) {
     Reason.NO_ADDRESS -> R.string.sending_why_no_address
     Reason.VPN_IN_THE_WAY -> R.string.sending_why_vpn
     Reason.SOURCE_NOT_REACHED -> R.string.sending_why_source
+    Reason.ADDRESS_RAN_OUT -> R.string.sending_why_ran_out
     Reason.SOUND_CANNOT_BE_DECODED -> R.string.sending_why_sound_format
     Reason.DID_NOT_START -> R.string.sending_why_not_started
     Reason.STOPPED_WITH_AN_ERROR -> R.string.sending_why_error
     Reason.NEARLY_EVERY_DEVICE_PLAYS_IT -> R.string.sending_why_nearly_every
+    Reason.OFTEN_STAYS_SILENT -> R.string.sending_why_often_silent
+    Reason.CHOSEN_BY_YOU -> R.string.sending_why_chosen
+    Reason.EVERY_WAY_WAS_REFUSED -> R.string.sending_why_every_way
     Reason.UNKNOWN -> R.string.sending_why_unknown
 }
 
@@ -44,8 +49,9 @@ internal fun Reason.wording(): Int = when (this) {
 @Suppress("CyclomaticComplexMethod")
 internal fun Reason.advice(): Int? = when (this) {
     Reason.CANNOT_PLAY_THIS_FORMAT, Reason.CANNOT_BE_READ -> R.string.sending_try_another_copy
+    Reason.FILE_IS_GONE -> R.string.sending_try_download_again
     Reason.CANNOT_PLAY_THIS_SIZE -> R.string.sending_try_lower_picture
-    Reason.THIS_WAY_CANNOT_CARRY_IT -> R.string.sending_try_another_way
+    Reason.THIS_WAY_CANNOT_CARRY_IT, Reason.EVERY_WAY_WAS_REFUSED -> R.string.sending_try_another_way
     Reason.ONLY_SOUND_WAS_ASKED_FOR -> R.string.sending_try_watch
     Reason.ON_MOBILE_DATA -> R.string.sending_try_wifi
     Reason.PICTURE_COULD_NOT_BE_LOADED -> R.string.sending_try_watch_again
@@ -59,10 +65,13 @@ internal fun Reason.advice(): Int? = when (this) {
     Reason.SOURCE_NOT_REACHED, Reason.ONLY_THE_SOUND_IS_SAVED -> R.string.sending_try_internet
     Reason.SOUND_CANNOT_BE_DECODED -> R.string.sending_try_other_sound
     Reason.DID_NOT_START, Reason.STOPPED_WITH_AN_ERROR -> R.string.sending_try_again
+    Reason.ADDRESS_RAN_OUT -> R.string.sending_try_play_again
     Reason.BOOST_IS_ON,
     Reason.SILENCE_SKIPPING_IS_ON,
     Reason.THE_ORIGINAL_IS_SENT,
     Reason.NEARLY_EVERY_DEVICE_PLAYS_IT,
+    Reason.OFTEN_STAYS_SILENT,
+    Reason.CHOSEN_BY_YOU,
     Reason.PLAYS_SOUND_ONLY,
     Reason.UNKNOWN,
     -> null

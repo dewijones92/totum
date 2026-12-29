@@ -49,6 +49,15 @@ internal class JellyfinResumeStore(
         val remote = readRemote(itemId, jellyfinId) ?: return localPosition.also {
             Diag.log(TAG, "${itemId.value}: resuming from this phone's own $local (the Pi's was not read)")
         }
+        val pending = unsent.of(jellyfinId)
+        if (pending != null && (remote.atMs <= 0L || pending.atMs >= remote.atMs)) {
+            Diag.log(
+                TAG,
+                "dewidebug ${itemId.value}: keeping phone place over Jellyfin's older $remote " +
+                    "because a newer unsent update waits [$pending]",
+            )
+            return localPosition
+        }
         return when (val verdict = JellyfinResume.decide(local, remote.takeIf { it.id.isNotBlank() })) {
             is ResumeVerdict.UseLocal -> {
                 Diag.log(
@@ -57,7 +66,10 @@ internal class JellyfinResumeStore(
                 )
                 localPosition
             }
-            is ResumeVerdict.AdoptRemote -> adopt(itemId, local, verdict)
+            is ResumeVerdict.AdoptRemote -> {
+                if (pending != null) unsent.remove(pending)
+                adopt(itemId, local, verdict)
+            }
         }
     }
 
@@ -99,9 +111,10 @@ internal class JellyfinResumeStore(
     }
 
     override suspend fun setPlayed(itemId: MediaItemId, played: Boolean) {
+        val duration = inner.durationMs(itemId)
         inner.setPlayed(itemId, played)
         val jellyfinId = jellyfinIdOf(itemId) ?: return
-        queue(jellyfinId, JellyfinProgress(jellyfinId, 0, inner.durationMs(itemId), played, clock()), immediate = true)
+        queue(jellyfinId, JellyfinProgress(jellyfinId, 0, duration, played, clock()), immediate = true)
     }
 
     private fun queue(jellyfinId: String, progress: JellyfinProgress, immediate: Boolean) {

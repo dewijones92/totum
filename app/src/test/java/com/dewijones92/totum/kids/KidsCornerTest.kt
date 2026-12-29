@@ -220,8 +220,8 @@ class KidsCornerTest {
         }
     }
 
-    private val capped = Voyage(wardrobe = Wardrobe().after(Stop.PATCH, ride = 0))
-    private val hatted = capped.copy(wardrobe = capped.wardrobe.after(Stop.BAKERY, ride = 0))
+    private val capped = Voyage(wardrobe = Wardrobe().after(Stop.PATCH))
+    private val hatted = capped.copy(wardrobe = capped.wardrobe.after(Stop.BAKERY))
 
     @Test
     fun `the journey is read when somebody asks, away from the thread that draws, and then follows the games`() =
@@ -301,5 +301,40 @@ class KidsCornerTest {
         assertEquals(1L, page.visitEndsInMs())
         now += 2
         assertEquals("it stays over", 0L, page.visitEndsInMs())
+    }
+
+    @Test
+    fun `with the music off no tune is asked for`() {
+        val asked = mutableListOf<Tune>()
+        val music = object : KidsMusic by NoKidsMusic {
+            override fun play(tune: Tune) {
+                asked += tune
+            }
+        }
+        val page = KidsCorner(store, lock, SilentKidsVoice(), music = music)
+        page.hears(Tune.MAP)
+        page.change("test") { it.copy(music = false) }
+        page.hears(Tune.PARTY)
+        assertEquals(listOf(Tune.MAP), asked)
+    }
+
+    @Test
+    fun `what a child knows how to do is kept, and is in no report and no log`() {
+        val about = corner.diagnostics
+        Breadcrumbs.clear()
+        repeat(Guide.KNOWN) { corner.did(Act.STIR) }
+        val opened = KidsCorner(store, lock, SilentKidsVoice())
+        assertEquals(Guide.KNOWN, opened.progress.value.times(Act.STIR))
+        assertEquals(0, opened.progress.value.times(Act.EGGS))
+        assertEquals(about, corner.diagnostics)
+        assertFalse(Breadcrumbs.snapshot().any { "stir" in it.message.lowercase() })
+    }
+
+    @Test
+    fun `a grown-up opens any place, and the page and the games both see it`() {
+        corner.changeTheJourney("test") { it.openedAt(Stop.PARTY) }
+        assertEquals(Stop.PARTY, corner.voyage().train)
+        assertEquals(Stop.PARTY, corner.journey.value?.train)
+        assertNull("the first steps would still come before it", corner.voyage().lesson)
     }
 }

@@ -7,11 +7,15 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.control.JdkUpnpHttp
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
+import com.dewijones92.totum.playback.cast.control.SoundSent
+import com.dewijones92.totum.playback.cast.control.UpnpHttp
 import com.dewijones92.totum.playback.cast.control.startedFromTheBeginning
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
@@ -32,6 +36,9 @@ internal class NearbyCastSession(
     private val status: CastStatus,
     private val session: ScreenSession,
     private val totumTv: (DiscoveredDevice) -> CastControl? = { null },
+    private val upnpHttp: (timeoutMs: Int?) -> UpnpHttp = { ms ->
+        if (ms == null) JdkUpnpHttp() else JdkUpnpHttp(ms)
+    },
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -39,12 +46,23 @@ internal class NearbyCastSession(
     @Volatile
     private var activeDevice: DiscoveredDevice? = null
 
+    @Volatile
+    private var preferredSubtitleLanguage: String? = null
+
     private val attempts = ConnectAttempts(ioScope) { action -> main.post(action) }
 
     private val controlPlayer = CastControlPlayer(
         urlFor = { item, control ->
             val model = control.model ?: activeDevice?.model
-            streams.urlForNearby(item, model, control.format, control, control.playsOnlyFromThePhone)
+            streams.urlForNearby(
+                item = item,
+                model = model,
+                format = control.format,
+                takes = control,
+                onlyFromThePhone = control.playsOnlyFromThePhone,
+                to = activeDevice?.id.takeUnless { control.isAnOlderTotumTv },
+                subtitleLanguage = preferredSubtitleLanguage,
+            )
         },
         onLost = { reason -> handleConnectionLost(reason) },
         onVolumeChanged = { percent -> status.nearbyVolume(percent) },
@@ -53,9 +71,14 @@ internal class NearbyCastSession(
         onStartMissed = { mediaId, wantedMs -> status.nearbyProblem(startMissed(mediaId, wantedMs)) },
         sendings = status::sendings,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
+        onSubtitleLanguageChanged = { preferredSubtitleLanguage = it },
     )
 
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(controlPlayer, streams::timelineFor)
+
+    init {
+        status.onFileGone = controlPlayer::fileGone
+    }
 
     fun connect(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean = true) {
         Diag.log(
@@ -66,7 +89,7 @@ internal class NearbyCastSession(
         )
         attempts.abandon("\"${device.name}\" was chosen")
         status.nearbyProblem(null)
-        val control = defaultControlFor(device, credentials, totumTv)?.let { OriginalFirst(device.name, it) }
+        val control = defaultControlFor(device, credentials, upnpHttp, totumTv)?.let { OriginalFirst(device.name, it) }
         if (control == null) {
             val problem = "❌ ${device.name}: unsupported or incomplete ${device.protocol.name} target"
             Diag.warn(TAG, "dewidebug nearby connect aborted: $problem")
@@ -156,6 +179,17 @@ internal class NearbyCastSession(
         controlPlayer.setVolume(percent)
     }
 
+    private fun chooseSound(name: String?) {
+        val device = activeDevice
+        val choice = SoundSent.entries.firstOrNull { it.name == name }
+        if (device == null || choice == null) {
+            Diag.warn(TAG, "dewidebug nearby sound choice $name ignored: ${device?.name ?: "no device"}")
+            return
+        }
+        streams.chooseSound(device.id, choice)
+        controlPlayer.sendAgain()
+    }
+
     fun handleCommand(action: String, args: Bundle): Boolean = when (action) {
         ACTION_NEARBY_CONNECT -> {
             val device = NearbyCommandWire.deviceFrom(args)
@@ -179,6 +213,10 @@ internal class NearbyCastSession(
         ACTION_NEARBY_VOLUME -> {
             val percent = args.getInt(EXTRA_NEARBY_VOLUME_PERCENT, -1)
             if (percent >= 0) setVolume(percent)
+            true
+        }
+        ACTION_NEARBY_SOUND -> {
+            chooseSound(args.getString(EXTRA_NEARBY_SOUND_CHOICE))
             true
         }
         else -> false
@@ -215,6 +253,8 @@ internal class NearbyCastSession(
         const val ACTION_NEARBY_DISCONNECT: String = "com.dewijones92.totum.NEARBY_DISCONNECT"
         const val ACTION_NEARBY_ABANDON: String = "com.dewijones92.totum.NEARBY_ABANDON"
         const val ACTION_NEARBY_VOLUME: String = "com.dewijones92.totum.NEARBY_VOLUME"
+        const val ACTION_NEARBY_SOUND: String = "com.dewijones92.totum.NEARBY_SOUND"
+        const val EXTRA_NEARBY_SOUND_CHOICE: String = "nearby_sound_choice"
         const val EXTRA_NEARBY_CREDENTIALS: String = "nearby_credentials"
         const val EXTRA_NEARBY_REQUEST_ITEM: String = "nearby_request_item"
         const val EXTRA_NEARBY_WHY: String = "nearby_why"
@@ -223,13 +263,21 @@ internal class NearbyCastSession(
         internal fun defaultControlFor(
             device: DiscoveredDevice,
             credentials: HapCredentials?,
+            upnpHttp: (timeoutMs: Int?) -> UpnpHttp = { ms ->
+                if (ms == null) JdkUpnpHttp() else JdkUpnpHttp(ms)
+            },
             totumTv: (DiscoveredDevice) -> CastControl? = { null },
         ): CastControl? =
             when (device.protocol) {
                 DiscoveredProtocol.TOTUM_TV -> totumTv(device)
                 DiscoveredProtocol.DLNA -> {
                     val descUrl = device.descriptionUrl?.takeIf { it.isNotBlank() } ?: return null
-                    DlnaControl(descriptionUrl = descUrl, label = device.name)
+                    DlnaControl(
+                        descriptionUrl = descUrl,
+                        label = device.name,
+                        http = upnpHttp(null),
+                        loadHttp = upnpHttp(DlnaControl.LOAD_TIMEOUT_MS),
+                    )
                 }
                 DiscoveredProtocol.AIRPLAY -> {
                     AirPlayControl(
@@ -246,6 +294,9 @@ internal class NearbyCastSession(
             }
     }
 }
+
+/** One that does not say what it plays. It is sent our pieces only, and nothing is remembered against it. */
+private val CastControl.isAnOlderTotumTv: Boolean get() = way == SendWay.TOTUM_TV && canPlay == null
 
 internal object NearbyCommandWire {
     private const val KEY_ID = "nearby_id"

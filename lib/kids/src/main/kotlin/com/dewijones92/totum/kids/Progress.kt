@@ -52,6 +52,7 @@ public data class Progress(
     val practised: Set<String> = emptySet(),
     val cleanRounds: Int = 0,
     val rewards: Set<Reward> = emptySet(),
+    val known: Map<Act, Int> = emptyMap(),
 ) {
     public fun level(skill: Skill): Level = levels[skill.key] ?: Level()
 
@@ -99,6 +100,11 @@ public data class Progress(
         public const val MOST_PRACTISED: Int = 8
     }
 }
+
+public fun Progress.times(act: Act): Int = known[act] ?: 0
+
+public fun Progress.did(act: Act): Progress =
+    copy(known = known + (act to (times(act) + 1).coerceAtMost(Guide.KNOWN)))
 
 @Serializable
 public data class HowItGoes(val drivers: Map<String, Progress> = emptyMap()) {

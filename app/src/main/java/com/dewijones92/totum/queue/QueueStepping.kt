@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.PlayReason
+import com.dewijones92.totum.domain.toldTitle
 import com.dewijones92.totum.domain.word
 
 internal const val FORWARD = 1
@@ -27,9 +28,10 @@ private suspend fun PlaybackQueue.findAndPlay(direction: Int, keepTo: Listening?
     var passedOver = 0
     var stillToPass = landOn - 1
     val finished = mutableListOf<String>()
+    val walk = Walk()
     while (index in state.value.entries.indices) {
         val entry = state.value.entries[index]
-        val title = entry.item.item.title.take(STEP_TITLE_CHARS)
+        val title = entry.item.item.toldTitle.take(STEP_TITLE_CHARS)
         // Never advance onto the thing already playing. Belt and braces alongside the index
         // fix above: it also covers a duplicate that predates the de-duplication work.
         if (entry.item.item.id == playingId) {
@@ -37,11 +39,11 @@ private suspend fun PlaybackQueue.findAndPlay(direction: Int, keepTo: Listening?
         } else if (!keepTo.admits(entry.item)) {
             passedOver++
         } else if (direction == FORWARD && passOver(entry.item) != null) {
-            finished += "$title (${passOver(entry.item)})"
+            finished += "${entry.item.item.toldTitle.take(STEP_TITLE_CHARS)} (${passOver(entry.item)})"
         } else if (stillToPass > 0) {
             stillToPass--
             Diag.log("queue", "skipping past index $index \"$title\" without starting it; $stillToPass more to pass")
-        } else if (playAt(index, rollBackOnRefusal = true, reason = entry.arrived(direction))) {
+        } else if (starts(index, entry, direction, walk)) {
             val cursorNow = state.value.currentIndex
             if (cursorNow != index) {
                 Diag.log(
@@ -60,10 +62,6 @@ private suspend fun PlaybackQueue.findAndPlay(direction: Int, keepTo: Listening?
                     leavesGroupNote(snapshot.entries.getOrNull(from)?.group, entry.group),
             )
             return true
-        } else {
-            // An item the player would not start. Silent before, so "nothing playable after
-            // index 3" with a full queue gave no clue WHICH items were refused.
-            Diag.warn("queue", "index $index \"$title\" would not play; trying the one $way it")
         }
         index += direction
     }
@@ -73,6 +71,32 @@ private suspend fun PlaybackQueue.findAndPlay(direction: Int, keepTo: Listening?
             (if (passedOver > 0) " in ${keepTo?.word} ($passedOver ${keepTo?.other?.word} left queued)" else "") +
             finishedNote(finished),
     )
+    return false
+}
+
+/** What is remembered while a step looks for an item that plays. */
+private class Walk(var youTubeGaveNothing: Boolean = false)
+
+/**
+ * Starts the entry at [index], if it plays. While YouTube asks to wait, one item that it gives nothing for is enough:
+ * the ones after it are left alone, unless they play without asking.
+ */
+private suspend fun PlaybackQueue.starts(index: Int, entry: QueueEntry, direction: Int, walk: Walk): Boolean {
+    val title = entry.item.item.toldTitle.take(STEP_TITLE_CHARS)
+    if (walk.youTubeGaveNothing && youTubeAsksToWait() && asksYouTubeFor(entry.item)) {
+        Diag.warn(
+            "queue",
+            "dewidebug index $index \"$title\" is not asked for: YouTube asks to wait, and gave nothing for " +
+                "one before it",
+        )
+        return false
+    }
+    if (playAt(index, rollBackOnRefusal = true, reason = entry.arrived(direction))) return true
+    if (youTubeAsksToWait() && asksYouTubeFor(entry.item)) walk.youTubeGaveNothing = true
+    // An item the player would not start. Silent before, so "nothing playable after
+    // index 3" with a full queue gave no clue WHICH items were refused.
+    val way = if (direction == FORWARD) "after" else "before"
+    Diag.warn("queue", "index $index \"$title\" would not play; trying the one $way it")
     return false
 }
 

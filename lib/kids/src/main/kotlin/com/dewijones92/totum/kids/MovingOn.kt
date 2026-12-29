@@ -19,7 +19,7 @@ private fun Progress.ended(round: Round, effort: Effort, news: Int, day: Long): 
     val skill = Skill.of(round.game, round.language)
     val before = level(skill)
     val played = before.copy(rounds = before.rounds + 1, day = day)
-    val updated = with(skill, if (before.held) played else played.moved(round, effort, news))
+    val updated = with(skill, if (before.held) played else played.moved(round, effort, news)).did(round.game.act)
     val rung = Ladder.rung(round.game, before.step) ?: return updated
     val clean = if (effort.secondTries == 0 && round.isFullFor(rung)) cleanRounds + 1 else 0
     val withStreak = updated.copy(cleanRounds = clean)

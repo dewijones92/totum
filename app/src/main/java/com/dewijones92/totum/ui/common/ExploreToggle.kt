@@ -25,26 +25,38 @@ internal val LocalExploreMode = staticCompositionLocalOf<ExploreMode?> { null }
 
 @Composable
 fun ExploreToggle(from: String, modifier: Modifier = Modifier) {
-    val explore = LocalExploreMode.current ?: return
+    val item = exploreItem(from) ?: return
+    val on = item.on == true
+    IconToggleButton(
+        checked = on,
+        enabled = item.whyNot == null,
+        onCheckedChange = { item.onClick() },
+        modifier = modifier.testTag(item.tag).semantics { item.whyNot?.let { stateDescription = it } },
+    ) {
+        Icon(
+            imageVector = item.icon,
+            contentDescription = item.label,
+            tint = if (on) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+        )
+    }
+}
+
+@Composable
+internal fun exploreItem(from: String): MoreItem? {
+    val explore = LocalExploreMode.current ?: return null
     val on by explore.on.collectAsStateWithLifecycle()
     val telling = rememberTelling()
     val saidOn = stringResource(R.string.explore_on)
     val saidOff = stringResource(R.string.explore_off)
-    val reason = unavailableReason(PlayerFeature.EXPLORE)
-    IconToggleButton(
-        checked = on,
-        enabled = reason == null,
-        onCheckedChange = { enabled ->
-            explore.set(enabled, from)
-            telling.wentWell(if (enabled) saidOn else saidOff, "explore")
-        },
-        modifier = modifier.testTag("$EXPLORE_TOGGLE_TAG:$from").semantics { reason?.let { stateDescription = it } },
+    return MoreItem(
+        label = stringResource(R.string.explore_toggle),
+        icon = if (on) Icons.Filled.Explore else Icons.Outlined.Explore,
+        tag = "$EXPLORE_TOGGLE_TAG:$from",
+        on = on,
+        whyNot = unavailableReason(PlayerFeature.EXPLORE),
     ) {
-        Icon(
-            imageVector = if (on) Icons.Filled.Explore else Icons.Outlined.Explore,
-            contentDescription = stringResource(R.string.explore_toggle),
-            tint = if (on) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-        )
+        explore.set(!on, from)
+        telling.wentWell(if (on) saidOff else saidOn, "explore")
     }
 }
 

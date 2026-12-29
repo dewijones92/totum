@@ -49,6 +49,7 @@ import com.dewijones92.totum.theme.KidsTryAgain
 import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWindows
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 @Composable
@@ -67,12 +68,12 @@ internal fun PictureCard(
     faceDown: Boolean = false,
     asked: Clip? = null,
     mark: CardMark = CardMark.NONE,
-    hinted: Boolean = false,
     wobbleToken: Int = 0,
 ) {
     val lively = rememberLively()
     val wobble = rememberWobble(wobbleToken)
     val side = size.height
+    val hint = LocalHint.current.takeIf { it.spot == spot && mark != CardMark.RIGHT }
     val plan = CardPlan(LocalWritten.current.high(language))
     Box(
         modifier
@@ -95,13 +96,26 @@ internal fun PictureCard(
             }
             .sparkling(lively),
     ) {
-        if (hinted) HintHalo(spot, side, clock)
+        if (hint != null) HintHalo(spot, side, clock)
         CardFace(spot, side, drawn, clock, lively, window, faceDown, plan = plan, mark = mark)
         CardIndicator(spot, mark, side)
         number?.let { Number(it, side) }
         if (plan.tag > 0f) WordOnACard(word, DpSize(size.width * 0.9f, side * plan.tag), lights = word != asked)
+        if (hint?.hand == true) TouchHere(side * 0.42f, clock)
     }
 }
+
+@Composable
+private fun BoxScope.TouchHere(side: Dp, clock: FloatState) = Drawn(
+    "✋",
+    side,
+    Modifier.align(Alignment.BottomEnd).testTag(KIDS_HAND_TAG).graphicsLayer {
+        val press = abs(sin(clock.floatValue * 3f))
+        translationY = press * size.height * 0.16f
+        scaleX = 1.08f - press * 0.16f
+        scaleY = scaleX
+    },
+)
 
 @Composable
 internal fun CardFace(

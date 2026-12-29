@@ -263,6 +263,13 @@ still show a title.
 - **Test:** `DownloadGroupCardTest` now lays the list out 320 dp wide, and "a downloading row keeps real width for its title beside a
   long status" asserts the title is one line and wider than it is tall (the title is wrap-content, so its width is the width of its words, not a share of the list; old code gave 6 px wide, about 200 px tall). Run on the emulator by the orchestrator.
 
+## What acts on the list stays in reach (2026-12-28, ADR 326)
+
+- **The section chips, sort, filter, Try all again and Clear** are in the page's header. They slide away on scrolling down and come back with a
+  small scroll up. With TalkBack on or animations off they are the first row of the list, as before. Choosing a section starts at its top.
+- **The card of an open group of files stays at the top** while its files go by, in a short form: its name, how many files, and the fold. Closing
+  it there keeps your place and brings back the whole card, with its progress and its Cancel or Try again.
+
 ## A download file's name cannot be shared (2026-12-08, ADR 226)
 
 A file used to be named from the item id's `hashCode()`, so two ids that hash alike (`"Aa"` and `"BB"`) were fetched into one
@@ -460,10 +467,24 @@ selector log carries `deviceBestHeight=`. The same code runs for "At home" throu
 download logs that nothing falls back to the phone by itself. [ADR 194](../adr/0194-best-means-the-best-this-device-decodes-and-a-failure-says-why-and-offers-a-way-out.md).
 Test: `ABestDownloadIsTheBestThisDeviceDecodesTest`.
 
+**Since 28 December 2026 ([ADR 313](../adr/0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md)):**
+
+- The cap is on every download kept on this device: a height picked by hand, the copy taken from home, and the signed-in
+  fallback route too. It counts hardware reach, and only the codecs YouTube publishes at that height, so an AVC or HEVC
+  decoder that reaches 2160p no longer makes 4K VP9 look playable.
+- A copy meant for the Pi has no height cap: it is for the TVs. It still avoids the codecs the asking device cannot decode.
+- A YouTube copy at home that is taller than this device decodes is not streamed here; a smaller one comes from YouTube.
+  Listening, casting, and anything that comes in one size are unchanged. When the stream will not play (the video is gone, or
+  recovery gave up on it and no other picture is left), the taller copy is tried after all, with its picture. Only its sound plays
+  if this device then turns out not to show it.
+
+Tests: `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`, `ATallerCopyAtHomeIsTheLastWayLeftTest`, `PictureDecoderWatchTest`.
+
 ## A finished video remembers its height (2026-12-04, report #278, ADR 209)
 
 When `DefaultDownloadManager` records a finished video copy it asks one shared `VideoHeightProbe` (`:core:cast`, ffprobe on the
-first video stream) for the file's real height and stores it in `DownloadState.Downloaded.height`: the phone's Room column
+first video stream) for the file's real height (since 28 Dec 2026 its shorter side, so an upright 1080 × 1920 video is 1080p;
+heights stored earlier stay) and stores it in `DownloadState.Downloaded.height`: the phone's Room column
 `downloads.videoHeight` (schema 30, nullable), the Pi's JSON store, and the optional `HomeJob.height`. A sound-only copy never
 has one; a copy made before this change, or a file ffprobe could not read, says nothing about quality rather than guess (logged
 `dewidebug … height probe failed`). Rows and the About card show it (`📱 On this phone · Video · 720p · 412 MB`), and the item page can

@@ -11,6 +11,7 @@
     <string name="waiting_no_network">📡 This TV is not on a network. Connect it to the same Wi-Fi as your phone.</string>
     <string name="waiting_not_heard">📡 This TV cannot announce itself on the network just now, so a phone may not find it. Trying again…</string>
     <string name="waiting_not_allowed">🔒 Totum TV may not use the local network, so no phone can find it.</string>
+    <string name="waiting_others">🏠 Other apps can also send to this TV, over DLNA</string>
     <string name="waiting_allow">🔓 Allow it</string>
     <plurals name="waiting_forget">
         <item quantity="one">🗑️ Forget the phone paired with this TV</item>
@@ -18,8 +19,23 @@
     </plurals>
     <string name="waiting_forget_sure">⚠️ Press again to forget. They will need a new PIN.</string>
 
-    <string name="ready_always_on">✅ Always ready for your phone: on</string>
-    <string name="ready_always_off">⬜ Always ready for your phone: off</string>
+    <string name="settings_open">⚙️ Settings</string>
+    <string name="settings_title">⚙️ Settings</string>
+    <string name="settings_back">⬅️ Back</string>
+    <string name="others_on">✅ Other apps may send to this TV: on</string>
+    <string name="others_off">⬜ Other apps may send to this TV: off</string>
+    <string name="others_off_sure">⚠️ Press again to switch it off. Then only paired phones can play here.</string>
+    <string name="others_forget">🗑️ Forget %1$s (%2$s)</string>
+    <string name="others_forget_sure">⚠️ Press again to forget. This TV then asks about it again.</string>
+    <string name="others_which">ℹ️ Choose this TV in an app that speaks DLNA, or in Windows under “Cast to device”. Google Cast and AirPlay do not work here: Google and Apple keep the keys for them.</string>
+
+    <string name="asking_title">🙋 %1$s wants to play on this TV</string>
+    <string name="asking_why">It is the device at %1$s. Allow it, and this TV does not ask about it again.</string>
+    <string name="asking_yes">✅ Allow</string>
+    <string name="asking_no">⛔ Not now</string>
+
+    <string name="ready_always_on">✅ Always ready: on</string>
+    <string name="ready_always_off">⬜ Always ready: off</string>
     <string name="ready_off_sure">⚠️ Press again to switch it off. Then this TV no longer opens by itself.</string>
     <string name="ask_title">📺 May Totum TV open by itself?</string>
     <string name="ask_why">Then what you send from your phone comes straight onto the screen, also while another app is open. Turn on Totum TV on the next page.</string>
@@ -28,8 +44,9 @@
     <string name="ask_no_page">📺 This TV does not let apps open by themselves</string>
     <string name="ask_no_page_how">Open Totum TV here first, and then send something from your phone.</string>
     <string name="ask_understood">👍 All right</string>
-    <string name="note_ready">✅ Ready for your phone</string>
-    <string name="note_could_not_open">📱 Your phone sent something. Open Totum TV to see it.</string>
+    <string name="note_ready">✅ Ready for what you send to this TV</string>
+    <string name="note_asks">🙋 A device wants to play on this TV. Open Totum TV to answer.</string>
+    <string name="note_could_not_open">📺 Something was sent to this TV. Open Totum TV to see it.</string>
 
     <string name="pairing_title">🔐 %1$s wants to play on this TV</string>
     <string name="pairing_how">Type this PIN on the phone</string>
@@ -42,10 +59,15 @@
 
     <string name="ready_title">✅ Connected to %1$s</string>
     <string name="ready_how">Choose something to play on the phone.</string>
+    <string name="ready_how_there">Press play on that device.</string>
 
     <string name="playing_loading">⏳ Loading…</string>
     <string name="playing_paused">⏸️ Paused</string>
     <string name="playing_ended">🏁 Finished</string>
+    <string name="playing_no_picture">🙈 No picture: this TV cannot show %1$s</string>
+    <string name="playing_no_sound">🔇 No sound: this TV cannot play %1$s</string>
+    <string name="playing_too_slow">🐢 This TV is too slow for this picture (%1$s), so it may stutter</string>
     <string name="playing_from">📱 From %1$s</string>
+    <string name="playing_from_another">🏠 From %1$s</string>
     <string name="playing_back_again">⏹️ Press Back again to stop</string>
 </resources>

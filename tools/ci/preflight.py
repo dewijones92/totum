@@ -474,6 +474,10 @@ ALLOWED_MAXLINES = {
         ["maxLines = if (expanded) Int.MAX_VALUE else DESCRIPTION_COLLAPSED_LINES"],
         "the description collapses behind an explicit 'Show more', and clips rather than dotting",
     ),
+    "app/src/main/java/com/dewijones92/totum/ui/player/CommentCard.kt": (
+        ["maxLines = if (expanded) Int.MAX_VALUE else COMMENT_COLLAPSED_LINES"],
+        "a long comment collapses behind an explicit 'Show more', and clips rather than dotting",
+    ),
 }
 MAXLINES = re.compile(r"\bmaxLines\s*=\s*[^,\n]+")
 # Every spelling of an ellipsis overflow, not just the one in use. `StartEllipsis` and
@@ -1242,6 +1246,9 @@ SESSION_GETTERS_ON_THE_MAIN_THREAD = {
         "PcScreens or NearbyCastSession, HiddenPicture's handler and player listener)",
     "ItemActionButtons.kt:onCommand": SESSION_CALLBACK,
     "ListeningSwitchButton.kt:onCommand": SESSION_CALLBACK,
+    "OutsideJumps.kt:onPositionDiscontinuity": "a player listener; every player it is added to calls it on the main "
+        "looper",
+    "OutsideJumps.kt:tellTheApp": "the same listener; or a jump on the PC screen page, which PcScreens posts to main",
     "QueueSkipButtons.kt:tellTheApp": SESSION_CALLBACK + "; or the PC screen page's skip, which PcScreens posts to main",
     "RemoteTintedNotificationProvider.kt:tinted": "Media3 builds a notification, and hands over late artwork, on the "
         "player's thread",

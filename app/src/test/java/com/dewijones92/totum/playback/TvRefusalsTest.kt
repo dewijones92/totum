@@ -95,6 +95,35 @@ class TvRefusalsTest {
     }
 
     @Test
+    fun `a file that is gone is passed over with words that do not blame the TV`() = runTest(dispatcher) {
+        playing()
+
+        controller.refuseThere("Living room", "the file is no longer there", mayMoveOn = true, fileIsGone = true)
+        runCurrent()
+
+        assertEquals("two", current())
+        assertEquals(listOf("one"), told.filterIsInstance<QueueNotice.FileIsGone>().map { it.item.item.id.value })
+        assertEquals(emptyList<QueueNotice>(), told.filterIsInstance<QueueNotice.WouldNotPlayThere>())
+    }
+
+    @Test
+    fun `an item whose address ran out goes on from its place with a new one, and nobody is told`() =
+        runTest(dispatcher) {
+            playing()
+            controller.emitState(controller.state.value!!.copy(positionMs = 90_000))
+            controller.played.clear()
+
+            controller.refuseThere("Living room", "it ran out", mayMoveOn = false, wantsANewAddress = true)
+            runCurrent()
+
+            assertEquals("it was asked for again", 1, controller.played.size)
+            assertEquals("one", current())
+            assertEquals(90_000L, controller.lastStartPositionMs)
+            assertEquals("and it plays", true, controller.state.value?.wantsToPlay)
+            assertEquals(emptyList<QueueNotice>(), told)
+        }
+
+    @Test
     fun `it waits when it is the TV and not the item`() = runTest(dispatcher) {
         playing()
 

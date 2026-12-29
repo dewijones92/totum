@@ -125,6 +125,10 @@ jobs:
       - name: Play to it
         run: tools/ci/receivers/run.sh seen kodi-ubuntu
 
+      - name: Play every kind of file to fussy stand-ins
+        if: ${{ !cancelled() }}
+        run: tools/ci/receivers/fussy.sh seen
+
       - name: Say what is better or worse than on main
         if: ${{ !cancelled() }}
         env:
@@ -147,7 +151,7 @@ jobs:
   weekly:
     name: Say what the newest receivers no longer do
     needs: [android, kodi]
-    if: ${{ always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure') }}
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

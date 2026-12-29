@@ -1,12 +1,19 @@
 package com.dewijones92.totum.common
 
+/**
+ * [names] are private and can be ordinary words. A long one goes wherever it stands, as a secret does. A short one goes
+ * only where it is told as a name: alone in quotes, or as a `title=`. Anywhere else it stays.
+ */
 public class ReportRedactor(
     secrets: Collection<String> = emptyList(),
     hosts: Collection<String> = emptyList(),
     private val keepIdentifiers: Boolean = false,
+    names: Collection<String> = emptyList(),
 ) {
 
-    private val secretsByLength = secrets.map { it.trim() }.filter { it.length >= MIN_SECRET }
+    private val shortNames = names.map { it.trim() }.filter { it.length in 1 until MIN_SECRET }.toSet()
+
+    private val secretsByLength = (secrets + names).map { it.trim() }.filter { it.length >= MIN_SECRET }
         .distinct().sortedByDescending { it.length }
 
     private val hostsByLength = hosts.map { it.trim().removePrefix("https://").removePrefix("http://").trimEnd('/') }
@@ -17,6 +24,9 @@ public class ReportRedactor(
     public fun redact(text: String): String {
         var out = text
         secretsByLength.forEach { out = out.replace(it, SECRET) }
+        if (shortNames.isNotEmpty()) {
+            out = TOLD_AS_A_NAME.replace(out) { if (it.value in shortNames) SECRET else it.value }
+        }
         hostsByLength.forEach { host ->
             if ('.' !in host || '.' in out) out = out.replace(host, HOME_SERVER, ignoreCase = true)
         }
@@ -57,6 +67,10 @@ public class ReportRedactor(
 
         private const val MIN_SECRET = 6
         private const val MIN_HOST = 4
+
+        private val TOLD_AS_A_NAME =
+            Regex("""(?<=")[^"\\\r\n]{1,5}(?=\\?")|(?<=[tT]itle=)[^",;)\]\r\n]{1,5}(?=[,;)\]\r\n]|\z)""")
+
         private const val OCTET_MAX = 255
         private const val OCTETS = 4
         private const val IPV6_COLONS = 7
@@ -172,7 +186,13 @@ public class ReportRedactor(
 
         private val SECRET_WORDS = listOf("token", "secret", "password", "passwd", "api", "authorization", "cookie")
 
+        /** The id of a file on the phone, or its picture's address: what follows the number goes. */
+        private const val PHONE_FILE =
+            """(phone(?:-media\.totum\.invalid)?(?::|/|%3[Aa])(?:video|audio|photo)(?::|/|%3[Aa])[A-Za-z0-9_-]+)""" +
+                """\.[A-Za-z0-9_-]+"""
+
         private val SHARED_RULES: List<Rule> = listOf(
+            Rule(Regex(PHONE_FILE), Needs(".", words = listOf("phone")), "$1"),
             Rule(Regex("""(?i)(https?|ftp)://[^\s/@:"'<>]+:[^\s/@"'<>]+@"""), Needs(":/@"), "$1://"),
             Rule(
                 Regex(

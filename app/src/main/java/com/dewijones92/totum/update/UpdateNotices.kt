@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.update.FetchReason
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.notifications.DownloadNotifications
 
@@ -24,6 +25,9 @@ interface UpdateNews {
     fun refused(release: Release, why: String)
     fun failed(release: Release, why: String)
     fun stopped()
+
+    /** Why this version is fetched rather than the newest there is, in words for the progress strip. */
+    fun why(reason: FetchReason): String?
 }
 
 class UpdateNotices(private val context: Context) : UpdateNews {
@@ -45,6 +49,12 @@ class UpdateNotices(private val context: Context) : UpdateNews {
     override fun stopped() {
         runCatching { NotificationManagerCompat.from(context).cancel(NOTICE_ID) }
             .onFailure { Diag.warn(TAG, "download notice not cleared", it) }
+    }
+
+    override fun why(reason: FetchReason): String? = when (reason) {
+        FetchReason.NEWEST -> null
+        FetchReason.NEWEST_KNOWN -> context.getString(R.string.out_of_date_known_only)
+        FetchReason.FINISHING -> context.getString(R.string.out_of_date_finishing)
     }
 
     private fun post(release: Release, title: String, ongoing: Boolean = false, percent: Int? = null) {

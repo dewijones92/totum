@@ -2,11 +2,20 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.playback.cast.control.CanPlay
+import com.dewijones92.totum.playback.cast.control.CannotPlay
+import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.DecodedBy
+import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.Sounds
+import com.dewijones92.totum.playback.cast.control.Takes
+import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -94,6 +103,93 @@ class TotumTvControlTest {
     }
 
     @Test
+    fun `the phone knows what the TV said it plays`() {
+        val said = CanPlay(sound = listOf(CanPlay.Sound("audio/eac3", DecodedBy.SOFTWARE, channels = 8)))
+        player.plays = said
+
+        assertEquals(said, connected().canPlay)
+    }
+
+    @Test
+    fun `its own list answers what it hears, and is another one after an update`() {
+        val dts = CanPlay.Sound(Sounds.DTS, DecodedBy.SOFTWARE)
+        player.plays = CanPlay(sound = listOf(dts))
+        val control = connected()
+
+        assertEquals(Takes.YES, control.hears(Sounds.DTS))
+        assertEquals(Takes.NO, control.hears(Sounds.TRUE_HD))
+        assertTrue(control.playsWhatItCan)
+        val before = control.saysItTakes
+
+        player.plays = CanPlay(sound = listOf(dts, CanPlay.Sound(Sounds.TRUE_HD, DecodedBy.SOFTWARE)))
+        val updated = control().also { assertTrue(runSuspend { it.reachable() }) }
+        assertEquals(Takes.YES, updated.hears(Sounds.TRUE_HD))
+        assertNotEquals(before, updated.saysItTakes)
+    }
+
+    @Test
+    fun `a TV that lists pictures only leaves open what it hears`() {
+        player.plays = CanPlay(picture = listOf(CanPlay.Picture("video/avc", DecodedBy.HARDWARE)))
+
+        assertEquals(Takes.NOT_SAID, connected().hears(Sounds.DTS))
+    }
+
+    @Test
+    fun `a TV that says what it plays is given the original, unless it has no decoder for the picture`() {
+        val hevc = CanPlay.Picture("video/hevc", DecodedBy.HARDWARE, height = 1080)
+        player.plays = CanPlay(picture = listOf(hevc), sound = emptyList())
+        val control = connected()
+
+        assertNull(control.takesNone)
+        assertEquals(TakesFile.As("video/x-matroska"), control.takes(FileKind("video/x-matroska", "hvc1.1.6.L93")))
+        assertEquals(TakesFile.No(NoOriginal.NOT_ON_ITS_LIST), control.takes(FileKind("video/mp4", "av01.0.08M.08")))
+        assertEquals(TakesFile.As("video/x-msvideo"), control.takes(FileKind("video/x-msvideo")))
+        assertEquals(TakesFile.As("audio/flac"), control.takes(FileKind("audio/flac")))
+    }
+
+    @Test
+    fun `a list too long for the phone's door is left out, and the TV still comes`() {
+        player.plays = CanPlay(picture = List(500) { CanPlay.Picture("video/a-kind-$it", DecodedBy.HARDWARE) })
+
+        assertNull(connected().canPlay)
+    }
+
+    @Test
+    fun `what the TV cannot play comes with its kind, before the failure is told, and goes with the next load`() {
+        val control = connected()
+        val heard = CopyOnWriteArrayList<List<CannotPlay>>()
+        control.onEnded = { heard += control.cannotPlay }
+        control.loads()
+        eventually("the load arrives") { player.lastLoad != null }
+        val why = CannotPlay(CannotPlay.Part.PICTURE, CannotPlay.Why.NO_DECODER, "video/hevc", height = 2160, bits = 10)
+        val words = TvFailure(TvFailure.Kind.PICTURE, "HEVC 2160p")
+
+        player.becomes(TvPlayerNow(load = 1, failure = words, cannot = listOf(why)))
+        eventually("the phone hears it") { heard.isNotEmpty() }
+
+        assertEquals(listOf(listOf(why)), heard.toList())
+        control.loads()
+        assertEquals(emptyList<CannotPlay>(), control.cannotPlay)
+    }
+
+    @Test
+    fun `a film that plays without its sound is no failure, and says what is missing`() {
+        val control = connected()
+        control.load(CastLoad("http://203.0.113.9:1/c/t/a.mkv", "video/mp4", "A film", 0, true, playWhatYouCan = true))
+        eventually("the load arrives, marked") { player.lastLoad?.playWhatYouCan == true }
+        val why = CannotPlay(CannotPlay.Part.SOUND, CannotPlay.Why.NO_DECODER, "audio/ac4")
+
+        player.becomes(TvPlayerNow(load = 1, positionMs = 1_000, playing = true, cannot = listOf(why)))
+        eventually("the phone hears it") { control.cannotPlay == listOf(why) }
+
+        assertEquals(true, control.reading()?.playing)
+        assertTrue(ended.isEmpty())
+        control.loads()
+        eventually("the next load is not marked") { player.lastLoad?.load == 2L }
+        assertFalse(player.lastLoad!!.playWhatYouCan)
+    }
+
+    @Test
     fun `an honest end is an end`() {
         val control = connected()
         control.loads()
@@ -158,8 +254,13 @@ class TotumTvControlTest {
     }
 
     @Test
-    fun `a Totum TV is given no original yet`() {
-        assertEquals(NoOriginal.THIS_WAY_CANNOT_CARRY_IT, connected().takesNone)
+    fun `an older TV, which does not say what it plays, is given no original`() {
+        val older = connected()
+
+        assertEquals(NoOriginal.THIS_WAY_CANNOT_CARRY_IT, older.takesNone)
+        assertEquals(Takes.NOT_SAID, older.hears(Sounds.DTS))
+        assertNull(older.saysItTakes)
+        assertFalse("it does not know the word", older.playsWhatItCan)
     }
 
     @Test

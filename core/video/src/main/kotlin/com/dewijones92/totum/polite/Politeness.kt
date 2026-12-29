@@ -16,6 +16,10 @@ class Politeness(
     val quiet: Boolean
         get() = (gate.slowDown.value?.untilMs ?: 0) > now()
 
+    /** Whether YouTube told us to wait, in either way: too many requests, or a check for bots. */
+    val asksToWait: Boolean
+        get() = quiet || (botBackOff.until.value ?: 0) > now()
+
     fun gated(engine: YtDlpEngine): YtDlpEngine = PoliteYtDlpEngine(engine, gate, botBackOff)
 
     fun gated(client: OkHttpClient.Builder): OkHttpClient.Builder =

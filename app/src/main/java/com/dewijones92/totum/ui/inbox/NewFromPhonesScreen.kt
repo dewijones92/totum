@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
@@ -39,6 +40,8 @@ import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.LocalNow
 import com.dewijones92.totum.ui.common.MediaItemRow
+import com.dewijones92.totum.ui.common.listActions
+import com.dewijones92.totum.ui.common.rememberActionsInReach
 import com.dewijones92.totum.ui.common.rowFacts
 import kotlinx.coroutines.async
 
@@ -86,7 +89,9 @@ fun NewFromPhonesScreen(container: AppContainer, onBack: () -> Unit, modifier: M
                     Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.inbox_refresh))
                 }
             }
-            LazyColumn(Modifier.fillMaxSize().testTag(NEW_FROM_PHONES_LIST_TAG)) {
+            val listState = rememberLazyListState()
+            val actionsInReach = rememberActionsInReach(listState)
+            LazyColumn(Modifier.fillMaxSize().testTag(NEW_FROM_PHONES_LIST_TAG), listState) {
                 item {
                     Text(
                         stringResource(R.string.inbox_intro),
@@ -110,7 +115,7 @@ fun NewFromPhonesScreen(container: AppContainer, onBack: () -> Unit, modifier: M
                     NewFromPhonesNotice.NONE -> Unit
                 }
                 if (entries.isNotEmpty()) {
-                    item {
+                    listActions(actionsInReach) {
                         TextButton(
                             onClick = { hub?.received?.dismissAll("the New page's Dismiss all") },
                             modifier = Modifier.padding(horizontal = 8.dp),

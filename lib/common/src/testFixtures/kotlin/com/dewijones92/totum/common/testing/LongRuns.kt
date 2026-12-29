@@ -21,6 +21,7 @@ public object LongRuns {
 
     /** For the rules both kinds of redactor have, and the ones of a state dump. Made when asked, to hold no memory. */
     private fun identifiersKept() = listOf(
+        "phone:audio:42.$RUN",
         "token=$RUN",
         "api_key: $RUN",
         "${RUN}_token=$VALUE",

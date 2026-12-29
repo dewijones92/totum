@@ -63,11 +63,13 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.innertube.actions.VideoRating
 import com.dewijones92.totum.innertube.comments.Comment
+import com.dewijones92.totum.innertube.comments.CommentSort
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.isLoading
@@ -150,9 +152,10 @@ internal fun FullPlayerOverlay(
 ) {
     var fullscreenMode by rememberFullscreenMode(state, gestureLocked = lock?.locked == true)
     val fullscreen = fullscreenMode != FullscreenMode.WINDOWED
+    val singing = rememberSinging(state)
     KeepScreenOnForVideo(
-        playing = state.hasVideo && state.isPlaying,
-        fullscreen = fullscreen,
+        playing = (state.hasVideo || singing.on) && state.isPlaying,
+        fullscreen = fullscreen || singing.on,
         where = "the player",
     )
     // `videoPlayer` is non-null only for a video; only a video can go fullscreen.
@@ -165,8 +168,29 @@ internal fun FullPlayerOverlay(
     // is handled by the same window that hosts the app — a Dialog sub-window
     // would stay portrait-sized and leave the video in a stale frame.
     val videoSettings = rememberVideoSettings(state, quality, onSetSpeed, onSetSubtitleLanguage)
-    BackHandler { if (fullscreen) fullscreenMode = FullscreenMode.WINDOWED else onDismiss() }
-    FullscreenEffect(active = fullscreen, lockLandscape = fullscreenMode == FullscreenMode.MANUAL)
+    val surfaceControls = PlayerSurfaceControls(
+        state = state,
+        settings = videoSettings,
+        quality = quality,
+        sleepTimer = sleepTimer,
+        toggles = toggles,
+        watchActions = watchActions,
+        onStartSleep = onStartSleep,
+        onStopSleepAfterItem = onStopSleepAfterItem,
+        onCancelSleep = onCancelSleep,
+        onSetSpeed = onSetSpeed,
+        onSeekTo = onSeekTo,
+        onMore = onMore,
+        onSing = singing.open,
+    )
+    BackHandler {
+        when {
+            singing.on -> singing.close()
+            fullscreen -> fullscreenMode = FullscreenMode.WINDOWED
+            else -> onDismiss()
+        }
+    }
+    FullscreenEffect(active = fullscreen || singing.on, lockLandscape = fullscreenMode == FullscreenMode.MANUAL)
     Surface(modifier = Modifier.fillMaxSize().testTag(FULL_PLAYER_TAG)) {
         // Bound to `player`, not `videoPlayer`, so the surface survives an item change:
         // rebuilding it across the gap is a visible flicker on every auto-advance. The
@@ -185,33 +209,27 @@ internal fun FullPlayerOverlay(
                 onSeekBackward = onSeekBackward,
                 onSeekForward = onSeekForward,
                 lock = lock,
+                controls = surfaceControls,
             )
+        } else if (singing.on) {
+            SingAlongScreen(surfaceControls, singing.close) {
+                TransportControls(state, onTogglePlayPause, onSeekBackward, onSeekForward)
+            }
         } else {
             IdleBlackout(active = videoPlayer != null && state.isPlaying) {
                 DraggablePlayerContent(
-                    state = state,
+                    controls = surfaceControls,
                     videoPlayer = videoPlayer,
                     comments = comments,
                     replies = replies,
                     related = related,
-                    watchActions = watchActions,
-                    quality = quality,
-                    sleepTimer = sleepTimer,
                     queue = queue,
                     onEnterFullscreen = { fullscreenMode = FullscreenMode.MANUAL },
                     onDismiss = onDismiss,
                     onPlayRelated = onPlayRelated,
-                    onStartSleep = onStartSleep,
-                    onStopSleepAfterItem = onStopSleepAfterItem,
-                    onCancelSleep = onCancelSleep,
                     onTogglePlayPause = onTogglePlayPause,
-                    onSeekTo = onSeekTo,
                     onSeekBackward = onSeekBackward,
                     onSeekForward = onSeekForward,
-                    onSetSpeed = onSetSpeed,
-                    onSetSubtitleLanguage = onSetSubtitleLanguage,
-                    onMore = onMore,
-                    toggles = toggles,
                 )
             }
         }
@@ -227,32 +245,21 @@ internal fun FullPlayerOverlay(
  */
 @Composable
 private fun DraggablePlayerContent(
-    state: PlaybackState,
+    controls: PlayerSurfaceControls,
     videoPlayer: Player?,
     comments: CommentsState,
     replies: CommentReplies,
     related: RelatedState,
-    watchActions: WatchActions,
-    quality: QualityControl,
-    sleepTimer: State<SleepTimerState>,
     queue: QueueControls,
     onEnterFullscreen: () -> Unit,
     onDismiss: () -> Unit,
     onPlayRelated: (MediaItem) -> Unit,
-    onStartSleep: (Duration) -> Unit,
-    onStopSleepAfterItem: () -> Unit,
-    onCancelSleep: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
-    onSetSpeed: (Float) -> Unit,
-    onSetSubtitleLanguage: (String?) -> Unit,
-    onMore: (() -> Unit)?,
-    toggles: PlaybackToggles,
 ) {
+    val state = controls.state
     val drag = rememberStageDragDismiss(onDismiss)
-    val videoSettings = rememberVideoSettings(state, quality, onSetSpeed, onSetSubtitleLanguage)
     // The screen takes its colour from what is playing — see [rememberPlayerBackdrop], including
     // the one switch that reverts it to a fixed brand gradient.
     val backdrop = rememberPlayerBackdrop(state.artworkUrl, MaterialTheme.colorScheme.primary)
@@ -273,15 +280,15 @@ private fun DraggablePlayerContent(
         PlayerStage(
             state = state,
             videoPlayer = videoPlayer,
-            settings = videoSettings,
+            settings = controls.settings,
             dragHandle = { content -> Box(drag.handle) { content() } },
             onEnterFullscreen = onEnterFullscreen,
             onDismiss = onDismiss,
             onTogglePlayPause = onTogglePlayPause,
-            onSeekTo = onSeekTo,
+            onSeekTo = controls.onSeekTo,
             onSeekBackward = onSeekBackward,
             onSeekForward = onSeekForward,
-            onMore = onMore,
+            onMore = controls.onMore,
         )
 
         // Wrapped rather than padded per-child: PlayerDetails emits into this column's
@@ -292,26 +299,16 @@ private fun DraggablePlayerContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PlayerDetails(
-                state = state,
-                settings = videoSettings,
+                controls = controls,
                 controlsOverlaid = videoPlayer != null,
                 comments = comments,
                 replies = replies,
                 related = related,
-                watchActions = watchActions,
-                quality = quality,
-                sleepTimer = sleepTimer,
                 queue = queue,
                 onPlayRelated = onPlayRelated,
-                onStartSleep = onStartSleep,
-                onStopSleepAfterItem = onStopSleepAfterItem,
-                onCancelSleep = onCancelSleep,
                 onTogglePlayPause = onTogglePlayPause,
-                onSeekTo = onSeekTo,
                 onSeekBackward = onSeekBackward,
                 onSeekForward = onSeekForward,
-                onSetSpeed = onSetSpeed,
-                toggles = toggles,
             )
         }
     }
@@ -371,27 +368,19 @@ private fun ColumnScope.PlayerStage(
  */
 @Composable
 private fun PlayerDetails(
-    state: PlaybackState,
-    settings: VideoSettings,
+    controls: PlayerSurfaceControls,
     controlsOverlaid: Boolean,
     comments: CommentsState,
     replies: CommentReplies,
     related: RelatedState,
-    watchActions: WatchActions,
-    quality: QualityControl,
-    sleepTimer: State<SleepTimerState>,
     queue: QueueControls,
     onPlayRelated: (MediaItem) -> Unit,
-    onStartSleep: (Duration) -> Unit,
-    onStopSleepAfterItem: () -> Unit,
-    onCancelSleep: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
-    onSetSpeed: (Float) -> Unit,
-    toggles: PlaybackToggles,
 ) {
+    val state = controls.state
+    val settings = controls.settings
     Spacer(Modifier.height(if (state.hasVideo) 16.dp else 32.dp))
     val subtitleMenu: @Composable () -> Unit = { if (settings.subtitles.isNotEmpty()) SubtitleMenu(settings) }
     val destinationStrip = LocalDestinationStrip.current
@@ -406,26 +395,38 @@ private fun PlayerDetails(
     // Audio: seek + transport sit below the artwork (video has them overlaid).
     if (!controlsOverlaid) {
         Spacer(Modifier.height(24.dp))
-        SeekBar(state, onSeekTo)
+        SeekBar(state, controls.onSeekTo)
         Spacer(Modifier.height(24.dp))
         TransportControls(state, onTogglePlayPause, onSeekBackward, onSeekForward)
     }
 
     Spacer(Modifier.height(16.dp))
-    PlayerQuickStrip(state, quality, sleepTimer, toggles, onStartSleep, onStopSleepAfterItem, onCancelSleep, onSetSpeed)
+    PlayerQuickStrip(controls)
 
     // Like / dislike / Watch Later — signed-in write actions for anything from YouTube, a song
     // playing as sound included.
-    if (state.kind == MediaKind.VIDEO && watchActions.canAct) {
+    if (state.kind == MediaKind.VIDEO && controls.watchActions.canAct) {
         Spacer(Modifier.height(16.dp))
-        WatchActionButtons(watchActions)
+        WatchActionButtons(controls.watchActions)
     }
 
     Spacer(Modifier.height(16.dp))
-    PlayerTabs(state, PlayerTabContent(queue, related, onPlayRelated, comments, replies, watchActions, onSeekTo))
+    PlayerTabs(
+        state,
+        PlayerTabContent(
+            queue,
+            related,
+            onPlayRelated,
+            comments,
+            replies,
+            controls.watchActions,
+            controls.onSeekTo,
+            controls.onSing,
+        ),
+    )
 
     Spacer(Modifier.height(24.dp))
-    SecondaryControls(toggles)
+    SecondaryControls(controls.toggles)
 }
 
 /**
@@ -464,6 +465,9 @@ internal fun NotesChaptersAndSponsors(
     }
 }
 
+/** The menu of the group that a row of Up next is in: which group, whether it is open, and what closes it. */
+typealias GroupMenuSlot = @Composable (group: QueueGroup, open: Boolean, onClose: () -> Unit) -> Unit
+
 /** The up-next queue and its interactions, for the full player's queue list. */
 data class QueueControls(
     val upNext: List<QueueEntry>,
@@ -473,6 +477,7 @@ data class QueueControls(
     val onPlayInstead: ((Int) -> Unit)? = null,
     val onPlayingAfterThis: ((Int) -> Unit)? = null,
     val skips: Map<MediaItemId, SkipWhy> = emptyMap(),
+    val groupMenu: GroupMenuSlot? = null,
 ) {
     companion object {
         /** No queue (previews). */
@@ -499,21 +504,23 @@ data class WatchActions(
     }
 }
 
-/** Reply-thread interactions for the comments list — expand/collapse and paging. */
 data class CommentReplies(
     val threads: Map<String, RepliesState>,
     val onToggle: (Comment) -> Unit,
     val onLoadMore: (String) -> Unit,
     val onWanted: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onSelectSort: (CommentSort) -> Unit = {},
+    val onLoadMoreComments: () -> Unit = {},
+    val onRetryReplies: (Comment) -> Unit = {},
 ) {
     companion object {
-        /** Replies disabled (previews / no interactions). */
         val None: CommentReplies = CommentReplies(emptyMap(), {}, {})
     }
 }
 
 @Composable
-private fun WatchActionButtons(actions: WatchActions) {
+internal fun WatchActionButtons(actions: WatchActions) {
     val scheme = MaterialTheme.colorScheme
     val liked = actions.rating == VideoRating.LIKE
     val disliked = actions.rating == VideoRating.DISLIKE

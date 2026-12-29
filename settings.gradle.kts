@@ -7,7 +7,14 @@ pluginManagement {
                 includeGroupByRegex("com\\.google.*")
             }
         }
-        mavenCentral()
+        // Google's copy of Maven Central, asked first; why, and why in this order: ADR 328.
+        maven {
+            name = "MavenCentralCopy"
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            allowInsecureContinueWhenDisabled = true
+        }
+        // Goes on as well, because the foojay plugin is only on the portal below.
+        mavenCentral { allowInsecureContinueWhenDisabled = true }
         gradlePluginPortal()
     }
 }
@@ -20,6 +27,12 @@ dependencyResolutionManagement {
                 includeGroupByRegex("com\\.android.*")
                 includeGroupByRegex("com\\.google.*")
             }
+        }
+        // Google's copy of Maven Central, as above.
+        maven {
+            name = "MavenCentralCopy"
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            allowInsecureContinueWhenDisabled = true
         }
         mavenCentral()
     }
@@ -45,6 +58,8 @@ include(":lib:exsurge")
 include(":lib:reminders")
 include(":lib:dailyalarms")
 include(":lib:kids")
+include(":lib:extractors")
+include(":lib:media3-ffmpeg")
 include(":lib:stats")
 include(":lib:innertube")
 include(":lib:sabr")

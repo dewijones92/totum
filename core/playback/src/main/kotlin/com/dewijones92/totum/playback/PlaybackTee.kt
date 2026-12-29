@@ -12,6 +12,7 @@ import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.safeCopy
 import com.dewijones92.totum.domain.ByteRange
 import com.dewijones92.totum.domain.PlayerSpot
 import com.dewijones92.totum.domain.STREAM_COPY_SUFFIX
@@ -90,7 +91,7 @@ public object PlaybackTee : StreamTee {
         refusals.remove(id)
         val earlier = offers.put(id, Offer(key, url, length, itag, fill))
         if (earlier?.key != key) {
-            teeable.value = offers.keys.toSet()
+            tellTeeable()
             Diag.log(
                 "tee",
                 "dewidebug $id: its audio (itag $itag, $length bytes) streams through the playback cache, " +
@@ -101,8 +102,14 @@ public object PlaybackTee : StreamTee {
         }
     }
 
+    /** Streams open and end on several threads, so the last one to change something also tells it last. */
+    @Synchronized
+    private fun tellTeeable() {
+        teeable.value = offers.keys.safeCopy().toSet()
+    }
+
     private fun refuse(id: String, key: String, why: String, what: String) {
-        if (offers.remove(id) != null) teeable.value = offers.keys.toSet()
+        if (offers.remove(id) != null) tellTeeable()
         if (refusals.put(id, Refusal(key, why))?.key == key) return
         Diag.log(
             "tee",
@@ -190,7 +197,7 @@ public object PlaybackTee : StreamTee {
         } catch (e: IOException) {
             if (!mayFetch()) return paused()
             offers.remove(itemId)
-            teeable.value = offers.keys.toSet()
+            tellTeeable()
             TeeOutcome.Failed("${e.javaClass.simpleName}: ${e.message}")
         }
     }

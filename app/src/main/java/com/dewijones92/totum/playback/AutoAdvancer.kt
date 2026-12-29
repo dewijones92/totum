@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.word
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -51,9 +52,15 @@ internal class AutoAdvancer(
     private val sleepsAfter: (MediaItemId) -> Boolean = { false },
     private val explore: suspend (MediaItemId) -> Boolean = { false },
     private val otherKindLeft: () -> Pair<Listening, Int>? = { null },
+    /** Items that would not play in any way, which is no end: nothing of them was played. */
+    private val nothingLeftOf: Flow<MediaItemId> = emptyFlow(),
+    private val isStillPlaying: (MediaItemId) -> Boolean = { true },
 ) {
     @Volatile var choosesNext: Boolean = false
         private set
+
+    /** Whether something played since the queue last went round, or it would go round items that all fail. */
+    private var somethingPlayed = false
 
     fun start() {
         // Said out loud so "nothing ended" and "the advancer was not running" stop looking
@@ -61,21 +68,19 @@ internal class AutoAdvancer(
         // it showed no end-of-video at all, and without this line there is no way to tell
         // that apart from a collector that never started or was cancelled.
         Diag.log("advance", "watching for end of playback (auto-play next is ${onOrOff()})")
+        scope.launch { nothingLeftOf.collect(::goPast) }
         scope.launch {
             events.collect { event ->
+                if (event is PlaybackEvent.Ended || event is PlaybackEvent.CrossedOver) somethingPlayed = true
                 when (event) {
                     is PlaybackEvent.Ended -> if (sleepsAfter(event.itemId)) {
                         Diag.log("advance", "not advancing past ${event.itemId.value}: the sleep timer stops after it")
                     } else {
-                        choosesNext = true
-                        try {
-                            advancePast(event)
-                        } finally {
-                            choosesNext = false
-                        }
+                        choosing { advancePast(event) }
                     }
                     is PlaybackEvent.CarriedOn -> Unit
-                    is PlaybackEvent.CouldNotPlay -> Unit
+                    // The queue goes on with what is left of the item. If that is nothing, [nothingLeftOf] says so.
+                    is PlaybackEvent.CouldNotPlay, is PlaybackEvent.PictureLeftOut -> Unit
                     is PlaybackEvent.RefusedThere -> Unit
                     is PlaybackEvent.CrossedOver -> Diag.log(
                         "advance",
@@ -84,6 +89,44 @@ internal class AutoAdvancer(
                 }
             }
         }
+    }
+
+    private suspend fun <T> choosing(next: suspend () -> T): T {
+        choosesNext = true
+        return try {
+            next()
+        } finally {
+            choosesNext = false
+        }
+    }
+
+    /**
+     * Past an item that would not play. Repeat one and Explore do not count here: the one would try it for ever, and
+     * the other follows on something that was watched.
+     */
+    private suspend fun goPast(failed: MediaItemId) {
+        val staysBecause = when {
+            !isStillPlaying(failed) -> "something else was chosen since"
+            !isEnabled() -> "auto-play next is off"
+            sleepsAfter(failed) -> "the sleep timer stops after it"
+            else -> null
+        }
+        val moved = staysBecause == null && choosing {
+            goesRound(repeat().repeatsGroup) { restartGroup(failed) } ||
+                advance() ||
+                goesRound(repeat().repeatsQueue, fromTheTop)
+        }
+        Diag.log(
+            "advance",
+            "dewidebug ${failed.value} would not play -> " +
+                if (moved) "the queue goes on" else "it stops here: ${staysBecause ?: "nothing else in it would play"}",
+        )
+    }
+
+    private suspend fun goesRound(repeats: Boolean, start: suspend () -> Boolean): Boolean {
+        val started = repeats && somethingPlayed && start()
+        if (started) somethingPlayed = false
+        return started
     }
 
     private fun onOrOff(): String = if (isEnabled()) "on" else "off"

@@ -18,9 +18,11 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.playback.cast.CastVpnCheck
+import com.dewijones92.totum.playback.cast.WifiLanNetwork
 import com.dewijones92.totum.playback.cast.discovery.AirPlayFeatures
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.cast.discovery.KeptThroughMisses
 import com.dewijones92.totum.playback.cast.discovery.NearbyDeduplicator
 import com.dewijones92.totum.playback.cast.discovery.SsdpDiscovery
 import com.dewijones92.totum.playback.cast.tv.TvWire
@@ -71,6 +73,7 @@ internal data class NearbyMergeCounts(
 interface NearbyScanner {
     val devices: StateFlow<List<DiscoveredDevice>>
     val vpnBlockingLan: StateFlow<Boolean>
+    val vpnActive: StateFlow<Boolean>
     suspend fun selectChromecastRoute(routeId: String): Boolean
     fun letGoOfChromecastRoute(routeId: String)
 }
@@ -78,11 +81,14 @@ interface NearbyScanner {
 class EmptyNearbyScanner(
     initial: List<DiscoveredDevice> = emptyList(),
     initialVpnBlocking: Boolean = false,
+    initialVpnActive: Boolean = initialVpnBlocking,
 ) : NearbyScanner {
     val mutableDevices: MutableStateFlow<List<DiscoveredDevice>> = MutableStateFlow(initial)
     override val devices: StateFlow<List<DiscoveredDevice>> = mutableDevices
     val mutableVpnBlockingLan: MutableStateFlow<Boolean> = MutableStateFlow(initialVpnBlocking)
     override val vpnBlockingLan: StateFlow<Boolean> = mutableVpnBlockingLan
+    val mutableVpnActive: MutableStateFlow<Boolean> = MutableStateFlow(initialVpnActive)
+    override val vpnActive: StateFlow<Boolean> = mutableVpnActive
     val selectedRoutes: MutableList<String> = mutableListOf()
     val letGoRoutes: MutableList<String> = mutableListOf()
     var onSelected: (String) -> Boolean = { true }
@@ -111,8 +117,14 @@ class AndroidNearbyScanner(
     atHome: StateFlow<Boolean>,
     scope: CoroutineScope,
     searchWanted: Flow<Boolean> = flowOf(true),
-    private val ssdpScan: (NetworkInterface?) -> List<DiscoveredDevice> = { iface ->
-        SsdpDiscovery.scan(bindInterface = iface)
+    private val ssdpScan: (NetworkInterface?) -> List<DiscoveredDevice>? = { iface ->
+        val app = context.applicationContext
+        val wifiNetwork = WifiLanNetwork.activeWifiNetwork(app)
+        SsdpDiscovery.scan(
+            http = WifiLanNetwork.upnpHttp(app),
+            bindInterface = iface,
+            bindSocket = { socket -> WifiLanNetwork.bindSocket(app, socket, wifiNetwork) },
+        )
     },
 ) : NearbyScanner {
 
@@ -153,12 +165,15 @@ class AndroidNearbyScanner(
         merged
     }.pausedUnless(searchWanted).stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    override val vpnBlockingLan: StateFlow<Boolean> = vpnBlockingFlow()
+    override val vpnBlockingLan: StateFlow<Boolean> = vpnStateFlow { CastVpnCheck.isVpnBlockingLan(appContext) }
         .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
-    private fun vpnBlockingFlow(): Flow<Boolean> = callbackFlow {
+    override val vpnActive: StateFlow<Boolean> = vpnStateFlow { CastVpnCheck.isVpnActive(appContext) }
+        .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    private fun vpnStateFlow(read: () -> Boolean): Flow<Boolean> = callbackFlow {
         fun check() {
-            trySend(runCatching { CastVpnCheck.isVpnBlockingLan(appContext) }.getOrDefault(false))
+            trySend(runCatching(read).getOrDefault(false))
         }
         check()
         val cm = appContext.getSystemService(ConnectivityManager::class.java)
@@ -462,14 +477,15 @@ class AndroidNearbyScanner(
         }
         emit(emptyList())
         val wifi = appContext.getSystemService(WifiManager::class.java)
+        val kept = KeptThroughMisses()
         while (currentCoroutineContext().isActive) {
-            val found = scanDlnaWithLock(wifi)
-            emit(found)
+            val network = WifiLanNetwork.activeWifiNetwork(appContext)
+            emit(kept.after(scanDlnaWithLock(wifi), network))
             delay(SSDP_RESCAN_MS)
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun scanDlnaWithLock(wifi: WifiManager?): List<DiscoveredDevice> {
+    private fun scanDlnaWithLock(wifi: WifiManager?): List<DiscoveredDevice>? {
         val lock = runCatching {
             wifi?.createMulticastLock(MULTICAST_LOCK_TAG)?.apply {
                 setReferenceCounted(false)
@@ -478,29 +494,16 @@ class AndroidNearbyScanner(
         }.onFailure { err ->
             Diag.warn(TAG, "dewidebug nearby MulticastLock acquire failed: ${err.message}")
         }.getOrNull()
-        val wifiIface = findActiveWifiInterface(appContext)
+        val wifiIface = WifiLanNetwork.activeWifiInterface(appContext)
         return try {
             runCatching { ssdpScan(wifiIface) }.onFailure { err ->
                 Diag.warn(TAG, "dewidebug nearby SSDP scan threw: ${err.message}", err)
-            }.getOrDefault(emptyList())
+            }.getOrNull()
         } finally {
             runCatching {
                 if (lock?.isHeld == true) lock.release()
             }
         }
-    }
-
-    private fun findActiveWifiInterface(context: Context): NetworkInterface? {
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
-        val wifiName = runCatching {
-            cm.allNetworks.firstNotNullOfOrNull { net ->
-                val caps = cm.getNetworkCapabilities(net)
-                val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
-                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-                if (isWifi) cm.getLinkProperties(net)?.interfaceName else null
-            }
-        }.getOrNull() ?: return null
-        return runCatching { NetworkInterface.getByName(wifiName) }.getOrNull()
     }
 
     companion object {

@@ -57,7 +57,7 @@ internal fun DeviceQueuePage(container: AppContainer, id: String, modifier: Modi
 }
 
 @Composable
-private fun rememberDeviceSurface(
+internal fun rememberDeviceSurface(
     targets: TargetsRepository,
     id: String,
     state: State<TargetState?>,

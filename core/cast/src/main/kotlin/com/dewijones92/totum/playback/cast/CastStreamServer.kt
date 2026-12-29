@@ -10,11 +10,13 @@ import com.dewijones92.totum.domain.pictureAt
 import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.CastProblem
-import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.TakesFiles
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -39,6 +41,9 @@ public data class CastItem(
     public val ladder: List<CastRung> = emptyList(),
     public val durationMs: Long? = null,
     public val subtitles: List<CastSubtitleSource> = emptyList(),
+    public val defaultSubtitleLanguage: String? = null,
+    /** Whether the item has one at all, also when only its sound is wanted. */
+    public val picture: Picture = Picture.UNKNOWN,
 )
 
 public fun CastItem.soundOnly(): CastItem = copy(listening = true, ladder = emptyList())
@@ -73,9 +78,14 @@ public class CastStreamServer(
     private val subtitlesFrom: ((String, String?) -> UpstreamReply)? = null,
     private val lookMs: Long = LOOK_MS,
     private val boosts: (mediaId: String) -> Boolean = { false },
+    private val memory: SendingMemory = SendingMemory(now = now),
+    /** The source itself, never what is held of it here. */
+    atTheSource: (String, String?) -> UpstreamReply = upstream,
 ) {
     private val videos = TvVideos(tvs)
     private val facts = SendingFacts(tvs)
+    private val inTheFilm = FilmSubtitles(tools)
+    private val source = TheSource(atTheSource, lookMs)
 
     @Volatile
     public var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)? = null
@@ -149,43 +159,42 @@ public class CastStreamServer(
         }
     }
 
-    public fun shareMedia(file: File): String? {
-        val base = boundBase() ?: run {
-            Diag.warn(
-                "cast",
-                "dewidebug media ${file.name}: no address a speaker or TV can reach (not on Wi-Fi?); not shared",
-            )
-            return null
-        }
-        val url = files.open(file, base, random.token(), Sharing.MEDIA) ?: return null
-        holdWhileFilesAreFetched()
-        return url
-    }
+    public fun shareMedia(file: File): String? = share(file, Sharing.MEDIA)?.also { holdWhileFilesAreFetched() }
 
-    public fun sharePicture(file: File): String? {
-        val base = boundBase() ?: run {
-            Diag.warn(
-                "cast",
-                "dewidebug picture ${file.name}: no address a screen can reach (not on Wi-Fi?); not shared",
-            )
-            return null
+    public fun sharePicture(file: File): String? = share(file, Sharing.PICTURE)
+
+    private fun share(file: File, what: Sharing): String? {
+        val base = boundBase()
+        if (base == null) {
+            Diag.warn("cast", "dewidebug ${file.name}: no address a TV can reach (not on Wi-Fi?); not shared as $what")
         }
-        return files.open(file, base, random.token(), Sharing.PICTURE)
+        return base?.let { files.open(file, it, random.token(), what) }
     }
 
     public fun timelineFor(mediaId: String): CastTimeline? = latest[mediaId]?.audio?.timeline
 
     private val ceilings = ConcurrentHashMap<String, PictureCeiling>()
     private val steppingDown = ConcurrentHashMap.newKeySet<String>()
+    private val versions = ConcurrentHashMap<String, Int>()
+    private val movingOn = ConcurrentHashMap.newKeySet<String>()
+    private val soundOnlyNext = ConcurrentHashMap.newKeySet<String>()
+    private val whyConverted = ConcurrentHashMap<String, Reason>()
 
+    /** For a stall. It is no refusal, so nothing is kept against the TV and no other way of sending is tried. */
     public fun stepDown(mediaId: String): CastStep? {
+        val session = latest[mediaId]
+        if (session?.rungs?.changesByItself() == true) return null
+        return lowerPicture(mediaId, "the TV keeps stalling", session?.relay?.measuredKbps()) { Why(Reason.TOO_SLOW) }
+    }
+
+    private fun lowerPicture(mediaId: String, because: String, measured: Int? = null, tell: () -> Why?): CastStep? {
         val rungs = latest[mediaId]?.rungs
         val from = rungs?.rungs?.firstOrNull()?.first
-        val lower = rungs?.nextCeiling()
+        val lower = rungs?.nextCeiling(measured)
         if (from == null || lower == null) {
             Diag.log(
                 "cast",
-                "$mediaId: stalled, but there is no lower picture to send " +
+                "$mediaId: $because, but there is no lower picture to send " +
                     "(sending ${from?.label ?: "no ladder picture"}; the pictures this TV could be sent: " +
                     "${rungs?.showableSummary() ?: "no session"}); it keeps going as it is",
             )
@@ -193,11 +202,12 @@ public class CastStreamServer(
         }
         ceilings[mediaId] = lower
         steppingDown.add(mediaId)
-        tvs.sendings(mediaId)?.tryAnotherWay(mediaId, Why(Reason.TOO_SLOW))
+        tell()?.let { tvs.sendings(mediaId)?.tryAnotherWay(mediaId, it) }
         Diag.warn(
             "cast",
             "$mediaId: stepping down from ${from.label}${from.fps?.let { " @${it}fps" }.orEmpty()} " +
-                "to ${lower.text} because the TV keeps stalling [ceiling now ${lower.text}]",
+                "to ${lower.text} because $because [ceiling now ${lower.text}, " +
+                "measured ${measured?.let { "${it}kbps" } ?: "nothing yet"}]",
         )
         return CastStep(from.quality, lower.height, toFps = lower.fps)
     }
@@ -218,10 +228,10 @@ public class CastStreamServer(
             Diag.log("cast", "$mediaId: nothing here can re-send it with another codec; leaving it as it is")
             return
         }
-        stepDownCodec(mediaId, session)?.let { handler(mediaId, it) }
+        stepDownCodec(mediaId, session) { Why(Reason.DID_NOT_START) }?.let { handler(mediaId, it) }
     }
 
-    private fun stepDownCodec(mediaId: String, session: Session): CastStep? {
+    private fun stepDownCodec(mediaId: String, session: Session, tell: () -> Why?): CastStep? {
         val sent = session.rungs.rungs.firstOrNull()?.first
         val family = VideoCodecFamily.of(sent?.codec)
         val tv = session.tvScreen()
@@ -261,13 +271,97 @@ public class CastStreamServer(
         codecSteps.merge(mediaId, 1, Int::plus)
         triedAfterwards[mediaId] = tv.model to family
         steppingDown.add(mediaId)
-        tvs.sendings(mediaId)?.tryAnotherWay(mediaId, Why(Reason.DID_NOT_START))
+        tell()?.let { tvs.sendings(mediaId)?.tryAnotherWay(mediaId, it) }
         Diag.warn(
             "cast",
             "$mediaId: ${tv.model} did not start ${sent.label}; trying ${next.label} instead " +
                 "(set aside so far: ${refusals.refusedFor(tv.model).joinToString { it.name }})",
         )
         return CastStep(sent.quality, next.height, toCodec = to, refusedCodec = family)
+    }
+
+    private fun anotherVersion(mediaId: String, tell: () -> Why?): CastStep? {
+        val session = latest[mediaId] ?: return null
+        val tried = versions[mediaId] ?: 0
+        if (tried >= MAX_VERSIONS) {
+            Diag.log("cast", "dewidebug $mediaId: $tried other versions were refused too; no more of them")
+            return null
+        }
+        awaiting("the look at the versions of $mediaId", lookMs, letItFinish = true) { session.ready() }
+        val step = stepDownCodec(mediaId, session, tell) ?: lowerPicture(mediaId, "the TV refused it", tell = tell)
+        return step?.also { versions[mediaId] = tried + 1 }
+    }
+
+    /** For a TV that is sent the item again and again, not way by way. Says in words what it gets the next time. */
+    public fun refusedThere(mediaId: String): String? {
+        val session = latest[mediaId]
+        val trouble = sourceTrouble(mediaId)
+        val why = when {
+            session == null -> "nothing of it is served from here"
+            !session.wasAskedFor -> "the TV fetched nothing of it, so it is no word about the format"
+            trouble != null -> trouble.why
+            session.item.listening || session.item.picture == Picture.NO -> "its sound alone was refused too"
+            else -> null
+        }
+        if (why != null || session == null) {
+            Diag.log("cast", "dewidebug $mediaId: the TV would not play it, and it is not sent another way: $why")
+            return null
+        }
+        val step = anotherVersion(mediaId) { Why(Reason.REFUSED) }
+        if (step != null) return listOfNotNull(step.toText, step.toCodec?.name).joinToString(" · ")
+        soundOnlyNext.add(mediaId)
+        steppingDown.add(mediaId)
+        tvs.sendings(mediaId)?.tryAnotherWay(mediaId, Why(Reason.REFUSED))
+        Diag.warn("cast", "dewidebug $mediaId: the TV refused every picture of it, so its sound goes alone")
+        return "sound only"
+    }
+
+    /** For an error on the way: whether it is the source of what is sent, and not the TV. Asks it, so it can wait. */
+    public fun sourceTrouble(mediaId: String): WhyItFailed? =
+        latest[mediaId]?.let { ways.trouble(it.item, url = "") }
+
+    public fun walk(wanted: WantedThere): SendingWalk = SendingWalk(wanted, ways, memory)
+
+    public fun chooseSound(receiver: String, choice: SoundSent): Unit = memory.choose(receiver, choice)
+
+    private val ways: Ways = object : Ways {
+        override fun look(wanted: WantedThere, item: CastItem, anyway: Boolean): Look =
+            originals.look(item, wanted.receiver, boundBase(), wanted.takes, anyway)
+
+        override fun give(look: Look.Whole, wanted: WantedThere): Original.Given {
+            val mediaId = look.item.mediaId
+            return originals.give(look, wanted.receiver, random.token(), again = mediaId in movingOn).also {
+                latest.remove(mediaId)
+                host.hold(true)
+            }
+        }
+
+        override fun pieces(item: CastItem, format: CastFormat, why: Reason?): String? {
+            if (why == null) whyConverted.remove(item.mediaId) else whyConverted[item.mediaId] = why
+            return pieces(item, format, hasAnotherWay = true)
+        }
+
+        override fun anotherVersion(mediaId: String): Boolean =
+            this@CastStreamServer.anotherVersion(mediaId) { null } != null
+
+        override fun trouble(item: CastItem, url: String): WhyItFailed? =
+            source.trouble(item.separateAudioUrl?.takeIf { item.listening } ?: item.uri, originals.brokeOff(url))
+
+        override fun <T> movingOn(mediaId: String, why: Why, open: () -> T): T {
+            tvs.sendings(mediaId)?.run {
+                tryAnotherWay(mediaId, why)
+                about(mediaId) { copy(without = emptyList(), soundOffer = null) }
+            }
+            movingOn.add(mediaId)
+            return try {
+                open()
+            } finally {
+                movingOn.remove(mediaId)
+            }
+        }
+
+        override fun tell(mediaId: String, facts: Sending.() -> Sending) =
+            this@CastStreamServer.facts.about(mediaId, facts)
     }
 
     private fun beat() {
@@ -292,12 +386,13 @@ public class CastStreamServer(
         val ceiling: PictureCeiling?,
         val format: CastFormat,
         val triedAfter: Pair<String, VideoCodecFamily>? = null,
+        private val hasAnotherWay: Boolean = false,
     ) {
         fun tvScreen(): CastScreen? = tvs.current(item.mediaId)?.screen
 
         private fun screen() = format.screenFor(tvScreen()?.let(refusals::appliedTo))
 
-        private fun fileScreen() = format.screenForFiles(tvScreen()?.let(refusals::appliedTo))
+        private fun fileScreen() = format.screenForFiles(tvScreen()?.let(refusals::appliedTo), hasAnotherWay)
 
         val rungs = CastRungs(
             item.mediaId,
@@ -316,7 +411,7 @@ public class CastStreamServer(
         val subtitles = if (cuts) {
             emptyList()
         } else {
-            item.subtitles + fromTheFile(videoUrl, item.mediaId)
+            item.subtitles + inTheFilm.inside(videoUrl, item.mediaId)
         }
 
         @Volatile var videoRequests = 0
@@ -338,6 +433,10 @@ public class CastStreamServer(
         @Volatile private var unreachable: SourceUnreachable? = null
 
         @Volatile private var letGo = false
+
+        @Volatile var wasAskedFor = false
+
+        @Volatile private var soundKind: String? = null
 
         val meter = FetchedMeter(later, now) { soFar ->
             ifLatest { facts.about(item.mediaId) { copy(fetched = soFar) } }
@@ -407,9 +506,9 @@ public class CastStreamServer(
         private fun sentSound(): Part = Part.Sent(
             Shape(codec = "AAC", container = Container.MP4.name, channels = audio.format.channels),
             Made.Converted(
-                from = Shape(),
+                from = Shape(codec = SendingFacts.nameOfSound(soundKind)),
                 why = Why(
-                    when {
+                    whyConverted[item.mediaId] ?: when {
                         boosts(item.mediaId) -> Reason.BOOST_IS_ON
                         cuts -> Reason.SILENCE_SKIPPING_IS_ON
                         else -> Reason.NEARLY_EVERY_DEVICE_PLAYS_IT
@@ -457,8 +556,9 @@ public class CastStreamServer(
                 "; sound only"
             }
             Diag.warn("cast", "${item.mediaId}: $what$why", e)
-            val reason = if (cannotConnect != null) Reason.SOURCE_NOT_REACHED else Reason.CANNOT_BE_READ
-            ifLatest { facts.picture(item.mediaId, Part.LeftOut(Why(reason, e.message.orEmpty()))) }
+            val left = cannotConnect?.let { Why(Reason.SOURCE_NOT_REACHED, it.reason) }
+                ?: CastFailures.whyOf(SourceGone.orSame(url, e))
+            ifLatest { facts.picture(item.mediaId, Part.LeftOut(left)) }
         }
 
         private fun chooseRung(url: String): Boolean {
@@ -492,15 +592,20 @@ public class CastStreamServer(
                     "${item.mediaId}: $answer (read in ${System.currentTimeMillis() - started}ms)",
                 )
             } catch (e: UnreadableLayout) {
-                Diag.warn(
-                    "cast",
-                    "${item.mediaId}: cannot cut the downloaded file as the TV asks (${e.message}); " +
-                        "repackaging it whole",
-                )
-                repackaging(percent = 0)
-                repackagedWhole = true
-                layout = localVideo(source)?.takeIf { shows(it.codecs, it.height) }
+                wrappedWhole(source, e.message.orEmpty())
             }
+        }
+
+        private fun wrappedWhole(source: File, because: String): Boolean {
+            Diag.warn(
+                "cast",
+                "${item.mediaId}: cannot cut the downloaded file as the TV asks ($because); repackaging it whole",
+            )
+            repackaging(percent = 0)
+            repackagedWhole = true
+            val whole = localVideo(source) ?: return false
+            layout = whole.takeIf { shows(it.codecs, it.height) }
+            return true
         }
 
         private fun repackaging(percent: Int) = ifLatest { facts.repackaging(item.mediaId, percent) }
@@ -508,34 +613,45 @@ public class CastStreamServer(
         private fun use(found: FoundVideo, file: File?) {
             when (found) {
                 is FoundVideo.Remuxed -> {
-                    val family = VideoCodecFamily.of(found.video.codecs)
-                    val showable = fileScreen()?.canDecode(found.video.codecs, found.video.height) ?: true
-                    if (showable && family != null && !format.cutsFilesOf(family)) {
-                        throw UnreadableLayout(
-                            "${format.name} does not cut a ${family.name} file (${found.video.codecs}) into segments",
-                        )
-                    }
-                    if (shows(found.video.codecs, found.video.height, forFile = true)) {
-                        remuxed = found.video
-                        Diag.log(
-                            "cast",
-                            "dewidebug ${item.mediaId}: ${format.name} cuts this ${family?.name ?: "unknown"} file " +
-                                "(${found.video.codecs}) into segments for ${tvScreen()?.label ?: "an unknown screen"}",
-                        )
-                    }
+                    soundKind = found.video.sound
+                    useRemuxed(found.video)
                 }
-                is FoundVideo.Fragmented ->
+                is FoundVideo.Fragmented -> {
+                    soundKind = found.sound
                     layout = found.layout
                         .takeIf { shows(it.codecs, it.height, it.container, forFile = true) }
                         ?.also { videoFile = file }
-                is FoundVideo.Unsendable -> refuse(
-                    "in the ${found.container} container, which Totum can't send",
-                    "its bytes say ${found.container} with a video track; only a WebM, MP4 or MKV can be cut",
-                    Reason.THIS_WAY_CANNOT_CARRY_IT,
-                    Shape(container = found.container),
-                )
+                }
+                is FoundVideo.Unsendable -> {
+                    soundKind = found.sound
+                    if (file == null || !wrappedWhole(file, "it is in the ${found.container} container")) {
+                        refuse(
+                            "in the ${found.container} container, which Totum can't send",
+                            "its bytes say ${found.container} with a video track; only a WebM, MP4 or MKV can be cut",
+                            Reason.THIS_WAY_CANNOT_CARRY_IT,
+                            Shape(container = found.container),
+                        )
+                    }
+                }
                 is FoundVideo.NoPicture -> noteNoPicture(found.why)
             }
+        }
+
+        private fun useRemuxed(video: RemuxedVideo) {
+            val family = VideoCodecFamily.of(video.codecs)
+            val showable = fileScreen()?.canDecode(video.codecs, video.height) ?: true
+            if (showable && family != null && !format.cutsFilesOf(family)) {
+                throw UnreadableLayout(
+                    "${format.name} does not cut a ${family.name} file (${video.codecs}) into segments",
+                )
+            }
+            if (!shows(video.codecs, video.height, forFile = true)) return
+            remuxed = video
+            Diag.log(
+                "cast",
+                "dewidebug ${item.mediaId}: ${format.name} cuts this ${family?.name ?: "unknown"} file " +
+                    "(${video.codecs}) into segments for ${tvScreen()?.label ?: "an unknown screen"}",
+            )
         }
 
         private fun noteNoPicture(why: String) {
@@ -591,6 +707,7 @@ public class CastStreamServer(
             val remuxed = VideoRemux.videoOnly(tools, source, "${item.mediaId}/$token", durationUs, ::repackaging)
                 ?: return null
             videoFile = remuxed
+            videoReader = RangeReader { span -> LocalRanges.bytes(remuxed, span) }
             return StreamLayouts.probe { span -> LocalRanges.bytes(remuxed, span) }
         }
 
@@ -648,7 +765,7 @@ public class CastStreamServer(
             segmentSamples = audio.segmentSamples,
         )
 
-        private fun durationMs(): Long =
+        fun durationMs(): Long =
             audio.durationUs.takeIf { it != UNKNOWN_US }?.div(Http.MILLIS) ?: item.durationMs ?: 0L
 
         @Synchronized
@@ -715,30 +832,43 @@ public class CastStreamServer(
 
         fun sendsPicture(): Boolean = hlsPicture() != null
 
+        private fun defaultSubtitleIndex(): Int? =
+            HlsPlaylist.defaultSubtitleIndex(subtitles, item.defaultSubtitleLanguage)
+
         fun hls(what: String): String? {
             val picture = hlsPicture()
             val text = when {
                 picture == null && what == CastFormat.HLS_VIDEO -> null
                 picture == null -> soundPlaylist().also { logPlaylist(it, "sound only") }
-                what == CastFormat.HLS.file -> HlsPlaylist.master(
-                    picture,
-                    processedSound(),
-                    CastFormat.HLS_VIDEO,
-                    CastFormat.HLS_SOUND,
-                ).also { logMaster(picture) }
+                what == CastFormat.HLS.file -> {
+                    val defaultSub = defaultSubtitleIndex()
+                    HlsPlaylist.master(
+                        picture,
+                        processedSound(),
+                        CastFormat.HLS_VIDEO,
+                        CastFormat.HLS_SOUND,
+                        subtitles = subtitles,
+                        defaultSubtitleIndex = defaultSub,
+                    ).also { logMaster(picture, defaultSub) }
+                }
                 what == CastFormat.HLS_VIDEO -> picture.playlist
                 else -> soundPlaylist().also { logPlaylist(it, "its sound") }
             }
             return text
         }
 
-        private fun logMaster(picture: HlsPicture) {
-            val dropped = subtitles.size
-            val left = if (dropped > 0) "; $dropped subtitle track(s) are not carried by HLS" else ""
+        private fun logMaster(picture: HlsPicture, defaultSub: Int?) {
+            val subsNote = if (subtitles.isNotEmpty()) {
+                val langs = subtitles.joinToString { it.language ?: "und" }
+                val picked = defaultSub?.let { subtitles[it].language ?: "#$it" } ?: "none"
+                "; ${subtitles.size} subtitle track(s) [$langs] (default=$picked)"
+            } else {
+                ""
+            }
             Diag.log(
                 "cast",
                 "${item.mediaId}: HLS master with a picture (${picture.codecs} ${picture.width}x${picture.height}, " +
-                    "${picture.bandwidth / KBPS}kbps) and the processed sound$left",
+                    "${picture.bandwidth / KBPS}kbps) and the processed sound$subsNote",
             )
         }
 
@@ -801,12 +931,11 @@ public class CastStreamServer(
         val listening: Boolean,
         val ladder: List<CastRung> = emptyList(),
         val pictureWhy: String,
+        val hasAnotherWay: Boolean = false,
     )
 
-    private fun Sources.pictureSoFar(): Part = when {
-        video != null -> Part.Unknown
-        else -> SendingFacts.noPicture(listening)
-    }
+    private fun Sources.pictureSoFar(item: CastItem): Part =
+        if (video != null) Part.Unknown else SendingFacts.noPicture(item)
 
     private fun sourcesFor(item: CastItem): Sources? {
         val uri = item.uri
@@ -833,51 +962,14 @@ public class CastStreamServer(
         }
     }
 
-    private val preparing = ConcurrentHashMap.newKeySet<String>()
-
-    private fun fromTheFile(videoUrl: String?, mediaId: String): List<CastSubtitleSource> {
-        val tools = tools ?: return emptyList()
-        if (videoUrl?.startsWith("http") == true) {
-            Diag.log(
-                "cast",
-                "$mediaId: a streamed file's own subtitle tracks cannot be pulled out without reading all of it, " +
-                    "so only sidecar subtitle files reach the TV",
-            )
-        }
-        val path = videoUrl?.takeIf { !it.startsWith("http") }?.let(::pathOf) ?: return emptyList()
-        val file = File(path).takeIf(EmbeddedSubtitles::supports) ?: return emptyList()
-        if (!EmbeddedSubtitles.isDone(tools, file)) {
-            if (preparing.add(file.path)) {
-                Diag.log(
-                    "cast",
-                    "dewidebug $mediaId: the film's own subtitles are not saved yet (${file.name}); " +
-                        "saving them now in one pass for the next cast",
-                )
-                Thread(
-                    {
-                        try {
-                            EmbeddedSubtitles.prepare(tools, file)
-                        } finally {
-                            preparing.remove(file.path)
-                        }
-                    },
-                    "embedded-subs"
-                )
-                    .start()
-            }
-            return emptyList()
-        }
-        return EmbeddedSubtitles.kept(tools, file).map { kept ->
-            CastSubtitleSource(kept.file.path, kept.language, null)
-        }.also { Diag.log("cast", "$mediaId: ${it.size} subtitle track(s) from the film itself") }
+    public fun urlFor(item: CastItem, format: CastFormat = CastFormat.DASH): String? {
+        if (!soundOnlyNext.remove(item.mediaId)) return pieces(item, format)
+        return pieces(item.soundOnly(), format)
+            ?.also { facts.about(item.mediaId) { copy(picture = Part.LeftOut(Why(Reason.REFUSED))) } }
     }
 
-    public fun urlFor(item: CastItem, format: CastFormat = CastFormat.DASH): String? {
+    private fun pieces(item: CastItem, format: CastFormat, hasAnotherWay: Boolean = false): String? {
         val manifest = LocalManifests.manifestAt(item.uri)
-        if (manifest != null && format != CastFormat.DASH) {
-            Diag.log("cast", "${item.mediaId}: a live manifest cannot be given as ${format.name}; given as it is")
-            return null
-        }
         if (manifest == null && HlsRelay.needs(item.uri)) return relayHls(item)
         val sources = if (manifest == null) sourcesFor(item) ?: return null else null
         val base = boundBase() ?: run {
@@ -888,12 +980,20 @@ public class CastStreamServer(
         if (manifest != null || sources == null) {
             server.start(port)
             host.hold(true)
-            return manifest?.let { live.open(item.mediaId, it, base, random.token()) }
+            return manifest?.let { liveFor(item, it, base, format) }
         }
-        return "$base/c/${open(item, sources, base, format)}/${format.file}"
+        return "$base/c/${open(item, sources.copy(hasAnotherWay = hasAnotherWay), base, format)}/${format.file}"
     }
 
-    public fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
+    private fun liveFor(item: CastItem, manifest: String, base: String, format: CastFormat): String? =
+        if (format == CastFormat.DASH) {
+            live.open(item.mediaId, manifest, base, random.token())
+        } else {
+            live.openAsHls(item, manifest, base, random.token())
+                ?.also { facts.givenAsItIs(item.mediaId, relayed = true, again = item.mediaId in movingOn) }
+        }
+
+    internal fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
         val given = originals.open(item, owner, random.token(), boundBase(), takes)
         if (given is Original.Given) {
             latest.remove(item.mediaId)
@@ -901,13 +1001,6 @@ public class CastStreamServer(
         }
         return given
     }
-
-    public fun loadOf(
-        given: Original.Given,
-        title: String,
-        startAtMs: Long,
-        otherWay: (atMs: Long) -> CastLoad?,
-    ): CastLoad = originals.loadOf(given, title, startAtMs, otherWay)
 
     private fun noAddress(item: CastItem) {
         reach.noAddress()
@@ -986,7 +1079,7 @@ public class CastStreamServer(
         val status = replyStatus(reply)
         when {
             status >= Http.CLIENT_ERROR -> {
-                failures.failed(mediaId, what, IOException("the source answered $status for $what"))
+                failures.failed(mediaId, what, SourceSaidNo(status))
                 return reply
             }
             what == HlsRelay.ENTRY -> {
@@ -1009,6 +1102,7 @@ public class CastStreamServer(
             session.close()
         }
         latest.remove(mediaId)
+        whyConverted.remove(mediaId)
         videos.forget(mediaId)
         failures.forget(mediaId)
         // An item that steps down is let go only to be sent again, so what was tried stays told.
@@ -1019,9 +1113,9 @@ public class CastStreamServer(
     private fun open(item: CastItem, sources: Sources, base: String, format: CastFormat): String {
         server.start(port)
         val token = random.token()
-        val again = item.mediaId in steppingDown || originals.isRefused(item.mediaId)
+        val again = item.mediaId in steppingDown || item.mediaId in movingOn
         val session = sessionFor(token, item, sources, format)
-        facts.opened(item.mediaId, sources.pictureSoFar(), again)
+        facts.opened(item.mediaId, sources.pictureSoFar(item), again)
         sessions[token] = session
         latest[item.mediaId] = session
         kept.opened(token).mapNotNull { sessions.remove(it) }.forEach { left ->
@@ -1051,6 +1145,7 @@ public class CastStreamServer(
             videos.forget(item.mediaId)
             codecSteps.remove(item.mediaId)
             triedAfterwards.remove(item.mediaId)
+            versions.remove(item.mediaId)
         }
         return Session(
             token,
@@ -1061,6 +1156,7 @@ public class CastStreamServer(
             ceilings[item.mediaId],
             format,
             triedAfterwards[item.mediaId].takeIf { reload },
+            sources.hasAnotherWay,
         )
     }
 
@@ -1071,6 +1167,9 @@ public class CastStreamServer(
         startWatch.clear()
         codecSteps.clear()
         triedAfterwards.clear()
+        versions.clear()
+        soundOnlyNext.clear()
+        whyConverted.clear()
         live.clear()
         hlsCasts.clear()
         originals.clear()
@@ -1101,6 +1200,7 @@ public class CastStreamServer(
             return HttpReply.Bytes(Http.NOT_FOUND, "text/plain", "no such cast".toByteArray())
         }
         kept.askedFor(session.token)
+        session.wasAskedFor = true
         val what = parts.drop(2).joinToString("/")
         reach.reached(session.item.mediaId, request.from)
         val started = System.currentTimeMillis()
@@ -1160,12 +1260,27 @@ public class CastStreamServer(
         val unreachable = SourceReach.inChain(cause)
         when {
             unreachable != null -> failures.unreachable(session.item.mediaId, what, unreachable)
-            SoundDecoders.missing(cause) == null -> failures.failed(session.item.mediaId, what, cause)
+            SoundDecoders.missing(cause) == null ->
+                failures.failed(session.item.mediaId, what, SourceGone.orSame(session.audioSource, cause))
         }
     }
 
     private fun subtitle(session: Session, what: String): HttpReply {
-        val index = what.removePrefix("subtitles/").removeSuffix(".vtt").toIntOrNull()
+        val name = what.removePrefix("subtitles/")
+        if (name.endsWith(".m3u8")) {
+            val index = name.removeSuffix(".m3u8").toIntOrNull()
+            val config = index?.let(session.subtitles::getOrNull) ?: return notFound()
+            val known = session.durationMs().takeIf { it > 0 }
+            val playlist = HlsPlaylist.subtitleMedia("$index.vtt", known)
+            Diag.log(
+                "cast",
+                "dewidebug ${session.item.mediaId}: HLS subtitle playlist $index " +
+                    "(${config.language ?: "no language"}) durationMs=${known ?: "unknown"}",
+            )
+            return HttpReply.Bytes(Http.OK, CastFormat.HLS_MIME, playlist.toByteArray(Charsets.UTF_8))
+        }
+        if (!name.endsWith(".vtt")) return notFound()
+        val index = name.removeSuffix(".vtt").toIntOrNull()
         val config = index?.let(session.subtitles::getOrNull) ?: return notFound()
         return SubtitleFiles.reply(config, session.item.mediaId, subtitlesFrom ?: Upstream::get)
     }
@@ -1232,6 +1347,7 @@ public class CastStreamServer(
         public const val DEFAULT_PORT: Int = 8765
         public const val LOOK_MS: Long = 3_000L
         private const val MAX_CODEC_STEPS = 2
+        private const val MAX_VERSIONS = 3
         private const val HEARTBEAT_MS = 10_000L
         private const val MINUTE_MS = 60_000L
         internal const val FILES_QUIET_MS = 10 * MINUTE_MS

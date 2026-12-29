@@ -62,6 +62,7 @@ import com.dewijones92.totum.data.targets.markLabel
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbyDropdownItems
+import com.dewijones92.totum.ui.cast.rememberVpnSearchGuard
 
 internal fun Long.asColour(): Color = Color(toInt())
 
@@ -78,8 +79,8 @@ internal fun Target.chipLabel(power: TargetPower = TargetPower.ON): String {
 fun TargetChips(targets: TargetsRepository, modifier: Modifier = Modifier) {
     val nearby = LocalNearbyDevices.current
     val nearbyDevices = nearby?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
-    val nearbyConnected = nearby?.connectedDeviceName?.collectAsStateWithLifecycle()?.value
-    val hasNearby = nearbyDevices.isNotEmpty() || nearbyConnected != null
+    val castingTo = castingToNow()
+    val hasNearby = nearbyDevices.isNotEmpty() || castingTo != null
     if (!targets.available && !hasNearby) return
     val listed by targets.targets.collectAsStateWithLifecycle()
     val offered by targets.options.collectAsStateWithLifecycle()
@@ -111,6 +112,7 @@ fun TargetChips(targets: TargetsRepository, modifier: Modifier = Modifier) {
                 connection = null,
                 onClick = { targets.choosePhone() },
             )
+            castingTo?.let { NearbyChip(it, targets, colours, selected) }
             InUseTargetChips(targets, states, inUse, colours, selected)
             if (idle.isNotEmpty() || address != null || nearbyDevices.isNotEmpty()) {
                 MoreDevices(targets, offered, idle, colours, selected, address, doingLines(states)) { adding = true }
@@ -172,24 +174,34 @@ private fun MoreDevices(
     val nearbyDevices = nearby?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
     val nearbyConnected = nearby?.connectedDeviceName?.collectAsStateWithLifecycle()?.value
     val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
+    val vpnActive = nearby?.vpnActive?.collectAsStateWithLifecycle()?.value == true
     var picking by remember { mutableStateOf(false) }
+    val searchGuard = rememberVpnSearchGuard("target-chips-more", vpnActive) { picking = true }
     TargetChip(
-        label = stringResource(R.string.target_chip_more),
+        label = moreDevicesLabel(nearbyDevices.count { it.name != nearbyConnected }),
         colour = Color.Gray,
         selected = false,
         role = Role.DropdownList,
-        onClick = { picking = true },
+        onClick = { searchGuard.requestOpen() },
         modifier = Modifier.heightIn(min = CHIP_ROW_HEIGHT),
     )
-    DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+    DropdownMenu(
+        expanded = picking,
+        onDismissRequest = {
+            picking = false
+            searchGuard.onClosed()
+        },
+    ) {
         val idleIds = idle.map { it.id }.toSet()
         PlayOnMenuItems(offered.filter { it.id in idleIds }, colours, selected, doing) {
             picking = false
+            searchGuard.onClosed()
             targets.choose(it)
         }
         address?.let {
             AddBrowserEntry({
                 picking = false
+                searchGuard.onClosed()
                 onAddBrowser()
             })
         }
@@ -201,6 +213,7 @@ private fun MoreDevices(
             vpnBlocking = vpnBlocking,
         ) { device ->
             picking = false
+            searchGuard.onClosed()
             nearby?.connect(device)
         }
     }

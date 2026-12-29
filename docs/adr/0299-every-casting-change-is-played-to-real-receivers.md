@@ -2,7 +2,7 @@
 title: Every casting change is played to real receivers
 kind: adr
 status: accepted
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # 299. Every casting change is played to real receivers
@@ -35,6 +35,10 @@ screen, and Kodi says PLAYING while it shows nothing. Every unit test was green 
   the test film on it.
 - **A known gap is written down with its reason** and shows as 🟡. When it starts to work the run goes red (🎉) until the gap is taken
   out, so the table cannot go stale.
+- **The emulator's own video decoder crashes now and then** (seen 28 Dec 2026: `C2GoldfishAvcDec::removePts`, one crash in about 77
+  decoders). A step that is wrong while Android's log says that this decoder died is done once more, and the report and the table say so
+  (🔁). A second crash stays red, because then our file may be what kills it. A step that is wrong without a crash, or with a log that
+  no longer reaches back to its beginning, is never done again. The real-app tests (ADR 301) only name the crash.
 - **A gap is a job, not a fact of life** (Dewi, 26 Dec 2026: "there's no reason why we can't send photos, videos, audio, or anything to
   any receiver"). Before a receiver is blamed, it plays the same file from a plain server without Totum. Kodi for Android was: there it plays
   a song, an H.264 and an HEVC film and lists with TS pieces in every step, with and without a sound card. It loses any list with
