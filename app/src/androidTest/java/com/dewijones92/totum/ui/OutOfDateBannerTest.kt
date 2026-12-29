@@ -26,6 +26,7 @@ import com.dewijones92.totum.data.update.FetchReason
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.ReleaseApk
 import com.dewijones92.totum.data.update.ReleaseLookup
+import com.dewijones92.totum.data.update.UpdateSize
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.operations.Operations
@@ -217,6 +218,19 @@ class OutOfDateBannerTest {
         TestShots.take("update-folded")
     }
 
+    @Test
+    fun howMuchSmallerTheUpdateIsFitsFoldedAndOpen() {
+        val folds = Folds()
+        val size = UpdateSize(AppVersion.parse("0.1.1352")!!, toFetch = 16_900_000, whole = 54_676_876)
+        narrowBanners(UpdateInstall.Idle, folds = folds, size = size)
+
+        assertFits("🆕 v0.1.1352 · 17 MB instead of 55 MB")
+        TestShots.take("update-smaller-folded")
+        composeTestRule.runOnUiThread { folds.set(Fold.UPDATE, true) }
+        assertFits("⬇️ Update 0.1.1352 · 17 MB instead of 55 MB")
+        TestShots.take("update-smaller-open")
+    }
+
     private fun downloadable(version: String) = Release(
         AppVersion.parse(version)!!,
         "v$version",
@@ -228,6 +242,7 @@ class OutOfDateBannerTest {
     private fun narrowBanners(
         vararg states: UpdateInstall,
         folds: Folds = Folds().apply { set(Fold.UPDATE, true) },
+        size: UpdateSize? = null,
     ): List<String> {
         val tapped = CopyOnWriteArrayList<String>()
         val status = UpdateStatus.OutOfDate(AppVersion.parse("0.1.1300")!!, downloadable("0.1.1352"))
@@ -242,7 +257,7 @@ class OutOfDateBannerTest {
             TotumTheme {
                 CompositionLocalProvider(LocalFolds provides folds) {
                     Column(Modifier.width(NARROW).verticalScroll(rememberScrollState())) {
-                        states.forEach { OutOfDateBanner(status, it, actions) }
+                        states.forEach { OutOfDateBanner(status, it, actions, size = size) }
                     }
                 }
             }
