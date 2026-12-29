@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Architecture decision records
@@ -328,3 +328,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 324 | [Totum TV decodes for itself, and says what it can and cannot play](0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md) | Accepted |
 | 325 | [The heading of the queue group you are in stays at the top](0325-the-heading-of-the-queue-group-you-are-in-stays-at-the-top.md) | Accepted |
 | 326 | [The actions of a whole list come back with a small scroll up](0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md) | Accepted |
+| 332 | [A Totum TV away from home plays its own queue, straight from the Pi](0332-a-totum-tv-away-from-home-plays-its-own-queue-from-the-pi.md) | Accepted |

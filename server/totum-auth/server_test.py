@@ -1,5 +1,7 @@
 import base64
+import contextlib
 import hashlib
+import io
 import json
 import os
 import sys
@@ -19,6 +21,62 @@ def challenge_of(verifier):
     return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
 
 
+TV = "tv-0a1b2c3d-1111-4222-8333-444455556666"
+OTHER_TV = "tv-0a1b2c3d-1111-4222-8333-444455556667"
+SESSION = "0123456789abcdef"
+
+A_TVS_OWN = [
+    *(f"/fetch/tv/{TV}/screen/{call}" for call in ("hello", "poll", "state", "do", "bye")),
+    *(
+        f"/fetch/tv/{TV}/c/{SESSION}/{file}"
+        for file in (
+            "original.mp3", "original.x-m4a", "manifest.mpd", "hls.m3u8", "hls-audio.m3u8",
+            "audio/init.mp4", "audio/12.m4s", "subtitles/0.vtt", "video/r0.mp4",
+        )
+    ),
+    f"/fetch/tv/{TV}/c/{SESSION * 4}/manifest.mpd",
+]
+
+NOT_A_TVS_OWN = {
+    "everything a phone may ask for": [
+        "", "/", "/fetch", "/fetch/", "/fetch/ask", "/fetch/ask/jobs/1", "/fetch/ask-state", "/fetch/health", "/fetch/targets",
+        "/fetch/cast-out/session", f"/cast-out/{SESSION * 4}/manifest.mpd", "/ts/", "/ts/stream/a.mkv?play",
+        f"/audio/{SESSION}/0/index.m3u8", "/prowlarr/api/v1/search",
+    ],
+    "minting, listing, revoking and signing in or out": [
+        "/auth/tv", "/auth/devices", f"/auth/revoke?id={TV}", "/auth/revoke", "/auth/signout", "/auth/exchange", "/signin?device=x",
+        "/check", "/standing", f"/standing?tv={TV}",
+    ],
+    "another TV, or none": [
+        f"/fetch/tv/{OTHER_TV}/screen/poll", f"/fetch/tv/{OTHER_TV}/c/{SESSION}/manifest.mpd", "/fetch/tv//screen/poll",
+        "/fetch/tv/screen/poll", f"/fetch/tv/{TV.upper()}/screen/poll", f"/fetch/tv/{TV}x/screen/poll", f"/fetch/tv/x{TV}/screen/poll",
+    ],
+    "the rest of the screen link, and the rest of the cast server": [
+        f"/fetch/tv/{TV}", f"/fetch/tv/{TV}/", f"/fetch/tv/{TV}/screen", f"/fetch/tv/{TV}/screen/", f"/fetch/tv/{TV}/screen/queue",
+        f"/fetch/tv/{TV}/screen/watch", f"/fetch/tv/{TV}/screen/seek", f"/fetch/tv/{TV}/screen/poll/", f"/fetch/tv/{TV}/screen/polls",
+        f"/fetch/tv/{TV}/screen/poll/x", f"/fetch/tv/{TV}/y/x", f"/fetch/tv/{TV}/p/{SESSION}/a.jpg", f"/fetch/tv/{TV}/c/",
+        f"/fetch/tv/{TV}/c/{SESSION}", f"/fetch/tv/{TV}/c/{SESSION}/", f"/fetch/tv/{TV}/c/{SESSION[:-1]}/manifest.mpd",
+        f"/fetch/tv/{TV}/c/{SESSION.upper()}/manifest.mpd", f"/fetch/tv/{TV}/c/{SESSION}/a/b/c",
+    ],
+    "ways out of the path, and things written another way": [
+        f"/fetch/tv/{TV}/../../ask", f"/fetch/tv/{TV}/screen/../../../ask", f"/fetch/tv/{TV}/c/{SESSION}/..",
+        f"/fetch/tv/{TV}/c/{SESSION}/../../../../ask", f"/fetch/tv/{TV}/c/{SESSION}/../ask", f"/fetch/tv/{TV}/c/{SESSION}/audio/..",
+        f"/fetch/tv/{TV}/c/{SESSION}/./manifest.mpd", f"/fetch/tv/{TV}/c/{SESSION}/.hidden", f"/fetch/tv/{TV}/c/../screen/poll",
+        f"/fetch/tv/{TV}/%2e%2e/%2e%2e/ask", f"/fetch/tv/{TV}/c/{SESSION}/%2e%2e%2f%2e%2e", f"/fetch/tv/{TV}/c/{SESSION}/a%00",
+        f"/fetch/tv/{TV}/screen%2fpoll", f"/fetch/tv/{TV}/screen/pol%6c", f"/fetch/tv/{TV}/c/{SESSION}/..\\..\\ask",
+        f"//fetch/tv/{TV}/screen/poll", f"/fetch//tv/{TV}/screen/poll", f"/fetch/tv/{TV}//screen/poll", f"/fetch/tv/{TV}/screen//poll",
+        f"/fetch/./tv/{TV}/screen/poll", f"/ts/../fetch/tv/{TV}/screen/poll", f"/FETCH/tv/{TV}/screen/poll", f"fetch/tv/{TV}/screen/poll",
+        f"http://totum.example/fetch/tv/{TV}/screen/poll", f"/fetch/tv/{TV}/screen/poll;/../../ask", f"/fetch/tv/{TV}/screen/poll#x",
+        f"/fetch/tv/{TV}/screen/poll\n", f"/fetch/tv/{TV}/screen/poll\r\nX: y", f" /fetch/tv/{TV}/screen/poll",
+        f"/fetch/tv/{TV}/screen/poll ", f"/fetch/tv/{TV}/c/{SESSION}/manifest.mpd\n", f"/fetch/tv/{TV}/c/{SESSION}/\u0661.m4s",
+    ],
+    "anything after a question mark: what a TV says goes in the body": [
+        f"/fetch/tv/{TV}/screen/poll?", f"/fetch/tv/{TV}/screen/poll?after=3", f"/fetch/tv/{TV}/screen/poll?id={OTHER_TV}",
+        f"/fetch/tv/{TV}/c/{SESSION}/manifest.mpd?x=1", f"/fetch/ask?/fetch/tv/{TV}/screen/poll",
+    ],
+}
+
+
 class Clock:
     def __init__(self):
         self.now = 1_000_000.0
@@ -34,7 +92,8 @@ class DevicesAndGateTest(unittest.TestCase):
         self.clock = Clock()
         self.devices = server.Devices(self.path, clock=self.clock, days=30)
         self.retired = False
-        self.gate = server.Gate(self.devices, "LEGACY", lambda: self.retired, clock=self.clock)
+        self.tvs = server.Tvs(os.path.join(self.dir, "tvs.json"), clock=self.clock)
+        self.gate = server.Gate(self.devices, self.tvs, "LEGACY", lambda: self.retired, clock=self.clock)
 
     def test_a_signed_in_device_passes_and_a_stranger_does_not(self):
         token, device = self.devices.mint("Pixel 7")
@@ -85,11 +144,103 @@ class DevicesAndGateTest(unittest.TestCase):
         self.assertEqual(0o600, os.stat(self.path).st_mode & 0o777)
 
 
+class TvGateTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.clock = Clock()
+        self.devices = server.Devices(os.path.join(self.dir, "devices.json"), clock=self.clock, days=30)
+        self.tvs = server.Tvs(os.path.join(self.dir, "tvs.json"), clock=self.clock)
+        self.gate = server.Gate(self.devices, self.tvs, "LEGACY", lambda: False, clock=self.clock)
+        self.token, _ = self.tvs.mint(TV, "Living room", "Pixel 7")
+
+    def outcome(self, address, token=None):
+        return self.gate.check(self.token if token is None else token, address)[0]
+
+    def test_a_tv_opens_its_own_screen_calls_and_its_own_streams(self):
+        for address in A_TVS_OWN:
+            with self.subTest(address):
+                self.assertEqual("tv", self.outcome(address))
+
+    def test_a_tv_opens_nothing_else(self):
+        for kind, addresses in NOT_A_TVS_OWN.items():
+            for address in addresses:
+                with self.subTest(kind, address=address):
+                    self.assertEqual("tv out of bounds", self.outcome(address))
+
+    def test_the_same_addresses_are_shut_without_a_token_and_open_to_a_phone(self):
+        phone, _ = self.devices.mint("Pixel 7")
+        for address in A_TVS_OWN:
+            self.assertEqual("refused", self.outcome(address, ""), address)
+            self.assertEqual("refused", self.outcome(address, "f" * 64), address)
+            self.assertEqual("device", self.outcome(address, phone), address)
+
+    def test_a_tvs_token_with_the_old_shared_one_in_the_link_opens_no_more(self):
+        self.assertEqual("tv out of bounds", self.outcome("/ts/stream/a.mkv?totumToken=LEGACY"))
+
+    def test_a_tvs_token_in_a_link_is_refused(self):
+        self.assertEqual("refused", self.outcome(f"/fetch/tv/{TV}/screen/poll?totumToken={self.token}", ""))
+
+    def test_two_tvs_of_one_name_both_stay_and_each_opens_only_its_own(self):
+        other, _ = self.tvs.mint(OTHER_TV, "Living room", "Pixel 7")
+        self.assertEqual("tv", self.outcome(f"/fetch/tv/{TV}/screen/poll"))
+        self.assertEqual("tv", self.outcome(f"/fetch/tv/{OTHER_TV}/screen/poll", other))
+        self.assertEqual("tv out of bounds", self.outcome(f"/fetch/tv/{TV}/screen/poll", other))
+
+    def test_letting_a_tv_in_again_ends_its_older_token(self):
+        newer, _ = self.tvs.mint(TV, "Renamed", "Tablet")
+        self.assertEqual("refused", self.outcome(f"/fetch/tv/{TV}/screen/poll"))
+        self.assertEqual("tv", self.outcome(f"/fetch/tv/{TV}/screen/poll", newer))
+        self.assertEqual(["Renamed"], [tv["name"] for tv in self.tvs.listing()])
+
+    def test_a_tv_is_kept_for_180_days_from_its_last_call(self):
+        self.clock.now += 179 * server.DAY_S
+        self.assertEqual("tv", self.outcome(f"/fetch/tv/{TV}/screen/poll"))
+        self.clock.now += 180 * server.DAY_S
+        self.assertEqual("tv", self.outcome(f"/fetch/tv/{TV}/screen/poll"))
+        self.assertIsNotNone(self.tvs.standing(TV))
+        self.clock.now += 180 * server.DAY_S + 1
+        self.assertIsNone(self.tvs.standing(TV))
+        self.assertEqual("refused", self.outcome(f"/fetch/tv/{TV}/screen/poll"))
+        self.assertEqual([], self.tvs.listing())
+
+    def test_only_a_hash_is_stored_and_not_where_an_older_version_looks_for_devices(self):
+        with open(os.path.join(self.dir, "tvs.json")) as f:
+            stored = f.read()
+        self.assertNotIn(self.token, stored)
+        self.assertIn(server.digest(self.token), stored)
+        self.assertEqual(0o600, os.stat(os.path.join(self.dir, "tvs.json")).st_mode & 0o777)
+        self.devices.mint("Pixel 7")
+        with open(os.path.join(self.dir, "devices.json")) as f:
+            self.assertEqual(["Pixel 7"], [d["name"] for d in json.load(f)])
+        self.assertIsNone(self.devices.find(self.token))
+
+    def test_many_tvs_push_out_no_phone_and_the_one_unused_longest_makes_room(self):
+        phone, _ = self.devices.mint("Pixel 7")
+        for n in range(server.MAX_TVS):
+            self.clock.now += 1
+            self.tvs.mint(f"{TV[:-2]}a{n}", f"TV {n}", "Pixel 7")
+        self.assertEqual("device", self.outcome("/ts/x", phone))
+        self.assertEqual("refused", self.outcome(f"/fetch/tv/{TV}/screen/poll"))
+        self.assertEqual(server.MAX_TVS, len(self.tvs.listing()))
+
+    def test_the_log_says_which_tv_went_out_of_bounds_and_holds_no_secret(self):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.outcome(f"/audio/{'ab' * 32}/x?totumToken={self.token}")
+            self.outcome("/fetch/ask")
+        self.assertIn(TV, said.getvalue())
+        self.assertIn("/audio/.../x", said.getvalue())
+        self.assertNotIn("ab" * 32, said.getvalue())
+        self.assertNotIn(self.token, said.getvalue())
+        self.assertEqual(1, len(said.getvalue().splitlines()))
+
+
 class HttpTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.devices = server.Devices(os.path.join(self.dir, "devices.json"))
-        gate = server.Gate(self.devices, "", lambda: True)
+        self.tvs = server.Tvs(os.path.join(self.dir, "tvs.json"))
+        gate = server.Gate(self.devices, self.tvs, "", lambda: True)
         handler = server.handler_for(gate, self.devices, "GATE", "PROWLARR")
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
@@ -133,6 +284,72 @@ class HttpTest(unittest.TestCase):
         self.assertIn("Pixel 7", page)
 
 
+    def let_in(self, phone, tv_id=TV, name="Living room"):
+        code, body = self.call("/auth/tv", "POST", {"X-Totum-Token": phone}, {"id": tv_id, "name": name})
+        self.assertEqual(200, code)
+        return json.loads(body)
+
+    def check(self, token, address):
+        return self.call("/check", headers={"X-Totum-Token": token, "X-Original-URI": address})[0]
+
+    def test_a_phone_lets_a_tv_in_and_the_tv_opens_only_its_own(self):
+        answer = self.let_in(self.sign_in())
+        self.assertEqual((TV, 180), (answer["id"], answer["days"]))
+        self.assertEqual(204, self.check(answer["token"], f"/fetch/tv/{TV}/screen/poll"))
+        self.assertEqual(403, self.check(answer["token"], "/fetch/ask"))
+        self.assertEqual(403, self.check(answer["token"], f"/fetch/tv/{OTHER_TV}/screen/poll"))
+        self.assertEqual(403, self.check(answer["token"], ""))
+        self.assertEqual(401, self.check("f" * 64, f"/fetch/tv/{TV}/screen/poll"))
+
+    def test_a_tv_mints_lists_and_revokes_nothing_even_past_the_gate(self):
+        phone = self.sign_in()
+        tv = {"X-Totum-Token": self.let_in(phone)["token"]}
+        self.assertEqual(401, self.call("/auth/tv", "POST", tv, {"id": OTHER_TV, "name": "x"})[0])
+        self.assertEqual(401, self.call("/auth/devices", headers=tv)[0])
+        self.assertEqual(401, self.call(f"/auth/revoke?id={TV}", "POST", tv)[0])
+        self.assertEqual(401, self.call(f"/auth/revoke?id={self.devices.listing()[0]['id']}", "POST", tv)[0])
+        self.assertEqual(401, self.call("/auth/signout", "POST", tv)[0])
+        self.assertEqual((1, 1), (len(self.devices.listing()), len(self.tvs.listing())))
+
+    def test_nobody_but_a_signed_in_device_lets_a_tv_in(self):
+        for headers in ({}, {"X-Totum-Token": "f" * 64}, {"X-Totum-Token": "LEGACY"}):
+            self.assertEqual(401, self.call("/auth/tv", "POST", headers, {"id": TV, "name": "x"})[0])
+        self.assertEqual([], self.tvs.listing())
+
+    def test_a_name_that_is_no_tvs_id_is_refused(self):
+        phone = {"X-Totum-Token": self.sign_in()}
+        for tv_id in ("", "x", "tv-", TV.upper(), TV + "/../ask", TV + "\n", "../" + TV):
+            self.assertEqual(400, self.call("/auth/tv", "POST", phone, {"id": tv_id, "name": "x"})[0], tv_id)
+        self.assertEqual(400, self.call("/auth/tv", "POST", phone)[0])
+        self.assertEqual([], self.tvs.listing())
+
+    def test_every_phone_lists_the_tvs_and_any_of_them_takes_one_back(self):
+        first, second = self.sign_in("Pixel 7"), self.sign_in("Tablet")
+        tv = self.let_in(first)["token"]
+        self.assertEqual(204, self.call("/auth/signout", "POST", {"X-Totum-Token": first})[0])
+        self.assertEqual(204, self.check(tv, f"/fetch/tv/{TV}/screen/poll"))
+        _, body = self.call("/auth/devices", headers={"X-Totum-Token": second})
+        self.assertEqual(
+            [("Tablet", None, None), ("Living room", True, "Pixel 7")],
+            [(d["name"], d.get("tv"), d.get("letInBy")) for d in json.loads(body)],
+        )
+        self.assertNotIn("mark", body)
+        self.assertNotIn("hash", body)
+        self.assertEqual(204, self.call(f"/auth/revoke?id={TV}", "POST", {"X-Totum-Token": second})[0])
+        self.assertEqual(401, self.check(tv, f"/fetch/tv/{TV}/screen/poll"))
+
+    def test_standing_tells_the_pi_when_a_tv_was_taken_back_or_let_in_anew(self):
+        phone = self.sign_in()
+        self.assertEqual(404, self.call(f"/standing?tv={TV}")[0])
+        first = self.let_in(phone)["token"]
+        code, mark = self.call(f"/standing?tv={TV}")
+        self.assertEqual((200, mark), (code, self.call(f"/standing?tv={TV}")[1]))
+        self.assertNotIn(mark, first)
+        self.let_in(phone)
+        self.assertNotEqual(mark, self.call(f"/standing?tv={TV}")[1])
+        self.call(f"/auth/revoke?id={TV}", "POST", {"X-Totum-Token": phone})
+        self.assertEqual(404, self.call(f"/standing?tv={TV}")[0])
+
     def finish_in_the_browser(self, verifier="v" * 64, name="Pixel%207"):
         path = f"/signin?device={name}&state={'s' * 22}&challenge={challenge_of(verifier)}"
         code, page = self.call(path, headers={"X-Totum-Signin-Gate": "GATE"})
@@ -174,8 +391,27 @@ class HttpTest(unittest.TestCase):
 
     def test_the_exchange_is_the_one_path_the_gate_lets_through_without_a_token(self):
         self.assertEqual(204, self.call("/check", headers={"X-Original-URI": "/auth/exchange"})[0])
-        for other in ("/auth/exchange/", "/auth/exchange?x=1", "/auth/exchange/../ts/", "/auth/devices", "//auth/exchange"):
+        for other in ("/auth/exchange/", "/auth/exchange?x=1", "/auth/exchange/../ts/", "/auth/devices", "/auth/tv", "//auth/exchange"):
             self.assertEqual(401, self.call("/check", headers={"X-Original-URI": other})[0], other)
+
+
+class CommandLineTest(unittest.TestCase):
+    def test_the_pi_lists_and_signs_out_a_tv_as_it_does_a_device(self):
+        folder = tempfile.mkdtemp()
+        kept, server.DATA = server.DATA, folder
+        try:
+            server.Devices(os.path.join(folder, "devices.json")).mint("Pixel 7")
+            server.Tvs(os.path.join(folder, "tvs.json")).mint(TV, "Living room", "Pixel 7")
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                server.main(["server.py", "devices"])
+                self.assertEqual(0, server.main(["server.py", "revoke", TV]))
+                self.assertEqual(1, server.main(["server.py", "revoke", TV]))
+            self.assertIn("Pixel 7", said.getvalue())
+            self.assertIn("Living room", said.getvalue())
+            self.assertEqual([], server.Tvs(os.path.join(folder, "tvs.json")).listing())
+        finally:
+            server.DATA = kept
 
 
 class CodesTest(unittest.TestCase):
@@ -199,7 +435,8 @@ class OldAppSignInTest(unittest.TestCase):
     def test_a_request_naming_no_device_gets_the_old_token_until_retired_and_then_mints_nothing(self):
         devices = server.Devices(os.path.join(tempfile.mkdtemp(), "devices.json"))
         retired = []
-        gate = server.Gate(devices, "LEGACY", lambda: bool(retired))
+        tvs = server.Tvs(os.path.join(tempfile.mkdtemp(), "tvs.json"))
+        gate = server.Gate(devices, tvs, "LEGACY", lambda: bool(retired))
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.handler_for(gate, devices, "GATE", "K"))
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{httpd.server_address[1]}/signin"

@@ -9,9 +9,13 @@ An app that sends a state and a challenge to /signin gets a link holding that st
 the code at /auth/exchange, with the verifier the challenge was made from, for its token. A code works
 once, for CODE_SECONDS seconds. An app that sends neither gets its token in the link, as before.
 
+A signed-in device can let a Totum TV in at /auth/tv (ADR 332). A TV's token opens only what IS_A_TVS_OWN
+names, under that TV's own id. TVs are kept in tvs.json, away from the devices: a version of this file that
+knows no TVs would take one found in devices.json for a device, and open everything to it.
+
     python3 server.py                 serve
-    python3 server.py devices         list devices
-    python3 server.py revoke <id>     sign one device out
+    python3 server.py devices         list devices and TVs
+    python3 server.py revoke <id>     sign one device or TV out
     python3 server.py retire-legacy   stop accepting the old shared token
 """
 import base64
@@ -31,7 +35,9 @@ from urllib.parse import parse_qs, quote, urlsplit
 DATA = os.environ.get("DATA", "/data")
 PORT = int(os.environ.get("PORT", "8097"))
 TOKEN_DAYS = int(os.environ.get("TOKEN_DAYS", "30"))
+TV_DAYS = 180
 MAX_DEVICES = 20
+MAX_TVS = 8
 TOUCH_EVERY_S = 600
 LOG_EVERY_S = 600
 DAY_S = 86400
@@ -41,6 +47,13 @@ MAX_BODY = 4096
 EXCHANGE = "/auth/exchange"
 STATE = re.compile(r"[A-Za-z0-9_-]{16,128}")
 CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
+TV_ID = r"tv-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+IS_A_TV_ID = re.compile(TV_ID)
+FILE = r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,80}"
+IS_A_TVS_OWN = re.compile(
+    rf"/fetch/tv/(?P<tv>{TV_ID})/(?:screen/(?:hello|poll|state|do|bye)|c/[0-9a-f]{{16,64}}/{FILE}(?:/{FILE})?)"
+)
+SECRET_LOOKING = re.compile(r"[0-9a-f]{16,}")
 
 
 def log(message):
@@ -51,8 +64,14 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def clean_name(name):
-    return (name or "").strip()[:60] or "a device"
+def clean_name(name, unnamed="a device"):
+    return (name or "").strip()[:60] or unnamed
+
+
+def is_the_tvs_own(tv_id, original_uri):
+    """Judged on the address as it was sent: nothing is decoded or tidied, so what is not written plainly is refused."""
+    asked = IS_A_TVS_OWN.fullmatch(original_uri or "")
+    return asked is not None and asked["tv"] == tv_id
 
 
 def read_secret(name):
@@ -63,11 +82,15 @@ def read_secret(name):
         return ""
 
 
-class Devices:
-    def __init__(self, path, clock=time.time, days=TOKEN_DAYS):
+class TokenFile:
+    """Whoever holds a token of one kind: the hash of it, the name and when it was last used."""
+
+    def __init__(self, path, clock, days, most, word):
         self.path = path
         self.clock = clock
         self.ttl = days * DAY_S
+        self.most = most
+        self.word = word
         self.lock = threading.Lock()
         self.loaded = None
         self.devices = []
@@ -102,28 +125,27 @@ class Devices:
         now = self.clock()
         gone = [d for d in self.devices if now - d["lastUsed"] > self.ttl]
         for d in gone:
-            log(f"device {d['id']} \"{d['name']}\" forgotten: unused for {int((now - d['lastUsed']) / DAY_S)} days")
+            log(f"{self.word} {d['id']} \"{d['name']}\" forgotten: unused for {int((now - d['lastUsed']) / DAY_S)} days")
         if gone:
             self.devices = [d for d in self.devices if d not in gone]
             self._save()
 
-    def mint(self, name):
-        name = clean_name(name)
+    def _let_in(self, is_replaced, how, **facts):
         token = secrets.token_hex(32)
         now = self.clock()
         with self.lock:
             self._refresh()
             self._expire()
-            replaced = [d for d in self.devices if d["name"].lower() == name.lower()]
+            replaced = [d for d in self.devices if is_replaced(d)]
             self.devices = [d for d in self.devices if d not in replaced]
             self.devices.sort(key=lambda d: d["lastUsed"])
-            while len(self.devices) >= MAX_DEVICES:
+            while len(self.devices) >= self.most:
                 dropped = self.devices.pop(0)
-                log(f"device {dropped['id']} \"{dropped['name']}\" dropped: more than {MAX_DEVICES} devices")
-            device = {"id": secrets.token_hex(4), "name": name, "hash": digest(token), "created": now, "lastUsed": now}
+                log(f"{self.word} {dropped['id']} \"{dropped['name']}\" dropped: more than {self.most} of them")
+            device = {**facts, "hash": digest(token), "created": now, "lastUsed": now}
             self.devices.append(device)
             self._save()
-        log(f"device {device['id']} \"{name}\" signed in" + (f", replacing {replaced[0]['id']}" if replaced else ""))
+        log(f"{self.word} {device['id']} \"{device['name']}\" {how}" + (f", replacing {replaced[0]['id']}" if replaced else ""))
         return token, device
 
     def find(self, token):
@@ -151,7 +173,7 @@ class Devices:
             if len(self.devices) == before:
                 return False
             self._save()
-        log(f"device {device_id} signed out")
+        log(f"{self.word} {device_id} signed out")
         return True
 
     def listing(self, current_id=None):
@@ -166,9 +188,50 @@ class Devices:
                     "lastUsed": int(d["lastUsed"]),
                     "expires": int(d["lastUsed"] + self.ttl),
                     "current": d["id"] == current_id,
+                    **self._more(d),
                 }
                 for d in sorted(self.devices, key=lambda d: -d["lastUsed"])
             ]
+
+    def _more(self, device):
+        return {}
+
+
+class Devices(TokenFile):
+    def __init__(self, path, clock=time.time, days=TOKEN_DAYS):
+        super().__init__(path, clock, days, MAX_DEVICES, "device")
+
+    def mint(self, name):
+        name = clean_name(name)
+        return self._let_in(lambda d: d["name"].lower() == name.lower(), "signed in", id=secrets.token_hex(4), name=name)
+
+
+class Tvs(TokenFile):
+    def __init__(self, path, clock=time.time, days=TV_DAYS):
+        super().__init__(path, clock, days, MAX_TVS, "tv")
+
+    def mint(self, tv_id, name, let_in_by):
+        return self._let_in(
+            lambda d: d["id"] == tv_id,
+            f"let in by \"{let_in_by}\"",
+            id=tv_id,
+            name=clean_name(name, "a TV"),
+            letInBy=let_in_by,
+            mark=secrets.token_hex(4),
+        )
+
+    def standing(self, tv_id):
+        """The mark of this TV's present token, or None when it has none. A new token has a new mark."""
+        now = self.clock()
+        with self.lock:
+            self._refresh()
+            for d in self.devices:
+                if d["id"] == tv_id and now - d["lastUsed"] <= self.ttl:
+                    return d["mark"]
+        return None
+
+    def _more(self, device):
+        return {"tv": True, "letInBy": device["letInBy"]}
 
 
 class Codes:
@@ -202,18 +265,26 @@ class Codes:
 class Gate:
     """The decision /check makes, separate from HTTP so it can be tested without a socket."""
 
-    def __init__(self, devices, legacy_token, legacy_retired, clock=time.time):
+    def __init__(self, devices, tvs, legacy_token, legacy_retired, clock=time.time):
         self.devices = devices
+        self.tvs = tvs
         self.legacy_token = legacy_token
         self.legacy_retired = legacy_retired
         self.clock = clock
-        self.counts = {"device": 0, "legacy": 0, "exchange": 0, "refused": 0}
+        self.counts = {"device": 0, "tv": 0, "legacy": 0, "exchange": 0, "tv out of bounds": 0, "refused": 0}
         self.logged_at = clock()
+        self.out_of_bounds_logged_at = None
 
     def check(self, header_token, original_uri):
         device = self.devices.find(header_token)
         if device:
             return self._count("device", device)
+        tv = self.tvs.find(header_token)
+        if tv:
+            if is_the_tvs_own(tv["id"], original_uri):
+                return self._count("tv", tv)
+            self._say_out_of_bounds(tv, original_uri)
+            return self._count("tv out of bounds", tv)
         if self.legacy_token and not self.legacy_retired():
             query = parse_qs(urlsplit(original_uri or "").query).get("totumToken", [""])[0]
             for offered in (header_token, query):
@@ -222,6 +293,14 @@ class Gate:
         if original_uri == EXCHANGE:
             return self._count("exchange", None)
         return self._count("refused", None)
+
+    def _say_out_of_bounds(self, tv, original_uri):
+        now = self.clock()
+        if self.out_of_bounds_logged_at is not None and now - self.out_of_bounds_logged_at < LOG_EVERY_S:
+            return
+        self.out_of_bounds_logged_at = now
+        path = SECRET_LOOKING.sub("...", (original_uri or "").split("?")[0])[:80]
+        log(f"tv {tv['id']} \"{tv['name']}\" asked for {path!r}, which is not its own: refused")
 
     def _count(self, outcome, device):
         self.counts[outcome] += 1
@@ -293,7 +372,12 @@ def handler_for(gate, devices, signin_secret, prowlarr_key, codes=None):
                 outcome, device = gate.check(self.headers.get("X-Totum-Token", ""), self.headers.get("X-Original-URI", ""))
                 if outcome == "refused":
                     return self._send(401)
+                if outcome == "tv out of bounds":
+                    return self._send(403)
                 return self._send(204, headers=[("X-Totum-Device", device["id"] if device else outcome)])
+            if url.path == "/standing":
+                mark = gate.tvs.standing(query.get("tv", [""])[0])
+                return self._send(200, mark.encode()) if mark else self._send(404)
             if url.path == "/signin":
                 offered = self.headers.get("X-Totum-Signin-Gate", "")
                 if not signin_secret or not hmac.compare_digest(offered, signin_secret):
@@ -313,7 +397,7 @@ def handler_for(gate, devices, signin_secret, prowlarr_key, codes=None):
                 device = self._device()
                 if not device:
                     return self._send(401)
-                body = json.dumps(devices.listing(device["id"])).encode()
+                body = json.dumps(devices.listing(device["id"]) + gate.tvs.listing()).encode()
                 return self._send(200, body, "application/json")
             return self._send(404)
 
@@ -326,14 +410,29 @@ def handler_for(gate, devices, signin_secret, prowlarr_key, codes=None):
             log(f"signin for \"{name}\": a code is waiting for the app")
             return self._send(200, code_page(state, codes.issue(name, challenge), name), "text/html; charset=utf-8")
 
-        def _exchange(self):
+        def _form(self):
             try:
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError:
                 length = -1
             if not 0 < length <= MAX_BODY:
+                return None
+            return parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
+
+        def _let_a_tv_in(self, device):
+            form = self._form()
+            tv_id = (form or {}).get("id", [""])[0]
+            if not IS_A_TV_ID.fullmatch(tv_id):
+                log(f"device {device['id']} named no Totum TV to let in: nothing minted")
                 return self._send(400)
-            form = parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
+            token, tv = gate.tvs.mint(tv_id, form.get("name", [""])[0], device["name"])
+            body = json.dumps({"token": token, "id": tv["id"], "days": TV_DAYS}).encode()
+            return self._send(200, body, "application/json")
+
+        def _exchange(self):
+            form = self._form()
+            if form is None:
+                return self._send(400)
             name = codes.redeem(form.get("code", [""])[0], form.get("code_verifier", [""])[0])
             if name is None:
                 log("exchange refused: the code is unknown, spent, too old or not this app's")
@@ -355,7 +454,9 @@ def handler_for(gate, devices, signin_secret, prowlarr_key, codes=None):
                 return self._send(204)
             if url.path == "/auth/revoke":
                 target = parse_qs(url.query).get("id", [""])[0]
-                return self._send(204 if devices.revoke(target) else 404)
+                return self._send(204 if devices.revoke(target) or gate.tvs.revoke(target) else 404)
+            if url.path == "/auth/tv":
+                return self._let_a_tv_in(device)
             return self._send(404)
 
     return Handler
@@ -363,21 +464,22 @@ def handler_for(gate, devices, signin_secret, prowlarr_key, codes=None):
 
 def main(argv):
     devices = Devices(os.path.join(DATA, "devices.json"))
+    tvs = Tvs(os.path.join(DATA, "tvs.json"))
     retired_flag = os.path.join(DATA, "legacy-retired")
     command = argv[1] if len(argv) > 1 else "serve"
     if command == "devices":
-        for d in devices.listing():
+        for d in devices.listing() + tvs.listing():
             print(f"{d['id']}  {d['name']:<30} last used {time.strftime('%Y-%m-%d %H:%M', time.localtime(d['lastUsed']))}")
         return 0
     if command == "revoke":
-        return 0 if devices.revoke(argv[2]) else 1
+        return 0 if devices.revoke(argv[2]) or tvs.revoke(argv[2]) else 1
     if command == "retire-legacy":
         open(retired_flag, "w").close()
         log("the old shared token is no longer accepted")
         return 0
-    gate = Gate(devices, read_secret("token"), lambda: os.path.exists(retired_flag))
+    gate = Gate(devices, tvs, read_secret("token"), lambda: os.path.exists(retired_flag))
     server = ThreadingHTTPServer(("0.0.0.0", PORT), handler_for(gate, devices, read_secret("signin-gate"), read_secret("prowlarr-key")))
-    log(f"totum-auth on :{PORT}: {len(devices.listing())} device(s), "
+    log(f"totum-auth on :{PORT}: {len(devices.listing())} device(s), {len(tvs.listing())} TV(s), "
         f"old shared token {'retired' if os.path.exists(retired_flag) else 'still accepted'}")
     server.serve_forever()
     return 0
