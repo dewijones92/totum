@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.media3.common.Player
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
@@ -48,6 +49,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
 
 /** The real app, player and lookup, from the tile in the Library, against a made-up page on this device. */
 class AKaraokeFilmPlaysFromThePageTest {
@@ -146,6 +149,8 @@ class AKaraokeFilmPlaysFromThePageTest {
         runBlocking(Dispatchers.Main) { container.playbackQueue.playNow(song) }
         val before = await("the film did not play") { it.isPlaying && it.hasVideo && it.positionMs > FAR_ENOUGH_MS }
         assertFalse("nobody asked for the parts yet", container.songVolumes.playsParts(SONG))
+        val restarts = CopyOnWriteArrayList<Pair<Long, Long>>()
+        compose.runOnUiThread { requireNotNull(controller.player).addListener(noting(restarts)) }
 
         container.applicationScope.launch {
             container.songVolumes.lookAt(requireNotNull(song.item.karaokeSong), container.applicationScope)
@@ -156,6 +161,9 @@ class AKaraokeFilmPlaysFromThePageTest {
             it.isPlaying && it.hasVideo && it.positionMs > before.positionMs + PLAYS_ON_MS
         }
         assertTrue("$before $after", after.positionMs < before.positionMs + STARTS_MS)
+        assertEquals("times it was started again: $restarts", 1, restarts.size)
+        val (left, came) = restarts.single()
+        assertTrue("it went from ${left}ms to ${came}ms", abs(came - left) <= NEAR_ITS_PLACE_MS)
         assertEquals("a TV would get the page's file", page.host + MadeUpKaraokePage.WITH_SINGER, source())
         compose.runOnUiThread {
             container.songVolumes.set(TrackVolumes(voice = 0f, piano = 1f, guide = 0f))
@@ -175,6 +183,16 @@ class AKaraokeFilmPlaysFromThePageTest {
     private fun shot(name: String, what: SemanticsMatcher) {
         compose.onAllNodes(what).onFirst().captureToImage()
         TestShots.take(name, withoutToasts = true)
+    }
+
+    /**
+     * From where to where the player went, each time that it did not simply play on. The app's own copy of the
+     * player also tells of a place that stays the same, where the player itself logs nothing: that is no jump.
+     */
+    private fun noting(jumps: MutableList<Pair<Long, Long>>) = object : Player.Listener {
+        override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            if (old.positionMs != new.positionMs) jumps += old.positionMs to new.positionMs
+        }
     }
 
     private fun position(): Long = compose.runOnUiThread { requireNotNull(controller.player).currentPosition }
@@ -197,6 +215,9 @@ class AKaraokeFilmPlaysFromThePageTest {
         const val STARTS_MS = 30_000L
         const val FAR_ENOUGH_MS = 3_000L
         const val KEEPS_ITS_PLACE_MS = 1_000L
+
+        /** The place that the app knows can be half a second old, and more on a slow emulator. */
+        const val NEAR_ITS_PLACE_MS = 2_000L
         const val PLAYS_ON_MS = 500L
         const val PICTURE_WIDTH = 320
         const val PICTURE_HEIGHT = 180

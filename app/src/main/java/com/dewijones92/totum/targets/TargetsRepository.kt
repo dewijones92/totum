@@ -89,6 +89,7 @@ class TargetsRepository(
     val places: PlacesFromDevices? = null,
     private val placesToSend: PlacesToSend? = null,
     private val phonePicked: () -> Unit = {},
+    private val karaoke: KaraokeOnDevices = KaraokeOnDevices(),
     working: CoroutineDispatcher = Dispatchers.Default,
 ) : QueueDestination, TargetDeck {
 
@@ -312,6 +313,7 @@ class TargetsRepository(
                 val read = order.newestOnly(answer.value.targets, live.value, seq, why)
                 live.value = read
                 queues.piUnderstands(answer.value.queueEdits)
+                karaoke.piSays(answer.value.karaoke)
                 show()
                 collector?.collect(why)
                 recorder.noteWholeRead(read, why)
@@ -352,7 +354,7 @@ class TargetsRepository(
 
     suspend fun queue(id: String, asked: TargetQueueRequest): HomeAnswer<TargetState> {
         val home = pi ?: return HomeAnswer.No("❌ No home server set")
-        val request = when (val prepared = phoneFiles.prepared(targetOf(id)?.label ?: id, asked)) {
+        val request = when (val prepared = phoneFiles.prepared(targetOf(id)?.label ?: id, asked, karaoke)) {
             is Prepared.Send -> prepared.request
             is Prepared.Refuse -> return HomeAnswer.No(prepared.reason, PHONE_FILES_REFUSED)
         }
@@ -398,7 +400,8 @@ class TargetsRepository(
                 "playingId=${control.playingId} revision=${control.revision}",
         )
         val seq = order.issue()
-        val answer = home.control(id, control, heldOf(id))
+        val held = heldOf(id)
+        val answer = home.control(id, karaoke.asTold(control, held), held)
         logAnswer(id, control.action.name, answer)
         if (answer is HomeAnswer.Ok) {
             replace(answer.value, seq)
@@ -449,7 +452,7 @@ class TargetsRepository(
 
     @Synchronized
     private fun show() {
-        shown.value = queues.over(live.value)
+        shown.value = queues.over(karaoke.named(live.value))
     }
 
     suspend fun requesterNow(): Requester = requester()
