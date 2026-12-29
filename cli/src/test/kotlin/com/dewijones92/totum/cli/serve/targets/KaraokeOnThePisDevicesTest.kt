@@ -279,6 +279,7 @@ class KaraokeOnThePisDevicesTest {
 
         val answer = rig.list()
 
+        assertTrue(answer, "\"karaoke\":true" in answer)
         assertTrue(TargetsJson.decodeFromString(TargetsAnswer.serializer(), answer).karaoke)
         assertTellsNothing("the list", answer, listOf(HOST))
         assertTrue(answer, "karaoke:tin-boat" in answer)
