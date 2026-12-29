@@ -102,6 +102,7 @@ internal fun bridge(
     onStartMissed: (String, Long) -> Unit = { _, _ -> },
     endsAtMs: (String) -> Long? = { null },
     sendings: (String) -> SendingRecorder? = { null },
+    onPhotoFailed: () -> Unit = {},
     scheduler: ScheduledExecutorService? = null,
     pollIntervalMs: Long = CastControlBridge.POLL_INTERVAL_MS,
 ): CastControlBridge<FakeItem> = CastControlBridge(
@@ -115,6 +116,7 @@ internal fun bridge(
     onStartMissed = onStartMissed,
     endsAtMs = endsAtMs,
     sendings = sendings,
+    onPhotoFailed = onPhotoFailed,
     now = now,
     io = io,
     scheduler = scheduler,

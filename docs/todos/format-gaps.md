@@ -21,7 +21,7 @@ believed), *brain* is the real `CastStreamServer` on the JVM, *Pi run* is the Pi
 > **28 Dec 2026, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md).** The design below is built in another form: the ways to send
 > something are one ladder in `:core:cast`, tried one after the other. Closed by it: the cast half of row 1 (DTS, TrueHD and Dolby are
 > converted by the bundled decoder), and the picture in an AVI, WMV or TS that a nearby device plays by itself (part of 5b, 6, 15 and 16: it
-> is offered the original). Still open is converting a picture: [what is left](anything-plays-anywhere-what-is-left.md).
+> is offered the original). The phone converts a picture too, where it can decode it itself. Still open: [what is left](anything-plays-anywhere-what-is-left.md).
 
 ## The direction these gaps are written for
 

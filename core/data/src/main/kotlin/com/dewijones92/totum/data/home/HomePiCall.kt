@@ -52,7 +52,12 @@ public class HomePiCall(
                         val error = errorOf(text)
                         val tooOld = isUnknownRoute(error)
                         if (tooOld) misses.record(what)
-                        HomeAnswer.No(reasonFor(response.code, error), response.code, piTooOld = tooOld)
+                        HomeAnswer.No(
+                            reasonFor(response.code, error),
+                            response.code,
+                            piTooOld = tooOld,
+                            notSetUp = NotSetUpAnswer.isSaidIn(text),
+                        )
                     }
                 }
             } catch (e: IOException) {
