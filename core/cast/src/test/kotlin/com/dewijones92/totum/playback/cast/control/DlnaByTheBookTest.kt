@@ -109,4 +109,32 @@ class DlnaByTheBookTest {
         assertEquals("object.item.videoItem", classOf(picture = true))
         assertEquals("object.item.audioItem.musicTrack", classOf(picture = false))
     }
+
+    @Test
+    fun `subtitles beside a film are a second resource, and the film stays the first`() {
+        val control = DlnaControl(renderer.descriptionUrl, "Fake", polls = false)
+        assertTrue(runSuspend { control.reachable() })
+        val beside = SubtitlesBeside("http://phone/c/a/subtitles.srt?a=1&b=2", "text/srt", "cy")
+        control.load(CastLoad("http://phone/c/a/o.mkv", film.kind.type, "A film", 0, true, film, subtitles = beside))
+
+        val didl = renderer.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
+        val item = UpnpXml.parse(didl).documentElement.only("item")
+        val resources = UpnpXml.all(item, "res")
+        assertEquals(listOf("http://phone/c/a/o.mkv", beside.url), resources.map { it.textContent })
+        assertEquals("http-get:*:text/srt:*", resources[1].getAttribute("protocolInfo"))
+        assertEquals(beside.url, item.only("CaptionInfoEx").textContent)
+    }
+
+    @Test
+    fun `a photo is an image item that is fetched all at once`() {
+        val control = DlnaControl(renderer.descriptionUrl, "Fake", polls = false)
+        assertTrue(runSuspend { control.reachable() })
+        val photo = FileFacts(FileKind("image/jpeg"), bytes = 90_000)
+        control.load(CastLoad("http://phone/c/a/original.jpg", "image/jpeg", "A boat", 0, true, photo))
+
+        val didl = renderer.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
+        val item = UpnpXml.parse(didl).documentElement.only("item")
+        assertEquals("object.item.imageItem.photo", item.only("class").textContent)
+        assertTrue("DLNA.ORG_FLAGS=00F0" in item.only("res").getAttribute("protocolInfo"))
+    }
 }

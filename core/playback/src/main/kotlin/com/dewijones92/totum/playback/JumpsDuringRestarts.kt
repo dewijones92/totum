@@ -42,7 +42,7 @@ public class JumpsDuringRestarts {
         restarts[id]?.jumpedToMs = toMs.coerceAtLeast(0)
     }
 
-    /** Its switch between sound and picture goes on at [placeMs], so an older restart of [id] goes there too. */
+    /** [id] goes on at [placeMs] in another way or on another device, so an older restart of it goes there too. */
     @Synchronized
     public fun switchedAt(id: MediaItemId, placeMs: Long) {
         restarts[id]?.takeIf { placeMs > 0 && it.running > 1 }?.jumpedToMs = placeMs
@@ -51,6 +51,16 @@ public class JumpsDuringRestarts {
     @Synchronized
     public fun of(id: MediaItemId): Jump? = restarts[id]?.let { restart ->
         restart.jumpedToMs?.let { Jump(it, restart.by) }
+    }
+
+    /** The start of [id] ends its own turn after these [reads]. When they fail it never comes, so they end it. */
+    public suspend fun <T> untilTheStart(id: MediaItemId, reads: suspend () -> T): T {
+        var starts = false
+        return try {
+            reads().also { starts = true }
+        } finally {
+            if (!starts) ended(id)
+        }
     }
 
     public suspend fun <T> during(id: MediaItemId, by: String, restart: suspend () -> T): T {
