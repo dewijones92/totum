@@ -306,6 +306,9 @@ import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.SharedPrefsLastRunStore
 import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.karaoke.PrefsKaraokeChoices
+import com.dewijones92.totum.karaoke.SongVolumes
+import com.dewijones92.totum.karaoke.songTracksDir
+import com.dewijones92.totum.karaoke.songVolumesFor
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.KidMode
 import com.dewijones92.totum.kidlock.KidRules
@@ -630,6 +633,7 @@ interface AppContainer {
     val jellyfin: JellyfinApi?
     val karaoke: Karaoke
     val songWords: SongWordsFinder
+    val songVolumes: SongVolumes
     val phoneMedia: PhoneMediaServices
     val trail: TrailNavigation
     val askCopies: AskCopies
@@ -1594,6 +1598,10 @@ class DefaultAppContainer(
 
     override val karaoke: Karaoke by lazy { Karaoke(PrefsKaraokeChoices(context), textFetcher) }
 
+    override val songVolumes: SongVolumes by lazy {
+        songVolumesFor(this, context, transferClient).also { it.start(applicationScope) }
+    }
+
     override val songWords: SongWordsFinder by lazy {
         SongWordsFinder(
             LrcLib.askedBy(BuildConfig.VERSION_NAME, httpClient, File(context.cacheDir, "song-words")),
@@ -2114,6 +2122,7 @@ class DefaultAppContainer(
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
+                songTracksBytes = { songTracksDir(context).listFiles().orEmpty().sumOf { it.length() } },
                 features = {
                     featureDiagnostics(
                         morning = aiFeatures.morningStore.state.value,
@@ -2291,7 +2300,7 @@ class DefaultAppContainer(
             atHome = homeDownloads::atHome,
             tallestHere = { playbackController.tallestWhereItPlays(tallestHere) },
             decodesAtAll = { height -> phoneCodecs.decodesAtAll(height) },
-            lookUpKaraoke = karaoke::lookUp,
+            lookUpKaraoke = { route -> karaoke.lookUp(route)?.also { songVolumes.beforeItStarts(route.song) } },
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.
             offline = ::isOffline,

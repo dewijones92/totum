@@ -51,6 +51,14 @@ Decision: [ADR 321](../adr/0321-the-words-fill-the-screen-and-a-colour-goes-alon
 - The next song brings its own words. When Totum has to ask which words fit, or has only words without times, that is shown there.
 - Back ends it, and so does a picture or something that is no song.
 
+## 🎚️ Volumes
+
+Decision: [ADR 322](../adr/0322-the-parts-of-a-karaoke-song-lie-side-by-side-in-one-file.md). Only for a song of the page, while it plays on this phone.
+
+- **Volumes** in the player has a slider for the singer, the piano and the tune to follow, and **↩️ As the page made it**. A change is heard at once.
+- The first time the parts are fetched, with their progress in the sheet and on the progress strip, where it can be cancelled. The song plays meanwhile.
+- **Singer** off and the singer's slider at 0 are the same thing.
+
 ## Where it lives
 
 - `:core:karaoke`: `KaraokeAddress` (what was typed, and what a report must not hold), `KaraokeFormat` (the page's two kinds of file),
@@ -61,6 +69,9 @@ Decision: [ADR 321](../adr/0321-the-words-fill-the-screen-and-a-colour-goes-alon
   `SongWordsFinder` (the one place that decides). `ui/player/PlayerLyrics.kt` shows them with `LinesThatFollow`, which the transcript uses too.
 - `SungLine` and `SungPart` (`:core:karaoke`) are the words with their times; `LyricsLoader.kt` has the two sources, the page and everything else.
   `SingAlong.kt` is the screen, `SungLines` the one drawing, `SongClock` the place between two reports of the player.
+- The volumes: `SongTracksMaker` fetches and `FourTracksWriter` writes the one file, `TrackMix` mixes it (`:core:karaoke`). `TrackMixingAudioProcessor` is
+  the first step of the sound, and `SongTracks` says which song has its parts here (`:core:playback`). `SongVolumes` decides when to fetch
+  (`app/…/karaoke/`), `SongVolumesSheet.kt` is the screen.
 - `app/…/karaoke/`: `Karaoke` (one for the app), `KaraokeChoices` (what is saved), `KaraokePictureFetcher`. Screens in `ui/karaoke/`.
 - Logs: `dewidebug` lines with the tag `karaoke` say how many songs were read, which file was looked for and why there was none. They name a song by its id,
   and a report has the id taken out.
@@ -91,12 +102,19 @@ Decision: [ADR 321](../adr/0321-the-words-fill-the-screen-and-a-colour-goes-alon
 | Where the song starts in the file that was given out: a film on a TV, the sound on a speaker, and back | `:app` `KaraokeOnThePhoneTest` |
 | The place between two reports of the player, a pause, a jump | `:app` `SongClockTest` |
 | On an emulator: how much of a line has the colour, a line that keeps its place, readings, long lines, the next song, Back, a picture, something that is no song, another file that takes over, a length that comes later | `:app` `SingAlongTest` |
+| The parts as the page lists them, and those that do not fit together | `:core:karaoke` `KaraokeTracksTest`, `KaraokePageTest` |
+| Each sample of each part in its place, the overlaps, little room, the last four songs | `:core:karaoke` `SongTracksMakerTest`, `FourTracksWriterTest` |
+| The volumes glide, and are not over full scale | `:core:karaoke` `TrackMixTest` |
+| When the parts are fetched, mobile data, a failure, Cancel, the singer's switch | `:app` `SongVolumesTest` |
+| On an emulator: the parts stay together after a pause, 50 jumps and three speeds | `:core:playback` `ThePartsOfASongStayTogetherTest` |
+| On an emulator: real MP3 pieces lie where they were made, to the sample | `:core:playback` `RealPiecesAreLaidSampleForSampleTest` |
+| On an emulator: the sliders; a film that goes on with its parts | `:app` `SongVolumesSheetTest`, `AKaraokeFilmPlaysFromThePageTest` |
 | A film from a plain web address on real receivers | `:cli` `ReceiverMatrixTest`, "a karaoke film from its page" |
 
 Not covered: the real LRCLIB, the real page, a real TV, and what a picture in a report shows of the page or of the words.
 
 ## Next
 
-The volumes, the singer turned down in any song, the TV app, the kids' corner.
+The singer turned down in any song, the TV app, the kids' corner.
 For words that are seconds off: one touch, "this line is sung now", in place of many taps of 0.1 s.
 Open: [saving a song](../todos/a-karaoke-song-cannot-be-saved-on-the-phone.md), [the Pi](../todos/karaoke-on-the-pis-devices.md).

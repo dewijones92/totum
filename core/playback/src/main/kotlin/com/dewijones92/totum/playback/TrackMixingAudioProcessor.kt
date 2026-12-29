@@ -18,14 +18,13 @@ import java.nio.ByteOrder
 /** Mixes a song's [FourTracks] down to left and right. First in the chain: what follows never sees four channels. */
 @OptIn(markerClass = [UnstableApi::class])
 @UnstableApi
-internal open class TrackMixingAudioProcessor : BaseAudioProcessor() {
+internal open class TrackMixingAudioProcessor(
+    /** Read for each buffer, so that a person hears a change while it plays. */
+    private val volumes: () -> TrackVolumes = { SongTracks.volumes },
+) : BaseAudioProcessor() {
 
     /** Whether the sound that is configured next is such a file; [TracksKnownSink] knows it by its label. */
     var nextHasTracks: Boolean = false
-
-    /** Set by a person while it plays, and read for each buffer. */
-    @Volatile
-    var volumes: TrackVolumes = TrackVolumes.AS_ON_THE_PAGE
 
     private var mix: TrackMix? = null
     private var input = ShortArray(0)
@@ -35,12 +34,13 @@ internal open class TrackMixingAudioProcessor : BaseAudioProcessor() {
         val mixes = nextHasTracks && inputAudioFormat.channelCount == FourTracks.CHANNELS &&
             inputAudioFormat.encoding == ENCODING_16BIT
         if (!mixes) return AudioProcessor.AudioFormat.NOT_SET
-        Diag.log("karaoke", "dewidebug the parts of a song are mixed at ${inputAudioFormat.sampleRate} Hz, $volumes")
-        return AudioProcessor.AudioFormat(inputAudioFormat.sampleRate, 2, ENCODING_16BIT)
+        val rate = inputAudioFormat.sampleRate
+        Diag.log("karaoke", "dewidebug the parts of a song are mixed at $rate Hz, ${volumes()}")
+        return AudioProcessor.AudioFormat(rate, 2, ENCODING_16BIT)
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
-        mix = if (isActive) TrackMix(inputAudioFormat.sampleRate, volumes) else null
+        mix = if (isActive) TrackMix(inputAudioFormat.sampleRate, volumes()) else null
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -53,7 +53,7 @@ internal open class TrackMixingAudioProcessor : BaseAudioProcessor() {
         }
         inputBuffer.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(input, 0, samples)
         inputBuffer.position(inputBuffer.position() + samples * Short.SIZE_BYTES)
-        checkNotNull(mix) { "mixed before it was flushed" }.mix(input, frames, volumes, output)
+        checkNotNull(mix) { "mixed before it was flushed" }.mix(input, frames, volumes(), output)
         val bytes = frames * 2 * Short.SIZE_BYTES
         val mixed = replaceOutputBuffer(bytes).order(ByteOrder.LITTLE_ENDIAN)
         mixed.asShortBuffer().put(output, 0, frames * 2)

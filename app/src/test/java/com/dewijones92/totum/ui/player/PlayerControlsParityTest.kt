@@ -7,6 +7,8 @@ import com.dewijones92.totum.domain.Chapter
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.karaoke.SongPart
+import com.dewijones92.totum.karaoke.TrackVolumes
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SkipDirection
 import com.dewijones92.totum.playback.SleepTimerState
@@ -89,6 +91,7 @@ class PlayerControlsParityTest {
                 hasSubtitles = true,
                 canListenOrWatch = true,
                 hasSinger = true,
+                hasVolumes = true,
                 hasTrail = true,
                 hasMoments = true,
                 hasKidLock = true,
@@ -130,7 +133,7 @@ class PlayerControlsParityTest {
             ),
             quality = quality,
             sleepTimer = mutableStateOf(SleepTimerState.Off),
-            toggles = PlaybackToggles(onKidLock = {}, singer = SingerSwitch(true) {}),
+            toggles = PlaybackToggles(onKidLock = {}, singer = SingerSwitch(true) {}, volumes = volumes {}),
             watchActions = WatchActions.ReadOnly.copy(canAct = true),
             onStartSleep = {},
             onStopSleepAfterItem = {},
@@ -151,6 +154,7 @@ class PlayerControlsParityTest {
         assertTrue(available.hasSubtitles)
         assertTrue(available.canListenOrWatch)
         assertTrue(available.hasSinger)
+        assertTrue(available.hasVolumes)
         assertTrue(available.hasTrail)
         assertTrue(available.hasMoments)
         assertTrue(available.hasKidLock)
@@ -191,6 +195,7 @@ class PlayerControlsParityTest {
         controls.toggles.onSetSabrPlayback(true)
         controls.toggles.onKidLock?.invoke()
         controls.toggles.singer?.onSet?.invoke(false)
+        controls.toggles.volumes?.onSet?.invoke(TrackVolumes(1f, 0.25f, 0f))
         controls.watchActions.onToggleLike()
         controls.onMore?.invoke()
 
@@ -204,10 +209,15 @@ class PlayerControlsParityTest {
         assertEquals(listOf("cy"), harness.selectedTracks)
         assertEquals(listOf(300_000L), harness.seeks)
         assertEquals(
-            listOf("listen", "autoplay:false", "sabr:true", "kidlock", "singer:false", "like", "more"),
+            listOf(
+                "listen", "autoplay:false", "sabr:true", "kidlock", "singer:false", "volumes:0.25", "like", "more",
+            ),
             harness.events,
         )
     }
+
+    private fun volumes(onSet: (TrackVolumes?) -> Unit) =
+        VolumesControl(TrackVolumes.AS_ON_THE_PAGE, false, SongPart.entries.toSet(), state = null, onSet = onSet)
 
     private inner class RecordingHarness {
         val controller = FakePlaybackController()
@@ -264,6 +274,7 @@ class PlayerControlsParityTest {
                     onSetRepeatMode = actions::setRepeatMode,
                     onKidLock = { events += "kidlock" },
                     singer = SingerSwitch(true) { events += "singer:$it" },
+                    volumes = volumes { events += "volumes:${it?.piano}" },
                 ),
                 watchActions = WatchActions.ReadOnly.copy(
                     canAct = true,

@@ -46,13 +46,21 @@ class Karaoke(
     fun startsAtMs(song: KaraokeSongId): Flow<Long> =
         startsAt.map { it[song]?.inWholeMilliseconds ?: 0 }.distinctUntilChanged()
 
+    private val _withParts = MutableStateFlow<Map<KaraokeSongId, KaraokeTracks>>(emptyMap())
+
+    /** The songs looked up so far whose parts the page has one by one. */
+    val withParts: StateFlow<Map<KaraokeSongId, KaraokeTracks>> = _withParts.asStateFlow()
+
     fun setAddress(address: String) {
         choices.setAddress(address)
         last = null
         _withBothVersions.value = emptySet()
+        _withParts.value = emptyMap()
     }
 
     fun setSinger(singer: Singer) = choices.setSinger(singer)
+
+    fun setVolumes(volumes: TrackVolumes?) = choices.setVolumes(volumes)
 
     /**
      * Always asks the page. When the address was changed meanwhile, the answer is dropped
@@ -84,20 +92,24 @@ class Karaoke(
     /** Where [route]'s song plays from right now, or null when the page cannot say. */
     suspend fun lookUp(route: PlayRoute.KaraokeStream): PlayRoute.AudioStream? {
         val kind = if (route.soundOnly) KaraokeFileKind.SOUND else KaraokeFileKind.FILM
-        val (asked, singer) = settings.value
+        val chosen = settings.value
+        val asked = chosen.address
+        val singer = chosen.singer
         val answer = KaraokePage({ asked }, reader).lookUp(route.song, kind, singer)
         Diag.log(
             "karaoke",
             "dewidebug ${route.playable.item.id.value} $kind singer=$singer -> " +
                 answer.inWords {
                     val file = it.choice.file
-                    "singer=${file.singer} canSwitch=${it.choice.canSwitch} startsAt=${file.songStartsAt}"
+                    "singer=${file.singer} canSwitch=${it.choice.canSwitch} startsAt=${file.songStartsAt} " +
+                        "parts=${it.tracks?.parts}"
                 },
         )
         val found = answer.orNull()?.takeIf { asked == settings.value.address } ?: return null
         remember(listOf(found.song))
         _withBothVersions.update { if (found.choice.canSwitch) it + route.song else it - route.song }
         startsAt.update { it + (route.song to found.choice.file.songStartsAt) }
+        _withParts.update { songs -> found.tracks?.let { songs + (route.song to it) } ?: (songs - route.song) }
         val item = route.playable.item.copy(mediaUrl = found.choice.file.address, thumbnailUrl = found.song.picture)
         return PlayRoute.AudioStream(route.playable.copy(item = item), viaAudioOnlyUrl = route.soundOnly)
     }

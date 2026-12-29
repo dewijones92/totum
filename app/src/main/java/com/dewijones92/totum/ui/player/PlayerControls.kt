@@ -55,6 +55,7 @@ internal data class PlayerControlAvailability(
     val hasSubtitles: Boolean = false,
     val canListenOrWatch: Boolean = false,
     val hasSinger: Boolean = false,
+    val hasVolumes: Boolean = false,
     val hasTrail: Boolean = false,
     val hasMoments: Boolean = false,
     val hasKidLock: Boolean = false,
@@ -107,6 +108,7 @@ internal enum class SoundSpeedControl(override val fullscreenPlacement: Fullscre
     AUDIO_TRACK(FullscreenPlacement.OverlayAndSheet(FullscreenControlGroup.SOUND_AND_SPEED)),
     LISTEN_WATCH(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.SOUND_AND_SPEED)),
     SINGER(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.SOUND_AND_SPEED)),
+    VOLUMES(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.SOUND_AND_SPEED)),
     ;
 
     override fun isAvailable(availability: PlayerControlAvailability): Boolean = when (this) {
@@ -114,6 +116,7 @@ internal enum class SoundSpeedControl(override val fullscreenPlacement: Fullscre
         AUDIO_TRACK -> availability.hasAudioTrackChoices
         LISTEN_WATCH -> availability.canListenOrWatch
         SINGER -> availability.hasSinger
+        VOLUMES -> availability.hasVolumes
     }
 }
 
@@ -167,6 +170,7 @@ internal val WindowedQuickStripControls: List<PlayerControl> = listOf(
     PlaybackToolControl.TRAIL,
     SoundSpeedControl.LISTEN_WATCH,
     SoundSpeedControl.SINGER,
+    SoundSpeedControl.VOLUMES,
     SoundSpeedControl.SPEED,
     SoundSpeedControl.VOLUME_BOOST,
     SoundSpeedControl.SKIP_SILENCE,
@@ -224,6 +228,7 @@ internal data class PlayerSurfaceControls(
         hasSubtitles = settings.subtitles.isNotEmpty(),
         canListenOrWatch = quality.offersListenOrWatch(state.hasVideo, state.hasPictureTrack),
         hasSinger = toggles.singer != null,
+        hasVolumes = toggles.volumes != null,
         hasTrail = hasTrail,
         hasMoments = hasMoments,
         hasKidLock = toggles.onKidLock != null,

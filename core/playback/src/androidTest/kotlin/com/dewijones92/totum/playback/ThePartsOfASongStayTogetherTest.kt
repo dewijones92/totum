@@ -38,12 +38,14 @@ class ThePartsOfASongStayTogetherTest {
     private val main = Handler(Looper.getMainLooper())
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val file = File(context.cacheDir, "ticks$SONG_TRACKS_ENDING")
+    @Volatile
+    private var volumes = TrackVolumes.AS_ON_THE_PAGE
     private val heard = Heard()
     private val error = AtomicReference<PlaybackException?>(null)
     private lateinit var player: ExoPlayer
 
     /** Keeps each height that comes out of the mixer on the left, and how often. */
-    private class Heard : TrackMixingAudioProcessor() {
+    private inner class Heard : TrackMixingAudioProcessor({ volumes }) {
         private val heights = mutableMapOf<Int, Int>()
 
         override fun getOutput(): ByteBuffer = super.getOutput().also { mixed ->
@@ -121,9 +123,9 @@ class ThePartsOfASongStayTogetherTest {
     fun aVolumeTakesOnlyItsOwnPartAway() {
         awaitTicks(2)
 
-        heard.volumes = TrackVolumes(voice = 0f, piano = 1f, guide = 0f)
+        volumes = TrackVolumes(voice = 0f, piano = 1f, guide = 0f)
         awaitHeight(PIANO)
-        heard.volumes = TrackVolumes(voice = 1f, piano = 0f, guide = 0f)
+        volumes = TrackVolumes(voice = 1f, piano = 0f, guide = 0f)
         awaitHeight(VOICE)
     }
 

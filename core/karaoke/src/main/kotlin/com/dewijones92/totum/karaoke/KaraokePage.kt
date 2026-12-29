@@ -2,6 +2,7 @@ package com.dewijones92.totum.karaoke
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.KaraokeSongId
+import kotlin.time.Duration
 
 /** One small text file of the page. */
 public fun interface KaraokeReader {
@@ -26,18 +27,17 @@ public class KaraokePage(private val typedAddress: () -> String, private val rea
         singer: Singer,
     ): KaraokeAnswer<KaraokeFound> = about(song) { listed, text ->
         KaraokeFormat.files(text, listed.data).then { files ->
-            files.choose(kind, singer)?.let { KaraokeAnswer.Ok(KaraokeFound(listed, it)) }
-                ?: KaraokeAnswer.No(KaraokeProblem.NO_FILE_FOR_THIS)
+            files.choose(kind, singer)?.let { choice ->
+                val startsTogether = choice.file.songStartsAt == Duration.ZERO
+                val tracks = KaraokeFormat.tracks(text, listed.data).orNull()?.takeIf { startsTogether }
+                KaraokeAnswer.Ok(KaraokeFound(listed, choice, tracks))
+            } ?: KaraokeAnswer.No(KaraokeProblem.NO_FILE_FOR_THIS)
         }
     }
 
     /** The words of [song], timed from where it starts; [KaraokeFile.songStartsAt] says where that is in a file. */
     public suspend fun words(song: KaraokeSongId): KaraokeAnswer<List<SungLine>> =
         about(song) { _, text -> KaraokeFormat.words(text) }
-
-    /** The parts of [song] one by one, to be mixed here. */
-    public suspend fun tracks(song: KaraokeSongId): KaraokeAnswer<KaraokeTracks> =
-        about(song) { listed, text -> KaraokeFormat.tracks(text, listed.data) }
 
     private suspend fun <T> about(
         song: KaraokeSongId,
@@ -49,4 +49,9 @@ public class KaraokePage(private val typedAddress: () -> String, private val rea
     }
 }
 
-public data class KaraokeFound(public val song: KaraokeSong, public val choice: KaraokeChoice)
+/** [tracks] are the parts of the song one by one, when the page has them and they run alike with the chosen file. */
+public data class KaraokeFound(
+    public val song: KaraokeSong,
+    public val choice: KaraokeChoice,
+    public val tracks: KaraokeTracks? = null,
+)

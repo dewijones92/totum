@@ -20,6 +20,7 @@ import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.karaokeSong
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
@@ -35,6 +36,7 @@ import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
 import com.dewijones92.totum.ui.queue.GROUP_DOWNLOAD_YES_TAG
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -74,6 +76,7 @@ class AKaraokeFilmPlaysFromThePageTest {
             controller.player?.clearMediaItems()
             container.appPreferences.setPlaybackMode(PlaybackMode.AUDIO)
             container.karaoke.setAddress(page.address)
+            container.karaoke.setVolumes(null)
             container.karaoke.setSinger(Singer.ON)
         }
         runBlocking(Dispatchers.Main) { container.playbackQueue.clear() }
@@ -85,6 +88,7 @@ class AKaraokeFilmPlaysFromThePageTest {
             controller.player?.stop()
             controller.player?.clearMediaItems()
             container.karaoke.setAddress(before.address)
+            container.karaoke.setVolumes(before.volumes)
             container.karaoke.setSinger(before.singer)
         }
         page.close()
@@ -130,6 +134,31 @@ class AKaraokeFilmPlaysFromThePageTest {
         val queued = container.playbackQueue.state.value.entries.map { it.item }
         assertEquals("one song is one entry", listOf(SONG), queued.map { it.item.id })
         assertFalse("an address was kept: $kept $queued", page.host in "$kept $queued")
+    }
+
+    @Test
+    fun aLookAtTheVolumesBringsThePartsAndTheFilmGoesOnAtItsPlace() {
+        compose.runOnUiThread {
+            compose.activity.setContent { TotumTheme { AppShell(container, askForNotifications = {}) } }
+        }
+        val song = runBlocking { requireNotNull(container.karaoke.songs().orNull()).single().toPlayable() }
+        runBlocking(Dispatchers.Main) { container.playbackQueue.playNow(song) }
+        val before = await("the film did not play") { it.isPlaying && it.hasVideo && it.positionMs > FAR_ENOUGH_MS }
+        assertFalse("nobody asked for the parts yet", container.songVolumes.playsParts(SONG))
+
+        container.applicationScope.launch {
+            container.songVolumes.lookAt(requireNotNull(song.item.karaokeSong), container.applicationScope)
+        }
+
+        compose.waitUntil(STARTS_MS) { container.songVolumes.playsParts(SONG) }
+        val after = await("the film did not go on with its parts") {
+            it.isPlaying && it.hasVideo && it.positionMs > before.positionMs + PLAYS_ON_MS
+        }
+        assertTrue("$before $after", after.positionMs < before.positionMs + STARTS_MS)
+        assertEquals("a TV would get the page's file", page.host + MadeUpKaraokePage.WITH_SINGER, source())
+        compose.runOnUiThread { container.songVolumes.set(TrackVolumes(voice = 0f, piano = 1f, guide = 0f)) }
+        await("a volume stopped the film") { it.isPlaying && it.positionMs > after.positionMs + PLAYS_ON_MS }
+        assertEquals("the voice at 0 is no other file", page.host + MadeUpKaraokePage.WITH_SINGER, source())
     }
 
     private fun await(missing: String, until: (PlaybackState) -> Boolean): PlaybackState {

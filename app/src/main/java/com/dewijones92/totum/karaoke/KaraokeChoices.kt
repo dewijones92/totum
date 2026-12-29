@@ -22,13 +22,28 @@ data class KaraokeSettings(
     val singer: Singer = Singer.ON,
     val onceSeen: Set<String> = emptySet(),
     val names: Set<String> = emptySet(),
+    /** Null until a person changes one; the page's own mix is played then. */
+    val volumes: TrackVolumes? = null,
 ) {
+    /** A song without its singer is one whose voice is at 0: the switch and the slider say the same. */
+    val heard: TrackVolumes
+        get() = (volumes ?: TrackVolumes.AS_ON_THE_PAGE).let { if (singer == Singer.OFF) it.copy(voice = 0f) else it }
     val isOn: Boolean get() = KaraokeAddress.parse(address) != null
     val secrets: List<String> get() = (KaraokeAddress.secretsIn(address) + onceSeen).distinct()
 }
 
 private fun KaraokeSettings.movedTo(typed: String) =
     copy(address = typed.trim(), onceSeen = onceSeen + KaraokeAddress.secretsIn(address))
+
+/** The voice that is turned down to 0 keeps its loudness for when the singer is back. */
+private fun KaraokeSettings.turnedTo(wanted: TrackVolumes?): KaraokeSettings = when {
+    wanted == null -> copy(volumes = null, singer = Singer.ON)
+    wanted.voice > 0f -> copy(volumes = wanted, singer = Singer.ON)
+    else -> copy(
+        volumes = wanted.copy(voice = (volumes ?: TrackVolumes.AS_ON_THE_PAGE).voice),
+        singer = Singer.OFF,
+    )
+}
 
 /** A name that the first versions kept among the ids, and that could be an address, is known as a name from here on. */
 private fun KaraokeSettings.havingSeen(ids: Set<String>, names: Set<String>) =
@@ -38,6 +53,9 @@ interface KaraokeChoices {
     val settings: StateFlow<KaraokeSettings>
     fun setAddress(address: String)
     fun setSinger(singer: Singer)
+
+    /** Null goes back to how the page mixes a song, with its singer. */
+    fun setVolumes(volumes: TrackVolumes?)
 
     /** Adds the [ids] and [names] of songs to what no report may hold. */
     fun remember(ids: Set<String>, names: Set<String>)
@@ -61,7 +79,13 @@ class PrefsKaraokeChoices(context: Context, name: String = "totum_karaoke") : Ka
             singer = if (prefs.getBoolean(SINGER, true)) Singer.ON else Singer.OFF,
             onceSeen = known.toSet(),
             names = prefs.getStringSet(NAMES, null).orEmpty() + olderNames,
+            volumes = volumes(),
         )
+    }
+
+    private fun volumes(): TrackVolumes? {
+        if (!prefs.contains(VOICE)) return null
+        return TrackVolumes(prefs.getFloat(VOICE, 1f), prefs.getFloat(PIANO, 1f), prefs.getFloat(GUIDE, 1f))
     }
 
     override fun setAddress(address: String) {
@@ -76,6 +100,21 @@ class PrefsKaraokeChoices(context: Context, name: String = "totum_karaoke") : Ka
     override fun setSinger(singer: Singer) {
         prefs.edit { putBoolean(SINGER, singer == Singer.ON) }
         _settings.update { it.copy(singer = singer) }
+    }
+
+    override fun setVolumes(volumes: TrackVolumes?) {
+        val now = _settings.updateAndGet { it.turnedTo(volumes) }
+        prefs.edit {
+            putBoolean(SINGER, now.singer == Singer.ON)
+            val kept = now.volumes
+            if (kept == null) {
+                listOf(VOICE, PIANO, GUIDE).forEach { remove(it) }
+            } else {
+                putFloat(VOICE, kept.voice)
+                putFloat(PIANO, kept.piano)
+                putFloat(GUIDE, kept.guide)
+            }
+        }
     }
 
     override fun remember(ids: Set<String>, names: Set<String>) {
@@ -93,6 +132,9 @@ class PrefsKaraokeChoices(context: Context, name: String = "totum_karaoke") : Ka
     private companion object {
         const val ADDRESS = "address"
         const val SINGER = "with_singer"
+        const val VOICE = "volume_voice"
+        const val PIANO = "volume_piano"
+        const val GUIDE = "volume_guide"
         const val ONCE_SEEN = "once_seen"
         const val NAMES = "names_once_seen"
         const val IN_AN_ADDRESS = "/.:"
@@ -104,5 +146,6 @@ class InMemoryKaraokeChoices(start: KaraokeSettings = KaraokeSettings()) : Karao
     override val settings: StateFlow<KaraokeSettings> = _settings.asStateFlow()
     override fun setAddress(address: String) = _settings.update { it.movedTo(address) }
     override fun setSinger(singer: Singer) = _settings.update { it.copy(singer = singer) }
+    override fun setVolumes(volumes: TrackVolumes?) = _settings.update { it.turnedTo(volumes) }
     override fun remember(ids: Set<String>, names: Set<String>) = _settings.update { it.havingSeen(ids, names) }
 }
