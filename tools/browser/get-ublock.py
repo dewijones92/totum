@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ADDRESS = "https://github.com/gorhill/uBlock/releases/download/{0}/uBlock0_{0}.firefox.signed.xpi"
 START = '<script src="js/start.js" type="module"></script>\n'
+LAST_ADDRESS = {"js/biditrie.js": "const HAYSTACK_U8_SIZE = 8192;", "js/hntrie.js": "const NEEDLE_U8_SIZE = 256;"}
 BRIDGE = '<script src="js/totum-bridge.js" type="module"></script>\n'
 
 
@@ -45,6 +46,9 @@ def built_in(xpi: bytes, folder: Path, bridge: str) -> None:
     manifest = json.loads((folder / "manifest.json").read_text("utf-8"))
     manifest["permissions"] += ["nativeMessaging", "geckoViewAddons"]
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2), "utf-8")
+    for file, place in LAST_ADDRESS.items():
+        if place not in (folder / file).read_text("utf-8"):
+            raise SystemExit(f"uBlock's {file} keeps the last address elsewhere, so Totum's bridge would not blank it")
     page = (folder / "background.html").read_text("utf-8")
     if page.count(START) != 1:
         raise SystemExit("uBlock's background.html is not as expected, so Totum's bridge has no place in it")

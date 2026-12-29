@@ -50,12 +50,14 @@ class HowFarBehindTest(unittest.TestCase):
 
 class UBlockIsLaidOutTest(unittest.TestCase):
 
-    def packed(self, background):
+    def packed(self, background, places=ublock.LAST_ADDRESS):
         data = io.BytesIO()
         with zipfile.ZipFile(data, "w") as xpi:
             xpi.writestr("manifest.json", json.dumps({"permissions": ["storage"]}))
             xpi.writestr("background.html", background)
             xpi.writestr("js/start.js", "")
+            for file in ublock.LAST_ADDRESS:
+                xpi.writestr(file, places.get(file, "const SOMETHING_ELSE = 1;"))
             xpi.writestr("META-INF/mozilla.rsa", "")
             xpi.writestr("_locales/en/messages.json", "{}")
         return data.getvalue()
@@ -73,6 +75,8 @@ class UBlockIsLaidOutTest(unittest.TestCase):
     def test_a_changed_ublock_or_a_wrong_hash_stops_the_build(self):
         with tempfile.TemporaryDirectory() as made, self.assertRaises(SystemExit):
             ublock.built_in(self.packed("something else"), pathlib.Path(made) / "ubo", "")
+        with tempfile.TemporaryDirectory() as made, self.assertRaises(SystemExit):
+            ublock.built_in(self.packed(ublock.START, places={}), pathlib.Path(made) / "ubo", "")
         with self.assertRaises(SystemExit):
             ublock.checked(b"something", "uBlock", "0" * 64)
 

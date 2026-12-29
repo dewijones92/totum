@@ -41,7 +41,7 @@ must then reach the page.
 | The tile in the Library looks once by itself, again after an install, and installs only the version it names | `:app` `LooksForABrowserTest` |
 | Totum answers "is the kid lock on?" | instrumented `:app` `TheBrowserHearsTheKidLockTest` |
 | Which file and version is the browser's, and each app's own place for a download | `:core:data` `ReleasedAppTest`, `UpdateFilesTest` |
-| The hashes are of the versions in use, a changed uBlock stops the build, and how far behind the engine is | `tools/ci/browser_tools_test.py` |
+| The hashes are of the versions in use, a changed uBlock stops the build, also one that keeps the last address elsewhere, and how far behind the engine is | `tools/ci/browser_tools_test.py` |
 | The workflow starts for all the browser is built from, and only two jobs have the signing key | `tools/ci/preflight_browser_paths_test.py`, `tools/ci/preflight_signing_key_test.py` |
 
 ## Marking an item unplayed resets play progress to zero (27 Dec 2026, ADR 310)

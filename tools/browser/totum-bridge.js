@@ -1,4 +1,16 @@
 import µb from './background.js';
+import { BidiTrieContainer } from './biditrie.js';
+import { HNTrieContainer } from './hntrie.js';
+
+const saveWithoutTheLastAddress = (container, bytes) => {
+    const save = container.prototype.toSelfie;
+    container.prototype.toSelfie = async function() {
+        const image = await save.call(this);
+        return { ...image, buf32: image.buf32.slice().fill(0, 0, bytes >>> 2) };
+    };
+};
+saveWithoutTheLastAddress(BidiTrieContainer, 8192);
+saveWithoutTheLastAddress(HNTrieContainer, 256);
 
 const answers = {
     ready: async ( ) => {

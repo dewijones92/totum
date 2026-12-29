@@ -59,6 +59,10 @@ hides, brings back and survives its own update inside an app of ours, and that t
   later. So the browser then deletes what lies in the engine's folder for thrown-away pages (`cache2/doomed`) itself, for two seconds, and logs how many files.
   Only when that folder is empty does it say "Everything is cleared". The engine's source takes a file that is already gone calmly. If the
   browser is killed in that moment, the engine deletes such files itself when it next starts.
+- **uBlock Origin would write down the last address it checked**, also one from a private tab. It saves its filters as an image of its memory, and the
+  front of that memory holds the address it looked at last. The file that Totum adds blanks that part in every image before it is saved. uBlock does not
+  count that part in its own check of the image and overwrites it at the next address, so blocking and the quick start stay as they are. The
+  build stops when a new uBlock keeps the address elsewhere.
 - **Nothing is kept of where somebody went.** There is no history and there are no saved passwords. The ordinary tabs that are open come back
   asleep after a restart, and load when they are opened.
 - **The log has counts only**, never an address, a title or a typed word.
@@ -125,6 +129,6 @@ never finishes half of an older browser, because the old file is gone from its a
 `:core:browser` on the JVM: addresses, walls, tabs, the door, the age of the engine. On Android 8, 14 and 16, against small made-up sites on the
 device itself: the walls and the private tab, each once with uBlock Origin and once without, where the same advert must then be seen; that
 no file of the browser holds anything a private tab's site was given or kept (cookies, storage, a typed word, the address), nor an ordinary one's after
-"Clear everything"; what another app can do at the door; and that every way in stays shut when the kid lock is on. The build
+"Clear everything", with uBlock's filters saved on purpose at each of these moments; what another app can do at the door; and that every way in stays shut when the kid lock is on. The build
 that is shrunk for a release is opened once on Android 14, because shrinking can break what the other tests see working. The kid lock's answer is tested in Totum. Every one of these
 devices is an emulator with the chip of a PC: they say nothing about ARM, real speed or protected films.
