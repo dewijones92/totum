@@ -159,6 +159,9 @@ public class PlaybackService : MediaSessionService() {
     private val handoffTick = Handler(Looper.getMainLooper())
     private var settingItems = false
 
+    @UnstableApi
+    private val outsideJumps = OutsideJumps({ mediaSession }, controllers)
+
     @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
     override fun onCreate() {
         super.onCreate()
@@ -188,6 +191,7 @@ public class PlaybackService : MediaSessionService() {
         player.addAnalyticsListener(SubtitleTrail())
         player.addAnalyticsListener(SeekLoadTrail())
         player.addListener(UnaskedRewindGuard { player })
+        player.addListener(outsideJumps)
         silentTail.start()
         currentPlayer = player
         player.addListener(
@@ -516,6 +520,7 @@ public class PlaybackService : MediaSessionService() {
                 mediaSession?.let { queueSkip.skip(it, direction, source) }
                     ?: Diag.warn("screen", "queue $direction from $source: no media session to tell the app through")
             },
+            jumped = outsideJumps::jumpedOnAPage,
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen ->
@@ -523,6 +528,7 @@ public class PlaybackService : MediaSessionService() {
             screens?.onRefused = watch::refused
             screens?.onBroke = watch::broke
             screen.addListener(SendingWatch(castStatus::sendings))
+            screen.addListener(outsideJumps)
         }
         val nearbySession = NearbyCastSession(
             streams = streams,
@@ -534,6 +540,7 @@ public class PlaybackService : MediaSessionService() {
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
         nearbySession.player.addListener(SendingWatch(castStatus::sendings))
         watches.whenTooSlow(nearbySession.player, nearbySession::phoneFellBehind)
+        nearbySession.player.addListener(outsideJumps)
         screens?.observe(nearbySession.player)
         nearby = nearbySession
         setUpChromecast(streams, localPlayer, watches)
@@ -565,6 +572,7 @@ public class PlaybackService : MediaSessionService() {
         val castWatch = watches.on(cast, sentItem = { handoff.item })
         onCastRefusal = castWatch::refused
         onCastFault = castWatch::broke
+        cast.addListener(outsideJumps)
         cast.addListener(SendingWatch(castStatus::sendings, sentItem = { handoff.item }))
         streams.onTvNotStarting = { id, step -> castMain.post { castWatch.tvDidNotStart(id, step) } }
         screens?.observe(cast)

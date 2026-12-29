@@ -63,7 +63,7 @@ internal class ControllerAccess(private val ownUid: Int = Process.myUid()) {
 
     fun isOurs(controller: MediaSession.ControllerInfo): Boolean = controller.uid == ownUid
 
-    private fun isTheApp(session: MediaSession, controller: MediaSession.ControllerInfo): Boolean =
+    fun isTheApp(session: MediaSession, controller: MediaSession.ControllerInfo): Boolean =
         isOurs(controller) && !session.isMediaNotificationController(controller)
 
     fun connect(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult {

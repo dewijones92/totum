@@ -247,8 +247,14 @@ private class CastMoves(private val container: AppContainer, private val moving:
     }
 
     private suspend fun moved(onTv: Boolean) {
+        val before = (if (onTv) lastOnPhone else lastOnTv).get() ?: return movedFrom(onTv, before = null)
+        container.playbackController.jumps.during(before.itemId, "move between phone and TV") {
+            movedFrom(onTv, before)
+        }
+    }
+
+    private suspend fun movedFrom(onTv: Boolean, before: PlaybackState?) {
         val where = if (onTv) "the TV" else "the phone"
-        val before = (if (onTv) lastOnPhone else lastOnTv).get()
         if (onTv && replayedAtOnce(where, before)) return
         val settled = withTimeoutOrNull(HANDOVER_WAIT_MS) {
             states.first { it != null && it.onCastDevice == onTv && !it.castLoading }

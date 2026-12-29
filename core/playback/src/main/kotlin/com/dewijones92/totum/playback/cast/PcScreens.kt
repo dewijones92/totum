@@ -32,6 +32,8 @@ internal class ScreenSession(
     val hasItem: () -> Boolean,
     val wantsAnItem: () -> Unit,
     val skip: (SkipDirection, String) -> Unit,
+    /** A person moved what plays, on a page and so without the session. */
+    val jumped: () -> Unit = {},
 )
 
 @UnstableApi
@@ -137,6 +139,7 @@ internal class PcScreens(
         }
         Diag.log(TAG, "the seek bar on screen $id: ${tvPositionMs}ms")
         screen.seekTo(tvPositionMs)
+        session.jumped()
     }
 
     fun observe(source: Player) = source.addListener(

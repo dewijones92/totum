@@ -134,6 +134,10 @@ internal class StreamRecovery(
         wait()
         true
     },
+    /** Around all that is done for one failure: its place is taken when it fails, and the waits come after that. */
+    private val keepingJumps: suspend (MediaItemId, suspend () -> Unit) -> Unit = { _, recovering -> recovering() },
+    /** Where an item that failed at a place will start: there, or where a person has jumped to since. */
+    private val startsAt: (MediaItemId, Long) -> Long = { _, failedAt -> failedAt },
     private val freshStarts: Flow<MediaItemId> = emptyFlow(),
     private val isPlaying: (MediaItemId) -> Boolean = { false },
     /** Whether the player is on this item, playing or not: after a crossover it is there before the queue is. */
@@ -229,7 +233,7 @@ internal class StreamRecovery(
 
     fun start() {
         scope.launch {
-            failures.collect(::recover)
+            failures.collect { failure -> keepingJumps(failure.itemId) { recover(failure) } }
         }
         scope.launch {
             freshStarts.collect { itemId ->
@@ -491,10 +495,11 @@ internal class StreamRecovery(
                     "[reason=${failure.reason}]",
             )
         }
-        if (failure.positionMs > SABR_START_WINDOW_MS) {
+        val start = startsAt(failure.itemId, failure.positionMs)
+        if (start > SABR_START_WINDOW_MS) {
             Diag.log(
                 "playback",
-                "not trying SABR for ${failure.itemId.value} at ${failure.positionMs}ms — " +
+                "not trying SABR for ${failure.itemId.value} at ${start}ms (failed at ${failure.positionMs}ms) — " +
                     "it cannot start mid-item, and restarting would lose your place",
             )
         } else if (playOverSabr(failure.positionMs)) {
