@@ -124,4 +124,5 @@ Not covered: the real LRCLIB, the real page, a real TV, and what a picture in a 
 
 The singer turned down in any song, the TV app, the kids' corner.
 For words that are seconds off: one touch, "this line is sung now", in place of many taps of 0.1 s.
-Open: [saving a song](../todos/a-karaoke-song-cannot-be-saved-on-the-phone.md).
+Open: [saving a song](../todos/a-karaoke-song-cannot-be-saved-on-the-phone.md), and
+[half a second that is heard twice](../todos/half-a-second-is-heard-twice-when-another-file-takes-over.md) when the parts take over.
