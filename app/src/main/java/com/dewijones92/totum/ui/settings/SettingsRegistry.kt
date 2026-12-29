@@ -78,12 +78,6 @@ internal enum class SettingsRow(
         R.string.settings_silence_supporting,
         "pauses quiet gaps",
     ),
-    SPEECH_BOOST(
-        R.string.speech_boost_section,
-        R.string.speech_boost_section,
-        R.string.speech_boost_supporting,
-        "volume loudness gate voice",
-    ),
     AUTO_DOWNLOAD(
         R.string.settings_auto_download,
         R.string.settings_downloads_section,

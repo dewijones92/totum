@@ -71,7 +71,6 @@ private val SETTINGS = listOf(
         setFeedHiddenUntilAsked(found.feedHiddenUntilAsked)
     },
     Setting("gaplessQueue", { it.gaplessQueue }) { _, found -> setGaplessQueue(found.gaplessQueue) },
-    Setting("speechGate", { it.speechGate }) { _, found -> setSpeechGate(found.speechGate) },
     Setting("exploreByDefault", { it.exploreByDefault }) { _, found -> setExploreByDefault(found.exploreByDefault) },
     Setting("exploreCap", { it.exploreCap }) { _, found -> setExploreCap(found.exploreCap) },
     Setting("rewindOnResume", { it.rewindOnResume }) { _, found -> setRewindOnResume(found.rewindOnResume) },

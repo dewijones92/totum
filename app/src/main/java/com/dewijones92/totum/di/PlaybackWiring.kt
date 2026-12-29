@@ -29,7 +29,6 @@ internal fun playbackControllerOf(
         }
     },
     silenceMode = c.appPreferences.setting(c.applicationScope) { it.silenceMode },
-    speechGates = c.appPreferences.setting(c.applicationScope) { it.speechGate },
     rewindOnResume = c.appPreferences.setting(c.applicationScope) { it.rewindOnResume },
     sourceSkips = c.appPreferences.setting(c.applicationScope) { it.sourceSkips },
     silentTailEnds = c.appPreferences.setting(c.applicationScope) { it.silentTailEnds },
