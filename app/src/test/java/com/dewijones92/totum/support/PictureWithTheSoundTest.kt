@@ -26,7 +26,7 @@ class PictureWithTheSoundTest {
         val picture = picture(film(List(7) { listOf(15, 16) } + listOf(listOf(44))))
 
         assertEquals(listOf(2, 2, 2, 2, 2, 2, 2, 1), picture.inEachPause)
-        assertEquals(100, picture.leftOut)
+        assertEquals(99, picture.leftOut)
         assertNull(picture.fault)
     }
 
@@ -68,6 +68,14 @@ class PictureWithTheSoundTest {
         assertNotNull(picture(drawn, log = listOf("something else")).fault)
         assertNotNull(picture(drawn, log = listOf(leftOut(1))).fault)
         assertNull(picture(drawn).fault)
+    }
+
+    @Test
+    fun `frames left out of an earlier film do not count for this one`() {
+        val drawn = film(List(7) { listOf(15, 16) } + listOf(listOf(44)))
+
+        assertNotNull(picture(drawn, log = listOf(leftOut(150))).fault)
+        assertNull(picture(drawn, log = listOf(leftOut(150), leftOut(200))).fault)
     }
 
     private companion object {

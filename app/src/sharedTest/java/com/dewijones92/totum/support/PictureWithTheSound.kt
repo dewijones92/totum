@@ -17,8 +17,12 @@ class PictureWithTheSound(drawn: List<Int>, log: List<String>, framesPerPart: In
         drawn.count { it / framesPerPart == part && it % framesPerPart >= framesPerTone }
     }
 
-    /** The player's own count of the frames it left out because the sound had already cut their pause. */
-    val leftOut: Int = log.mapNotNull { LEFT_OUT.find(it)?.groupValues?.get(1)?.toInt() }.maxOrNull() ?: 0
+    /**
+     * The player's own count of the frames it left out because the sound had already cut their pause. The count goes on
+     * from one film to the next, so only what came on top of the first one in [log] is of this film.
+     */
+    val leftOut: Int = log.mapNotNull { LEFT_OUT.find(it)?.groupValues?.get(1)?.toInt() }
+        .let { counts -> counts.lastOrNull()?.minus(counts.first()) ?: 0 }
 
     /** What is wrong, or null when the picture stayed with the sound. */
     val fault: String?
@@ -46,7 +50,7 @@ class PictureWithTheSound(drawn: List<Int>, log: List<String>, framesPerPart: In
         const val MOST_IN_ONE_PAUSE = 7
         const val COMPARED = 3
 
-        // The player says it at the first frame and at every 50th. It says 100 in this film, on fast and slow machines.
-        const val LEAST_LEFT_OUT = 50
+        // The player says it at the first frame and at every 50th: 1, 50, 100 in this film, on fast and slow machines.
+        const val LEAST_LEFT_OUT = 49
     }
 }

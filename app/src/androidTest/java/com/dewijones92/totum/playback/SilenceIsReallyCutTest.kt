@@ -305,21 +305,23 @@ class SilenceIsReallyCutTest {
         heldBackMs = interruptions.totalMs
         interruptions.close()
         // Not judged: a machine that decodes too slowly runs dry however much sound the player asks for.
-        val dropouts = said().filter { "audio underrun" in it }
         Log.i(
             TAG,
             "dewidebug silence-cut $id ended=${ended != null} wall=${wall}ms media=${MEDIA_MS}ms " +
-                "heldBackByOtherSounds=${heldBackMs}ms underruns=$dropouts"
+                "heldBackByOtherSounds=${heldBackMs}ms underruns=${dropouts()}"
         )
         assertNotNull("$id never reached its end in ${TIMEOUT_MS}ms", ended)
         return wall - heldBackMs
     }
 
+    private fun dropouts(): List<String> = said().filter { "audio underrun" in it }
+
     private fun said(): List<String> = Breadcrumbs.snapshot().map { it.message }
 
     /**
      * The player's own count of what it took out decides. The clock only says that it was not heard either: no machine
-     * plays the sound with its pauses in less time than it lasts. [pauses] are the ones still to come at the start.
+     * plays the sound with its pauses in less time than it lasts. Where the output ran dry the clock says nothing: a
+     * machine that slow can take longer than that for the sound alone. [pauses] are the ones still to come at the start.
      *
      * The player is stopped first: it writes the count when its sound is thrown away, and not by itself at the end.
      */
@@ -342,7 +344,10 @@ class SilenceIsReallyCutTest {
             out.totalMs >= enoughMs,
         )
         val uncutMs = (audioMs / speed).toLong()
-        assertTrue("$what: took ${tookMs}ms, and with every pause heard it is ${uncutMs}ms", tookMs < uncutMs)
+        assertTrue(
+            "$what: took ${tookMs}ms, and with every pause heard it is ${uncutMs}ms",
+            tookMs < uncutMs || dropouts().isNotEmpty(),
+        )
         val buffers = said().mapNotNull { OUTPUT_BUFFER.find(it)?.groupValues?.get(1)?.toLong() }
         assertTrue(
             "$what: the output holds $buffers ms; under ${ROOMY_BUFFER_MS}ms the sound breaks up at every cut",
