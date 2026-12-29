@@ -77,12 +77,13 @@ and it too could be given pieces made before. The players of the Pi did it right
 - An item with a boost of its own that goes to a Google Cast device by the home server's address is loaded twice at its start, because its boost
   is known just after it was sent. Before, it played with the wrong boost.
 - The app that plays decides how fast it is. Times of a real TV are not measured.
-- Measured with a real receiver app, CastBay, beside Totum on one emulator in CI, with a made-up film that is very quiet. In both runs it was at
-  -86.5 dB before the boost and at -56.7 dB after it. Those 30 dB are the most that the boost ever adds (`LoudnessBoost.MAX_GAIN`), and only so
-  quiet a film gets them: it is no promise for another film. The first louder look of the second run says -73.2 dB. That is no loudness that
-  was ever heard: each look takes the middle of about a second, and in that one half of the second was from before the boost.
-- When it is heard, in the second of those runs: pressed at second 15 of the film, heard at second 17. Without this change it was pressed at
-  second 17 and heard at second 29, after the pieces that CastBay had already fetched. CI wants 8 dB more within 8 seconds of the film.
+- Measured with a real receiver app, CastBay, beside Totum on one emulator in CI, with a made-up film that is very quiet. In all three runs it
+  was at -86.5 dB before the boost and at -56.7 dB after it. Those 30 dB are the most that the boost ever adds (`LoudnessBoost.MAX_GAIN`), and
+  only so quiet a film gets them: it is no promise for another film. The first louder look of the second run says -73.2 dB. That is no loudness
+  that was ever heard: each look takes the middle of about a second, and in that one half of the second was from before the boost.
+- When it is heard, in the last two of those runs: pressed at second 15 of the film, heard at second 17 and at second 20. Without this change
+  it was pressed at 17 and heard at 29, and pressed at 16 and heard at 30, after the pieces that CastBay had already fetched. CI wants 8 dB
+  more within 8 seconds of the film.
 - Those numbers are what Android writes down about all the sound it puts out, while only CastBay plays: not a measurement of a loudspeaker.
 - An original with captions beside it is not seen here to be fetched anew, so there "on its way" ends when the device plays again.
 - What the Pi plays gets other kinds of segments from the next item on, as before. The line in Settings says so.
