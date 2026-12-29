@@ -1,7 +1,10 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Carries
+import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.DownloadPhase
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -9,6 +12,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StreamTee
 import com.dewijones92.totum.domain.TeeOutcome
 import com.dewijones92.totum.domain.TeeProgress
+import com.dewijones92.totum.domain.WhatCame
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
@@ -39,7 +43,8 @@ class ACopySavedAsItPlaysSaysSoTest {
 
     private val told = mutableListOf<DownloadState>()
     private val goOn = CompletableDeferred<Unit>()
-    private val saved = DownloadState.Downloading(20, 58, DownloadPhase.BehindThePlayer)
+    private val came = WhatCame(DownloadRoute.FROM_THE_STREAM, FetchedFormat(Carries.SOUND, sizeBytes = 58))
+    private val saved = DownloadState.Downloading(20, 58, DownloadPhase.BehindThePlayer, came)
 
     private suspend fun TestScope.playing(then: suspend (TeeProgress) -> TeeOutcome): DownloadManager {
         val tee = object : StreamTee {
@@ -98,7 +103,7 @@ class ACopySavedAsItPlaysSaysSoTest {
 
         goOn.complete(Unit)
 
-        assertSays(DownloadState.Downloading(20, 58), manager)
+        assertSays(DownloadState.Downloading(20, 58, came = came), manager)
     }
 
     @Test

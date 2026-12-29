@@ -335,3 +335,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 328 | [Gradle asks Google's copy of Maven Central first, and goes on when it fails](0328-gradle-asks-googles-copy-of-maven-central-first.md) | Accepted |
 | 330 | [The Pi plays karaoke songs, and keeps neither their names nor the page](0330-the-pi-plays-karaoke-songs-and-keeps-neither-their-names-nor-the-page.md) | Accepted |
 | 331 | [A jump made during a rescue is kept](0331-a-jump-made-during-a-rescue-is-kept.md) | Accepted |
+| 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |

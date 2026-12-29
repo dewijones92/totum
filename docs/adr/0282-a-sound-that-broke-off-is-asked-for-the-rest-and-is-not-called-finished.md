@@ -11,8 +11,7 @@ updated: 2026-12-25
 - Date: 2026-12-25
 - Extends: [ADR 152](0152-a-target-is-anything-the-pi-plays-to-and-each-has-its-own-queue.md) (targets),
   [ADR 155](0155-a-target-repeats-plays-files-on-the-pi-and-says-why-it-could-not-play.md) (a failed player says why)
-- Source: found by reading in bug hunt 8, then measured in CI. No report asked for it. Decided under Dewi's go-ahead while Dewi is
-  away.
+- Source: found by reading in bug hunt 8, then measured in CI. No report asked for it. Decided under Dewi's go-ahead.
 
 ## Context
 

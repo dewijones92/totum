@@ -2,11 +2,15 @@ package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadFailureCause
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.NO_SOUND_BY_ITSELF
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.WhatCame
 import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.DownloadRequest
+import com.dewijones92.totum.ytdlp.SoundSelector
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.bridge.faultSummary
 import kotlinx.coroutines.CancellationException
@@ -17,6 +21,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import java.io.File
 import java.io.IOException
+
+/** Where a sound-only download looks for the sound. */
+public enum class SoundIn { ITS_OWN_STREAM, THE_SMALLEST_FILM }
 
 /**
  * Downloads a video through the yt-dlp engine, which fetches the separate
@@ -42,6 +49,7 @@ public class EngineDownloadStrategy(
     private val videoCodecsToAvoid: (maxHeight: Int?) -> List<String> = { emptyList() },
     private val bestHeight: () -> Int? = { null },
     private val clockMs: () -> Long = System::currentTimeMillis,
+    private val soundIn: SoundIn = SoundIn.ITS_OWN_STREAM,
 ) : DownloadStrategy {
 
     override fun download(item: PlayableItem, target: File, audioOnly: Boolean): Flow<DownloadState> =
@@ -60,7 +68,8 @@ public class EngineDownloadStrategy(
         }
         val work = target.engineWorkDir()
         dropIfStale(item, work)
-        work.mkdirs()
+        val into = work.roomFor(audioOnly)
+        into.mkdirs()
         var keep = true
         try {
             val deviceBest = bestHeight()
@@ -74,18 +83,21 @@ public class EngineDownloadStrategy(
             )
             val request = DownloadRequest(
                 url = url,
-                targetDirectory = work,
+                targetDirectory = into,
                 formatId = selector,
                 sponsorBlockCategories = sponsorBlockCategories,
             )
             var fault: Throwable? = null
+            var came: WhatCame? = null
             engine.download(request).fetchedOnlyWhileAllowed(item.item.id.value, currentFetchRight()).catch { error ->
                 if (error is CancellationException) throw error
                 fault = error
             }.collect { event ->
                 when (event) {
                     is DownloadEvent.Started -> emit(DownloadState.Downloading(0, null))
-                    is DownloadEvent.Progress -> emit(progress(event))
+                    is DownloadEvent.Chosen ->
+                        came = WhatCame(DownloadRoute.YT_DLP, event.format, event.offered)
+                    is DownloadEvent.Progress -> emit(progress(event, came))
                     is DownloadEvent.Completed -> {
                         val failed = putInPlace(item, event.file, target)
                         keep = failed != null && failed.cause !in CAUSES_THAT_KEEP_NOTHING
@@ -100,13 +112,9 @@ public class EngineDownloadStrategy(
                         )
                     }
                     is DownloadEvent.Failed -> {
-                        val failed = DownloadState.Failed(event.reason.toString(), askAgainAtMs = event.askAgainAtMs)
+                        val failed = event.asState(audioOnly)
                         keep = failed.cause !in CAUSES_THAT_KEEP_NOTHING
-                        Diag.log(
-                            "download",
-                            "${item.item.id.value} yt-dlp attempt failed cause=${failed.cause} " +
-                                "${if (keep) "keeping" else "dropping"} ${work.sizeOfTree()}B in ${work.name}",
-                        )
+                        logFailedAttempt(item, failed, work, keep)
                         emit(failed)
                     }
                 }
@@ -124,6 +132,29 @@ public class EngineDownloadStrategy(
             if (!keep) work.deleteRecursively()
         }
     }.flowOn(Dispatchers.IO)
+
+    /** A part of one film is never gone on with as another: they can have the same name. */
+    private fun File.roomFor(audioOnly: Boolean): File =
+        if (audioOnly && soundIn == SoundIn.THE_SMALLEST_FILM) resolve(SMALLEST_FILM) else this
+
+    private fun logFailedAttempt(item: PlayableItem, failed: DownloadState.Failed, work: File, keep: Boolean) {
+        Diag.log(
+            "download",
+            "${item.item.id.value} yt-dlp attempt failed cause=${failed.cause} " +
+                "${if (keep) "keeping" else "dropping"} ${work.sizeOfTree()}B in ${work.name}",
+        )
+    }
+
+    private fun DownloadEvent.Failed.asState(audioOnly: Boolean): DownloadState.Failed {
+        val offered = noneFitted
+        if (offered == null || !audioOnly || soundIn != SoundIn.ITS_OWN_STREAM) {
+            return DownloadState.Failed(reason.toString(), askAgainAtMs = askAgainAtMs)
+        }
+        return DownloadState.Failed(
+            "🎧 yt-dlp says $NO_SOUND_BY_ITSELF (it was offered ${offered.inWords()})",
+            DownloadFailureCause.NO_SOUND_BY_ITSELF,
+        )
+    }
 
     private fun putInPlace(item: PlayableItem, finished: File, target: File): DownloadState.Failed? = try {
         target.delete()
@@ -155,11 +186,11 @@ public class EngineDownloadStrategy(
         "❌ The downloader hit an internal error and stopped this download (${faultSummary(error)})"
             .take(FAULT_REASON_CHARS)
 
-    private fun progress(event: DownloadEvent.Progress): DownloadState.Downloading {
+    private fun progress(event: DownloadEvent.Progress, came: WhatCame?): DownloadState.Downloading {
         // yt-dlp's total can lag behind bytes for estimates; drop it rather than
         // trip DownloadState's total >= downloaded invariant.
         val total = event.totalBytes?.takeIf { it >= event.bytesDownloaded }
-        return DownloadState.Downloading(event.bytesDownloaded, total)
+        return DownloadState.Downloading(event.bytesDownloaded, total, came = came)
     }
 
     /**
@@ -170,24 +201,24 @@ public class EngineDownloadStrategy(
      * because most videos have exactly one audio track and must be unaffected.
      */
     private fun selectorFor(audioOnly: Boolean, capped: Int?): String {
-        val codecs = if (audioOnly) "" else videoCodecsToAvoid(capped).joinToString("") { "[vcodec!^=?$it]" }
+        val language = preferredAudioLanguages().firstOrNull()?.takeIf { it.isNotBlank() }?.substringBefore('-')
+        if (audioOnly) return soundSelector(language)
+        val codecs = videoCodecsToAvoid(capped).joinToString("") { "[vcodec!^=?$it]" }
 
         /** Best video + best audio, merged; falls back to the best single stream. */
         val bestMerged = "bv*$codecs+ba/b"
-        val base = when {
-            audioOnly -> BEST_AUDIO
-            capped != null -> "bv*[height<=$capped]$codecs+ba/b[height<=$capped]/$bestMerged"
-            else -> bestMerged
-        }
-        val wanted = preferredAudioLanguages().firstOrNull()?.takeIf { it.isNotBlank() } ?: return base
-        val language = wanted.substringBefore('-')
         val video = capped?.let { "bv*[height<=$it]$codecs" } ?: "bv*$codecs"
-        return if (audioOnly) "ba[language^=$language]/$base" else "$video+ba[language^=$language]/$base"
+        val base = if (capped != null) "$video+ba/b[height<=$capped]/$bestMerged" else bestMerged
+        return if (language == null) base else "$video+ba[language^=$language]/$base"
+    }
+
+    private fun soundSelector(language: String?): String = when (soundIn) {
+        SoundIn.ITS_OWN_STREAM -> SoundSelector.byItself(language)
+        SoundIn.THE_SMALLEST_FILM -> SoundSelector.inTheSmallestFilm(language)
     }
 
     public companion object {
-        /** Best audio-only stream, no merge needed — small and quick. */
-        private const val BEST_AUDIO = "ba/b"
+        private const val SMALLEST_FILM = "smallest-film"
         private const val MS_PER_MINUTE = 60_000L
         private val CAUSES_THAT_KEEP_NOTHING = setOf(DownloadFailureCause.PERMANENT, DownloadFailureCause.OUT_OF_SPACE)
         private const val FAULT_REASON_CHARS = 300

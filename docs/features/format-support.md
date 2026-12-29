@@ -3,7 +3,7 @@ title: Format support, measured
 kind: feature
 area: playback/casting
 status: step 1 of 2; three gaps found here were fixed on 2026-12-24 (MPEG-TS on the phone, a sound with no decoder, naming a container a TV cannot be sent) and the tables below are from before that. Phone tables measured 2026-11-28 on totum-api35 (before ADR 200) and NOT re-run since, the emulator being down on 2026-12-02; cast-brain table measured 2026-12-02 on the JVM against main at 4730fa83. The Pi harness ran for real on 2026-12-02 against three targets (lg-tv, living-room, lg-airplay; 27 core files; summary under "What the real Pi targets did", hand-written because the generated table came from the old classifier); Kodi and kodi-dlna were run that evening (Kodi: 24 of 27 played, the VP9/AV1 three sound only, fixed for Kodi by ADR 205 on 3 Dec and not yet re-run) and the soundbar was not; the Pixel 7 has not been measured; Google Photos is blocked on Dewi's one-off Cloud setup
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # Format support, measured
@@ -145,7 +145,7 @@ behaviour. `run-phone-matrix.sh` with `PHONE_SERIAL=` records all of it.
 | Source | What is written | Format handling | Where |
 |---|---|---|---|
 | YouTube video | yt-dlp's selector `bv*+ba/b` (height-capped, preferred audio language, codecs the phone cannot decode excluded, ADR 127), merged by the **bundled remux-only ffmpeg** (no decoders or encoders) | yt-dlp picks the container (MP4 or MKV/WebM by codec); no transcode | `EngineDownloadStrategy.kt:112-128`, CLAUDE.md "ffmpeg IS bundled" |
-| YouTube audio | `ba/b`, or the stream's own bytes through the playback tee (ADR 186) | as YouTube sends it | `EngineDownloadStrategy.kt:131`, `TeeDownloadStrategy.kt` |
+| YouTube audio | the stream's own bytes through the playback tee (ADR 186), else `ba[language^=…]/ba`, else the app's signed-in route, and only when none has a sound by itself the smallest film that has one (ADR 345) | as YouTube sends it | `Downloads.kt` in `:core:video` (`videoAndPodcastDownloads`), `SoundSelector.kt`, `TeeDownloadStrategy.kt` |
 | Podcast enclosure, a torrent's file, a Pi file | the bytes exactly as served (`.part`, then rename), resumable | **no inspection and no conversion**: whatever container and codecs the torrent has are what lands, playable or not | `HttpDownloadStrategy.kt:44-117` |
 | At home (the Pi fetches) | the app's own routes on the Pi, with the **phone's decoder list** (`PhoneDecoder`) choosing the YouTube format | same | `PlatformVideoCodecSupport.kt:62-67`, ADR 110 |
 | Filing at home | a finished torrent file is filed into Jellyfin; a late-Tracks MKV is remuxed with `ffmpeg -map 0 -c copy` and kept if it reads (ADR 168); nothing is transcoded | | `MkvRemux.kt`, `MkvLayout.kt` |

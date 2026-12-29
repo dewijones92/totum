@@ -36,6 +36,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -60,6 +61,7 @@ public class DefaultDownloadManager(
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
     private val captions: CaptionKeeper = CaptionKeeper.NONE,
+    private val tellTooBig: (TooBigForItsSound) -> Unit = {},
 ) : DownloadManager {
 
     private val notes = DownloadNotes(File(downloadDir, NOTES_FILE))
@@ -94,6 +96,8 @@ public class DefaultDownloadManager(
     // whether anyone is listening to notifications.
     private val _events = MutableSharedFlow<DownloadEvent>(extraBufferCapacity = EVENT_BUFFER)
 
+    private val toldTooBig = ConcurrentHashMap.newKeySet<MediaItemId>()
+
     private val gaveUpInRecovery = CopyOnWriteArrayList<DownloadEvent>()
 
     override fun events(): Flow<DownloadEvent> = _events.onSubscription { gaveUpInRecovery.forEach { emit(it) } }
@@ -127,8 +131,12 @@ public class DefaultDownloadManager(
         var retryable: DownloadState.Failed? = null
         val writes = DownloadWrites(store, item)
         if (retryLoop.rightNow(origin) == FetchRight.ALLOWED) notes.restarts.beganToFetch(media.id)
-        val context = PoliteGate.background() + FetchPermit { retryLoop.rightNow(origin) } + height.mark()
-        strategy.download(item, target, audioOnly, height?.most).flowOn(context).collect { emitted ->
+        val brake = SoundBrake(stops = notes.stopsAtAFilm(media.id)) { big ->
+            if (toldTooBig.add(media.id)) tellTooBig(big)
+        }
+        val context = PoliteGate.background() + FetchPermit { retryLoop.rightNow(origin) } + height.mark() + brake
+        val states = strategy.download(item, target, audioOnly, height?.most).braked(item, target, audioOnly)
+        states.sayingWhatCame(media.id, audioOnly).flowOn(context).collect { emitted ->
             val state = emitted.measured(media).within(height).over(upgrades.copyKeptFor(media.id), audioOnly)
             if (state is DownloadState.Downloading) {
                 moved.seen(state)
@@ -278,7 +286,9 @@ public class DefaultDownloadManager(
         notes,
         upgrades,
         ifIdle = { id, act -> ifIdle(id, act) },
-        startAgain = { request, height, origin -> claim(request.item, request.audioOnly, height, origin) },
+        startAgain = { request, height, origin ->
+            claim(request.item, request.audioOnly, height, origin, asItWas = true)
+        },
         tell = { event ->
             gaveUpInRecovery += event
             _events.tryEmit(event)
@@ -335,7 +345,13 @@ public class DefaultDownloadManager(
     override suspend fun replace(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?): Unit =
         start(item, audioOnly, askedHeight(maxHeight), replacing = true)
 
-    private suspend fun start(item: PlayableItem, audioOnly: Boolean, height: AskedHeight?, replacing: Boolean) {
+    private suspend fun start(
+        item: PlayableItem,
+        audioOnly: Boolean,
+        height: AskedHeight?,
+        replacing: Boolean,
+        asItWas: Boolean = false,
+    ) {
         val media = item.item
         if (followsItsSound(item, audioOnly, height)) return
         val held = store.get(media.id)
@@ -366,7 +382,7 @@ public class DefaultDownloadManager(
             val origin = currentDownloadOrigin()
             if (running.containsKey(media.id)) return askedWhileRunning(media, audioOnly, height, origin)
             Diag.log("download", "dewidebug \"${media.title}\": starting with origin=$origin, from the asking call")
-            claim(item, audioOnly, height, origin)
+            claim(item, audioOnly, height, origin, asItWas)
         }
     }
 
@@ -421,15 +437,24 @@ public class DefaultDownloadManager(
             if (id in stopping || running[id] !== thisJob) return
             val audioOnly = upgrades.soundOnlyAsked(id)
             if (audioOnly != null && !store.get(id).satisfies(audioOnly)) {
-                return claim(item, audioOnly, notes.height(id), notes.originOf(id))
+                return claim(item, audioOnly, notes.height(id), notes.originOf(id), asItWas = true)
             }
             if (audioOnly != null) upgrades.ended(id)
             running.remove(id)
         }
     }
 
-    private suspend fun claim(item: PlayableItem, audioOnly: Boolean, height: AskedHeight?, origin: DownloadOrigin) {
+    /** [asItWas]: nobody asked for this one item now, so what was said before about a film still holds (ADR 345). */
+    private suspend fun claim(
+        item: PlayableItem,
+        audioOnly: Boolean,
+        height: AskedHeight?,
+        origin: DownloadOrigin,
+        asItWas: Boolean,
+    ) {
         val media = item.item
+        val stops = origin == DownloadOrigin.AUTOMATIC || (asItWas && notes.stopsAtAFilm(media.id))
+        notes.stopAtAFilm(media.id, stops)
         notes.asked(media.id, height)
         notes.origin(media.id, origin)
         forgetCancelOnTap(media, origin)
@@ -594,7 +619,17 @@ public class DefaultDownloadManager(
         return true
     }
 
-    override suspend fun retry(id: MediaItemId) {
+    override suspend fun retry(id: MediaItemId): Unit = tryAgain(id, asItWas = false)
+
+    override suspend fun retryAll(ids: Collection<MediaItemId>) {
+        Diag.log(
+            "download",
+            "dewidebug all ${ids.size} failed download(s) tried again over any network, none a yes to a film",
+        )
+        ids.forEach { tryAgain(it, asItWas = true) }
+    }
+
+    private suspend fun tryAgain(id: MediaItemId, asItWas: Boolean) {
         val request = store.request(id) ?: run {
             Diag.warn("download", "retry $id: nothing to retry, there is no record of it")
             return
@@ -608,19 +643,19 @@ public class DefaultDownloadManager(
         if (phases.isPaused(id)) stopWaiting(id, "Retry tapped while paused; starting it now from what is kept")
         if (store.get(id) is DownloadState.Downloaded) {
             Diag.log("download", "dewidebug ${id.value}: a copy is held, so it stays until the new one lands")
-            return start(request.item, audioOnly, height, replacing = true)
+            return start(request.item, audioOnly, height, replacing = true, asItWas)
         }
         if (audioOnly != request.audioOnly) files.leftoversOf(id).forEach { it.scrub() }
         // Cleared first, or `download` sees a record and decides the request is already satisfied.
         store.remove(id)
-        start(request.item, audioOnly, height, replacing = false)
+        start(request.item, audioOnly, height, replacing = false, asItWas)
     }
 
     override suspend fun retryMany(ids: Collection<MediaItemId>) {
         val origins = ids.associateWith(notes::originOf)
         val each = origins.values.groupingBy { it }.eachCount()
         Diag.log("download", "dewidebug retry of ${ids.size} at once, each by the network rule it had: $each")
-        origins.forEach { (id, origin) -> withDownloadOrigin(origin) { retry(id) } }
+        origins.forEach { (id, origin) -> withDownloadOrigin(origin) { tryAgain(id, asItWas = true) } }
     }
 
     private suspend fun stopWaiting(id: MediaItemId, why: String) {

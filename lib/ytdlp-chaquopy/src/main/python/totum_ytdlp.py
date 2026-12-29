@@ -1239,13 +1239,69 @@ def _bad_link_options(logger, retries):
     }
 
 
+def _carries(f):
+    """What is in a format. A codec yt-dlp does not know counts as there, as its own `b` counts it."""
+    has_picture, has_sound = f.get("vcodec") != "none", f.get("acodec") != "none"
+    if has_picture and has_sound:
+        return "film"
+    return "picture" if has_picture else "sound" if has_sound else None
+
+
+def _whole(value):
+    return int(round(value)) if value else None
+
+
+class _WhatCame:
+    """Tells the app which format is fetched, and what there was to choose from (ADR 345)."""
+
+    def __init__(self, listener):
+        self._listener = listener
+        self._told = None
+        self._offered = None
+        self.none_fitted = None
+
+    def watch(self, ydl):
+        choose = getattr(ydl, "format_selector", None)
+        if not callable(choose):
+            return
+
+        def choosing(ctx):
+            kinds = [_carries(f) for f in ctx["formats"]]
+            self._offered = {kind: kinds.count(kind) for kind in ("sound", "film", "picture")}
+            chosen = list(choose(ctx))
+            self.none_fitted = None if chosen else self._offered
+            return chosen
+
+        ydl.format_selector = choosing
+
+    def fetching(self, info):
+        if not info or info.get("format_id") in (None, self._told):
+            return
+        self._told = info["format_id"]
+        self._listener.onChosen(json.dumps({
+            "id": str(info["format_id"]),
+            "carries": _carries(info),
+            "ext": info.get("ext"),
+            "vcodec": info.get("vcodec"),
+            "acodec": info.get("acodec"),
+            "kbps": _whole(info.get("tbr") or info.get("abr")),
+            "height": _whole(info.get("height")),
+            "bytes": _whole(info.get("filesize") or info.get("filesize_approx")),
+            "language": info.get("language"),
+            "seconds": _whole(info.get("duration")),
+            "offered": self._offered,
+        }))
+
+
 @_entry
 def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock_categories, po_token=None):
     logger = _StoppableLogger(listener)
     retries = _RetriesWithoutANewByte()
+    came = _WhatCame(listener)
 
     def hook(d):
         logger.stop_if_told()
+        came.fetching(d.get("info_dict"))
         if d.get("status") == "downloading":
             retries.saw(d.get("filename"), int(d.get("downloaded_bytes") or 0))
             listener.onProgress(
@@ -1303,6 +1359,7 @@ def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock
         ]
     try:
         with yt_dlp.YoutubeDL(options) as ydl:
+            came.watch(ydl)
             info = ydl.sanitize_info(ydl.extract_info(url, download=True))
             requested = info.get("requested_downloads") or [{}]
             path = requested[0].get("filepath")
@@ -1318,6 +1375,7 @@ def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock
             "kind": _classify(e),
             "detail": str(e),
             "notes": logger.notes(),
+            "none_fitted": came.none_fitted,
         })
 
 
@@ -1367,6 +1425,9 @@ def _main(argv):
 
 
 class _ProgressLines:
+    def onChosen(self, facts):
+        print("CHOSEN " + facts, flush=True)
+
     def onProgress(self, downloaded, total, eta):
         print("PROGRESS " + json.dumps([downloaded, total, eta]), flush=True)
 
