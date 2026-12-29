@@ -68,6 +68,7 @@ class SongVolumesSheetTest {
         assertEquals(TrackVolumes(voice = 0.25f, piano = 1f, guide = 0f), control.now)
         compose.onNodeWithText(text(R.string.karaoke_percent, 25)).assertExists()
         compose.runOnIdle { control = control.copy(state = PartsState.Here) }
+        compose.onNodeWithText(text(R.string.karaoke_parts_coming, 40)).assertDoesNotExist()
         TestShots.take("song-volumes-turned")
 
         compose.onNodeWithText(text(R.string.karaoke_volumes_reset)).assertIsEnabled().performClick()

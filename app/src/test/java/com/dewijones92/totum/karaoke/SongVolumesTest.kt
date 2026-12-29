@@ -38,7 +38,7 @@ class SongVolumesTest {
         override val playing = MutableStateFlow<MediaItemId?>(null)
         val offered = mutableMapOf<MediaItemId, File>()
         private var fromParts: MediaItemId? = null
-        var volumes: TrackVolumes? = null
+        var loud: TrackVolumes? = null
         var startedAgain = 0
 
         override fun offer(item: MediaItemId, file: File?) {
@@ -48,7 +48,7 @@ class SongVolumesTest {
         override fun playsParts(item: MediaItemId) = fromParts == item
 
         override fun setVolumes(volumes: TrackVolumes) {
-            this.volumes = volumes
+            loud = volumes
         }
 
         override suspend fun startAgain(item: MediaItemId) {
@@ -146,7 +146,7 @@ class SongVolumesTest {
         rig.play()
 
         assertEquals(0, rig.fetched)
-        assertEquals(TrackVolumes.AS_ON_THE_PAGE, rig.player.volumes)
+        assertEquals(TrackVolumes.AS_ON_THE_PAGE, rig.player.loud)
         assertFalse(rig.player.playsParts(id))
     }
 
@@ -168,7 +168,7 @@ class SongVolumesTest {
         assertEquals(1, rig.player.startedAgain)
         rig.volumes.set(quiet)
         runCurrent()
-        assertEquals(quiet, rig.player.volumes)
+        assertEquals(quiet, rig.player.loud)
         assertEquals("a volume needs no new start", 1, rig.player.startedAgain)
     }
 

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback
 
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -31,11 +32,11 @@ internal open class TrackMixingAudioProcessor(
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val mixes = nextHasTracks && inputAudioFormat.channelCount == FourTracks.CHANNELS &&
-            inputAudioFormat.encoding == ENCODING_16BIT
+            inputAudioFormat.encoding == C.ENCODING_PCM_16BIT
         if (!mixes) return AudioProcessor.AudioFormat.NOT_SET
         val rate = inputAudioFormat.sampleRate
         Diag.log("karaoke", "dewidebug the parts of a song are mixed at $rate Hz, ${volumes()}")
-        return AudioProcessor.AudioFormat(rate, 2, ENCODING_16BIT)
+        return AudioProcessor.AudioFormat(rate, 2, C.ENCODING_PCM_16BIT)
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
@@ -64,11 +65,6 @@ internal open class TrackMixingAudioProcessor(
         mix = null
         input = ShortArray(0)
         output = ShortArray(0)
-    }
-
-    private companion object {
-        /** `C.ENCODING_PCM_16BIT`. */
-        const val ENCODING_16BIT = 2
     }
 }
 
