@@ -82,7 +82,7 @@ private fun WriteDialog(question: Question.Write, after: (() -> Unit) -> () -> U
     var text by remember(question) { mutableStateOf(question.start) }
     Ask(question.title?.let { stringResource(R.string.ask_from, it) }, after { question.done(text) }, leave) {
         question.text?.let { Text(it) }
-        question.hint?.let { Text(stringResource(it)) }
+        question.hint?.let { Text(stringResource(it.words, it.example)) }
         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth())
     }
 }

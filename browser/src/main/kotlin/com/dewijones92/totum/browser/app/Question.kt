@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 
 internal data class Choice(val id: String, val label: String, val depth: Int, val chosen: Boolean, val enabled: Boolean)
 
+internal data class Hint(@param:StringRes val words: Int, val example: String)
+
 internal sealed interface Question {
     val leave: () -> Unit
 
@@ -27,7 +29,7 @@ internal sealed interface Question {
     data class Write(
         val title: String?,
         val text: String?,
-        @param:StringRes val hint: Int?,
+        val hint: Hint?,
         val start: String,
         val done: (String) -> Unit,
         override val leave: () -> Unit,

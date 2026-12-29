@@ -1,0 +1,88 @@
+package com.dewijones92.totum.ui.browser
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.update.AppVersion
+import com.dewijones92.totum.data.update.Release
+import com.dewijones92.totum.data.update.ReleaseApk
+import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.update.UpdateInstall
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class TheBrowserIsOfferedInTheLibraryTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val newest = Release(
+        version = requireNotNull(AppVersion.parse("0.1.7")),
+        tag = "browser",
+        page = HttpUrl.of("https://example.org/browser"),
+        publishedAt = null,
+        apk = ReleaseApk(HttpUrl.of("https://example.org/totum-browser-arm64.apk"), 99_385_013),
+    )
+    private var isInstalled by mutableStateOf(false)
+    private var newer by mutableStateOf<Release?>(newest)
+    private var install by mutableStateOf<UpdateInstall>(UpdateInstall.Idle)
+    private val taps = mutableListOf<String>()
+
+    private fun show() = compose.setContent {
+        TotumTheme {
+            BrowserTile(isInstalled, newer, install, onOpen = { taps += "open" }, onGet = { taps += "get" })
+        }
+    }
+
+    private fun says(words: String) = compose.onNodeWithText(words, substring = true).assertIsDisplayed()
+
+    private fun tap() = compose.onNodeWithTag(BROWSER_TILE_TAG).performClick()
+
+    @Test
+    fun itIsFetchedWithItsSizeThenInstalledThenOpened() {
+        show()
+        says("about 99 MB")
+        TestShots.take("browser-tile-offered")
+        tap()
+        install = UpdateInstall.Downloading(newest, 40)
+        says("40%")
+        install = UpdateInstall.Ready(newest)
+        says("Tap to install it")
+        tap()
+        install = UpdateInstall.Idle
+        newer = null
+        isInstalled = true
+        says("Tap to open")
+        tap()
+        assertEquals(listOf("get", "get", "open"), taps)
+    }
+
+    @Test
+    fun aNewerOneIsOfferedBesideOpening() {
+        isInstalled = true
+        show()
+        says("closes holes")
+        TestShots.take("browser-tile-newer")
+        compose.onNodeWithText("0.1.7", substring = true).performClick()
+        tap()
+        assertEquals(listOf("get", "open"), taps)
+    }
+
+    @Test
+    fun whatWentWrongIsSaidAndSoIsThatThereIsNone() {
+        install = UpdateInstall.Failed(newest, "the line was cut")
+        show()
+        says("the line was cut")
+        install = UpdateInstall.Idle
+        newer = null
+        says("no browser to get")
+    }
+}

@@ -112,6 +112,7 @@ alone until they need more.
 | Source pages (channel page + podcast feed page, shared `SourceHeader`) | channel/podcasts | shipped | — |
 | Go to channel / podcast from any row (`SourceLocator`) | ui | shipped | [../todos/go-to-channel-action.md](../todos/go-to-channel-action.md) |
 | 📺 Totum TV: a small app for an Android TV that plays what the phone sends, paired once with a PIN, and what other apps send over DLNA, each allowed once; it plays the original with its own sound decoder | cast | in progress 2026-12-28 (ADRs 297, 315, 324): written; no real TV and no other people's app tried | [totum-tv.md](totum-tv.md) |
+| 🌐 Totum Browser: a web browser with the real uBlock Origin in it, an app of its own that Totum fetches; private tabs, "Clear everything", and walls round the home network | browser | in progress 2026-12-29 (ADR 334): the tablet part is written; hidden things and the TV come next | [totum-browser.md](totum-browser.md) |
 | Cast to TV (Chromecast): podcasts, local files and video, to the LG and the Chromecast Ultra | cast | built, in use since 2026-10-21 (this row said "best-effort, video casting fragile" and contradicted the casting row above; see ADR 164) | [casting.md](casting.md) |
 | Explore channel content (InnerTube tabs: Videos/Shorts/Playlists) | channel | shipped | [channel-browse.md](channel-browse.md) |
 | One visual language across the app | ui | shipped | [visual-language.md](visual-language.md) |

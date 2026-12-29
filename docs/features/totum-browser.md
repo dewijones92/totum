@@ -1,0 +1,38 @@
+---
+title: Totum Browser
+kind: feature
+area: browser
+status: in progress 2026-12-29 (ADR 334); the tablet part is written, hidden things and the TV come next
+updated: 2026-12-29
+---
+
+# Totum Browser
+
+A web browser with the real uBlock Origin in it, as an app of its own beside Totum. Decision and walls:
+[ADR 334](../adr/0334-totum-browser-is-an-app-of-its-own-with-ublock-origin-in-it.md).
+
+## What a person sees
+
+- **In Totum**: 🌐 Browser in the Library. The first tap fetches it (with the size, the progress and what went wrong), the next installs it, and from then
+  on it opens. When a newer one is out, the tile says so. The kid lock shuts it like the rest of the Library.
+- **The bar**: back, forward, load again, one field for an address or some words, how much uBlock blocked on this page, the tabs, and a menu.
+  A page that is not encrypted has 🔓 and the words "Not encrypted".
+- **Tabs**: ordinary and 🕶️ private ones, 60 at most. Ordinary tabs come back after a restart, and load when they are opened.
+- **Menu**: uBlock Origin on this page, uBlock Origin's settings, 🧹 Clear everything, and About, with both versions and the age of the engine.
+- **When something is stopped**, a line says what and why: home network, another app, camera, microphone, place, notifications, a file.
+
+## Where it lives
+
+| What | Where |
+|---|---|
+| Addresses, walls, tabs, the door, the age of the engine, the log | `:core:browser` |
+| The engine, uBlock, the screens | `:browser`, in the build only with `-Ptotum.browser` |
+| uBlock Origin with its hash, and the file added to it | `tools/browser/get-ublock.py`, `tools/browser/totum-bridge.js` |
+| Is the engine behind, and new hashes | `tools/browser/engine.py` |
+| The tile and the download in Totum | `ui/browser/BrowserTile.kt`, `browser/BrowserApp.kt`, `ReleasedApp.browserFor` in the shared updater |
+| "Is the kid lock on?" | `KidLockProvider` in `:app`, `KidLockQuestion` in `:core:android` |
+| Checks, tests on devices, the release | `.github/workflows/browser.yml` |
+
+## Not there yet
+
+Hiding things with a list and undo; the TV; saving and sending files; its own play, pause and seek; "Play in Totum".

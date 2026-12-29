@@ -84,7 +84,7 @@
     <string name="note_this_device">🔌 This page wanted something on this device. It was stopped.</string>
     <string name="note_download">📥 This browser cannot save files yet.</string>
     <string name="note_upload">📤 This browser cannot send files yet.</string>
-    <string name="note_too_many_tabs">🗂️ There are %1$d tabs, which is the most. Close one first.</string>
+    <string name="note_too_many_tabs">🗂️ No more tabs fit (the most is %1$d). Close one first.</string>
 
     <string name="trouble_no_network">📡 There is no internet connection</string>
     <string name="trouble_not_found">🔎 There is no site with this address</string>
@@ -109,10 +109,10 @@
     <string name="ask_password">Password</string>
     <string name="ask_from">💬 %1$s says</string>
     <string name="ask_choose">👉 Choose</string>
-    <string name="ask_colour">🎨 Choose a colour, for example #ff8800</string>
-    <string name="ask_date">📅 Which day? For example 2027-01-31</string>
-    <string name="ask_month">📅 Which month? For example 2027-01</string>
-    <string name="ask_week">📅 Which week? For example 2027-W04</string>
-    <string name="ask_time">🕒 What time? For example 18:30</string>
-    <string name="ask_date_time">📅 Which day and time? For example 2027-01-31T18:30</string>
+    <string name="ask_colour">🎨 Choose a colour, for example %1$s</string>
+    <string name="ask_date">📅 Which day? For example %1$s</string>
+    <string name="ask_month">📅 Which month? For example %1$s</string>
+    <string name="ask_week">📅 Which week? For example %1$s</string>
+    <string name="ask_time">🕒 What time? For example %1$s</string>
+    <string name="ask_date_time">📅 Which day and time? For example %1$s</string>
 </resources>

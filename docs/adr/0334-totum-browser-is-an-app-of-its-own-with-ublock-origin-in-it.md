@@ -1,0 +1,104 @@
+---
+title: Totum Browser is an app of its own, with uBlock Origin in it
+kind: adr
+status: accepted
+updated: 2026-12-29
+---
+
+# 334. Totum Browser is an app of its own, with uBlock Origin in it
+
+- Status: Accepted
+- Date: 2026-12-29 (Dewi asked for a browser with the real uBlock Origin, on the tablet and on the TV; how it works is Claude's choice)
+
+## Context
+
+The wish is a web browser on the TV that is steered from the tablet, and a browser on the tablet itself. It must have the real uBlock Origin,
+and what somebody hides on a page must stay hidden. Android's own WebView runs no extensions, and on Android 8 and 9 it no longer gets
+updates. Firefox's engine, GeckoView, runs uBlock Origin. An experiment on GitHub's emulators (Android 8 and Android TV 16) showed that uBlock blocks,
+hides, brings back and survives its own update inside an app of ours, and that the app can start uBlock's picker by itself.
+
+## Decision
+
+**One app, `:browser`, for tablet and TV, beside Totum and signed with the same key.** It comes in three parts: the browser on the tablet
+(this is what is built), what somebody hid, with a list, undo and a backup, and the browser on the TV.
+
+- **An app of its own because of the size.** The engine is about 100 MB for one kind of chip. Inside Totum it would make every one of Totum's
+  releases three times as big. Android also keeps the data of two apps apart, so no page can reach what Totum keeps.
+- **In the build only with `-Ptotum.browser`.** Totum's build and Totum's releases never wait for the engine's server. The price is that **Totum's
+  own gate does not look at `browser/`**. The browser's workflow does, with the same detekt, copy, lint and coverage rules: on every pull request
+  that touches something `:browser` is built from (preflight compares that list with the modules it depends on), and every night.
+- **uBlock Origin is built in, from its own releases, with its hash checked**, and one file is added to it, the bridge, through which Totum Browser
+  talks to it. The blocking code stays as it is. The filter lists still renew themselves. "About" says "uBlock Origin, with one file added
+  by Totum".
+- **No page before uBlock.** At a start the first page waits until uBlock says it is ready. When it does not start, the browser says so and the
+  person chooses: try again, or go on without it, and then a sign stays.
+- **Compiled against Android 37.2, all modules**, because GeckoView asks for it.
+
+### The walls
+
+- **The home network.** A page that leads there by itself, by a link, a redirect or a script, is stopped, and the engine's own block of a page's
+  requests to the local network is on. The engine lets a whole page through by default when a name turns into a home address later; that is switched
+  off, and no page opens before it is. The person may still type a home address. On Android 17 the system itself stops the browser there,
+  because it does not ask for that permission.
+- **What a page may ask for.** Camera, microphone, place, notifications and the devices beside this one: never, with a sentence that says so.
+  Protected films and cookies inside another site's page: asked, each time. A page opens no other app.
+- **Private tabs** keep nothing on the device, and uBlock works in them. **"Clear everything"** closes the tabs and forgets every sign-in, cookie
+  and permission; what somebody hid stays.
+- **Nothing is kept of where somebody went.** There is no history and there are no saved passwords. The ordinary tabs that are open come back
+  asleep after a restart, and load when they are opened.
+- **The log has counts only**, never an address, a title or a typed word.
+
+### The door and the kid lock
+
+Totum Browser asks Totum "is the kid lock on?" each time it comes to the front, however it was opened: from Totum, its own icon, the share
+menu, "open with" or the list of recent apps. While the lock is on it stays shut, and also when Totum is installed and does not answer. Only an app
+signed with the same key can ask that question, and it hears yes or no. Another app can hand over the address of a page on the internet
+and nothing else: it cannot read a tab, steer the browser or lead it into the home network.
+
+**What this cannot stop:** another browser on the same device, a page inside another app, and somebody who removes Totum: without Totum there is no lock
+to ask about. For a device a child keeps, Android's own parental controls are the stronger way.
+
+### Visits
+
+A TV is "my TV" or "just visiting". On a visit the browser will be one private session that keeps nothing on the TV and ends with the browser, with the
+visit, or after 30 minutes without use. This comes with the browser on the TV. Whoever controls a TV could still watch what is typed or shown on it,
+and the browser will say so before a sign-in.
+
+### Keeping the engine new
+
+An engine that is behind has known holes, so there are three ways to notice it:
+
+1. Every night a job goes red when a newer engine or uBlock Origin has been out for more than seven days (`tools/browser/engine.py age`).
+2. The browser says so itself when its engine is more than 30 days old. It still opens.
+3. Totum's updater offers a newer browser in the Library.
+
+A new engine gets in like any other dependency: Renovate or a person raises the version in `gradle/libs.versions.toml`, `python3 tools/browser/engine.py pin`
+writes the new hashes from the makers' own servers, the browser's tests run, and a person merges. Nothing merges by itself.
+
+### Its release
+
+A release called `browser`, whose two files are replaced at each merge that changes the browser. It is a prerelease and never Latest, because the phone,
+the Pi and the rule about merging read Latest; the workflow fails if Latest is ever not a release of the phone app. The version is in the
+release's name. Totum fetches the file for the device's chip, checks its size, its app and its signature like an update of its own, and
+hands it to Android to install.
+
+## Not chosen
+
+- **uBlock's signed file, untouched.** It works too. But then nothing outside uBlock can start its picker, and uBlock's own small window is the only
+  way in. It stays the way back if the bridge ever stops working.
+- **Fetching the engine on first use.** Android wants a program's code to come with the app.
+- **Leaving out the check of the home network for typed addresses.** A person who types the address of their own router means it.
+
+## Consequences
+
+- The browser is 99 MB for 64-bit ARM and 96 MB for 32-bit ARM, and takes about 290 MB and 250 MB once installed. The engine gets a new version about every two weeks.
+- Two jobs in the repository now have the signing key instead of one. Preflight names both and holds them to the same rules
+  ([ADR 202](0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md)).
+- It cannot save or send files yet, and it says so.
+
+## How it is tested
+
+`:core:browser` on the JVM: addresses, walls, tabs, the door, the age of the engine. On Android 8, 14 and 16, against small made-up sites on the
+device itself: the walls and the private tab, each once with uBlock Origin and once without, where the same advert must then be seen; the files left on
+the device after a private tab; "Clear everything"; and what another app can do at the door. The kid lock's answer is tested in Totum. Every one of these
+devices is an emulator with the chip of a PC: they say nothing about ARM, real speed or protected films.

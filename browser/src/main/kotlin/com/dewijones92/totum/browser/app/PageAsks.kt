@@ -55,7 +55,7 @@ internal class PageAsks(private val page: Page) : PromptDelegate {
             Question.Write(
                 title = null,
                 text = null,
-                hint = R.string.ask_colour,
+                hint = Hint(R.string.ask_colour, "#ff8800"),
                 start = prompt.defaultValue.orEmpty(),
                 done = { answer { prompt.confirm(it) } },
                 leave = leave,
@@ -66,7 +66,7 @@ internal class PageAsks(private val page: Page) : PromptDelegate {
         Question.Write(
             title = prompt.title,
             text = null,
-            hint = WHEN[prompt.type] ?: R.string.ask_date,
+            hint = WHEN[prompt.type] ?: A_DAY,
             start = prompt.defaultValue.orEmpty(),
             done = { answer { prompt.confirm(it) } },
             leave = leave,
@@ -141,12 +141,13 @@ internal class PageAsks(private val page: Page) : PromptDelegate {
     }
 
     private companion object {
+        val A_DAY = Hint(R.string.ask_date, "2027-01-31")
         val WHEN = mapOf(
-            DateTimePrompt.Type.DATE to R.string.ask_date,
-            DateTimePrompt.Type.MONTH to R.string.ask_month,
-            DateTimePrompt.Type.WEEK to R.string.ask_week,
-            DateTimePrompt.Type.TIME to R.string.ask_time,
-            DateTimePrompt.Type.DATETIME_LOCAL to R.string.ask_date_time,
+            DateTimePrompt.Type.DATE to A_DAY,
+            DateTimePrompt.Type.MONTH to Hint(R.string.ask_month, "2027-01"),
+            DateTimePrompt.Type.WEEK to Hint(R.string.ask_week, "2027-W04"),
+            DateTimePrompt.Type.TIME to Hint(R.string.ask_time, "18:30"),
+            DateTimePrompt.Type.DATETIME_LOCAL to Hint(R.string.ask_date_time, "2027-01-31T18:30"),
         )
     }
 }

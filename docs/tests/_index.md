@@ -24,6 +24,22 @@ an order of magnitude out.
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
 
+## Totum Browser (29 Dec 2026, ADR 334)
+
+Run by `.github/workflows/browser.yml`, not by the gate. "Twice" means once with uBlock Origin and once without it, where the same advert
+must then reach the page.
+
+| What | Test |
+|---|---|
+| Which address is home however it is written, what a page may lead to, what is typed and what is searched for, tabs and what is kept of them, the door, the age of the engine, a log line without an address | `:core:browser`, 9 test classes |
+| No page reaches the home network or leads there, typing the address does; no page opens another app; camera, microphone, place and messages are refused; the app has few permissions | instrumented `:browser` `WallsTest`, twice |
+| A private tab leaves no file on the device that names what it did, and an ordinary one does; uBlock blocks in a private tab; "Clear everything" signs out | instrumented `:browser` `PrivateTabTest`, twice |
+| What another app can hand over at the door, and what it cannot | instrumented `:browser` `OtherAppsAtTheDoorTest` |
+| Totum answers "is the kid lock on?" | instrumented `:app` `TheBrowserHearsTheKidLockTest` |
+| Which file and version is the browser's, and each app's own place for a download | `:core:data` `ReleasedAppTest`, `UpdateFilesTest` |
+| The hashes are of the versions in use, a changed uBlock stops the build, and how far behind the engine is | `tools/ci/browser_tools_test.py` |
+| The workflow starts for all the browser is built from, and only two jobs have the signing key | `tools/ci/preflight_browser_paths_test.py`, `tools/ci/preflight_signing_key_test.py` |
+
 ## Marking an item unplayed resets play progress to zero (27 Dec 2026, ADR 310)
 
 | What | Test |
