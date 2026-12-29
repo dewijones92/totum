@@ -100,7 +100,8 @@ class WhatAControlSaysOnASmallPhoneTest {
                 Comes.WITH_THE_NEXT_ITEM to "gets it with the next",
                 Comes.NOT_TAKEN to "did not take this yet",
             )
-            bothShapes(comes.name.lowercase().replace('_', '-'), "${words[comes]}.*Even out$", "${words[comes]}.*: 🟢 On$")
+            val name = comes.name.lowercase().replace('_', '-')
+            bothShapes(name, "${words[comes]}.*Even out$", "${words[comes]}.*: 🟢 On$")
         }
     }
 
