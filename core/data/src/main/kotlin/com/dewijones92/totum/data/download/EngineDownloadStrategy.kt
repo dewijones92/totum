@@ -68,7 +68,7 @@ public class EngineDownloadStrategy(
         }
         val work = target.engineWorkDir()
         dropIfStale(item, work)
-        val into = if (audioOnly) work.forTheSound() else work
+        val into = work.roomFor(audioOnly)
         into.mkdirs()
         var keep = true
         try {
@@ -111,11 +111,7 @@ public class EngineDownloadStrategy(
                     is DownloadEvent.Failed -> {
                         val failed = event.asState(audioOnly)
                         keep = failed.cause !in CAUSES_THAT_KEEP_NOTHING
-                        Diag.log(
-                            "download",
-                            "${item.item.id.value} yt-dlp attempt failed cause=${failed.cause} " +
-                                "${if (keep) "keeping" else "dropping"} ${work.sizeOfTree()}B in ${work.name}",
-                        )
+                        logFailedAttempt(item, failed, work, keep)
                         emit(failed)
                     }
                 }
@@ -135,7 +131,16 @@ public class EngineDownloadStrategy(
     }.flowOn(Dispatchers.IO)
 
     /** A part of one film is never gone on with as another: they can have the same name. */
-    private fun File.forTheSound(): File = if (soundIn == SoundIn.THE_SMALLEST_FILM) resolve(SMALLEST_FILM) else this
+    private fun File.roomFor(audioOnly: Boolean): File =
+        if (audioOnly && soundIn == SoundIn.THE_SMALLEST_FILM) resolve(SMALLEST_FILM) else this
+
+    private fun logFailedAttempt(item: PlayableItem, failed: DownloadState.Failed, work: File, keep: Boolean) {
+        Diag.log(
+            "download",
+            "${item.item.id.value} yt-dlp attempt failed cause=${failed.cause} " +
+                "${if (keep) "keeping" else "dropping"} ${work.sizeOfTree()}B in ${work.name}",
+        )
+    }
 
     private fun DownloadEvent.Failed.asState(audioOnly: Boolean): DownloadState.Failed {
         val offered = noneFitted
