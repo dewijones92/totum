@@ -690,6 +690,9 @@ Kodi, a PC page and a Totum TV. An item that no way plays is never marked as pla
   one, otherwise as a film that stands still. What played there waits, paused at its place. Not to a Chromecast.
 - **Subtitles** go to a DLNA TV beside the original as a SubRip file when the TV says it reads them. When it does not and they are switched on,
   the film goes in pieces, which carry them. Switching them on or off sends the film again from its place.
+- **Old films are converted too**: MPEG-2, as on a DVD, with the FFmpeg that is in the app, where the phone has no decoder of its own. Not yet: WMV,
+  VC-1 and the file of a Video CD.
+- **H.264 in ten bits is converted before it is tried**, because many TVs show black for it and refuse nothing. Not for a Totum TV that lists ten bits.
 - **Not yet:** a converted file for a device that reads no HLS, more than two channels, and the choice about the sound for
   a device the Pi plays to ([what is left](../todos/anything-plays-anywhere-what-is-left.md)).
 - In a report: `the ways to <device> are …` with every fact that decided, `refused by <device>; now …, then …`, `… is no refusal`,
