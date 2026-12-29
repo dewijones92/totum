@@ -34,11 +34,11 @@ queue can wait for days.
 | An answer to a phone | its id, so that the phone can show its own name for it | never |
 
 **One place leaves it out of the log.** Every line passes `KaraokeHidden`: an id becomes a short name, and an address of a page becomes
-`<karaoke page>`. So a line written later by somebody who does not know the rule is safe too. The cast helpers wrote their errors straight to the
-terminal; these now go through the same log. A request that cannot be read is not quoted when it is about karaoke, also in
-escapes, or when it is no JSON at all. A name below the page's own is hidden too; one that only ends in the same letters stays. A failed look-up is told by its
-kind, such as `SSLHandshakeException`, because the text of such an error names the host. What nobody caught in a thread of `serve` goes through the
-same place, because the JVM would print it itself.
+`<karaoke page>`. So a line written later by somebody who does not know the rule is safe too. The cast helpers wrote their errors straight to the terminal;
+these now go through the same log. A request that cannot be read is not quoted when it is about karaoke, also in escapes, or when it is no JSON at
+all. A name below the page's own is hidden too; one that only ends in the same letters stays. A failed look-up is told by its kind, such as
+`SSLHandshakeException`, because the text of such an error names the host. What nobody caught in a thread of `serve` goes through the same place,
+because the JVM would print it itself.
 
 **No program on the Pi is given the address.** Everybody on the Pi can read the arguments of a running program, and mpv writes a log of its own. So
 mpv, ffmpeg and ffprobe open a song at the relay that podcasts on a speaker already use, `http://127.0.0.1:…/y/<token>`; for a song it serves the
@@ -54,8 +54,8 @@ has read a page with that song, and else "🎤 a karaoke song".
 **After a new start the Pi has forgotten the page.** The phone names it again by itself with whatever it next asks of a device that holds a song. A
 device that comes to such a song before that says that it does not know the page.
 
-**A page on the home network is refused with a sentence**, before anything is asked of it. A name without a dot is such a page. The same goes for a song's file when the page sends the Pi
-on into the home network. The song then plays on the phone, as it did before.
+**A page on the home network is refused with a sentence**, before anything is asked of it. A name without a dot is such a page. The same goes for a
+song's file when the page sends the Pi on into the home network. The song then plays on the phone, as it did before.
 
 **A Pi says that it can do this** (`TargetsAnswer.karaoke`). An older one is sent no karaoke song and no address: the song plays on the phone, as before.
 A newer Pi does nothing about karaoke until somebody sends a song.
@@ -65,7 +65,8 @@ A newer Pi does nothing about karaoke until somebody sends a song.
 - Every start asks the page for two small files, and for the first byte of the song's file.
 - The singer is chosen on the phone, and goes along with the next thing the phone asks of the device. It counts from the first start after that: a song
   that the device starts by itself before it still has the earlier choice. A device has no switch of its own for it.
-- A song in a queue is looked up on the page it came with. When it is not there any more, the page that a phone named last is asked.
+- A song in a queue is looked up on the page it came with. When it is not there any more, or the old address shows something else, the page that a
+  phone named last is asked.
 - A song's file must be a plain one: an answer without a length, or compressed, does not play on a speaker of the Pi, where a podcast would.
 - This is about the devices. A playlist that phones share through the Pi, and items sent to another phone, still hold a song's name there, because the
   other phone may not have the page (ADR 305). They hold no address.

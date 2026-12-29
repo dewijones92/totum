@@ -36,6 +36,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.Dns
+import okhttp3.Headers.Companion.headersOf
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -66,10 +67,12 @@ class KaraokeOnThePisDevicesTest {
 
     private var status = 200
     private var goneFrom: String? = null
+    private var pageThereInstead: String? = null
+    private var filmIsAt: String? = null
     private val page = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =
-                if (request.url.host == goneFrom) MockResponse(code = 404) else answer(request.url.encodedPath)
+                if (request.url.host == goneFrom) gone() else answer(request.url.encodedPath)
         }
     }
     private val address by lazy { "http://$HOST:${page.port}/sing" }
@@ -86,10 +89,13 @@ class KaraokeOnThePisDevicesTest {
         Diag.sink = sinkBefore
     }
 
+    private fun gone() = pageThereInstead?.let { MockResponse(body = it) } ?: MockResponse(code = 404)
+
     private fun answer(path: String): MockResponse = when {
         status != 200 -> MockResponse(code = status)
         path == "/sing/songs/index.json" -> MockResponse(body = INDEX)
         path.endsWith(".json") -> MockResponse(body = SONG)
+        filmIsAt != null -> MockResponse(code = 302, headers = headersOf("Location", filmIsAt.orEmpty()))
         else -> MockResponse(body = "sound and picture")
     }
 
@@ -287,6 +293,19 @@ class KaraokeOnThePisDevicesTest {
     }
 
     @Test
+    fun `a film that the page sends on to a name without a dot is refused as one at home`() {
+        filmIsAt = "http://boathouse/with.mp4"
+        val rig = Rig()
+
+        val state = rig.play()
+
+        assertTrue("${state.trouble}", "on the home network" in state.trouble?.reason.orEmpty())
+        assertTrue(rig.player.requests.isEmpty())
+        assertTheLogTellsNothing()
+        (logged + rig.list()).forEach { assertTellsNothing("the log or an answer", it, listOf("boathouse")) }
+    }
+
+    @Test
     fun `after a new start the Pi has forgotten the page, and a phone that names it again gets the song`() {
         Rig().also { it.play() }.stop()
         val rig = Rig()
@@ -311,6 +330,18 @@ class KaraokeOnThePisDevicesTest {
         val asked = rig.player.requests.map { it.url.substringBefore("/songs") }
         assertEquals(listOf(address, address, moved), asked)
         assertTheLogTellsNothing()
+    }
+
+    @Test
+    fun `a page that moved is followed also when its old address shows an ordinary web page`() {
+        val rig = Rig()
+        val moved = "http://moved.$HOST:${page.port}/sing"
+        rig.play()
+        goneFrom = HOST
+        pageThereInstead = "<html>This name is for sale</html>"
+        rig.control(TargetControl(TargetAction.JUMP, index = 0, karaoke = KaraokePageAsk(moved)))
+
+        assertEquals("$moved/songs/r7/media/with.mp4", rig.player.requests.last().url)
     }
 
     @Test

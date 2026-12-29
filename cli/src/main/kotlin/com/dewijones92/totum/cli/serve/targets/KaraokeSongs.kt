@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.cli.serve.KaraokeHidden
+import com.dewijones92.totum.cli.serve.NotOutside
 import com.dewijones92.totum.cli.serve.isOutside
 import com.dewijones92.totum.cli.serve.outsideOnly
 import com.dewijones92.totum.cli.serve.staysOutside
@@ -39,7 +40,7 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
     private val http = client.newBuilder().dns(
         object : Dns {
             override fun lookup(hostname: String): List<InetAddress> {
-                if (!canLeadOutside(hostname)) throw UnknownHostException("a name without a dot")
+                if (!canLeadOutside(hostname)) throw NotOutside(NO_DOT)
                 KaraokeHidden.host(hostname)
                 return dns.lookup(hostname)
             }
@@ -154,7 +155,14 @@ internal class KaraokeSongs(client: OkHttpClient, private val mayReach: (InetAdd
         /** A name without a dot is one of the home network. As a hidden name it would take words out of other lines. */
         fun canLeadOutside(host: String): Boolean = '.' in host.trimEnd('.') || ':' in host
 
-        val MOVED_PERHAPS = setOf(KaraokeProblem.NOT_THERE, KaraokeProblem.NO_ANSWER, KaraokeProblem.SONG_IS_GONE)
+        /** Not understood too: an old address can be left with an ordinary web page. */
+        val MOVED_PERHAPS = setOf(
+            KaraokeProblem.NOT_THERE,
+            KaraokeProblem.NO_ANSWER,
+            KaraokeProblem.SONG_IS_GONE,
+            KaraokeProblem.NOT_UNDERSTOOD,
+        )
+        const val NO_DOT = "a name without a dot"
         const val NO_PAGE = "🎤 the home server does not know the karaoke page; send the song again from the phone"
         const val AT_HOME = "🏠 the karaoke page is on the home network, where the home server does not go for songs"
     }
