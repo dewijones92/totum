@@ -20,6 +20,7 @@ android {
 
         ndk {
             // x86_64 is for the emulators. The release for phones is built with -PphoneOnly, without that Python.
+            //noinspection ChromeOsAbiSupport
             abiFilters += "arm64-v8a"
             if (!project.hasProperty("phoneOnly")) abiFilters += "x86_64"
         }
