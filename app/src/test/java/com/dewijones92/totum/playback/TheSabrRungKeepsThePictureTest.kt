@@ -60,6 +60,7 @@ class TheSabrRungKeepsThePictureTest {
 
     private fun TestScope.recovery(): StreamRecovery = StreamRecovery(
         failures = failures,
+        jumps = JumpsDuringRestarts(),
         onSabrStalled = {},
         replay = { true },
         nothingIsLeft = { movedOn++ },

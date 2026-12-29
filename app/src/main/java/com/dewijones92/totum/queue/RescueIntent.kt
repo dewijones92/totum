@@ -39,7 +39,6 @@ internal class RescueIntent(
     }
 
     fun freshPlay(id: MediaItemId) {
-        controller.jumps.startedAfresh(id)
         val start = FreshStart(id, clock())
         val (stale, rescuing) = synchronized(guards) {
             lastFreshStart = start

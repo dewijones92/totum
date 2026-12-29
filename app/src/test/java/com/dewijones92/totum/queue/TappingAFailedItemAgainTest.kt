@@ -78,6 +78,7 @@ class TappingAFailedItemAgainTest {
      */
     private fun recoveryFor(queue: PlaybackQueue) = StreamRecovery(
         failures = controller.streamFailures,
+        jumps = controller.jumps,
         onSabrStalled = {},
         replay = queue::replayCurrent,
         nothingIsLeft = queue::nothingIsLeftOfTheStream,

@@ -76,6 +76,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal class StreamRecovery(
     private val failures: Flow<StreamFailure>,
+    /** The player's own. The place is taken when it fails and the waits come after that, so a jump in them counts. */
+    private val jumps: JumpsDuringRestarts,
     private val replay: suspend (Long) -> Boolean,
     private val nothingIsLeft: (MediaItemId) -> Unit,
     private val playWithoutTheStream: suspend (Long) -> Boolean = { false },
@@ -134,10 +136,6 @@ internal class StreamRecovery(
         wait()
         true
     },
-    /** Around all that is done for one failure: its place is taken when it fails, and the waits come after that. */
-    private val keepingJumps: suspend (MediaItemId, suspend () -> Unit) -> Unit = { _, recovering -> recovering() },
-    /** Where an item that failed at a place will start: there, or where a person has jumped to since. */
-    private val startsAt: (MediaItemId, Long) -> Long = { _, failedAt -> failedAt },
     private val freshStarts: Flow<MediaItemId> = emptyFlow(),
     private val isPlaying: (MediaItemId) -> Boolean = { false },
     /** Whether the player is on this item, playing or not: after a crossover it is there before the queue is. */
@@ -233,7 +231,7 @@ internal class StreamRecovery(
 
     fun start() {
         scope.launch {
-            failures.collect { failure -> keepingJumps(failure.itemId) { recover(failure) } }
+            failures.collect { failure -> jumps.during(failure.itemId, "recovery of its stream") { recover(failure) } }
         }
         scope.launch {
             freshStarts.collect { itemId ->
@@ -495,7 +493,7 @@ internal class StreamRecovery(
                     "[reason=${failure.reason}]",
             )
         }
-        val start = startsAt(failure.itemId, failure.positionMs)
+        val start = jumps.of(failure.itemId)?.toMs ?: failure.positionMs
         if (start > SABR_START_WINDOW_MS) {
             Diag.log(
                 "playback",

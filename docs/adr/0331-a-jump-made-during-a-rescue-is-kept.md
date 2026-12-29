@@ -8,7 +8,7 @@ updated: 2026-12-29
 # 331. A jump made during a rescue is kept
 
 - Status: Accepted
-- Date: 2026-12-29 (Claude's choice while Dewi is away)
+- Date: 2026-12-29 (the choices are Claude's)
 
 ## Context
 
@@ -34,6 +34,10 @@ of them has ended, nothing is left behind.
   another device had got to.
 - **A jump to 0 is a place.** A start at 0 means "look up the saved place", so the jump is handed over as a jump and not as a number.
 - **A tap on the item lets go of the jump**, as it does of a pause, and so does "repeat one", which starts at the beginning. A live stream still starts at its edge.
+- **A switch between Listen and Watch is no such tap.** The last jump survives it. Without a jump, a rescue that was already on its way goes on
+  where the switch did, and not back to the place it took before. The line of that start then names the switch. Only an item that had ended
+  begins again.
+- **Recovery cannot be built without the memory.** `StreamRecovery` asks for it, so wiring that leaves it out does not compile.
 - **The log** has it in the line of the start: `<item> starts at 87000ms: jumped there during its sound-only rescue, which had taken the place 8ms`.
 
 ## Not chosen

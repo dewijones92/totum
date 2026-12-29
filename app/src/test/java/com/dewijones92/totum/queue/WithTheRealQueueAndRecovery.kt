@@ -107,6 +107,7 @@ abstract class WithTheRealQueueAndRecovery {
 
     private fun TestScope.recoveryOf(queue: PlaybackQueue) = StreamRecovery(
         failures = controller.streamFailures,
+        jumps = controller.jumps,
         replay = { queue.replayCurrent(it) },
         nothingIsLeft = {
             movedOn++
@@ -125,8 +126,6 @@ abstract class WithTheRealQueueAndRecovery {
         playsFromHome = queue::playsFromHome,
         playWithoutThePicture = rung("sound", queue::playCurrentWithoutThePicture),
         linkQuality = { link },
-        keepingJumps = { id, recovering -> controller.jumps.during(id, "recovery", recovering) },
-        startsAt = { id, failedAt -> controller.jumps.of(id)?.toMs ?: failedAt },
         freshStarts = queue.freshStarts,
         playerIsOn = { controller.state.value?.itemId == it },
         forgetResolved = queue::forgetResolved,
