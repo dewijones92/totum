@@ -43,12 +43,33 @@ class UpdateFilesTest {
         files.remember(known)
         put("totum-0.1.1324.apk.pieces", 60)
 
-        val held = files.held().single()
-        assertEquals(HeldUpdate(known, 60, whole = false, fetched = 0), held)
-        assertFalse("mostly copied from the installed app, so a newer release goes first", held.halfHere)
+        assertEquals(HeldUpdate(known, 60, whole = false, fetched = 0, toFetch = null), files.held().single())
         assertEquals(0, files.missingRoomFor(known))
         val huge = known.copy(apk = known.apk!!.copy(sizeBytes = Long.MAX_VALUE / 2))
         assertTrue(files.missingRoomFor(huge) > 0)
+    }
+
+    @Test
+    fun `of pieces only what was fetched makes an older release half here, out of what there is to fetch`() {
+        files.remember(release(1324))
+        val note = File(temp.root, "totum-0.1.1324.apk.pieces.plan")
+        fun heldAt(bytes: Int): HeldUpdate {
+            put("totum-0.1.1324.apk.pieces", bytes)
+            return files.held().single()
+        }
+
+        note.writeText("c50 f10 c20 f20")
+        assertEquals(HeldUpdate(release(1324), 55, whole = false, fetched = 5, toFetch = 30), heldAt(55))
+        assertFalse("55 of 100 are here, and next to nothing was fetched", heldAt(55).halfHere)
+        assertFalse(heldAt(84).halfHere)
+        assertTrue("15 of the 30", heldAt(85).halfHere)
+
+        for (damaged in listOf("", "c50 f", "c50 fx c20")) {
+            note.writeText(damaged)
+            assertFalse(damaged, heldAt(95).halfHere)
+        }
+        note.delete()
+        assertFalse(heldAt(95).halfHere)
     }
 
     @Test

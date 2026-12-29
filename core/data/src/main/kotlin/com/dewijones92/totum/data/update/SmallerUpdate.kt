@@ -157,6 +157,7 @@ public class SmallerUpdate(
             TAG,
             "dewidebug v${release.version} is put together: ${plan.toFetch}B to fetch, ${built.length()}B were here",
         )
+        built.noteBeside().writeText(plan.asNote())
         write(plan, apk.url, built)
         val sum = sha256(built)
         if (sum != apk.sha256) notInPieces("put together its SHA-256 is $sum, and the release says ${apk.sha256}")
@@ -164,6 +165,7 @@ public class SmallerUpdate(
             built.copyTo(target, overwrite = true)
             built.delete()
         }
+        built.noteBeside().delete()
         Diag.log(TAG, "dewidebug v${release.version} was put together and is the released file, SHA-256 $sum")
         emit(DownloadState.Downloaded(target.absolutePath))
     }
@@ -274,6 +276,9 @@ public class SmallerUpdate(
 
 /** What is put together so far. [UpdateFiles] keeps and drops it with the rest of its release. */
 internal fun File.inPieces(): File = File("$path.pieces")
+
+/** [UpdatePlan.asNote] of the pieces. */
+internal fun File.noteBeside(): File = File("$path.plan")
 
 private fun sha256(file: File): String {
     val digest = MessageDigest.getInstance("SHA-256")

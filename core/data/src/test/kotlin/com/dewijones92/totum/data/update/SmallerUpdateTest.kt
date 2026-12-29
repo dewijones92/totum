@@ -253,6 +253,12 @@ class SmallerUpdateTest {
 
         assertTrue(target.inPieces().exists())
         assertFalse(target.partialDownload().exists())
+        val (fetched, toFetch) = fetchedOf(target.inPieces().noteBeside().readText(), target.inPieces().length())!!
+        assertTrue("$fetched of $toFetch", fetched in 310_000L until toFetch && toFetch < 340_000)
+
+        breaksAt = null
+        fetch()
+        assertFalse(target.inPieces().noteBeside().exists())
     }
 
     @Test
