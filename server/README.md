@@ -29,7 +29,8 @@ State lives outside the repo, in `/var/lib/prowlarr`, `/var/lib/torrserver`, `/v
   (`/var/lib/totum-auth/token`) is accepted until `... retire-legacy`.
 - **A Totum TV has a token of a smaller kind** ([ADR 332](../docs/adr/0332-a-totum-tv-away-from-home-plays-its-own-queue-from-the-pi.md)): a
   signed-in phone asks for it at `/auth/tv`, and it opens only `/fetch/tv/<that TV's id>/…`. TVs are kept in
-  `/var/lib/totum-auth/tvs.json`; the two commands above list and revoke them too. The gate judges `X-Original-URI` as it was sent, so
+  `/var/lib/totum-auth/tvs.json`; the two commands above list and revoke them too. It is `stay=mine` or, when nothing is said, a visit that ends by itself; `/auth/tv/longer`
+  gives a visit 24 more hours and `/auth/tvs/signout` ends every TV. The gate judges `X-Original-URI` as it was sent, so
   nginx must fill it with `$request_uri`. `/check`, `/standing` and `/health` are for `bin_private` only: no nginx location leads to them.
   `totum serve` asks `/standing` every 15 s for the TVs it knows, at `TOTUM_AUTH_URL` (default `http://totum-auth:8097`, so nothing to set), and
   keeps their names in `home/.totum/targets/far-tvs.json`. Look for `far-tv` lines in `docker logs totum-fetch`.

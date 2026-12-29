@@ -117,7 +117,7 @@ class TvGateTest(unittest.TestCase):
         self.devices = server.Devices(os.path.join(self.dir, "devices.json"), clock=self.clock, days=30)
         self.tvs = server.Tvs(os.path.join(self.dir, "tvs.json"), clock=self.clock)
         self.gate = server.Gate(self.devices, self.tvs, "LEGACY", lambda: False, clock=self.clock)
-        self.token, _ = self.tvs.mint(TV, "Living room", "Pixel 7")
+        self.token, _ = self.tvs.mint(TV, "Living room", "Pixel 7", server.MINE)
 
     def outcome(self, address, token=None):
         return self.gate.check(self.token if token is None else token, address)[0]
@@ -167,7 +167,7 @@ class TvGateTest(unittest.TestCase):
         self.clock.now += 180 * server.DAY_S + 1
         self.assertIsNone(self.tvs.standing(TV))
         self.assertEqual("refused", self.outcome(f"/fetch/tv/{TV}/screen/poll"))
-        self.assertEqual([], self.tvs.listing())
+        self.assertEqual(["unused for 180 days"], [tv["endedBy"] for tv in self.tvs.listing()])
 
     def test_only_a_hash_is_stored_and_not_where_an_older_version_looks_for_devices(self):
         with open(os.path.join(self.dir, "tvs.json")) as f:
@@ -201,6 +201,131 @@ class TvGateTest(unittest.TestCase):
         self.assertEqual(1, len(said.getvalue().splitlines()))
 
 
+class TvStayTest(unittest.TestCase):
+    def setUp(self):
+        self.path = os.path.join(tempfile.mkdtemp(), "tvs.json")
+        self.clock = Clock()
+        self.tvs = server.Tvs(self.path, clock=self.clock)
+        self.token, _ = self.tvs.mint(TV, "Attic", "Pixel 7", server.VISIT)
+
+    def is_let_in(self, token=None):
+        return self.tvs.find(token or self.token) is not None
+
+    def calls_for(self, seconds, every=3600):
+        for _ in range(int(seconds // every)):
+            self.clock.now += every
+            self.assertTrue(self.is_let_in())
+
+    def ended_by(self):
+        return [tv.get("endedBy") for tv in self.tvs.listing()]
+
+    def stored(self):
+        with open(self.path) as f:
+            return json.load(f)
+
+    def store(self, entries):
+        with open(self.path, "w") as f:
+            json.dump(entries, f)
+        self.clock.now += 1
+        os.utime(self.path, ns=(int(self.clock.now), int(self.clock.now)))
+
+    def test_a_visit_ends_to_the_second_after_24_hours_however_much_the_tv_calls(self):
+        self.calls_for(23 * 3600)
+        self.clock.now += 3599
+        self.assertTrue(self.is_let_in())
+        self.assertEqual({"stay": "visit", "leftS": 1}, {k: v for k, v in self.tvs.standing(TV).items() if k != "mark"})
+        self.clock.now += 1
+        self.assertFalse(self.is_let_in())
+        self.assertIsNone(self.tvs.standing(TV))
+        self.assertEqual(["the visit is over"], self.ended_by())
+
+    def test_a_visit_ends_after_6_hours_without_a_call(self):
+        self.calls_for(2 * 3600)
+        self.clock.now += server.VISIT_IDLE_S - 1
+        self.assertIsNotNone(self.tvs.standing(TV))
+        self.clock.now += 1
+        self.assertFalse(self.is_let_in())
+        self.assertEqual(["a visit, and not heard from for 6 hours"], self.ended_by())
+
+    def test_a_tv_that_was_off_all_the_time_keeps_only_a_dead_key(self):
+        self.clock.now += 10 * server.DAY_S
+        self.assertFalse(self.is_let_in())
+        self.assertIsNone(self.tvs.standing(TV))
+
+    def test_an_ended_visit_stays_ended_when_the_clock_goes_back(self):
+        self.clock.now += server.VISIT_S
+        self.assertIsNone(self.tvs.standing(TV))
+        self.clock.now -= server.VISIT_S // 2
+        self.assertFalse(self.is_let_in())
+
+    def test_a_clock_before_the_visit_began_opens_nothing(self):
+        self.clock.now -= server.CLOCK_SLACK_S
+        self.assertTrue(self.is_let_in())
+        self.clock.now -= 1
+        self.assertFalse(self.is_let_in())
+
+    def test_staying_longer_gives_24_hours_from_then_with_the_same_key(self):
+        mark = self.tvs.standing(TV)["mark"]
+        self.calls_for(20 * 3600)
+        self.assertIsNotNone(self.tvs.stay_longer(TV))
+        self.assertEqual({"mark": mark, "stay": "visit", "leftS": server.VISIT_S}, self.tvs.standing(TV))
+        self.calls_for(23 * 3600)
+        self.clock.now += 3600
+        self.assertFalse(self.is_let_in())
+
+    def test_only_a_running_visit_can_stay_longer(self):
+        self.tvs.mint(OTHER_TV, "Living room", "Pixel 7", server.MINE)
+        self.assertIsNone(self.tvs.stay_longer(OTHER_TV))
+        self.assertIsNone(self.tvs.stay_longer("nobody"))
+        self.clock.now += server.VISIT_S
+        self.assertIsNone(self.tvs.stay_longer(TV))
+        self.assertFalse(self.is_let_in())
+
+    def test_an_entry_that_does_not_say_is_a_visit_that_begins_now_and_only_once(self):
+        self.clock.now += 3 * server.DAY_S
+        entry = {k: v for k, v in self.stored()[0].items() if k not in ("stay", "until")}
+        for unsaid in ({}, {"stay": "for ever"}, {"stay": "visit"}, {"stay": "visit", "until": "never"}):
+            with self.subTest(unsaid):
+                self.store([{**entry, **unsaid}])
+                self.assertEqual(("visit", server.VISIT_S), tuple(self.tvs.standing(TV)[k] for k in ("stay", "leftS")))
+                self.clock.now += 3600
+                again = server.Tvs(self.path, clock=self.clock)
+                self.assertEqual(server.VISIT_S - 3600, again.standing(TV)["leftS"])
+
+    def test_an_ended_tv_is_listed_for_30_days_with_no_key_that_fits(self):
+        self.assertTrue(self.tvs.revoke(TV))
+        self.assertFalse(self.is_let_in())
+        self.assertNotIn(server.digest(self.token), json.dumps(self.stored()))
+        self.assertEqual(["signed out"], self.ended_by())
+        self.assertTrue(self.tvs.revoke(TV))
+        self.clock.now += server.ENDED_KEPT_S
+        self.assertEqual(["signed out"], self.ended_by())
+        self.clock.now += 1
+        self.assertEqual([], self.tvs.listing())
+
+    def test_an_ended_tv_makes_room_before_one_that_is_let_in(self):
+        self.clock.now += 1
+        for n in range(server.MAX_TVS - 1):
+            self.tvs.mint(f"{TV[:-2]}a{n}", f"TV {n}", "Pixel 7", server.MINE)
+        self.tvs.revoke(f"{TV[:-2]}a6")
+        self.tvs.mint(OTHER_TV, "Porch", "Pixel 7", server.MINE)
+        self.assertTrue(self.is_let_in())
+        self.assertNotIn(f"{TV[:-2]}a6", [tv["id"] for tv in self.tvs.listing()])
+
+    def test_letting_an_ended_tv_in_again_gives_it_one_new_entry(self):
+        self.tvs.revoke(TV)
+        anew, _ = self.tvs.mint(TV, "Attic", "Pixel 7", server.MINE)
+        self.assertTrue(self.is_let_in(anew))
+        self.assertEqual([("mine", None)], [(tv["stay"], tv.get("ended")) for tv in self.tvs.listing()])
+
+    def test_signing_out_everywhere_ends_every_tv_of_either_kind(self):
+        mine, _ = self.tvs.mint(OTHER_TV, "Living room", "Pixel 7", server.MINE)
+        self.assertEqual(2, self.tvs.end_all())
+        self.assertEqual((False, False), (self.is_let_in(), self.is_let_in(mine)))
+        self.assertEqual(["signed out"] * 2, self.ended_by())
+        self.assertEqual(0, self.tvs.end_all())
+
+
 class DamagedTvFileTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -222,8 +347,9 @@ class DamagedTvFileTest(unittest.TestCase):
         yield "an entry that is no TV", json.dumps([entry, "x"])
         yield "an id that is no TV's", json.dumps([{**entry, "id": "x"}])
         yield "a time that never ends", json.dumps([{**entry, "lastUsed": float("nan")}])
+        yield "an end that never ends", json.dumps([{**entry, "ended": float("inf")}])
         yield "a hash that is none", json.dumps([{**entry, "hash": "\u00e9"}])
-        for field in entry:
+        for field in entry.keys() - {"stay", "until"}:
             yield f"no {field}", json.dumps([entry, {k: v for k, v in entry.items() if k != field}])
 
     def write(self, content):
@@ -354,8 +480,8 @@ class HttpTest(unittest.TestCase):
         self.assertIn("Pixel 7", page)
 
 
-    def let_in(self, phone, tv_id=TV, name="Living room"):
-        code, body = self.call("/auth/tv", "POST", {"X-Totum-Token": phone}, {"id": tv_id, "name": name})
+    def let_in(self, phone, tv_id=TV, name="Living room", **more):
+        code, body = self.call("/auth/tv", "POST", {"X-Totum-Token": phone}, {"id": tv_id, "name": name, **more})
         self.assertEqual(200, code)
         return json.loads(body)
 
@@ -364,12 +490,41 @@ class HttpTest(unittest.TestCase):
 
     def test_a_phone_lets_a_tv_in_and_the_tv_opens_only_its_own(self):
         answer = self.let_in(self.sign_in())
-        self.assertEqual((TV, 180), (answer["id"], answer["days"]))
+        self.assertEqual((TV, "visit"), (answer["id"], answer["stay"]))
+        self.assertAlmostEqual(server.VISIT_S, answer["leftS"], delta=60)
         self.assertEqual(204, self.check(answer["token"], f"/fetch/tv/{TV}/screen/poll"))
         self.assertEqual(403, self.check(answer["token"], "/fetch/ask"))
         self.assertEqual(403, self.check(answer["token"], f"/fetch/tv/{OTHER_TV}/screen/poll"))
         self.assertEqual(403, self.check(answer["token"], ""))
         self.assertEqual(401, self.check("f" * 64, f"/fetch/tv/{TV}/screen/poll"))
+
+    def test_a_phone_says_whether_a_tv_is_its_own_or_a_visit(self):
+        phone = self.sign_in()
+        mine = self.let_in(phone, stay="mine")
+        self.assertEqual("mine", mine["stay"])
+        self.assertAlmostEqual(180 * server.DAY_S, mine["leftS"], delta=60)
+        self.assertEqual("visit", self.let_in(phone, OTHER_TV, stay="visit")["stay"])
+        header = {"X-Totum-Token": phone}
+        self.assertEqual(400, self.call("/auth/tv", "POST", header, {"id": TV, "name": "x", "stay": "for ever"})[0])
+        self.assertEqual(204, self.check(mine["token"], f"/fetch/tv/{TV}/screen/poll"))
+        _, body = self.call("/auth/devices", headers=header)
+        listed = {d["id"]: d for d in json.loads(body) if d.get("tv")}
+        self.assertEqual({TV: "mine", OTHER_TV: "visit"}, {tv_id: d["stay"] for tv_id, d in listed.items()})
+        self.assertNotIn("until", listed[TV])
+        self.assertAlmostEqual(listed[OTHER_TV]["created"] + server.VISIT_S, listed[OTHER_TV]["until"], delta=2)
+
+    def test_a_phone_lets_a_visit_stay_longer_and_signs_out_of_every_tv(self):
+        phone = self.sign_in()
+        header = {"X-Totum-Token": phone}
+        visit, mine = self.let_in(phone), self.let_in(phone, OTHER_TV, stay="mine")
+        code, body = self.call("/auth/tv/longer", "POST", header, {"id": TV})
+        self.assertEqual((200, TV, "visit"), (code, json.loads(body)["id"], json.loads(body)["stay"]))
+        self.assertEqual(404, self.call("/auth/tv/longer", "POST", header, {"id": OTHER_TV})[0])
+        self.assertEqual(404, self.call("/auth/tv/longer", "POST", header)[0])
+        self.assertEqual((200, '{"signedOut": 2}'), self.call("/auth/tvs/signout", "POST", header))
+        for tv_id, tv in ((TV, visit), (OTHER_TV, mine)):
+            self.assertEqual(401, self.check(tv["token"], f"/fetch/tv/{tv_id}/screen/poll"))
+        self.assertEqual(204, self.check(phone, "/fetch/ask"))
 
     def test_a_tv_mints_lists_and_revokes_nothing_even_past_the_gate(self):
         phone = self.sign_in()
@@ -379,7 +534,9 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(401, self.call(f"/auth/revoke?id={TV}", "POST", tv)[0])
         self.assertEqual(401, self.call(f"/auth/revoke?id={self.devices.listing()[0]['id']}", "POST", tv)[0])
         self.assertEqual(401, self.call("/auth/signout", "POST", tv)[0])
-        self.assertEqual((1, 1), (len(self.devices.listing()), len(self.tvs.listing())))
+        self.assertEqual(401, self.call("/auth/tv/longer", "POST", tv, {"id": TV})[0])
+        self.assertEqual(401, self.call("/auth/tvs/signout", "POST", tv)[0])
+        self.assertEqual((1, [None]), (len(self.devices.listing()), [d.get("ended") for d in self.tvs.listing()]))
 
     def test_nobody_but_a_signed_in_device_lets_a_tv_in(self):
         for headers in ({}, {"X-Totum-Token": "f" * 64}, {"X-Totum-Token": "LEGACY"}):
@@ -412,11 +569,12 @@ class HttpTest(unittest.TestCase):
         phone = self.sign_in()
         self.assertEqual(404, self.call(f"/standing?tv={TV}")[0])
         first = self.let_in(phone)["token"]
-        code, mark = self.call(f"/standing?tv={TV}")
-        self.assertEqual((200, mark), (code, self.call(f"/standing?tv={TV}")[1]))
-        self.assertNotIn(mark, first)
+        said = json.loads(self.call(f"/standing?tv={TV}")[1])
+        self.assertEqual({"mark", "stay", "leftS"}, said.keys())
+        self.assertEqual(said["mark"], json.loads(self.call(f"/standing?tv={TV}")[1])["mark"])
+        self.assertNotIn(said["mark"], first)
         self.let_in(phone)
-        self.assertNotEqual(mark, self.call(f"/standing?tv={TV}")[1])
+        self.assertNotEqual(said["mark"], json.loads(self.call(f"/standing?tv={TV}")[1])["mark"])
         self.call(f"/auth/revoke?id={TV}", "POST", {"X-Totum-Token": phone})
         self.assertEqual(404, self.call(f"/standing?tv={TV}")[0])
 
@@ -476,10 +634,11 @@ class CommandLineTest(unittest.TestCase):
             with contextlib.redirect_stdout(said):
                 server.main(["server.py", "devices"])
                 self.assertEqual(0, server.main(["server.py", "revoke", TV]))
-                self.assertEqual(1, server.main(["server.py", "revoke", TV]))
+                self.assertEqual(1, server.main(["server.py", "revoke", OTHER_TV]))
+                server.main(["server.py", "devices"])
             self.assertIn("Pixel 7", said.getvalue())
             self.assertIn("Living room", said.getvalue())
-            self.assertEqual([], server.Tvs(os.path.join(folder, "tvs.json")).listing())
+            self.assertIn("over: signed out", said.getvalue())
         finally:
             server.DATA = kept
 

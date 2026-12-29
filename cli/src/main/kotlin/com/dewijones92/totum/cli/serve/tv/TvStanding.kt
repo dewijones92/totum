@@ -1,6 +1,10 @@
 package com.dewijones92.totum.cli.serve.tv
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.TargetsJson
+import com.dewijones92.totum.playback.cast.tv.TvStay
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -9,7 +13,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 internal sealed interface Standing {
-    data class LetIn(val mark: String) : Standing
+    data class LetIn(val mark: String, val stay: TvStay) : Standing
 
     data object TakenBack : Standing
 
@@ -23,7 +27,11 @@ internal fun interface TvStanding {
 internal class TotumAuthStanding(
     base: String,
     private val http: OkHttpClient = OkHttpClient.Builder().callTimeout(ANSWERS_WITHIN_S, TimeUnit.SECONDS).build(),
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : TvStanding {
+    @Serializable
+    private data class Said(val mark: String, val stay: String? = null, val leftS: Long? = null)
+
     private val address = base.toHttpUrlOrNull()
 
     override fun of(tv: String): Standing {
@@ -33,15 +41,21 @@ internal class TotumAuthStanding(
 
     private fun asked(url: HttpUrl): Standing = try {
         http.newCall(Request.Builder().url(url).build()).execute().use { answer ->
-            val mark = answer.body.string()
             when {
                 answer.code == GONE -> Standing.TakenBack
-                answer.isSuccessful && mark.isNotBlank() -> Standing.LetIn(mark)
+                answer.isSuccessful -> letIn(answer.body.string())
                 else -> Standing.NotKnown("the sign-in service answered ${answer.code}")
             }
         }
     } catch (e: IOException) {
         Standing.NotKnown("${e.javaClass.simpleName}: ${e.message}")
+    } catch (e: SerializationException) {
+        Standing.NotKnown("the sign-in service said something else: ${e.javaClass.simpleName}")
+    }
+
+    private fun letIn(answer: String): Standing {
+        val said = TargetsJson.decodeFromString(Said.serializer(), answer)
+        return Standing.LetIn(said.mark, TvStay.of(said.stay, said.leftS, clock()))
     }
 
     companion object {
@@ -56,7 +70,7 @@ internal class TotumAuthStanding(
 
 /**
  * The gate is asked when a call begins, and a stream can last for hours. So this asks again while calls run, and ends
- * them when the TV's token was taken back or replaced, or when nobody can say for a minute.
+ * them when the TV's token was taken back or replaced or its visit is over, or when nobody can say for a minute.
  */
 internal class TvWatch(
     private val tvs: FarTvs,
@@ -74,12 +88,13 @@ internal class TvWatch(
             is Standing.LetIn -> {
                 unknownSince -= tv
                 val before = marks.put(tv, now.mark)
+                if (before != now.mark) Diag.log(FarTvs.TAG, "dewidebug $tv is let in: ${now.stay}")
                 if (before != null && before != now.mark) door.cutAll(tv, "it was let in anew, with another token")
             }
             Standing.TakenBack -> {
                 unknownSince -= tv
                 marks -= tv
-                door.cutAll(tv, "its token was taken back")
+                door.cutAll(tv, "its token was taken back, or its visit is over")
                 if (tvs.forget(tv)) {
                     Diag.warn(FarTvs.TAG, "dewidebug $tv is no longer let in, so it is no place to play any more")
                     onTakenBack(tv)

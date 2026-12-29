@@ -53,19 +53,51 @@ put back, the TVs' tokens stop working and the phones notice nothing.
 at the start and while the gate runs. The log says so once, the file is kept as `tvs.json.unreadable-<time>`, and a phone can let a TV
 in again. `devices.json` is read as before.
 
-**How long.** 180 days from its last call, since a TV may wait months for the next visit. At most 8 TVs; the one unused for longest
-makes room. TVs never push out a phone. Letting the same TV in again ends its older token; two TVs of one name are two TVs.
+**How many.** At most 8 TVs; one that is no longer let in makes room first, then the one unused for longest. TVs never push out a phone.
+Letting the same TV in again ends its older token; two TVs of one name are two TVs. How long a token lives is the next section.
 
 **Phones come and go, TVs stay.** A TV stays let in when the phone that let it in signs out, is replaced or is forgotten: it belongs to
 the home server and not to that phone. Every signed-in phone is told of all TVs by `/auth/devices` (`"tv": true`, and the name of the
 phone that let it in), and any of them can take one back with `/auth/revoke`. So can `server.py revoke <id>` on the Pi.
 
 **Taking back ends what is running.** The gate is asked only when a call begins, and a long file is one call. So the gate also answers
-`/standing?tv=<id>` with a mark that is new with every token, or 404. The Pi's part is to ask it while something streams and to
+`/standing?tv=<id>` with a mark that is new with every token and how long the TV may stay, or 404. The Pi's part is to ask it while something streams and to
 stop when the mark is gone or has changed. This address is for the Pi's own network; nginx must not lead to it.
 
 **A stolen TV token** can play, stop or disturb that one TV's queue and hear what it plays. It cannot reach another TV, a person's list
 or any other service.
+
+## Decision: a TV is mine or a visit, and a visit ends by itself (written for the gate and the Pi)
+
+Dewi asked on 29 Dec 2026 what stays behind on a TV that is not one's own. Nobody remembers to sign out there, so nobody has to.
+
+| | 👋 Just visiting | 🏠 My TV |
+|---|---|---|
+| Ends | 24 hours after it began, whatever happens, and earlier after 6 hours without a call | 180 days after its last call |
+| More time | "Stay longer" gives 24 hours from then (`/auth/tv/longer`), with the same token | each call |
+
+- **The gate ends it, not the TV.** A TV that is off, or that ignores the rule, holds a dead key.
+- **What does not say is a visit.** `/auth/tv` without `stay`, and an entry in `tvs.json` without it or with one that is not understood, is a
+  visit that begins now. That is saved, so that it does not begin again at each start. It is never "mine".
+- **Clocks.** The gate goes by its own and tells everyone the seconds that are left, because a TV's clock can be wrong. A visit that would
+  begin more than 2 hours in the future means that the gate's clock went back: it opens nothing. A visit that was seen to end stays ended.
+- **On the Pi nothing of a visit waits for the next one.** When a token is over, of either kind, what plays stops within a minute, the TV leaves the
+  list and its saved queue is deleted. What was played stays in the person's own history at home, which no TV can ask for.
+- **Signing out works without the TV.** `/auth/revoke` for one and `/auth/tvs/signout` for all kill the key at the gate. For 30 days
+  `/auth/devices` still lists the TV, with `ended` and `endedBy`, so a phone can say that the key is dead and that the TV clears itself when it is next on.
+- **One type for it**, `TvStay` in `:core:cast`: `Mine` or `Visit(until)`.
+- **No page of its own.** TVs are rows on the page for all sign-ins, "📱 My devices" (ADR 341). `/auth/devices` gives each TV `"tv": true`,
+  `stay`, and for a visit `until`.
+
+**What a TV's key never opens**, tested address by address: any account or its token, mail, Drive, photos, reports, state dumps, history,
+other TVs, the person's lists, settings, downloads and deletions. A TV is never given an account's token of any kind.
+
+**What others can still see.** During the visit, whoever holds the TV's remote sees what is in that TV's queue, and can play, pause and skip it. Whoever runs
+the TV's network sees that it talks to the home server, and how much, but not what: it is https.
+
+Still to come, each with its own step: the question on the phone with its two answers and none chosen beforehand; the rows in "My devices" with
+"Stay longer" and "Sign out"; one reminder when the phone has left while a visit is open; the TV that clears itself, and "👋 Forget everything here" on
+its own page. The pairing between a phone and a TV without the Pi (ADR 297) still never ends; it gets the same question and the same end.
 
 ## Decision: the Pi plays to it as to any other device (written)
 
@@ -103,7 +135,7 @@ What the TV says when it is back counts, also an end that came meanwhile.
 **It is told a path** (`/c/<session>/…`), never an address of the home network.
 
 **Taken back within a minute.** Every 15 s the Pi asks `/standing` for each TV it knows. When the token was taken back or replaced, its
-running calls are ended, a stream that nobody reads too; taken back, the TV also leaves the list. When the gate cannot be asked for 45 s,
+running calls are ended, a stream that nobody reads too; taken back or over, the TV also leaves the list and its saved queue goes. When the gate cannot be asked for 45 s,
 running calls are ended and the TV stays known.
 
 ## Decision: what a phone and a TV seal for each other (written, not used yet)
@@ -115,7 +147,7 @@ TV's token will travel in it. It is general, so that later messages between the 
 ## Old and new together
 
 - A phone that asks an older `totum-auth` for a TV's token is answered 404, and the TV plays through the phone as before.
-- An older app that lists devices sees a TV as one more device.
+- An older app that lists devices sees a TV as one more device, also for 30 days after it was signed out.
 
 ## Consequences
 

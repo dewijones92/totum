@@ -11,7 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -72,6 +74,21 @@ class TargetDecksTest {
 
         assertNotSame(before, after)
         assertEquals(listOf("a"), after.state().entries.map { it.item.itemId })
+    }
+
+    @Test
+    fun `a target that is over leaves no saved queue, whether its deck is held or not`() = runBlocking {
+        val saved = dir.resolve("target-bar.json")
+        listOf(true, false).forEach { isHeld ->
+            val decks = decks(speakers)
+            (decks.deck("bar") ?: error("no bar")).enqueue(send("a"))
+            assertTrue("it was saved", saved.exists())
+
+            (if (isHeld) decks else decks(speakers)).forget("bar", over = "a visit is over")
+
+            withTimeout(10_000) { while (saved.exists()) delay(20) }
+            assertEquals(0, (decks(speakers).deck("bar") ?: error("no bar")).state().entries.size)
+        }
     }
 
     @Test

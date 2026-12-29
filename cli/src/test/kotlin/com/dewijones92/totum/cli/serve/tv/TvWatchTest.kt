@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.tv
 
 import com.dewijones92.totum.playback.cast.HttpReply
+import com.dewijones92.totum.playback.cast.tv.TvStay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,7 +10,7 @@ import java.nio.file.Files
 class TvWatchTest {
 
     private var now = 1_000_000L
-    private var standing: Standing = Standing.LetIn("mark 1")
+    private var standing: Standing = Standing.LetIn("mark 1", TvStay.Mine)
     private val file = Files.createTempDirectory("far-tvs").resolve("far-tvs.json").toFile()
     private val tvs = FarTvs(file, { now }, pollWaitMs = 0)
     private val door = TvDoor()
@@ -52,7 +53,7 @@ class TvWatchTest {
     fun `a new token ends what runs with the old one, and the TV stays`() {
         assertEquals(false, lookEndsACall())
 
-        standing = Standing.LetIn("mark 2")
+        standing = Standing.LetIn("mark 2", TvStay.Mine)
 
         assertTrue(lookEndsACall())
         assertEquals(false, lookEndsACall())
@@ -66,7 +67,7 @@ class TvWatchTest {
         standing = Standing.NotKnown("no answer")
         assertEquals(false, lookEndsACall())
         now += TvWatch.EVERY_MS
-        standing = Standing.LetIn("mark 1")
+        standing = Standing.LetIn("mark 1", TvStay.Visit(now))
         assertEquals(false, lookEndsACall())
 
         standing = Standing.NotKnown("no answer")

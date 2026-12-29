@@ -27,6 +27,15 @@ internal class DeckStore(private val file: File) {
             .onFailure { Diag.warn("targets", "dewidebug $id: queue not saved: $it") }
     }
 
+    fun erase(id: String, why: String) {
+        if (!file.exists()) return
+        if (file.delete()) {
+            Diag.log("targets", "dewidebug $id: its saved queue was deleted ($why)")
+        } else {
+            Diag.warn("targets", "dewidebug $id: its saved queue could not be deleted ($why)")
+        }
+    }
+
     fun restore(id: String): TargetState? {
         if (!file.exists()) return null
         return runCatching { TargetsJson.decodeFromString(TargetState.serializer(), file.readText()) }

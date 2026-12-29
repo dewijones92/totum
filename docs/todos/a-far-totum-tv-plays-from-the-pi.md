@@ -16,9 +16,13 @@ The decisions are in [ADR 332](../adr/0332-a-totum-tv-away-from-home-plays-its-o
 1. **Sound from the Pi with the tablet off**
    - ✅ The gate: a TV's own token, which opens only its own calls and streams.
    - ✅ The Pi: `/tv/<id>/…`, the TV as a target, patience for a line that drops. Not deployed.
+   - ✅ Mine or a visit, on the gate and the Pi: a visit ends by itself after 24 hours, or 6 quiet ones. Not deployed.
+   - ⏳ The same for today's pairing without the Pi, on the phone and on the TV: the question with two answers, the end, the TV that clears
+     itself, and "👋 Forget everything here" on the TV.
    - ⏳ Totum TV: the home line beside the phone's session, and more sound kept in hand.
    - ⏳ Handing address and token from the phone to the TV, sealed.
-   - ⏳ The phone: one row for the TV, also away from home; the TVs that were let in, and taking one back.
+   - ⏳ The phone: one row for the TV, also away from home; the TVs that were let in as rows of "📱 My devices" (ADR 341), with "Stay longer" and
+     "Sign out"; one reminder when the phone has left and a visit is still open.
 2. ⏳ The next song handed over early, so a line that drops between two songs is not heard.
 3. Films straight from home, with a limit measured on the line. Until then the phone sends them, and with no phone there the TV plays
    the film's sound and says why.

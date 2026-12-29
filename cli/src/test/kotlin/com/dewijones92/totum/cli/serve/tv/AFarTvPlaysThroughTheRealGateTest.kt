@@ -12,6 +12,7 @@ import com.dewijones92.totum.cli.testsupport.OwnedScope
 import com.dewijones92.totum.cli.testsupport.RealGate
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.testing.TestPorts
+import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.ask.AskAnswer
 import com.dewijones92.totum.data.ask.AskRequest
 import com.dewijones92.totum.data.ask.VetAnswer
@@ -25,6 +26,7 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.control.CanPlay
 import com.dewijones92.totum.playback.cast.tv.TvFailure
+import com.dewijones92.totum.playback.cast.tv.TvStay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -65,11 +67,13 @@ class AFarTvPlaysThroughTheRealGateTest {
     private val castPort = TestPorts.free()
     private val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$castPort", castPort)
     private val tvs by lazy { FarTvs(File(tmp.root, "far-tvs.json"), clock, pollWaitMs = 500) }
+    private val queues by lazy { tmp.newFolder() }
+    private val gateKeeps by lazy { tmp.newFolder() }
     private val decks by lazy {
         val sounds = TargetSounds { item, _ -> tones[item.item.id.value]?.path }
-        TargetDecks(tmp.newFolder(), scope, sounds, listOf(FarTvSource(tvs, streams)), clock = clock)
+        TargetDecks(queues, scope, sounds, listOf(FarTvSource(tvs, streams)), clock = clock)
     }
-    private val gate: RealGate by lazy { RealGate(tmp.newFolder(), phone, cutsOff = "/fetch") { pi.address.port } }
+    private val gate: RealGate by lazy { RealGate(gateKeeps, phone, cutsOff = "/fetch") { pi.address.port } }
     private val door = TvDoor()
     private val pi by lazy {
         val standing = TotumAuthStanding(gate.auths)
@@ -264,6 +268,34 @@ class AFarTvPlaysThroughTheRealGateTest {
         assertEquals(1, runBlocking { decks.all() }.size)
     }
 
+    @Test
+    fun `a visit that ends while it plays stops it, and the next visit finds nothing of it`(): Unit = runBlocking {
+        val tv = MadeUpTv()
+        tv.hello()
+        deck().accept(TargetQueueRequest(listOf("one", "two").map(::podcastItem), QueueMode.REPLACE))
+        val playing = deck()
+        decks.startInBackground(playing)
+        val load = tv.nextCommand("load")
+        tv.reports(load, atMs = 1_000)
+        eventually("it plays") { it.playing && !it.starting }
+        val saved = File(queues, "target-$TV.json")
+        assertTrue("its queue is saved while it may stay", saved.exists())
+        assertTrue(standsAt(gate.auths) is TvStay.Visit)
+
+        val entry = File(gateKeeps, "tvs.json")
+        val over = System.currentTimeMillis() / 1_000 - 1
+        entry.writeTextReplacing(entry.readText().replace(Regex("\"until\": [0-9.]+"), "\"until\": $over"))
+
+        assertEquals(401, tv.fetch(load.text("url")).status)
+        waitUntil("it is off the list, and its queue is gone") { tvs.known().isEmpty() && !saved.exists() }
+        assertEquals(false, playing.state().playing)
+
+        MadeUpTv().hello()
+        assertEquals(0, deck().state().entries.size)
+    }
+
+    private fun standsAt(auths: String) = (TotumAuthStanding(auths).of(TV) as Standing.LetIn).stay
+
     private fun waitUntil(what: String, isSo: () -> Boolean) {
         repeat(TRIES * 2) {
             if (isSo()) return
@@ -296,7 +328,7 @@ class FarTvsThatHangTest {
     private val door = TvDoor()
     private val takenBack = Collections.synchronizedSet(mutableSetOf<String>())
     private val watch by lazy {
-        TvWatch(tvs, door, { if (it in takenBack) Standing.TakenBack else Standing.LetIn("m") }) {}
+        TvWatch(tvs, door, { if (it in takenBack) Standing.TakenBack else Standing.LetIn("m", TvStay.Mine) }) {}
     }
     private val server by lazy {
         val noBrain = object : Brain {
