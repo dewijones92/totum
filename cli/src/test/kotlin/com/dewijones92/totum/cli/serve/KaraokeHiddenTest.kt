@@ -1,0 +1,49 @@
+package com.dewijones92.totum.cli.serve
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.UnknownHostException
+
+/** Made-up songs and a made-up page. */
+class KaraokeHiddenTest {
+
+    @Test
+    fun `a song has one short name in every way that its id is written, and another song has another`() {
+        val said = listOf(
+            "karaoke:wool-lamp",
+            "TV|karaoke:wool-lamp",
+            "/cache/3-TV_karaoke_wool-lamp/1.m4s",
+            "karaoke%3Awool-lamp",
+            "https://karaoke.totum.invalid/wool-lamp",
+            "Karaoke(song=KaraokeSongId(value=wool-lamp))",
+        ).map(KaraokeHidden::hide)
+
+        said.forEach { assertFalse(it, "wool-lamp" in it) }
+        val shortName = said.first().removePrefix("karaoke:")
+        said.forEach { assertTrue("$it has not $shortName", shortName in it) }
+        assertNotEquals(said.first(), KaraokeHidden.hide("karaoke:tin-boat"))
+    }
+
+    @Test
+    fun `a page's host goes with all that follows it, also out of an error, and the rest of the line stays`() {
+        KaraokeHidden.host("Lamps.example")
+        val error = UnknownHostException("Unable to resolve host \"lamps.example\"")
+
+        assertEquals(
+            "[cast] opened ${KaraokeHidden.PAGE} in 5ms",
+            logLine("cast", "opened https://lamps.example:8443/sing/songs/r7/wool-lamp.mp4?x=1 in 5ms", null),
+        )
+        assertFalse("lamps" in logLine("cast", "not opened", error))
+        assertFalse("wool-lamp" in KaraokeHidden.hide("/y?from=https%3A%2F%2Flamps.example%2Fsing%2Fwool-lamp.mp4"))
+    }
+
+    @Test
+    fun `a line about anything else is as it was`() {
+        val line = "bar: playing 0/2 karaoke night, episode 3 from https://example.com/a.mp3"
+
+        assertEquals("[targets] $line", logLine("targets", line, null))
+    }
+}

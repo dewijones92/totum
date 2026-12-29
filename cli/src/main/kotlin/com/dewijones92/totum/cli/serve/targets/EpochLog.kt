@@ -51,6 +51,10 @@ internal class EpochLog<T>(
 
     fun open(): Opened<T> {
         if (!file.exists()) return fresh("no file yet, so a new log starts")
+        if (ownerOnly) {
+            file.setReadable(false, false)
+            file.setReadable(true, true)
+        }
         val text = runCatching { file.readText() }.getOrElse {
             file.keepAsideUnreadable("targets", "the $what could not be read")
             return fresh("the file could not be read, kept aside, a new log starts")

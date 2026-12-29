@@ -1,10 +1,12 @@
 package com.dewijones92.totum.cli
 
+import com.dewijones92.totum.cli.serve.KaraokeHidden
 import com.dewijones92.totum.cli.serve.aiServe
 import com.dewijones92.totum.cli.serve.askStateCheck
 import com.dewijones92.totum.cli.serve.cast.airPlayPair
 import com.dewijones92.totum.cli.serve.cast.webOsPair
 import com.dewijones92.totum.cli.serve.fileCheck
+import com.dewijones92.totum.cli.serve.logLine
 import com.dewijones92.totum.cli.serve.serveAsk
 import com.dewijones92.totum.cli.serve.sidecars
 import com.dewijones92.totum.cli.serve.tidyShows
@@ -32,7 +34,7 @@ fun main(args: Array<String>) {
     // default, but when something will not play the trail is the whole diagnosis.
     if (narrates(args.firstOrNull(), System.getenv("TOTUM_VERBOSE"))) {
         Diag.sink = Diag.Sink { _, tag, message, error ->
-            System.err.println("[$tag] $message${error?.let { " — $it" } ?: ""}")
+            System.err.println(logLine(tag, message, error))
         }
     }
     val polite = Politeness()
@@ -45,7 +47,7 @@ internal fun narrates(command: String?, verbose: String?): Boolean =
 
 internal fun exitCodeOf(err: (String) -> Unit = System.err::println, command: () -> Int): Int =
     runCatching(command).getOrElse { thrown ->
-        err("totum stopped: ${thrown.stackTraceToString()}")
+        err(KaraokeHidden.hide("totum stopped: ${thrown.stackTraceToString()}"))
         CRASHED
     }
 
