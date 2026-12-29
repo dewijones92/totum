@@ -59,6 +59,7 @@ import com.dewijones92.totum.kids.PairsRound
 import com.dewijones92.totum.kids.Pick
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.act
+import com.dewijones92.totum.kids.settles
 import com.dewijones92.totum.kids.shownSpot
 import com.dewijones92.totum.theme.KidsInk
 import com.dewijones92.totum.theme.KidsLight
@@ -71,7 +72,7 @@ internal fun RoundScreen(round: Round, visit: Visit, look: Look, voice: KidsVoic
     val here = remember { Animatable(1f) }
     LaunchedEffect(round.finished) {
         if (round.finished) {
-            delay(STANDS_MS)
+            voice.settles(STANDS_MS)
             here.animateTo(0f, tween(FADES_MS))
             full()
         }

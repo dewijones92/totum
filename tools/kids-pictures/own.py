@@ -93,6 +93,70 @@ def shell():
 <path d="M46 124q6 28 32 38" stroke="#ffffff" stroke-width="9" opacity="0.7"/>"""
 
 
+def shape(inside, light):
+    return f"""
+{inside}<ellipse cx="74" cy="66" rx="20" ry="11" fill="{light}" opacity="0.75"/>"""
+
+
+def bridge():
+    posts = "".join(f'<rect x="{x}" y="70" width="12" height="112" rx="5" fill="#c23a48"/>' for x in (24, 164))
+    ropes = "".join(f'<path d="M{x} {y}V138" stroke="{WHITE}" stroke-width="5"/>' for x, y in ((62, 104), (86, 116), (114, 116), (138, 104)))
+    return f"""
+<path d="M0 168Q100 150 200 168V200H0Z" fill="#6cc7ee"/>{ropes}<path d="M30 78Q100 156 170 78" stroke="#f0626b" stroke-width="9"/>{posts}
+<rect x="0" y="134" width="200" height="16" rx="6" fill="#e0a56a"/>"""
+
+
+BONE = "#fff6dc"
+EDGE = "#c9b88f"
+
+
+def bony(inside):
+    return inside.replace("BONE", f'fill="{BONE}"').replace("EDGE", f'fill="{EDGE}"')
+
+
+def along(points):
+    """Bones of a back, one after another: x, y, size."""
+    under = "".join(f'<circle cx="{x}" cy="{y}" r="{size + 5}" EDGE/>' for x, y, size in points)
+    return bony(under + "".join(f'<circle cx="{x}" cy="{y}" r="{size}" BONE/>' for x, y, size in points))
+
+
+def skull():
+    return f"""
+<path d="M14 120Q4 72 74 62Q112 26 160 56Q196 82 182 122Q170 146 130 142L40 150Q18 148 14 120Z" fill="{BONE}" stroke="{EDGE}" stroke-width="7"/>
+<circle cx="132" cy="92" r="19" fill="{INK}"/><circle cx="138" cy="86" r="6" fill="{WHITE}"/><circle cx="36" cy="100" r="6" fill="{INK}"/>
+<path d="M22 126Q66 136 112 122" stroke="{INK}" stroke-width="6"/>"""
+
+
+def neck():
+    return along(((34, 26, 15), (56, 48, 16), (76, 74, 17), (94, 102, 18), (114, 130, 20), (140, 154, 22), (170, 168, 24)))
+
+
+def ribs():
+    hoops = "".join(f'<path d="M{x} 62Q{x - 18} 118 {x + 8} 166" stroke="{colour}" stroke-width="{wide}"/>'
+                    for colour, wide in ((EDGE, 21), (BONE, 13)) for x in (42, 74, 106, 138, 166))
+    return hoops + along(((20, 66, 16), (48, 54, 18), (78, 48, 19), (108, 48, 19), (138, 52, 18), (168, 62, 17), (184, 74, 14)))
+
+
+def tail():
+    return along(((24, 36, 20), (52, 56, 18), (78, 80, 16), (102, 104, 14), (126, 126, 12), (148, 144, 10), (168, 156, 8), (186, 162, 6)))
+
+
+def legs():
+    def leg(x):
+        return (f'<path d="M{x} 24L{x + 12} 96L{x - 2} 168" stroke="{EDGE}" stroke-width="32"/>'
+                f'<path d="M{x} 24L{x + 12} 96L{x - 2} 168" stroke="{BONE}" stroke-width="22"/>'
+                f'<ellipse cx="{x - 12}" cy="180" rx="28" ry="13" fill="{BONE}" stroke="{EDGE}" stroke-width="5"/>')
+    return leg(56) + leg(150)
+
+
+def boat(sail, shade):
+    return f"""
+<path d="M98 14V146" stroke="#8d5b43" stroke-width="8"/><path d="M90 24Q28 80 20 136H90Z" fill="{sail}"/>
+<path d="M106 34Q160 84 168 136H106Z" fill="{shade}"/><path d="M10 148H190Q176 190 140 190H56Q24 190 10 148Z" fill="{sail}"/>
+<path d="M10 148H190L186 160H14Z" fill="{WHITE}"/><circle cx="70" cy="174" r="7" fill="{WHITE}"/><circle cx="100" cy="174" r="7" fill="{WHITE}"/>
+<circle cx="130" cy="174" r="7" fill="{WHITE}"/>"""
+
+
 DRAWINGS = {
     "temple": temple("#7a4a34"),
     "temple_lit": temple("#ffe08a"),
@@ -106,6 +170,19 @@ DRAWINGS = {
     "oven": oven("#6b4a5e"),
     "oven_hot": oven("#ffb347"),
     "shell": shell(),
+    "circle": shape('<circle cx="100" cy="100" r="88" fill="#58b7e8"/>', "#ffffff"),
+    "square": shape('<rect x="16" y="16" width="168" height="168" rx="14" fill="#6cc257"/>', "#ffffff"),
+    "triangle": f'<path d="M100 26L180 170H20Z" fill="#ff9a2b" stroke="#ff9a2b" stroke-width="22"/><path d="M88 70L62 118" stroke="{WHITE}" stroke-width="12" opacity="0.7"/>',
+    "bridge": bridge(),
+    "skull": skull(),
+    "neck": neck(),
+    "ribs": ribs(),
+    "tail": tail(),
+    "legs": legs(),
+    "boat_red": boat("#f2583e", "#ff8a70"),
+    "boat_yellow": boat("#ffc927", "#ffe07a"),
+    "boat_green": boat("#4caf50", "#8fd46a"),
+    "boat_blue": boat("#3f8fe0", "#86c4fb"),
 }
 
 

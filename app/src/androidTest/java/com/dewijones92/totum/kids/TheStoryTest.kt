@@ -13,13 +13,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_ALBUM_TAG
-import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
-import com.dewijones92.totum.ui.kids.KIDS_CANDLES_TAG
-import com.dewijones92.totum.ui.kids.KIDS_CANDLE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_DONE_TAG
-import com.dewijones92.totum.ui.kids.KIDS_EGG_TAG
-import com.dewijones92.totum.ui.kids.KIDS_FIELD_TAG
-import com.dewijones92.totum.ui.kids.KIDS_GO_ON_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HAND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_ICING_TAG
@@ -27,22 +21,18 @@ import com.dewijones92.totum.ui.kids.KIDS_KEPT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LESSON_TAG
 import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_NOT_YET_TAG
-import com.dewijones92.totum.ui.kids.KIDS_PUMPKIN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SCENE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SHOW_AGAIN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_SKY_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TO_THE_ALBUM_TAG
-import com.dewijones92.totum.ui.kids.KIDS_TRAY_TAG
+import com.dewijones92.totum.ui.kids.KIDS_WORLD_TAG
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 class TheStoryTest {
 
@@ -50,6 +40,7 @@ class TheStoryTest {
     val compose = createComposeRule()
 
     private val games = KidsGamesShown(compose)
+    private val stops = PlaysTheStops(compose, games)
 
     @After
     fun tidy() {
@@ -107,44 +98,8 @@ class TheStoryTest {
 
     private fun theMapIsThere() = compose.onNodeWithTag(KIDS_MAP_TAG).assertIsDisplayed()
 
-    private fun thePatch() {
-        PumpkinField.of(games.voyage.patchesPlayed).finds.forEach { find ->
-            compose.onNodeWithTag(KIDS_FIELD_TAG).performTouchInput {
-                click(Offset(width * find.at.x, height * find.at.y))
-            }
-            games.pass(ms = 3_000)
-        }
-        PumpkinSize.entries.forEach { games.touch("$KIDS_PUMPKIN_TAG${it.name}") }
-        games.pass(ms = 2_000)
-    }
-
-    private fun theBakery() {
-        repeat(Baking.MOST_EGGS) { games.touch("$KIDS_EGG_TAG$it") }
-        compose.onNodeWithTag(KIDS_BOWL_TAG).performTouchInput {
-            val middle = Offset(center.x, center.y * 0.9f)
-            fun at(turn: Float) = (turn * 2 * PI.toFloat()).let { middle + Offset(cos(it), sin(it)) * (width * 0.3f) }
-            down(at(0f))
-            (1..60).forEach { moveTo(at(it / 15f)) }
-            up()
-        }
-        compose.waitForIdle()
-        games.touch(KIDS_TRAY_TAG)
-        games.pass(ms = 3_000)
-        repeat(2) { games.touch(KIDS_GO_ON_TAG) }
-        repeat(games.voyage.candles) { games.touch("$KIDS_CANDLE_TAG$it") }
-        games.pass(ms = 3_000)
-    }
-
-    private fun theParty() {
-        repeat(games.voyage.luggage.cake.candles) {
-            compose.onNodeWithTag(KIDS_CANDLES_TAG).performTouchInput { click(center) }
-            compose.waitForIdle()
-        }
-        games.touch(KIDS_GO_ON_TAG)
-    }
-
     @Test
-    fun theWholeStoryIsPlayedFromTheVeryFirstStartToTheEndOfTheBirthday() {
+    fun theWholeStoryIsPlayedFromTheVeryFirstStartToTheFinaleAndANewRideBegins() {
         games.known = 0
         games.showTheVoyage(Voyage(), widthDp = 1280, heightDp = 800, fromTheVeryStart = true)
         assertEquals("the map comes before the first steps", 0, many(KIDS_MAP_TAG))
@@ -156,36 +111,60 @@ class TheStoryTest {
         compose.onNodeWithTag(KIDS_SCENE_TAG).assertIsDisplayed()
         TestShots.take("kids-story-opens-tablet")
         games.touch(KIDS_SCENE_TAG)
-        thePatch()
+        stops.play(Stop.PATCH)
         theMapIsThere()
         assertEquals(1, many(KIDS_DONE_TAG))
 
         games.touch("${KIDS_STOP_TAG}bakery")
         assertEquals("a chapter opens once", 0, many(KIDS_SCENE_TAG))
-        theBakery()
+        stops.play(Stop.BAKERY)
         theMapIsThere()
         games.touch("${KIDS_STOP_TAG}flight")
-        games.touch(KIDS_GO_ON_TAG)
+        stops.play(Stop.FLIGHT)
         theMapIsThere()
         assertEquals(0.75f, games.voyage.coloured(Chapter.BIRTHDAY))
         TestShots.take("kids-story-map-nearly")
 
         games.touch("${KIDS_STOP_TAG}party")
-        theParty()
+        stops.play(Stop.PARTY)
         compose.onNodeWithTag(KIDS_SCENE_TAG).assertIsDisplayed()
         TestShots.take("kids-story-closes-tablet")
         games.pass(ms = 6_000)
         theMapIsThere()
         assertEquals("the colour stays", 1f, games.voyage.coloured(Chapter.BIRTHDAY))
-        assertEquals("a new ride begins", 1, games.voyage.ride)
-        assertEquals(Stop.PATCH, games.voyage.train)
-        TestShots.take("kids-story-map-red")
+        assertEquals("the next world waits", Stop.DIG, games.voyage.train)
+        TestShots.take("kids-story-map-valley")
         val played = setOf(Act.MAP, Act.DRIVE, Act.LOAD, Act.EGGS, Act.STIR, Act.OVEN, Act.CANDLES, Act.BLOW)
         assertTrue("not all of it counts as known: ${games.did}", games.did.containsAll(played))
+
+        Chapter.entries.drop(1).forEach { chapter ->
+            chapter.stops.forEach { stop ->
+                games.touch("$KIDS_STOP_TAG${stop.name.lowercase()}")
+                if (stop.beginsItsChapter) games.touch(KIDS_SCENE_TAG)
+                stops.play(stop)
+                if (stop.endsItsChapter) {
+                    TestShots.take("kids-story-closes-${chapter.name.lowercase()}-tablet")
+                    games.touch(KIDS_SCENE_TAG)
+                }
+                theMapIsThere()
+                assertTrue("$stop is not done", stop in games.voyage.stickers)
+            }
+            assertEquals(1f, games.voyage.coloured(chapter))
+        }
+        assertEquals("a new ride begins", 1, games.voyage.ride)
+        assertEquals(Stop.PATCH, games.voyage.train)
+        val later = Act.entries.filter { it >= Act.DIG }
+        assertTrue("not all of it counts as known: ${games.did}", games.did.containsAll(later))
+        TestShots.take("kids-story-map-second-ride")
 
         games.touch(KIDS_TO_THE_ALBUM_TAG)
         assertEquals(8, many(KIDS_KEPT_TAG))
         TestShots.take("kids-story-album-tablet")
+        Chapter.entries.drop(1).forEach { chapter ->
+            games.touch("$KIDS_WORLD_TAG${chapter.name.lowercase()}")
+            assertEquals("something is missing in $chapter", 0, many(KIDS_NOT_YET_TAG))
+            TestShots.take("kids-story-album-${chapter.name.lowercase()}")
+        }
     }
 
     @Test
@@ -260,18 +239,26 @@ class TheStoryTest {
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithTag("${KIDS_STOP_TAG}bakery").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(3_000)
-        compose.onNodeWithTag(KIDS_ICING_TAG).performTouchInput {
-            down(center)
-            repeat(6) { moveBy(Offset(width * 0.02f, 0f)) }
-            up()
-        }
+        aStrokeOfIcing()
         compose.mainClock.advanceTimeBy(9_000)
         assertEquals("a child who paints is told how", 0, many(KIDS_HAND_TAG))
         compose.onNodeWithTag(KIDS_SHOW_AGAIN_TAG).performTouchInput { click() }
         compose.mainClock.advanceTimeBy(600)
         assertEquals("nothing is shown to somebody who asks", 1, many(KIDS_HAND_TAG))
+        aStrokeOfIcing()
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals("the hand comes back over a child who does what it showed", 0, many(KIDS_HAND_TAG))
+        compose.onNodeWithTag(KIDS_SHOW_AGAIN_TAG).performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals("a second question is not answered", 1, many(KIDS_HAND_TAG))
         compose.mainClock.advanceTimeBy(4_000)
         assertEquals("the hand stays for good", 0, many(KIDS_HAND_TAG))
+    }
+
+    private fun aStrokeOfIcing() = compose.onNodeWithTag(KIDS_ICING_TAG).performTouchInput {
+        down(center)
+        repeat(6) { moveBy(Offset(width * 0.02f, 0f)) }
+        up()
     }
 
     @Test
@@ -318,7 +305,7 @@ class TheStoryTest {
         val packed = Voyage(train = Stop.PARTY, luggage = Luggage(cake = Cake(layers = 2, candles = 1)))
         games.showTheVoyage(packed.copy(stickers = Stop.entries.toSet() - Stop.PARTY))
         games.touch("${KIDS_STOP_TAG}party")
-        theParty()
+        stops.play(Stop.PARTY)
         TestShots.take("kids-story-closes")
         games.touch(KIDS_SCENE_TAG)
         theMapIsThere()

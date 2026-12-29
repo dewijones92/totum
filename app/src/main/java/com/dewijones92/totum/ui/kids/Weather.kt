@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -29,6 +30,13 @@ internal data class Air(
     val firstToPass: Int? = null,
     val falls: Boolean = true,
 )
+
+internal val LocalRideWeather = compositionLocalOf { Weather.SUN }
+
+internal fun weatherOf(ride: Int): Weather = RIDES[ride.mod(RIDES.size)]
+
+@Composable
+internal fun airOfTheRide(night: Boolean): Air = Air(night, LocalRideWeather.current, falls = false)
 
 @Composable
 internal fun Falling(air: Air, clock: FloatState) {
@@ -61,6 +69,7 @@ private fun DrawScope.snow(seconds: Float) = repeat(FLAKES) { nth ->
     drawCircle(KidsSnow, unitOf(size) * (0.006f + 0.003f * (nth % 3)), at, alpha = 0.9f)
 }
 
+private val RIDES = listOf(Weather.SUN, Weather.SNOW, Weather.EVENING, Weather.RAIN)
 private const val DROPS = 34
 private const val FLAKES = 40
 private const val STOPS_MS = 2_000
