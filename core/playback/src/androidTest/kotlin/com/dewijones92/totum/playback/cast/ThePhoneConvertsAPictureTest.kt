@@ -167,6 +167,19 @@ class ThePhoneConvertsAPictureTest {
         assertTrue("it went on to ${last / 1_000}ms", last < 20_000_000)
     }
 
+    /** Red for two seconds, then nothing until the tenth, a second of blue, and more than a minute of sound alone. */
+    @Test(timeout = 120_000)
+    fun aJumpToWhereNoPictureBeginsShowsTheOneThatIsUp() {
+        val film = CastItem("film", kept("odd-stands.mp4").path)
+
+        val late = framesSent(film, pieces = listOf(15))
+        assertTrue("$late", late.size == 4 && late.all { it.isA("blue") })
+
+        // The piece before it makes the converter begin anew at the next one that is asked for.
+        val inTheHole = framesSent(film, pieces = listOf(1), first = listOf(15))
+        assertTrue("$inTheHole", inTheHole.size == 4 && inTheHole.all { it.isA("red") })
+    }
+
     @Test
     fun anEncoderSaysThatItDoesNotTakeAShape() {
         val shape = ConvertedShape(100_000, 100_000, 1080, 30, 6_000)
@@ -244,11 +257,12 @@ class ThePhoneConvertsAPictureTest {
         instrumentation.context.assets.open(asset).use { from -> file.outputStream().use(from::copyTo) }
     }
 
-    private fun framesSent(item: CastItem, pieces: List<Int>): List<Seen> {
+    private fun framesSent(item: CastItem, pieces: List<Int>, first: List<Int> = emptyList()): List<Seen> {
         val url = checkNotNull(server.urlFor(item))
         val base = url.substringBeforeLast('/')
         val manifest = String(get(url))
         assertTrue(manifest, "avc1." in manifest)
+        first.forEach { get("$base/video/$it.m4s") }
         files += sent
         sent.writeBytes(get("$base/video/init.mp4"))
         pieces.forEach { sent.appendBytes(get("$base/video/$it.m4s")) }

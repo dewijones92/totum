@@ -47,6 +47,10 @@ setparams=range=tv:color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020n
   make odd-halves.mpg $sound -filter_complex "$(colours 352 288),format=yuv420p,\
 geq=lum='if(mod(Y,2),16,lum(X,Y))':cb='cb(X,Y)':cr='cr(X,Y)',setfield=tff[v]" -map '[v]' -map 0:a \
     -c:v mpeg2video -flags +ildct+ilme -q:v 2 -c:a mp2 -f vob
+  # The picture stops while the sound goes on: red for two seconds, nothing until the tenth, then blue for one.
+  make odd-stands.mp4 -f lavfi -t 80 -i anullsrc=r=48000:cl=mono -filter_complex "color=c=red:s=320x180:r=25:d=2[a];\
+color=c=blue:s=320x180:r=25:d=1[b];[a][b]concat=n=2,setpts='if(lt(T,2),PTS,PTS+8/TB)',format=yuv420p[v]" \
+    -map '[v]' -map 0:a -fps_mode vfr $hevc -x265-params log-level=error -c:a aac -b:a 32k
   make odd-h264-10bit.mp4 $sound -filter_complex "$(colours 320 180),format=yuv420p10le[v]" -map '[v]' -map 0:a \
     -c:v libx264 -preset fast -c:a aac
 }

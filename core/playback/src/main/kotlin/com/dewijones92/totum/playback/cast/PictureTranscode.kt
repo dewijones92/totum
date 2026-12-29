@@ -30,6 +30,10 @@ internal class PictureTranscode(
         encoder.close()
     }) { decoders.started(source, canvas.input, plan.label) }
     private var light: PictureLight? = null
+
+    /** What is up where this run begins. It is shown when nothing newer comes in time, or at all. */
+    private var upBefore: DecodedPicture? = null
+    private var isBlack = false
     private var inHalves = false
     private var lastFedUs = plan.startUs
     private var sourceDone = false
@@ -48,7 +52,7 @@ internal class PictureTranscode(
         )
         var movedAt = System.nanoTime()
         while (!encoder.isDone && !sink.stale()) {
-            movedAt += waited()
+            movedAt += measureNanoTime(sink::waitWhileAhead)
             val work = feed() + decoded() + encoder.drain()
             if (work > 0) {
                 movedAt = System.nanoTime()
@@ -58,8 +62,6 @@ internal class PictureTranscode(
             }
         }
     }
-
-    private fun waited(): Long = measureNanoTime(sink::waitWhileAhead)
 
     private fun standsStill() = IllegalStateException(
         "nothing moved in ${LONGEST_STILL_NS / NANOS_PER_S}s; read to ${lastFedUs / MILLI}ms, " +
@@ -107,31 +109,56 @@ internal class PictureTranscode(
         throw DecoderBroke(decoder.name, e)
     }
 
-    private fun lightIs(new: PictureLight) {
-        light = new
-        canvas.lightIs(new)
-        if (new != PictureLight.SDR) {
-            Diag.log("cast", "dewidebug picture ${plan.label}: the decoder leaves it as $new, so it is made SDR here")
+    private fun takeIn(picture: DecodedPicture) {
+        val new = picture.light
+        if (new != light) {
+            light = new
+            canvas.lightIs(new)
+            if (new != PictureLight.SDR) {
+                Diag.log("cast", "dewidebug picture ${plan.label}: decoded as $new, so it is made SDR here")
+            }
+        }
+        asked {
+            picture.settle(true)
+            canvas.takeIn()
         }
     }
 
     private fun show(picture: DecodedPicture) {
         val atUs = order.placeOf(picture.timeUs)
-        if (atUs < plan.startUs || atUs >= plan.endUs) asked { picture.settle(false) }
-        if (atUs >= plan.endUs) return finish()
-        if (atUs < plan.startUs) return
-        if (picture.light != light) lightIs(picture.light)
+        when {
+            atUs < plan.startUs -> keepAsUpBefore(picture)
+            atUs < plan.endUs -> showAt(atUs, picture)
+            else -> {
+                asked { picture.settle(false) }
+                finish()
+            }
+        }
+    }
+
+    private fun showAt(atUs: Long, picture: DecodedPicture) {
         val isFirst = schedule.nothingYet
         val holes = schedule.holesBefore(atUs)
-        if (!isFirst) holes.forEach(::sendOut)
+        val fillsTheHoles = isFirst && holes.isNotEmpty() && !takeInUpBefore()
+        keepAsUpBefore(null)
+        if (!fillsTheHoles) holes.forEach(::paint)
         val goesOut = schedule.takes(atUs)
-        val isNeeded = goesOut || isFirst && holes.isNotEmpty()
-        asked {
-            picture.settle(isNeeded)
-            if (isNeeded) canvas.takeIn()
-        }
-        if (isFirst) holes.forEach(::sendOut)
-        if (goesOut) sendOut(atUs)
+        if (goesOut || fillsTheHoles) takeIn(picture) else asked { picture.settle(false) }
+        if (fillsTheHoles) holes.forEach(::paint)
+        if (goesOut) paint(atUs)
+    }
+
+    private fun keepAsUpBefore(picture: DecodedPicture?) {
+        val older = upBefore ?: return run { upBefore = picture }
+        upBefore = picture
+        asked { older.settle(false) }
+    }
+
+    private fun takeInUpBefore(): Boolean {
+        val picture = upBefore ?: return false
+        upBefore = null
+        takeIn(picture)
+        return true
     }
 
     /** The last picture stays up until the sound ends. A film that goes on after its sound is not read any further. */
@@ -139,23 +166,24 @@ internal class PictureTranscode(
         if (decodedDone) return
         decodedDone = true
         sourceDone = true
-        val isBlack = schedule.nothingYet
-        schedule.rest().forEach { paint(it, isBlack) }
+        val isFirst = schedule.nothingYet
+        val rest = schedule.rest()
+        isBlack = isFirst && rest.isNotEmpty() && !takeInUpBefore()
+        rest.forEach(::paint)
         encoder.end()
     }
 
-    private fun sendOut(atUs: Long) = paint(atUs, black = false)
-
     /** It waits here too, because one picture can stand for an hour. */
-    private fun paint(atUs: Long, black: Boolean) {
-        waited()
+    private fun paint(atUs: Long) {
+        sink.waitWhileAhead()
         if (sink.stale()) return
         encoder.before(atUs)
-        canvas.sendOut(atUs, black)
+        canvas.sendOut(atUs, isBlack)
         encoder.given()
     }
 
     fun close() {
+        runCatching { keepAsUpBefore(null) }
         runCatching { decoder.close() }
         runCatching { canvas.close() }
         encoder.close()
