@@ -29,6 +29,7 @@ import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URL
 import java.nio.ByteBuffer
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** With Android's own codecs in software. The films are from tools/ci/make-odd-films.sh. */
@@ -77,6 +78,27 @@ class ThePhoneConvertsAPictureTest {
     @Test(timeout = 120_000)
     fun anOldAviArrivesToo() = assertTheFilm(converted("odd-mpeg4.avi"), 320 to 180)
 
+    /** Android has no decoder for it on most phones, and none here. Some of its pictures come before one they need. */
+    @Test(timeout = 120_000)
+    fun aFilmFromADvdArrives() = assertTheFilm(converted("odd-mpeg2.mpg"), 320 to 180)
+
+    @Test(timeout = 120_000)
+    fun aPictureTakenInTwoHalvesHasNoCombs() {
+        val seen = converted("odd-halves.mpg")
+
+        assertTheFilm(seen, 352 to 288)
+        assertTrue("${seen.map { it.comb }}", seen.all { it.comb < 40 })
+    }
+
+    @Test(timeout = 120_000)
+    fun aFilmInTenBitsArrivesOnceItIsRefusedAsItIs() {
+        val film = copied("odd-h264-10bit.mp4")
+        get(checkNotNull(server.urlFor(film)))
+
+        assertEquals("converted", server.refusedThere(film.mediaId))
+        assertTheFilm(framesSent(film, listOf(0, 1)), 320 to 180)
+    }
+
     @Test(timeout = 120_000)
     fun aFilmShotUprightArrivesUpright() = assertTheFilm(converted("odd-lying.mp4"), 180 to 320)
 
@@ -123,7 +145,7 @@ class ThePhoneConvertsAPictureTest {
         val decoders = PictureDecoders()
         val film = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_HEVC, 320, 180)
         val paper = Surface(SurfaceTexture(false))
-        fun next() = decoders.started(film, paper, "a film").run { name.also { release() } }
+        fun next() = decoders.started(film, paper, "a film").run { name.also { close() } }
 
         val first = next()
         assertTrue(decoders.brokeDown(first))
@@ -132,7 +154,14 @@ class ThePhoneConvertsAPictureTest {
         assertFalse("it is not tried for ever", decoders.brokeDown(first))
     }
 
-    private class Seen(val atMs: Long, val size: Pair<Int, Int>, val middle: List<Int>, val top: List<Int>) {
+    /** [comb] is the most that a line differs from the next one, below the white band. */
+    private class Seen(
+        val atMs: Long,
+        val size: Pair<Int, Int>,
+        val middle: List<Int>,
+        val top: List<Int>,
+        val comb: Int,
+    ) {
         fun isA(colour: String): Boolean = middle.zip(checkNotNull(COLOURS[colour])).all { (is8, wanted) ->
             if (wanted == 0) is8 < 90 else is8 > 160
         }
@@ -153,10 +182,12 @@ class ThePhoneConvertsAPictureTest {
         assertTrue("the band is on top: ${seen.first()}", seen.all { frame -> frame.top.all { it > 190 } })
     }
 
-    private fun converted(asset: String, pieces: List<Int> = listOf(0, 1)): List<Seen> {
+    private fun converted(asset: String, pieces: List<Int> = listOf(0, 1)) = framesSent(copied(asset), pieces)
+
+    private fun copied(asset: String): CastItem {
         val source = File(context.cacheDir, asset).also { files += it }
         instrumentation.context.assets.open(asset).use { from -> source.outputStream().use(from::copyTo) }
-        return framesSent(CastItem("film", source.path), pieces)
+        return CastItem("film", source.path)
     }
 
     private fun framesSent(item: CastItem, pieces: List<Int>): List<Seen> {
@@ -223,7 +254,9 @@ class ThePhoneConvertsAPictureTest {
     private fun Image.seenAt(us: Long): Seen {
         val across = cropRect.width()
         val down = cropRect.height()
-        return Seen(us / 1_000, across to down, colourAt(across / 2, down / 2), colourAt(across / 2, 8))
+        val lines = (40 until down - 8).map { row -> colourAt(across / 2, row)[1] }
+        val comb = lines.zipWithNext { a, b -> abs(a - b) }.max()
+        return Seen(us / 1_000, across to down, colourAt(across / 2, down / 2), colourAt(across / 2, 8), comb)
     }
 
     /** Red, green and blue, from the way every HD film is written down (BT.709, 16 to 235). */

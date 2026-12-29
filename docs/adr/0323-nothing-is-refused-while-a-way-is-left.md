@@ -63,6 +63,13 @@ without HDR, made while it is watched, in pieces of four seconds. The pieces, th
   the card says that the phone is too slow. It never just stops.
 - *A decoder that breaks down.* One that says it takes the film comes before one that does not say so. When it breaks before the first picture,
   the next one is tried.
+- *A film Android has no decoder for,* or on which all of Android's broke down, goes to the FFmpeg that is in the app for playing. It reads MPEG-2
+  (DVD, old recordings) and H.264, HEVC, VP9 and AV1, also in 10 bits. It works on the processor alone, so it never goes first, and the
+  log says why it was taken. A phone that is too slow for it gets fewer lines, like any other.
+- *An MPEG-2 picture taken in two halves* (interlaced) loses every other line, so that nothing has the edge of a comb.
+- *Times that run backwards.* Old files write down the time of only some pictures. One whose time runs back comes a step after the one before it.
+- *Nothing stands still in silence.* When neither the reader, the decoder nor the encoder moves for ten seconds, that counts as a decoder that broke
+  down, and the log says how far each had come.
 - *The Pi never does it.* It has no such converter, and says so.
 
 What comes in several versions (YouTube), a live stream and a film whose length nobody knows are not converted.
@@ -136,7 +143,11 @@ there yet. A few seconds later is better than stopping.
 
 - **A device that reads no HLS** has only the original left, because our pieces are HLS or DASH. What is converted is not yet offered as one file.
 - **The Pi converts no picture.** It says so and offers the phone.
-- **What the phone itself cannot decode is not converted** either: MPEG-2, VC-1 and 10-bit H.264 on most phones.
+- **VC-1 and WMV pictures are not converted.** Neither Android nor the FFmpeg in the app has a decoder for them, and another build of it would be a
+  new binary to keep. In an MKV the sound can still go alone. A `.wmv` file the phone cannot even open, because Media3 has no reader for it, so
+  only the original is left.
+- **A `.mpg` of a Video CD (an MPEG-1 file) cannot be opened** on the phone: Media3 reads only the later kind. It has the original or nothing.
+- **Only MPEG-2 says that it was taken in two halves.** H.264 from a TV broadcast can be too; Totum does not look, so it keeps its combs.
 - **No photo goes to a Chromecast from the phone.** Google's player cannot put another item in the place of the one that plays and bring it back safely.
 - **No real phone has converted a film for a real TV yet.** The mapping of HDR in 10 bits depends on the phone's own decoder and graphics.
 - **Always stereo.** Only a Totum TV says how many channels it takes, and the converter does not ask yet.

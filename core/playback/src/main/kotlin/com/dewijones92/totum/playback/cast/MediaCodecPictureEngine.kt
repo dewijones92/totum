@@ -31,10 +31,10 @@ internal class MediaCodecPictureEngine(
     private val context: Context,
     private val source: String,
     private val label: String,
+    private val decoders: PictureDecoders = PictureDecoders(),
 ) : PictureEngine {
     /** Phones have few decoders and encoders, so a new run waits until the old one gave its own back. */
     private val oneAtATime = Any()
-    private val decoders = PictureDecoders()
 
     override val summary: String get() = "this phone"
 

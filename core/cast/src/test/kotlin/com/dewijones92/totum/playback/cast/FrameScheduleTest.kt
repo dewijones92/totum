@@ -58,4 +58,24 @@ class FrameScheduleTest {
             assertTrue("$film -> $out", (out + 60_000L).zipWithNext().all { (a, b) -> b - a <= 1_100 })
         }
     }
+
+    private fun places(vararg saidMs: Long) = PictureOrder().run { saidMs.map { placeOf(it * 1_000) / 1_000 } }
+
+    @Test
+    fun `times that run forwards stay as they are`() =
+        assertEquals(listOf(0L, 40, 80, 3_000, 3_017), places(0, 40, 80, 3_000, 3_017))
+
+    @Test
+    fun `a time that runs backwards comes one step after the one before it`() =
+        assertEquals(listOf(0L, 40, 80, 120, 160, 200, 1_000), places(0, 40, 80, 20, 160, 120, 1_000))
+
+    @Test
+    fun `no picture is lost where only every third time is written down`() {
+        val reckoned = (0L until 3_000 step 120).flatMap { listOf(it + 80, it + 120, it + 40) }
+        val places = PictureOrder().run { reckoned.map { placeOf(it * 1_000) / 1_000 } }
+
+        assertEquals(places.sorted().distinct(), places)
+        assertTrue("$places", places.zipWithNext().all { (a, b) -> b - a in 1..80 })
+        assertTrue("$places", places.zip(reckoned.sorted()).all { (now, meant) -> now - meant in 0..80 })
+    }
 }

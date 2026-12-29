@@ -1,6 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
-import android.media.MediaCodec
+import android.media.MediaFormat
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.inspector.MediaExtractorCompat
@@ -17,7 +17,8 @@ internal class PictureTranscode(
     decoders: PictureDecoders,
 ) {
     private val source = extractor.getTrackFormat(track)
-    private val info = MediaCodec.BufferInfo()
+    private val isMpeg2 = source.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_VIDEO_MPEG2
+    private val order = PictureOrder()
     private val schedule = FrameSchedule(plan.startUs, plan.endUs, plan.shape.mostFps)
     private val encoder = PictureEncoder(plan.shape, sink)
     private val canvas = orUndo(encoder::close) {
@@ -27,6 +28,8 @@ internal class PictureTranscode(
         canvas.close()
         encoder.close()
     }) { decoders.started(source, canvas.input, plan.label) }
+    private var light: PictureLight? = null
+    private var inHalves = false
     private var lastFedUs = plan.startUs
     private var sourceDone = false
     private var decodedDone = false
@@ -42,70 +45,83 @@ internal class PictureTranscode(
             "dewidebug picture ${plan.label} from ${plan.startUs / MILLI}ms: decoded by ${decoder.name} from the key " +
                 "frame at ${extractor.sampleTime / MILLI}ms, encoded by ${encoder.name} as ${plan.shape}",
         )
+        var movedAt = System.nanoTime()
         while (!encoder.isDone && !sink.stale()) {
             sink.waitWhileAhead()
             val work = feed() + decoded() + encoder.drain()
-            if (work == 0) Thread.sleep(IDLE_MS)
+            if (work > 0) {
+                movedAt = System.nanoTime()
+            } else {
+                if (System.nanoTime() - movedAt > LONGEST_STILL_NS) throw DecoderBroke(decoder.name, standsStill())
+                Thread.sleep(IDLE_MS)
+            }
         }
     }
 
+    private fun standsStill() = IllegalStateException(
+        "nothing moved in ${LONGEST_STILL_NS / NANOS_PER_S}s; read to ${lastFedUs / MILLI}ms, " +
+            "all read=$sourceDone, all decoded=$decodedDone",
+    )
+
     private fun feed(): Int {
         if (sourceDone) return 0
-        val at = asked { dequeueInputBuffer(0) }
-        if (at < 0) return 0
-        val room = asked { checkNotNull(getInputBuffer(at)) }
+        val room = asked { room() } ?: return 0
         val bytes = extractor.readSampleData(room, 0)
         if (bytes < 0) {
             if (mayBreakOff && EarlyEnds.isTooSoon(lastFedUs, plan.endUs, plan.trustedEndUs)) {
                 throw EarlyEnd(lastFedUs, "the picture ended at ${lastFedUs / MILLI}ms of ${plan.endUs / MILLI}ms")
             }
             sourceDone = true
-            asked { queueInputBuffer(at, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM) }
+            asked { end() }
         } else {
             lastFedUs = extractor.sampleTime
-            asked { queueInputBuffer(at, 0, bytes, lastFedUs, 0) }
+            if (!inHalves && isMpeg2 && Mpeg2Fields.areIn(room, bytes)) takeOneHalf()
+            asked { queue(bytes, lastFedUs) }
             extractor.advance()
         }
         return 1
     }
 
-    private fun decoded(): Int {
-        if (decodedDone) return 0
-        val at = asked { dequeueOutputBuffer(info, 0) }
-        when {
-            at == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> lightIs(asked { PictureLight.of(outputFormat, source) })
-            at < 0 -> return 0
-            info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM == 0 -> show(at, info.presentationTimeUs)
-            else -> {
-                if (info.size > 0) show(at, info.presentationTimeUs) else asked { releaseOutputBuffer(at, false) }
-                finish()
-            }
-        }
-        return 1
+    /** Half the lines are lost and nothing has the edge of a comb. */
+    private fun takeOneHalf() {
+        inHalves = true
+        canvas.oneHalfOf(source.getInteger(MediaFormat.KEY_HEIGHT))
+        Diag.log("cast", "dewidebug picture ${plan.label}: taken in halves, so every other line is left out")
     }
 
-    private inline fun <T> asked(what: MediaCodec.() -> T): T = try {
+    private fun decoded(): Int {
+        if (decodedDone) return 0
+        val picture = asked { next() }
+        if (picture != null) show(picture)
+        if (decoder.isDone) finish()
+        return if (picture != null || decodedDone) 1 else 0
+    }
+
+    private inline fun <T> asked(what: PictureDecoder.() -> T): T = try {
         decoder.what()
     } catch (e: IllegalStateException) {
         throw DecoderBroke(decoder.name, e)
     }
 
-    private fun lightIs(light: PictureLight) {
-        canvas.lightIs(light)
-        if (light != PictureLight.SDR) {
-            Diag.log("cast", "dewidebug picture ${plan.label}: the decoder leaves it as $light, so it is made SDR here")
+    private fun lightIs(new: PictureLight) {
+        light = new
+        canvas.lightIs(new)
+        if (new != PictureLight.SDR) {
+            Diag.log("cast", "dewidebug picture ${plan.label}: the decoder leaves it as $new, so it is made SDR here")
         }
     }
 
-    private fun show(buffer: Int, atUs: Long) {
-        if (atUs < plan.startUs) return asked { releaseOutputBuffer(buffer, false) }
+    private fun show(picture: DecodedPicture) {
+        val atUs = order.placeOf(picture.timeUs)
+        if (atUs < plan.startUs) return asked { picture.settle(false) }
+        if (picture.light != light) lightIs(picture.light)
         val isFirst = schedule.nothingYet
         val holes = schedule.holesBefore(atUs)
         if (!isFirst) holes.forEach(::sendOut)
         val goesOut = schedule.takes(atUs)
         val isNeeded = goesOut || isFirst && holes.isNotEmpty()
         asked {
-            releaseOutputBuffer(buffer, isNeeded)
+            picture.settle(isNeeded)
             if (isNeeded) canvas.takeIn()
         }
         if (isFirst) holes.forEach(::sendOut)
@@ -130,8 +146,7 @@ internal class PictureTranscode(
     }
 
     fun close() {
-        runCatching { decoder.stop() }
-        runCatching { decoder.release() }
+        runCatching { decoder.close() }
         runCatching { canvas.close() }
         encoder.close()
         extractor.release()
@@ -140,5 +155,7 @@ internal class PictureTranscode(
     private companion object {
         const val MILLI = 1_000L
         const val IDLE_MS = 2L
+        const val NANOS_PER_S = 1_000_000_000L
+        const val LONGEST_STILL_NS = 10 * NANOS_PER_S
     }
 }

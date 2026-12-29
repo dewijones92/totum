@@ -42,6 +42,7 @@ internal class PictureCanvas(encoder: Surface, private val width: Int, private v
     private val listens = HandlerThread("cast-picture-frames").apply { start() }
     private val placed = FloatArray(MATRIX)
     private var program: Program? = null
+    private var rows = 0
 
     val input = Surface(texture)
 
@@ -58,6 +59,11 @@ internal class PictureCanvas(encoder: Surface, private val width: Int, private v
 
     fun lightIs(light: PictureLight) {
         program = Program(light)
+    }
+
+    /** From now on every other line of a picture that has so many, beginning with the one at the top. */
+    fun oneHalfOf(rows: Int) {
+        this.rows = rows
     }
 
     /** Waits for the picture that the decoder was just told to paint. */
@@ -82,7 +88,7 @@ internal class PictureCanvas(encoder: Surface, private val width: Int, private v
             GLES20.glClearColor(0f, 0f, 0f, 1f)
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         } else {
-            (program ?: Program(PictureLight.SDR).also { program = it }).draw(placed)
+            (program ?: Program(PictureLight.SDR).also { program = it }).draw(placed, rows)
         }
         EGLExt.eglPresentationTimeANDROID(display, window, atUs * NANOS_PER_MICRO)
         check(EGL14.eglSwapBuffers(display, window)) { "the encoder took no picture: ${EGL14.eglGetError()}" }
@@ -125,10 +131,12 @@ internal class PictureCanvas(encoder: Surface, private val width: Int, private v
         }
         private val corner = GLES20.glGetAttribLocation(id, "corner")
         private val placed = GLES20.glGetUniformLocation(id, "placed")
+        private val taken = GLES20.glGetUniformLocation(id, "rows")
 
-        fun draw(matrix: FloatArray) {
+        fun draw(matrix: FloatArray, rows: Int) {
             GLES20.glUseProgram(id)
             GLES20.glUniformMatrix4fv(placed, 1, false, matrix, 0)
+            GLES20.glUniform1f(taken, rows.toFloat())
             GLES20.glEnableVertexAttribArray(corner)
             GLES20.glVertexAttribPointer(corner, 2, GLES20.GL_FLOAT, false, 0, WHOLE)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, POINTS)
@@ -157,34 +165,43 @@ internal class PictureCanvas(encoder: Surface, private val width: Int, private v
 
         const val CORNERS = """
 attribute vec2 corner;
-uniform mat4 placed;
 varying vec2 at;
 void main() {
     gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
-    at = (placed * vec4(corner, 0.0, 1.0)).xy;
+    at = corner;
 }
 """
 
+        /** Counted from below, the line at the top is an odd one. */
         const val HEAD = """
 #extension GL_OES_EGL_image_external : require
 precision highp float;
 uniform samplerExternalOES picture;
+uniform mat4 placed;
+uniform float rows;
 varying vec2 at;
+vec3 seen(float y) { return texture2D(picture, (placed * vec4(at.x, y, 0.0, 1.0)).xy).rgb; }
+vec3 shown() {
+    if (rows < 1.0) return seen(at.y);
+    float line = (at.y * rows - 1.5) / 2.0;
+    float below = floor(line);
+    return mix(seen((below * 2.0 + 1.5) / rows), seen((below * 2.0 + 3.5) / rows), line - below);
+}
 """
 
-        const val AS_IT_IS = "void main() { gl_FragColor = vec4(texture2D(picture, at).rgb, 1.0); }"
+        const val AS_IT_IS = "void main() { gl_FragColor = vec4(shown(), 1.0); }"
 
         /** White of a plain TV is 203 nits. What is brighter is pressed together, and dark and middle tones stay. */
         const val MADE_PLAIN = """
 void main() {
-    vec3 light = nits(clamp(texture2D(picture, at).rgb, 0.0, 1.0)) / 203.0;
+    vec3 light = nits(clamp(shown(), 0.0, 1.0)) / 203.0;
     vec3 plain = max(vec3(
         dot(light, vec3(1.6605, -0.5876, -0.0728)),
         dot(light, vec3(-0.1246, 1.1329, -0.0083)),
         dot(light, vec3(-0.0182, -0.1006, 1.1187))), 0.0);
     float most = max(max(plain.r, plain.g), max(plain.b, 0.0001));
-    float shown = most < 0.58 ? most : 0.58 + 0.42 * (1.0 - exp((0.58 - most) / 0.42));
-    gl_FragColor = vec4(pow(plain * shown / most, vec3(1.0 / 2.2)), 1.0);
+    float pressed = most < 0.58 ? most : 0.58 + 0.42 * (1.0 - exp((0.58 - most) / 0.42));
+    gl_FragColor = vec4(pow(plain * pressed / most, vec3(1.0 / 2.2)), 1.0);
 }
 """
 

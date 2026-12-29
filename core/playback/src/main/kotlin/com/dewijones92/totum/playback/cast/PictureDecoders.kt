@@ -1,34 +1,43 @@
 package com.dewijones92.totum.playback.cast
 
-import android.media.MediaCodec
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.view.Surface
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.safeFfmpegSupports
 import java.io.IOException
 
 /** It said it takes the film and then did not. */
 internal class DecoderBroke(val name: String, cause: Throwable) :
     IllegalStateException("$name broke down: ${cause.message}", cause)
 
-/** The phone's own decoders for one film. Those that broke down on it come last from then on. */
+/**
+ * The decoders for one film: Android's own, and the one in the app where Android has none or all of its own broke down.
+ * Those that broke down on this film come last from then on.
+ */
 internal class PictureDecoders {
     private val broken = mutableSetOf<String>()
+
+    private class Choice(val name: String, val start: () -> PictureDecoder)
 
     /** True when another one may do better: one that breaks down twice is not tried a third time. */
     fun brokeDown(name: String): Boolean = broken.add(name)
 
     /** Started, and painting on [paintsOn]. */
-    fun started(source: MediaFormat, paintsOn: Surface, label: String): MediaCodec {
+    fun started(source: MediaFormat, paintsOn: Surface, label: String): PictureDecoder {
         val mime = checkNotNull(source.getString(MediaFormat.KEY_MIME)) { "a picture without a kind in $label" }
         val format = asked(source)
         val inside = if (mime == MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION) theHevcIn(format) else null
-        val tries = namesFor(mime, format).map { it to format } +
-            inside?.let { hevc -> namesFor(MediaFormat.MIMETYPE_VIDEO_HEVC, hevc).map { it to hevc } }.orEmpty()
+        val androids = listOfNotNull(format, inside).flatMap { film ->
+            namesFor(film).map { name -> Choice(name) { AndroidPictureDecoder(name, source, film, paintsOn) } }
+        }
+        val tries = (androids + listOfNotNull(bundled(inside ?: format, paintsOn))).sortedBy { it.name in broken }
         var refused: Exception? = null
-        for ((name, asIts) in tries) {
+        for (choice in tries) {
             try {
-                return started(name, asIts, paintsOn)
+                return choice.start().also { if (it.name == BundledPictureDecoder.NAME) sayWhy(label, mime, androids) }
             } catch (e: IOException) {
                 refused = e
             } catch (e: IllegalArgumentException) {
@@ -36,10 +45,26 @@ internal class PictureDecoders {
             } catch (e: IllegalStateException) {
                 refused = e
             }
-            Diag.warn("cast", "dewidebug picture $label: $name does not take $mime", refused)
+            Diag.warn("cast", "dewidebug picture $label: ${choice.name} does not take $mime", refused)
         }
         throw IllegalStateException("this phone decodes no $mime (${tries.size} decoder(s) tried)", refused)
     }
+
+    private fun sayWhy(label: String, mime: String, androids: List<Choice>) {
+        val why = when {
+            androids.isEmpty() -> "Android has no decoder for $mime"
+            else -> "none of Android's took it (${androids.joinToString { it.name }}; broke down: $broken)"
+        }
+        Diag.log("cast", "dewidebug picture $label: decoded by ${BundledPictureDecoder.NAME}, because $why")
+    }
+
+    @OptIn(markerClass = [UnstableApi::class])
+    private fun bundled(film: MediaFormat, paintsOn: Surface): Choice? =
+        if (safeFfmpegSupports(film.getString(MediaFormat.KEY_MIME).orEmpty())) {
+            Choice(BundledPictureDecoder.NAME) { BundledPictureDecoder(film, paintsOn, ROOM) }
+        } else {
+            null
+        }
 
     /** Dolby Vision mostly wraps plain HEVC, which a phone without the licence decodes all the same. */
     private fun theHevcIn(format: MediaFormat) = MediaFormat(format).apply {
@@ -52,33 +77,20 @@ internal class PictureDecoders {
      * In the order Android prefers, which is hardware first, but one that does not say it takes this very film (its
      * size, 10 bits) comes after those that do.
      */
-    private fun namesFor(mime: String, film: MediaFormat) = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-        .filter { !it.isEncoder && !it.isAlias }
-        .filter { it.supportedTypes.any { type -> type.equals(mime, ignoreCase = true) } }
-        .sortedBy { if (it.getCapabilitiesForType(mime).isFormatSupported(film)) 0 else 1 }
-        .map { it.name }
-        .sortedBy { it in broken }
+    private fun namesFor(film: MediaFormat): List<String> {
+        val mime = film.getString(MediaFormat.KEY_MIME)
+        return MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+            .filter { !it.isEncoder && !it.isAlias }
+            .filter { it.supportedTypes.any { type -> type.equals(mime, ignoreCase = true) } }
+            .sortedBy { if (it.getCapabilitiesForType(mime).isFormatSupported(film)) 0 else 1 }
+            .map { it.name }
+    }
 
     private fun asked(source: MediaFormat) = MediaFormat(source).apply {
         setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
         setInteger(MediaFormat.KEY_ALLOW_FRAME_DROP, 0)
         setInteger(MediaFormat.KEY_PRIORITY, 1)
         if (!containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, ROOM)
-    }
-
-    private fun started(name: String, format: MediaFormat, paintsOn: Surface): MediaCodec {
-        val codec = MediaCodec.createByCodecName(name)
-        try {
-            codec.configure(format, paintsOn, null, 0)
-            codec.start()
-        } catch (e: IllegalArgumentException) {
-            codec.release()
-            throw e
-        } catch (e: IllegalStateException) {
-            codec.release()
-            throw e
-        }
-        return codec
     }
 
     private companion object {

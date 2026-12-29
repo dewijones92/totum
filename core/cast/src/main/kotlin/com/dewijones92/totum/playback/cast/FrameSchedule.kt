@@ -42,3 +42,25 @@ public class FrameSchedule(private val startUs: Long, private val endUs: Long, m
         const val LATE_US = 100_000L
     }
 }
+
+/**
+ * Some old files write down the time of only a few pictures, and what is reckoned for those between can run backwards
+ * once they are decoded. A picture whose time does so comes one step after the one before it.
+ */
+public class PictureOrder {
+    private var lastUs: Long? = null
+    private var stepUs = USUAL_STEP_US
+
+    public fun placeOf(saidUs: Long): Long {
+        val last = lastUs
+        val atUs = if (last == null || saidUs > last) saidUs else last + stepUs
+        if (last != null && atUs - last in 1..LONGEST_STEP_US) stepUs = atUs - last
+        lastUs = atUs
+        return atUs
+    }
+
+    private companion object {
+        const val USUAL_STEP_US = 40_000L
+        const val LONGEST_STEP_US = 50_000L
+    }
+}

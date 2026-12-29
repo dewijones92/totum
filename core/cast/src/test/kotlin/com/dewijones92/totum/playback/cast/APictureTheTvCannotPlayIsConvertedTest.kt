@@ -178,6 +178,14 @@ class APictureTheTvCannotPlayIsConvertedTest {
         assertEquals(15, String(get("$base/hls-video.m3u8").second).lines().count { it.startsWith("#EXTINF") })
         assertEquals("moof", String(get("$base/video/3.m4s").second, 4, 4))
         assertEquals(Reason.REFUSED, ((card.picture as Part.Sent).made as Made.Converted).why.reason)
+        assertEquals(1080, (card.picture as Part.Sent).what.height)
+
+        val smaller = (checkNotNull(converted.ifRefused).invoke(5_000) as NextWay.Go).what
+        assertTrue("x480" in String(get(smaller.url).second))
+        assertEquals(480, (card.picture as Part.Sent).what.height)
+
+        val last = (checkNotNull(smaller.ifRefused).invoke(5_000) as NextWay.Go).what
+        assertFalse(last.picture)
     }
 
     @Test
