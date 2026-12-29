@@ -389,11 +389,15 @@ private val NO_CONNECTION: StateFlow<NearbyConnection?> = MutableStateFlow(null)
 
 private val NOTHING_GONE: StateFlow<WentAway?> = MutableStateFlow(null)
 
-/** [itemId] waits on the phone, paused, at [atMs]: the last place that was heard on [device]. */
+/**
+ * [itemId] is on the phone, paused, at [atMs]: the last place that was heard on [device]. One that [wasOver] there does
+ * not wait for anybody: nothing is told or saved, but it must not start here either.
+ */
 public data class WentAway(
     public val device: String,
     public val itemId: MediaItemId,
     public val atMs: Long,
+    public val wasOver: Boolean,
     public val count: Int,
 )
 

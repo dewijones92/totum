@@ -1191,7 +1191,7 @@ public class Media3PlaybackController(
         if (gone != null && !isNews) return
         _wentAway.value = gone
         waitsHere.since(gone)
-        if (gone == null) return
+        if (gone == null || gone.wasOver) return
         Diag.log("playback", "saving ${gone.itemId.value} at ${gone.atMs}ms: ${gone.device} went away by itself")
         scope.launch { progressStore.save(gone.itemId, gone.atMs, lastDurationMs, Chosen.BY_SEEKING) }
     }

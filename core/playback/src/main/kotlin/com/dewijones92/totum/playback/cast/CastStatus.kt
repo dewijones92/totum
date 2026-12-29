@@ -166,6 +166,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
                 putString(EXTRA_GONE_DEVICE, it.name)
                 putString(EXTRA_GONE_ITEM, it.itemId)
                 putLong(EXTRA_GONE_AT, it.atMs)
+                putBoolean(EXTRA_GONE_OVER, it.wasOver)
             }
             putStringArrayList(EXTRA_SENDINGS, ArrayList(sending.map(SendingText::write)))
             putBoolean(EXTRA_PICTURE_PARKED, pictureParked)
@@ -222,6 +223,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         const val EXTRA_GONE_DEVICE: String = "gone_device"
         const val EXTRA_GONE_ITEM: String = "gone_item"
         const val EXTRA_GONE_AT: String = "gone_at"
+        const val EXTRA_GONE_OVER: String = "gone_over"
         const val EXTRA_PICTURE_PARKED: String = "picture_parked"
     }
 }

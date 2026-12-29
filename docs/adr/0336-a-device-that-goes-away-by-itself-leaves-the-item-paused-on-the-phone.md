@@ -66,6 +66,10 @@ for ever, and never heard the second end.
 | The Pi's players | No: the end hands the item back, so playing it again is a new start |
 | Google Cast from the phone | Not the same way: Google's own library tells of changes and nothing is asked. What play does there after an end was not tried |
 
+**An item that was over does not wait here.** When its device goes away after the end, nothing is told and no place is saved, so what was played stays
+played. The phone still hears of it (`WentAway.wasOver`), because the item must not start here either. The player of a nearby device keeps "over" when the
+link is lost; for Google Cast, whose receiver has no item left by then, `CastHandoff` remembers it. When its receiver goes away in the last 5 s of an item, that counts as its end, as it does for the queue.
+
 ### A queue that stays because auto-play next is off says so (added the same day)
 
 The same song had ended with auto-play next off, so nothing followed. Only the log said why.

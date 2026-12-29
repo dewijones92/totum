@@ -29,13 +29,14 @@ internal fun Bundle.newRefusalThere(counted: RisingCount): PlaybackEvent.Refused
     )
 }
 
-internal class GoneDevice(val name: String, val itemId: String, val atMs: Long)
+internal class GoneDevice(val name: String, val itemId: String, val atMs: Long, val wasOver: Boolean)
 
 internal fun Bundle.wentAway(): WentAway? = getString(CastStatus.EXTRA_GONE_ITEM)?.let { id ->
     WentAway(
         device = getString(CastStatus.EXTRA_GONE_DEVICE).orEmpty(),
         itemId = MediaItemId(id),
         atMs = getLong(CastStatus.EXTRA_GONE_AT),
+        wasOver = getBoolean(CastStatus.EXTRA_GONE_OVER),
         count = getInt(CastStatus.EXTRA_GONE_COUNT),
     )
 }

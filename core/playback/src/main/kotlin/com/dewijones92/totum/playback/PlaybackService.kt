@@ -584,6 +584,9 @@ public class PlaybackService : MediaSessionService() {
             .build()
         val cast = TimeMappedCastPlayer(remote, streams::timelineFor)
         cast.addListener(watchTheTv(cast))
+        val end = RemoteEnd(standIn = { handoff.item?.mediaId })
+        end.onEnded = { if (currentPlayer === cast) handoff.over(it.itemId.value) }
+        cast.addListener(end)
         val castWatch = CastStepDownWatch(
             cast,
             streams::stepDown,
@@ -692,14 +695,17 @@ public class PlaybackService : MediaSessionService() {
         val phone = player ?: return
         val from = currentPlayer
         val device = castStatus.current()?.name ?: "a device"
-        val item = handoff.itemFor(from?.currentMediaItem)?.takeUnless { from?.playbackState == Player.STATE_ENDED }
+        val item = handoff.itemFor(from?.currentMediaItem)
+        val wasOver = handoff.isOver || from?.playbackState == Player.STATE_ENDED
         val played = from?.goesOnElsewhere
         if (from !== phone) switchTo(phone, goesOn = false)
-        val gone = if (from === phone || item == null) null else GoneDevice(device, item.mediaId, phone.currentPosition)
+        val gone = item?.takeUnless { from === phone }
+            ?.let { GoneDevice(device, it.mediaId, phone.currentPosition, wasOver) }
         Diag.warn(
             "cast",
             "dewidebug $device went away by itself: $why [${heard ?: "its last report is in the lines above"}]; " +
-                "${gone?.itemId ?: "nothing"} waits here, paused, at ${gone?.atMs}ms [it was to play=$played]",
+                "${gone?.itemId ?: "nothing"} waits here, paused, at ${gone?.atMs}ms " +
+                "[it was to play=$played, it was over there=$wasOver]",
         )
         castStatus.wentAway(gone)
         castStreams?.stopAll()

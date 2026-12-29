@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -225,7 +226,7 @@ fun startCastScreens(container: AppContainer, context: Context) {
     ).start()
     container.applicationScope.tellWhyOnlySound(container.playbackQueue, WhyOnlySound::tell)
     container.applicationScope.launch {
-        container.playbackController.wentAway.filterNotNull().collect {
+        container.playbackController.wentAway.filterNotNull().filterNot { it.wasOver }.collect {
             container.teller.wentWell(context.getString(R.string.cast_went_away, it.device), "cast")
         }
     }
