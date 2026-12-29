@@ -21,6 +21,7 @@ internal class PageGoes(
     private val page: Page,
     private val guard: Guard,
     private val onPlace: () -> Unit,
+    private val onNothing: () -> Unit,
     private val onNewWindow: () -> GeckoSession?,
 ) : NavigationDelegate {
     override fun onLocationChange(
@@ -36,6 +37,7 @@ internal class PageGoes(
         page.isAt(PageAddress.read(url))
         page.hasPage = !url.isNullOrEmpty() && url != NOTHING
         onPlace()
+        if (!page.hasPage) onNothing()
     }
 
     override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {

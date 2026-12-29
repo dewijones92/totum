@@ -11,6 +11,7 @@ public enum class Happened {
     PAGE_OPENED,
     PAGE_FAILED,
     PAGE_CRASHED,
+    PAGE_CAME_TO_NOTHING,
     TAB_OPENED,
     TAB_CLOSED,
     PRIVATE_TAB_OPENED,

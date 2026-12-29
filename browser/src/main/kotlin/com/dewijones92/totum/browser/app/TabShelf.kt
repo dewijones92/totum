@@ -26,6 +26,7 @@ internal class TabShelf(
     private val isTablet: Boolean,
 ) {
     private val pages = mutableStateMapOf<TabId, Page>()
+    val lost = LostPages(isStillThere = { pages[it.tab] === it }, askOnceMore = ::go)
 
     var tabs by mutableStateOf(Tabs())
         private set
@@ -110,7 +111,10 @@ internal class TabShelf(
             page = page,
             onTitle = { if (!page.standing.isThere) note(page, it) },
             onClose = { close(id) },
-            onStopped = { page.askAgain?.takeIf { pages[id] === page }?.let { go(page, it) } },
+            onStopped = {
+                lost.looksSoon(page)
+                page.askAgain?.takeIf { pages[id] === page }?.let { go(page, it) }
+            },
             onBackOnTheDoorstep = {
                 page.isBackOnTheDoorstep()?.let {
                     note(page, title = "")
@@ -122,6 +126,7 @@ internal class TabShelf(
             page = page,
             guard = guard,
             onPlace = { note(page, null) },
+            onNothing = { lost.looksLater(page) },
             onNewWindow = { newWindow(kind) },
         )
         page.session.contentDelegate = shows

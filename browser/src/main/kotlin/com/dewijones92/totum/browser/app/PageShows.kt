@@ -39,6 +39,7 @@ internal class PageShows(
         page.leaveWishes()
         page.isLoading = true
         if (url != PageGoes.NOTHING) page.trouble = null
+        page.sentOn.begins(aPage = url != PageGoes.NOTHING)
         page.progress = 0
         page.isSecure = false
     }
@@ -47,6 +48,7 @@ internal class PageShows(
         page.isLoading = false
         if (page.goesOn()) return
         if (page.standing.isBack) return onBackOnTheDoorstep()
+        if (page.address != null) page.sentOn.ends()
         val wantedTheHome = page.note == R.string.note_home || page.note == R.string.note_this_device
         if ((page.standing.isThere || !page.hasPage) && wantedTheHome) page.isStoppedAtTheHome()
         onStopped()

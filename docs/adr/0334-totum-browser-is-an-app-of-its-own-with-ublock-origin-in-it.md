@@ -59,6 +59,10 @@ hides, brings back and survives its own update inside an app of ours, and that t
   On emulators without a graphics chip the middle of seven tries was 2.1 s instead of 0.9 s (Android 8), 5.2 instead of 2.1 (Android 14) and 6.2 instead of 1.7 (Android 16)
   with uBlock, and 1.3 instead of 0.7, 2.8 instead of 1.5 and 2.5 instead of 1.2 without. No real tablet was measured. The log says after how many ms each blank page was
   passed; if that is more than about 300 on a tablet, an empty tab that stands ready on the blank page is the next step.
+- **A tab that stays white asks once more.** In one of the runs on GitHub the page of a new tab began to load, and then the tab was empty, on Android 8 and on
+  Android 14. Who does that is not known. So a tab that was sent on from the blank page, began to load and is empty when the load ends asks for the page once more, the
+  same way as the first time. When the engine says nothing at all it does so after 20 seconds. Never twice, and never when something was refused, failed or was asked
+  for instead. The log counts it.
 - **A window that a page opens is looked up first.** The engine loads it by itself, so it cannot start from the blank page. The browser asks the engine what
   the name stands for, and opens nothing when one of the answers is in the home. No answer, or an empty one, opens nothing either and says that there is no such site: else a
   hostile name server had only to fail the first question. 🔄 then goes over the blank page, where the engine looks and compares by itself. What this
