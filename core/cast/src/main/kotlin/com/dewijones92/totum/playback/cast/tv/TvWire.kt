@@ -31,8 +31,8 @@ public object TvWire {
 
     internal fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 
-    internal fun bytes(hex: String?): ByteArray? {
-        if (hex.isNullOrEmpty() || hex.length % 2 != 0 || hex.length > MAX_HEX) return null
+    internal fun bytes(hex: String?, most: Int = MAX_HEX): ByteArray? {
+        if (hex.isNullOrEmpty() || hex.length % 2 != 0 || hex.length > most) return null
         return runCatching { hex.chunked(2) { it.toString().toInt(HEX).toByte() }.toByteArray() }.getOrNull()
     }
 
