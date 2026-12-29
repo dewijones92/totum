@@ -11,6 +11,19 @@ import java.text.Normalizer
 public fun songKey(title: String, artist: String?): String? =
     leadArtistKey(artist)?.let { lead -> "$lead|${titleKey(title, lead)}" }
 
+/** The song's name as it is written, without the artist and the notes of a version: what a search elsewhere needs. */
+public fun titleForASearch(title: String, artist: String?): String {
+    val wanted = titleKey(title, leadArtistKey(artist)).split(' ').toMutableList()
+    val kept = title.split(SPACES).filter { word ->
+        val same = words(folded(word)).split(' ').filter { it.isNotEmpty() }
+        val isNext = same.isNotEmpty() && wanted.take(same.size) == same
+        if (isNext) repeat(same.size) { wanted.removeAt(0) }
+        isNext
+    }
+    if (wanted.isNotEmpty()) return title.trim()
+    return kept.joinToString(" ").replace(AROUND_WORDS, "").ifEmpty { title.trim() }
+}
+
 public val MusicSong.songKey: String? get() = songKey(title, artist)
 
 public fun List<MusicSong>.songKeys(): Set<String> = mapNotNullTo(LinkedHashSet()) { it.songKey }
@@ -114,4 +127,5 @@ private val LATIN_ACCENTS = Regex("(?<=[a-z])[\\u0300-\\u036F]+")
 private val APOSTROPHES = Regex("['’‘`´ʼ]")
 private val SHARP_NOTE = Regex("(?<![a-z0-9])([a-g])[#♯]")
 private val BETWEEN_WORDS = Regex("[^\\p{L}\\p{M}\\p{N}]+")
+private val AROUND_WORDS = Regex("^$BETWEEN_WORDS|$BETWEEN_WORDS$")
 private val SPACES = Regex("\\s+")

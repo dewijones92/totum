@@ -71,6 +71,9 @@ import com.dewijones92.totum.data.torrent.TorrentsSeen
 import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.ReleaseLookup
+import com.dewijones92.totum.data.words.SongWordsFinder
+import com.dewijones92.totum.data.words.WordsAnswer
+import com.dewijones92.totum.data.words.fake.InMemoryWordsChoices
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.MediaItemId
@@ -297,6 +300,8 @@ class FakeAppContainer(
         scope = applicationScope,
     ),
     override val karaoke: Karaoke = Karaoke(InMemoryKaraokeChoices(), { FetchResult.Failure("no page here") }),
+    override val songWords: SongWordsFinder =
+        SongWordsFinder({ WordsAnswer.Found(emptyList()) }, InMemoryWordsChoices()),
     override val kidsCorner: KidsCorner = KidsCorner(InMemoryKidsStore(), kidLock, SilentKidsVoice(), ownVoice),
     override val dailyAlarms: DailyAlarmController = DailyAlarmController(InMemoryDailyAlarmStore(), NoDailyAlarmPorts),
     override val phoneUse: PhoneUse = PhoneUse(

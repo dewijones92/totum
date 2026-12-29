@@ -4,13 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.data.words.SongWordsFinder
 import com.dewijones92.totum.domain.Chapter
-import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.ui.common.LocalItemActions
@@ -60,9 +58,10 @@ internal fun playerLinksFor(
     currentIndex: Int,
     timer: SleepTimer,
     chapters: List<Chapter> = emptyList(),
+    words: SongWordsFinder? = null,
 ): PlayerLinks {
     val actions = LocalItemActions.current
-    return remember(item, actions, catalogue, queue, currentIndex, timer, chapters) {
+    return remember(item, actions, catalogue, queue, currentIndex, timer, chapters, words) {
         val endOfGroup = endOfGroupSleep(queue, currentIndex, timer)
         val endOfChapter = endOfChapterSleep(chapters, timer)
         if (item == null || actions == null) {
@@ -72,9 +71,7 @@ internal fun playerLinksFor(
                 onArtist = actions.sourceLink(item),
                 album = item.album?.title,
                 onAlbum = actions.albumLink(item),
-                lyrics = item.takeIf { it.contentKind == MediaContentKind.MUSIC && !it.isKaraoke }
-                    ?.let { it.mediaUrl?.youTubeVideoId() ?: it.id.value }
-                    ?.let { LyricsLoader(it, catalogue) },
+                lyrics = lyricsFor(item, catalogue, words),
                 endOfGroup = endOfGroup,
                 endOfChapter = endOfChapter,
             )

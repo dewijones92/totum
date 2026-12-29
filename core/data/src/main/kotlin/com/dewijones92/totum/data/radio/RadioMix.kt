@@ -27,7 +27,10 @@ public data class ArtistCapped(public val kept: List<MusicSong>, public val cut:
 
 public fun artistKey(name: String?): String? = name?.artistNameKey()?.takeIf { it.isNotEmpty() }
 
-public fun leadArtistKey(name: String?): String? = artistKey(name?.split(SEVERAL_ARTISTS)?.firstOrNull())
+/** The first of several artists, as it is written. */
+public fun leadArtist(name: String): String = name.split(SEVERAL_ARTISTS).first().trim()
+
+public fun leadArtistKey(name: String?): String? = artistKey(name?.let(::leadArtist))
 
 public fun seedArtists(batch: List<MusicSong>, seedVideoId: String?): Set<String> {
     val seed = batch.firstOrNull { it.videoId == seedVideoId } ?: batch.firstOrNull()
