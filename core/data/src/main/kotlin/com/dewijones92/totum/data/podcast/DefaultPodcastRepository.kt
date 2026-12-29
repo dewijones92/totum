@@ -67,12 +67,12 @@ public class DefaultPodcastRepository(
         }
         val (source, items, sync) = loaded
         Diag.log("subs", "subscribed \"${source.title}\" (${items.size} episodes) $feedUrl")
+        onWords(loaded.words)
         store.saveSource(
             subscription = Subscription(source = source, subscribedAt = clock.instant()),
             items = items,
             sync = sync,
         )
-        onWords(loaded.words)
         return SubscribeResult.Subscribed(source)
     }
 
@@ -171,7 +171,7 @@ public class DefaultPodcastRepository(
                         "[feed \"${source.title}\" $purpose]",
                 )
             }
-            val words = parsed.episodes.map { it.words(source) }
+            val words = parsed.episodes.map { it.words(source) }.distinctBy { it.id }
             Loaded.Feed(source, items, FeedSync(received, PARSE_GENERATION, tally.urls), words)
         }
     }
@@ -265,6 +265,8 @@ public class DefaultPodcastRepository(
                 return FeedRefresh.Failed(FeedRefreshFailure.Unparseable(source.id, title, read.detail))
         }
         val (refreshed, items, sync) = loaded
+        // Before the feed is noted as read: a refresh that breaks off in between reads it in full again.
+        onWords(loaded.words)
         val saved = store.saveIfSubscribed(
             // The source is rebuilt from THIS parse, not carried over from storage. It used to be
             // the stored one, so a refresh could never teach an existing subscription anything the
@@ -279,10 +281,7 @@ public class DefaultPodcastRepository(
             items = items,
             sync = sync,
         )
-        if (saved) {
-            onWords(loaded.words)
-            return FeedRefresh.Changed
-        }
+        if (saved) return FeedRefresh.Changed
         Diag.log("podcast", "dewidebug \"$title\" was unsubscribed while it refreshed, so its ${items.size} item(s) go")
         return FeedRefresh.Unsubscribed
     }

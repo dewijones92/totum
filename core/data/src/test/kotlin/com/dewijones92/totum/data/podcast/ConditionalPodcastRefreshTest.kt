@@ -28,6 +28,7 @@ class ConditionalPodcastRefreshTest {
         var title = "Chaptered"
         var validators = FeedValidators("\"v1\"", "Mon, 07 Dec 2026 10:00:00 GMT")
         var down = false
+        var sameIdForAll = false
         val chapterFiles = mutableMapOf<String, String>()
         val feedAsked = mutableListOf<FeedValidators>()
         val chapterFetched = mutableListOf<String>()
@@ -37,7 +38,8 @@ class ConditionalPodcastRefreshTest {
                 val tag = chapters
                     ?.let { """<podcast:chapters url="$it" type="application/json+chapters"/>""" }
                     .orEmpty()
-                """<item><title>Ep $guid</title><guid>$guid</guid>
+                val id = if (sameIdForAll) "one-id" else guid
+                """<item><title>Ep $guid</title><guid>$id</guid>
                    <enclosure url="https://cdn.example.com/$guid.mp3"/>$tag</item>"""
             }
             return """<rss version="2.0"><channel><title>$title</title>$items</channel></rss>"""
@@ -172,6 +174,42 @@ class ConditionalPodcastRefreshTest {
         listening.refresh()
 
         assertEquals(listOf(listOf("a" to "Chaptered")), told.map { all -> all.map { it.id.value to it.maker } })
+    }
+
+    @Test
+    fun `a refresh that breaks off before the words are kept reads the feed in full the next time`() = runTest {
+        server.episodes = listOf("a" to null)
+        repository.subscribe(feedUrl)
+        server.episodes = listOf("a" to null, "b" to null)
+        server.validators = FeedValidators("\"v2\"", null)
+        val told = mutableListOf<Int>()
+        var breaksOff = true
+        val listening = DefaultPodcastRepository(
+            server.fetcher,
+            store,
+            onWords = { if (breaksOff) error("the app was closed") else told += it.size },
+        )
+
+        runCatching { listening.refresh() }
+        breaksOff = false
+        listening.refresh()
+        listening.refresh()
+
+        assertEquals(listOf(2), told)
+    }
+
+    @Test
+    fun `of two episodes under one id only the words of the one that is kept are passed on`() = runTest {
+        val told = mutableListOf<String>()
+        val listening =
+            DefaultPodcastRepository(server.fetcher, store, onWords = { all -> told += all.map { it.title } })
+        server.episodes = listOf("a" to null, "b" to null)
+        server.sameIdForAll = true
+
+        listening.subscribe(feedUrl)
+
+        assertEquals(listOf("Ep a"), told)
+        assertEquals("Ep a", stored().values.single().title)
     }
 
     @Test
