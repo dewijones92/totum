@@ -758,6 +758,8 @@ SIGNING_MENTION = re.compile(r"\bSIGNING_", re.IGNORECASE)
 SIGNATURE_SCRIPT = "tools/ci/release-signature.py"
 UNPACKED_KEY = "totum-release.jks"
 GATE_JOB = "build"
+KEY_JOBS = {"ci.yml": "signed", "browser.yml": "signed"}
+PUBLISHES = re.compile(r"gh release (?:create|upload)")
 
 
 def signing_key_problems(workflows: dict[str, dict]) -> list[str]:
@@ -769,23 +771,29 @@ def signing_key_problems(workflows: dict[str, dict]) -> list[str]:
         holders += [
             (file, name) for name, job in (workflow.get("jobs") or {}).items() if SIGNING_MENTION.search(str(job))
         ]
-    if len(holders) != 1:
+    allowed = [(file, name) for file, name in KEY_JOBS.items() if file in workflows]
+    if sorted(holders) != sorted(allowed):
         named = ", ".join(f"{file}: {name}" for file, name in holders) or "none"
-        return [*problems, f"exactly one job may mention the release's signing key (SIGNING_*), but these do: {named}"]
-    file, holder = holders[0]
-    jobs = workflows[file]["jobs"]
-    problems += push_to_main_problems(
+        only = " and ".join(f"{name} of {file}" for file, name in allowed)
+        return [*problems, f"exactly {only} may mention the release's signing key (SIGNING_*), but these do: {named}"]
+    for file, holder in holders:
+        problems += key_job_problems(holder, workflows[file]["jobs"])
+    return problems
+
+
+def key_job_problems(holder: str, jobs: dict) -> list[str]:
+    problems = push_to_main_problems(
         holder, jobs[holder].get("if"), f"{holder} is given the signing key and must be limited to a push to main"
     )
     if "continue-on-error" in jobs[holder]:
         problems.append(f"{holder} must not have continue-on-error:, which reports a failed job as a success")
     problems += signing_step_problems(holder, jobs[holder].get("steps") or [])
     for name, job in jobs.items():
-        if any(RELEASE_CREATE.search(step.get("run") or "") for step in job.get("steps") or []):
+        if any(PUBLISHES.search(step.get("run") or "") for step in job.get("steps") or []):
             for needed in (GATE_JOB, holder):
                 passed = f"needs.{needed}.result == 'success'"
                 if needed not in job_needs(job) or passed not in (and_terms(job.get("if")) or []):
-                    problems.append(f"{name} creates a release, so it must need {needed} and have {passed!r} in its if:")
+                    problems.append(f"{name} publishes a release, so it must need {needed} and have {passed!r} in its if:")
     return problems
 
 
@@ -814,7 +822,7 @@ def check_signing_key() -> int:
     for message in problems:
         fail(message)
     if not problems:
-        print("  ok: one job has the signing key, and nothing is published unless its signature check passed")
+        print("  ok: only the jobs that sign have the signing key, and nothing is published unless its signature check passed")
     return len(problems)
 
 

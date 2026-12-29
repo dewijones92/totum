@@ -5,7 +5,7 @@ name: Browser app
 # this runs for everything that the browser is built from (preflight guards the list), and every night.
 on:
   pull_request:
-    paths:
+    paths: &made-of
       - "browser/**"
       - "core/browser/**"
       - "core/android/**"
@@ -20,19 +20,22 @@ on:
       - "gradle/**"
       - "config/**"
       - ".github/workflows/browser.yml"
+  push:
+    branches: [main]
+    paths: *made-of
   schedule:
     - cron: "23 2 * * *"
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  built:
+  build:
     name: The browser is checked and built as a release
     runs-on: ubuntu-26.04
     timeout-minutes: 40
@@ -170,3 +173,127 @@ jobs:
         with:
           reports: |
             browser/build/outputs/androidTest-results
+
+  how-old:
+    name: The engine and uBlock Origin are not far behind
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Has a newer one been out for more than seven days?
+        run: python3 tools/browser/engine.py age
+
+  # The one job here that is given the signing key, under the same rules as the one in ci.yml (preflight checks both).
+  signed:
+    name: Signed browser
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up the Python 3.12 that Chaquopy builds with
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      - name: uBlock Origin from its own releases, with its hash checked
+        run: python3 tools/browser/get-ublock.py
+
+      - name: Unpack the signing key, or stop if any part of it is missing
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          for part in SIGNING_KEYSTORE_BASE64 SIGNING_KEY_ALIAS SIGNING_STORE_PASSWORD SIGNING_KEY_PASSWORD; do
+            if [ -z "$(printenv "${part}")" ]; then
+              echo "::error::the secret ${part} is missing or empty, so there is no release"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "${SIGNING_KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/totum-release.jks"
+
+      - name: Build and sign the browser for both kinds of chip
+        env:
+          SIGNING_KEYSTORE_PATH: ${{ runner.temp }}/totum-release.jks
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          ./gradlew -Ptotum.browser :browser:assembleArm64Release :browser:assembleArm32Release --no-daemon \
+            -PversionCode="${GITHUB_RUN_NUMBER}" -PversionName="0.1.${GITHUB_RUN_NUMBER}"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/totum-release.jks"
+
+      - name: Both are signed with the key of every release so far
+        run: |
+          mkdir -p "${RUNNER_TEMP}/release"
+          for kind in arm64 arm32; do
+            apk="${RUNNER_TEMP}/release/totum-browser-${kind}.apk"
+            cp "browser/build/outputs/apk/${kind}/release/browser-${kind}-release.apk" "${apk}"
+            python3 tools/ci/release-signature.py "${apk}"
+          done
+
+      - name: Hand them to the job that publishes them
+        uses: actions/upload-artifact@v7
+        with:
+          name: signed-browser
+          path: ${{ runner.temp }}/release/
+          retention-days: 7
+          if-no-files-found: error
+
+  # One release of its own, called browser, whose files are replaced. It is a prerelease and never Latest: the phone, the Pi and
+  # the rule about merging all read Latest, so the last step says no if Latest is ever not a phone release.
+  publish:
+    name: Publish the browser
+    needs: [build, on-a-tablet, signed]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.on-a-tablet.result == 'success' && needs.signed.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch what the signed job made
+        uses: actions/download-artifact@v8
+        with:
+          name: signed-browser
+          path: release
+
+      - name: Replace the files of the release called browser
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          timeout 600 gh release upload browser totum-browser-arm64.apk totum-browser-arm32.apk --clobber
+          timeout 60 gh release edit browser --title "Totum Browser 0.1.${GITHUB_RUN_NUMBER}" --prerelease --latest=false
+
+      - name: Latest is still a release of the phone app
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
+          echo "Latest is ${latest}"
+          case "${latest}" in
+            v0.1.*) ;;
+            *) echo "::error::Latest is ${latest}, not a release of the phone app"; exit 1 ;;
+          esac
