@@ -125,7 +125,7 @@ private fun DialogButtons(
     dismissButton: @Composable () -> Unit,
 ) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier,
     ) {

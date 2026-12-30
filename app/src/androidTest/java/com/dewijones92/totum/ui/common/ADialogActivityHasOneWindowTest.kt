@@ -101,12 +101,12 @@ class ADialogActivityHasOneWindowTest {
 
     @Test
     fun aTapBesideItAndBackCloseItAndATapOnItDoesNot() {
-        ActivityScenario.launch<RecorderActivity>(recorder).use { screen ->
+        ActivityScenario.launch<RestartClockActivity>(restartClock).use { screen ->
             compose.onNode(isDialog()).performTouchInput { click(topCenter + Offset(0f, NEAR_THE_EDGE)) }
             compose.waitForIdle()
             assertEquals(Lifecycle.State.RESUMED, screen.state)
 
-            compose.onNode(isRoot()).performTouchInput { click(Offset(NEAR_THE_EDGE, centerY)) }
+            compose.onNode(isRoot()).performTouchInput { click(Offset(centerX, height * BELOW_THE_BOX)) }
             assertTrue("a tap beside it does not close it", screen.isGone())
         }
         ActivityScenario.launch<RecorderActivity>(recorder).use { screen ->
@@ -119,5 +119,6 @@ class ADialogActivityHasOneWindowTest {
     private companion object {
         const val NOTE = "diagnostics-note"
         const val NEAR_THE_EDGE = 5f
+        const val BELOW_THE_BOX = 0.85f
     }
 }
