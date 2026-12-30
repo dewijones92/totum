@@ -34,8 +34,9 @@ internal class NextInLine {
         return next
     }
 
-    fun adopt(id: String, uri: String, audioUri: String?): Boolean {
-        val candidate = adoptable ?: return false
+    /** What the player has of [id] when it is on that stream already, so nothing has to be built again. */
+    fun adopt(id: String, uri: String, audioUri: String?): ItemContext? {
+        val candidate = adoptable ?: return null
         adoptable = null
         val matches = candidate.context.id == id && candidate.uri == uri && candidate.audioUri == audioUri
         Diag.log(
@@ -48,7 +49,7 @@ internal class NextInLine {
                     "${candidate.context.id} ${candidate.uri.forLog()}; rebuilding"
             },
         )
-        return matches
+        return candidate.context.takeIf { matches }
     }
 
     fun forgetOnRebuild(id: String) {

@@ -526,6 +526,10 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         private set
     public var armedAudioOnly: Boolean = false
         private set
+    public var armedSkipSegments: List<SkipSegment> = emptyList()
+        private set
+    public var armedSubtitles: List<SubtitleTrack> = emptyList()
+        private set
     public val disarmReasons: MutableList<String> = CopyOnWriteArrayList()
     public val adopted: MutableList<String> = CopyOnWriteArrayList()
     private var adoptable: MediaItem? = null
@@ -549,6 +553,8 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         armedLocalPath = localPath
         armedAudioUrl = audioUrl
         armedAudioOnly = audioOnly
+        armedSkipSegments = skipSegments
+        armedSubtitles = subtitles
     }
 
     override fun disarmNext(reason: String) {
@@ -569,6 +575,8 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
             artist = next.author,
             positionMs = 0,
             durationMs = next.duration?.inWholeMilliseconds,
+            skipSegments = armedSkipSegments,
+            subtitles = armedSubtitles,
             hasEnded = false,
             isPlaying = true,
             wantsToPlay = true,

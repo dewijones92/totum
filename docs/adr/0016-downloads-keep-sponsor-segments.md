@@ -2,7 +2,7 @@
 title: Downloads keep their sponsor segments; playback skips them live from the latest list
 kind: adr
 status: accepted
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 16. Downloads keep their sponsor segments; playback skips them live from the latest list
@@ -58,3 +58,9 @@ ten at a time. This holds for playing, downloads, the Pi's targets and whatever 
 - The categories asked for are the same. On 29 December both ways were asked about 19 public videos, each with all categories and with the
   default ones: 38 pairs of answers, all the same.
 - Five letters are the fewest their API takes, and what it recommends.
+
+## Update 2026-12-30: a copy at home skips too
+
+A video that the home server keeps goes the way of a plain stream, which brought no segments, so nothing was skipped. It now asks
+the same `SkipSegmentsOnDisk.again` as a changed setting does (ADR 351), by the video and not by the address at home, when it
+starts and before it waits in line.

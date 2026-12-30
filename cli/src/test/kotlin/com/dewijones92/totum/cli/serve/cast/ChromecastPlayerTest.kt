@@ -699,6 +699,13 @@ class ChromecastPlayerTest {
     }
 
     @Test
+    fun `of two codes for one language the one that was picked is switched on`() {
+        captioned("en", CastTrack(1, "eng", "English"), CastTrack(2, "en", "English"))
+
+        assertEquals(listOf("captions=2"), control.calls)
+    }
+
+    @Test
     fun `captions asked for off are switched off when one shows, and nothing is sent when none does`() {
         control.activeCaption = 1
         val p = captioned(null, english, welsh)
