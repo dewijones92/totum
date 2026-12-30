@@ -118,6 +118,7 @@ import com.dewijones92.totum.data.labels.pages.WatchPageReader
 import com.dewijones92.totum.data.labels.voices.VoicesAsker
 import com.dewijones92.totum.data.labels.voices.VoicesNotebook
 import com.dewijones92.totum.data.labels.voices.VoicesNotes
+import com.dewijones92.totum.data.labels.voices.soundWithoutASureAnswer
 import com.dewijones92.totum.data.moments.FileMomentStore
 import com.dewijones92.totum.data.moments.Moments
 import com.dewijones92.totum.data.net.HttpTextFetcher
@@ -2279,7 +2280,9 @@ class DefaultAppContainer(
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
                 labels = {
+                    val onPhone = it.filter { item -> latestDownloadStates[item.id] is DownloadState.Downloaded }
                     labelBook.summaryOf(it) + "; the AI at home: " + voicesAsker.summary() +
+                        "; " + voicesAsker.notes.soundWithoutASureAnswer(onPhone, labelBook.known.value) +
                         "; while charging: " + labelsWhileCharging.summary()
                 },
                 songTracksBytes = { songTracksDir(context).listFiles().orEmpty().sumOf { it.length() } },

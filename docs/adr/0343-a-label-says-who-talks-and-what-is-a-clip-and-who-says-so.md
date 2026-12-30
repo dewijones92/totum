@@ -237,6 +237,9 @@ and a notification every hour of the night would tell nobody anything that they 
 ## Considered
 
 - **Three pieces of 350 characters, and 3,000 characters.** Both answer more often (table above). The shortest was asked for and passes.
+- **A model that listens to the sound**, for what has no transcript. Not measured: it needs the sound on the phone, and nobody knows how many items that would be. A report
+  counts them now. "No English transcript" and "the AI was not sure" count together, "not asked" never does: with fewer than about 20 it is dropped. Only our own
+  Kotlin could run it: a ready-made engine makes the app too big for everybody.
 - **A small model on the phone.** GLiClass small was right for 26 in 100, took 1.6 s a text and 559 MB. Jeff needs a graphics card. Neither
   is used.
 - **Two hosts named in the feed or in the text**: a feed names both every week, also when one is on holiday.

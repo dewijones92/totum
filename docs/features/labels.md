@@ -27,7 +27,7 @@ has the rules, their marks and why some of them are silent.
 - **While it charges**: Settings → "🏷️ Work out labels while it charges", on. On the charger, on Wi-Fi and while nobody uses Totum, it reads the
   descriptions of up to 200 videos of the queue a night, the biggest channels first, and up to 100 transcripts. "#shorts" videos get their length, so
   that the short ones count as shorts. The switch says how far it is, why it waits, and what the last night brought.
-- **In a report**: `queue.labels`, numbers only. The log says what a hand set, but not on which item or show, and the state dump that
+- **In a report**: `queue.labels`, numbers only. It also says how many items of the queue have their sound on the phone and no sure answer, and why. The log says what a hand set, but not on which item or show, and the state dump that
   follows a report leaves the labels of the backup out.
 - **In a backup**: what a hand set. A restore adds it, and what the phone it goes to already says itself stays.
 
