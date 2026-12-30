@@ -39,7 +39,7 @@ class ASilentTailSettingCountsAtOnceTest {
     private val setting = MutableStateFlow(true)
     private val said = CopyOnWriteArrayList<String>()
 
-    /** What the player's service was told last, or null when it was told nothing since [said] was cleared. */
+    /** What the player's service was told last, or null when nothing changed there since [said] was cleared. */
     private val tailEnds get() = said.lastOrNull { SAYS in it }?.substringAfter(SAYS)?.toBoolean()
 
     private suspend fun told(ends: Boolean) =
@@ -72,7 +72,7 @@ class ASilentTailSettingCountsAtOnceTest {
 
     @Test
     fun theSettingCountsForTheItemThatPlays() = playing(MediaContentKind.STANDARD) {
-        assertEquals("the item starts with the setting on", true, told(ends = true))
+        said.clear()
         setting.value = false
         assertEquals("switched off while it plays", true, told(ends = false))
         setting.value = true

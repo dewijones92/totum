@@ -4,6 +4,8 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.common.isYouTubeChannelId
+import com.dewijones92.totum.data.channel.ChannelRepository
+import com.dewijones92.totum.data.channel.ChannelVideosResult
 import com.dewijones92.totum.data.channel.fake.FakeChannelRepository
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.group.FakeSourceGroupStore
@@ -40,6 +42,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -47,6 +50,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -91,6 +95,7 @@ class ChannelAccountProgressTest {
         scope: CoroutineScope,
         source: MediaSource.VideoChannel,
         innerTube: FakeYouTubeChannel = FakeYouTubeChannel(),
+        listing: ChannelRepository = FakeChannelRepository(),
         progress: suspend (ChannelAccountProgress.Ask) -> PageToken? = {
             asked += it.channel.title
             null
@@ -115,7 +120,7 @@ class ChannelAccountProgressTest {
         )
         return ChannelViewModel(
             source = source,
-            reader = ChannelViewModel.ChannelReader(innerTube, FakeChannelRepository(), progress),
+            reader = ChannelViewModel.ChannelReader(innerTube, listing, progress),
             queue = queue,
             accountSubscriptions = AccountSubscriptions(
                 FakeYouTubeSubscriptions(),
@@ -157,11 +162,21 @@ class ChannelAccountProgressTest {
     @Test
     fun `Subscribe before the page of a handle is read waits for its id, and a second tap adds nothing`() =
         runTest(dispatcher) {
-            val model = viewModel(backgroundScope, handleOnly)
+            val slow = object : ChannelRepository {
+                override suspend fun fetchChannelVideos(channelUrl: HttpUrl): ChannelVideosResult {
+                    delay(5_000)
+                    return FakeChannelRepository().fetchChannelVideos(channelUrl)
+                }
+            }
+            val model = viewModel(backgroundScope, handleOnly, listing = slow)
+            backgroundScope.launch { model.uiState.collect { } }
 
             model.toggleSubscribed()
             model.toggleSubscribed()
+            testScheduler.advanceTimeBy(1_000)
+            assertTrue("the button says that it waits", model.uiState.value.subscribing)
             testScheduler.advanceUntilIdle()
+            assertFalse(model.uiState.value.subscribing)
 
             assertTrue(actions.subscribeCalls.single().first.isYouTubeChannelId())
             assertEquals(emptyList<Pair<AccountChange, String?>>(), told)
