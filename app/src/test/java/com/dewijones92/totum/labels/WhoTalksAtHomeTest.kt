@@ -40,6 +40,7 @@ import com.dewijones92.totum.settings.InMemoryAppPreferences
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -51,6 +52,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import kotlin.coroutines.ContinuationInterceptor
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -69,6 +71,9 @@ class WhoTalksAtHomeTest {
     private val tracks = mutableListOf<SubtitleTrack>()
     private var found: SegmentLookup = SegmentLookup.Answered(emptyList())
     private var link = LinkHealth(LinkQuality.GOOD, metered = false)
+
+    private val talk =
+        (0 until 100).map { Cue(it * 1_000L, it * 1_000L + 1_000, "and what did you do with the lamp then") }
 
     private val fetcher = HttpTextFetcher { url ->
         fetched += url.value
@@ -205,7 +210,6 @@ class WhoTalksAtHomeTest {
     fun `a round runs beside the thread it was started from, and what was asked before is read at once`() = runTest {
         val beside = StandardTestDispatcher(testScheduler, "beside")
         val ranOn = mutableListOf<ContinuationInterceptor?>()
-        val talk = (0 until 100).map { Cue(it * 1_000L, it * 1_000L + 1_000, "and what did you do with the lamp then") }
         val sources = object : VoicesSources by atHome {
             override suspend fun saved(item: PlayableItem): TranscriptResult.Loaded {
                 ranOn += currentCoroutineContext()[ContinuationInterceptor]
@@ -221,13 +225,55 @@ class WhoTalksAtHomeTest {
         val notes = VoicesNotes(InMemoryVoicesNotes(before), io = beside)
         val asker = VoicesAsker(notes, LabelBook(InMemoryItemLabelStore(), backgroundScope), sources)
 
-        asker.followQueue(MutableStateFlow(QueueSnapshot(listOf(QueueEntry(episode)))), backgroundScope, beside)
+        val queue = MutableStateFlow(QueueSnapshot(listOf(QueueEntry(episode))))
+        asker.followQueue(queue, flowOf(Unit), backgroundScope, beside)
         assertTrue(notes.book.value.notes.isEmpty())
         delay(1.seconds)
         assertEquals(setOf("made-up-old"), notes.book.value.notes.keys)
         assertTrue("the start of the app comes first", ranOn.isEmpty())
         delay(2.minutes)
         assertEquals(listOf(beside, beside), ranOn)
+    }
+
+    @Test
+    fun `Wi-Fi that comes and goes, a new queue and the switch start one round, and the rest holds`() = runTest {
+        val beside = StandardTestDispatcher(testScheduler)
+        val now = { 20_000.days.inWholeMilliseconds + testScheduler.currentTime }
+        var asks = 0
+        val sources = object : VoicesSources by atHome {
+            override suspend fun saved(item: PlayableItem) = TranscriptResult.Loaded(talk, "made up", false)
+
+            override suspend fun ask(request: VoicesRequest): AskOutcome<VoicesAnswer> {
+                asks++
+                delay(3.seconds)
+                return AskOutcome.Failed("made up")
+            }
+        }
+        val notes = VoicesNotes(InMemoryVoicesNotes(), now, beside)
+        val book = LabelBook(InMemoryItemLabelStore(), backgroundScope)
+        val queue = MutableStateFlow(QueueSnapshot(listOf(QueueEntry(video("made-up-000")))))
+        val looks = MutableStateFlow(0)
+        suspend fun allAtOnce() = repeat(10) {
+            val good = it % 2 == 1
+            link = LinkHealth(if (good) LinkQuality.GOOD else LinkQuality.NONE, metered = !good)
+            prefs.setAskWhoTalks(good)
+            queue.value = QueueSnapshot((0..it).map { n -> QueueEntry(video("made-up-00$n")) })
+            looks.value++
+            delay(5.seconds)
+        }
+
+        link = LinkHealth(LinkQuality.NONE, metered = true)
+        VoicesAsker(notes, book, sources, now = now).followQueue(queue, looks, backgroundScope, beside)
+        delay(2.minutes)
+        assertEquals("nothing without a connection", 0, asks)
+        allAtOnce()
+        delay(2.minutes)
+        assertEquals("by itself when it can, once", 1, asks)
+        allAtOnce()
+        delay(50.minutes)
+        assertEquals("within the hour", 1, asks)
+        delay(15.minutes)
+        assertEquals("by itself after the hour", 2, asks)
     }
 
     @Test

@@ -13,8 +13,10 @@ import com.dewijones92.totum.domain.canHaveLabels
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import java.time.Instant
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 
 /** All that asking needs from outside. Everything but [ask] and [saved] can be a request to somebody else's server. */
 public interface VoicesSources {
@@ -50,6 +52,8 @@ public class VoicesAsker(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val running = Mutex()
+
+    @Volatile
     private var restUntil = 0L
 
     /** Pieces the home server did not answer for, so that asking again fetches no captions again. Never on disk. */
@@ -68,6 +72,12 @@ public class VoicesAsker(
 
     /** Reads what was asked before. A round does so as well, but the item page wants to know it earlier. */
     public suspend fun readNotes(): Unit = notes.read()
+
+    /** Whether nothing stands in the way from outside. A round looks at it again before each item. */
+    public fun mayAsk(): Boolean = sources.whyNotNow() == null
+
+    /** How long the home server is left alone, because it gave no answer. */
+    public fun restsFor(): Duration = (restUntil - now()).coerceAtLeast(0).milliseconds
 
     /**
      * Goes through what [queued] says, the nearest first, until all are known or the day is used up. It is read again
@@ -114,7 +124,7 @@ public class VoicesAsker(
         )
     }
 
-    /** The nearest first. A piece without an answer twice goes behind the others: it can be the piece and not the server. */
+    /** The nearest first. A piece without an answer twice goes behind the others: the server may be well. */
     private suspend fun dueOf(items: List<PlayableItem>, tried: Set<MediaItemId>): List<PlayableItem> {
         val known = book.knownNow()
         return items.filter {

@@ -2372,7 +2372,8 @@ class DefaultAppContainer(
         )
         startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
         voicesNotes.noteRefusals(polite.refusals, applicationScope)
-        voicesAsker.followQueue(playbackQueue.state, applicationScope)
+        val mayHaveChanged = combine(appPreferences.settings, networkHealth.changes()) { _, _ -> }
+        voicesAsker.followQueue(playbackQueue.state, mayHaveChanged, applicationScope)
         startQueueAutoDownloader(this)
         startHomeAhead(this)
         trail.start()
