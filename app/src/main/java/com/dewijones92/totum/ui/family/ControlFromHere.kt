@@ -141,7 +141,8 @@ private fun whyNot(answer: TvAnswer<*>): String = when (answer) {
         TvRefusal.BUSY -> stringResource(R.string.family_no_busy)
         TvRefusal.TOO_LATE -> stringResource(R.string.family_no_too_late)
         TvRefusal.NOT_ON_SCREEN, TvRefusal.NOT_PAIRED -> stringResource(R.string.family_no_page)
-        TvRefusal.NOT_UNDERSTOOD, TvRefusal.TV_TOO_OLD, TvRefusal.PHONE_TOO_OLD ->
+        // The clock only matters to a visit, and nobody visits a device of their own.
+        TvRefusal.NOT_UNDERSTOOD, TvRefusal.TV_TOO_OLD, TvRefusal.PHONE_TOO_OLD, TvRefusal.CLOCK_BEHIND ->
             stringResource(R.string.family_no_too_old)
     }
 }

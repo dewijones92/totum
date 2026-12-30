@@ -184,7 +184,6 @@ fun ShellBanners(
     selected: TopLevelDestination,
     banners: BannerVisibility = rememberBannerVisibility(),
 ) {
-    val controller by container.family.here.controller.collectAsStateWithLifecycle()
     val update by container.appUpdate.status.collectAsStateWithLifecycle()
     val signedIn by container.accountSubscriptions.signedIn.collectAsStateWithLifecycle()
     val all by container.operations.running.collectAsStateWithLifecycle()
@@ -218,14 +217,20 @@ fun ShellBanners(
         )
         val aboveIsEmpty = running.isEmpty() && !politeIsUp && !roomIsUp
         StatusBanner(homeContent, HOME_PROBLEMS_BANNER_TAG, padStatusBar = first && aboveIsEmpty, banners = banners)
-        val atTheTop = first && aboveIsEmpty && !homeIsUp
-        controller?.let { WhoControlsThis(it, padStatusBar = atTheTop) }
-        val woken = wokenToOffer(container.targets)
-        val nothingAbove = atTheTop && controller == null
-        WokenRows(container.targets, woken, padStatusBar = nothingAbove)
-        if (!selected.hasItsOwnDevicePicker) {
-            PlayOnRow(container.targets, padStatusBar = nothingAbove && woken.isEmpty())
-        }
+        DeviceRows(container, selected, atTheTop = first && aboveIsEmpty && !homeIsUp)
+    }
+}
+
+/** Who controls this device, what was woken from it, and where it plays. */
+@Composable
+private fun DeviceRows(container: AppContainer, selected: TopLevelDestination, atTheTop: Boolean) {
+    val controller by container.family.here.controller.collectAsStateWithLifecycle()
+    controller?.let { WhoControlsThis(it, padStatusBar = atTheTop) }
+    val woken = wokenToOffer(container.targets)
+    val nothingAbove = atTheTop && controller == null
+    WokenRows(container.targets, woken, padStatusBar = nothingAbove)
+    if (!selected.hasItsOwnDevicePicker) {
+        PlayOnRow(container.targets, padStatusBar = nothingAbove && woken.isEmpty())
     }
 }
 
