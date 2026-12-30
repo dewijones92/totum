@@ -26,6 +26,7 @@ import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.domain.ItemFace
@@ -722,6 +723,7 @@ public class Media3PlaybackController(
             putBoolean(EXTRA_AUDIO_ONLY, audioOnly)
             putPicture(picture)
             PicturePinning.encode(pinnedPicture)?.let { putString(EXTRA_PICTURE_PIN, it) }
+            putCaptions(CaptionsChosen(captions.languageFor(), SystemClock.elapsedRealtime()))
             putBoolean(EXTRA_SKIP_SILENCE, skipsSilence(item.contentKind, userSpeed, skipSilence))
             audioUrl?.let { putString(EXTRA_AUDIO_URL, it.value) }
             if (startMs > 0) putLong(EXTRA_START_MS, startMs)
@@ -1259,17 +1261,19 @@ public class Media3PlaybackController(
         extras.newRefusalThere(nearbyRefusals)?.let(_events::tryEmit)
     }
 
+    private val castStatusLog = LogOnChange("cast")
+
+    /** It comes every few seconds while a device plays, and only the volume is new. */
     private fun logCastStatus() {
-        Diag.log(
-            "cast",
+        val status =
             "cast status: device=${castDeviceName ?: "none"} showsPictures=${_playsOn.value?.showsPictures} " +
                 "nearby=${_nearbyDeviceName.value ?: "none"} " +
                 "nearbyConnection=${_nearbyConnection.value?.count ?: "none"} " +
                 "nearbyMiss=${_nearbyMiss.value?.count ?: "none"} " +
-                "nearbyProblem=${_nearbyProblem.value ?: "none"} nearbyVol=${nearbyVolumePercent ?: "none"} " +
+                "nearbyProblem=${_nearbyProblem.value ?: "none"} " +
                 "refused=$castRefused sentHeights=$castSentHeights " +
-                "screenPage=${_screens.value.pageUrl?.substringBefore('#') ?: "none"}",
-        )
+                "screenPage=${_screens.value.pageUrl?.substringBefore('#') ?: "none"}"
+        castStatusLog.log("status", status, "$status nearbyVol=${nearbyVolumePercent ?: "none"}")
     }
 
     @OptIn(UnstableApi::class)

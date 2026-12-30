@@ -114,7 +114,8 @@ public class SendingWalk internal constructor(
         converts = (kind?.picture ?: (item.picture == Picture.YES)) && ways.converts(item) &&
             wanted.takes.takesNone != NoOriginal.NO_SCREEN,
         still = item.isStill,
-        subtitlesOnlyInPieces = item.subtitlesOn != null && wanted.takes.readsSubtitlesBeside == Takes.NO,
+        subtitlesOnlyInPieces = item.subtitlesOn != null && kind?.picture != false &&
+            wanted.takes.readsSubtitlesBeside == Takes.NO,
         seldomShown = kind?.bits != null && !wanted.takes.listsTheBitsOf(kind),
         refusedBefore = refusedBefore,
     )
@@ -259,8 +260,9 @@ public class SendingWalk internal constructor(
         val isOneOfTheTwo = !opened.inPart && rung != Rung.CONVERTED
         if (look !is Look.Whole || !canBeChosen || !isOneOfTheTwo) return
         val offer = if (opened.file != null) SoundOffer.CONVERT_IT else SoundOffer.SEND_THE_ORIGINAL
-        val wouldBeSilent = offer == SoundOffer.SEND_THE_ORIGINAL && hears == Takes.NO
-        if (!wouldBeSilent) ways.tell(item.mediaId) { copy(soundOffer = offer) }
+        val changesNothing = offer == SoundOffer.SEND_THE_ORIGINAL &&
+            (hears == Takes.NO || case.subtitlesOnlyInPieces && Rung.PIECES !in refusedBefore)
+        ways.tell(item.mediaId) { copy(soundOffer = offer.takeUnless { changesNothing }) }
     }
 
     private companion object {
