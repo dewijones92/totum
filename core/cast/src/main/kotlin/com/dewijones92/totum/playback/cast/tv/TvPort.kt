@@ -110,7 +110,8 @@ public class TvPort(
         val key = (opened as? Unsealed.Yes)?.let { HomeKey.read(it.text) }
         val refusal = when {
             opened == Unsealed.No.NOT_FROM_THE_PAIRED_ONE -> TvRefusal.NOT_PAIRED
-            opened == Unsealed.No.USED_OR_TOO_OLD || phone.isTooEarly -> TvRefusal.TOO_LATE
+            opened == Unsealed.No.USED_OR_TOO_OLD -> TvRefusal.TOO_LATE
+            phone.isTooEarly -> TvRefusal.CLOCK_BEHIND
             key == null -> TvRefusal.NOT_UNDERSTOOD
             else -> null
         }
