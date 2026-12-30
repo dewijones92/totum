@@ -3,15 +3,13 @@ package com.dewijones92.totum.data.download
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.Vitals
+import com.dewijones92.totum.data.SharedLookUps
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
@@ -29,7 +27,7 @@ public class CaptionsOfHomeCopies(
     private val disk: CoroutineDispatcher = Dispatchers.IO,
     private val waitMs: Long = WAIT_MS,
 ) {
-    private val lookingUp = ConcurrentHashMap<MediaItemId, Job>()
+    private val lookUps = SharedLookUps<MediaItemId, Unit>()
     private val waitedInVain = ConcurrentHashMap.newKeySet<MediaItemId>()
     private val endedAt = ConcurrentHashMap<MediaItemId, Long>()
 
@@ -45,7 +43,7 @@ public class CaptionsOfHomeCopies(
             )
             return emptyList()
         }
-        val lookUp = lookUp(item)
+        val lookUp = lookUps.of(id, scope) { keep(item) }
         val patience = if (id in waitedInVain) 0 else waitMs
         val ended = withTimeoutOrNull(patience) { lookUp.join() } != null
         val found = if (ended) onDisk(id) else emptyList()
@@ -57,14 +55,6 @@ public class CaptionsOfHomeCopies(
                 "waitedUpTo=${patience}ms]",
         )
         return found
-    }
-
-    private fun lookUp(item: PlayableItem): Job {
-        val id = item.item.id
-        val job = lookingUp.computeIfAbsent(id) { scope.launch(start = CoroutineStart.LAZY) { keep(item) } }
-        job.invokeOnCompletion { lookingUp.remove(id, job) }
-        job.start()
-        return job
     }
 
     private suspend fun keep(item: PlayableItem) {
