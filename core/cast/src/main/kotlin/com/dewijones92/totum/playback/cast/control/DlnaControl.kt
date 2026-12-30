@@ -196,28 +196,32 @@ public class DlnaControl(
      */
     private fun letGoOfWhatPlays() {
         val began = System.nanoTime()
-        var answer = "Stop was refused"
+        var answer = "nothing, for the Stop was not taken"
         try {
             transport("Stop", by = patientSoap)
+            answer = "nothing, though it took the Stop"
+            val took = System.nanoTime()
             do {
-                answer = said("GetTransportInfo")["CurrentTransportState"].orEmpty()
-                val waitedMs = (System.nanoTime() - began) / NANOS_IN_MS
-                val asksAgain = answer !in HAS_STOPPED && waitedMs < STOPS_WITHIN_MS
+                val leftMs = STOPS_WITHIN_MS - msSince(took)
+                val inTime = UpnpSoap(http.within(leftMs.coerceAtLeast(ASKED_EVERY_MS).toInt()))
+                answer = said("GetTransportInfo", inTime)["CurrentTransportState"].orEmpty()
+                val asksAgain = answer !in HAS_STOPPED && msSince(took) < STOPS_WITHIN_MS
                 if (asksAgain) Thread.sleep(ASKED_EVERY_MS)
             } while (asksAgain)
         } catch (e: java.io.IOException) {
             answer += " (${e.message})"
         }
-        val tookMs = (System.nanoTime() - began) / NANOS_IN_MS
-        Diag.log("cast-target", "dewidebug $label: ${tookMs}ms after it was told to stop it says \"$answer\"")
+        Diag.log("cast-target", "dewidebug $label: ${msSince(began)}ms after it was told to stop it says \"$answer\"")
     }
+
+    private fun msSince(nanos: Long): Long = (System.nanoTime() - nanos) / NANOS_IN_MS
 
     public fun poll(readVolumeToo: Boolean = false) {
         watch.poll(readVolumeToo)
     }
 
-    private fun said(question: String): Map<String, String> =
-        transport(question).ifEmpty { throw java.io.IOException("$question was answered with nothing") }
+    private fun said(question: String, by: UpnpSoap = soap): Map<String, String> =
+        transport(question, by = by).ifEmpty { throw java.io.IOException("$question was answered with nothing") }
 
     private fun look(): RendererSnapshot {
         val state = said("GetTransportInfo")

@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast.control
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
+import java.util.concurrent.Executors
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
@@ -53,6 +54,7 @@ public class FakeRenderer(
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { exchange -> answer(exchange) }
+        executor = Executors.newCachedThreadPool { work -> Thread(work).apply { isDaemon = true } }
         start()
     }
 

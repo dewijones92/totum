@@ -113,6 +113,20 @@ class DlnaControlTest {
         assertEquals(emptyList<Boolean>(), ended)
     }
 
+    @Test
+    fun `a TV that is silent while it lets go holds the new film up for no longer than one that says it still plays`() {
+        val c = ready()
+        renderer.slow = "GetTransportInfo" to 6_000L
+
+        val began = System.nanoTime()
+        c.load("http://phone/c/a/hls.m3u8", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
+
+        val tookMs = (System.nanoTime() - began) / 1_000_000
+        assertEquals(ONE_LOAD, renderer.actions().drop(2))
+        assertTrue("given within $tookMs ms", tookMs in 2_900..5_000)
+        assertEquals(emptyList<Boolean>(), ended)
+    }
+
     private fun described(r: FakeRenderer): Pair<String, String> {
         val didl = r.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
         return didl.substringAfter("<upnp:class>").substringBefore("</upnp:class>") to
@@ -173,7 +187,7 @@ class DlnaControlTest {
 
         c.load("http://phone/c/a/hls.m3u8", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
 
-        assertEquals(listOf("Stop", "SetAVTransportURI", "Play"), renderer.actions().drop(2))
+        assertEquals(ONE_LOAD, renderer.actions().drop(2))
         assertEquals(emptyList<Boolean>(), ended)
     }
 
