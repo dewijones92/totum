@@ -16,7 +16,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import com.dewijones92.totum.kids.Cargo
 import com.dewijones92.totum.kids.Chapter
@@ -53,7 +52,7 @@ internal fun TheWay(track: Track, travels: Travels, look: Look, night: Boolean) 
     MangoAboard(track, look)
     val cargo = remember(ride) { Cargo(ride, travels.voyage) }
     val aboard = cargo.aboard(driving.met)
-    val rolling = remember(track) { Rolling(track.shot, by = { driving.now.at }) }
+    val rolling = remember(track) { Rolling(track.shot, by = { driving.now.at }, sitsUp = 0.16f) }
     Train(aboard.size, aboard, land, look.clock, Modifier.fillMaxSize(), rolling = rolling)
     AsTheyCome(track) { nth ->
         when (ride.meets[nth].what) {
@@ -90,13 +89,11 @@ private fun Wayside(track: Track, chapter: Chapter) {
     val driving = track.driving
     val pictures = chapter.wayside.map { rememberPicture(it) }
     Spacer(
-        Modifier.fillMaxSize().graphicsLayer().drawBehind {
-            val gone = driving.now.at * NEARLY
+        Modifier.fillMaxSize().passing { driving.now.at * NEARLY * track.board.wide }.drawBehind {
             val side = unitOf(size) * 0.26f
             for (nth in 0 until (driving.ride.long * NEARLY / APART).toInt() + 3) {
-                val x = 0.9f + gone - nth * APART
-                if (x < -0.2f || x > 1.2f) continue
-                val foot = Offset(x * size.width, size.height * (0.745f + 0.01f * (nth % 2)))
+                val up = track.unit * (0.32f - 0.05f * (nth % 2))
+                val foot = Offset((0.9f - nth * APART) * size.width, track.rail - up)
                 pictures[nth % pictures.size]?.let { picture(it, foot, side * (1f - 0.2f * (nth % 3))) }
             }
         },

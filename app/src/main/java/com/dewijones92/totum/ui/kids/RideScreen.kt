@@ -105,7 +105,7 @@ internal fun RideScreen(ride: Ride, travels: Travels, look: Look, night: Boolean
         ShowsHowToDrive(track, moves)
     }
     val here = driving.ride.meets.getOrNull(driving.met).takeIf { driving.stands }
-    val asked = here?.saysAtFirst ?: "train"
+    val asked = here?.saysAtFirst ?: driving.lastNamed ?: "train"
     CompositionLocalProvider(LocalMangoIsElsewhere provides true) {
         val asks: (() -> Unit)? = { travels.say(asked) }
         StopScreen(travels, look, travels.voice, asked, asks = asks.takeIf { driving.waits }) {}
@@ -118,6 +118,17 @@ private fun liftOf(board: Board, room: Room): Float = with(LocalDensity.current)
     val teller = (room.teller + EDGE * 1.5f).toPx() + WindowInsets.safeDrawing.getBottom(this)
     maxOf(board.high * 0.2f, teller)
 }
+
+private val Driving.lastNamed: String?
+    get() = ride.meets.getOrNull(met - 1)?.takeUnless { it.what == OnTheWay.TUNNEL }?.who?.word?.value
+
+private val OnTheWay.noise: Noise
+    get() = when (this) {
+        OnTheWay.SLEEPER, OnTheWay.TUNNEL -> Noise.TOOT
+        OnTheWay.HALT -> Noise.POP
+        OnTheWay.WATER, OnTheWay.PUDDLE -> Noise.SPLASH
+        OnTheWay.FLOCK -> Noise.PUFF
+    }
 
 private val Met.saysAtFirst: String
     get() = if (what == OnTheWay.HALT) Words.greeting.id.value else who.word.value
@@ -140,18 +151,18 @@ private fun TellsOfTheWay(driving: Driving, travels: Travels) {
     LaunchedEffect(driving) { travels.say("train", after = Noise.TOOT) }
     val stands = driving.stands
     LaunchedEffect(driving, stands) {
-        if (stands) driving.now.next?.let { travels.say(it.saysAtFirst) }
+        if (!stands) return@LaunchedEffect
+        travels.settles()
+        driving.now.next?.let { travels.say(it.saysAtFirst) }
     }
     val met = driving.met
     LaunchedEffect(driving, met) {
         val passed = driving.ride.meets.getOrNull(met - 1) ?: return@LaunchedEffect
-        when (passed.what) {
-            OnTheWay.SLEEPER, OnTheWay.TUNNEL -> travels.sounds(Noise.TOOT)
-            OnTheWay.HALT -> travels.say(passed.who.word.value, after = Noise.POP)
-            OnTheWay.WATER, OnTheWay.PUDDLE -> travels.sounds(Noise.SPLASH)
-            OnTheWay.FLOCK -> travels.sounds(Noise.PUFF)
-        }
+        travels.sounds(passed.what.noise)
         travels.tells(Happening.InPlace)
+        if (passed.what == OnTheWay.TUNNEL || passed.what == OnTheWay.SLEEPER) return@LaunchedEffect
+        travels.settles()
+        travels.say(passed.who.word.value)
     }
 }
 

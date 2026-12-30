@@ -52,6 +52,17 @@ class RideTest {
     }
 
     @Test
+    fun `a friend never waits inside the tunnel`() {
+        val gaps = List(size = 80) { ride(Stop.PATCH, it).meets.zipWithNext() }.flatten()
+        val (afterTheTunnel, others) = gaps.partition { (one, next) ->
+            one.what == OnTheWay.TUNNEL && next.what == OnTheWay.HALT
+        }
+        val apart = { (one, next): Pair<Met, Met> -> next.at - one.at }
+        assertTrue(afterTheTunnel.isNotEmpty())
+        assertTrue(afterTheTunnel.minOf(apart) > others.maxOf(apart) + 0.5f)
+    }
+
+    @Test
     fun `whoever is met can be drawn and named in all three languages`() {
         for (to in placesByRail) {
             for (rides in 0..40) {

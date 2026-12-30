@@ -18,9 +18,9 @@ import kotlin.math.roundToInt
 
 internal class Track(val board: Board, val driving: Driving, lift: Float) {
     private val upright = board.high > board.wide
-    val unit = minOf(board.wide * if (upright) 0.21f else 0.22f, board.high * 0.22f)
+    val unit = minOf(board.wide * if (upright) 0.21f else 0.18f, board.high * 0.25f)
     val rail = board.high - lift
-    val shot = Shot(unit, board.wide * if (upright) 0.27f else 0.42f, lift)
+    val shot = Shot(unit, board.wide * if (upright) 0.27f else 0.38f, lift)
     val engine = Offset(shot.start + unit * 0.66f, rail)
     private val before = shot.start - board.wide * if (upright) 0.14f else 0.2f
 
@@ -37,7 +37,8 @@ internal class Track(val board: Board, val driving: Driving, lift: Float) {
 
     fun acrossTheEnd(): Float = before - beyond(driving.ride.long)
 
-    fun whereItWaits(met: Met): Offset = Offset(stands(met.what), rail)
+    fun whereItWaits(met: Met): Offset =
+        Offset(stands(met.what), rail - if (met.what == OnTheWay.HALT) unit * PLATFORM else 0f)
 
     fun isNear(across: Float): Boolean = across > -board.wide * 0.6f && across < board.wide * 2.2f
 }

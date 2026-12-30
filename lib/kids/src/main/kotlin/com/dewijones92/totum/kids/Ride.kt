@@ -17,17 +17,23 @@ public data class Ride(val to: Stop, val meets: List<Met>) {
     public companion object {
         internal const val FIRST_STRETCH = 1.15f
         internal const val STRETCH = 1.35f
+        internal const val OUT_OF_THE_TUNNEL = 0.6f
         internal const val LAST_STRETCH = 1.2f
 
         public fun of(voyage: Voyage): Ride? {
             val to = voyage.train
             if (to == Stop.PARTY) return null
             val ways = if (to in voyage.stickers) SHORTER else WHOLE
-            val met = ways.nth(voyage.rides).mapIndexed { nth, what ->
-                Met(what, to.chapter.meets(what, voyage.rides), FIRST_STRETCH + STRETCH * nth)
-            }
+            val way = ways.nth(voyage.rides)
+            val met = way.zip(places(way)) { what, at -> Met(what, to.chapter.meets(what, voyage.rides), at) }
             return Ride(to, met)
         }
+
+        private fun places(way: List<OnTheWay>): List<Float> =
+            way.zipWithNext().runningFold(FIRST_STRETCH) { at, (one, next) ->
+                val more = if (one == OnTheWay.TUNNEL && next == OnTheWay.HALT) OUT_OF_THE_TUNNEL else 0f
+                at + STRETCH + more
+            }
     }
 }
 

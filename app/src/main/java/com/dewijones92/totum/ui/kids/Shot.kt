@@ -16,6 +16,7 @@ internal class Rolling(
     val rest: Shot,
     val shot: () -> Shot = { rest },
     val by: () -> Float = { 0f },
+    val sitsUp: Float = 0f,
     val gone: (wagon: Int) -> Boolean = { false },
 )
 

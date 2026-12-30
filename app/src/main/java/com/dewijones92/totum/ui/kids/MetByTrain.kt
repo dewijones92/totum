@@ -247,7 +247,7 @@ private val BIRDS = listOf(
     Triple(0.84f, 0.96f, 0.26f),
 )
 internal const val KIDS_MET_TAG = "kids-met-"
-private const val PLATFORM = 0.5f
+internal const val PLATFORM = 0.5f
 private const val DROPS = 9
 private const val WAKES_MS = 900
 private const val LEAPS_MS = 1_200

@@ -76,7 +76,7 @@ internal fun Train(
                 loads.forEachIndexed { nth, load ->
                     val at = Offset(shot.start + unit * (ENGINE_LENGTH + nth), rail)
                     if (at.x > size.width + unit) return@forEachIndexed
-                    val foot = at + Offset(unit * 0.44f, -unit * (0.22f + (1f - load.settled.value)))
+                    val foot = at + Offset(unit * 0.44f, -unit * (0.22f + rolls.sitsUp + (1f - load.settled.value)))
                     load.picture?.takeUnless { rolls.gone(nth) }?.let { picture(it, foot, unit * 0.72f) }
                     wagon(at, unit, KidsWagons[nth % KidsWagons.size], rolls.by() * size.width, rewards)
                 }
