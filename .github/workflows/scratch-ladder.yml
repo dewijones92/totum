@@ -1,0 +1,149 @@
+name: Scratch captions, planted faults
+
+on:
+  push:
+    branches: [scratch/gap]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scratch-gap
+  cancel-in-progress: true
+
+jobs:
+  service:
+    name: The real service, with a fault
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            tools/ci/emulator-ready.py
+            nohup adb logcat -v time dewidebug:V '*:S' > what-totum-said.txt 2>&1 &
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.dewijones92.totum.playback.CaptionsAreOnTheTvFromTheStartTest,com.dewijones92.totum.ui.player.TheBoostTileSaysWhatTheTvGetsTest,com.dewijones92.totum.cast.VpnDeviceSearchWarningTest || touch red
+            cp -r app/build/outputs/androidTest-results with-the-cure
+            echo "FROM HERE ON WITH FAULTS" >> what-totum-said.txt
+            sed -i 's/CaptionPick.normal(given.orEmpty()) == chosen/given != chosen || true/' app/src/main/java/com/dewijones92/totum/ui/player/ChoiceThere.kt && ! git diff --quiet app
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.dewijones92.totum.ui.player.TheBoostTileSaysWhatTheTvGetsTest || true
+      - if: always()
+        run: |
+          python3 - <<'P'
+          import glob, xml.etree.ElementTree as E
+          for f in sorted(glob.glob('with-the-cure/**/*.xml', recursive=True)) + sorted(glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True)):
+              print('==', 'with the cure' if f.startswith('with') else 'with the faults')
+              for c in E.parse(f).iter('testcase'):
+                  bad = c.find('failure')
+                  print('RED  ' if bad is not None else 'green', c.get('name'), '' if bad is None else (bad.text or '').strip().splitlines()[0][:300])
+          P
+          test ! -e red
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: service
+          path: |
+            what-totum-said.txt
+            app/build/outputs/connected_android_test_additional_output/**/*.png
+  style:
+    name: Style and duplicates
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up the gate's tools
+        id: tools
+        timeout-minutes: 10
+        uses: ./.github/actions/gate-tools
+      - name: Preflight
+        run: |
+          rm -rf .github/workflows/scratch-ladder.yml tools/scratch
+          python3 tools/ci/preflight.py
+      - name: Detekt
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew detekt --no-daemon --continue
+      - name: What detekt would change
+        if: ${{ !cancelled() }}
+        run: git diff -- '*.kt'
+      - name: CPD
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew cpdCheck --no-daemon
+      - name: Test APKs
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin :tv:compileDebugKotlin --no-daemon --continue
+
+  logic:
+    name: The JVM tests, with and without faults
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up the gate's tools
+        timeout-minutes: 10
+        uses: ./.github/actions/gate-tools
+      - name: As it is
+        run: |
+          rm -rf .github/workflows/scratch-ladder.yml
+          ./gradlew :core:cast:test :core:data:test :core:domain:test :core:playback:testDebugUnitTest --no-daemon --continue
+      - name: The matrix sees words
+        if: ${{ !cancelled() }}
+        run: ./gradlew :cli:test --tests '*TheWordsOnAScreenAreSeenTest' --no-daemon
+      - name: With eight faults
+        if: ${{ !cancelled() }}
+        run: |
+          P=com/dewijones92/totum
+          C=core/cast/src/main/kotlin/$P/playback/cast
+          fault() { sed -i "$1" "$2"; git diff --quiet -- "$2" && { echo "NO FAULT in $2: $1"; exit 1; }; return 0; }
+          fault 's/ || case.subtitlesOnlyInPieces \&\& Rung.PIECES !in refusedBefore//' $C/SendingWalk.kt
+          fault 's/CaptionsGo.AllOfThem else CaptionsGo.InThePieces/CaptionsGo.InThePieces else CaptionsGo.InThePieces/' $C/CaptionsGo.kt
+          fault 's/ \&\& !item.listening \&\& / \&\& /' $C/HlsRelay.kt
+          fault 's/status >= Http.CLIENT_ERROR ->/status >= Http.CLIENT_ERROR * 9 ->/' $C/SentOriginals.kt
+          fault 's/if (relay.leavesCaptionsOut) facts.captionsAreLeftOut(cast.item)/if (cast.item.mediaId.isEmpty()) facts.captionsAreLeftOut(cast.item)/' $C/CastStreamServer.kt
+          fault 's/isTheChosen(it.language) }/(isTheChosen(it.language) || true) }/' core/data/src/main/kotlin/$P/data/targets/TargetFeatures.kt
+          fault 's/, is StepState.CannotSee -> true/ -> true/' core/domain/src/main/kotlin/$P/domain/sending/Sending.kt
+          fault 's/ \&\& (y until image.height step EVERY).any { below -> isGreen(x, below) }//' cli/src/test/kotlin/$P/cli/serve/cast/receivers/Shot.kt
+          git diff | grep '^[+-]'
+          ./gradlew :core:cast:test :core:data:test :cli:test --tests '*AnythingPlaysAnywhereTest' --tests '*WhatIsToldOfTheCaptionsTest' --tests '*WhatADeviceDoesNotGetTest' --tests '*TheWordsOnAScreenAreSeenTest' --no-daemon --continue > out.txt 2>&1 || true
+          grep -E 'FAILED|^e: ' out.txt || true
+          python3 - <<'T'
+          import glob, sys, xml.etree.ElementTree as E
+          wanted = [
+              'the original sound is not offered where it would not come',
+              'a device that is told while it plays has them all with a film that is cut up too',
+              'whoever only listens to a stream that is passed on is sent nothing anew',
+              'words that could not be fetched do not count as read',
+              'a stream with no place for them gives none to a device',
+              'other captions than the ones it was given are not there',
+              'captions are there only when they were sent',
+              'the white bar of a launcher below the film is not a word',
+          ]
+          red = [c.get('name') for f in glob.glob('*/build/test-results/test/*.xml') + glob.glob('core/*/build/test-results/test/*.xml')
+                 for c in E.parse(f).iter('testcase') if c.find('failure') is not None]
+          bad = 0
+          for w in wanted:
+              seen = any(r.startswith(w) for r in red)
+              bad += not seen
+              print('seen red' if seen else 'NOT SEEN', w)
+          sys.exit(bad > 0)
+          T
