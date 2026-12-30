@@ -32,6 +32,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.labels.LabelBook
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
+import com.dewijones92.totum.data.labels.voices.VoicesOutcome
+import com.dewijones92.totum.data.labels.voices.VoicesQuestion
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.ItemFilters
 import com.dewijones92.totum.domain.MediaItem
@@ -47,6 +49,7 @@ import com.dewijones92.totum.ui.mainThreadScope
 import com.dewijones92.totum.ui.player.ItemFactsCard
 import com.dewijones92.totum.ui.player.LocalPlayingItem
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -227,6 +230,34 @@ class SetLabelsByHandTest {
             words(R.string.label_cannot_tell),
         ).forEach { assertReadsInFull(it) }
         TestShots.take("labels-on-the-item-page-largest-letters")
+    }
+
+    @Test
+    fun theItemPageSaysThatTheAiAtHomeSaidItOrWhyItCouldNot() {
+        val talk = item("talk")
+        val silent = item("silent")
+        val container = FakeAppContainer()
+        runBlocking {
+            book.saidByTheAi(talk.id, several = true)
+            container.voicesNotes.note(silent.id, VoicesOutcome.NO_TRANSCRIPT, VoicesQuestion.VERSION)
+        }
+        showOnASmallScreen {
+            val labels = LocalItemLabels.current
+            val density = LocalDensity.current
+            ProvidePlayStates(container, onOpenSource = {}) {
+                CompositionLocalProvider(LocalItemLabels provides labels, LocalDensity provides density) {
+                    listOf(talk, silent).forEach {
+                        CompositionLocalProvider(LocalPlayingItem provides it) { ItemFactsCard(playing(it)) }
+                    }
+                }
+            }
+        }
+        val byTheAi = words(R.string.label_several) + "\n" + words(R.string.label_by_ai)
+        rowsSaying(byTheAi, 1)
+        assertReadsInFull(byTheAi)
+        TestShots.take("labels-from-the-ai-at-home-largest-letters")
+        assertReadsInFull(words(R.string.label_cannot_tell) + "\n" + words(R.string.label_why_no_transcript))
+        TestShots.take("labels-why-the-ai-could-not-tell-largest-letters")
     }
 
     private companion object {

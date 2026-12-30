@@ -28,11 +28,22 @@ public class UpdateFiles(
         .mapNotNull { card -> runCatching { releaseFrom(card.readText(), TOTUM_REPOSITORY, app) }.getOrNull() }
         .mapNotNull { release ->
             val apk = apkOf(release)
-            val whole = apk.isFile
-            val fetched = if (whole) apk.length() else apk.partialDownload().length()
-            val bytes = if (whole) fetched else maxOf(fetched, apk.inPieces().length())
-            HeldUpdate(release, bytes, whole, fetched).takeIf { bytes > 0 }
+            val part = apk.partialDownload().length()
+            val pieces = apk.inPieces().length()
+            when {
+                apk.isFile -> HeldUpdate(release, apk.length(), whole = true).takeIf { it.bytes > 0 }
+                pieces > part -> heldInPieces(release, apk, pieces)
+                part > 0 -> HeldUpdate(release, part, whole = false)
+                else -> null
+            }
         }
+
+    /** Without its note nobody knows what of it was fetched, so it is no reason to finish it first. */
+    private fun heldInPieces(release: Release, apk: File, bytes: Long): HeldUpdate {
+        val note = runCatching { apk.inPieces().noteBeside().readText() }.getOrNull()
+        val (fetched, toFetch) = note?.let { fetchedOf(it, bytes) } ?: (0L to null)
+        return HeldUpdate(release, bytes, whole = false, fetched, toFetch)
+    }
 
     /** How many bytes too few are free to fetch [release]. Zero when there is room, or when nobody knows its size. */
     public fun missingRoomFor(release: Release): Long {
