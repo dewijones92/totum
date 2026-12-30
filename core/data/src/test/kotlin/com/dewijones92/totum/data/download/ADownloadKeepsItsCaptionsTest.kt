@@ -13,6 +13,8 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -59,6 +61,12 @@ class ADownloadKeepsItsCaptionsTest {
     )
 
     private val store = InMemoryDownloadStore()
+    private var online = true
+    private val network = object : Connectivity {
+        override fun now() = Signal(online, metered = false)
+
+        override fun changes(): Flow<Signal> = emptyFlow()
+    }
     private val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nhello\n"
     private val podcastJson = """{"segments":[{"startTime":1.0,"endTime":2.5,"body":"hello there"}]}"""
 
@@ -76,16 +84,20 @@ class ADownloadKeepsItsCaptionsTest {
         original = original,
     )
 
-    private class Offers(var offered: List<CaptionOffer>, val note: String = "") : CaptionOffers {
+    private class Offers(
+        var offered: List<CaptionOffer>,
+        val note: String = "",
+        var answer: CaptionAnswer = CaptionAnswer.SAID,
+    ) : CaptionOffers {
         val asked = mutableListOf<Pair<MediaItemId, Boolean>>()
 
         override suspend fun offered(item: PlayableItem, audioOnly: Boolean): CaptionOffered {
             asked += item.item.id to audioOnly
-            return CaptionOffered(offered, note)
+            return CaptionOffered(offered, note, answer)
         }
     }
 
-    private class Fetcher(private val bodies: Map<String, String>) : HttpTextFetcher {
+    private class Fetcher(var bodies: Map<String, String>) : HttpTextFetcher {
         val fetched = mutableListOf<String>()
 
         override suspend fun fetch(url: HttpUrl): FetchResult {
@@ -109,10 +121,12 @@ class ADownloadKeepsItsCaptionsTest {
             UnconfinedTestDispatcher(testScheduler),
         )
         val strategy = DownloadStrategy { _, target, audioOnly ->
+            target.writeText("a copy")
             flowOf(DownloadState.Downloaded(target.absolutePath, audioOnly = audioOnly))
         }
         val scope = kotlinx.coroutines.CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val manager = DefaultDownloadManager(tempFolder.root, store, strategy, scope, captions = captions)
+        val manager =
+            DefaultDownloadManager(tempFolder.root, store, strategy, scope, connectivity = network, captions = captions)
         return Rig(manager, captions, offers)
     }
 
@@ -255,5 +269,71 @@ class ADownloadKeepsItsCaptionsTest {
 
         assertTrue(offers.asked.isEmpty())
         assertTrue(rig.captions.tracksFor(item.id).isEmpty())
+    }
+
+    private suspend fun Rig.missing(): Boolean = manager.facts().first()[item.id]?.captionsMissing == true
+
+    @Test
+    fun `captions that could not be fetched are said on the download, and playing it with a connection gets them`() =
+        runTest {
+            val fetcher = Fetcher(emptyMap())
+            val rig = rig(Offers(listOf(offer("en"))), fetcher)
+            rig.downloaded()
+            advanceUntilIdle()
+            assertTrue("said on the download", rig.missing())
+
+            fetcher.bodies = mapOf("https://captions.example.com/en.vtt" to vtt)
+            online = false
+            rig.manager.noteOpened(item.id)
+            advanceUntilIdle()
+            assertEquals("no connection, no try", 1, fetcher.fetched.size)
+            assertTrue(rig.missing())
+
+            online = true
+            rig.manager.noteOpened(item.id)
+            advanceUntilIdle()
+            assertEquals("en", rig.captions.tracksFor(item.id).single().languageCode)
+            assertFalse("and it is not said any more", rig.missing())
+
+            rig.manager.noteOpened(item.id)
+            advanceUntilIdle()
+            assertEquals("nothing is missing, so nobody is asked", 2, fetcher.fetched.size)
+        }
+
+    @Test
+    fun `a new copy tries the captions again, and one language is not lost while another is fetched`() = runTest {
+        val en = "https://captions.example.com/en.vtt" to vtt
+        val es = "https://captions.example.com/es.vtt" to vtt
+        val fetcher = Fetcher(mapOf(en))
+        val rig = rig(Offers(listOf(offer("en"), offer("es"))), fetcher, CaptionWish("en", second = "es"))
+        rig.downloaded()
+        advanceUntilIdle()
+        assertTrue("one of the two is missing", rig.missing())
+
+        fetcher.bodies = mapOf(es)
+        rig.manager.replace(item.asPlayable(), audioOnly = false)
+        advanceUntilIdle()
+
+        assertEquals(setOf("en", "es"), rig.captions.tracksFor(item.id).map { it.languageCode }.toSet())
+        assertFalse(rig.missing())
+    }
+
+    @Test
+    fun `no captions at all is not a failure, no answer is one, and not asking changes nothing`() = runTest {
+        val offers = Offers(emptyList(), answer = CaptionAnswer.SAID)
+        val rig = rig(offers, Fetcher(emptyMap()))
+        rig.downloaded()
+        advanceUntilIdle()
+        assertFalse("it has none", rig.missing())
+
+        offers.answer = CaptionAnswer.FAILED
+        rig.manager.replace(item.asPlayable(), audioOnly = false)
+        advanceUntilIdle()
+        assertTrue("nobody answered", rig.missing())
+
+        offers.answer = CaptionAnswer.NOT_ASKED
+        rig.manager.noteOpened(item.id)
+        advanceUntilIdle()
+        assertTrue("still missing", rig.missing())
     }
 }

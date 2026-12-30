@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.captions
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.download.CaptionAnswer
 import com.dewijones92.totum.data.download.CaptionOffered
 import com.dewijones92.totum.data.download.CaptionOffers
 import com.dewijones92.totum.data.rss.ParsedTranscript
@@ -20,7 +21,11 @@ public class PodcastCaptionOffers(private val loader: TranscriptLoader) : Captio
         val feed = item.item.showKey()?.value?.let(HttpUrl::parse)
             ?: return CaptionOffered(emptyList(), "the episode names no feed")
         val listed = loader.listedFor(item.item.id.value, feed)
-            ?: return CaptionOffered(emptyList(), "the feed ${feed.value} or the episode in it could not be read")
+            ?: return CaptionOffered(
+                emptyList(),
+                "the feed ${feed.value} or the episode in it could not be read",
+                CaptionAnswer.FAILED,
+            )
         val offers = listed.mapNotNull { it.readable() }
             .sortedBy { it.format.ordinal }
             .mapIndexed { index, found ->

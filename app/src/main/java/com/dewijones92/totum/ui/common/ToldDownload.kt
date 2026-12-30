@@ -59,6 +59,8 @@ data class ToldDownload(
     /** The height that was asked for, told only until the film itself is known. */
     val askedHeight: Int? get() = facts.mostHeight.takeIf { kind == FetchedKind.FILM_ASKED }
 
+    val captionsMissing: Boolean get() = transfer == null && fault == null && facts.captionsMissing
+
     val wholeBytes: Long? get() = totalBytes ?: facts.came?.format?.sizeBytes
 }
 
@@ -116,6 +118,7 @@ sealed interface FactLine {
     data class Ended(val atMs: Long, val failed: Boolean) : FactLine
     data class Again(val tries: TriesSoFar) : FactLine
     data class Network(val wifiOnly: Boolean) : FactLine
+    data object CaptionsTriedAgain : FactLine
     data class Kept(val place: TransferPlace, val freeBytes: Long?) : FactLine
 }
 
@@ -127,6 +130,7 @@ fun ToldDownload.lines(freeBytes: Long? = null): List<FactLine> = buildList {
     addAll(fileLines())
     addAll(whoAndWhen())
     facts.wifiOnly?.takeIf { transfer != null || fault != null }?.let { add(FactLine.Network(it)) }
+    if (captionsMissing) add(FactLine.CaptionsTriedAgain)
     add(FactLine.Kept(place, freeBytes))
 }
 

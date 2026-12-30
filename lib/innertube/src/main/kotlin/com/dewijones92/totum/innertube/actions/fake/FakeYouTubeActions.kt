@@ -10,6 +10,15 @@ public class FakeYouTubeActions(
     public var ratings: Map<String, VideoRating> = emptyMap(),
 ) : YouTubeActions {
 
+    /** What Watch Later holds: a video that is not named here is not known. */
+    public var watchLater: Map<String, Boolean> = emptyMap()
+    public val watchLaterReads: MutableList<String> = mutableListOf()
+
+    override suspend fun savedToWatchLater(videoId: String): Boolean? {
+        watchLaterReads += videoId
+        return watchLater[videoId]
+    }
+
     override suspend fun rating(videoId: String): VideoRating? = ratings[videoId]
 
     public val subscribeCalls: MutableList<Pair<String, Boolean>> = mutableListOf()

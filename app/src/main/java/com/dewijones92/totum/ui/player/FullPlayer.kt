@@ -26,10 +26,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -494,18 +492,19 @@ data class QueueControls(
 data class WatchActions(
     val canAct: Boolean,
     val rating: VideoRating,
-    val inWatchLater: Boolean,
+    val watchLater: WatchLaterMark,
     val onToggleLike: () -> Unit,
     val onToggleDislike: () -> Unit,
     val onToggleWatchLater: () -> Unit,
     val postState: PostState,
     val onPostComment: (String) -> Unit,
     val onPostHandled: () -> Unit,
+    val onWatchLaterSeen: () -> Unit = {},
 ) {
     companion object {
         /** No account connected: reading only. */
         val ReadOnly: WatchActions =
-            WatchActions(false, VideoRating.NONE, false, {}, {}, {}, PostState.Idle, {}, {})
+            WatchActions(false, VideoRating.NONE, WatchLaterMark.NOT_READ, {}, {}, {}, PostState.Idle, {}, {})
     }
 }
 
@@ -529,7 +528,6 @@ internal fun WatchActionButtons(actions: WatchActions) {
     val scheme = MaterialTheme.colorScheme
     val liked = actions.rating == VideoRating.LIKE
     val disliked = actions.rating == VideoRating.DISLIKE
-    val saved = actions.inWatchLater
     fun colors(on: Boolean): Pair<Color, Color> = if (on) {
         scheme.primaryContainer to scheme.onPrimaryContainer
     } else {
@@ -568,17 +566,11 @@ internal fun WatchActionButtons(actions: WatchActions) {
                 modifier = Modifier.size(18.dp),
             )
         }
-        val (saveBg, saveFg) = colors(saved)
-        FilledTonalIconButton(
-            onClick = actions.onToggleWatchLater,
-            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = saveBg, contentColor = saveFg),
-        ) {
-            Icon(
-                imageVector = if (saved) Icons.Filled.WatchLater else Icons.Outlined.WatchLater,
-                contentDescription = stringResource(R.string.watch_later_save),
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        val (saveBg, saveFg) = colors(actions.watchLater.saved == true)
+        WatchLaterButton(
+            actions,
+            IconButtonDefaults.filledTonalIconButtonColors(containerColor = saveBg, contentColor = saveFg),
+        )
     }
 }
 

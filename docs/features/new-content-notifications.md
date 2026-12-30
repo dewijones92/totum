@@ -3,7 +3,7 @@ title: New-content notifications
 kind: feature
 area: notifications
 status: shipped
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # 🔔 New-content notifications
@@ -61,3 +61,8 @@ uploads were forgotten and counted as new at the next look. It is now given the 
 "🔔 Notified you about 3 new items" and nothing was shown. It now counts only what it notified about and says of the rest
 "🔕 3 new items found, with no notification: they are switched off for them". Those are still marked seen, as ADR 118 has it. The job
 and the button build the check in one place (`newContentCheckOf`). Tests: `NewContentCheckTest`.
+
+**When Android refuses them** (30 Dec 2026): under the two switches the page says 🔕 that Android lets Totum show no
+notifications, or that this kind is switched off in Android's own settings, with one button that goes there
+(`NoticeRefusal`). It looks again each time the page comes back, and says nothing while both switches are off. A group's
+own 🔔 does not say it yet.

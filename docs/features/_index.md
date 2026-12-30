@@ -1,7 +1,7 @@
 ---
 title: Features
 kind: index
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Features
@@ -83,7 +83,7 @@ alone until they need more.
 | 🌙 Bedtime sleep timer: the sleep timer arms itself at night (stop after the current item), and every sleep timer fades out | player | built 2026-11-06, ships off, tests written 2026-11-07 (ADR 133) | [bedtime-sleep-timer.md](bedtime-sleep-timer.md) |
 | Downloads (video merge, sponsors skipped live from the latest list (ADR 16) / podcast enclosure) | downloads | shipped | — |
 | 💬 Comments: Top/Newest sorting, top-level and reply pagination with deduplication and retry, pinned/creator/hearted/edited badges, clickable timestamps, copy via Teller, collapsible long comments and per-video cache | video/player | built 2026-12-27 (ADR 309; tests written) | [comments.md](comments.md) |
-| Related, like/dislike, Watch Later, subscribe | video | shipped | — |
+| Related, like/dislike, Watch Later, subscribe. A change YouTube does not take is taken back and told (`AccountChange`); Watch Later says whether the video is saved, or `?` while nobody knows (30 Dec 2026; not tried against YouTube yet) | video | shipped | — |
 | Playlists (account) | video | shipped | — |
 | Channel page (subscribe + uploads) | channel | shipped | — |
 | Chapters (yt-dlp + Podcasting 2.0 `psc`/remote) + seek-bar markers | playback | shipped | — |

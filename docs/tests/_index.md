@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Testing
@@ -2951,3 +2951,15 @@ chain, from the download manager down, over a site that has only films.
 | With no page of Totum open: Stats and the clock from their icons, a page from a link, and every part with a screen of its own from a link, which offers its icon there (the recorder's small dialog does not); back is the home screen each time; the icon's door is shut to others; the kids' corner's locked icon starts the games locked; a link with an unknown key opens Totum, and it says so, with nothing of Totum open too. The recorder can be red here because of a [known fault](../todos/the-recorders-window-is-lost-as-it-opens.md) | instrumented | `:app` `APartOpensLikeItsOwnAppTest` |
 | The clock's icon names a running, paused or ended timer; all icons drawn, in colour and themed; picture `parts-home-icons` | instrumented | `:app` `WhatThePartIconsLookLikeTest` |
 | A part is found in the settings search by its name and opens | instrumented | `:app` `ASettingsSearchPickLandsOnItsRowTest` |
+
+## What came of it, not what was asked for (30 Dec 2026)
+
+| What | Kind | Where |
+|---|---|---|
+| A rating or a save YouTube does not take is taken back and told with the name; an answer for the video before leaves the open one alone; Watch Later is read once, where its button is seen, and the first tap takes a saved video out | JVM unit | `:app` `WatchRatingTest` (4 new) |
+| Subscribe on a channel's page is told when it fails, and a channel reached by its handle goes to YouTube with its id; a channel that is added and not taken is said in its box | JVM unit | `:app` `ChannelAccountProgressTest` (2 new), `VideosPagingTest` (1 new) |
+| Watch Later is read from its own row of the answer, and no answer is not "not saved" | JVM unit | `:lib:innertube` `HttpYouTubeActionsTest` (1 new); the shape of the answer is made by hand |
+| The Watch Later button asks as it comes on the screen, says neither until it knows; every refusal has its own words; pictures `watch-later-not-known`, `watch-later-saved` | instrumented | `:app` `WatchLaterSaysWhatItKnowsTest` |
+| Under the notification switches the page says that Android refuses them, and nothing where it does not or both are off; picture `alerts-refused` | JVM unit + instrumented | `:app` `NoticeRefusalTest`, `ASwitchSaysWhenAndroidRefusesItTest` |
+| End on a silent tail counts for the item that plays, and never for music | instrumented | `:app` `ASilentTailSettingCountsAtOnceTest` |
+| Captions that did not come are said on the finished download, tried again with a new copy or when it is opened with a connection; one language is not lost for another; a video without captions says nothing | JVM unit | `:core:data` `ADownloadKeepsItsCaptionsTest` (3 new), `PodcastCaptionOffersTest` (1 new), `ADownloadSaysWhatItIsTest`; `:core:video` `VideoCaptionOffersTest` (1 new); `:app` `ToldDownloadTest` (1 new) |

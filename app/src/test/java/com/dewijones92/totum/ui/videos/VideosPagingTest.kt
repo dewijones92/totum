@@ -13,6 +13,7 @@ import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.di.GroupServices
 import com.dewijones92.totum.di.YouTubeAccountServices
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.innertube.actions.ActionResult
 import com.dewijones92.totum.innertube.actions.fake.FakeYouTubeActions
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
@@ -32,6 +33,7 @@ import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.video.AccountSubscriptions
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
+import com.dewijones92.totum.ytdlp.ChannelResult
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +64,7 @@ class VideosPagingTest {
     private val engine = FakeYtDlpEngine()
     private val feeds = FakeYouTubeFeeds()
     private val downloads = FakeDownloadManager()
+    private val actions = FakeYouTubeActions()
 
     @Before
     fun setMainDispatcher() = Dispatchers.setMain(dispatcher)
@@ -95,7 +98,7 @@ class VideosPagingTest {
             channels = DefaultChannelRepository(engine),
             accountSubscriptions = AccountSubscriptions(
                 FakeYouTubeSubscriptions(),
-                FakeYouTubeActions(),
+                actions,
                 account,
                 backgroundScope,
             ),
@@ -118,6 +121,20 @@ class VideosPagingTest {
                 { _, _ -> },
             ),
         )
+    }
+
+    @Test
+    fun `a channel YouTube does not take is said in the box it was added in`() = runTest(dispatcher) {
+        val url = HttpUrl.of("https://www.youtube.com/@made-up")
+        engine.registerChannel(url, ChannelResult.Success("UCaaaaaaaaaaaaaaaaaaaaaa", "A made-up channel", emptyList()))
+        actions.result = ActionResult.Failure("HTTP 500")
+        val model = viewModel()
+        backgroundScope.launch { model.uiState.collect {} }
+
+        model.subscribe(url.value)
+        advanceUntilIdle()
+
+        assertEquals(VideosViewModel.Subscribing.Error.Refused, model.uiState.value.subscribing)
     }
 
     @Test

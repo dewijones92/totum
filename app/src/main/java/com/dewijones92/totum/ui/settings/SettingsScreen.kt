@@ -141,22 +141,7 @@ private fun MainSettings(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        AnchoredRow(SettingsRow.YOUTUBE_ALERTS) {
-            SwitchRow(
-                label = stringResource(R.string.settings_youtube_alerts),
-                summary = stringResource(R.string.settings_youtube_alerts_summary),
-                checked = settings.youTubeUploadAlerts,
-                onCheckedChange = prefs::setYouTubeUploadAlerts,
-            )
-        }
-        AnchoredRow(SettingsRow.PODCAST_ALERTS) {
-            SwitchRow(
-                label = stringResource(R.string.settings_podcast_alerts),
-                summary = stringResource(R.string.settings_podcast_alerts_summary),
-                checked = settings.podcastEpisodeAlerts,
-                onCheckedChange = prefs::setPodcastEpisodeAlerts,
-            )
-        }
+        AlertSwitches(settings, prefs)
         AnchoredRow(SettingsRow.IMPORT_EXPORT) {
             NavRow(
                 label = stringResource(R.string.settings_import_export),

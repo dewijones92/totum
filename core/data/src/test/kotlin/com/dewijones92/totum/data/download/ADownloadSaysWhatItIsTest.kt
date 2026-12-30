@@ -325,6 +325,7 @@ class ADownloadSaysWhatItIsTest {
             pace = DownloadPace(3, 4),
             tries = TriesSoFar(2, 5, "gone"),
             mostHeight = 1080,
+            captionsMissing = true,
             copyHeld = DownloadFacts(AskedBy.THE_APP, 5, 6, soundOnly = true, came = theSound),
         )
 

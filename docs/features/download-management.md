@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Managing downloads
@@ -538,4 +538,13 @@ for `recoverStranded()`.
 - **📱 On this phone:** the row names the file; Details are in the row's menu. A copy from before this change says nothing of it.
 - **🏠 On the Pi:** the same, from the Pi. A Pi that is not updated yet says only what it always said.
 - What is known outlives a restart (`download-facts.json`, the newest 1,000 that have ended). A deleted download takes its facts along.
+- Not tried on a phone. Tests: [the list](../tests/_index.md).
+
+## Captions that could not be fetched (2026-12-30)
+
+- A finished download whose captions did not come says `⚠️ Its captions could not be fetched` on its row, and its details say that they are tried again.
+  A video that has none, and a sound-only copy for which nobody asked, say nothing.
+- They are tried again when a new copy lands, and when the saved copy is played with a connection. The play that tries does not show them yet; the next
+  one does. A language that was kept before stays when it cannot be fetched again.
+- `CaptionsOfDownloads` does it, and `DownloadFacts.captionsMissing` holds it, so it outlives a restart. A copy from before this change says nothing.
 - Not tried on a phone. Tests: [the list](../tests/_index.md).

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.common
 
+import android.content.res.Resources
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,6 +42,8 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.youTubeChannelId
+import com.dewijones92.totum.tell.AccountChange
+import com.dewijones92.totum.tell.refused
 import com.dewijones92.totum.ui.subscriptions.SourceFollowing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
@@ -129,8 +133,7 @@ internal fun ProvideFollowing(container: AppContainer, content: @Composable () -
     }
     val words = FollowWords(
         lookingUp = stringResource(R.string.follow_looking_up),
-        failedSubscribe = stringResource(R.string.follow_failed_subscribe),
-        failedUnsubscribe = stringResource(R.string.follow_failed_unsubscribe),
+        resources = LocalResources.current,
     )
     val telling = rememberTelling()
     val set: (Following, Boolean) -> Unit = remember(following, scope, telling, words) {
@@ -140,7 +143,7 @@ internal fun ProvideFollowing(container: AppContainer, content: @Composable () -
             if (answer is Following.NotSubscribedByName) telling.wentWell(words.lookingUp.format(name), "follow")
             scope.launch {
                 if (!following.change(answer, on, from = "a row's mark")) {
-                    telling.failed((if (on) words.failedSubscribe else words.failedUnsubscribe).format(name), "follow")
+                    telling.failed(words.refused(on, name), "follow")
                 }
             }
             Unit
@@ -156,8 +159,7 @@ internal fun ProvideFollowing(container: AppContainer, content: @Composable () -
             chooser,
             subscribedIds = { currentSubscribedIds },
             onFailed = { subscribing, name ->
-                val said = if (subscribing) words.failedSubscribe else words.failedUnsubscribe
-                telling.failed(said.format(name), "follow")
+                telling.failed(words.refused(subscribing, name), "follow")
             },
         )
     }
@@ -202,7 +204,9 @@ internal fun channelQuestion(
     Unit
 }
 
-private data class FollowWords(val lookingUp: String, val failedSubscribe: String, val failedUnsubscribe: String)
+private data class FollowWords(val lookingUp: String, val resources: Resources) {
+    fun refused(subscribing: Boolean, name: String) = resources.refused(AccountChange.subscribing(subscribing), name)
+}
 
 private fun Following.name(): String = when (this) {
     is Following.Subscribed -> source.title

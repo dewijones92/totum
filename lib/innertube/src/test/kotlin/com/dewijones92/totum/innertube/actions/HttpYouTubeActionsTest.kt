@@ -41,6 +41,7 @@ class HttpYouTubeActionsTest {
                 createComment = mock,
                 editPlaylist = mock,
                 next = server.url("/next").toString(),
+                playlistsHolding = server.url("/holding").toString(),
             ),
         )
     }
@@ -83,6 +84,29 @@ class HttpYouTubeActionsTest {
         )
 
         assertEquals(VideoRating.DISLIKE, actions().rating("BNMKGYiJpvg"))
+    }
+
+    private fun holding(watchLater: String) =
+        """{"contents":[{"addToPlaylistRenderer":{"playlists":[""" +
+            """{"playlistAddToOptionRenderer":{"playlistId":"PLmine","containsSelectedVideos":"ALL"}},""" +
+            """{"playlistAddToOptionRenderer":{"playlistId":"WL"$watchLater}}]}}]}"""
+
+    @Test
+    fun `Watch Later is read from its own row, and a row that says nothing leaves it not known`() = runBlocking {
+        answer(holding(""","containsSelectedVideos":"ALL""""))
+        assertEquals(true, actions().savedToWatchLater("made-up-id"))
+        val request = server.takeRequest()
+        assertTrue(request.target.endsWith("/holding"))
+        assertEquals("Bearer at", request.headers["Authorization"])
+        assertTrue(request.body?.utf8().orEmpty().contains(""""videoIds":["made-up-id"]"""))
+
+        answer(holding(""","containsSelectedVideos":"NONE""""))
+        assertEquals(false, actions().savedToWatchLater("made-up-id"))
+        answer(holding(""))
+        assertEquals(null, actions().savedToWatchLater("made-up-id"))
+        answer("{}")
+        assertEquals(null, actions().savedToWatchLater("made-up-id"))
+        assertEquals(null, actions(signedIn = false).savedToWatchLater("made-up-id"))
     }
 
     @Test

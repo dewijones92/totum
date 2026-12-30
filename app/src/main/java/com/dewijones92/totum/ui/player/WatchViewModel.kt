@@ -8,8 +8,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.notforme.NotForMe
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.innertube.actions.ActionResult
 import com.dewijones92.totum.innertube.actions.VideoRating
@@ -25,6 +27,8 @@ import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.stars.Stars
+import com.dewijones92.totum.tell.AccountChange
+import com.dewijones92.totum.tell.TellsTakenBack
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +65,7 @@ constructor(
     private val preferences: AppPreferences,
     private val stars: Stars? = null,
     private val notForMe: NotForMe = NotForMe(),
+    private val refusals: TellsTakenBack = TellsTakenBack { _, _ -> },
 ) : ViewModel() {
 
     /** The current video's selectable qualities; switching replays from the same spot. */
@@ -185,8 +190,8 @@ constructor(
     private val _rating = MutableStateFlow(VideoRating.NONE)
     val rating: StateFlow<VideoRating> = _rating.asStateFlow()
 
-    private val _inWatchLater = MutableStateFlow(false)
-    val inWatchLater: StateFlow<Boolean> = _inWatchLater.asStateFlow()
+    private val _watchLater = MutableStateFlow(WatchLaterMark.NOT_READ)
+    val watchLater: StateFlow<WatchLaterMark> = _watchLater.asStateFlow()
 
     private val _postState = MutableStateFlow(PostState.Idle)
     val postState: StateFlow<PostState> = _postState.asStateFlow()
@@ -204,7 +209,7 @@ constructor(
             relatedFor = null
             commentsController.bind(videoId)
             _rating.value = VideoRating.NONE
-            _inWatchLater.value = false
+            _watchLater.value = WatchLaterMark.NOT_READ
             _postState.value = PostState.Idle
             viewModelScope.launch { _signedIn.value = account.isSignedIn() }
             viewModelScope.launch { readRating(videoId) }
@@ -254,6 +259,19 @@ constructor(
         if (read != null && this.videoId == id) _rating.value = read
     }
 
+    /** The Watch Later button is on the screen, so the account is asked what it should say. */
+    fun watchLaterSeen() {
+        val id = videoId ?: return
+        if (_watchLater.value != WatchLaterMark.NOT_READ && _watchLater.value != WatchLaterMark.UNKNOWN) return
+        _watchLater.value = WatchLaterMark.READING
+        viewModelScope.launch {
+            val read = WatchLaterMark.of(actions.savedToWatchLater(id))
+            val stillAsked = videoId == id && _watchLater.value == WatchLaterMark.READING
+            Diag.log("watch", "Watch Later of $id on the account: $read (shown=$stillAsked)")
+            if (stillAsked) _watchLater.value = read
+        }
+    }
+
     /** Plays a tapped related video through the queue, like every other tap. */
     fun playRelated(video: MediaItem) {
         val playable = video.toPlayableOrNull() ?: return
@@ -284,12 +302,7 @@ constructor(
     private fun setRating(target: VideoRating) {
         val id = videoId ?: return
         val previous = _rating.value
-        _rating.value = target // optimistic
-        viewModelScope.launch {
-            if (actions.setRating(id, target) !is ActionResult.Success) {
-                _rating.value = previous
-                return@launch
-            }
+        shownAtOnce(id, _rating, target, ratingChange(previous, target), { actions.setRating(id, target) }) {
             val playing = queue.nowPlaying.value?.takeIf { it.item.id.value == id }
             val starring = target == VideoRating.LIKE
             if (playing == null) {
@@ -304,13 +317,42 @@ constructor(
         }
     }
 
-    /** Adds/removes the current video to/from Watch Later (optimistic). */
+    /** Takes the video out of Watch Later when it is known to be there, and saves it otherwise. */
     fun toggleWatchLater() {
         val id = videoId ?: return
-        val target = !_inWatchLater.value
-        _inWatchLater.value = target
+        val save = _watchLater.value.saved != true
+        if (_watchLater.value == WatchLaterMark.READING) _watchLater.value = WatchLaterMark.UNKNOWN
+        val write = suspend { actions.setSavedToWatchLater(id, save) }
+        shownAtOnce(id, _watchLater, WatchLaterMark.of(save), AccountChange.saving(save), write)
+    }
+
+    private fun ratingChange(from: VideoRating, to: VideoRating): AccountChange = when (to) {
+        VideoRating.LIKE -> AccountChange.LIKE
+        VideoRating.DISLIKE -> AccountChange.DISLIKE
+        VideoRating.NONE -> if (from == VideoRating.DISLIKE) AccountChange.UNDISLIKE else AccountChange.UNLIKE
+    }
+
+    /**
+     * Shows [target] before YouTube has answered. When YouTube does not take it, the page says so, and shows what it
+     * showed before, unless that has changed since.
+     */
+    private fun <T> shownAtOnce(
+        id: String,
+        mark: MutableStateFlow<T>,
+        target: T,
+        change: AccountChange,
+        write: suspend () -> ActionResult,
+        taken: suspend () -> Unit = {},
+    ) {
+        val name = queue.nowPlaying.value?.item?.takeIf { it.id.value == id }?.let { ItemShields.titleOf(it) }
+        val previous = mark.value
+        mark.value = target
         viewModelScope.launch {
-            if (actions.setSavedToWatchLater(id, target) !is ActionResult.Success) _inWatchLater.value = !target
+            val result = write()
+            if (result is ActionResult.Success) return@launch taken()
+            Diag.warn("watch", "dewidebug $change of $id was not taken: $result")
+            if (videoId == id && mark.value == target) mark.value = previous
+            refusals.takenBack(change, name)
         }
     }
 
@@ -351,6 +393,7 @@ constructor(
                     container.appPreferences,
                     container.stars,
                     container.notForMe,
+                    container.refusals,
                 )
             }
         }

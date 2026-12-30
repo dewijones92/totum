@@ -2,7 +2,6 @@ package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.PoliteGate
-import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.network.NetworkHealth
 import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadFailureCause
@@ -65,7 +64,7 @@ public class DefaultDownloadManager(
     private val automaticMayUse: (Signal) -> Boolean = { true },
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
-    private val captions: CaptionKeeper = CaptionKeeper.NONE,
+    captions: CaptionKeeper = CaptionKeeper.NONE,
     private val tellTooBig: (TooBigForItsSound) -> Unit = {},
     disk: CoroutineContext = EmptyCoroutineContext,
     ruleChanges: Flow<Any> = flowOf(Unit),
@@ -85,6 +84,8 @@ public class DefaultDownloadManager(
 
     private val book =
         DownloadFactsBook(DownloadFactsFile(File(downloadDir, DownloadFactsFile.NAME)), clockMs, nowMs, scope, disk)
+
+    private val captionFiles = CaptionsOfDownloads(captions, store, book, connectivity, scope)
 
     private val told = WhatDownloadsSay(store, phases, upgrades, book, automaticMayUse, ruleChanges)
 
@@ -222,25 +223,7 @@ public class DefaultDownloadManager(
         notes.restarts.forget(item.item.id)
         Diag.log("download", "done ${item.item.title} sponsorSegmentsCut=${state.sponsorSegmentsCut}")
         onDownloaded(item)
-        keepCaptionsInTheBackground(item, state.audioOnly)
-    }
-
-    private fun keepCaptionsInTheBackground(item: PlayableItem, audioOnly: Boolean) {
-        val id = item.item.id
-        scope.launch {
-            runCatching { captions.keep(item, audioOnly) }.onFailure {
-                if (it is CancellationException) throw it
-                Diag.warn("captions", "dewidebug ${id.value} keeping its captions failed; the download stands", it)
-                Vitals.add("captions.keepThrew")
-            }
-            if (store.get(id) !is DownloadState.Downloaded) {
-                Diag.log(
-                    "captions",
-                    "dewidebug ${id.value} was deleted while its captions were being kept; removing them",
-                )
-                captions.forget(id)
-            }
-        }
+        captionFiles.keepSoon(item, state.audioOnly)
     }
 
     private suspend fun DownloadState.measured(media: MediaItem): DownloadState {
@@ -705,7 +688,7 @@ public class DefaultDownloadManager(
         // the same item long after this one was deleted.
         upgrades.ended(id)
         files.leftoversOf(id).forEach { it.scrub() }
-        captions.forget(id)
+        captionFiles.forget(id)
         val last = (store.remove(id) as? DownloadState.Downloaded)?.localPath
         if (last != null && last != at) {
             Diag.log("download", "dewidebug ${id.value} was moved from $at to $last while being deleted")
@@ -746,12 +729,14 @@ public class DefaultDownloadManager(
         notes.restarts.forget(media.id)
         Diag.log("download", "adopted a file sent in for \"${media.title}\": ${final.length()}B audioOnly=$audioOnly")
         onDownloaded(item)
-        keepCaptionsInTheBackground(item, audioOnly)
+        captionFiles.keepSoon(item, audioOnly)
         return Adopted.STORED
     }
 
     override suspend fun noteOpened(id: MediaItemId) {
-        if (store.noteOpened(id)) Diag.log("download", "opened ${id.value}: its download is marked opened now")
+        if (!store.noteOpened(id)) return
+        Diag.log("download", "opened ${id.value}: its download is marked opened now")
+        captionFiles.opened(id)
     }
 
     override suspend fun markUnreadable(id: MediaItemId, why: String) {
@@ -760,7 +745,7 @@ public class DefaultDownloadManager(
         val file = (store.get(id) as? DownloadState.Downloaded)?.localPath?.let(::File)
         val bytes = file?.length() ?: 0L
         file?.let { files.deleteIfOurs(id, it) }
-        captions.forget(id)
+        captionFiles.forget(id)
         store.put(request.item, DownloadState.Failed(why), request.audioOnly)
         book.ended(id)
         Diag.warn(

@@ -15,6 +15,9 @@ public interface YouTubeActions {
     public suspend fun setPlaylistSaved(playlistId: String, saved: Boolean): ActionResult =
         ActionResult.Failure("not supported")
 
+    /** Whether the video is in the account's Watch Later, or null when signed out or YouTube did not say. */
+    public suspend fun savedToWatchLater(videoId: String): Boolean? = null
+
     /** Adds or removes the video from the account's Watch Later playlist. */
     public suspend fun setSavedToWatchLater(videoId: String, saved: Boolean): ActionResult
     public suspend fun postComment(videoId: String, text: String): ActionResult

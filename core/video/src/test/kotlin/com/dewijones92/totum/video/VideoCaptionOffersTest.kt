@@ -3,6 +3,7 @@ package com.dewijones92.totum.video
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.SubtitleFormat
 import com.dewijones92.totum.common.SubtitleTrack
+import com.dewijones92.totum.data.download.CaptionAnswer
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -64,6 +65,11 @@ class VideoCaptionOffersTest {
     }
 
     @Test
+    fun `a lookup that gets no answer is a failure, not a video without captions`() = runTest {
+        assertEquals(CaptionAnswer.FAILED, offers.offered(item, audioOnly = false).answer)
+    }
+
+    @Test
     fun `a sound-only copy asks for no new lookup, and says why it offers nothing`() = runTest {
         registerVideo()
 
@@ -71,6 +77,7 @@ class VideoCaptionOffersTest {
 
         assertTrue(offered.tracks.isEmpty())
         assertTrue(offered.note, "none is held" in offered.note)
+        assertEquals("nobody was asked, so nothing failed", CaptionAnswer.NOT_ASKED, offered.answer)
         assertEquals("a sound-only copy must not start an extraction", 0, engine.extractCalls)
     }
 

@@ -32,6 +32,9 @@ public data class DownloadFacts(
     /** The largest height that was asked for, or null for the best there is. */
     public val mostHeight: Int? = null,
 
+    /** It has captions, or may have, and they could not be fetched. */
+    public val captionsMissing: Boolean = false,
+
     /** What is known of the older copy, which stays until this one has landed. */
     public val copyHeld: DownloadFacts? = null,
 ) {

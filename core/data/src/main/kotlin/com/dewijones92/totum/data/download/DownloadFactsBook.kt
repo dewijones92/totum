@@ -109,6 +109,13 @@ internal class DownloadFactsBook(
         change(id) { it?.copy(pace = null, endedAtMs = at, copyHeld = null) }
     }
 
+    /** Whether the captions of the copy on the disk could not be fetched. */
+    @Synchronized
+    fun captions(id: MediaItemId, missing: Boolean) {
+        val at = clockMs()
+        change(id) { it.withCaptions(missing, at) }
+    }
+
     @Synchronized
     fun forget(id: MediaItemId) {
         measured.remove(id)
@@ -138,7 +145,11 @@ internal class DownloadFactsBook(
         val after = how(before)
         beforeTheRead?.add { all -> all.with(id, how(all[id])) }
         if (after != before) facts.value = facts.value.with(id, after)
-        if (isNews && (after != before || beforeTheRead != null)) save()
+        if (!isNews || (after == before && beforeTheRead == null)) return
+        hasNews = true
+        if (atWork) return
+        atWork = true
+        scope.launch { writeTheNews() }
     }
 
     @Synchronized
@@ -146,14 +157,6 @@ internal class DownloadFactsBook(
         val told = beforeTheRead.orEmpty()
         beforeTheRead = null
         facts.value = told.fold(written) { all, how -> how(all) }
-    }
-
-    /** Called with the lock held. */
-    private fun save() {
-        hasNews = true
-        if (atWork) return
-        atWork = true
-        scope.launch { writeTheNews() }
     }
 
     private suspend fun writeTheNews() {
@@ -199,6 +202,13 @@ private fun DownloadFacts.goingOnFrom(before: DownloadFacts?): DownloadFacts {
     if (before == null || before.endedAtMs != null) return this
     if (before.soundOnly != soundOnly || before.askedBy != askedBy) return this
     return copy(beganAtMs = before.beganAtMs ?: beganAtMs, came = came ?: before.came)
+}
+
+/** A copy that was sent in has no facts yet, and it has only just landed when its captions are asked for. */
+private fun DownloadFacts?.withCaptions(missing: Boolean, landedAtMs: Long): DownloadFacts? = when {
+    this == null -> DownloadFacts(endedAtMs = landedAtMs, captionsMissing = true).takeIf { missing }
+    endedAtMs != null -> copy(captionsMissing = missing)
+    else -> copy(copyHeld = copyHeld.withCaptions(missing, landedAtMs))
 }
 
 private fun DownloadFacts.hearing(state: DownloadState.Downloading): DownloadFacts {

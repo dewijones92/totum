@@ -16,7 +16,11 @@ internal fun mainFacts(resources: Resources, told: ToldDownload): List<String> =
     kindText(resources, told),
     listOfNotNull(sizeText(resources, told), paceText(resources, told), leftText(resources, told))
         .takeIf { it.isNotEmpty() }?.joinToString(FACT_SEPARATOR),
+    captionsText(resources, told),
 )
+
+private fun captionsText(resources: Resources, told: ToldDownload): String? =
+    resources.getString(R.string.download_captions_missing).takeIf { told.captionsMissing }
 
 private fun kindText(resources: Resources, told: ToldDownload): String? {
     val words = when (told.kind ?: return null) {
@@ -73,6 +77,7 @@ internal fun spokenFacts(resources: Resources, told: ToldDownload, readyAtMs: Lo
     kindText(resources, told),
     told.wholeBytes?.takeIf { told.moves }?.let(::formatBytes),
     readyAtMs?.takeIf { told.moves }?.let { resources.getString(R.string.download_ready_at, clockTime(resources, it)) },
+    captionsText(resources, told),
 ).takeIf { it.isNotEmpty() }?.joinToString(FACT_SEPARATOR)
 
 private const val MINUTES_PER_HOUR = 60L
