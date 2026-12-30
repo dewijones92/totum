@@ -1,0 +1,101 @@
+name: Scratch, the phone side
+on:
+  push:
+    branches: ["scratch/browser-leak"]
+permissions:
+  contents: read
+env:
+  SOURCE_DATE_EPOCH: "1767225600"
+jobs:
+  instrumented:
+    name: The updater on an emulator
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      # Named once: tools/ci/emulator-ready.py starts a broken emulator again with the same ones.
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up the Python 3.12 that Chaquopy builds with
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # Without KVM the emulator falls back to software rendering and is far too slow to finish.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The same level, target and arch as the emulator step below, which then finds them installed.
+      - name: Download the emulator (retried, a download can arrive corrupt)
+        timeout-minutes: 17
+        run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+
+      - name: The updater on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          script: |
+            tools/ci/emulator-ready.py
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.dewijones92.totum.update.TheInstalledAppHelpsToMakeTheNextOneTest,com.dewijones92.totum.ui.OutOfDateBannerTest,com.dewijones92.totum.ui.browser.TheBrowserIsOfferedInTheLibraryTest,com.dewijones92.totum.parts.EveryPartOpensTest,com.dewijones92.totum.parts.TheBrowserIsAPartOfTotumTest,com.dewijones92.totum.parts.WhatThePartIconsLookLikeTest,com.dewijones92.totum.parts.APartOpensLikeItsOwnAppTest,com.dewijones92.totum.ui.settings.ASettingsSearchPickLandsOnItsRowTest -Pandroid.testInstrumentationRunnerArguments.shots=true
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: phone-emulator
+          path: |
+            app/build/outputs/androidTest-results/**
+            app/build/outputs/connected_android_test_additional_output/**
+
+  gates:
+    name: The phone's gates
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - id: tools
+        uses: ./.github/actions/gate-tools
+      - name: Preflight
+        run: mkdir -p evidence && python3 tools/ci/preflight.py --evidence evidence
+      - name: detekt
+        if: ${{ !cancelled() }}
+        run: ./gradlew detekt --no-daemon --continue
+      - name: CPD
+        if: ${{ !cancelled() }}
+        run: ./gradlew cpdCheck --no-daemon
+      - name: Unit tests
+        id: tests
+        if: ${{ !cancelled() }}
+        run: ./gradlew test --no-daemon --continue
+      - name: Coverage
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
+        run: ./gradlew koverVerify --no-daemon
+      - name: Lint and the emulator tests compile
+        if: ${{ !cancelled() }}
+        run: ./gradlew lint assembleDebugAndroidTest --no-daemon --continue
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: phone-gates
+          path: |
+            **/build/test-results/
+            **/build/reports/detekt/
+            build/cpd/**
