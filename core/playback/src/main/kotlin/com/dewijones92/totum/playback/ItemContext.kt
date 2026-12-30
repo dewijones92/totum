@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.domain.Chapter
 import com.dewijones92.totum.domain.MediaContentKind
@@ -38,6 +39,22 @@ internal data class ItemContext(
     val showKey: SourceId? = null,
     val contentKind: MediaContentKind = MediaContentKind.STANDARD,
 ) {
+    /** The player goes on with the captions it was put in line with. The segments are ours, so newer ones count. */
+    fun asPutInLine(there: ItemContext?): ItemContext {
+        if (there == null) return this
+        val (has, now) = there.subtitles.languages() to subtitles.languages()
+        if (has != now) {
+            Diag.log(
+                "gapless",
+                "dewidebug $id keeps the captions it was put in line with [$has], not those there are now [$now]: " +
+                    "they come with its next start",
+            )
+        }
+        return copy(subtitles = there.subtitles, skipSegments = skipSegments.ifEmpty { there.skipSegments })
+    }
+
+    private fun List<SubtitleTrack>.languages() = joinToString { it.languageCode }.ifEmpty { "none" }
+
     companion object {
         val NONE = ItemContext(
             id = "",

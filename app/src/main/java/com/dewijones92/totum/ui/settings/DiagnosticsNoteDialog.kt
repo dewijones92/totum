@@ -5,7 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.diagnostics.EncodedScreenshot
 import com.dewijones92.totum.diagnostics.NOTE_MAX_CHARS
+import com.dewijones92.totum.ui.common.TotumDialog
 
 /**
  * Asks what went wrong before sending, because the reader's problem is knowing WHICH of four
@@ -44,11 +46,11 @@ internal fun DiagnosticsNoteDialog(
 ) {
     var typed by rememberSaveable { mutableStateOf(initial) }
     val shots = rememberScreenshotPicker()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_diagnostics_note_title)) },
+    TotumDialog(
+        title = stringResource(R.string.settings_diagnostics_note_title),
+        onDismiss = onDismiss,
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     text = stringResource(supporting),
                     style = MaterialTheme.typography.bodyMedium,

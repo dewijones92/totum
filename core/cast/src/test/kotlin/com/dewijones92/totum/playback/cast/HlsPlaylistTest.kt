@@ -128,6 +128,18 @@ class HlsPlaylistTest {
     }
 
     @Test
+    fun `of two codes for one language the TV shows the one that was picked, as the button says`() {
+        fun shown(wanted: String?, vararg codes: String?) =
+            HlsPlaylist.defaultSubtitleIndex(codes.map { CastSubtitleSource("$it.vtt", it, null) }, wanted)
+
+        assertEquals(1, shown("en", "eng", "en"))
+        assertEquals(1, shown("eng", "en", "eng"))
+        assertEquals(CaptionPick.shown(listOf("eng", "en"), "en"), shown("en", "eng", "en"))
+        assertEquals(0, shown("en-GB", "eng", "en"))
+        assertNull(shown(" ", null, "en"))
+    }
+
+    @Test
     fun `subtitleMedia builds a single-segment VOD playlist for known and unknown lengths`() {
         val known = HlsPlaylist.subtitleMedia("0.vtt", 12_500L).lines()
         assertTrue(known.contains("#EXT-X-PLAYLIST-TYPE:VOD"))

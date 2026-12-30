@@ -79,7 +79,7 @@ class VideoPlaybackLauncher(
     private val onResolved: (MediaItem) -> Unit = {},
     private val background: CoroutineScope? = null,
     private val onPlayBegun: () -> Unit = {},
-    private val sidecarSubtitles: suspend (MediaItem) -> List<SubtitleTrack> = { emptyList() },
+    val captionsBeside: CaptionsBeside = CaptionsBeside(),
     private val playedOn: () -> PlayedOn? = { null },
     private val playbackSpeed: () -> Float = { 1f },
     private val decodeLimits: DecodeLimits = DecodeLimits(),
@@ -214,7 +214,7 @@ class VideoPlaybackLauncher(
             "${item.id.value} streams directly [picture=$picture listening=$listening " +
                 "pictureTrackOff=$withoutPicture streamHasPicture=${route.picture}]",
         )
-        val subtitles = if (withoutPicture) emptyList() else sidecarSubtitles(item)
+        val subtitles = captionsBeside.of(route, queued, withoutPicture)
         if (request != latestRequest.get()) {
             Diag.log(
                 "playback",

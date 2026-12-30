@@ -21,11 +21,13 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.ui.common.swallowRestOfGesture
 import kotlinx.coroutines.delay
 
 @Composable
@@ -84,11 +86,11 @@ private fun Blackout(alpha: Float, dark: Boolean, hole: android.graphics.Rect?, 
 
 private fun Modifier.swallowingTouches(): Modifier = pointerInput(Unit) {
     awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false).consume()
-        do {
-            val event = awaitPointerEvent()
-            event.changes.forEach { it.consume() }
-        } while (event.changes.any { it.pressed })
+        var finger: PointerInputChange? = awaitFirstDown(requireUnconsumed = false).also { it.consume() }
+        while (finger != null) {
+            swallowRestOfGesture(finger)
+            finger = currentEvent.changes.firstOrNull { it.pressed }
+        }
     }
 }
 

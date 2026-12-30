@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Crash reporting
@@ -269,7 +269,7 @@ Code first for Batch A; tests follow in the testing stretch. Decision and limits
 
 A Quick Settings tile **🐞 Send Totum report** and a long-press app-icon shortcut **🐞 Send report** open the same
 "What went wrong?" box as Settings, over whatever is on screen: a small translucent activity
-(`SendReportActivity`) hosting `DiagnosticsNoteDialog`, which was moved out of `SettingsScreen` so both use one
+(`SendReportActivity`, whose one window holds the box, ADR 135) hosting `DiagnosticsNoteDialog`, which was moved out of `SettingsScreen` so both use one
 dialog, screenshots picker included. Sending saves the report through `container.sendDiagnostics`, shows a task in
 the progress strip while it is written, and a toast says it is saved and will send. An empty note is still sent,
 with the fallback "Sent from the Quick Settings tile" or "Sent from the app-icon shortcut", so triage can tell the
