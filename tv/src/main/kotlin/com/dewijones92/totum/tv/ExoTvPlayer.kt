@@ -57,7 +57,7 @@ internal class ExoTvPlayer(
         },
     )
 
-    @Volatile private var phone: String? = null
+    @Volatile private var from: WhereFrom? = null
 
     @Volatile private var seen = Seen(TvPlayerNow(), 0L, 1f)
 
@@ -88,7 +88,7 @@ internal class ExoTvPlayer(
 
     private fun player(): ExoPlayer {
         main.removeCallbacks(putAway)
-        return exo ?: phoneOnlyPlayer(context, decoders) { phone }.also {
+        return exo ?: phoneOnlyPlayer(context, decoders) { from }.also {
             volume.applyTo(it)
             it.addListener(Watcher())
             it.addAnalyticsListener(whoDecodes)
@@ -98,7 +98,7 @@ internal class ExoTvPlayer(
 
     override fun load(load: TvLoad) = onMain {
         val address = load.url.toUri()
-        phone = address.encodedAuthority.takeUnless { load.anyAddress }
+        from = if (load.anyAddress) null else WhereFrom(address.encodedAuthority, load.home)
         loaded = load
         failure = null
         opening = false
@@ -176,7 +176,7 @@ internal class ExoTvPlayer(
     override fun stop() = onMain {
         loaded = null
         failure = null
-        phone = null
+        from = null
         opening = false
         parts.stops()
         picture.stops()

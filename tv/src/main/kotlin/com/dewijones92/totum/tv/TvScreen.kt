@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import com.dewijones92.totum.playback.cast.tv.TvAtHome
 import com.dewijones92.totum.playback.cast.tv.TvFace
+import com.dewijones92.totum.playback.cast.tv.TvFrom
 import com.dewijones92.totum.playback.cast.tv.TvPairingShown
 import com.dewijones92.totum.playback.cast.tv.dlna.Sender
 
@@ -68,7 +70,8 @@ internal fun TvScreen(
             is TvFace.Ready -> if (ask == null) {
                 Middle {
                     Big(stringResource(R.string.ready_title, face.phone))
-                    Line(stringResource(if (face.fromAnotherApp) R.string.ready_how_there else R.string.ready_how))
+                    val another = face.from == TvFrom.ANOTHER_APP
+                    Line(stringResource(if (another) R.string.ready_how_there else R.string.ready_how))
                 }
             } else {
                 Ask(ask, ready)
@@ -120,6 +123,7 @@ private fun Waiting(
                 null -> Steps()
                 else -> Line(stringResource(R.string.waiting_lost, lost), MaterialTheme.colorScheme.tertiary)
             }
+            face.home.words()?.let { Line(stringResource(it), style = MaterialTheme.typography.titleLarge) }
             if (othersMaySend) {
                 Line(stringResource(R.string.waiting_others), style = MaterialTheme.typography.titleLarge)
             }
@@ -132,6 +136,13 @@ private fun Waiting(
         }
     }
     TvButton(stringResource(R.string.settings_open), first = network != TvNetwork.NOT_ALLOWED, onClick = onSettings)
+}
+
+private fun TvAtHome.words(): Int? = when (this) {
+    TvAtHome.NOT_LET_IN -> null
+    TvAtHome.IN_TOUCH -> R.string.waiting_home
+    TvAtHome.OUT_OF_TOUCH -> R.string.waiting_home_silent
+    TvAtHome.NO_LONGER_LET_IN -> R.string.waiting_home_over
 }
 
 @Composable

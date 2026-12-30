@@ -13,7 +13,9 @@ import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.control.CannotPlay.Part
 import com.dewijones92.totum.playback.cast.control.CannotPlay.Why
 import com.dewijones92.totum.playback.cast.tv.KnownPhone
+import com.dewijones92.totum.playback.cast.tv.TvAtHome
 import com.dewijones92.totum.playback.cast.tv.TvFace
+import com.dewijones92.totum.playback.cast.tv.TvFrom
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
 import com.dewijones92.totum.playback.cast.tv.TvStay
@@ -78,13 +80,14 @@ class TheScreensFitTest {
     ) = shows(name, listOf(words, "From $LONG_PHONE")) {
         val now = TvPlayerNow(failure = why)
         val title = "A film made for this test"
-        Screen(it, TvFace.Playing(LONG_PHONE, title, "Totum", now, fromAnotherApp = another))
+        val from = if (another) TvFrom.ANOTHER_APP else TvFrom.PHONE
+        Screen(it, TvFace.Playing(LONG_PHONE, title, "Totum", now, from = from))
     }
 
     private fun ActivityScenario<TvActivity>.misses(name: String, part: Part, why: Why, kind: String, words: String) =
         shows(name, listOf(words, "From $LONG_PHONE")) {
             val now = TvPlayerNow(playing = true, durationMs = 60_000L, cannot = listOf(CannotPlay(part, why, kind)))
-            Screen(it, TvFace.Playing(LONG_PHONE, "A film made for this test", "Totum", now, fromAnotherApp = true))
+            Screen(it, TvFace.Playing(LONG_PHONE, "A film made for this test", "Totum", now, from = TvFrom.ANOTHER_APP))
         }
 
     private fun ActivityScenario<TvActivity>.settings(name: String) {
@@ -108,6 +111,10 @@ class TheScreensFitTest {
         tv.waits("tv-waiting-everything$size", TvFace.Waiting(LONG, PHONES, LONG_PHONE), TvNetwork.THERE)
         tv.waits("tv-waiting-everything-chinese$size", TvFace.Waiting(CHINESE, PHONES, CHINESE), TvNetwork.THERE)
         tv.waits("tv-waiting-long-name$size", TvFace.Waiting(LONG, PHONES), TvNetwork.THERE)
+        TvAtHome.entries.forEach {
+            val face = TvFace.Waiting(LONG, PHONES, LONG_PHONE, it)
+            tv.waits("tv-waiting-home-${it.name.lowercase()}$size", face, TvNetwork.THERE)
+        }
         tv.waits("tv-waiting-not-heard$size", TvFace.Waiting(LONG, PHONES), TvNetwork.NOT_HEARD)
         val answers = listOf("Open that page", "Not now")
         tv.shows("tv-ask$size", answers + "May Totum TV open by itself", answers) {
