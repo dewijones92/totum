@@ -170,7 +170,7 @@ class MorningRunTest {
         server.enqueue(job("done", ""","result":{"picks":[${pick("youtube", "X")}]}"""))
         val result = run(find = { null }).run()
         assertEquals(0, result.picks)
-        assertEquals("❌ Nothing it picked could be found (1 looked for)", result.picksFailed)
+        assertEquals("❌ Nothing it picked could be found (1 looked for)", result.picksFailed?.reason)
         assertTrue(replaced.isEmpty())
     }
 
@@ -188,9 +188,9 @@ class MorningRunTest {
         } finally {
             Diag.sink = before
         }
-        assertEquals("❌ no structured answer: In Our Tent", result.picksFailed)
-        assertTrue(logged.toString(), logged.any { "for you failed: 35 characters" in it })
-        assertTrue(logged.toString(), logged.any { "plain lines because the AI gave no answer (35 characters)" in it })
+        assertEquals("❌ no structured answer: In Our Tent", result.picksFailed?.reason)
+        assertTrue(logged.toString(), logged.any { "for you failed: job FAILED, 35 characters" in it })
+        assertTrue(logged.toString(), logged.any { "because the AI gave no answer (job FAILED, 35 characters)" in it })
         assertTrue(logged.toString(), logged.any { "morning job done" in it })
         assertTrue(logged.toString(), logged.none { "In Our Tent" in it })
     }
@@ -200,7 +200,7 @@ class MorningRunTest {
         store.setForYou(true)
         val result = run(withPi = false).run()
         assertNull(result.picks)
-        assertEquals("❌ No home server", result.picksFailed)
+        assertEquals("❌ No home server", result.picksFailed?.forTheLog)
     }
 
     @Test

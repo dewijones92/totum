@@ -88,8 +88,13 @@ public class HomePiCall(
         public fun reasonFor(code: Int, error: String?): String = when {
             isUnknownRoute(error) -> NEEDS_UPDATING
             error != null -> emojiLed(error)
-            else -> "❌ The home server said no (HTTP $code)"
+            else -> saidNo(code)
         }
+
+        private fun saidNo(code: Int) = "❌ The home server said no (HTTP $code)"
+
+        internal fun isOwnSentence(reason: String, code: Int?): Boolean =
+            reason in OWN_SENTENCES || code != null && reason == saidNo(code)
 
         public fun emojiLed(reason: String): String {
             val text = reason.trim()
@@ -105,6 +110,7 @@ public class HomePiCall(
         public const val DID_NOT_ANSWER: String = "❌ The home server didn't answer"
         public const val MADE_NO_SENSE: String = "❌ The home server's answer made no sense"
         public const val NEEDS_UPDATING: String = "⚠️ The home server needs updating for this"
+        private val OWN_SENTENCES = setOf(NOT_SIGNED_IN, DID_NOT_ANSWER, MADE_NO_SENSE, NEEDS_UPDATING)
         private const val UNKNOWN_ROUTE = "no such route"
         private const val DEFAULT_TAG = "home"
         private const val LOGGED = 200

@@ -6,11 +6,12 @@ import com.dewijones92.totum.data.ai.HttpAiJobs
 import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.ask.Suggestion
 import com.dewijones92.totum.data.ask.Taste
+import com.dewijones92.totum.data.ask.WhoseWords
 import com.dewijones92.totum.domain.PlayableItem
 
 public data class MorningResult(
     val picks: Int?,
-    val picksFailed: String?,
+    val picksFailed: AskOutcome.Failed?,
     val digestLines: List<String>?,
     val news: Int,
     val digestFromAi: Boolean,
@@ -35,13 +36,12 @@ public class MorningRun(
         val (picks, picksFailed) = if (state.forYou) forYou() else null to null
         val (lines, news, fromAi) = if (state.digest) digest() else Triple(null, 0, false)
         return MorningResult(picks, picksFailed, lines, news, fromAi).also {
-            val failed = it.picksFailed?.let { why -> AskOutcome.Failed(why).forTheLog }
-            Diag.log(TAG, "morning job done: ${it.copy(picksFailed = failed)}")
+            Diag.log(TAG, "morning job done: $it")
         }
     }
 
-    private suspend fun forYou(): Pair<Int?, String?> {
-        val client = jobs() ?: return (null to "❌ No home server").also { Diag.warn(TAG, "for you: no home server") }
+    private suspend fun forYou(): Pair<Int?, AskOutcome.Failed?> {
+        val client = jobs() ?: return (null to NO_HOME_SERVER).also { Diag.warn(TAG, "for you: no home server") }
         val tasteNow = taste()
         val request = ForYouRequest(tasteNow, have().take(MAX_HAVE), store.pickedLately(clock()))
         Diag.log(
@@ -58,7 +58,7 @@ public class MorningRun(
             is AskOutcome.Answered -> outcome.value
             is AskOutcome.Failed -> {
                 Diag.warn(TAG, "for you failed: ${outcome.forTheLog}")
-                return null to outcome.reason
+                return null to outcome
             }
         }
         val tidy = MorningRules.tidyForYou(request, answer)
@@ -78,9 +78,10 @@ public class MorningRun(
             replaceForYou(items)
             store.picked(found, clock())
         }
-        val noneFound = "❌ Nothing it picked could be found (${tidy.picks.size} looked for)".takeIf {
-            items.isEmpty() && tidy.picks.isNotEmpty()
-        }
+        val noneFound = AskOutcome.Failed(
+            "❌ Nothing it picked could be found (${tidy.picks.size} looked for)",
+            WhoseWords.Totums,
+        ).takeIf { items.isEmpty() && tidy.picks.isNotEmpty() }
         return items.size to noneFound
     }
 
@@ -134,6 +135,7 @@ public class MorningRun(
 
     private companion object {
         const val TAG = "morning"
+        val NO_HOME_SERVER = AskOutcome.Failed("❌ No home server", WhoseWords.Totums)
         const val MAX_HAVE = 200
         const val MAX_TITLES = MorningRules.MAX_TITLES
     }

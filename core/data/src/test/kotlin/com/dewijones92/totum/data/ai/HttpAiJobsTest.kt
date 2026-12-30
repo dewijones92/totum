@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.ask.JOB_LOST_MESSAGE
+import com.dewijones92.totum.data.ask.WhoseWords
 import com.dewijones92.totum.data.spoiler.SpoilerAnswer
 import com.dewijones92.totum.data.spoiler.SpoilerQuery
 import com.dewijones92.totum.data.spoiler.SpoilerRequest
@@ -65,7 +66,7 @@ class HttpAiJobsTest {
     fun `a failed job says why`() = runTest {
         server.enqueue(status("running"))
         server.enqueue(status("failed", ""","error":"claude said no""""))
-        assertEquals(AskOutcome.Failed("❌ claude said no"), run())
+        assertEquals(AskOutcome.Failed("❌ claude said no", WhoseWords.Others("job FAILED")), run())
     }
 
     @Test
@@ -79,7 +80,22 @@ class HttpAiJobsTest {
         } finally {
             Diag.sink = before
         }
-        assertTrue(logged.toString(), logged.any { "FAILED: 45 characters" in it })
+        assertTrue(logged.toString(), logged.any { "spoiler job j1: job FAILED, 45 characters" in it })
+        assertFalse(logged.toString(), logged.any { "Alcobar" in it })
+    }
+
+    @Test
+    fun `an answer that does not fit is not quoted in the log`() = runTest {
+        val before = Diag.sink
+        val logged = CopyOnWriteArrayList<String>()
+        Diag.sink = Diag.Sink { _, _, message, thrown -> logged += "$message $thrown" }
+        try {
+            server.enqueue(status("done", ""","result":{"verdicts":"Alcobar beats Sollner"}"""))
+            assertEquals("❌ No answer", (run() as AskOutcome.Failed).forTheLog)
+        } finally {
+            Diag.sink = before
+        }
+        assertTrue(logged.toString(), logged.any { "the answer did not fit (" in it })
         assertFalse(logged.toString(), logged.any { "Alcobar" in it })
     }
 
@@ -117,7 +133,7 @@ class HttpAiJobsTest {
             giveUpMs = 1_500,
         ).run(AiTasks.SPOILER, request, SpoilerRequest.serializer(), SpoilerAnswer.serializer())
 
-        assertEquals(AskOutcome.Failed(JOB_LOST_MESSAGE), outcome)
+        assertEquals(AskOutcome.Failed(JOB_LOST_MESSAGE, WhoseWords.Totums), outcome)
         assertTrue("polled ${server.requestCount} times", server.requestCount <= 3)
     }
 }

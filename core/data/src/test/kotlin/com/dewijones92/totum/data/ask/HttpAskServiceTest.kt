@@ -64,7 +64,7 @@ class HttpAskServiceTest {
     fun `a failed job says why`() = runTest {
         server.enqueue(job("running"))
         server.enqueue(job("failed", ""","error":"claude said no""""))
-        assertEquals(AskOutcome.Failed("❌ claude said no"), service().ask(request))
+        assertEquals(AskOutcome.Failed("❌ claude said no", WhoseWords.Others("job FAILED")), service().ask(request))
     }
 
     @Test
@@ -79,8 +79,47 @@ class HttpAskServiceTest {
             Diag.sink = before
         }
         assertEquals("❌ no structured answer: a Grumbark film", (outcome as AskOutcome.Failed).reason)
-        assertTrue(logged.toString(), logged.any { "ask job j1 FAILED: 39 characters" in it })
+        assertTrue(logged.toString(), logged.any { "ask job j1: job FAILED, 39 characters" in it })
         assertFalse("$logged $outcome", "Grumbark" in "$logged $outcome")
+    }
+
+    private fun refusal(code: Int, body: String) = MockResponse.Builder().code(code).body(body).build()
+
+    private suspend fun forTheLogOf(service: HttpAskService = service()) =
+        (service.ask(request) as AskOutcome.Failed).forTheLog
+
+    @Test
+    fun `a busy home server, a lost one and a missing token can still be told apart in the log`() = runTest {
+        server.enqueue(refusal(503, "busy"))
+        assertEquals("❌ The home server said no (HTTP 503)", forTheLogOf())
+        server.enqueue(refusal(404, """{"error":"no such route: POST /ask"}"""))
+        assertEquals("⚠️ The home server needs updating for this", forTheLogOf())
+        assertEquals("❌ Not signed in to the home server", forTheLogOf(service(token = "")))
+        server.enqueue(job("failed"))
+        assertEquals("❌ No answer", forTheLogOf())
+    }
+
+    @Test
+    fun `what a home server wrote itself is a length after its code, also in the lines of the call`() = runTest {
+        val before = Diag.sink
+        val logged = CopyOnWriteArrayList<String>()
+        Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
+        try {
+            server.enqueue(refusal(422, """{"error":"cannot do a Grumbark film"}"""))
+            assertEquals("HTTP 422, 27 characters", forTheLogOf())
+            server.enqueue(refusal(200, "a Grumbark film and no JSON"))
+            assertEquals("❌ The home server's answer made no sense", forTheLogOf())
+        } finally {
+            Diag.sink = before
+        }
+        assertTrue(logged.toString(), logged.any { "HTTP 422" in it })
+        assertTrue(logged.toString(), logged.none { "Grumbark" in it })
+    }
+
+    @Test
+    fun `a reason that nobody vouched for counts as a quote`() {
+        assertEquals("15 characters", AskOutcome.Failed("a Grumbark film").forTheLog)
+        assertEquals("Failed(15 characters)", AskOutcome.Failed("a Grumbark film").toString())
     }
 
     @Test
@@ -103,7 +142,7 @@ class HttpAskServiceTest {
                 giveUpMs = 5,
                 clock = { ticks++ },
             )
-        assertEquals(AskOutcome.Failed("❌ The home server took too long"), slow.ask(request))
+        assertEquals(AskOutcome.Failed("❌ The home server took too long", WhoseWords.Totums), slow.ask(request))
     }
 
     @Test
@@ -120,7 +159,7 @@ class HttpAskServiceTest {
             giveUpMs = 1_500,
         )
 
-        assertEquals(AskOutcome.Failed(JOB_LOST_MESSAGE), lost.ask(request))
+        assertEquals(AskOutcome.Failed(JOB_LOST_MESSAGE, WhoseWords.Totums), lost.ask(request))
         assertTrue("polled ${server.requestCount} times", server.requestCount <= 3)
     }
 }

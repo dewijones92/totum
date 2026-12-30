@@ -16,7 +16,7 @@ public interface AskService {
     public suspend fun vet(request: VetRequest, progress: (elapsedMs: Long) -> Unit = {}): AskOutcome<VetAnswer>
 
     public suspend fun uploadState(id: String, packed: ByteArray): AskOutcome<StateReceipt> =
-        AskOutcome.Failed("❌ This build cannot send your app's data")
+        AskOutcome.Failed("❌ This build cannot send your app's data", WhoseWords.Totums)
 }
 
 public const val JOB_LOST_MESSAGE: String = "⚠️ The home server restarted; ask again"
@@ -24,13 +24,38 @@ public const val JOB_LOST_MESSAGE: String = "⚠️ The home server restarted; a
 public sealed interface AskOutcome<out T> {
     public data class Answered<T>(val value: T, val elapsedMs: Long) : AskOutcome<T>
 
-    /** [reason] is for the screen: what an AI got wrong can quote what it was asked. A log says [forTheLog] instead. */
-    public data class Failed(val reason: String) : AskOutcome<Nothing> {
-        public val forTheLog: String get() = "${reason.length} characters"
+    /** [reason] is for the screen. A log says [forTheLog], because a reason can quote what an AI was asked. */
+    public data class Failed(val reason: String, val whose: WhoseWords = WhoseWords.Others()) : AskOutcome<Nothing> {
+        public val forTheLog: String get() = when (whose) {
+            WhoseWords.Totums -> reason
+            is WhoseWords.Others -> listOfNotNull(whose.after, "${reason.length} characters").joinToString()
+        }
 
         override fun toString(): String = "Failed($forTheLog)"
     }
 }
+
+/** Who wrote the reason of an [AskOutcome.Failed]. Said where it is made; when nobody says it, it is [Others]. */
+public sealed interface WhoseWords {
+    /** Fixed words of Totum's own, which quote nothing. Never for a text with something of an answer in it. */
+    public data object Totums : WhoseWords
+
+    /** The home server's, an AI's or not known. [after] is what is safe to log of it: a state, an HTTP code. */
+    public data class Others(val after: String? = null) : WhoseWords
+}
+
+internal val TOOK_TOO_LONG = AskOutcome.Failed("❌ The home server took too long", WhoseWords.Totums)
+internal val JOB_LOST = AskOutcome.Failed(JOB_LOST_MESSAGE, WhoseWords.Totums)
+
+internal fun HomeAnswer.No.failed(): AskOutcome.Failed =
+    AskOutcome.Failed(reason, if (saysOwnWords) WhoseWords.Totums else WhoseWords.Others(httpCode?.let { "HTTP $it" }))
+
+internal fun failedJob(state: JobState, error: String?): AskOutcome.Failed =
+    if (error == null) {
+        AskOutcome.Failed("❌ No answer", WhoseWords.Totums)
+    } else {
+        AskOutcome.Failed("❌ $error", WhoseWords.Others("job $state"))
+    }
 
 public class HttpAskService(
     private val client: OkHttpClient,
@@ -40,7 +65,7 @@ public class HttpAskService(
     private val giveUpMs: Long = GIVE_UP_MS,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : AskService {
-    private val pi = HomePiCall(client, token, "ask")
+    private val pi = HomePiCall(client, token, "ask", quotesAnswers = false)
 
     override suspend fun ask(request: AskRequest, progress: (Long) -> Unit): AskOutcome<AskAnswer> =
         run("ask", AskJson.encodeToString(AskRequest.serializer(), request), progress) { it.ask }
@@ -61,7 +86,7 @@ public class HttpAskService(
                 Diag.log("ask", "state $id uploaded: ${packed.size} bytes packed in ${clock() - began}ms")
                 AskOutcome.Answered(answer.value, clock() - began)
             }
-            is HomeAnswer.No -> AskOutcome.Failed(answer.reason)
+            is HomeAnswer.No -> answer.failed()
         }
     }
 
@@ -73,7 +98,7 @@ public class HttpAskService(
     ): AskOutcome<T> {
         val started = when (val answer = post(path, body)) {
             is HomeAnswer.Ok -> answer.value
-            is HomeAnswer.No -> return AskOutcome.Failed(answer.reason)
+            is HomeAnswer.No -> return answer.failed()
         }
         Diag.log("ask", "$path job ${started.id} started")
         var job = started
@@ -82,7 +107,7 @@ public class HttpAskService(
             val waited = clock() - began
             if (waited >= giveUpMs) {
                 Diag.warn("ask", "$path job ${job.id} still running after ${waited}ms; giving up")
-                return AskOutcome.Failed("❌ The home server took too long")
+                return TOOK_TOO_LONG
             }
             delay(pollMs)
             val polled = poll(job.id)
@@ -92,7 +117,7 @@ public class HttpAskService(
                     "$path job ${job.id}: the home server no longer knows it (HTTP 404), so it restarted " +
                         "and the job is lost",
                 )
-                return AskOutcome.Failed(JOB_LOST_MESSAGE)
+                return JOB_LOST
             }
             job = (polled as? HomeAnswer.Ok)?.value ?: job
             progress(job.elapsedMs)
@@ -101,9 +126,7 @@ public class HttpAskService(
         return when {
             job.state == JobState.DONE && value != null -> AskOutcome.Answered(value, job.elapsedMs)
             else -> {
-                val failed = AskOutcome.Failed("❌ ${job.error ?: "No answer"}")
-                Diag.warn("ask", "$path job ${job.id} ${job.state}: ${failed.forTheLog}")
-                failed
+                failedJob(job.state, job.error).also { Diag.warn("ask", "$path job ${job.id}: ${it.forTheLog}") }
             }
         }
     }

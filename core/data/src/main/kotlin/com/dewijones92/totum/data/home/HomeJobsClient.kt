@@ -26,7 +26,10 @@ public sealed interface HomeAnswer<out T> {
         val piTooOld: Boolean = false,
         /** This part of the home server was never set up, in its own clear word: [NotSetUpAnswer]. */
         val notSetUp: Boolean = false,
-    ) : HomeAnswer<Nothing>
+    ) : HomeAnswer<Nothing> {
+        /** [reason] is one of Totum's fixed sentences, so it quotes nothing of what the home server wrote. */
+        public val saysOwnWords: Boolean get() = HomePiCall.isOwnSentence(reason, httpCode)
+    }
 }
 
 public interface HomeJobsApi {
