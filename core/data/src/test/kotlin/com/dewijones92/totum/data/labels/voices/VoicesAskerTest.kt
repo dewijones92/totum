@@ -58,6 +58,7 @@ class VoicesAskerTest {
         val fetchedFor = mutableListOf<String>()
         val sent = mutableListOf<String>()
         var whileFetching: suspend () -> Unit = {}
+        var answerTo: () -> AskOutcome<VoicesAnswer>? = { null }
 
         override fun whyNotNow() = why
         override suspend fun saved(item: PlayableItem) = onThePhone
@@ -68,7 +69,7 @@ class VoicesAskerTest {
         }
 
         override suspend fun sections(item: PlayableItem) = skips
-        override suspend fun ask(request: VoicesRequest) = says.also { sent += request.text }
+        override suspend fun ask(request: VoicesRequest) = (answerTo() ?: says).also { sent += request.text }
     }
 
     private val outside = Outside()
@@ -226,6 +227,22 @@ class VoicesAskerTest {
         asking.asker.round { items(5) }
         assertEquals(VoicesOutcome.SEVERAL, outcomeOf("made-up-5"))
         assertEquals("no captions are fetched twice", items(5).map { it.item.id.value }, outside.fetchedFor)
+    }
+
+    @Test
+    fun `a piece that gets no answer twice goes behind the others, and its captions are not fetched again`() = runTest {
+        val asking = Asking(this)
+        outside.answerTo = { if (outside.fetchedFor.size == 1) AskOutcome.Failed("no structured answer") else null }
+        repeat(2) {
+            asking.asker.round { items(3) }
+            later += 3_600_000
+        }
+        assertEquals(listOf("made-up-1"), outside.fetchedFor)
+
+        asking.asker.round { items(3) }
+        assertEquals(items(3).map { it.item.id.value }, outside.fetchedFor)
+        assertEquals(VoicesOutcome.SEVERAL, outcomeOf("made-up-2"))
+        assertEquals("asked again as the last one", VoicesOutcome.SEVERAL, outcomeOf("made-up-1"))
     }
 
     @Test

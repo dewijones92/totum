@@ -55,7 +55,7 @@ public class VoicesAsker(
     /** Pieces the home server did not answer for, so that asking again fetches no captions again. Never on disk. */
     private val unanswered = HashMap<MediaItemId, Piece>()
 
-    private class Piece(val text: String, val from: WordsFrom)
+    private class Piece(val text: String, val from: WordsFrom, var failures: Int = 0)
 
     private sealed interface Step {
         data class Noted(val note: VoicesNote) : Step
@@ -114,12 +114,13 @@ public class VoicesAsker(
         )
     }
 
+    /** The nearest first. A piece without an answer twice goes behind the others: it can be the piece and not the server. */
     private suspend fun dueOf(items: List<PlayableItem>, tried: Set<MediaItemId>): List<PlayableItem> {
         val known = book.knownNow()
         return items.filter {
             it.item.id !in tried && it.item.canHaveLabels && known.of(it.item).voices == null &&
                 notes.isDue(it.item.id)
-        }
+        }.sortedBy { item -> unanswered[item.item.id]?.failures?.takeIf { it >= ENOUGH_FAILURES } ?: 0 }
     }
 
     private suspend fun whyRest(): String? = when {
@@ -163,7 +164,10 @@ public class VoicesAsker(
         notes.countPiece()
         unanswered[item.item.id] = piece
         return when (val answered = sources.ask(VoicesRequest(piece.text))) {
-            is AskOutcome.Failed -> stopAfter(answered.reason)
+            is AskOutcome.Failed -> {
+                piece.failures++
+                stopAfter(answered.reason)
+            }
             is AskOutcome.Answered -> {
                 unanswered.remove(item.item.id)
                 val several = answered.value.says == VoicesSaid.SEVERAL
@@ -207,6 +211,7 @@ public class VoicesAsker(
     private companion object {
         const val TAG = "labels"
         val REST = 1.hours
+        const val ENOUGH_FAILURES = 2
         const val UNKNOWN_TASK = "no such AI task"
     }
 }
