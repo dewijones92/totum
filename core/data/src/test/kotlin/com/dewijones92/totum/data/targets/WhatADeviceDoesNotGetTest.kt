@@ -13,6 +13,7 @@ import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.Step
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
+import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import org.junit.Assert.assertEquals
@@ -75,6 +76,9 @@ class WhatADeviceDoesNotGetTest {
         assertNull(captions(film.copy(captions = Captions("cy"), without = listOf(Without(Extra.BOOST)))))
         assertEquals(Unavailable.CAPTIONS_ARE_NOT_SENT, captions(film.copy(without = without)))
         assertEquals("nobody said why", Unavailable.CAPTIONS_ARE_NOT_SENT, captions(film))
+        val fromTheHomeServer = Step(StepKind.MADE_READY, StepState.CannotSee(Unseen.FETCHED_ELSEWHERE))
+        val sentFromThere = film.copy(from = ComesFrom.PI, picture = Part.Unknown, steps = listOf(fromTheHomeServer))
+        assertEquals(Unavailable.CAPTIONS_ARE_NOT_SENT, captions(sentFromThere))
         assertEquals(Unavailable.PLAYS_ONLY_THE_SOUND, captions(film.copy(picture = Part.NotThere)))
         val listening = film.copy(picture = Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR)))
         assertEquals(Unavailable.PLAYS_ONLY_THE_SOUND, captions(listening))

@@ -195,6 +195,14 @@ class WhatIsToldOfTheCaptionsTest {
     }
 
     @Test
+    fun `a stream with no place for them gives none to a device that is told while it plays either`() {
+        get(passedOn(ONE_PICTURE, format = CastFormat.DASH))
+
+        assertFalse(told.hasAllCaptions)
+        assertNull(told.captions)
+    }
+
+    @Test
     fun `whoever only listens to a stream that is passed on is sent nothing anew for other captions`() {
         passedOn(VARIANTS, listening = true)
 
