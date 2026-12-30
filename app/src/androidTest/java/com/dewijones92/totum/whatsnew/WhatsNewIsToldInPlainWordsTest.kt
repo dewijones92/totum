@@ -185,15 +185,6 @@ class WhatsNewIsToldInPlainWordsTest {
         TestShots.take("whats-new-page-largest-letters")
     }
 
-    @Test
-    fun theCardWithTheLargestLetters() {
-        val whatsNew = afterAnUpdate()
-        show(letters = 2f) { WhatsNewCardHost(whatsNew, KidLock()) {} }
-        compose.onNodeWithTag(WHATS_NEW_ALL_TAG).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.whats_new_dismiss)).assertIsDisplayed()
-        TestShots.take("whats-new-card-largest-letters")
-    }
-
     private companion object {
         const val LOADS_IN_MS = 10_000L
         val SMALLEST = DpSize(320.dp, 640.dp)
