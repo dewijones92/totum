@@ -51,7 +51,8 @@ first call after the answer. A word that is not known is a visit.
   phone's name stays in its list until somebody forgets it there.
 
 **The TV's clock.** Only a visit goes by it. While the clock is more than 2 hours before the visit began, the visit opens nothing and is not forgotten: a TV that
-was just switched on may not know the time yet. It tells the phone to try again, and not that it is over. A clock that jumps forward ends a visit early, never late.
+was just switched on may not know the time yet. The phone keeps the visit and says that the date and time on the TV are wrong, with the
+way out: set them there, or forget the phone in the settings of Totum TV and pair again. A clock that jumps forward ends a visit early, never late.
 
 ## To be joined with other work
 

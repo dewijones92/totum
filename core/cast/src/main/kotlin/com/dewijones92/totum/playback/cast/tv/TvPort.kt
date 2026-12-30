@@ -65,7 +65,7 @@ public class TvPort(
     private fun once(request: HttpRequest, query: Map<String, String>): HttpReply {
         val phone = phoneOf(query)
         if (phone == null || phone.isTooEarly) {
-            val why = if (phone == null) TvRefusal.NOT_PAIRED else TvRefusal.TOO_LATE
+            val why = if (phone == null) TvRefusal.NOT_PAIRED else TvRefusal.CLOCK_BEHIND
             Diag.warn(TAG, "dewidebug ${request.from} asked for a one-use number, but: $why [clock=${today()}]")
             return no(TvNo(why.name))
         }
@@ -85,7 +85,8 @@ public class TvPort(
         val once = query["once"].orEmpty()
         val port = query["port"]?.toIntOrNull()?.takeIf { it in PORTS }
         val refusal = when {
-            !numbers.use(once) || phone.isTooEarly -> TvRefusal.TOO_LATE
+            !numbers.use(once) -> TvRefusal.TOO_LATE
+            phone.isTooEarly -> TvRefusal.CLOCK_BEHIND
             port == null -> TvRefusal.NOT_UNDERSTOOD
             else -> null
         }
