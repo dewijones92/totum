@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Testing
@@ -23,6 +23,15 @@ an order of magnitude out.
 `:core:cast` was exempt until its tests reached 75% and is now held by the gate: 63.8% on 2026-11-07
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
+
+## A video kept at home, and what the captions button says (30 Dec 2026, ADRs 16 and 232)
+
+| What | Test |
+|---|---|
+| A video kept at home skips its sponsor parts and has captions, played now or waiting in line; without its picture nobody looks captions up; a film that follows without a gap keeps the captions from the file beside it | `:app` `AVideoKeptAtHomeHasAllOfItTest` (5) |
+| The first play waits for the captions, three seconds at most; a slow look-up serves the next play; one without captions is not waited for twice; two that ask at once share a look-up | `:core:data` `CaptionsOfHomeCopiesTest` (5) |
+| What is shown for a language: that one, or else its cousin, however the codes are written | `:core:cast` `CaptionPickTest` (1 new) |
+| Tile, icon and menu say Off for a language that the item does not have, and name the cousin that is shown | instrumented `:app` `TheCaptionsButtonSaysWhatIsShownTest` (3) |
 
 ## My devices: who is signed in to the home server (29 Dec 2026, ADR 341)
 
