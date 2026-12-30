@@ -1,0 +1,83 @@
+name: The kids' ride, measured and filmed
+
+on:
+  push:
+    branches: [scratch/kids-smooth]
+
+concurrency:
+  group: kids-smooth
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+
+jobs:
+  ride:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: ./gradlew --no-daemon --continue :lib:kids:test :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          script: |
+            tools/ci/emulator-ready.py
+            adb logcat -G 16M
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.dewijones92.totum.kids.RideMeasured -Pandroid.testInstrumentationRunnerArguments.shots=no-heads-ups && ok=0 || ok=1; mkdir -p out; adb logcat -d -s SMOOTH > out/smooth.txt; cat out/smooth.txt; exit $ok
+      - name: Films and sheets
+        if: always()
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y imagemagick ffmpeg > /dev/null
+          mkdir -p out shots
+          find . -path '*connected_android_test_additional_output*' -name 'film*.png' -exec cp {} shots/ \;
+          for film in $(ls shots | sed 's/-[0-9]*\.png$//' | sort -u); do
+            mkdir -p "small/$film"
+            for shot in shots/$film-*.png; do
+              case "$film" in
+                filmtablet*) crop=1080x676+0+0 ;;
+                filmsideways*) crop=1080x486+0+0 ;;
+                *) crop=1080x2400+0+0 ;;
+              esac
+              convert "$shot" -crop $crop +repage "small/$film/$(basename "$shot")"
+            done
+            i=0; mkdir -p "frames/$film"; for s in small/$film/*.png; do cp "$s" "frames/$film/$(printf %03d $i).png"; i=$((i+1)); done
+            rate=4; [ "$film" = filmtablet-PATCH-0 ] && rate=8
+            ffmpeg -loglevel error -framerate $rate -i "frames/$film/%03d.png" -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p" "out/$film.mp4" || true
+            case "$film" in
+              filmphone*) montage -label '%t' small/$film/*.png -resize 230x -tile 8x3 -geometry +4+4 "out/$film-%02d.png" ;;
+              *) montage -label '%t' small/$film/*.png -resize 470x -tile 4x6 -geometry +4+4 "out/$film-%02d.png" ;;
+            esac
+          done
+          ls out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ride
+          path: |
+            out
+            **/build/outputs/androidTest-results/**/*.xml
+            **/build/test-results/test/*.xml
