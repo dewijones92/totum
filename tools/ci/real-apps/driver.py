@@ -634,8 +634,9 @@ class Bench:
         if heard_at is None or heard_at > second + HEARD_WITHIN_S:
             raise Red(f"the boost was pressed at second {second} of the film and only heard at second {heard_at}, "
                       f"after what {self.receiver.name} had fetched before")
-        # A receiver with little in hand gets the new sound soon by itself, and that proves nothing.
-        if times_sent_again(self.totum_wrote()) == sent_before:
+        # A receiver with little in hand gets the new sound soon by itself, and that proves nothing. Android drops the
+        # oldest lines of a full log, so fewer than before is no sign of a new one either.
+        if times_sent_again(self.totum_wrote()) <= sent_before:
             raise Red(f"the film got louder at second {heard_at}, but Totum did not send it again")
         first = self.film_runs(max(second - 2, 0), int(second + took + 10))
         self.note(f"the film went on at second {first}, at {self.loudness() or quiet:.1f} dB")
