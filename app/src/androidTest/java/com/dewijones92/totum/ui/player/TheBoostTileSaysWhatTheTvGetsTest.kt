@@ -28,6 +28,7 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.sending.Captions
 import com.dewijones92.totum.domain.sending.Comes
 import com.dewijones92.totum.domain.sending.Extra
+import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.NewChoice
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
@@ -225,7 +226,12 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         saysOfTheCaptions(text(R.string.captions_maybe_not_shown, "Plain TV", "Cymraeg"))
 
         compose.runOnIdle { scanner.mutableDevices.value = listOf(overDlna.copy(alternatives = listOf(overAirPlay))) }
-        saysOfTheCaptions(text(R.string.captions_maybe_not_shown_try_dlna, "Plain TV", "Cymraeg"))
+        val orDlna = text(R.string.captions_maybe_not_shown_try_dlna, "Plain TV", "Cymraeg")
+        saysOfTheCaptions(orDlna)
+
+        val anew = Made.Converted(Shape("AC-3"), Why(Reason.NEARLY_EVERY_DEVICE_PLAYS_IT))
+        state = state.copy(sending = given.copy(sound = Part.Sent(Shape("AAC", channels = 2), anew)))
+        saysOfTheCaptions(text(R.string.captions_and_stereo_sound, orDlna))
         TestShots.take("captions-over-airplay")
 
         state = state.copy(sending = given.copy(captions = Captions("cy", fetched = true)))

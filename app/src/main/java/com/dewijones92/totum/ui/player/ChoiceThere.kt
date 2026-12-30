@@ -9,6 +9,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.PlayerFeature
 import com.dewijones92.totum.data.targets.Unavailable
 import com.dewijones92.totum.data.targets.mayNotShowCaptions
+import com.dewijones92.totum.data.targets.soundIsMadeIntoStereo
 import com.dewijones92.totum.data.targets.unavailable
 import com.dewijones92.totum.domain.sending.Comes
 import com.dewijones92.totum.domain.sending.NewChoice
@@ -26,7 +27,11 @@ internal sealed interface ChoiceThere {
     data class NotYet(override val device: String, val comes: Comes) : ChoiceThere
 
     /** The TV was given the captions, and has not asked for their words. */
-    data class MaybeNotShown(override val device: String, val takesDlnaToo: Boolean) : ChoiceThere
+    data class MaybeNotShown(
+        override val device: String,
+        val takesDlnaToo: Boolean,
+        val inStereo: Boolean,
+    ) : ChoiceThere
 }
 
 /** A control is lit where its choice counts, and that is so for all of them. A new choice may light up right away. */
@@ -56,9 +61,11 @@ internal fun PlaybackState.captionsThere(): ChoiceThere? =
 private fun PlaybackState.captionsMayNotBeShown(): ChoiceThere? {
     val nearby = LocalNearbyDevices.current?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
     val isPlayerOfThePi = LocalPlayerDestination.current != null
-    if (subtitleLanguage == null || isPlayerOfThePi || sending?.mayNotShowCaptions != true) return null
+    val sending = sending?.takeIf { it.mayNotShowCaptions }
+    if (subtitleLanguage == null || isPlayerOfThePi || sending == null) return null
     val ways = nearby.map { it.allOptions }.find { ways -> ways.any { it.name == castDeviceName } }.orEmpty()
-    return ChoiceThere.MaybeNotShown(deviceThere(), ways.any { it.protocol == DiscoveredProtocol.DLNA })
+    val takesDlnaToo = ways.any { it.protocol == DiscoveredProtocol.DLNA }
+    return ChoiceThere.MaybeNotShown(deviceThere(), takesDlnaToo, sending.soundIsMadeIntoStereo)
 }
 
 /** Null when it plays at the speed that was chosen. A new speed is never waited for. */
@@ -115,5 +122,5 @@ internal fun ChoiceThere.words(setting: String): String = when (this) {
         if (takesDlnaToo) R.string.captions_maybe_not_shown_try_dlna else R.string.captions_maybe_not_shown,
         device,
         setting,
-    )
+    ).let { if (inStereo) stringResource(R.string.captions_and_stereo_sound, it) else it }
 }

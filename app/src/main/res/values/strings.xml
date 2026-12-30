@@ -534,6 +534,8 @@
     <string name="choice_not_taken">⚠️ %1$s did not take this yet. Set to: %2$s</string>
     <string name="captions_maybe_not_shown">💬 Sent to %1$s over AirPlay, but not every TV shows captions that way. Set to: %2$s</string>
     <string name="captions_maybe_not_shown_try_dlna">💬 Sent to %1$s over AirPlay, but not every TV shows captions that way. If you see none, choose this TV again, with DLNA. Set to: %2$s</string>
+    <!-- %1$s is one of the two sentences above. -->
+    <string name="captions_and_stereo_sound">%1$s. The sound goes as stereo</string>
     <string name="settings_downloads_section">Downloads</string>
     <string name="settings_diagnostics_section">Diagnostics</string>
     <string name="settings_check_content">Check for new content now</string>

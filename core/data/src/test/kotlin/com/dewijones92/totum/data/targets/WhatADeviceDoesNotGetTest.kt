@@ -15,6 +15,7 @@ import com.dewijones92.totum.domain.sending.Without
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WhatADeviceDoesNotGetTest {
@@ -80,6 +81,17 @@ class WhatADeviceDoesNotGetTest {
         val without = SendWay.entries.filter { by(it).unavailable(PlayerFeature.CAPTIONS) != null }
 
         assertEquals(listOf(SendWay.TOTUM_TV), without)
+    }
+
+    @Test
+    fun `sound is only said to be made into stereo when it was made anew`() {
+        val stereo = Shape("AAC", channels = 2)
+        fun sent(what: Shape, made: Made) = talk.copy(sound = Part.Sent(what, made)).soundIsMadeIntoStereo
+        val converted = Made.Converted(Shape("AC-3"), Why(Reason.NEARLY_EVERY_DEVICE_PLAYS_IT))
+
+        assertTrue(sent(stereo, converted))
+        assertFalse(sent(stereo, Made.AsItIs))
+        assertFalse(sent(stereo.copy(channels = 1), converted))
     }
 
     @Test

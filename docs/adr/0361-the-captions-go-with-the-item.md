@@ -61,7 +61,8 @@ without words, and 0.7 s later again with them. In the version before it, it wen
   has it as a known gap. The button is lit there, because they were sent, and a report says that they were not fetched.
 - With captions on, a film goes to AirPlay as pieces that the phone makes, and not as its original file. The picture is copied as it is. **The sound
   is made anew**, as in all pieces: AAC in stereo at 160 kbit/s, so surround sound is lost while captions are on. It was already so for a
-  device that says over DLNA that it reads no subtitle files. The way out is
+  device that says over DLNA that it reads no subtitle files. The captions were asked for, and switching them off gives the original back. Over
+  AirPlay the line about the captions says that the sound goes as stereo. The way out is
   [a todo](../todos/the-sound-in-pieces-is-always-made-anew.md).
 - Not seen: any real TV. A device that says that it reads subtitle files and does not show them is not found out: the button is lit.
 - The TV app still [shows no captions](../todos/the-tv-app-shows-no-captions.md), and the button says so.

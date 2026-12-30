@@ -81,6 +81,9 @@ private fun Sending.captionsUnavailable(): Unavailable? = when {
 public val Sending.mayNotShowCaptions: Boolean
     get() = to.way == SendWay.AIRPLAY && captions?.fetched == false
 
+public val Sending.soundIsMadeIntoStereo: Boolean
+    get() = (sound as? Part.Sent)?.let { it.made is Made.Converted && it.what.channels == 2 } == true
+
 public fun TargetState.unavailableFeatures(): Map<PlayerFeature, Unavailable> =
     PlayerFeature.entries.mapNotNull { feature -> unavailable(feature)?.let { feature to it } }.toMap()
 
