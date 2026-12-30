@@ -62,9 +62,11 @@ seconds. This one does not: it is red and carries an install action, so it stays
 1. **⬇️ Download and install** first asks GitHub which release is the newest ("🔎 Asking GitHub…", 8 seconds at most), then
    fetches its `totum.apk` to `cacheDir/app-update/` (resumable `.part`; Cancel keeps it), with a bar in the progress strip
    and a notification. With no answer it fetches the newest release already known and says so. If the app turns out to be
-   up to date, the banner goes. An older download that is at least half here is finished first.
+   up to date, the banner goes. An older download is finished first when at least half of what it has to fetch is here.
    Only what is new in it is fetched, when that can be done: the banner then says "⬇️ Update 0.1.N · 17 MB instead of 55 MB", and the file that is put
    together has to have the SHA-256 of the released one. A `.pieces` file is kept when the connection breaks. Without enough free space nothing is fetched.
+   The installed version has to know how: 0.1.2022 is the last one that does not. So the update to the release after it still comes whole, and the first
+   small one is the update from that release to the next.
 2. The file is read with `getPackageArchiveInfo` and refused, deleted and explained unless it is Totum's package,
    signed, signed with the installed app's key and the release's version.
 3. **📲 Install v…** opens Android's installer on a `FileProvider` URI. The first time Android has not allowed installs

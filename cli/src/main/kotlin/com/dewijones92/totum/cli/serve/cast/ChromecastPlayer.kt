@@ -133,8 +133,6 @@ internal class ChromecastPlayer(
 
     @Volatile private var lastSeek: Pair<Long, Long>? = null
 
-    @Volatile private var startMissed: String? = null
-
     init {
         wake?.usedWhile { lastRequest != null }
         control.onLost = { reason ->
@@ -143,7 +141,7 @@ internal class ChromecastPlayer(
         }
         control.onTracks = { applyCaptions("the receiver listed its tracks") }
         control.onStartMissed = { tvMs ->
-            startMissed = startedFromTheBeginning(label, sourceMs(tvMs)).also { tv.notice = it }
+            tv.startMissed = startedFromTheBeginning(label, sourceMs(tvMs))
         }
         tv.onSourceUnreachable = ::sourceUnreachable
     }
@@ -214,14 +212,14 @@ internal class ChromecastPlayer(
         )
         play(request.copy(startAtMs = at))
         val note = "📉 $label's picture kept stalling, so it is now sent at ${step.toText}"
-        tv.notice = note
+        tv.note = note
         note
     }
 
     override fun play(request: PlayRequest) = synchronized(itemLock) {
         stop()
         lastRequest = request
-        tv.notice = null
+        tv.trouble = null
         unreachableWhy = null
         tellWhoItIs()
         if (request.still) return@synchronized playStill(request)
@@ -299,11 +297,11 @@ internal class ChromecastPlayer(
 
     private fun soundOnlyNote(request: PlayRequest) {
         if (control.showsPictures || !request.picture || !hasAPicture(request)) return
-        tv.notice = control.whySoundOnly ?: "🔈 $label plays the sound of this; it lists no video format it takes"
+        tv.note = control.whySoundOnly ?: "🔈 $label plays the sound of this; it lists no video format it takes"
         mediaId?.let { id ->
             tv.sendings?.about(id) { copy(picture = Part.LeftOut(Why(Reason.PLAYS_SOUND_ONLY))) }
         }
-        Diag.log("cast-target", "$label: ${request.title} has a picture, but the device takes sound only; ${tv.notice}")
+        Diag.log("cast-target", "$label: ${request.title} has a picture, but the device takes sound only; ${tv.note}")
     }
 
     private fun hasAPicture(request: PlayRequest): Boolean {
@@ -355,7 +353,7 @@ internal class ChromecastPlayer(
             )
         }
         lastSeek = tvMs to positionMs
-        if (tv.notice == startMissed) tv.notice = null
+        tv.startMissed = null
         control.seek(tvMs)
     }
 
@@ -374,6 +372,8 @@ internal class ChromecastPlayer(
         mediaId?.let(streams::release)
         mediaId = null
         lastRequest = null
+        tv.note = null
+        tv.startMissed = null
     }
 
     override val positionMs: Long?

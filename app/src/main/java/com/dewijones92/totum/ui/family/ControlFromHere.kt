@@ -111,7 +111,7 @@ private fun AskDialog(
                     PinField(
                         pin,
                         onPinChange = { pin = it },
-                        onSubmit = { if (!busy) go() },
+                        onSubmit = { if (!busy && pin.isNotBlank()) go() },
                         stringResource(R.string.family_there_number),
                         Modifier.testTag(NUMBER_TAG),
                     )

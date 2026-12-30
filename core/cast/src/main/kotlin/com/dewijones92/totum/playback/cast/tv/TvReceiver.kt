@@ -8,7 +8,11 @@ import com.dewijones92.totum.playback.cast.tv.dlna.Sender
 import com.dewijones92.totum.playback.cast.tv.dlna.SenderMemory
 
 public sealed interface TvFace {
-    public data class Waiting(val name: String, val phones: Int, val lost: String? = null) : TvFace
+    public data class Waiting(
+        val name: String,
+        val phones: List<KnownPhone> = emptyList(),
+        val lost: String? = null,
+    ) : TvFace
 
     public data class Pairing(val shown: TvPairingShown) : TvFace
 
@@ -38,6 +42,7 @@ public class TvReceiver(
     private val player: TvPlayer,
     private val timings: TvTimings = TvTimings(),
     private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MS },
+    private val today: () -> Long = System::currentTimeMillis,
     newPin: () -> String = TvPairing::randomPin,
     private val onScreen: () -> Boolean = { true },
     senders: SenderMemory = NobodyElse,
@@ -71,11 +76,14 @@ public class TvReceiver(
         },
     )
 
+    private val visits = TvVisits(memory, clock, today, onOver = ::forget)
+
     private val port = TvPort(
         about = { facts().let { TvAbout(it.id, it.name, TvWire.VERSION, TvWire.OLDEST_UNDERSTOOD) } },
         pairing = pairing,
         memory = memory,
         clock = clock,
+        today = today,
         onInvited = ::invited,
     )
 
@@ -87,6 +95,7 @@ public class TvReceiver(
             others.onHeard()
             draw()
         }
+        endVisits()
         val bound = server.start(preferredPort)
         Diag.log(TAG, "dewidebug this TV waits for a phone on port $bound [paired phones=${memory.phones().size}]")
         draw()
@@ -107,16 +116,35 @@ public class TvReceiver(
         return true
     }
 
-    public fun forgetPhones() {
-        Diag.log(TAG, "dewidebug forgetting ${memory.phones().size} paired phone(s)")
-        memory.forgetAll()
+    public fun forgetEverything() {
+        val phones = memory.phones()
+        Diag.log(TAG, "dewidebug forgetting everything: ${phones.size} paired phone(s), and what other apps may do")
+        pairing.cancel()
+        phones.forEach { forget(it.id) }
         session?.leave()
+        others.forgetAll()
+        lost = null
         draw()
+    }
+
+    public fun forget(phoneId: String) {
+        val phone = memory.phones().firstOrNull { it.id == phoneId } ?: return
+        Diag.log(TAG, "dewidebug ${phone.inLogs} is forgotten")
+        memory.forget(phoneId)
+        session?.takeIf { it.phoneId == phoneId }?.leave()
+        if (lost == phone.name) lost = null
+        draw()
+    }
+
+    private fun endVisits() {
+        session?.let { visits.sees(it, player.now().playing) }
+        visits.look()
     }
 
     public fun tick() {
         pairing.tick()
         others.tick()
+        if (visits.isTimeToLook) endVisits()
         if (session == null && others.isPlaying) draw()
     }
 
@@ -139,6 +167,7 @@ public class TvReceiver(
     @Synchronized
     private fun invited(invitation: TvInvitation) {
         val before = session
+        before?.let { visits.ends(it, player.now().playing) }
         session = null
         before?.leave()
         others.aPhoneComes()
@@ -161,6 +190,7 @@ public class TvReceiver(
     @Synchronized
     private fun over(ended: TvSession, why: TvOver) {
         if (session !== ended) return
+        visits.ends(ended, player.now().playing)
         session = null
         lost = ended.phone.takeIf { why == TvOver.LOST }
         player.stop()
@@ -182,7 +212,7 @@ public class TvReceiver(
         val loaded = current?.loaded
         return when {
             shown != null -> TvFace.Pairing(shown)
-            current == null -> others.face ?: TvFace.Waiting(facts().name, memory.phones().size, lost)
+            current == null -> others.face ?: TvFace.Waiting(facts().name, memory.phones().map { it.known }, lost)
             loaded == null -> TvFace.Ready(current.phone, current.coming)
             else -> playing(current, loaded)
         }

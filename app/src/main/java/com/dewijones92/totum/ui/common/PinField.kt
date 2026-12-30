@@ -24,6 +24,6 @@ internal fun PinField(
     label = { Text(label) },
     singleLine = true,
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-    keyboardActions = KeyboardActions(onDone = { if (pin.isNotBlank()) onSubmit() }),
+    keyboardActions = KeyboardActions(onDone = { onSubmit() }),
     modifier = modifier.fillMaxWidth(),
 )

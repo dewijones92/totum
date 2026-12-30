@@ -1,9 +1,9 @@
 package com.dewijones92.totum.cli.serve.targets
 
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsJson
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

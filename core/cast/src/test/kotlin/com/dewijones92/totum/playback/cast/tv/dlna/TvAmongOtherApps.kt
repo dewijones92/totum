@@ -78,6 +78,8 @@ internal class TvAmongOtherApps(vararg allowed: String, door: HttpDoor = Everybo
 
     fun pairedSecret(): String = memory.phones().single().secret
 
+    fun pairedPhone(): String? = memory.phones().singleOrNull()?.name
+
     fun later(ms: Long) {
         aheadMs.addAndGet(ms)
         receiver.tick()

@@ -312,4 +312,10 @@ internal enum class SettingsRow(
         R.string.settings_overnight_summaries_summary,
         "tldr summary chapters night pre-summarise transcript ai home server",
     ),
+    ASK_WHO_TALKS(
+        R.string.settings_ask_who_talks,
+        R.string.settings_feed_section,
+        R.string.settings_ask_who_talks_summary,
+        "label conversation interview several people monologue transcript ai home server",
+    ),
 }

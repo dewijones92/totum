@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast.family
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.tv.PairedPhone
+import com.dewijones92.totum.playback.cast.tv.StayChoice
 import com.dewijones92.totum.playback.cast.tv.TvAnswer
 import com.dewijones92.totum.playback.cast.tv.TvCalls
 import com.dewijones92.totum.playback.cast.tv.TvMemory
@@ -23,7 +24,11 @@ class FamilyDoorTest {
             kept += phone
         }
 
-        override fun forgetAll() = kept.clear()
+        override fun renew(phone: PairedPhone) = Unit
+
+        override fun forget(phoneId: String) {
+            kept.removeAll { it.id == phoneId }
+        }
     }
     private val shown = mutableListOf<TvPairingShown?>()
     private val door = FamilyDoor({ "tablet" }, { "Example Tablet" }, memory, { 0L }) { shown += it }
@@ -64,6 +69,16 @@ class FamilyDoorTest {
 
         door.open()
         assertTrue(asks("phone-2") is TvAnswer.Yes)
+    }
+
+    @Test
+    fun `whoever agrees stays, also when it says that it is only a visit`() {
+        door.open()
+        val asked = (asks("phone-1") as TvAnswer.Yes).value
+        val pin = shown.filterIsInstance<TvPairingShown.Pin>().last().pin
+
+        assertTrue(calls("phone-1").finishPairing(asked, "phone-1", pin, StayChoice.VISIT) is TvAnswer.Yes)
+        assertEquals(listOf(null), kept.map { it.visit })
     }
 
     @Test

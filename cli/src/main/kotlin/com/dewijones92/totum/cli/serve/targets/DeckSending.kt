@@ -1,7 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.cli.serve.KaraokeHidden
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
@@ -19,6 +18,7 @@ import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.failure
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.SendingRecorder
 

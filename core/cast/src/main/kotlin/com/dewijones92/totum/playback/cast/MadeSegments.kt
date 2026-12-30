@@ -53,6 +53,11 @@ internal class MadeSegments(private val name: String, private val keep: SegmentK
         window[segment] = bytes
     }
 
+    fun forgetAll() {
+        window.clear()
+        kept.clear()
+    }
+
     fun retainWindow(wanted: (Int) -> Boolean) {
         window.keys.retainAll(wanted)
     }

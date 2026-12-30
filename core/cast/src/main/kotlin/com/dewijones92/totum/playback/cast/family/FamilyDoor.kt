@@ -5,6 +5,7 @@ import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.HttpRequest
 import com.dewijones92.totum.playback.cast.control.UpnpAnswer
 import com.dewijones92.totum.playback.cast.control.UpnpHttp
+import com.dewijones92.totum.playback.cast.tv.PairedPhone
 import com.dewijones92.totum.playback.cast.tv.TvAbout
 import com.dewijones92.totum.playback.cast.tv.TvCalls
 import com.dewijones92.totum.playback.cast.tv.TvMemory
@@ -33,7 +34,7 @@ public class FamilyDoor(
 
     private val pairing = TvPairing(
         tvId = id,
-        memory = memory,
+        memory = lasting(memory),
         clock = clock,
         whyNotNow = { TvRefusal.NOT_ON_SCREEN.takeUnless { isOpen } },
         inLog = { id, _ -> id.filterNot(Char::isISOControl) },
@@ -75,6 +76,12 @@ public class FamilyDoor(
 
     public companion object {
         private const val TAG = "family"
+
+        /** Nobody visits a device of their own: whoever has agreed stays until one of the two ends it. */
+        private fun lasting(memory: TvMemory) = object : TvMemory by memory {
+            override fun keep(phone: PairedPhone) = memory.keep(PairedPhone(phone.id, phone.name, phone.secret))
+        }
+
         private const val SHUT = 403
         private val PAIRING = setOf(TvWire.ABOUT, TvWire.PAIR_START, TvWire.PAIR_FINISH)
 

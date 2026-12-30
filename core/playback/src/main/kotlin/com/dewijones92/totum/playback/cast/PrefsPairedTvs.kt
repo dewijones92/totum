@@ -5,11 +5,18 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.edit
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.cast.tv.PairedTv
 import com.dewijones92.totum.playback.cast.tv.PairedTvs
 import com.dewijones92.totum.playback.cast.tv.RememberedTv
+import com.dewijones92.totum.playback.cast.tv.StayChoice
+import com.dewijones92.totum.playback.cast.tv.TvStay
 import java.util.UUID
 
-public class PrefsPairedTvs(private val context: Context, prefsName: String = PREFS_NAME) : PairedTvs {
+public class PrefsPairedTvs(
+    private val context: Context,
+    prefsName: String = PREFS_NAME,
+    clock: () -> Long = System::currentTimeMillis,
+) : PairedTvs(clock) {
     private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
     override val phoneId: String
@@ -22,22 +29,35 @@ public class PrefsPairedTvs(private val context: Context, prefsName: String = PR
         get() = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
             ?.takeIf { it.isNotBlank() } ?: Build.MODEL
 
-    override fun secretFor(tvId: String): String? = prefs.getString(TV + tvId, null)
+    override fun read(tvId: String): PairedTv? {
+        val secret = prefs.getString(TV + tvId, null) ?: return null
+        val stay = prefs.getString(STAY + tvId, null)
+            ?.let { if (it == MINE) TvStay.Mine else TvStay.Visit(it.toLongOrNull() ?: 0L) }
+        val said = prefs.getString(SAID + tvId, null)
+        return PairedTv(secret, stay, StayChoice.entries.firstOrNull { it.name == said })
+    }
 
-    override fun keep(tvId: String, secret: String) {
-        prefs.edit { putString(TV + tvId, secret) }
-        Diag.log(TAG, "dewidebug this phone is paired with the TV $tvId now")
+    override fun write(tvId: String, tv: PairedTv): Unit = prefs.edit {
+        putString(TV + tvId, tv.secret)
+        when (val stay = tv.stay) {
+            null -> remove(STAY + tvId)
+            TvStay.Mine -> putString(STAY + tvId, MINE)
+            is TvStay.Visit -> putString(STAY + tvId, stay.untilMs.toString())
+        }
+        putString(SAID + tvId, tv.said?.name)
     }
 
     override fun forget(tvId: String) {
         prefs.edit {
             remove(TV + tvId)
             remove(PLACE + tvId)
+            remove(STAY + tvId)
+            remove(SAID + tvId)
         }
         Diag.log(TAG, "dewidebug this phone forgot the TV $tvId")
     }
 
-    override fun remembered(): List<RememberedTv> = prefs.all.keys.filter { it.startsWith(PLACE) }.mapNotNull { key ->
+    override fun places(): List<RememberedTv> = prefs.all.keys.filter { it.startsWith(PLACE) }.mapNotNull { key ->
         val said = prefs.getString(key, null).orEmpty().split('\n', limit = PLACE_PARTS)
         val port = said.getOrNull(1)?.toIntOrNull()?.takeIf { said.size == PLACE_PARTS }
         port?.let { RememberedTv(key.removePrefix(PLACE), name = said[2], host = said[0], port = it) }
@@ -55,6 +75,9 @@ public class PrefsPairedTvs(private val context: Context, prefsName: String = PR
         const val PHONE_ID = "phone_id"
         const val TV = "tv_"
         const val PLACE = "place_"
+        const val STAY = "stay_"
+        const val SAID = "said_"
+        const val MINE = "mine"
         const val PLACE_PARTS = 3
         const val TAG = "tv-receiver"
     }

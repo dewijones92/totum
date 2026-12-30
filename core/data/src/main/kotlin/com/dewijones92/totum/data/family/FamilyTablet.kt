@@ -85,7 +85,9 @@ public class FamilyTablet(
                 startAgain()
             }
 
-            override fun forgetAll() = controllers.all().forEach { controllers.forget(it.id) }
+            override fun renew(phone: PairedPhone) = Unit
+
+            override fun forget(phoneId: String) = controllers.forget(phoneId)
         },
         elapsed,
         onShown,

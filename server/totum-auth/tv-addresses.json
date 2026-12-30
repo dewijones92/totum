@@ -1,5 +1,5 @@
 {
-  "about": "What a Totum TV's token opens and what it does not (ADR 332). Read by the tests of the gate (server_test.py) and of totum serve (TvRoutesTest).",
+  "about": "What a Totum TV's token opens and what it does not (ADR 332). Read by the tests of the gate (server_test.py) and of totum serve (TvAddressTest).",
   "tv": "tv-0a1b2c3d-1111-4222-8333-444455556666",
   "other": "tv-0a1b2c3d-1111-4222-8333-444455556667",
   "session": "0123456789abcdef",

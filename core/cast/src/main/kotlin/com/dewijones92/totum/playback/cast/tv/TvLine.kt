@@ -17,7 +17,9 @@ internal class TvLine(
     private val unanswered = AtomicInteger()
     private var toldItIsLong = false
 
+    val phoneId: String get() = way.phoneId
     val phone: String get() = way.toWhom
+    val inLogs: String get() = way.inLogs
 
     fun hello(): UpnpAnswer? = call(
         "hello",
@@ -62,7 +64,7 @@ internal class TvLine(
         val inARow = unanswered.incrementAndGet()
         if (inARow == 1 || inARow % LOG_EVERY == 0) {
             val why = "${e.javaClass.simpleName}: ${e.message}"
-            Diag.warn(TAG, "dewidebug \"$phone\" did not answer $name ($why) [in a row=$inARow]")
+            Diag.warn(TAG, "dewidebug $inLogs did not answer $name ($why) [in a row=$inARow]")
         }
         null
     }

@@ -39,7 +39,7 @@ internal class TvHome(private val context: Context) {
     val tvId: String get() = memory.tvId
     private val facts by lazy { TvFacts(memory.tvId, tvName(), codecs(), panelHeight()) }
 
-    var face: TvFace by mutableStateOf(TvFace.Waiting("", 0))
+    var face: TvFace by mutableStateOf(TvFace.Waiting(""))
         private set
 
     var network by mutableStateOf(TvNetwork.THERE)

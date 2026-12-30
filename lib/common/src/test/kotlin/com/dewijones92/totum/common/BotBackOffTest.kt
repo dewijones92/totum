@@ -39,8 +39,10 @@ class BotBackOffTest {
     fun `a success resets it`() {
         backOff.refused("v")
         backOff.refused("v")
+        clock += 5
         backOff.served("w")
         assertNull(backOff.until.value)
+        assertEquals("when it refused is still known", 0L, backOff.refusedAt.value)
         backOff.refused("v")
         assertEquals(60_000L, backOff.until.value!! - clock)
     }
