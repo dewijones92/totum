@@ -1,18 +1,34 @@
 package com.dewijones92.totum.data.home
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class HomePiCallTest {
 
@@ -28,6 +44,46 @@ class HomePiCallTest {
     private fun pi(token: String = "device") = HomePiCall(OkHttpClient(), { token }, "test", misses)
 
     private fun get(path: String) = { Request.Builder().url(server.url(path)).get() }
+
+    /** Runs [then] with a call that has reached the server, which gives no answer before `answer` is counted down. */
+    private fun whileUnanswered(
+        request: () -> Request.Builder,
+        then: suspend CoroutineScope.(call: Job, answer: CountDownLatch) -> Unit,
+    ) {
+        val asked = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                asked.countDown()
+                answer.await(30, TimeUnit.SECONDS)
+                return MockResponse.Builder().code(200).body("{}").build()
+            }
+        }
+        try {
+            runBlocking {
+                val call = launch { pi().call("x", request) { it } }
+                assertTrue(withContext(Dispatchers.IO) { asked.await(10, TimeUnit.SECONDS) })
+                then(call, answer)
+            }
+        } finally {
+            answer.countDown()
+        }
+    }
+
+    @Test
+    fun `a question that is cancelled ends at once, also when the server never answers`() =
+        whileUnanswered(get("/x")) { call, _ ->
+            assertNotNull("still waiting", withTimeoutOrNull(5.seconds) { call.cancelAndJoin() })
+        }
+
+    @Test
+    fun `a command that is cancelled is still seen through`() =
+        whileUnanswered({ get("/x")().post("{}".toRequestBody()) }) { call, answer ->
+            assertNull("cut off", withTimeoutOrNull(500.milliseconds) { call.cancelAndJoin() })
+
+            answer.countDown()
+            assertNotNull("still waiting", withTimeoutOrNull(5.seconds) { call.join() })
+        }
 
     @Test
     fun `a plain reason gets a cross in front`() {

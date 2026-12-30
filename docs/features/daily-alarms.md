@@ -3,13 +3,13 @@ title: Daily alarms and reminders — asked each morning or nagging until done, 
 kind: feature
 area: side-quest
 status: built 2026-10-07 — ships switched off; reminders and the one-tap page built 2026-10-29, the fridge reminder on by default
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # Daily alarms
 
-**Ask (Dewi, 2026-10-07):** *"an alarm clock that asks me every day: do I want a half-five alarm to pick up
-my toddler?"* Decisions: [ADR 18](../adr/0018-daily-alarms.md), built on the reminder kit
+**Ask (Dewi, 2026-10-07):** an alarm clock that asks every day whether it should ring, for example an alarm at half past five.
+Decisions: [ADR 18](../adr/0018-daily-alarms.md), built on the reminder kit
 ([ADR 17](../adr/0017-reminder-kit-shared-by-side-quests.md)); backlog and answers:
 [todos/daily-alarms](../todos/daily-alarms.md).
 
@@ -116,7 +116,7 @@ The card's today line starts with an emoji per state: ⏳ waiting, ❓ asking, �
 title and a time. It rings like a daily alarm (full screen, tone, vibration, the voice saying its title and time,
 Snooze, Dismiss), shows on the pinned board (with Cancel), and leaves the list once it has rung, keeping its title as
 a recent. Also reachable from the app icon's long-press menu (**New alarm**), a **New alarm** Quick Settings tile, and
-an **Alarms** tile on the Library tab showing what rings next. Logged `dewidebug dailyalarm once-… one-off …`; reports
+the **Alarms** icon on the Library tab, which says what rings next ([ADR 342](../adr/0342-one-list-of-totums-parts-each-one-like-its-own-app.md)). Logged `dewidebug dailyalarm once-… one-off …`; reports
 carry `dailyAlarms.oneOffs` and `dailyAlarms.recentTitles` (counts only).
 
 **A one-off that comes back from a backup is set again (2026-12-25).** The backup holds the alarms, not their day. A one-off

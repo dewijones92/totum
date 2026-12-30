@@ -17,7 +17,7 @@ updated: 2026-12-27
 
 ## Context
 
-Four levels topped out quickly for a four-year-old, misses felt too similar to right taps, nothing celebrated clean first-try runs on the vehicles, and the child's own face appeared only on the game chooser and the games' locomotive.
+Four levels topped out quickly for a young child, misses felt too similar to right taps, nothing celebrated clean first-try runs on the vehicles, and the child's own face appeared only on the game chooser and the games' locomotive.
 
 ## Decision
 
@@ -63,5 +63,5 @@ Reusing the **one** `LocalDriver` / `TheDriver.kt` seam (`drawDriverFace`, `Face
 
 ## Alternatives not taken
 
-- **Numeric scores, countdowns or negative buzzers**: still unsuited to a 3–4 year old; clear visual/gentle-audio indicators and visual vehicle upgrades motivate without pressure.
+- **Numeric scores, countdowns or negative buzzers**: still unsuited to a young child; clear visual/gentle-audio indicators and visual vehicle upgrades motivate without pressure.
 - **Second photo storage or copy per scene**: every scene reads `LocalDriver` through `TheDriver.kt`, keeping privacy and rendering in one place.

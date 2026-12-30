@@ -1,16 +1,22 @@
 package com.dewijones92.totum.ui.kids
 
+import com.dewijones92.totum.kids.Begun
 import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.InPlace
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Lesson
 import com.dewijones92.totum.kids.Luggage
+import com.dewijones92.totum.kids.Movement
+import com.dewijones92.totum.kids.Progress
 import com.dewijones92.totum.kids.SilentKidsVoice
+import com.dewijones92.totum.kids.Step
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Tune
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.WordId
+import com.dewijones92.totum.kids.resize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -166,5 +172,28 @@ class TravelsTest {
             travels.tune == null
         }
         assertEquals(Chapter.MEADOW.stops + Stop.FIREWORKS, quiet)
+    }
+
+    @Test
+    fun `how a place went is noted only while it is played, and not under the scene that opens it`() {
+        var goes = Progress().resize(Movement.WIPE, Step.THIRD, setOf(Language.ENGLISH))
+        val grows = Grows({ goes }, setOf(Language.ENGLISH)) { goes = it(goes) }
+        val travels = Travels(Voyage(lesson = null, train = Stop.DIG), KidsSettings(), voice, emptySet(), grows) {}
+        travels.happens(InPlace.MISS)
+        travels.arrive(Stop.DIG, chosen = null)
+        assertEquals(Step.THIRD, travels.size)
+        travels.happens(InPlace.MISS)
+        assertEquals("a touch on the scene is no miss", Begun(Step.THIRD), goes.begun[Stop.DIG])
+        travels.told(Aside.Opens(Chapter.VALLEY))
+        travels.happens(InPlace.TOUCH)
+        travels.happens(InPlace.HELP)
+        assertEquals(Step.SECOND, goes.sizes[Movement.WIPE]?.step)
+        travels.toTheMap()
+        travels.arrive(Stop.DIG, chosen = null)
+        assertEquals("the place that was left is another size now", Step.THIRD, travels.size)
+        travels.finish(travels.voyage.luggage)
+        assertEquals(emptyMap<Stop, Begun>(), goes.begun)
+        travels.arrive(Stop.DIG, chosen = null)
+        assertEquals(Step.SECOND, travels.size)
     }
 }

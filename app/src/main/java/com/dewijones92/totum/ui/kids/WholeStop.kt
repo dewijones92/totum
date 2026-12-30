@@ -1,11 +1,15 @@
 package com.dewijones92.totum.ui.kids
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 
 @Composable
@@ -16,10 +20,15 @@ internal fun WholeStop(
     done: Boolean,
     first: List<String> = listOf(asked),
     ends: suspend () -> Unit = {},
+    asks: () -> Unit = { travels.say(first) },
     ground: @Composable () -> Unit,
     content: @Composable BoxScope.(Board) -> Unit,
 ) {
-    LaunchedEffect(Unit) { travels.say(first) }
+    val practice = LocalPractice.current
+    LaunchedEffect(Unit) {
+        practice.here.begins()
+        travels.say(first)
+    }
     LaunchedEffect(done) {
         if (!done) return@LaunchedEffect
         travels.settles(STANDS_MS * 2)
@@ -28,13 +37,23 @@ internal fun WholeStop(
         travels.finish(travels.voyage.luggage)
     }
     ground()
-    StopScreen(travels, look, travels.voice, asked) { OnABoard(content = content) }
+    val again = asks.takeUnless { done }
+    StopScreen(travels, look, travels.voice, asked, asks = again) {
+        OnABoard(Modifier.noticesAHand(practice), content)
+    }
     if (done) Petals()
 }
 
+private fun Modifier.noticesAHand(practice: Practice) = pointerInput(practice) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        practice.here.hand()
+    }
+}
+
 @Composable
-internal fun GroundAt(place: Place, look: Look, night: Boolean = false) =
-    Scenery(place, airOfTheRide(night), look.clock, Modifier.fillMaxSize())
+internal fun GroundAt(place: Place, look: Look, night: Boolean = false, sand: Boolean = false) =
+    Scenery(place, airOfTheRide(night), look.clock, Modifier.fillMaxSize(), sand = sand)
 
 @Composable
 internal fun Hopping(drawn: String, side: Dp, now: Boolean, look: Look, modifier: Modifier = Modifier) =

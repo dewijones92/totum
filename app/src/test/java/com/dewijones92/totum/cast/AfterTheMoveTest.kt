@@ -5,11 +5,14 @@ import com.dewijones92.totum.cast.AfterTheMove.REPLAY
 import com.dewijones92.totum.cast.AfterTheMove.REPLAY_UNLESS_RIGHT
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
-import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
-import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.WentAway
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -47,16 +50,34 @@ class AfterTheMoveTest {
 
     @Test
     fun `a Chromecast's session that ends while another device plays moves nothing`() {
-        fun on(way: SendWay?) =
-            video.copy(onCastDevice = true, sending = way?.let { Sending("one", Receiver("A test TV", it)) })
-
         val others = SendWay.entries - setOf(SendWay.CHROMECAST, SendWay.UNKNOWN)
-        assertEquals(others, SendWay.entries.filter { anotherDeviceHas(on(it)) })
-        assertFalse("not known, so it is waited for", anotherDeviceHas(on(null)))
-        assertFalse("the phone has it", anotherDeviceHas(on(SendWay.DLNA).copy(onCastDevice = false)))
-        assertFalse(anotherDeviceHas(null))
+        assertEquals(others, SendWay.entries.filter { anotherDeviceHas(PlaysOn("A test TV", true, it)) })
+        assertFalse("the phone has it", anotherDeviceHas(null))
 
-        assertEquals("it never came to the phone", NOTHING, afterTheMove(on(null), onTv = false, otherFile = true))
+        val stillThere = video.copy(onCastDevice = true)
+        assertEquals("it never came to the phone", NOTHING, afterTheMove(stillThere, onTv = false, otherFile = true))
+    }
+
+    /** What is said of a Chromecast's session that ended, when the service names [then] only 100 ms later. */
+    private fun leftFor(then: PlaysOn?) = runTest {
+        val playsOn = MutableStateFlow<PlaysOn?>(PlaysOn("A test TV", true, SendWay.CHROMECAST))
+        val left = async { leftForAnotherDevice(playsOn) }
+        delay(100)
+        assertFalse("it waits for that word", left.isCompleted)
+        playsOn.value = then
+        assertEquals(then?.way == SendWay.DLNA, left.await())
+        assertEquals("known already", left.await(), leftForAnotherDevice(playsOn))
+    }
+
+    @Test
+    fun `a session's end moves nothing for another device, whichever of the two is heard first`() {
+        leftFor(PlaysOn("Another test TV", true, SendWay.DLNA))
+        leftFor(null)
+    }
+
+    @Test
+    fun `a session's end does not wait for ever for a service that says nothing`() = runTest {
+        assertFalse(leftForAnotherDevice(MutableStateFlow(PlaysOn("A test TV", true, SendWay.CHROMECAST))))
     }
 
     @Test

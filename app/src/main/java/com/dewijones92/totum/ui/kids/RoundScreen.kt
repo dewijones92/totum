@@ -103,6 +103,7 @@ private fun RoundAt(round: Round, visit: Visit, look: Look, voice: KidsVoice, mo
     modifier = modifier,
     below = look.room.teller + EDGE,
 ) {
+    AsksAgain(visit::askAgain.takeUnless { round.finished })
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (round.game != Game.LISTEN) {
             StreakStars(visit.streak, look.clock, Modifier.padding(vertical = 2.dp))

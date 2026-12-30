@@ -85,5 +85,7 @@ public sealed interface PlaybackEvent {
         public val fileIsGone: Boolean = false,
         /** It is not the device: the address it was sent is good for some hours only. True once for an item. */
         public val wantsANewAddress: Boolean = false,
+        /** A person paused it since, so it goes on paused. A player that failed shows itself paused in any case. */
+        public val isPaused: Boolean = false,
     ) : PlaybackEvent
 }
