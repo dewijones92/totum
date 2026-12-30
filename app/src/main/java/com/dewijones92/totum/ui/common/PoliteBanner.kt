@@ -25,9 +25,12 @@ import com.dewijones92.totum.domain.saysNoSmallerCopy
 import com.dewijones92.totum.downloads.home.fetchSmallerCopy
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.operations.OperationKind
+import com.dewijones92.totum.parts.PartWay
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.ui.family.WhoControlsThis
+import com.dewijones92.totum.ui.library.rememberPartOpener
 import com.dewijones92.totum.ui.queue.PlayOnRow
 import com.dewijones92.totum.ui.queue.WokenRows
 import com.dewijones92.totum.ui.queue.wokenToOffer
@@ -194,7 +197,8 @@ fun ShellBanners(
     TellRefusedTaps(container.playbackQueue, signedIn, ways, container.teller)
     TellQueueNotices(container.playbackQueue, container.teller, rememberGoingBack(container))
     TellOperationResults(container.operations, container.teller)
-    WhatsNewCardHost(container.whatsNew)
+    val openPart = rememberPartOpener(container, PartWay.WHATS_NEW_CARD)
+    WhatsNewCardHost(container.whatsNew, container.kidLock) { openPart(TotumPart.WHATS_NEW) }
     CheckForAnUpdateAtTheFront(container)
     Column(Modifier.heightIn(min = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())) {
         // The strip below shows the update coming in, with its Cancel: one place says it, never two (ADR 312).

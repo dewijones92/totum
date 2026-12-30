@@ -2,7 +2,7 @@
 title: Dolby and DTS audio decode in software through FFmpeg on the phone
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-30
 ---
 
 # 200. Dolby and DTS audio decode in software through FFmpeg on the phone
@@ -96,3 +96,19 @@ audio decoding at runtime.
   5.9 MB compressed.
 - `consumer-rules.pro` is still needed: upstream ships the `growOutputBuffer` rule only from 0.20.0 (nextlib #249). The other
   callbacks that change protects belong to its progressive extractor, which Totum never builds, and `JNI_OnLoad` looks nothing up.
+
+## Amendment (2026-12-30, a decoder is let go in peace)
+
+- **Seen:** Totum ended with a SIGSEGV in `avcodec_send_packet` on the thread `ExoPlayer:SimpleDecoder`, 14 ms after one production of a DTS
+  sound for a TV was stopped and the next one began (once, on an emulator in CI). Without the cure the device test ends the app within 0.6 s, for a sound and for a picture.
+- **Read**, in Media3 1.11.1 (`SimpleDecoder`) and `nextlib-media3ext` 1.11.1-0.19.0 (`DrainingDecoder` for pictures): `release()` waits for the
+  decoding thread with a `join()`, an interrupt ends that wait, and the library then frees the memory the thread still works in. Casting stops
+  a production with an interrupt, so a jump, a new boost or the end of casting could end the app.
+- **Decision:** the two doors to the library, `BundledSoundDecoder` and `BundledFilmDecoder`, let a decoder go only through `DecodersGoing`:
+  on a thread that nobody interrupts, and the interrupt is handed back afterwards. When 4 are still going, a new one waits for room.
+- **A decoder that hangs is waited for once, 3 s at most.** The next picture waits until the last one gave its decoder back, so the one that
+  hangs is left behind and logged, and no later one waits for it. A wait for room ends after 3 s too, and the new decoder is made all the
+  same. A refusal there would be taken for "this phone cannot decode it" and remembered for the device.
+- The player on the phone and Totum TV release theirs on ExoPlayer's own thread, which Totum never interrupts. The Pi uses the `ffmpeg` program.
+- Tests: `ADecoderIsLetGoInPeaceTest` (JVM) and `ADecoderIsLetGoWhileItWorksTest` (4,000 sounds and 200 pictures stopped while they are decoded).
+- In a report: `… is let go after …ms [going at once=… of 4 left behind=… stopped by an interrupt=…]`.

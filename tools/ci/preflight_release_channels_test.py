@@ -35,6 +35,40 @@ GOOD = {
 }
 
 
+class TheListOfWhatIsNewTest(unittest.TestCase):
+
+    def problems(self, change=lambda jobs: None):
+        jobs = {
+            "whats-new": {
+                "permissions": {"contents": "read"},
+                "steps": [
+                    {"name": "Make", "continue-on-error": True, "timeout-minutes": 5, "run": f"python3 {preflight.NEWS_SCRIPT}"},
+                ],
+            },
+            "publish": {"needs": ["build", "whats-new"], "if": "${{ needs.build.result == 'success' }}", "steps": []},
+        }
+        change(jobs)
+        return " ".join(preflight.news_job_problems({"jobs": jobs}))
+
+    def test_a_list_that_may_fail_is_fine(self):
+        self.assertEqual(self.problems(), "")
+        self.assertEqual(preflight.news_job_problems(GOOD), [])
+
+    def test_a_step_that_could_make_the_job_red_is_caught(self):
+        for part in ("continue-on-error", "timeout-minutes"):
+            with self.subTest(part):
+                self.assertIn(f"needs {part}", self.problems(lambda jobs: jobs["whats-new"]["steps"][0].pop(part)))
+
+    def test_a_token_that_may_write_is_caught(self):
+        for rights in (None, "write-all", {"contents": "write"}):
+            with self.subTest(rights):
+                self.assertIn("may only be read", self.problems(lambda jobs: jobs["whats-new"].update(permissions=rights)))
+
+    def test_a_release_that_asks_how_the_list_ended_is_caught(self):
+        asks = {"if": "${{ needs.whats-new.result == 'success' }}"}
+        self.assertIn("publish must not ask", self.problems(lambda jobs: jobs["publish"].update(asks)))
+
+
 KICK_IF = "${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
 KICK_PI_PARTS = [
     "!cancelled()",

@@ -177,6 +177,7 @@ import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.GitHubLatestRelease
 import com.dewijones92.totum.data.update.ReleaseSource
+import com.dewijones92.totum.data.update.WhatsNewLists
 import com.dewijones92.totum.data.update.leadsTo
 import com.dewijones92.totum.data.words.FileWordsChoices
 import com.dewijones92.totum.data.words.LrcLib
@@ -1121,7 +1122,8 @@ class DefaultAppContainer(
     }
 
     override val whatsNew: WhatsNew by lazy {
-        WhatsNew(BuildConfig.VERSION_NAME, releaseSource, PrefsLastSeenVersion(context)) {
+        val lists = WhatsNewLists(OkHttpTextFetcher(transferClient), File(context.filesDir, "whats-new.json"))
+        WhatsNew(BuildConfig.VERSION_NAME, releaseSource, lists, PrefsLastSeenVersion(context)) {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             info.firstInstallTime == info.lastUpdateTime
         }
