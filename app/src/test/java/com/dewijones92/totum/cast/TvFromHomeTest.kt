@@ -167,7 +167,7 @@ class TvFromHomeTest {
         saidYes(fromHome())
 
         assertEquals(emptyList<String>(), server.asked)
-        assertTrue(failure, "it does not answer" in failure)
+        assertTrue(failure, "It does not answer" in failure)
     }
 
     @Test
