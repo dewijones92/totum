@@ -210,6 +210,10 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val sendsTo: String? = null,
     /** How long an [TargetKind.OWN_DEVICE] was not heard. The phone that looks fills it in. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val heardAgoMs: Long? = null,
+    /** The TV this device is shown on, when that one sleeps and a start here would wake it. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val alsoWakes: String? = null,
+    /** The id of the device whose screen this one is shown on, as a stick is on its TV. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val shownOn: String? = null,
     /** As [SendingText] writes it, so a word that only a newer Pi knows never costs a phone the rest of the state. */
     @SerialName("sending") @EncodeDefault(EncodeDefault.Mode.NEVER) val sendingText: String? = null,
 ) {

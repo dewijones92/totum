@@ -39,30 +39,40 @@ internal sealed interface Prepared {
     data class Refuse(val reason: String) : Prepared
 }
 
-internal suspend fun PhoneFileSharing.prepared(
+/** Why [asked] cannot be sent from where this phone is, before anything is done for it. */
+internal suspend fun PhoneFileSharing.refusal(
     label: String,
     asked: TargetQueueRequest,
     /** Null for a device that the home server does not play for. */
     karaoke: KaraokeOnDevices?,
-): Prepared {
+): String? {
     val noKaraoke = if (asked.items.any { it.isKaraoke }) karaoke?.whyNot() else null
     if (noKaraoke != null) {
         Diag.warn("targets", "dewidebug $label: refusing karaoke songs: $noKaraoke")
-        return Prepared.Refuse(noKaraoke)
+        return noKaraoke
     }
-    val request = karaoke?.asTold(asked) ?: asked
-    val files = request.items.count { PhoneFiles.localPathOf(it) != null }
-    if (files == 0) return Prepared.Send(request)
+    val files = asked.items.count { PhoneFiles.localPathOf(it) != null }
+    if (files == 0) return null
     val onHomeWifi = onHomeWifi()
     Diag.log(
         "targets",
-        "dewidebug $label: $files of ${request.items.size} item(s) are files on this phone; " +
+        "dewidebug $label: $files of ${asked.items.size} item(s) are files on this phone; " +
             "on the home Wi-Fi = ${onHomeWifi ?: "not known (no home address learned yet), so allowed"}",
     )
     if (onHomeWifi == false) {
         Diag.warn("targets", "dewidebug $label: refusing $files phone file(s): this phone is not on the home Wi-Fi")
-        return Prepared.Refuse(PhoneFiles.homeWifiOnly)
+        return PhoneFiles.homeWifiOnly
     }
+    return null
+}
+
+internal suspend fun PhoneFileSharing.prepared(
+    label: String,
+    asked: TargetQueueRequest,
+    karaoke: KaraokeOnDevices?,
+): Prepared {
+    val request = karaoke?.asTold(asked) ?: asked
+    if (request.items.none { PhoneFiles.localPathOf(it) != null }) return Prepared.Send(request)
     return when (val shared = PhoneFiles.share(request.items, ::share)) {
         is PhoneShare.Ready -> {
             Diag.log("targets", "dewidebug $label: ${shared.shared} phone file(s) shared at a keyed home address")

@@ -29,6 +29,8 @@ import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.ui.family.WhoControlsThis
 import com.dewijones92.totum.ui.queue.PlayOnRow
+import com.dewijones92.totum.ui.queue.WokenRows
+import com.dewijones92.totum.ui.queue.wokenToOffer
 import com.dewijones92.totum.video.PlatformVideoCodecSupport
 import com.dewijones92.totum.video.reach
 import kotlinx.coroutines.delay
@@ -218,8 +220,11 @@ fun ShellBanners(
         StatusBanner(homeContent, HOME_PROBLEMS_BANNER_TAG, padStatusBar = first && aboveIsEmpty, banners = banners)
         val atTheTop = first && aboveIsEmpty && !homeIsUp
         controller?.let { WhoControlsThis(it, padStatusBar = atTheTop) }
+        val woken = wokenToOffer(container.targets)
+        val nothingAbove = atTheTop && controller == null
+        WokenRows(container.targets, woken, padStatusBar = nothingAbove)
         if (!selected.hasItsOwnDevicePicker) {
-            PlayOnRow(container.targets, padStatusBar = atTheTop && controller == null)
+            PlayOnRow(container.targets, padStatusBar = nothingAbove && woken.isEmpty())
         }
     }
 }
@@ -239,7 +244,7 @@ private fun refusalWaysOf(container: AppContainer): RefusalWays {
         heldAtHome = { item -> container.homeDownloads.atHome(item) != null },
         reach = { codec -> codecs.reach(codec) },
         playOn = { item, option ->
-            container.targets.choose(option)
+            container.targets.chooseToPlay(option)
             container.applicationScope.launch { container.playbackQueue.playNow(item) }
         },
         fetchCopy = { item, maxHeight ->

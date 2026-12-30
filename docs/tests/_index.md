@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Testing
@@ -2958,6 +2958,14 @@ chain, from the download manager down, over a site that has only films.
 | Back leaves the locked big clock open, on the real clock page, and closes it once it is unlocked | instrumented | `:app` `BackLeavesTheLockedClockOpenTest`, `TheBigClockTest.whileLockedNoTapChangesAnythingAndTheScreenStaysOn` |
 | The big view in each phase, upright, sideways, on a tablet and with the largest letters; one big Start; the end and a tap that stops the sound; locked, 25 taps and back change nothing and a 3-second hold unlocks; 💡 and 🌙 are remembered; the number shown is the length that starts; a timer too many says so and keeps what was typed; the page; pictures `big-*`, `page-*` | instrumented | `:app` `TheBigClockTest` |
 | With the real app and the screen off a timer ends on time, sounds as an alarm, turns the screen on, opens itself and goes quiet by itself; a paused one does not; picture `end-after-screen-off` | instrumented | `:app` `ATimerEndsWithTheScreenOffTest` |
+| Every way to a sleeping device, a photo too, asks when the phone is away or cannot tell, sends nothing before the yes, and goes out at once from home; only its queue wakes nothing and opens it; a child is not asked; a treat asks nothing; a file that cannot be fetched is refused unasked; Cancel goes back (ADR 359) | JVM unit | `:app` `AskBeforeWakingTest`, `SendToTargetTest` (2 new) |
+| A TV on which a stick plays is asked about before it goes off; a cancelled switch off gives the way back again; what was starting does not play on the phone; a refused wake leaves nothing; the notice's button counts for 5 minutes and spares what is in use (ADR 359) | JVM unit | `:app` `SwitchedOffFromThisPhoneTest` |
+| One question at a time, one yes for a minute and one device, no answer is a no | JVM unit | `:app` `WakeGateTest` |
+| Picked, left again, and awake only after that: the way back shows at once, stays, and switches off; Cancel on the strip does too; a TV that does not say whether it is off | JVM unit | `:app` `PickedByAccidentTest`, `WayBackTest` |
+| What needs a device on and what is one screen, for the phone and the Pi alike | JVM unit | `:core:data` `WhatWakesTest` |
+| A webOS TV that finishes TLS and then says nothing: given up on in time, a second try, then through the stick; "asked" is not "off", and neither is a screen saver; a TV still coming on is told when it can be, and does not play what it was woken for | JVM unit | `:cli` `OkWebOsDialTest`, `WebOsTvTest`, `OffInTwoWaysTest`, `SteppedPowerSwitchOffTest`, `SwitchOffThroughTheStickTest`, `TargetDeckPowerOffTest` |
+| The question, the row on every tab, Switch off in the lists and the item menu, also with the largest letters; pictures `wake-*`, `woken-*`, `switch-off-*` | instrumented | `:app` `AskBeforeWakingOnScreenTest`, `TheWakeQuestionFitsWithLargeLettersTest`, `PlayOnItemMenuTest` (1 new) |
+| The notification about a device left on is one, is quiet, and its button asks for the switch off and says what came of it; picture `woken-notice` | instrumented | `:app` `ADeviceLeftOnHasOneQuietNoticeTest` |
 
 ## The parts of Totum (29 Dec 2026, ADR 342)
 

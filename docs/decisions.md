@@ -1,7 +1,7 @@
 ---
 title: Decisions table
 kind: reference
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Decisions
@@ -374,3 +374,4 @@ is not significant.
 | SponsorBlock is not told which video it is (29 Dec 2026; the choices are Claude's) | `SponsorBlockSegmentSource`, the one seam for playing, downloads and the Pi's targets, sends the first five letters of the id's hash and picks the video with exactly that id out of the answer. The categories are the same as before | The whole id told SponsorBlock what was played. 19 public videos asked both ways gave the same segments every time; [ADR 16](adr/0016-downloads-keep-sponsor-segments.md) |
 | The speech-aware settings go, and Even out stays as it is (29 Dec 2026; Dewi said yes to taking them out) | Settings loses 🗣️ Speech-aware boost. Auto stored with Measure or Lift speech only becomes Even out once, logged, also from an older backup; Off stays Off. The detector stays for Skip silences. A boost that looks ahead was built and measured, failed the limits set before (the pauses), and is not in the app | Nothing to tune, and Even out does what they were for; the tables, for whoever tries again: [ADR 335](adr/0335-the-speech-aware-settings-go-and-even-out-stays.md) |
 | 📲 A phone controls a device of the family (29 Dec 2026) | A tablet of ours is one more device in Play on…, of the kind `OWN_DEVICE`, so the picker, the queue page and the player are the same ones. It obeys one phone, after a PIN typed from its own screen, and only orders sealed with the secret that made (`FamilySeal`), each with a number good once and for half a minute. `totum serve` passes sealed letters on in memory and keeps no order. Adding never starts a sound, an open game goes first, and no order unlocks or opens anything | Every signed-in device has a valid token, so a token cannot be the reason to obey. [ADR 344](adr/0344-a-phone-controls-a-device-of-the-family.md) |
+| A phone that is not at home asks before it wakes a device, and a wake can be taken back (30 Dec 2026; Dewi's wish, how is Claude's choice) | One gate, `WakeGate`, in `TargetsRepository.queue` and `control`: surely at home a sleeping device wakes at once, else the person is asked, and a child is not asked and wakes nothing. For 10 minutes every tab offers to switch it off again, whichever device is chosen. "Switch off" stands in every list of devices. The Pi waits longer for a TV, tries twice and then asks through its stick, and says when it does not know whether the TV is off | A slip can wake a TV nobody is looking at, and nothing offered to switch it off; [ADR 359](adr/0359-a-phone-that-is-not-at-home-asks-before-it-wakes-a-device.md) |

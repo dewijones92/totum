@@ -264,6 +264,7 @@ class FakeAppContainer(
     override val torrentSearchSource: SearchSource? = null,
     private val targetsApi: com.dewijones92.totum.data.home.TargetsApi? = null,
     private val targetWords: com.dewijones92.totum.targets.TargetWords? = null,
+    private val targetWakes: com.dewijones92.totum.targets.wake.Wakes = com.dewijones92.totum.targets.wake.Wakes(),
     override val askService: AskService? = null,
     override val aiFeatures: AiFeatures = AiFeatures.fake(applicationScope),
     override val askCopies: AskCopies = AskCopies({ emptyList() }),
@@ -577,6 +578,7 @@ class FakeAppContainer(
             words = targetWords,
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
             elapsed = { android.os.SystemClock.elapsedRealtime() + laterMs },
+            wakes = targetWakes,
         )
     }
 
