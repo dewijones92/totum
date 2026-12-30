@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ytdlp
 
+import com.dewijones92.totum.common.OutsideProgram
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -9,17 +10,18 @@ public object FfmpegMerge {
 
     public suspend fun merge(ffmpeg: String, video: File, audio: File, output: File): String? =
         withContext(Dispatchers.IO) {
-            val log = File(output.parentFile, "${output.name}.ffmpeg.log")
-            val process = ProcessBuilder(
-                ffmpeg, "-y", "-nostdin", "-loglevel", "error",
-                "-i", video.absolutePath, "-i", audio.absolutePath,
-                "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-f", "matroska", output.absolutePath,
-            ).redirectErrorStream(true).redirectOutput(log).start()
-            val finished = process.waitFor(MERGE_TIMEOUT_MINUTES, TimeUnit.MINUTES)
-            val said = log.takeIf { it.exists() }?.readText()?.take(MERGE_LOG_CHARS).orEmpty().also { log.delete() }
+            val ended = OutsideProgram.run(
+                listOf(
+                    ffmpeg, "-y", "-nostdin", "-loglevel", "error",
+                    "-i", video.absolutePath, "-i", audio.absolutePath,
+                    "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-f", "matroska", output.absolutePath,
+                ),
+                TimeUnit.MINUTES.toMillis(MERGE_TIMEOUT_MINUTES),
+                errorsInOutput = true,
+            )
             when {
-                !finished -> "ffmpeg did not finish in $MERGE_TIMEOUT_MINUTES min".also { process.destroyForcibly() }
-                process.exitValue() != 0 -> "ffmpeg exited ${process.exitValue()}: $said"
+                ended.timedOut -> "ffmpeg did not finish in $MERGE_TIMEOUT_MINUTES min"
+                !ended.succeeded -> "ffmpeg exited ${ended.exitCode}: ${ended.text.take(MERGE_LOG_CHARS)}"
                 !output.exists() || output.length() == 0L -> "ffmpeg wrote nothing"
                 else -> null
             }

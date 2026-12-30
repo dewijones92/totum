@@ -2,10 +2,17 @@ package com.dewijones92.totum.playback.cast
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 class VideoHeightProbeTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
 
     @Test
     fun theHeightIsReadFromTheFirstPairFfprobePrints() {
@@ -30,6 +37,19 @@ class VideoHeightProbeTest {
         assertNull(videoHeightFrom("1920,N/A\n"))
         assertNull(videoHeightFrom("1080\n"))
         assertNull(videoHeightFrom("moov atom not found\n"))
+    }
+
+    @Test
+    fun aChildThatHoldsTheOutputOpenDoesNotHoldTheAnswerUp() {
+        val ffprobe = File(folder.root, "ffprobe").apply {
+            writeText("#!/bin/sh\nsleep 60 &\necho 1280,720\n")
+            setExecutable(true)
+        }
+        val started = System.nanoTime()
+
+        assertEquals(720, VideoHeightProbe(MediaTools(null, ffprobe, folder.root, folder.root)).heightOf(ffprobe))
+
+        assertTrue(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - started) < 15)
     }
 
     @Test

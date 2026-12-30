@@ -6,13 +6,15 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.BundledBinaries
+import com.dewijones92.totum.common.OutsideProgram
+import com.dewijones92.totum.playback.cast.VideoHeightProbe
+import com.dewijones92.totum.playback.cast.castTools
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class TheBundledFfmpegRunsTest {
@@ -72,6 +74,33 @@ class TheBundledFfmpegRunsTest {
         assertLasts(SOUND_LASTS_S - (CUT_TO_S - CUT_FROM_S), cut)
     }
 
+    @Test
+    fun `the height of a film is read with the bundled ffprobe`() {
+        val film = asset("gaps.mp4")
+
+        assertEquals(tallnessOf(film), VideoHeightProbe(context.castTools()).heightOf(film))
+    }
+
+    @Test
+    fun `a program that never answers is ended on a phone too`() {
+        val ended = OutsideProgram.run(listOf("/system/bin/sh", "-c", "echo begun; exec sleep 60"), limitMs = 1_000)
+
+        assertTrue(ended.how, ended.timedOut)
+        assertEquals("begun\n", ended.text)
+    }
+
+    private fun tallnessOf(film: File): Int {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(film.path)
+            (0 until extractor.trackCount).map(extractor::getTrackFormat)
+                .first { it.getString(MediaFormat.KEY_MIME).orEmpty().startsWith("video/") }
+                .let { minOf(it.getInteger(MediaFormat.KEY_WIDTH), it.getInteger(MediaFormat.KEY_HEIGHT)) }
+        } finally {
+            extractor.release()
+        }
+    }
+
     private fun assertLasts(expectedS: Double, file: File) {
         val told = run(
             BundledBinaries.FFPROBE,
@@ -95,18 +124,11 @@ class TheBundledFfmpegRunsTest {
     }
 
     private fun run(binary: String, vararg arguments: String): String {
-        val output = File(dir, "output.txt")
-        val process = ProcessBuilder(File(context.applicationInfo.nativeLibraryDir, binary).path, *arguments)
-            .redirectErrorStream(true)
-            .redirectOutput(output)
-            .start()
-        val finished = process.waitFor(TIMEOUT_S, TimeUnit.SECONDS)
-        if (!finished) process.destroyForcibly()
-        val told = output.readText()
-        Log.i("dewidebug", "bundled $binary ${arguments.toList()} finished=$finished: $told")
-        assertTrue("$binary did not finish in ${TIMEOUT_S}s: $told", finished)
-        assertEquals("$binary failed: $told", 0, process.exitValue())
-        return told
+        val command = listOf(File(context.applicationInfo.nativeLibraryDir, binary).path) + arguments
+        val ended = OutsideProgram.run(command, LIMIT_MS, errorsInOutput = true)
+        Log.i("dewidebug", "bundled $binary ${arguments.toList()}: ${ended.how}: ${ended.text}")
+        assertTrue("$binary: ${ended.how}: ${ended.text}", ended.succeeded)
+        return ended.text
     }
 
     private fun tracksOf(file: File): List<String> {
@@ -130,6 +152,6 @@ class TheBundledFfmpegRunsTest {
         const val CUT_FROM_S = 6.0
         const val CUT_TO_S = 14.0
         const val TOLERANCE_S = 0.5
-        const val TIMEOUT_S = 30L
+        const val LIMIT_MS = 30_000L
     }
 }

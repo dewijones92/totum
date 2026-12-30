@@ -1,9 +1,9 @@
 package com.dewijones92.totum.cli.serve.speakers
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.OutsideProgram
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -21,21 +21,18 @@ internal class SystemShell(private val timeoutSeconds: Long = TIMEOUT_S) : Shell
     override suspend fun run(args: List<String>): String? = runKeepingFailure(args).out
 
     override suspend fun runKeepingFailure(args: List<String>): ShellOutcome = withContext(Dispatchers.IO) {
-        val out = File.createTempFile("totum-shell", ".out")
-        val err = File.createTempFile("totum-shell", ".err")
         try {
-            val process = ProcessBuilder(args).redirectOutput(out).redirectError(err).start()
-            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
+            val ended = OutsideProgram.run(args, TimeUnit.SECONDS.toMillis(timeoutSeconds))
+            if (ended.timedOut) {
                 Diag.warn("speakers", "${args.joinToString(" ")} took over ${timeoutSeconds}s, stopped")
                 return@withContext ShellOutcome(null, "timed out after ${timeoutSeconds}s")
             }
-            val said = out.readText()
-            if (process.exitValue() != 0) {
-                val failure = err.readText() + said
+            val said = ended.text
+            if (!ended.succeeded) {
+                val failure = ended.errors + said
                 Diag.warn(
                     "speakers",
-                    "${args.joinToString(" ")} exit ${process.exitValue()}: ${failure.trim().takeLast(SAID)}",
+                    "${args.joinToString(" ")} ${ended.how}: ${failure.trim().takeLast(SAID)}",
                 )
                 ShellOutcome(null, failure)
             } else {
@@ -44,9 +41,6 @@ internal class SystemShell(private val timeoutSeconds: Long = TIMEOUT_S) : Shell
         } catch (e: IOException) {
             Diag.warn("speakers", "${args.firstOrNull()} could not start", e)
             ShellOutcome(null, "could not start: ${e.message}")
-        } finally {
-            out.delete()
-            err.delete()
         }
     }
 

@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.sound
 import com.dewijones92.totum.cli.serve.relay.withoutRelayTokens
 import com.dewijones92.totum.cli.serve.targets.withoutApiKeys
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.OutsideProgram
 import com.dewijones92.totum.playback.PcmChain
 import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.SpeechWeights
@@ -20,7 +21,7 @@ private const val MS_PER_S = 1_000L
 private const val CHUNK_FRAMES = 4_096
 private const val STOP_WAIT_S = 2L
 private const val EXIT_WAIT_S = 3L
-private const val PROBE_WAIT_S = 20L
+private const val PROBE_LIMIT_MS = 20_000L
 private const val MICROS = 1_000_000L
 
 internal class PcmPump(private val chain: PcmChain, private val channels: Int, private val rate: Int) {
@@ -135,6 +136,7 @@ internal class ProcessedSound(
     private val ffmpeg: String = System.getenv("TOTUM_FFMPEG") ?: "ffmpeg",
     private val ffprobe: String = System.getenv("TOTUM_FFPROBE") ?: "ffprobe",
     private val niceness: Int? = nicenessFromEnv(),
+    private val probeLimitMs: Long = PROBE_LIMIT_MS,
     private val weights: () -> SpeechWeights? = ::bundledWeights,
 ) {
 
@@ -159,29 +161,22 @@ internal class ProcessedSound(
     )
 
     fun durationUs(url: String): Long? = runCatching {
-        val probe = ProcessBuilder(
-            ffprobe,
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration",
-            "-of",
-            "default=nw=1:nk=1",
-            url,
-        ).start()
-        val seconds = probe.inputStream.bufferedReader().readText().trim().toDoubleOrNull()
-        if (!probe.waitFor(PROBE_WAIT_S, TimeUnit.SECONDS)) probe.destroyForcibly()
-        seconds?.let { (it * MICROS).toLong() }
+        val probe = OutsideProgram.run(
+            listOf(ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", url),
+            probeLimitMs,
+        )
+        probe.text.trim().toDoubleOrNull()?.let { (it * MICROS).toLong() }
     }.onFailure { Diag.warn("sound", "could not ask ffprobe for a length", it) }.getOrNull()
 
     fun silentAacFrame(): ByteArray? = runCatching {
-        val made = ProcessBuilder(
-            ffmpeg, "-v", "error", "-nostdin", "-f", "lavfi", "-i", "anullsrc=r=$SOUND_RATE:cl=stereo", "-t", "1",
-            "-c:a", "aac", "-b:a", "192k", "-f", "adts", "-",
-        ).start()
-        val bytes = made.inputStream.readBytes()
-        made.waitFor(PROBE_WAIT_S, TimeUnit.SECONDS)
-        AdtsFrames.of(bytes).lastOrNull()
+        val made = OutsideProgram.run(
+            listOf(
+                ffmpeg, "-v", "error", "-nostdin", "-f", "lavfi", "-i", "anullsrc=r=$SOUND_RATE:cl=stereo", "-t", "1",
+                "-c:a", "aac", "-b:a", "192k", "-f", "adts", "-",
+            ),
+            probeLimitMs,
+        )
+        AdtsFrames.of(made.output).lastOrNull()
     }.onFailure { Diag.warn("sound", "could not make a silent AAC frame", it) }.getOrNull()
 
     fun toSink(job: SoundJob, sink: OutputStream, onDone: (failed: Boolean) -> Unit): Pipeline {

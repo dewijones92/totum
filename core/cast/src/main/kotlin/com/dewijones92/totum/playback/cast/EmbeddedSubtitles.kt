@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.OutsideProgram
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -222,24 +223,11 @@ private fun extractCommand(ffmpeg: File, source: File, targets: List<TrackTarget
 }
 
 private fun runSubtitleCommand(command: List<String>): String? {
-    val process = ProcessBuilder(command).redirectErrorStream(true).start()
-    val output = StringBuilder()
-    val reader = Thread {
-        process.inputStream.bufferedReader().useLines { lines ->
-            lines.forEach { output.appendLine(it) }
-        }
-    }
-    reader.start()
-    val finished = process.waitFor(TIMEOUT_MIN, TimeUnit.MINUTES)
-    if (!finished) process.destroyForcibly()
-    reader.join()
-    return output.toString().takeIf { finished && process.exitValue() == 0 }.also {
-        if (it == null) {
-            val why = if (!finished) "timed out after ${TIMEOUT_MIN}m" else "exit=${process.exitValue()}"
-            Diag.warn(
-                "subtitles",
-                "dewidebug ${command.first().substringAfterLast('/')} failed ($why): ${output.take(LOG_CHARS)}",
-            )
-        }
-    }
+    val ended = OutsideProgram.run(command, TimeUnit.MINUTES.toMillis(TIMEOUT_MIN), errorsInOutput = true)
+    if (ended.succeeded) return ended.text
+    Diag.warn(
+        "subtitles",
+        "dewidebug ${command.first().substringAfterLast('/')} failed (${ended.how}): ${ended.text.take(LOG_CHARS)}",
+    )
+    return null
 }

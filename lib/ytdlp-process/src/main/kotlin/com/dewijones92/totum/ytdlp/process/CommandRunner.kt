@@ -1,6 +1,8 @@
 package com.dewijones92.totum.ytdlp.process
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.OutsideProgram
+import com.dewijones92.totum.common.endWithAllItStarted
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -46,39 +49,18 @@ public class SystemCommandRunner(
         val command = listOf(python, script.absolutePath) + args
         Diag.log("engine", "running ${command.take(COMMAND_CHARS).joinToString(" ")}")
 
-        // BOTH streams go to files rather than pipes, for two reasons a test found the hard way:
-        //
-        //  - reading a pipe blocks, so `readText()` before `waitFor(timeout)` meant the timeout
-        //    could never fire and a hung extractor hung the whole tool forever;
-        //  - a pipe holds ~64KB, so a chatty stderr fills it and the child blocks writing while
-        //    we block reading stdout — a deadlock that only shows up on the noisiest videos.
-        //
-        // Files have neither problem and cost one temp file per call.
-        val out = File.createTempFile("totum-out", ".json")
-        val err = File.createTempFile("totum-err", ".txt")
-        try {
-            val process = runCatching {
-                ProcessBuilder(command).redirectOutput(out).redirectError(err).start()
-            }.getOrElse { error("could not start $python — is Python 3 installed? (${it.message})") }
-
-            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-                error("the extractor took longer than ${timeoutSeconds}s")
-            }
-            val output = out.readText()
-            if (process.exitValue() != 0 || output.isBlank()) {
-                // stderr is the only thing that says WHY, and it is thrown away on success — so
-                // it is worth every character of it here.
-                error(
-                    "the extractor failed (exit ${process.exitValue()}): " +
-                        err.readText().trim().takeLast(ERROR_CHARS),
-                )
-            }
-            output
-        } finally {
-            out.delete()
-            err.delete()
+        val ended = try {
+            OutsideProgram.run(command, TimeUnit.SECONDS.toMillis(timeoutSeconds))
+        } catch (e: IOException) {
+            throw IllegalStateException("could not start $python — is Python 3 installed? (${e.message})", e)
         }
+        check(!ended.timedOut) { "the extractor took longer than ${timeoutSeconds}s" }
+        // stderr is the only thing that says WHY, and it is thrown away on success — so
+        // it is worth every character of it here.
+        check(ended.succeeded && ended.text.isNotBlank()) {
+            "the extractor failed (${ended.how}): ${ended.errors.trim().takeLast(ERROR_CHARS)}"
+        }
+        ended.text
     }
 
     override fun lines(args: List<String>): Flow<String> = channelFlow {
@@ -91,7 +73,7 @@ public class SystemCommandRunner(
                 try {
                     awaitCancellation()
                 } finally {
-                    process.endWithAllItStarted()
+                    end(process)
                 }
             }
             val exit = runCatching {
@@ -109,12 +91,10 @@ public class SystemCommandRunner(
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun Process.endWithAllItStarted() {
-        if (!isAlive) return
-        val started = descendants().toList()
-        destroyForcibly()
-        started.forEach { it.destroyForcibly() }
-        Diag.log("engine", "dewidebug the stopped yt-dlp child was ended, and ${started.size} it had started")
+    private fun end(process: Process) {
+        if (!process.isAlive) return
+        val started = process.endWithAllItStarted()
+        Diag.log("engine", "dewidebug the stopped yt-dlp child was ended, and $started it had started")
     }
 
     private companion object {

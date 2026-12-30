@@ -9,6 +9,7 @@ import com.dewijones92.totum.cli.serve.filing.FilePlan
 import com.dewijones92.totum.cli.serve.filing.FileRequest
 import com.dewijones92.totum.cli.serve.tasks.AiPrompt
 import com.dewijones92.totum.cli.serve.tasks.AiTaskRunner
+import com.dewijones92.totum.common.OutsideProgram
 import com.dewijones92.totum.data.ask.AskAnswer
 import com.dewijones92.totum.data.ask.AskRequest
 import com.dewijones92.totum.data.ask.AskTurn
@@ -17,8 +18,6 @@ import com.dewijones92.totum.data.ask.VetRequest
 import com.dewijones92.totum.data.ask.tidied
 import kotlinx.serialization.KSerializer
 import java.io.File
-import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 
 internal fun claudeCodeBrain(
     claude: String = "claude",
@@ -136,25 +135,6 @@ internal fun runProcess(
     directory: File? = null,
     input: String? = null,
 ): ProcessResult {
-    val process = ProcessBuilder(args)
-        .apply { if (input == null) redirectInput(ProcessBuilder.Redirect.from(File("/dev/null"))) }
-        .apply { directory?.let { directory(it) } }
-        .start()
-    var out = ""
-    var err = ""
-    val readers = listOfNotNull(
-        thread { out = process.inputStream.bufferedReader().readText() },
-        thread { err = process.errorStream.bufferedReader().readText() },
-        input?.let { text ->
-            thread {
-                runCatching { process.outputStream.use { it.write(text.toByteArray(Charsets.UTF_8)) } }
-            }
-        },
-    )
-    val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
-    if (!finished) process.destroyForcibly()
-    readers.forEach { it.join(READER_JOIN_MS) }
-    return ProcessResult(if (finished) process.exitValue() else -1, out, err, timedOut = !finished)
+    val ended = OutsideProgram.run(args, timeoutMs, directory, input.orEmpty())
+    return ProcessResult(ended.exitCode ?: -1, ended.text, ended.errors, ended.timedOut)
 }
-
-private const val READER_JOIN_MS = 5_000L

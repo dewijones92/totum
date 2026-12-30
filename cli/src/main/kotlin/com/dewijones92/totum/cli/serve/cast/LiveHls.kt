@@ -2,9 +2,9 @@ package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.common.BotBackOff
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.OutsideProgram
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.toldToWait
-import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -100,21 +100,13 @@ internal class YtDlpLiveHls(
 
 private const val TIMEOUT_S = 60L
 
-private fun runCommand(command: List<String>): CommandOutput {
-    val out = File.createTempFile("totum-live-out", ".txt")
-    val err = File.createTempFile("totum-live-err", ".txt")
-    return try {
-        val process = ProcessBuilder(command).redirectOutput(out).redirectError(err).start()
-        if (!process.waitFor(TIMEOUT_S, TimeUnit.SECONDS)) {
-            process.destroyForcibly()
-            CommandOutput(-1, "", "took longer than ${TIMEOUT_S}s")
-        } else {
-            CommandOutput(process.exitValue(), out.readText(), err.readText())
-        }
-    } catch (e: java.io.IOException) {
-        CommandOutput(-1, "", "could not run ${command.first()}: ${e.message}")
-    } finally {
-        out.delete()
-        err.delete()
+private fun runCommand(command: List<String>): CommandOutput = try {
+    val ended = OutsideProgram.run(command, TimeUnit.SECONDS.toMillis(TIMEOUT_S))
+    if (ended.timedOut) {
+        CommandOutput(-1, "", "took longer than ${TIMEOUT_S}s")
+    } else {
+        CommandOutput(ended.exitCode ?: -1, ended.text, ended.errors)
     }
+} catch (e: java.io.IOException) {
+    CommandOutput(-1, "", "could not run ${command.first()}: ${e.message}")
 }
