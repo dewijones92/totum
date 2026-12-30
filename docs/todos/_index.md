@@ -53,6 +53,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [🎙️ Save the recorded words to a file](save-the-recorded-words-to-a-file.md) | kids | low | open |
 | [🔓 A hold on the padlock in the kids' games is not shown to leave the game as it is](a-hold-on-the-games-padlock-changes-nothing-else.md) | kids | medium | done 2026-12-26 |
 | [🔍 Find and count in the landscape, not on cards](the-kids-games-in-the-landscape.md) | kids | low | open |
+| [👆 The hand shows 🚂 when a cake is only looked at](the-hand-shows-the-way-on-at-a-free-step.md) | kids | low | open |
 | [🗺️ The flags on the kids' map beside a camera cut-out](the-flags-on-the-map-beside-a-camera.md) | kids | low | open |
 | [🦕 Feed the dinosaur](feed-the-dinosaur.md) | kids | low | done 2026-12-28 (ADR 317) |
 | [📌 An alarm that rings while another app is pinned cannot be stopped on the screen](an-alarm-under-another-pinned-app-cannot-be-stopped-on-screen.md) | side-quest | medium | open 2026-12-25, waits for Dewi (it changes how an alarm ends) |
@@ -379,6 +380,7 @@ command).
 - [✨ Ask about anything, as a chat that knows your taste](ask-everything.md) — done 2026-11-01 (ADR 109; chats kept across restarts the same day)
 - [📺 Totum TV is found, and opens, while something else is on the TV](totum-tv-found-while-something-else-is-open.md) — done 2026-12-26, not tried on a real TV yet (ADR 297)
 - [🖼️ Photos on every nearby device, Totum TV first, and the album picture with a song](totum-tv-photos-and-album-pictures.md) — open, the first pull request after Totum TV (ADR 297)
+- [📺 A far Totum TV plays its own queue from the Pi](a-far-totum-tv-plays-from-the-pi.md) — open: the gate is written, nothing is deployed (ADR 332)
 - [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open: written, to try on a real TV (ADR 324)
 - [📺 Totum TV receives more from other apps](totum-tv-receives-more-from-other-apps.md) — open: other people's apps to try, photos, no gaps (ADR 315)
 - [📌 The clock's padlock can also keep Totum open](clock-lock-can-also-keep-the-app-open.md) — open (ADR 337)

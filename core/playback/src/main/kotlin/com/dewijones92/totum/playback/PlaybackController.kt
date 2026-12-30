@@ -14,6 +14,7 @@ import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.control.SoundSent
@@ -377,7 +378,11 @@ public data class PlaybackState(
         get() = durationMs?.let { (positionMs.toFloat() / it).coerceIn(0f, 1f) }
 }
 
-public data class PlaysOn(public val device: String, public val showsPictures: Boolean)
+public data class PlaysOn(
+    public val device: String,
+    public val showsPictures: Boolean,
+    public val way: SendWay = SendWay.UNKNOWN,
+)
 
 public data class ScreenTarget(val id: String, val name: String)
 

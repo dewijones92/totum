@@ -2,21 +2,28 @@ package com.dewijones92.totum.kids
 
 import android.media.MediaMetadataRetriever
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 internal class TimedKidsVoice(
     private val noted: SilentKidsVoice,
     private val recordedMs: Map<String, Long> = emptyMap(),
 ) : KidsVoice {
-    private class Turn(val soundMs: Long?, val clips: List<Clip>, val squeaks: Boolean = false) {
+    private class Playing(val ms: Long, val clip: Clip?, val alone: Boolean = false, val squeaks: Boolean = false) {
         var begun = false
-        val left = ArrayDeque(listOfNotNull(soundMs?.let { "a sound of $it ms" }) + clips.map(Clip::key))
+        var over = false
+        var gone = false
+        val name = clip?.key ?: "a sound of $ms ms"
     }
 
-    private val turns = MutableStateFlow<Turn?>(null)
+    private val started = Channel<Playing>(Channel.UNLIMITED)
     private val lengths = mutableMapOf<Clip, Long>()
+    private val turns = SoundsInTurn(::spoken, ::noise, ::ended, noted.saying, noted.sounding)
+    private var by = ""
+    private var alone = false
+    private var squeaks = false
     override val saying = noted.saying
     override val sounding = noted.sounding
     val cut = mutableListOf<String>()
@@ -25,53 +32,54 @@ internal class TimedKidsVoice(
     override fun say(clips: List<Clip>, after: ShortArray?) {
         if (clips.isEmpty() && after == null) return
         noted.say(clips, after)
-        val by = clips.joinToString { it.key }.ifEmpty { "a sound" }
-        begins(Turn(after?.let(::msOf), clips), by)
+        by = clips.joinToString { it.key }.ifEmpty { "a sound" }
+        alone = clips.isEmpty()
+        squeaks = false
+        turns.say(clips, after)
     }
 
     override fun squeak(sound: ShortArray) {
         noted.squeak(sound)
-        if (!sounding.value) begins(Turn(msOf(sound), emptyList(), squeaks = true), by = "a squeak")
+        by = "a squeak"
+        alone = true
+        squeaks = true
+        turns.squeak(sound)
     }
 
     override fun stop() {
         noted.stop()
-        begins(next = null, by = "silence")
+        by = "silence"
+        turns.stop()
     }
 
-    suspend fun speaks() {
-        turns.collectLatest { turn ->
-            if (turn == null) return@collectLatest
-            turn.soundMs?.let {
-                delay(1)
-                turn.begun = true
-                delay(it - 1)
-                turn.left.removeFirst()
-            }
-            turn.clips.forEach { clip ->
-                if (turns.value === turn) saying.value = clip
-                delay(recordedMs[clip.word.value] ?: lengths.getOrPut(clip) { lengthOf(clip) })
-                turn.left.removeFirst()
-                heard += clip
-            }
-            if (turns.value === turn) rests()
-        }
+    suspend fun speaks() = coroutineScope {
+        for (one in started) launch { lasts(one) }
     }
 
-    private fun begins(next: Turn?, by: String) {
-        val before = turns.value
-        if (before != null && before.left.isNotEmpty() && !before.isOneOfAStrum()) cut += "${before.left} by $by"
-        saying.value = null
-        turns.value = next
-        sounding.value = next != null
+    private suspend fun lasts(one: Playing) {
+        delay(1)
+        one.begun = true
+        delay(one.ms - 1)
+        if (one.gone) return
+        one.over = true
+        one.clip?.let(heard::add)
+        turns.over(one)
     }
 
-    private fun Turn.isOneOfAStrum() = clips.isEmpty() && (squeaks || !begun)
+    private fun spoken(clip: Clip) = starts(
+        Playing(recordedMs[clip.word.value] ?: lengths.getOrPut(clip) { lengthOf(clip) }, clip),
+    )
 
-    private fun rests() {
-        saying.value = null
-        sounding.value = false
+    private fun noise(sound: ShortArray) = starts(Playing(msOf(sound), clip = null, alone, squeaks))
+
+    private fun starts(one: Playing): Playing = one.also { started.trySend(it) }
+
+    private fun ended(one: Playing) {
+        one.gone = true
+        if (!one.over && !one.isOneOfAStrum()) cut += "${one.name} by $by"
     }
+
+    private fun Playing.isOneOfAStrum() = alone && (squeaks || !begun)
 
     private fun msOf(sound: ShortArray): Long = sound.size * 1_000L / OwnTake.RATE
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.download.Folded
+import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItem
@@ -28,16 +29,21 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.downloads.home.chosenForHome
+import com.dewijones92.totum.ui.common.DownloadDetailsButton
+import com.dewijones92.totum.ui.common.DownloadFactsLine
 import com.dewijones92.totum.ui.common.KeptLines
 import com.dewijones92.totum.ui.common.LengthChipStyle
 import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.clockTime
+import com.dewijones92.totum.ui.common.downloadFactsOf
 import com.dewijones92.totum.ui.common.downloadStateOf
+import com.dewijones92.totum.ui.common.homeJobOf
 import com.dewijones92.totum.ui.common.lengthChipLabel
 import com.dewijones92.totum.ui.common.rowCard
 import com.dewijones92.totum.ui.common.rowFace
+import com.dewijones92.totum.ui.common.transferText
 
 class Sections(
     val current: DownloadsSection? = null,
@@ -78,19 +84,28 @@ internal fun LazyListScope.waitingSection(
         keyOf = { it.id.value },
         group = { group, spot -> ActiveGroupCard(group, spot, groups, onCancelMany) },
         row = { entry ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            val fromPi = comesFromPi(entry.id)
+            val told = entry.told(downloadFactsOf(entry.id), fromPi)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .rowCard(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
                     .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             ) {
-                Column(Modifier.weight(1f)) { DownloadCardHeader(entry.item) }
-                TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+                DownloadCardHeader(entry.item, status = transferText(entry.transferWords(fromPi)))
+                DownloadFactsLine(entry.id, told)
+                FlowRow {
+                    TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+                    DownloadDetailsButton(entry.item, told)
+                }
             }
         },
     )
 }
+
+/** Whether the phone copies what the Pi has already. */
+@Composable
+internal fun comesFromPi(id: MediaItemId): Boolean = homeJobOf(id)?.state == HomeJobState.DONE
 
 internal fun LazyListScope.inProgressBody(
     inProgress: List<ActiveDownload>,
@@ -249,11 +264,14 @@ internal fun LazyListScope.retryingSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
-                Row {
+                val told = entry.told(downloadFactsOf(entry.id), homeJobOf(entry.id))
+                DownloadFactsLine(entry.id, told)
+                FlowRow {
                     TextButton(onClick = { onRetryNow(entry.id) }) {
                         Text(stringResource(R.string.downloads_retry_now))
                     }
                     TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+                    DownloadDetailsButton(entry.item, told)
                 }
             }
         },

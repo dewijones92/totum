@@ -15,7 +15,7 @@ class DownloadNotesOriginTest {
 
     private val id = MediaItemId("ep-1")
 
-    private fun notes() = DownloadNotes(File(tempFolder.root, "download-notes.txt"))
+    private fun notes() = notesIn(tempFolder.root)
 
     @Test
     fun `a Wi-Fi only origin survives the app stopping`() {

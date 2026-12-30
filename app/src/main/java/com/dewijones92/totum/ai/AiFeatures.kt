@@ -67,14 +67,14 @@ internal fun homeAiJobs(c: AppContainer, client: OkHttpClient): HttpAiJobs? {
     val settings = c.appPreferences.settings.value
     val base = settings.homeServerBase.takeIf { it.isNotBlank() } ?: return null
     return HttpAiJobs(client, "https://${HomeServerHosts.app(base)}/fetch", {
-        c.appPreferences.settings.value.homeServerToken
+        c.appPreferences.settings.value.tokenAt(base)
     })
 }
 
 internal fun homePreSummaries(c: AppContainer, client: OkHttpClient): PreSummariesApi? {
     val base = c.appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() } ?: return null
     return PreSummariesClient(client, "https://${HomeServerHosts.app(base)}/fetch") {
-        c.appPreferences.settings.value.homeServerToken
+        c.appPreferences.settings.value.tokenAt(base)
     }
 }
 

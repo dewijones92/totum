@@ -19,6 +19,7 @@ public class ScreenBench(
     override val control: CastControl,
     private val sweep: () -> Unit,
     private val refusal: String = "format",
+    private val silenceMs: Long = LONG_SILENCE_MS,
     private val passes: (ms: Long) -> Unit,
 ) : CastBench {
     private var heardUpTo = 0L
@@ -69,7 +70,7 @@ public class ScreenBench(
     override fun goesAway() {
         away = true
         playing = false
-        passes(LONG_SILENCE_MS)
+        passes(silenceMs)
     }
 
     override fun comesBack() {

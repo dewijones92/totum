@@ -8,8 +8,8 @@ updated: 2026-12-29
 
 # Daily alarms
 
-**Ask (Dewi, 2026-10-07):** *"an alarm clock that asks me every day: do I want a half-five alarm to pick up
-my toddler?"* Decisions: [ADR 18](../adr/0018-daily-alarms.md), built on the reminder kit
+**Ask (Dewi, 2026-10-07):** an alarm clock that asks every day whether it should ring, for example an alarm at half past five.
+Decisions: [ADR 18](../adr/0018-daily-alarms.md), built on the reminder kit
 ([ADR 17](../adr/0017-reminder-kit-shared-by-side-quests.md)); backlog and answers:
 [todos/daily-alarms](../todos/daily-alarms.md).
 

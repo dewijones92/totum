@@ -28,6 +28,7 @@ import com.dewijones92.totum.domain.keptWhere
 import com.dewijones92.totum.domain.opensExternally
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.targets.OtherPlace
+import com.dewijones92.totum.ui.common.FACT_SEPARATOR
 import com.dewijones92.totum.ui.common.ItemCopyActions
 import com.dewijones92.totum.ui.common.LocalLivePosition
 import com.dewijones92.totum.ui.common.LocalNow
@@ -36,7 +37,9 @@ import com.dewijones92.totum.ui.common.NoteKept
 import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.answer
 import com.dewijones92.totum.ui.common.deviceMarkOf
+import com.dewijones92.totum.ui.common.downloadFactsOf
 import com.dewijones92.totum.ui.common.downloadStateOf
+import com.dewijones92.totum.ui.common.fileFacts
 import com.dewijones92.totum.ui.common.fromALonger
 import com.dewijones92.totum.ui.common.homeJobOf
 import com.dewijones92.totum.ui.common.labelsOf
@@ -49,6 +52,7 @@ import com.dewijones92.totum.ui.common.piSaysOf
 import com.dewijones92.totum.ui.common.publishedDateAndAge
 import com.dewijones92.totum.ui.common.reachedInThePlayer
 import com.dewijones92.totum.ui.common.rememberCopyBytes
+import com.dewijones92.totum.ui.common.routeText
 import com.dewijones92.totum.ui.common.shown
 import com.dewijones92.totum.ui.common.styled
 import com.dewijones92.totum.ui.common.transferText
@@ -75,8 +79,9 @@ internal fun ItemFactsCard(
     val reached = reachedInThePlayer(state)
     val nothingHere = nothingHere(offline)
     val labels = item?.let { labelsOf(it) }
+    val file = downloadFactsOf(state.itemId)
     val facts =
-        itemFacts(item, state, offline, bytes, pagePublished, pi, device, other, reached, nothingHere, labels)
+        itemFacts(item, state, offline, bytes, pagePublished, pi, device, other, reached, nothingHere, labels, file)
     val kept = keptWhere(state.itemId, offline, bytes, pi, opensElsewhere = item?.opensExternally == true)
     NoteKept(ShownOn.ITEM_PAGE, state.itemId.value, kept.answer())
     val liveTag = liveTagFor(state.itemId, item?.contentKind ?: state.contentKind)
@@ -161,6 +166,9 @@ private fun describe(fact: ItemFact, liveTag: LiveTag?): Pair<String, String> = 
     is ItemFact.NoCopy -> stringResource(R.string.item_fact_kept) to
         fact.kept.lines(LocalResources.current, nothingHere = false).joinToString("\n") { it.text }
     is ItemFact.Downloading -> stringResource(R.string.item_fact_download) to transferText(fact.transfer)
+    is ItemFact.TheFile -> stringResource(R.string.item_fact_file) to LocalResources.current.let {
+        fileFacts(it, fact.file) + FACT_SEPARATOR + routeText(it, fact.route)
+    }
     is ItemFact.Source -> stringResource(R.string.item_fact_source) to fact.host
     is ItemFact.Device -> stringResource(R.string.item_fact_device) to fact.mark.words()
     is ItemFact.ReachedThere -> stringResource(R.string.item_fact_your_place) to

@@ -11,7 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -72,6 +74,45 @@ class TargetDecksTest {
 
         assertNotSame(before, after)
         assertEquals(listOf("a"), after.state().entries.map { it.item.itemId })
+    }
+
+    @Test
+    fun `a target that is over leaves no saved queue, whether its deck is held or not`() = runBlocking {
+        val saved = dir.resolve("target-bar.json")
+        listOf(true, false).forEach { isHeld ->
+            val decks = decks(speakers)
+            (decks.deck("bar") ?: error("no bar")).enqueue(send("a"))
+            assertTrue("it was saved", saved.exists())
+
+            (if (isHeld) decks else decks(speakers)).forget("bar", over = "a visit is over")
+
+            withTimeout(10_000) { while (saved.exists()) delay(20) }
+            assertEquals(0, (decks(speakers).deck("bar") ?: error("no bar")).state().entries.size)
+        }
+    }
+
+    @Test
+    fun `a target whose stays each have their own queue starts empty at the next stay`() = runBlocking {
+        var stay = "tv~1"
+        val decks = decks(TargetSource { listOf(FoundTarget(speaker("tv"), stay) { TargetKit(bar, barLink) }) })
+        val first = decks.deck("tv") ?: error("no tv")
+        first.enqueue(send("a"))
+        assertEquals(setOf("tv~1"), decks.queues)
+        val aside = dir.resolve("target-tv~1.json.unreadable-5").apply { writeText("a") }
+
+        stay = "tv~2"
+        decks.sourcesChanged()
+        val second = decks.deck("tv") ?: error("no tv")
+        assertEquals(0, second.state().entries.size)
+        second.enqueue(send("b"))
+        decks.forget("tv~1", over = "that stay is over")
+        withTimeout(10_000) { while (decks.queues != setOf("tv~2")) delay(20) }
+        first.enqueue(send("c"))
+
+        assertEquals(setOf("tv~2"), decks.queues)
+        assertTrue("a copy that was put aside goes too", !aside.exists())
+        assertSame(second, decks.deck("tv"))
+        assertEquals(listOf("b"), second.state().entries.map { it.item.itemId })
     }
 
     @Test

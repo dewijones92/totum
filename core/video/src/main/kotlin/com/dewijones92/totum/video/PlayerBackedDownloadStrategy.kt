@@ -123,13 +123,17 @@ class PlayerBackedDownloadStrategy(
             }
             is Ending.TryAgain ->
                 emit(ending.failed.copy(reason = "the signed-in video fetch stopped: ${ending.failed.reason}"))
-            is Ending.ItsSound -> emit(
-                DownloadState.Downloaded(
-                    target.absolutePath,
-                    audioOnly = true,
-                    pictureStoppedAt = ending.pictureStoppedAt,
-                ),
-            )
+            is Ending.ItsSound -> {
+                val bytes = target.length()
+                emit(DownloadState.Downloading(bytes, bytes, came = quality?.audioUrl?.let(::soundBehind)))
+                emit(
+                    DownloadState.Downloaded(
+                        target.absolutePath,
+                        audioOnly = true,
+                        pictureStoppedAt = ending.pictureStoppedAt,
+                    ),
+                )
+            }
             is Ending.FetchItsSound, Ending.AskForAFreshAddress -> Unit
         }
         return ending

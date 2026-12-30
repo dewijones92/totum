@@ -31,6 +31,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.AnswerSharedPages
 import com.dewijones92.totum.R
+import com.dewijones92.totum.SharedPages
 import com.dewijones92.totum.cast.DeviceSends
 import com.dewijones92.totum.cast.words
 import com.dewijones92.totum.common.Diag
@@ -125,6 +126,8 @@ fun AppShell(
 ) {
     var selected by rememberSaveable { mutableStateOf(TopLevelDestination.Videos) }
     var showFullPlayer by rememberSaveable { mutableStateOf(false) }
+    // Not the same as asked for: with nothing playing there is no player to see, and the page below is in front.
+    var playerShown by remember { mutableStateOf(false) }
     var shortsReel by remember { mutableStateOf<ReelStart?>(null) }
     // "Go to channel" / "Go to podcast" work from ANY row because the shell hosts the destination once.
     val pages = remember { ShellPages() }
@@ -152,16 +155,8 @@ fun AppShell(
 
     val messages = rememberPlaceOfTheShell(container)
     val openPlayer = remember { { showFullPlayer = !container.kidLock.locked.value } }
-    // The callback, not the gate, checks search: gating on it would reopen
-    // the player when search closes (the gate flipping back on reads as a
-    // fresh request), while checking inside only suppresses the opening an
-    // external search would otherwise cause by clearing the reel.
-    OpenVideoOnLandscape(
-        shell?.hasVideo == true,
-        shell?.itemId?.value,
-        shortsReel == null,
-        onOpen = { if (!tabs.showSearch) openPlayer() },
-    )
+    val reelsPlace = remember { ReelsPlace() }
+    LandscapeOpensTheVideo(shell, reelOpen = shortsReel != null, reelsPlace, tabs, pages, openPlayer)
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     AnswerCastStarts(container.nearbyDevices.sends, container.teller)
     val uncover: (String) -> Unit = remember {
@@ -169,11 +164,12 @@ fun AppShell(
                 why ->
             Diag.log("nav", "$why: closing player=$showFullPlayer shorts=${shortsReel != null} tab=${selected.name}")
             showFullPlayer = false
+            reelsPlace.askedFor(reelWasOpen = shortsReel != null)
             shortsReel = null
             container.orderPicks.closeRefine(why)
         }
     }
-    AnswerShellRequests(container, tabs, pages, uncover) { selected = TopLevelDestination.Library }
+    AnswerShellRequests(container.sharedPages, tabs, pages, uncover) { selected = TopLevelDestination.Library }
 
     ProvideShellLocals(container, videoBounds, openPlayer, tabs, selected, offers, { showFullPlayer = false }) {
         val openSource: (MediaSource) -> Unit = remember {
@@ -186,7 +182,8 @@ fun AppShell(
         ProvidePlayStates(container, onOpenSource = openSource) {
             Box(modifier = modifier.fillMaxSize()) {
                 val refining = refinesTheOrder(container)
-                val shellCovered = showFullPlayer || shortsReel != null || pages.open || refining
+                val pageCovered = playerShown || shortsReel != null
+                val shellCovered = pageCovered || pages.open || refining
                 ShellScaffold(
                     container,
                     banners,
@@ -199,11 +196,13 @@ fun AppShell(
                 ) { shortsReel = it }
 
                 // Same as the Videos tab's overlays: back should close the channel, not quit.
-                ShellOverlays(container, pages)
+                CompositionLocalProvider(LocalAnimationsHidden provides pageCovered) { ShellOverlays(container, pages) }
                 // Full player overlays the whole app (above the mini player + nav) when
                 // expanded; the mini player keeps the audio/video running underneath.
                 if (showFullPlayer) {
-                    PlayerHost(shell != null, controller, container, watchViewModel) { showFullPlayer = false }
+                    PlayerHost(shell != null, controller, container, watchViewModel, { playerShown = it }) {
+                        showFullPlayer = false
+                    }
                 }
 
                 // The Shorts reel is a full-screen overlay (above the nav + mini player),
@@ -222,9 +221,48 @@ fun AppShell(
     }
 }
 
+/**
+ * The callback, not the gate, looks at the pages: gating on them would open the player when a page closes, because the
+ * gate flipping back on reads as a fresh request. What took the place of the reel was asked for, a page or a tab.
+ */
 @Composable
-private fun AnswerShellRequests(
-    container: AppContainer,
+internal fun LandscapeOpensTheVideo(
+    shell: ShellPlayback?,
+    reelOpen: Boolean,
+    reelsPlace: ReelsPlace,
+    tabs: TabNavigation,
+    pages: ShellPages,
+    openPlayer: () -> Unit,
+) {
+    LaunchedEffect(reelOpen) { if (reelOpen) reelsPlace.reelOpened() }
+    OpenVideoOnLandscape(shell?.hasVideo == true, shell?.itemId?.value, enabled = !reelOpen) { turned ->
+        val wasTaken = reelsPlace.wasTaken()
+        val pageInFront = if (turned) tabs.showSearch else wasTaken || tabs.anyPageOpen || pages.open
+        if (!pageInFront) openPlayer()
+    }
+}
+
+/**
+ * Whether something that was asked for took the place of the reel. Asked for each time and answered once, because
+ * Downloads and a playlist are shown by the Library tab itself, so no page says that they are open.
+ */
+internal class ReelsPlace {
+    private var taken = false
+
+    fun askedFor(reelWasOpen: Boolean) {
+        if (reelWasOpen) taken = true
+    }
+
+    fun reelOpened() {
+        taken = false
+    }
+
+    fun wasTaken(): Boolean = taken.also { taken = false }
+}
+
+@Composable
+internal fun AnswerShellRequests(
+    sharedPages: SharedPages,
     tabs: TabNavigation,
     pages: ShellPages,
     uncover: (String) -> Unit,
@@ -236,7 +274,7 @@ private fun AnswerShellRequests(
         onLibrary()
         pages.clear()
     }
-    AnswerSharedPages(container.sharedPages) { page ->
+    AnswerSharedPages(sharedPages) { page ->
         uncover("shared page asked for")
         pages.show(page, tabs)
     }
@@ -469,10 +507,16 @@ private fun PlayerHost(
     controller: PlaybackController,
     container: AppContainer,
     watchViewModel: WatchViewModel,
+    onShown: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val dock = rememberDockShown(container.targets)
     val remote = (dock as? DockShown.Remote)?.remote
+    val shown = remote != null || phonePlaying
+    DisposableEffect(shown) {
+        onShown(shown)
+        onDispose { onShown(false) }
+    }
     when {
         remote != null -> TargetPlayerHost(container, remote, onDismiss)
         phonePlaying -> FullPlayerHost(controller, container, watchViewModel, onDismiss)

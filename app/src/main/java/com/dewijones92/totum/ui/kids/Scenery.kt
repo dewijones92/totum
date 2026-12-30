@@ -30,8 +30,11 @@ internal fun Scenery(
     clock: FloatState,
     modifier: Modifier = Modifier,
     travel: Travel = Travel.NONE,
+    sand: Boolean = false,
 ) {
-    val land = remember(place, air.night, air.weather) { landOf(place, air) }
+    val land = remember(place, air.night, air.weather, sand) {
+        landOf(place, air).let { if (sand) it.copy(near = it.mid) else it }
+    }
     val far = when (place) {
         Place.VALLEY -> rememberPicture("🌋")
         Place.SEASIDE -> rememberPicture("⛵")
@@ -46,7 +49,10 @@ internal fun Scenery(
         air.firstToPass?.let { Passers(place, it, clock) }
         FurtherOff(land, travel)
         NearBy(land, travel)
-        if (land.snow != null) Snowmen(land.snow, travel) else Flowers(land, clock, travel)
+        when {
+            land.snow != null -> Snowmen(land.snow, travel)
+            !sand -> Flowers(land, clock, travel)
+        }
         Falling(air, clock)
     }
 }

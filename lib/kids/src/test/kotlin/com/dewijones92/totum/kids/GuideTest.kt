@@ -65,6 +65,27 @@ class GuideTest {
     }
 
     @Test
+    fun `Mango asks again within ten seconds, then after longer silences, and then no more`() {
+        val silences = Guide.ASKS_AFTER_MS
+        assertTrue("$silences", silences.first() < 10_000)
+        assertEquals(silences.sorted().distinct(), silences)
+        assertTrue("Mango talks to an empty room: $silences", silences.size <= 3)
+    }
+
+    @Test
+    fun `each game has a word to ask again with, and it is never the answer to a pair`() {
+        fun said(round: Round) = round.asksAgain()?.word?.value
+        val pictures = listOf("dog", "cat").map(::picture)
+        assertEquals("train", said(finding))
+        assertEquals("cat", said(ListenRound(Language.ENGLISH, pictures, heard = listOf(0))))
+        val counting = CountRound(Language.ENGLISH, "🦆", Words.numbers.take(3), listOf(2))
+        assertEquals(Words.numbers[1].id.value, said(counting))
+        val cards = PairsRound(Language.ENGLISH, listOf("dog", "cat", "dog", "cat").map(::picture))
+        assertNull(said(cards))
+        assertEquals("the card that lies open", "cat", said(cards.tap(1).round))
+    }
+
+    @Test
     fun `a round that was played to its end is known a little better, and starting everything again forgets it`() {
         val round = ListenRound(Language.ENGLISH, listOf(picture("dog")), heard = listOf(0))
         val played = (1..5).fold(Progress()) { progress, day -> progress.played(round, Effort(), day.toLong()) }
