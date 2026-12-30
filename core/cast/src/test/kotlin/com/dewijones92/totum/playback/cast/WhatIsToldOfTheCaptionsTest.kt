@@ -213,7 +213,7 @@ class WhatIsToldOfTheCaptionsTest {
     fun `words that could not be fetched do not count as read, and are tried again when they are asked for`() {
         val load = sent(film(), Takes.YES)
         val address = checkNotNull(load.subtitles).url
-        val kept = words.map { File(it.url) }.associateWith { it.readText() }
+        val kept = words.map { File(it.location) }.associateWith { it.readText() }
         kept.keys.forEach { it.delete() }
 
         assertTrue(runCatching { get(address) }.isFailure)
