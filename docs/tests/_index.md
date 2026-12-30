@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Testing
@@ -2606,6 +2606,9 @@ The JVM tests were run by GitHub before the first push. With the old behaviour p
 | 🔈 Nobody is spoken over: with a voice that takes as long as the real clips and calls take, a child who waits plays the first steps, all 26 places and every scene in Mandarin, and no word or call is cut; the name of the right instrument comes before the next hidden sound; a beat asked for again, also in another language, waits for a word of two and a half seconds; a voice that never ends holds the game for 10 seconds at most; the real voice says that it sounds from the first call to the end of the last word | instrumented, JVM unit | `:app` `EveryWordIsHeardToItsEndTest` (4), `AssetKidsVoiceTest` (1 new), `TheGameWaitsForTheVoiceTest` (4), `VoiceOfTheGamesTest` (1 new) |
 | 🧺 What waits to be carried stands in a row beside the scene, on a tablet and on a phone both ways up, and covers nothing (28 Dec 2026) | JVM unit | `:app` `BenchTest` |
 | 🎵 A tune that could not start is tried again, and one that plays is left alone, with the player of the phone (28 Dec 2026) | instrumented | `:app` `ATuneThatFailedIsTriedAgainTest` |
+| 🚂 The ride's rules: eighty rides without the same things in the same order, a known way is shorter, whoever is met has a drawing and a name in three languages; a hand that only taps, only holds or never comes arrives, a sleeper is never passed asleep, no push races, and without animations each touch leaps to the next thing | JVM unit | `:lib:kids` `RideTest`, `DriveTest` |
+| 🚂 The child drives: tapping only, a resting hand with another finger on the glass, only looking, every world on three screens at the largest letters without animations; the little picture and a second touch on the map go straight there; good night comes on arrival and never on the way | instrumented | `:app` `TheChildDrivesTheTrainTest` |
+| 🏰 What the child made stays: every place answers a touch when it is done, the hand points at 🚂 and later the train leaves by itself, 🚂 begins the next ride, 🏠 keeps what was made, and a visit that is over is not held up | instrumented, JVM unit | `:app` `WhatWasMadeStaysToPlayWithTest`, `TravelsTest` (4 new) |
 | 🌈 A grown-up opens any place, shows the first steps again and switches the music off; picture `kids-page-story` | instrumented | `:app` `HowItIsGoingOnThePageTest` (1 new) |
 
 ## A grown-up's own voice in the kids' corner (25 Dec 2026, ADR 288)
