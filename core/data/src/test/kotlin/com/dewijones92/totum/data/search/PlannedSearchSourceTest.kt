@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.search
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.common.PageToken
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -118,5 +119,84 @@ class PlannedSearchSourceTest {
         assertEquals(emptyList<SearchHit>(), outcome.page.items)
         assertEquals(1, outcome.notes.size)
         assertTrue(outcome.notes.single(), outcome.notes.single().startsWith("🔍 2 result(s) arrived"))
+    }
+
+    @Test
+    fun `fast empty OR branch stays waiting until slower branch returns hits`() = runTest {
+        val source = PlannedSearchSource(
+            SearchSource { query, _, _ ->
+                when (query.value) {
+                    "red boat" -> SearchOutcome.Success(Page.last(emptyList()))
+                    "blue train" -> {
+                        delay(1_000L)
+                        SearchOutcome.Success(Page.last(listOf(video("train", "Blue Train Express"))))
+                    }
+                    else -> SearchOutcome.Success(Page.last(emptyList()))
+                }
+            },
+        )
+
+        val outcomes = source.updates(SearchQuery("red boat OR blue train"), limit = 10).toList()
+
+        assertTrue("expected intermediate waiting update: $outcomes", outcomes.size >= 2)
+        val first = outcomes.first() as SearchOutcome.Success
+        assertTrue(first.page.items.isEmpty())
+        assertEquals(listOf(WAITING_MORE_RESULTS), first.stillWaitingFor)
+        assertTrue(outcomes.dropLast(1).all { it is SearchOutcome.Success && it.stillWaitingFor.isNotEmpty() })
+        val last = outcomes.last() as SearchOutcome.Success
+        assertEquals(listOf("Blue Train Express"), last.page.items.map { it.title })
+        assertTrue(last.stillWaitingFor.isEmpty())
+    }
+
+    @Test
+    fun `fast failing OR branch stays waiting instead of failing before slower branch succeeds`() = runTest {
+        val source = PlannedSearchSource(
+            SearchSource { query, _, _ ->
+                when (query.value) {
+                    "red boat" -> SearchOutcome.Failure("branch timed out")
+                    "blue train" -> {
+                        delay(1_000L)
+                        SearchOutcome.Success(Page.last(listOf(video("train", "Blue Train Express"))))
+                    }
+                    else -> SearchOutcome.Success(Page.last(emptyList()))
+                }
+            },
+        )
+
+        val outcomes = source.updates(SearchQuery("red boat OR blue train"), limit = 10).toList()
+
+        assertTrue(
+            "must not fail while another branch is still pending: $outcomes",
+            outcomes.none { it is SearchOutcome.Failure },
+        )
+        val first = outcomes.first() as SearchOutcome.Success
+        assertTrue(first.page.items.isEmpty())
+        assertEquals(listOf(WAITING_MORE_RESULTS), first.stillWaitingFor)
+        val last = outcomes.last() as SearchOutcome.Success
+        assertEquals(listOf("Blue Train Express"), last.page.items.map { it.title })
+        assertTrue(last.stillWaitingFor.isEmpty())
+    }
+
+    @Test
+    fun `when all OR branches fail, failure is emitted once all branches finish`() = runTest {
+        val source = PlannedSearchSource(
+            SearchSource { query, _, _ ->
+                when (query.value) {
+                    "red boat" -> SearchOutcome.Failure("first branch failed")
+                    "blue train" -> {
+                        delay(1_000L)
+                        SearchOutcome.Failure("second branch failed")
+                    }
+                    else -> SearchOutcome.Failure("unexpected")
+                }
+            },
+        )
+
+        val outcomes = source.updates(SearchQuery("red boat OR blue train"), limit = 10).toList()
+
+        assertTrue("expected waiting updates before final failure: $outcomes", outcomes.size >= 2)
+        assertTrue(outcomes.dropLast(1).all { it is SearchOutcome.Success && it.stillWaitingFor.isNotEmpty() })
+        val last = outcomes.last() as SearchOutcome.Failure
+        assertEquals("first branch failed", last.detail)
     }
 }

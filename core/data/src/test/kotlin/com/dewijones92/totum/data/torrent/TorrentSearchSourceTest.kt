@@ -5,8 +5,13 @@ import com.dewijones92.totum.data.search.SearchOutcome
 import com.dewijones92.totum.data.search.SearchQuery
 import com.dewijones92.totum.data.search.SearchSection
 import com.dewijones92.totum.data.search.TorrentSearchSource
+import com.dewijones92.totum.data.search.WAITING_MORE_RESULTS
 import com.dewijones92.totum.data.search.asSection
 import com.dewijones92.totum.data.torrent.fake.FakeHomeTorrentServer
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -292,6 +297,92 @@ class TorrentSearchSourceTest {
         assertEquals(emptyList<SearchHit>(), outcome.page.items)
         assertEquals(1, outcome.notes.size)
         assertTrue(outcome.notes.single(), outcome.notes.single().startsWith("🔍 2 result(s) arrived"))
+    }
+
+    private fun streamingSource(updates: (String) -> Flow<TorrentSearchResult>) = TorrentSearchSource(
+        object : HomeTorrentServer by server {
+            override fun searchUpdates(query: String, category: TorrentCategory): Flow<TorrentSearchResult> =
+                updates(query)
+        },
+    )
+
+    @Test
+    fun `fast empty OR branch stays waiting until slower torrent branch returns hits`() = runTest {
+        val streaming = streamingSource { query ->
+            flow {
+                when (query) {
+                    "amber flux" -> emit(TorrentSearchResult.Success(emptyList()))
+                    "slow otters" -> {
+                        delay(1_000L)
+                        emit(TorrentSearchResult.Success(listOf(result("Slow Otters 2023 1080p WEB", seeders = 30))))
+                    }
+                    else -> emit(TorrentSearchResult.Success(emptyList()))
+                }
+            }
+        }
+
+        val outcomes = streaming.updates(SearchQuery("""("amber flux" OR "slow otters")"""), limit = 10).toList()
+
+        assertTrue("expected intermediate waiting update: $outcomes", outcomes.size >= 2)
+        val first = outcomes.first() as SearchOutcome.Success
+        assertTrue(first.page.items.isEmpty())
+        assertEquals(listOf(WAITING_MORE_RESULTS), first.stillWaitingFor)
+        assertTrue(outcomes.dropLast(1).all { it is SearchOutcome.Success && it.stillWaitingFor.isNotEmpty() })
+        val last = outcomes.last() as SearchOutcome.Success
+        assertEquals(listOf("Slow Otters 2023 1080p WEB"), last.page.items.map { it.title })
+        assertTrue(last.stillWaitingFor.isEmpty())
+    }
+
+    @Test
+    fun `fast failing OR branch stays waiting instead of failing before slower torrent branch succeeds`() = runTest {
+        val streaming = streamingSource { query ->
+            flow {
+                when (query) {
+                    "amber flux" -> emit(TorrentSearchResult.Failure("indexer timed out"))
+                    "slow otters" -> {
+                        delay(1_000L)
+                        emit(TorrentSearchResult.Success(listOf(result("Slow Otters 2023 1080p WEB", seeders = 30))))
+                    }
+                    else -> emit(TorrentSearchResult.Success(emptyList()))
+                }
+            }
+        }
+
+        val outcomes = streaming.updates(SearchQuery("""("amber flux" OR "slow otters")"""), limit = 10).toList()
+
+        assertTrue(
+            "must not fail while another branch is still pending: $outcomes",
+            outcomes.none { it is SearchOutcome.Failure },
+        )
+        val first = outcomes.first() as SearchOutcome.Success
+        assertTrue(first.page.items.isEmpty())
+        assertEquals(listOf(WAITING_MORE_RESULTS), first.stillWaitingFor)
+        val last = outcomes.last() as SearchOutcome.Success
+        assertEquals(listOf("Slow Otters 2023 1080p WEB"), last.page.items.map { it.title })
+        assertTrue(last.stillWaitingFor.isEmpty())
+    }
+
+    @Test
+    fun `when all torrent OR branches fail, failure is emitted once all branches finish`() = runTest {
+        val streaming = streamingSource { query ->
+            flow {
+                when (query) {
+                    "amber flux" -> emit(TorrentSearchResult.Failure("first branch failed"))
+                    "slow otters" -> {
+                        delay(1_000L)
+                        emit(TorrentSearchResult.Failure("second branch failed"))
+                    }
+                    else -> emit(TorrentSearchResult.Failure("unexpected"))
+                }
+            }
+        }
+
+        val outcomes = streaming.updates(SearchQuery("""("amber flux" OR "slow otters")"""), limit = 10).toList()
+
+        assertTrue("expected waiting updates before final failure: $outcomes", outcomes.size >= 2)
+        assertTrue(outcomes.dropLast(1).all { it is SearchOutcome.Success && it.stillWaitingFor.isNotEmpty() })
+        val last = outcomes.last() as SearchOutcome.Failure
+        assertEquals("first branch failed", last.detail)
     }
 }
 

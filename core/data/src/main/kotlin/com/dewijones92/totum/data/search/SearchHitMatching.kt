@@ -1,15 +1,13 @@
 package com.dewijones92.totum.data.search
 
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.torrent.TorrentLink
 import com.dewijones92.totum.data.torrent.TorrentSearchResult
+import com.dewijones92.totum.data.torrent.dedupKey
 import com.dewijones92.totum.data.torrent.onePerTorrent
 import com.dewijones92.totum.domain.FuzzyMatch
 import com.dewijones92.totum.domain.FuzzyQuery
 import com.dewijones92.totum.domain.SearchQueryPlan
 import com.dewijones92.totum.domain.searchableText
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 internal fun logPlan(tag: String, queryLength: Int, plan: SearchQueryPlan.Planned) {
     val capped = if (plan.totalBranches > plan.remoteQueries.size) {
@@ -71,43 +69,20 @@ internal fun SearchHit.dedupKey(): String = when (this) {
     is SearchHit.YoursHit -> "yours:$sortKey"
 }
 
-private fun TorrentLink.dedupKey(): String = when (this) {
-    is TorrentLink.Magnet -> INFO_HASH.find(uri)?.groupValues?.get(1)?.lowercase() ?: uri
-    is TorrentLink.ViaIndexer -> path
-}
-
-private val INFO_HASH = Regex("""btih:([0-9A-Fa-f]{40})""")
-
-internal class TorrentBranchState(count: Int, val limit: Int, val filter: FuzzyQuery) {
-    private val gate = Mutex()
-    private val latest = arrayOfNulls<TorrentSearchResult>(count)
-    private val finished = BooleanArray(count)
-
-    suspend fun onUpdate(index: Int, update: TorrentSearchResult): TorrentSearchResult = gate.withLock {
-        latest[index] = update
-        mergeTorrentResults(latest.filterNotNull(), finished.count { !it })
-    }
-
-    suspend fun onComplete(index: Int): TorrentSearchResult? = gate.withLock {
-        finished[index] = true
-        val answered = latest.filterNotNull()
-        if (answered.isEmpty()) null else mergeTorrentResults(answered, finished.count { !it })
-    }
-}
-
 internal fun mergeTorrentResults(
     outcomes: List<TorrentSearchResult>,
     pendingBranches: Int,
 ): TorrentSearchResult {
     val successes = outcomes.filterIsInstance<TorrentSearchResult.Success>()
     if (successes.isEmpty()) {
-        return outcomes.filterIsInstance<TorrentSearchResult.Failure>().firstOrNull()
-            ?: TorrentSearchResult.Success(emptyList())
+        return if (pendingBranches > 0) {
+            TorrentSearchResult.Success(emptyList(), listOf(WAITING_MORE_RESULTS))
+        } else {
+            outcomes.filterIsInstance<TorrentSearchResult.Failure>().firstOrNull()
+                ?: TorrentSearchResult.Success(emptyList())
+        }
     }
     val merged = onePerTorrent(successes.flatMap { it.results })
-    val waiting = buildList {
-        addAll(successes.flatMap { it.stillWaitingFor })
-        if (pendingBranches > 0 && isEmpty()) add("more results")
-    }.distinct()
+    val waiting = waitingForBranches(successes.flatMap { it.stillWaitingFor }, pendingBranches)
     return TorrentSearchResult.Success(merged, waiting)
 }

@@ -25,6 +25,8 @@ import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.SectionHeaderWithSortOptions
 import com.dewijones92.totum.ui.common.filter
+import com.dewijones92.totum.ui.common.filteredByItems
+import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 
 internal val DownloadSortSaver = Saver<MutableState<DownloadSort?>, Int>(
@@ -90,6 +92,24 @@ internal fun DownloadsTools.applyToHomeJobs(jobs: List<HomeJob>): List<HomeJob> 
 internal fun failedSorts(): List<DownloadSort> = DownloadSort.offered(
     addedKnown = false
 ).filterIsInstance<DownloadSort.ByItem>()
+
+internal class DownloadedFilter(
+    val listFilter: ListFilter,
+    val itemFilters: MutableState<ItemFilters>,
+    val shown: List<LibraryViewModel.Entry>,
+)
+
+@Composable
+internal fun rememberDownloadedFilter(downloaded: List<LibraryViewModel.Entry>): DownloadedFilter {
+    val listFilter = rememberListFilter("downloads")
+    val itemFilters = rememberItemFilters("downloads")
+    val shown = listFilter.filter(
+        downloaded.filteredByItems(itemFilters.value) { it.item },
+        { it.item.searchableText },
+        sizeBytes = { it.sizeBytes.takeIf { bytes -> bytes > 0L } },
+    )
+    return DownloadedFilter(listFilter, itemFilters, shown)
+}
 
 internal class SectionView(val tools: DownloadsTools, val total: Int, val shown: Int, val title: String)
 

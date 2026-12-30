@@ -436,6 +436,17 @@ class YoursSearchSourceTest {
         )
     }
 
+    @Test
+    fun `slow OR branches query Jellyfin concurrently so three timing-out branches take one timeout`() = runTest {
+        val jelly = Jelly { awaitCancellation() }
+
+        val answer = source(jellyfin = jelly, timeoutMs = 5_000L).last("amber OR otters OR lupin")
+
+        assertEquals(setOf("amber", "otters", "lupin"), jelly.asked.toSet())
+        assertEquals(listOf(YoursSearchSource.HOME_UNREACHABLE), answer.notes)
+        assertEquals(5_000L, testScheduler.currentTime)
+    }
+
     private companion object {
         const val LIMIT = 200
     }

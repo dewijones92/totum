@@ -5,17 +5,8 @@ import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.domain.FuzzyMatch
 import com.dewijones92.totum.domain.FuzzyQuery
 import com.dewijones92.totum.domain.SearchQueryPlan
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.channels.ProducerScope
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * Decorates a remote [SearchSource] with [FuzzyQuery.remotePlan]:
@@ -45,18 +36,13 @@ public class PlannedSearchSource(private val delegate: SearchSource) : SearchSou
         after: PageToken?,
     ): SearchOutcome {
         logPlan("search", original.value.length, plan)
-        if (plan.remoteQueries.isEmpty()) return SearchOutcome.Success(Page.last(emptyList()))
-        if (plan.remoteQueries.size == 1) {
-            return delegate.search(SearchQuery(plan.remoteQueries.single()), limit, after)
-                .filterLocally(plan.filter)
-        }
-        if (after != null) return SearchOutcome.Success(Page.last(emptyList()))
-        val outcomes = coroutineScope {
-            plan.remoteQueries.map { branch ->
-                async { delegate.search(SearchQuery(branch), limit, after = null) }
-            }.awaitAll()
-        }
-        return mergeOutcomes(outcomes, plan.filter, pendingBranches = 0)
+        return searchPlannedBranches(
+            plan = plan,
+            single = { branch -> delegate.search(SearchQuery(branch), limit, after).filterLocally(plan.filter) },
+            fetchBranch = { branch -> delegate.search(SearchQuery(branch), limit, after = null) },
+            merge = { outcomes, pending -> mergeOutcomes(outcomes, plan.filter, pending) },
+            after = after,
+        )
     }
 
     private fun updatesPlanned(
@@ -65,30 +51,12 @@ public class PlannedSearchSource(private val delegate: SearchSource) : SearchSou
         limit: Int,
     ): Flow<SearchOutcome> {
         logPlan("search", original.value.length, plan)
-        if (plan.remoteQueries.isEmpty()) return flowOf(SearchOutcome.Success(Page.last(emptyList())))
-        if (plan.remoteQueries.size == 1) {
-            return delegate.updates(SearchQuery(plan.remoteQueries.single()), limit)
-                .map { it.filterLocally(plan.filter) }
-        }
-        return channelFlow {
-            val state = BranchMergeState(plan.remoteQueries.size, plan.filter)
-            plan.remoteQueries.forEachIndexed { index, branch ->
-                launch { collectBranch(index, branch, limit, state, this@channelFlow) }
-            }
-        }
-    }
-
-    private suspend fun collectBranch(
-        index: Int,
-        branch: String,
-        limit: Int,
-        state: BranchMergeState,
-        out: ProducerScope<SearchOutcome>,
-    ) {
-        delegate.updates(SearchQuery(branch), limit).collect { outcome ->
-            out.send(state.onUpdate(index, outcome))
-        }
-        state.onComplete(index)?.let { out.send(it) }
+        return updatesPlannedBranches(
+            plan = plan,
+            single = { branch -> delegate.updates(SearchQuery(branch), limit).map { it.filterLocally(plan.filter) } },
+            updatesBranch = { branch -> delegate.updates(SearchQuery(branch), limit) },
+            merge = { outcomes, pending -> mergeOutcomes(outcomes, plan.filter, pending) },
+        )
     }
 
     private fun SearchOutcome.filterLocally(filter: FuzzyQuery): SearchOutcome {
@@ -99,23 +67,6 @@ public class PlannedSearchSource(private val delegate: SearchSource) : SearchSou
         return copy(page = Page(kept, page.next), notes = notes)
     }
 
-    private inner class BranchMergeState(count: Int, private val filter: FuzzyQuery) {
-        private val gate = Mutex()
-        private val latest = arrayOfNulls<SearchOutcome>(count)
-        private val finished = BooleanArray(count)
-
-        suspend fun onUpdate(index: Int, outcome: SearchOutcome): SearchOutcome = gate.withLock {
-            latest[index] = outcome
-            mergeOutcomes(latest.filterNotNull(), filter, finished.count { !it })
-        }
-
-        suspend fun onComplete(index: Int): SearchOutcome? = gate.withLock {
-            finished[index] = true
-            val answered = latest.filterNotNull()
-            if (answered.isEmpty()) null else mergeOutcomes(answered, filter, finished.count { !it })
-        }
-    }
-
     private fun mergeOutcomes(
         outcomes: List<SearchOutcome>,
         filter: FuzzyQuery,
@@ -123,8 +74,12 @@ public class PlannedSearchSource(private val delegate: SearchSource) : SearchSou
     ): SearchOutcome {
         val successes = outcomes.filterIsInstance<SearchOutcome.Success>()
         if (successes.isEmpty()) {
-            return outcomes.filterIsInstance<SearchOutcome.Failure>().firstOrNull()
-                ?: SearchOutcome.Success(Page.last(emptyList()))
+            return if (pendingBranches > 0) {
+                SearchOutcome.Success(Page.last(emptyList()), stillWaitingFor = listOf(WAITING_MORE_RESULTS))
+            } else {
+                outcomes.filterIsInstance<SearchOutcome.Failure>().firstOrNull()
+                    ?: SearchOutcome.Success(Page.last(emptyList()))
+            }
         }
         val merged = linkedMapOf<String, SearchHit>()
         successes.forEach { success ->
@@ -132,7 +87,7 @@ public class PlannedSearchSource(private val delegate: SearchSource) : SearchSou
         }
         val raw = merged.values.toList()
         val kept = raw.filter { it.matchesQuery(filter) }
-        val waiting = successes.flatMap { it.stillWaitingFor }.distinct()
+        val waiting = waitingForBranches(successes.flatMap { it.stillWaitingFor }, pendingBranches)
         val final = waiting.isEmpty() && pendingBranches == 0
         val existingNotes = successes.flatMap { it.notes }.distinct()
         val notes = extraFilterNotes(raw.size, kept.size, final, existingNotes)

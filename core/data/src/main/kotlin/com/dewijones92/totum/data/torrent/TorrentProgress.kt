@@ -90,3 +90,8 @@ public object TorrentProgress {
     private const val MS_PER_MINUTE = 60_000L
     public const val ITEM_PREFIX: String = TorrentIds.PREFIX
 }
+
+internal fun TorrentLink.dedupKey(): String = TorrentProgress.hashOf(this) ?: when (this) {
+    is TorrentLink.Magnet -> uri
+    is TorrentLink.ViaIndexer -> path
+}

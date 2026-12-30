@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -17,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -31,6 +33,8 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadFolds
 import com.dewijones92.totum.data.download.Folded
+import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.ui.common.HeldAtTheTop
@@ -264,6 +268,25 @@ internal fun ActiveGroupCard(
 }
 
 internal class GroupProgress(val fraction: Float?)
+
+@Composable
+internal fun rememberDownloadGroups(
+    downloaded: List<LibraryViewModel.Entry>,
+    homeJobs: List<HomeJob>,
+    running: RunningDownloads,
+    listState: LazyListState,
+): GroupContext {
+    val finishedByHash = remember(downloaded, homeJobs, running.active, running.retrying) {
+        val finished = downloaded.map { it.item.id.value } +
+            homeJobs.filter { it.state == HomeJobState.DONE }.map { it.id }
+        finishedOutside(finished, running.active.map { it.id.value } + running.retrying.map { it.id.value })
+    }
+    val place = remember(listState) { ListPlace(listState) }
+    val groups = GroupContext(rememberOpenGroups(), finishedByHash, place)
+    val openNow = groups.open.keys()
+    SideEffect { place.drawn(openNow) }
+    return groups
+}
 
 @Composable
 internal fun groupFilesLine(emoji: String, count: Int): String =

@@ -16,15 +16,8 @@ import com.dewijones92.totum.domain.FuzzyMatch
 import com.dewijones92.totum.domain.FuzzyQuery
 import com.dewijones92.totum.domain.SearchQueryPlan
 import com.dewijones92.totum.domain.formatBytes
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.channels.ProducerScope
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import java.time.Instant
 
 /**
@@ -67,14 +60,12 @@ public class TorrentSearchSource(
         limit: Int,
     ): SearchOutcome {
         logPlan("torrent", original.value.length, plan)
-        if (plan.remoteQueries.isEmpty()) return SearchOutcome.Success(Page.last(emptyList()))
-        if (plan.remoteQueries.size == 1) {
-            return server.search(plan.remoteQueries.single(), category).asOutcome(limit, plan.filter)
-        }
-        val results = coroutineScope {
-            plan.remoteQueries.map { branch -> async { server.search(branch, category) } }.awaitAll()
-        }
-        return mergeTorrentResults(results, pendingBranches = 0).asOutcome(limit, plan.filter)
+        return searchPlannedBranches(
+            plan = plan,
+            single = { branch -> server.search(branch, category).asOutcome(limit, plan.filter) },
+            fetchBranch = { branch -> server.search(branch, category) },
+            merge = { results, pending -> mergeTorrentResults(results, pending).asOutcome(limit, plan.filter) },
+        )
     }
 
     private fun updatesPlanned(
@@ -83,29 +74,12 @@ public class TorrentSearchSource(
         limit: Int,
     ): Flow<SearchOutcome> {
         logPlan("torrent", original.value.length, plan)
-        if (plan.remoteQueries.isEmpty()) return flowOf(SearchOutcome.Success(Page.last(emptyList())))
-        if (plan.remoteQueries.size == 1) {
-            return server.searchUpdates(plan.remoteQueries.single(), category)
-                .map { it.asOutcome(limit, plan.filter) }
-        }
-        return channelFlow {
-            val state = TorrentBranchState(plan.remoteQueries.size, limit, plan.filter)
-            plan.remoteQueries.forEachIndexed { index, branch ->
-                launch { collectBranch(index, branch, state, this@channelFlow) }
-            }
-        }
-    }
-
-    private suspend fun collectBranch(
-        index: Int,
-        branch: String,
-        state: TorrentBranchState,
-        out: ProducerScope<SearchOutcome>,
-    ) {
-        server.searchUpdates(branch, category).collect { update ->
-            out.send(state.onUpdate(index, update).asOutcome(state.limit, state.filter))
-        }
-        state.onComplete(index)?.let { out.send(it.asOutcome(state.limit, state.filter)) }
+        return updatesPlannedBranches(
+            plan = plan,
+            single = { branch -> server.searchUpdates(branch, category).map { it.asOutcome(limit, plan.filter) } },
+            updatesBranch = { branch -> server.searchUpdates(branch, category) },
+            merge = { results, pending -> mergeTorrentResults(results, pending).asOutcome(limit, plan.filter) },
+        )
     }
 
     private fun TorrentSearchResult.asOutcome(limit: Int, filter: FuzzyQuery? = null): SearchOutcome = when (this) {

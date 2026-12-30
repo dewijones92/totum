@@ -21,7 +21,10 @@ import com.dewijones92.totum.domain.SearchQueryPlan
 import com.dewijones92.totum.domain.searchableText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.last
@@ -135,11 +138,14 @@ public class YoursSearchSource(
                 val empty = JellyfinListing(null, "", emptyList(), 0, null, search = "")
                 HomeAnswer.Ok(empty) to empty
             } else {
-                val answers = plan.remoteQueries.map { branch ->
-                    withTimeoutOrNull(networkTimeoutMs) { api.search(branch) }
+                val answers = coroutineScope {
+                    plan.remoteQueries.map { branch ->
+                        async { withTimeoutOrNull(networkTimeoutMs) { api.search(branch) } }
+                    }.awaitAll()
                 }
                 val okListings = answers.mapNotNull { (it as? HomeAnswer.Ok)?.value }
-                answers.firstOrNull { it != null } to combineListings(okListings)
+                val primary = answers.firstOrNull { it is HomeAnswer.Ok } ?: answers.firstOrNull { it != null }
+                primary to combineListings(okListings)
             }
         }
     }
