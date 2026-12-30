@@ -73,6 +73,14 @@ private const val MS_PER_HOUR = 3_600_000L
 private const val KEPT_FOR_MS = 7 * 24 * MS_PER_HOUR
 private const val MAX_KEPT_BYTES = 8L * 1024 * 1024 * 1024
 
+/** Drops what a plain fetch wrote, and leaves the parts yt-dlp keeps for the same item. */
+internal fun File.scrubPlainFetch(): Long {
+    val bytes = length() + partialDownload().length()
+    delete()
+    dropPartialDownload()
+    return bytes
+}
+
 internal fun File.scrub(streamsToo: Boolean = true): Long {
     val streams = keptStreamsDir().takeIf { streamsToo }
     val bytes = (takeIf { it.exists() }?.length() ?: 0) +

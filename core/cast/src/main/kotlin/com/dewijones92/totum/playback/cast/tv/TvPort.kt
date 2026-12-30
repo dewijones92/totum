@@ -15,10 +15,11 @@ public class TvPort(
     private val about: () -> TvAbout,
     private val pairing: TvPairing,
     private val memory: TvMemory,
-    private val clock: () -> Long = System::currentTimeMillis,
+    clock: () -> Long = System::currentTimeMillis,
+    private val today: () -> Long = System::currentTimeMillis,
     private val onInvited: (TvInvitation) -> Unit,
 ) {
-    private val given = LinkedHashMap<String, Long>()
+    private val numbers = OneUseNumbers(clock)
 
     public fun reply(request: HttpRequest): HttpReply {
         val path = request.path.substringBefore('?')
@@ -45,7 +46,8 @@ public class TvPort(
         val key = TvWire.bytes(query["key"])
         val proof = TvWire.bytes(query["proof"])
         if (key == null || proof == null) return no(TvNo(TvRefusal.NOT_UNDERSTOOD.name))
-        return answer(pairing.finish(query["attempt"].orEmpty(), key, proof))
+        val visit = TvVisit(today()).takeIf { StayChoice.of(query[TvWire.STAY]) == StayChoice.VISIT }
+        return answer(pairing.finish(query["attempt"].orEmpty(), key, proof, visit))
     }
 
     private fun answer(answer: TvPairingAnswer): HttpReply = when (answer) {
@@ -55,17 +57,21 @@ public class TvPort(
     }
 
     private fun phoneOf(query: Map<String, String>): PairedPhone? =
-        memory.phones().firstOrNull { it.id == query["phone"] }
+        memory.phones().firstOrNull { it.id == query["phone"] && it.visit?.isOver(today()) != true }
+
+    /** Its visit opens nothing yet, and the phone is not to take it for one that is over. */
+    private val PairedPhone.isTooEarly get() = visit?.isTooEarly(today()) == true
 
     private fun once(request: HttpRequest, query: Map<String, String>): HttpReply {
         val phone = phoneOf(query)
-        if (phone != null) {
-            val once = newOnce()
-            val proof = TvKeys.prove(phone.secret, once, query["dare"].orEmpty())
-            return yes(TvWire.json.encodeToString(TvOnce(once, proof)))
+        if (phone == null || phone.isTooEarly) {
+            val why = if (phone == null) TvRefusal.NOT_PAIRED else TvRefusal.CLOCK_BEHIND
+            Diag.warn(TAG, "dewidebug ${request.from} asked for a one-use number, but: $why [clock=${today()}]")
+            return no(TvNo(why.name))
         }
-        Diag.warn(TAG, "dewidebug ${request.from} asked for a one-use number, but is not a paired phone")
-        return no(TvNo(TvRefusal.NOT_PAIRED.name))
+        val once = numbers.give()
+        val proof = TvKeys.prove(phone.secret, once, query["dare"].orEmpty())
+        return yes(TvWire.json.encodeToString(TvOnce(once, proof)))
     }
 
     private fun come(request: HttpRequest, query: Map<String, String>): HttpReply {
@@ -79,7 +85,8 @@ public class TvPort(
         val once = query["once"].orEmpty()
         val port = query["port"]?.toIntOrNull()?.takeIf { it in PORTS }
         val refusal = when {
-            !use(once) -> TvRefusal.TOO_LATE
+            !numbers.use(once) -> TvRefusal.TOO_LATE
+            phone.isTooEarly -> TvRefusal.CLOCK_BEHIND
             port == null -> TvRefusal.NOT_UNDERSTOOD
             else -> null
         }
@@ -88,40 +95,31 @@ public class TvPort(
             return no(TvNo(refusal.name))
         }
         val host = if (':' in request.from) "[${request.from}]" else request.from
-        Diag.log(TAG, "dewidebug \"${phone.name}\" asks this TV to come to $host:$port")
-        onInvited(TvInvitation(phone, "http://$host:$port", TvKeys.screenKey(phone.secret, once)))
+        Diag.log(TAG, "dewidebug \"${phone.name}\" (${phone.inLogs}) asks this TV to come to $host:$port")
+        val known = keepsWhatItSays(phone, query)
+        onInvited(TvInvitation(known, "http://$host:$port", TvKeys.screenKey(phone.secret, once)))
         return yes("{}")
     }
 
-    @Synchronized
-    private fun newOnce(): String {
-        forgetOld()
-        while (given.size >= MOST_GIVEN) given.remove(given.keys.first())
-        return TvPairing.randomId().also { given[it] = clock() }
-    }
-
-    @Synchronized
-    private fun use(once: String): Boolean {
-        forgetOld()
-        return given.remove(once) != null
-    }
-
-    private fun forgetOld() {
-        val now = clock()
-        given.entries.removeAll { now - it.value >= ONCE_LASTS_MS }
+    private fun keepsWhatItSays(phone: PairedPhone, query: Map<String, String>): PairedPhone {
+        val now = phone.called(StayChoice.of(query[TvWire.STAY]), today())
+        if (now.visit == phone.visit) return phone
+        if ((now.visit == null) != (phone.visit == null)) {
+            Diag.log(TAG, "dewidebug \"${phone.name}\" says whose TV this is [visit=${now.visit != null}]")
+        }
+        memory.renew(now)
+        return now
     }
 
     private fun yes(body: String) = HttpReply.Bytes(Http.OK, JSON, body.toByteArray())
 
     private fun no(why: TvNo) = HttpReply.Bytes(Http.FORBIDDEN, JSON, TvWire.json.encodeToString(why).toByteArray())
 
-    internal companion object {
-        private const val TAG = "tv-receiver"
-        private const val JSON = "application/json"
-        private const val ID_CHARS = 64
-        private const val NAME_CHARS = 40
-        private const val MOST_GIVEN = 32
-        const val ONCE_LASTS_MS = 30_000L
-        private val PORTS = 1_024..65_535
+    private companion object {
+        const val TAG = "tv-receiver"
+        const val JSON = "application/json"
+        const val ID_CHARS = 64
+        const val NAME_CHARS = 40
+        val PORTS = 1_024..65_535
     }
 }

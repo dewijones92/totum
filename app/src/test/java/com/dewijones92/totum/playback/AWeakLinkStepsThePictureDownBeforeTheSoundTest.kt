@@ -26,13 +26,10 @@ class AWeakLinkStepsThePictureDownBeforeTheSoundTest {
     private var soundAvailable = true
 
     private fun TestScope.recovery(): StreamRecovery = StreamRecovery(
-        failures = failures,
+        broken = BrokenStreams(failures, JumpsDuringRestarts()),
         onSabrStalled = {},
         replay = { true },
-        moveOn = {
-            movedOn++
-            true
-        },
+        nothingIsLeft = { movedOn++ },
         playWithoutTheStream = { at ->
             if (diskHasIt) rungs += "disk@$at"
             diskHasIt

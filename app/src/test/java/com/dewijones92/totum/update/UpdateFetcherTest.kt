@@ -1,7 +1,6 @@
 package com.dewijones92.totum.update
 
 import com.dewijones92.totum.common.HttpUrl
-import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.data.update.ApkVerdict
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.AppVersion
@@ -9,9 +8,11 @@ import com.dewijones92.totum.data.update.FetchReason
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.ReleaseApk
 import com.dewijones92.totum.data.update.ReleaseLookup
+import com.dewijones92.totum.data.update.UpdateDownload
 import com.dewijones92.totum.data.update.UpdateFiles
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,9 +46,11 @@ class UpdateFetcherTest {
         override fun refused(release: Release, why: String) { said += "refused ${release.tag}" }
         override fun failed(release: Release, why: String) { said += "failed ${release.tag}" }
         override fun stopped() { said += "stopped" }
+        override fun why(reason: FetchReason): String? = reason.name.takeIf { reason != FetchReason.NEWEST }
     }
 
     private val news = News()
+    private val operations = Operations()
     private val fetched = mutableListOf<String>()
     private val files by lazy {
         UpdateFiles({ temp.root }) { file, _ ->
@@ -78,13 +81,13 @@ class UpdateFetcherTest {
     private fun TestScope.fetcher() = UpdateFetcher(
         check,
         files,
-        DownloadStrategy { item, target, _ ->
+        UpdateDownload { _, item, target ->
             flow {
                 fetched += item.item.mediaUrl!!.value
                 server(target)
             }
         },
-        Operations(),
+        operations,
         news,
         backgroundScope,
         disk = StandardTestDispatcher(testScheduler),
@@ -168,6 +171,24 @@ class UpdateFetcherTest {
             fetcher.state.value,
         )
         assertTrue("HTTP 403" in fetcher.diagnostics().getValue("update.lastTap"))
+        val shown = operations.running.value.single()
+        assertEquals(OperationKind.UPDATE, shown.kind)
+        assertEquals("the strip gives the reason the banner gave", "NEWEST_KNOWN", shown.detail)
+    }
+
+    @Test
+    fun `without room for it nothing is fetched, and the reason says how much is missing`() = runTest {
+        val far = release(1324).let { it.copy(apk = it.apk!!.copy(sizeBytes = Long.MAX_VALUE / 2)) }
+        github = { ReleaseLookup.Found(far) }
+        check.checkNow("at launch")
+        val fetcher = fetcher().also { runCurrent() }
+
+        fetcher.start()
+        runCurrent()
+
+        val failed = fetcher.state.value as UpdateInstall.Failed
+        assertTrue(failed.why, "not enough space" in failed.why && "MB more" in failed.why)
+        assertEquals(emptyList<String>(), fetched)
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.podcasts
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Podcasts
@@ -47,24 +47,28 @@ import com.dewijones92.totum.domain.Subscription
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.EmptyState
+import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaSort
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.ui.common.PodcastFeedSaver
 import com.dewijones92.totum.ui.common.ScreenHeader
 import com.dewijones92.totum.ui.common.SelectableMediaList
-import com.dewijones92.totum.ui.common.SortControl
 import com.dewijones92.totum.ui.common.SourceAvatarStrip
 import com.dewijones92.totum.ui.common.TotumFab
 import com.dewijones92.totum.ui.common.TrackPlace
 import com.dewijones92.totum.ui.common.filter
-import com.dewijones92.totum.ui.common.filterField
+import com.dewijones92.totum.ui.common.filterOutcome
 import com.dewijones92.totum.ui.common.filteredByItems
+import com.dewijones92.totum.ui.common.listActions
+import com.dewijones92.totum.ui.common.rememberActionsInReach
 import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
+import com.dewijones92.totum.ui.common.rememberSortItem
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.playlist.rememberPlaylistAdder
 
@@ -78,7 +82,7 @@ fun PodcastsScreen(container: AppContainer, modifier: Modifier = Modifier) {
 
     TrackPlace("podcasts") { "openFeed=${openFeed?.title ?: "-"} subs=${state.subscriptions.size}" }
 
-    BackHandler(enabled = openFeed != null) {
+    PageBackHandler(enabled = openFeed != null) {
         Diag.log("nav", "back from podcast \"${openFeed?.title}\" to the podcast list")
         openFeed = null
     }
@@ -210,31 +214,35 @@ private fun SubscriptionsAndEpisodes(
     val shown = listFilter.filter(state.episodes.filteredByItems(itemFilters.value) { it }, { it.searchableText })
     SelectableMediaList("podcasts", state.episodes, shown, { it }, modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
+            val sort = rememberSortItem(
+                options = MediaSort.offered(addedKnown = false),
+                current = state.sort,
+                label = { it.labelRes },
+                onSelect = onSetSort,
+                filters = itemFilters.value,
+                onFilters = { itemFilters.value = it },
+            )
             ScreenHeader(
                 title = stringResource(R.string.destination_podcasts),
                 supporting = stringResource(R.string.latest_episodes),
+                more = listOf(sort),
             ) {
                 FilterToggle(listFilter, state.episodes.size)
-                SortControl(
-                    options = MediaSort.offered(addedKnown = false),
-                    current = state.sort,
-                    label = { it.labelRes },
-                    onSelect = onSetSort,
-                    filters = itemFilters.value,
-                    onFilters = { itemFilters.value = it },
-                )
             }
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val listState = rememberLazyListState()
+            val reach = rememberActionsInReach(listState)
+            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = listState) {
                 if (state.refreshFailures.isNotEmpty()) {
                     item { RefreshFailureNotice(state.refreshFailures, onDismissRefreshFailures) }
                 }
-                item {
+                listActions(reach) {
                     SourceAvatarStrip(
                         state.subscriptions.map { it.source },
                         onClick = { source -> (source as? MediaSource.PodcastFeed)?.let(onOpenFeed) },
                     )
+                    FilterField(listFilter, shown.size, state.episodes.size, hosted = true)
                 }
-                filterField(listFilter, shown.size, state.episodes.size, hosted = true)
+                filterOutcome(listFilter, shown.size, state.episodes.size)
                 items(shown, key = { it.id.value }) { episode ->
                     MediaItemRow(
                         item = episode,

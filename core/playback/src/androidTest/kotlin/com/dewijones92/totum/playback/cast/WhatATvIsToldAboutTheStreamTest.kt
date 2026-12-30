@@ -40,6 +40,12 @@ class WhatATvIsToldAboutTheStreamTest {
         }
     }
 
+    /** By this the item is known again on a TV when a link that broke is back (ADR 336). */
+    @Test
+    fun theTvIsToldTotumsOwnIdOfTheItem() {
+        assertEquals("an-episode", sent().contentId)
+    }
+
     @Test
     fun aKnownDifferenceSinceMedia3x1x11TheTvIsNotToldThatAnEpisodeIsARecording() {
         assertEquals(

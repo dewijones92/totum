@@ -92,6 +92,27 @@ class HeaderScrollTest {
     }
 
     @Test
+    fun whatComesBackOverTheRowsTakesNothingFromTheList() {
+        val s = scroll()
+        s.registerOverTheRows(chips) { 80 }
+        assertEquals("the list moves all the way", 0f, s.drag(-40f), 0f)
+        assertEquals(0.5f, s.hidden, 0.001f)
+        assertEquals(0f, s.drag(-500f), 0f)
+        assertEquals(1f, s.hidden, 0f)
+        assertEquals(0f, s.drag(500f), 0f)
+        assertEquals(0f, s.hidden, 0f)
+    }
+
+    @Test
+    fun withAHeaderItMovesWithTheHeaderAndAddsNothingToItsTravel() {
+        val s = scroll(title to 100)
+        s.registerOverTheRows(chips) { 900 }
+        assertEquals(100, s.travelPx)
+        assertEquals(-100f, s.drag(-300f), 0.01f)
+        assertEquals(1f, s.hidden, 0f)
+    }
+
+    @Test
     fun hiddenAfterIsClampedBetweenShownAndGone() {
         assertEquals(1f, hiddenAfter(0.9f, -100f, 100f), 0f)
         assertEquals(0f, hiddenAfter(0.1f, 100f, 100f), 0f)

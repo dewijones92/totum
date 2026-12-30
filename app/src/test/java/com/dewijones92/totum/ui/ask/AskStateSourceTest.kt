@@ -1,17 +1,25 @@
 package com.dewijones92.totum.ui.ask
 
+import com.dewijones92.totum.backup.asBackupSettings
 import com.dewijones92.totum.data.ask.state.AppState
 import com.dewijones92.totum.data.ask.state.AskStateWire
 import com.dewijones92.totum.data.ask.state.StateJson
 import com.dewijones92.totum.data.backup.Backup
 import com.dewijones92.totum.data.backup.BackupSubscription
+import com.dewijones92.totum.data.home.DeviceMark
+import com.dewijones92.totum.data.home.SignedInDevice
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PhoneMediaIds
+import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.homeserver.DeviceLabelStore
+import com.dewijones92.totum.homeserver.withDeviceLabels
+import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.stats.ListenKind
 import com.dewijones92.totum.stats.StatEvent
 import com.dewijones92.totum.stats.UseKind
@@ -134,6 +142,18 @@ class AskStateSourceTest {
     }
 
     @Test
+    fun `the labels of the devices are in the backup, and in no state`() = runTest(dispatcher) {
+        val labels = DeviceLabelStore()
+        labels.change { it.put(SignedInDevice("a1", "Acme (a3f9)"), DeviceMark("Playroom", "🧒", "On the shelf")) }
+        val settings = InMemoryAppPreferences().asBackupSettings().withDeviceLabels(labels).export()
+        assertTrue(settings.values.any { "Playroom" in it })
+
+        val state = AskStateWire.unpack(source(Backup(settings = settings)).snapshot().packed).state.toString()
+
+        listOf("Playroom", "shelf", "device-labels").forEach { assertFalse(it, it in state) }
+    }
+
+    @Test
     fun `a secret and a host the service knows are taken out of the pack`() = runTest(dispatcher) {
         queue = listOf(video("v1", "Link https://pi.example/x?token=SECRET-TOKEN-123 and pi.example"))
         secrets = listOf("SECRET-TOKEN-123")
@@ -143,6 +163,37 @@ class AskStateSourceTest {
 
         assertFalse(text, text.contains("SECRET-TOKEN-123"))
         assertFalse(text, text.contains("pi.example"))
+    }
+
+    @Test
+    fun `a file on the phone goes without its path, and a card still finds it`() = runTest(dispatcher) {
+        val key = PhoneMediaIds.keyOf("42", "/made/up/Tin boat.m4a")
+        val whole = PhoneMediaIds.id(PhoneMediaKind.AUDIO, key).value
+        queue = listOf(video(whole, "Tin boat"))
+        val source = source()
+
+        val sent = stateOf(source.snapshot()).queue.items.single().itemId
+
+        assertEquals("phone:audio:42", sent)
+        assertEquals(listOf(whole), source.resolve(listOf(sent)).map { it.item.id.value })
+    }
+
+    @Test
+    fun `a short id finds one file or none, never another with the same number`() = runTest(dispatcher) {
+        fun file(kind: PhoneMediaKind, number: String, path: String) =
+            video(PhoneMediaIds.id(kind, PhoneMediaIds.keyOf(number, path)).value, path)
+        val song = file(PhoneMediaKind.AUDIO, "42", "/made/up/Tin boat.m4a")
+        val film = file(PhoneMediaKind.VIDEO, "42", "/made/up/Tin boat.mp4")
+        val before = file(PhoneMediaKind.AUDIO, "7", "/made/up/One.m4a")
+        val since = file(PhoneMediaKind.AUDIO, "7", "/card/made/up/Two.m4a")
+        queue = listOf(song, film, before, since)
+        val source = source()
+        source.snapshot()
+
+        assertEquals(listOf(song), source.resolve(listOf("phone:audio:42")))
+        assertEquals(listOf(film), source.resolve(listOf("phone:video:42")))
+        assertEquals(emptyList<PlayableItem>(), source.resolve(listOf("phone:audio:7")))
+        assertEquals(listOf(before, since), source.resolve(listOf(before, since).map { it.item.id.value }))
     }
 
     @Test

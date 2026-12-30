@@ -37,8 +37,9 @@ Breaking one destroys something only Dewi can restore, costs a release, or is no
 4. **Every YouTube call goes through the one gate**, on the phone, the Pi and the CLI ("Be a polite client to YouTube").
 5. **Nothing secret or personal goes into the repo (it is public), a log or a link**: the release signing key, the
    emulator's `~/.credentials/totum-emulator/youtube_account.xml`, Dewi's state dumps in `~/claude-tasks/state-dumps/`
-   (600, never committed or sent anywhere), home-server tokens (header only; ADR 90). An example title is made up or in the
-   public domain, never that of a real film, show, channel or song.
+   (600, never committed or sent anywhere), home-server tokens (header only; ADR 90), anything about the owner's household, and
+   when the owner is not at home (preflight checks that one). An example title is made up or in the public domain, never that of a
+   real film, show, channel or song.
 6. **Torrent tests use copyright-free media only** (generated here, or public-domain titles) and never resolve a real magnet.
 7. **Stop and ask Dewi before** building a pillar-specific split or a deliberate inconsistency, adding a second copy of
    logic that exists, changing the behaviour of something shipped, settling a trade-off with no clear default, or writing
@@ -147,6 +148,9 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
   only caller). Play, Add, Play next and Shuffle go to the remembered device through `PlaybackQueue.destination` (ADRs 152,
   169); Play next is placed by `placingNext` (ADR 195). A bulk play asks through `PlacementChooser` and lands through
   `PlaybackQueue.placeAll`, never `playAll` directly (ADR 203).
+- **Waking a home device**: only through `TargetsRepository.queue` and `control`, which ask `WakeGate` first (`setUpBefore`
+  is only for what somebody arranged to happen by itself); what wakes one is `needsTheDeviceOn` in `:core:data`, on the phone and the
+  Pi alike (ADR 359).
 - **A change to a queue** is a `QueueEdit` applied by `QueueSnapshot.applying`, on the phone and on a device alike, and the one
   `QueuePage` shows both (ADR 260).
 - **What an item is**: `MediaItem.pillar` / `PlayHandle.pillar`; where its bytes come from: `PlayableItem.fetchUrl`.
@@ -156,7 +160,9 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
 - **Downloads**: ⬇️ asks through `DownloadChooser` (ADR 77); every delete goes through `LockingDownloadManager` (ADR 75);
   pillar routing only in `RoutedDownloadStrategy`.
 - **Lists**: the header is `SortAndFilterSheet` + `TitleAndActions` (ADR 66) and slides away with `Modifier.scrollsAway()`
-  (ADR 198); a page over a list uses `ListThenDetail` (ADR 88); every search box offers its recent searches (ADR 83).
+  (ADR 198); what acts on the whole list inside it is `listActions`, and a group's heading that stays is `HeldAtTheTop` (ADR 326);
+  a page over a list uses `ListThenDetail` (ADR 88); every search box offers its recent searches (ADR 83);
+  an extra folds to one line with `FoldAway`, and the rest of a title row goes in `MoreAction` (ADR 312).
 - **Rows and item pages**: the follow mark from `FollowedSources` (ADR 22), facts from `itemFacts` (ADR 65), views and dates
   on every item (ADR 192).
 - **The player**: `SeekSteps` on every player (ADR 164); `KeepScreenOnForVideo` (ADR 161); Listen and Watch follow the
@@ -167,7 +173,9 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
   `YtDlpEngineContract` for every `YtDlpEngine` (ADR 189).
 - **Kinds**: music and audiobooks are `MediaContentKind`s with their own rules (an audiobook never skips silence; music is
   never passed over as finished, rewound on resume or ended by a silent tail). Check the kind before adding behaviour.
-- **Casting**: a change is not done until every receiver in the matrix was considered, CastBay included (ADR 299).
+- **Casting**: a change is not done until every receiver in the matrix was considered, CastBay included (ADR 299). How anything goes
+  to a device is decided in one place, `SendingLadder`, and walked by `SendingWalk`: nothing is refused while a way is left, a refusal
+  moves one rung, trouble on the network moves none, and no app gets a rule of its own (ADR 323).
 - **Pi targets**: a new protocol is one more `CastControl` behind the one cast player and `CastStreamServer` (ADRs 156, 174),
   or a `TargetPlayer` when the device is handed an id (ADR 187); power is `DevicePower` (ADR 177), colour `TargetColours.of`
   (ADR 170), the sleep fade `SleepFade` (ADR 166).
@@ -196,9 +204,9 @@ python3 tools/ci/preflight.py    # what the Gradle gate cannot see; run before e
 
 ## Architecture (rules; modules and seams are in `docs/architecture.md`)
 
-- Dependencies point inward. Only `:app`, `:tv`, `:core:android`, `:core:database`, `:core:playback` and `:lib:ytdlp-chaquopy` are Android
-  modules; the rest are pure JVM, and `explicitApi()` stays on where it is on. Business logic lives in `:core:data`; entities meet
-  domain types only in `:core:database`; `:lib:ytdlp` is independent of `:core:domain`. `:core:video`, `:core:cast` and
+- Dependencies point inward. Only `:app`, `:tv`, `:core:android`, `:core:database`, `:core:playback`, `:lib:extractors`, `:lib:media3-ffmpeg`
+  and `:lib:ytdlp-chaquopy` are Android modules; the rest are pure JVM, and `explicitApi()` stays on where it is on. Business
+  logic lives in `:core:data`; entities meet domain types only in `:core:database`; `:lib:ytdlp` is independent of `:core:domain`. `:core:video`, `:core:cast` and
   `:core:sound` also run on the Pi (ADR 119).
 - Manual DI in `AppContainer`; no Hilt or Koin.
 - Exactly one module applies the Chaquopy plugin, the build host's Python must be 3.12, and the configuration cache stays

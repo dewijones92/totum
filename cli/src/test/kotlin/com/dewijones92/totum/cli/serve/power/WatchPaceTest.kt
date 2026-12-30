@@ -19,7 +19,11 @@ class WatchPaceTest {
     private val logged = Collections.synchronizedList(mutableListOf<String>())
 
     init {
-        Diag.sink = Diag.Sink { _, tag, message, _ -> logged += "[$tag] $message" }
+        val thisTest = Thread.currentThread()
+        Diag.sink = Diag.Sink { _, tag, message, _ ->
+            // The watching thread another test started still runs, and it logs the same lines.
+            if (Thread.currentThread() === thisTest) logged += "[$tag] $message"
+        }
     }
 
     @After

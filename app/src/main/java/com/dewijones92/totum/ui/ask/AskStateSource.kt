@@ -10,10 +10,13 @@ import com.dewijones92.totum.data.backup.Backup
 import com.dewijones92.totum.data.backup.BackupSubscription
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.canonicalItemId
+import com.dewijones92.totum.homeserver.DeviceLabelsBackup
 import com.dewijones92.totum.stats.StatEvent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +40,9 @@ data class AskStatePorts(
     val starredName: String,
     val secrets: () -> List<String> = { emptyList() },
     val hosts: () -> List<String> = { emptyList() },
+    val names: () -> List<String> = { emptyList() },
     val titleFor: (id: String, title: String, author: String?) -> String = { _, title, _ -> title },
+    val downloadFacts: suspend () -> Map<MediaItemId, DownloadFacts> = { emptyMap() },
 )
 
 class AskStateSource(
@@ -99,7 +104,7 @@ class AskStateSource(
         reading("stats")
         val usage = UsageFacts()
         ports.stats(usage::take)
-        val backup = ports.backup(reading)
+        val backup = ports.backup(reading).let { it.copy(settings = it.settings - DeviceLabelsBackup.KEY) }
         reading("queue")
         val queue = ports.queue()
         reading("downloads")
@@ -128,7 +133,9 @@ class AskStateSource(
             sizeOf = sizeOf,
             secrets = ports.secrets(),
             hosts = ports.hosts(),
+            names = ports.names(),
             titleFor = ports.titleFor,
+            downloadFacts = ports.downloadFacts(),
         )
     }
 

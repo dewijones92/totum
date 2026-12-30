@@ -11,8 +11,7 @@ updated: 2026-12-26
 - Date: 2026-12-24
 - Extends: [ADR 250](0250-the-pi-updates-itself-to-each-latest-release-when-idle.md), whose "No rollback" and whose exit 7
   on a server that is down it supersedes. Its lock, quiet checks, clean clone, hold and timeouts are unchanged
-- Source: the "PR status and agent loop" thread, 2026-12-24, working for Dewi, who is away until about 14 January 2027 with
-  only a phone and will review the decisions later. The thread set what it should do; every detail below is Claude's call
+- Source: the "PR status and agent loop" thread, 2026-12-24, working for Dewi. The thread set what it should do; every detail below is Claude's call
 
 ## Context
 

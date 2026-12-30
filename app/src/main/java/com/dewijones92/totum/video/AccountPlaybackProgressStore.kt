@@ -17,12 +17,16 @@ internal class AccountPlaybackProgressStore(
         account.watchedFurtherElsewhereMs(itemId, playingAtMs, pausedMs)
 
     override suspend fun setPlayed(itemId: MediaItemId, played: Boolean) {
-        if (!played) account.overriddenByReset(itemId)
-        val wasPlayed = local.playState(itemId) is PlayState.Played
-        local.setPlayed(itemId, played)
+        val before = local.playState(itemId)
+        val knownDurationMs = if (!played) local.durationMs(itemId) else null
+        if (played) {
+            local.setPlayed(itemId, true)
+        } else {
+            account.overriddenByReset(itemId, before) { local.setPlayed(itemId, false) }
+        }
         when {
-            !played -> byHand.unplayed(itemId)
-            wasPlayed -> Diag.log(
+            !played -> byHand.unplayed(itemId, startedHere = before != PlayState.Unplayed, knownDurationMs)
+            before is PlayState.Played -> Diag.log(
                 "yt-sync-item",
                 "${itemId.value} marked played again: already Played here, so the account is not told",
             )

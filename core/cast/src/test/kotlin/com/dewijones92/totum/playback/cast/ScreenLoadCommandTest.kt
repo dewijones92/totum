@@ -35,6 +35,15 @@ class ScreenLoadCommandTest {
     }
 
     @Test
+    fun `play what you can is said only when it was asked for`() {
+        val ordinary = ScreenLoad(1, RoutedStream(link, direct = false), 0, true, 1f, "t", null)
+
+        assertFalse(loadCommand(ordinary), "anyway" in loadCommand(ordinary))
+        val anyway = loadCommand(ordinary.copy(playWhatYouCan = true))
+        assertTrue(anyway, anyway.endsWith(""""subs":null,"anyway":true}"""))
+    }
+
+    @Test
     fun `no captions is a JSON null, not the word null in quotes`() {
         val text = loadCommand(ScreenLoad(1, RoutedStream(link, direct = true), 0, false, 1f, "t", null))
 

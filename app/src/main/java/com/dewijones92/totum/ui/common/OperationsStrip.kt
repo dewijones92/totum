@@ -191,11 +191,14 @@ private fun titleOf(operation: Operation): String = when (operation.kind) {
         transferTitled(LocalResources.current, sendingToPi(TransferPlace.PHONE), operation.subject)
     OperationKind.SEND_TO_TARGET -> stringResource(R.string.ops_send_to_target, operation.subject)
     OperationKind.WAKE_TARGET -> stringResource(R.string.ops_wake_target, operation.subject)
+    OperationKind.SWITCH_OFF_TARGET -> stringResource(R.string.ops_switch_off_target, operation.subject)
     OperationKind.IMPORT_PHOTOS -> stringResource(R.string.ops_import_photos, operation.subject)
     OperationKind.START_TARGET_APP -> stringResource(R.string.ops_start_target_app, operation.subject)
     OperationKind.TREAT -> stringResource(R.string.ops_treat, operation.subject)
     OperationKind.HOLD_PLACE -> stringResource(R.string.ops_hold_place, operation.subject)
     OperationKind.TUNE_RADIO -> stringResource(R.string.ops_tune_radio, operation.subject)
+    OperationKind.UPDATE -> stringResource(R.string.ops_update, operation.subject)
+    OperationKind.SONG_PARTS -> stringResource(R.string.ops_song_parts, operation.subject)
 }
 
 @Composable
@@ -221,9 +224,8 @@ private fun detailOf(operation: Operation): List<String> = buildList {
         when (operation.kind) {
             OperationKind.SHUFFLE_ARTIST -> add(pluralStringResource(R.plurals.ops_step_albums, steps, step, steps))
             OperationKind.DOWNLOAD_BATCH -> add(pluralStringResource(R.plurals.ops_step_downloads, steps, step, steps))
-            OperationKind.HOME_DOWNLOAD, OperationKind.HOME_UPLOAD -> add(
-                stringResource(R.string.ops_home_percent, step)
-            )
+            OperationKind.HOME_DOWNLOAD, OperationKind.HOME_UPLOAD, OperationKind.UPDATE, OperationKind.SONG_PARTS ->
+                add(stringResource(R.string.ops_home_percent, step))
             else -> Unit
         }
     }

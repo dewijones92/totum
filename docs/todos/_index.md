@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # Backlog
@@ -19,10 +19,29 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [Skip silences does not say that it leaves the sound of a film alone](skip-silences-does-not-say-that-it-leaves-a-films-sound-alone.md) | casting | low | open 2026-12-29 |
+| [Captions chosen for a stream that is only passed on are not shown on a TV](captions-chosen-for-a-stream-that-is-passed-on-are-not-shown.md) | casting | low | open 2026-12-29 |
+| [A jump back in an item that is over on a TV lands too early once silences were cut](a-jump-back-in-an-item-that-is-over-on-a-tv-lands-too-early.md) | casting | medium | open 2026-12-29 |
+| [A jump while a Chromecast opens an item is kept in the time of the TV](a-jump-while-a-tv-opens-an-item-is-kept-in-the-tvs-time.md) | casting | medium | open 2026-12-30 |
+| [When sending an item again for a new choice fails, it waits and is not tried once more](a-tv-that-lost-the-item-over-a-new-choice-is-not-tried-again.md) | casting | low | open 2026-12-29 |
+| [The Totum app on a TV shows no captions](the-tv-app-shows-no-captions.md) | casting | medium | open 2026-12-29 |
+| [An AirPlay device gets the next film before the last one is gone](an-airplay-device-gets-the-next-film-before-the-last-one-is-gone.md) | casting | medium | open 2026-12-30 (seen once, on the emulator) |
+| [Over AirPlay everything plays at normal speed](airplay-always-plays-at-normal-speed.md) | casting | low | open 2026-12-29 |
+| [The Pi does not skip the intro or outro that is set for a show](the-pi-does-not-skip-the-intro-set-for-a-show.md) | pi | medium | open 2026-12-29 |
+| [The PC page does not fade with the sleep timer](the-pc-page-does-not-fade-with-the-sleep-timer.md) | casting | low | open 2026-12-29 |
+| [🎥 The recorder's window is now and then lost as it opens](the-recorders-window-is-lost-as-it-opens.md) | recorder | high | done 2026-12-30 (ADR 135 amended; not seen on a real phone) |
+| [Actions at the top of a long list scroll away](actions-at-the-top-of-a-long-list-scroll-away.md) | ui | medium | done 2026-12-28 (ADR 326; the queue was ADR 325) |
+| [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
+| [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | done 2026-12-28 (ADRs 201 and 303 amended; not seen on a real TV) |
+| [A DLNA TV that says goodbye stays in the list for a while](a-tv-that-says-goodbye-stays-in-the-list-for-a-while.md) | casting | low | open 2026-12-28 (needs a socket that listens) |
+| [Ask can look at some of several equal rows](ask-looks-at-some-of-several-equal-rows.md) | ask | low | open 2026-12-29 |
+| [The labels of items long gone stay in the database](labels-of-items-long-gone-stay-in-the-database.md) | labels | low | open 2026-12-29 |
 | [A karaoke song cannot be saved on the phone](a-karaoke-song-cannot-be-saved-on-the-phone.md) | karaoke/downloads | medium | open 2026-12-26 |
-| [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | open 2026-12-26 (right after the first part) |
-| [Karaoke on the Pi's devices](karaoke-on-the-pis-devices.md) | karaoke/pi | medium | open 2026-12-26 (the next change after the first part) |
+| [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | ✅ done 2026-12-28 (ADR 305) |
+| [Karaoke on the Pi's devices](karaoke-on-the-pis-devices.md) | karaoke/pi | medium | done 2026-12-29 (ADR 330; not tried on the real Pi) |
+| [About half a second is heard twice when another file takes over](half-a-second-is-heard-twice-when-another-file-takes-over.md) | playback | low | open 2026-12-29: measured, 502 ms |
 | [📱 means "on this phone" and also "a Short"](the-phone-sign-also-means-a-short.md) | ui | low | open 2026-12-26 (a sign to choose; waits for Dewi) |
+| [Two small things at large letters](two-small-things-at-large-letters.md) | ui | low | open 2026-12-28 (a filter breaks mid-word; a limit written twice) |
 | [A list row is squeezed at the largest letters](a-list-row-is-squeezed-at-the-largest-letters.md) | ui | low | open 2026-12-26 (seen in the pictures the tests take; a layout to choose) |
 | [An unknown kind of playback is read as a podcast](an-unknown-kind-of-playback-is-read-as-a-podcast.md) | data | low | open 2026-12-26 (seen while sharing playlists; the queue and backups still do it) |
 | [A second tap on what is already chosen is not offered to a screen reader](a-second-tap-is-not-offered-to-a-screen-reader.md) | ui | low | open 2026-12-26 (read in the code; each has another way) |
@@ -32,7 +51,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [📡 A new home-server address reaches everything only after a restart](a-new-home-server-address-reaches-everything-only-after-a-restart.md) | home-server | medium | open 2026-12-25 (read in the code; waits for January) |
 | [📺 A long MP4 with many runs of chunks is slow to get ready for a TV](a-long-mp4-with-many-runs-is-slow-to-get-ready-for-a-tv.md) | casting | low | open 2026-12-25 (read in the code, not measured; waits for January) |
 | [📺 A start delay written in an MP4 may not be kept on a TV](a-start-delay-in-an-mp4-is-not-kept-on-a-tv.md) | casting | low | open 2026-12-25 (not certain: try a file first; waits for January) |
-| [💬 Feedback on the speech boost from a phone that is not signed in](feedback-on-the-speech-boost-from-a-signed-out-phone.md) | diagnostics | low | open 2026-12-25 (a choice for Dewi) |
+| [Noise taken out of quiet talk](noise-taken-out-of-quiet-talk.md) | playback | low | open 2026-12-29 (left out of ADR 335 on purpose) |
+| [💬 Feedback on the speech boost from a phone that is not signed in](feedback-on-the-speech-boost-from-a-signed-out-phone.md) | diagnostics | low | closed 2026-12-29: the settings are gone (ADR 335) |
 | [🎧 Listening to a long torrent film breaks when the room for its sound is full](listening-to-a-long-torrent-film-breaks-when-its-room-is-full.md) | torrents/playback | medium | half done 2026-12-25 (ADR 287: it stops in time, and the phone goes on from the film; the whole film as sound only waits for January) |
 | [⏩ Going on with a long torrent film, past the sound that the Pi has made](going-on-with-a-long-torrent-film-past-what-the-pi-has-made.md) | torrents/playback | medium | open 2026-12-25 (read in the code, not tried; touches the rescue of a stuck play, waits for Dewi) |
 | [🗑️ Before a torrent's film plays as sound only, a piece of the whole film is fetched and never used](a-preload-of-a-torrent-film-in-listen-mode-is-thrown-away.md) | playback/performance | low | open 2026-12-25 (seen on the emulator; on Wi-Fi only) |
@@ -43,8 +63,9 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [🎙️ Save the recorded words to a file](save-the-recorded-words-to-a-file.md) | kids | low | open |
 | [🔓 A hold on the padlock in the kids' games is not shown to leave the game as it is](a-hold-on-the-games-padlock-changes-nothing-else.md) | kids | medium | done 2026-12-26 |
 | [🔍 Find and count in the landscape, not on cards](the-kids-games-in-the-landscape.md) | kids | low | open |
+| [👆 The hand shows 🚂 when a cake is only looked at](the-hand-shows-the-way-on-at-a-free-step.md) | kids | low | open |
 | [🗺️ The flags on the kids' map beside a camera cut-out](the-flags-on-the-map-beside-a-camera.md) | kids | low | open |
-| [🦕 Feed the dinosaur](feed-the-dinosaur.md) | kids | low | open |
+| [🦕 Feed the dinosaur](feed-the-dinosaur.md) | kids | low | done 2026-12-28 (ADR 317) |
 | [📌 An alarm that rings while another app is pinned cannot be stopped on the screen](an-alarm-under-another-pinned-app-cannot-be-stopped-on-screen.md) | side-quest | medium | open 2026-12-25, waits for Dewi (it changes how an alarm ends) |
 | [📖 A book with many chapters can start late since Media3 1.11.1](a-book-with-many-chapters-can-start-late.md) | playback | medium | open 2026-12-25 (measured on the emulator; waits for January) |
 | [🎧 Say on the row why the download of a playing item creeps](say-why-a-playing-items-download-creeps.md) | downloads | low | done 2026-12-25 (ADR 186 amended; not seen on a phone) |
@@ -84,6 +105,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A backed-up, pinned or Pi-held item carries no description](backup-item-carries-no-description.md) | downloads/data | low | open 2026-12-08 (found fixing finding 299; BackupItem has no description field, so a Jellyfin overview is lost on every backup, pin and Pi round trip; not built, it changes the wire format) |
 | [🔒 A Pi target deck holds its lock while it looks up streams](deck-lock-held-across-lookups.md) | casting/pi | medium | built 2026-12-08 (ADR 225 section 3; the deck's lock is released while a stream is looked up, so Pause, Stop and Jump answer at once; JVM tests, not seen on a real TV) |
 | [📐 Format gaps found by the format matrix, ranked by how common the format is](format-gaps.md) | playback/casting | high | open 2026-12-02 (measured on the emulator, 28 Nov, the JVM and the real LG, Ultra and LG AirPlay through the Pi, 2 Dec; rows 1a, 5a and the S half of 5b fixed 24 Dec; the phone tables are from before ADR 200 and not re-run; Pixel 7, Kodi, kodi-dlna and the soundbar not measured; Google Photos blocked on setup) |
+| [🐢 A picture lowered for the link does not climb back while it plays on the phone](the-phones-picture-does-not-climb-back-mid-play.md) | playback | medium | open 2026-12-28 (needs a new start of the stream; the next start does go back up) |
+| [🏠 The PC screen page fetches straight from the phone over the home Wi-Fi](the-pc-screen-page-straight-over-the-home-wi-fi.md) | casting | low | open 2026-12-28 (blocked as mixed content; Chrome and Edge may allow it after a prompt, not tried) |
 | [📜 Edit the queue from the PC screen page (remove, reorder, Play next)](screen-page-queue-editing.md) | casting/queue | low | open 2026-12-22 (scope B of Dewi's request; scope A, seeing the queue and the play controls, built by ADR 254) |
 | [📋 Other devices' queues match the phone's](other-devices-queues-match-the-phones.md) | queue/casting | medium | built 2026-12-24 (ADR 260: one page and one set of edits; the Pi must be deployed; not seen on a real device) |
 | [🎶 Playlists from phone files and Totum items, played as a group, with copy or move of phone audio to the Pi](playlists-from-phone-files-and-totum-items.md) | library/pi | medium | partly built 2026-12-12 (ADR 244: phone files in playlists, Add files, Copy to the Pi as a copy; still open: the Jellyfin library, a move, the Pi playing a mixed playlist) |
@@ -167,7 +190,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [The queue tidies itself](queue-tidy-up.md) | queue | medium | built 2026-11-06, Batch A |
 | [The mini player shows every mode that is on](sticky-modes-row.md) | player | high | built 2026-11-06, Batch A (ADR 125); tests written in part 2026-11-14 (`activeModesFor`, the quiet-hours chip tap, the `PlaybackContext` bundle round trip and the notification on a device still owed) |
 | [Why is this playing?](why-is-this-playing.md) | player | medium | built 2026-11-06, Batch A (tests written 2026-11-07; emulator look owed) |
-| [What's new after an update](whats-new-card.md) | app | medium | built 2026-11-06, Batch A (ADR 130); first card needs a CI release carrying the notes; tests written in part 2026-11-14 (`WhatsNewTest`; the card itself still owed) |
+| [What's new after an update](whats-new-card.md) | app | medium | done: built 2026-11-06, Batch A (ADR 130); in plain words, with a page and tests of the card, 2026-12-30 (ADR 356) |
 | [Hold the top-right corner to send a report](corner-hold-report.md) | diagnostics | high | built 2026-11-27, Batch C; a phone run over live video to follow |
 | [A Quick Settings tile sends a Totum report](send-report-tile.md) | diagnostics | medium | built 2026-11-06, Batch A; no test on purpose (see the file); one tap on a phone owed |
 | [Search in Settings](settings-search.md) | settings | low | built 2026-11-06, Batch A; tests written 2026-11-14 and 2026-12-24 (`SettingsRegistryTest`, `ASettingsSearchPickLandsOnItsRowTest`) |
@@ -342,8 +365,9 @@ command).
 | [In Listen mode, offer the picture](listen-mode-offers-the-picture.md) | playback | high | done 2026-10-23 (ADR 84) |
 | [Everything Totum runs on the Pi lives in this repo](totum-backend-in-this-repo.md) | pi/infra | medium | done 2026-10-23 (ADR 85) |
 | [Does HDR content cast properly?](hdr-casting.md) | casting | medium | open — raised 2026-10-31 to discuss; no facts gathered yet |
-| [Boost by speech: measure (and maybe lift) only detected speech](speech-gated-boost.md) | playback | medium | building 2026-11-01: both variants in Settings with feedback |
+| [Boost by speech: measure (and maybe lift) only detected speech](speech-gated-boost.md) | playback | medium | done 2026-12-29: tried and taken out (ADR 335) |
 | [A model subscription of Dewi's own for the Pi, and a weekly value check](pi-model-subscription.md) | pi/infra | medium | to discuss 2026-11-01 |
+| [The place is told late after some cut pauses](the-place-is-told-late-after-a-cut-pause.md) | playback | medium | open 2026-12-29 (cause found by reading, not proven by a test; no change yet) |
 | [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [What the next library batch should take along](next-library-batch.md) | ci | low | open 2026-12-25: two CI runners, both Aerarium's, still on Ubuntu 24.04 |
 | [A TV that drops out during the hand-over loses the chosen item without a word](a-tv-that-drops-out-during-the-hand-over-loses-the-item.md) | casting | low | open 2026-12-26 |
@@ -353,8 +377,10 @@ command).
 | [When a browser page cannot play an item sent by the Pi, its own reason is not on the card](the-reason-of-a-browser-page-is-not-on-the-card.md) | casting | low | open 2026-12-26 |
 | [A DLNA TV that still loads an item is told as playing it](a-dlna-tv-that-still-loads-is-told-as-playing.md) | casting | medium | open 2026-12-26 |
 | [A film in pieces with no index starts slowly on Kodi for Android](a-film-in-pieces-with-no-index-starts-slowly-on-kodi.md) | casting | low | open 2026-12-26 |
+| [🪜 Anything plays anywhere, what is left](anything-plays-anywhere-what-is-left.md) | casting | high | open 2026-12-28 (the ladder, every sound, live, the converted picture, photos and subtitles are built, ADR 323; what a phone cannot decode is next) |
 | [The receiver bench does not see a small slide after a jump](the-bench-does-not-see-a-small-slide-after-a-jump.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
+| [A device that says place 0 as an item ends takes the item's real place away](letting-go-as-a-film-ends-starts-it-again.md) | casting | medium | done 2026-12-28 (ADR 201 amended; not seen on a real TV) |
 | [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | done 2026-12-26 (ADR 23 amended) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |
 | [PO token minting works; it has not lifted the ceiling](po-token-minting.md) | playback | — | superseded 2026-09-06 — the ceiling was the request shape, not attestation; no PO token is minted in the app and none is needed (corrected 2026-11-14) |
@@ -364,4 +390,9 @@ command).
 - [✨ Ask about anything, as a chat that knows your taste](ask-everything.md) — done 2026-11-01 (ADR 109; chats kept across restarts the same day)
 - [📺 Totum TV is found, and opens, while something else is on the TV](totum-tv-found-while-something-else-is-open.md) — done 2026-12-26, not tried on a real TV yet (ADR 297)
 - [🖼️ Photos on every nearby device, Totum TV first, and the album picture with a song](totum-tv-photos-and-album-pictures.md) — open, the first pull request after Totum TV (ADR 297)
-- [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open, after photos; sizes and licences measured (ADR 297)
+- [📺 A far Totum TV plays its own queue from the Pi](a-far-totum-tv-plays-from-the-pi.md) — open: the gate and the Pi's part run, no phone can let a TV in yet (ADR 332)
+- [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open: written, to try on a real TV (ADR 324)
+- [📺 Totum TV receives more from other apps](totum-tv-receives-more-from-other-apps.md) — open: other people's apps to try, photos, no gaps (ADR 315)
+- [📌 The clock's padlock can also keep Totum open](clock-lock-can-also-keep-the-app-open.md) — open (ADR 337)
+- [📺 The big timer on Totum TV](clock-on-totum-tv.md) — open (ADR 337)
+- [🗓️ What is new, summed up for each week](whats-new-by-the-week.md) — open (ADR 356)

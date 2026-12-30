@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
@@ -90,6 +91,9 @@ public interface DownloadManager {
 
     public fun rememberCancelled(ids: Collection<MediaItemId>): Unit = Unit
 
+    /** Returns when what [rememberCancelled] was told is on the disk, for whoever then stops the download elsewhere. */
+    public suspend fun cancelsWritten(): Unit = Unit
+
     /**
      * Starts a failed download over.
      *
@@ -100,6 +104,12 @@ public interface DownloadManager {
      */
     public suspend fun retry(id: MediaItemId)
 
+    /**
+     * Tries every one again over any network. Unlike [retry] it is not a yes to a film where only its sound was wanted.
+     */
+    public suspend fun retryAll(ids: Collection<MediaItemId>): Unit = ids.forEach { retry(it) }
+
+    /** Tries a group again, each by the network rule it had, and it is not a yes to a film either. */
     public suspend fun retryMany(ids: Collection<MediaItemId>): Unit = ids.forEach { retry(it) }
 
     /** Removes the local file and forgets the download. */
@@ -112,6 +122,9 @@ public interface DownloadManager {
     public suspend fun markUnreadable(id: MediaItemId, why: String)
 
     public fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = flowOf(emptyMap())
+
+    /** What is known about each download besides its state: who asked, which file came, how fast it goes (ADR 346). */
+    public fun facts(): Flow<Map<MediaItemId, DownloadFacts>> = flowOf(emptyMap())
 
     public val cancelledByUser: StateFlow<Set<MediaItemId>> get() = NoItems
 

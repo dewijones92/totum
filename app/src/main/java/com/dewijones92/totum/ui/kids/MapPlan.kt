@@ -3,47 +3,64 @@
 package com.dewijones92.totum.ui.kids
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.vector.PathParser
+import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Stop
 
 internal class MapPlan(
     private val sheet: Size,
-    val places: Map<Stop?, Dot>,
+    private val places: List<Dot>,
     private val water: Water,
     private val ways: Ways,
     private val stands: Stands,
+    private val sky: Sky,
 ) {
+    class Sky(val horizon: Float, val rainbow: Rect)
+
     class Water(val sea: String, val island: String)
 
-    class Ways(val track: String, val flight: String)
+    class Ways(val track: String, val further: String, val flight: String)
 
-    class Stands(val castle: Dot, val peaks: List<Dot>, val trees: List<Dot>)
+    class Stands(val landmark: Dot, val peaks: List<Dot>, val trees: List<Dot>, val afloat: List<Dot> = emptyList())
 
-    fun on(size: Size) = MapOn(size)
+    fun on(size: Size, chapter: Chapter) = MapOn(size, chapter)
 
-    inner class MapOn(val size: Size) {
+    inner class MapOn(val size: Size, val chapter: Chapter) {
+        private val flies = chapter.look.land.flies
+        private val line = if (flies) ways.track else ways.track + ways.further
         private val stretch = Matrix().apply { scale(size.width / sheet.width, size.height / sheet.height) }
         private val flying = measured(ways.flight)
-        private val rails = measured(ways.track)
-        private val parked = places.keys.associateWith(::parkedAt)
+        private val rails = measured(line)
+        private val parked = places.indices.map(::parkedAt)
         val unit = minOf(size.width / sheet.width, size.height / sheet.height)
         val round get() = ROUND * unit
         val sea = path(water.sea)
         val island = path(water.island)
-        val track = path(ways.track)
-        val flight = path(ways.flight)
+        val track = path(line)
+        val flight = if (flies) path(ways.flight) else null
         val peaks = stands.peaks.map(::spot)
         val trees = stands.trees.map(::spot)
-        val castle = spot(stands.castle)
+        val afloat = if (size.width < size.height * VERY_WIDE) stands.afloat.map(::spot) else emptyList()
+        val landmark = spot(stands.landmark)
+        val horizon = sky.horizon * size.height
+        val rainbow = stretch.map(sky.rainbow)
 
-        fun middle(stop: Stop?): Offset = spot(places.getValue(stop))
+        fun flies(to: Stop?): Boolean = flies && nth(to) == places.lastIndex
 
-        fun parked(stop: Stop?): Float = parked.getValue(if (stop == Stop.PARTY) Stop.FLIGHT else stop)
+        fun middle(stop: Stop?): Offset = spot(places[nth(stop)])
+
+        fun parked(stop: Stop?): Float = parked[if (flies(stop)) places.lastIndex - 1 else nth(stop)]
+
+        private fun nth(stop: Stop?): Int {
+            val stops = chapter.stops
+            return if (stop in stops) (1 + stops.indexOf(stop)) * places.lastIndex / stops.size else 0
+        }
 
         fun engine(along: Float): Offset = rails.getPosition(along * rails.length)
 
@@ -58,8 +75,8 @@ internal class MapPlan(
 
         private fun measured(line: String) = PathMeasure().apply { setPath(path(line), forceClosed = false) }
 
-        private fun parkedAt(stop: Stop?): Float {
-            val middle = spot(places.getValue(stop))
+        private fun parkedAt(nth: Int): Float {
+            val middle = spot(places[nth])
             val away = ROUND * PARKS * minOf(size.width / sheet.width, size.height / sheet.height)
             val steps = (0..STEPS).map { it / STEPS.toFloat() }
             val nearest = steps.minBy { (engine(it) - middle).getDistance() }
@@ -69,68 +86,72 @@ internal class MapPlan(
     }
 
     companion object {
-        private const val ROUND = 110f
+        private const val ROUND = 98f
         private const val PARKS = 1.25f
         private const val STEPS = 120
+        private const val VERY_WIDE = 1.9f
 
         val SIDEWAYS = MapPlan(
             sheet = Size(1280f, 800f),
-            places = mapOf(
-                null to Dot(0.258f, 0.815f),
-                Stop.PATCH to Dot(0.17f, 0.34f),
-                Stop.BAKERY to Dot(0.39f, 0.52f),
-                Stop.FLIGHT to Dot(0.55f, 0.69f),
-                Stop.PARTY to Dot(0.805f, 0.31f),
+            places = listOf(
+                Dot(0.258f, 0.83f),
+                Dot(0.158f, 0.44f),
+                Dot(0.39f, 0.55f),
+                Dot(0.55f, 0.735f),
+                Dot(0.805f, 0.335f),
             ),
             water = Water(
-                sea = "M640 -10Q600 150 760 260T700 520T860 830H1300V-10Z",
-                island = "M880 250Q880 90 1060 90T1262 260T1090 450T880 250Z",
+                sea = "M700 172Q640 290 790 390T730 590T880 830H1300V172Z",
+                island = "M860 290Q860 168 1050 168T1255 290T1070 412T860 290Z",
             ),
             ways = Ways(
-                track = "M330 652C300 520 140 450 218 272C330 180 470 240 500 416C530 530 600 620 704 552",
-                flight = "M738 520Q880 450 1000 350",
+                track = "M330 664C290 560 120 500 200 352C290 250 470 300 500 440C530 560 600 640 704 588",
+                further = "C800 545 960 470 1010 330",
+                flight = "M738 548Q880 460 1000 330",
             ),
             stands = Stands(
-                castle = Dot(0.09f, 0.93f),
-                peaks = listOf(Dot(0.745f, 0.3f), Dot(0.91f, 0.3f), Dot(0.825f, 0.28f)),
+                landmark = Dot(0.42f, 0.98f),
+                peaks = listOf(Dot(0.745f, 0.36f), Dot(0.9f, 0.36f), Dot(0.82f, 0.34f)),
                 trees = listOf(
-                    Dot(0.05f, 0.24f),
-                    Dot(0.45f, 0.17f),
-                    Dot(0.33f, 0.15f),
-                    Dot(0.05f, 0.62f),
-                    Dot(0.42f, 0.93f),
-                    Dot(0.265f, 0.6f),
+                    Dot(0.04f, 0.4f),
+                    Dot(0.3f, 0.35f),
+                    Dot(0.52f, 0.42f),
+                    Dot(0.05f, 0.7f),
+                    Dot(0.62f, 0.97f),
                 ),
+                afloat = listOf(Dot(0.745f, 0.745f), Dot(0.73f, 0.97f)),
             ),
+            sky = Sky(horizon = 0.215f, rainbow = Rect(320f, 14f, 900f, 366f)),
         )
         val UPRIGHT = MapPlan(
             sheet = Size(800f, 1280f),
-            places = mapOf(
-                null to Dot(0.27f, 0.72f),
-                Stop.PATCH to Dot(0.74f, 0.66f),
-                Stop.BAKERY to Dot(0.26f, 0.53f),
-                Stop.FLIGHT to Dot(0.72f, 0.41f),
-                Stop.PARTY to Dot(0.5f, 0.17f),
+            places = listOf(
+                Dot(0.53f, 0.725f),
+                Dot(0.8f, 0.592f),
+                Dot(0.24f, 0.53f),
+                Dot(0.74f, 0.415f),
+                Dot(0.5f, 0.262f),
             ),
             water = Water(
-                sea = "M-10 470Q150 410 330 450T620 430T830 470V-10H-10Z",
-                island = "M130 220Q130 60 400 60T670 220T400 380T130 220Z",
+                sea = "M-10 480Q150 420 330 460T620 440T830 480V250H-10Z",
+                island = "M190 345Q190 235 400 235T610 345T400 455T190 345Z",
             ),
             ways = Ways(
-                track = "M216 922C260 990 620 1000 592 845C540 700 240 800 208 678C190 540 420 590 576 525",
-                flight = "M576 490Q600 350 440 260",
+                track = "M424 928C520 1010 700 900 640 758C560 660 290 800 192 678C160 560 420 610 592 531",
+                further = "C690 470 560 440 440 400",
+                flight = "M592 500Q600 400 470 345",
             ),
             stands = Stands(
-                castle = Dot(0.78f, 0.86f),
-                peaks = listOf(Dot(0.3f, 0.17f), Dot(0.7f, 0.17f), Dot(0.5f, 0.13f)),
+                landmark = Dot(0.12f, 0.74f),
+                peaks = emptyList(),
                 trees = listOf(
-                    Dot(0.07f, 0.45f),
-                    Dot(0.5f, 0.53f),
-                    Dot(0.93f, 0.55f),
-                    Dot(0.07f, 0.7f),
-                    Dot(0.53f, 0.86f),
+                    Dot(0.07f, 0.47f),
+                    Dot(0.5f, 0.5f),
+                    Dot(0.94f, 0.74f),
+                    Dot(0.5f, 0.63f),
                 ),
             ),
+            sky = Sky(horizon = 0.2f, rainbow = Rect(196f, 118f, 604f, 552f)),
         )
     }
 }

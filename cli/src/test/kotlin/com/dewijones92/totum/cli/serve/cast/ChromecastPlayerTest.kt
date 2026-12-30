@@ -4,7 +4,6 @@ import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.testing.TestPorts
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.sending.Extra
 import com.dewijones92.totum.domain.sending.Reason
@@ -12,6 +11,7 @@ import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.domain.toStillOrNull
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
@@ -19,6 +19,8 @@ import com.dewijones92.totum.playback.cast.SendingRecorder
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.CastTrack
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NextWay
+import com.dewijones92.totum.playback.cast.control.Sounds
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -99,7 +101,8 @@ class ChromecastPlayerTest {
         val player = readingPlayer()
         control.format = CastFormat.HLS
 
-        assertFalse("plain HLS carries no VP9", player.tellsOfAPicture(vp9))
+        assertTrue("plain HLS carries no VP9, so the file itself goes", player.tellsOfAPicture(vp9))
+        assertTrue(control.loads.last().url, control.loads.last().url.endsWith("/original.webm"))
         assertFalse(player.tellsOfAPicture(episode))
         assertFalse("its id says film, but only sound is sent", player.tellsOfAPicture(episode, "jellyfin:42"))
         assertTrue(player.tellsOfAPicture("$nobody/film.mkv"))
@@ -127,7 +130,8 @@ class ChromecastPlayerTest {
         val (first, second) = control.whole
         assertTrue(first.url, Regex("""http://pi:$port/c/[0-9a-f]{16}/original\.webm""").matches(first.url))
         assertEquals("video/webm" to 2_000L, first.contentType to first.startAtMs)
-        assertEquals(FileKind("video/webm", "vp09") to film.length(), first.file?.let { it.kind to it.bytes })
+        val webm = FileKind("video/webm", "vp09", Sounds.OPUS)
+        assertEquals(webm to film.length(), first.file?.let { it.kind to it.bytes })
         assertTrue(first.picture)
         assertEquals(FileKind("audio/wav") to song.length(), second.file?.let { it.kind to it.bytes })
         assertFalse(second.picture)
@@ -171,12 +175,11 @@ class ChromecastPlayerTest {
         control.takesFiles = takesAll
         player.play(request(url = film, picture = true))
 
-        val instead = checkNotNull(control.whole.single().ifRefused?.invoke(3_000))
+        val instead = (control.whole.single().ifRefused?.invoke(3_000) as NextWay.Go).what
 
-        assertTrue(instead.theDeviceWouldNot)
-        assertTrue(instead.what.url, instead.what.url.endsWith("/hls.m3u8"))
-        assertEquals("application/vnd.apple.mpegurl" to 3_000L, instead.what.contentType to instead.what.startAtMs)
-        assertTrue(instead.what.picture)
+        assertTrue(instead.url, instead.url.endsWith("/hls.m3u8"))
+        assertEquals("application/vnd.apple.mpegurl" to 3_000L, instead.contentType to instead.startAtMs)
+        assertTrue(instead.picture)
         player.stop()
     }
 
@@ -192,7 +195,7 @@ class ChromecastPlayerTest {
         player.play(request(url = song, sound = SoundSettings(boost = VolumeBoost.AUTO, skipSilence = true)))
         assertEquals(listOf(Extra.BOOST, Extra.SILENCE_SKIPPING), told.last().without.map { it.extra })
 
-        checkNotNull(control.whole.single().ifRefused?.invoke(0))
+        assertTrue(control.whole.single().ifRefused?.invoke(0) is NextWay.Go)
         assertEquals(emptyList<Without>(), told.last().without)
         assertEquals(Reason.REFUSED, told.last().tried.single().why.reason)
 
@@ -211,7 +214,7 @@ class ChromecastPlayerTest {
         player.play(request(url = film, picture = true))
         player.stop()
 
-        assertNull(control.whole.single().ifRefused?.invoke(0))
+        assertTrue(control.whole.single().ifRefused?.invoke(0) is NextWay.Over)
     }
 
     @Test
@@ -313,6 +316,63 @@ class ChromecastPlayerTest {
         assertTrue(p.notice.toString(), p.notice!!.startsWith("🔈 LG TV plays the sound of this;"))
         assertTrue(text, text.contains("picture because listening (the picture is off by choice)"))
         assertTrue(control.loads.single().url.endsWith("hls.m3u8"))
+    }
+
+    private val soundOnly = "🔈 LG TV plays the sound of this; it lists no video format it takes"
+
+    /** The device fetches the list of what it was sent, or a [part] of it. */
+    private fun fetches(streams: PiStreams, part: String? = null): Int {
+        val list = "http://127.0.0.1:${streams.start()}/c/" + control.loads.last().url.substringAfter("/c/")
+        return fetch(part?.let { "${list.substringBeforeLast('/')}/$it" } ?: list).status
+    }
+
+    private fun ChromecastPlayer.sends(streams: PiStreams, url: String, picture: Boolean = true): Int {
+        play(request(url = url, picture = picture).copy(cast = CastItem(url, url, durationMs = 4_000)))
+        val before = notice
+        return fetches(streams).also { assertEquals("fetching changes nothing in what is said", before, notice) }
+    }
+
+    @Test
+    fun `that only the sound plays is said for as long as that is so`() {
+        val fixtures = CastFixtures()
+        val film = fixtures.film("reel.mp4", "libx264").path
+        val song = fixtures.tone("song.wav", 8).path
+        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 60_000)
+        val p = player(streams)
+        control.format = CastFormat.HLS
+        control.showsPictures = false
+
+        assertEquals(200, p.sends(streams, film))
+        assertEquals("the device fetches it", soundOnly, p.notice)
+        assertEquals(200, p.sends(streams, film, picture = false))
+        assertNull("the sound alone was asked for", p.notice)
+        p.sends(streams, film)
+        assertEquals(200, p.sends(streams, song))
+        assertNull("another item", p.notice)
+        p.sends(streams, film)
+        p.stop()
+        assertNull("nothing plays", p.notice)
+    }
+
+    @Test
+    fun `a trouble that is over does not bring back what was said of the item before`() {
+        val song = CastFixtures().tone("song.wav", 8).path
+        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 60_000)
+        val p = player(streams)
+        val ended = CopyOnWriteArrayList<Boolean>()
+        p.onEnded = { ended += it }
+        control.showsPictures = false
+        val gone = "http://127.0.0.1:${TestPorts.free()}/reel.mp4"
+
+        assertEquals(200, p.sends(streams, gone))
+        assertEquals(soundOnly, p.notice)
+        assertEquals(502, fetches(streams, "audio/0.m4s"))
+        waitUntil("the player to end the item as failed") { ended.isNotEmpty() }
+        assertTrue(p.notice.orEmpty(), p.notice.orEmpty().startsWith("❌ LG TV could not play it:"))
+        assertEquals(200, p.sends(streams, song))
+
+        assertNull(p.notice)
+        p.stop()
     }
 
     @Test
@@ -510,6 +570,27 @@ class ChromecastPlayerTest {
     }
 
     @Test
+    fun `a missed start is said before only the sound, outlives a good fetch, and a jump removes no more than that`() {
+        val film = CastFixtures().film("reel.mp4", "libx264").path
+        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 60_000)
+        val p = player(streams)
+        control.format = CastFormat.HLS
+        control.showsPictures = false
+        p.sends(streams, film)
+
+        control.onStartMissed(300_000)
+        val missed = "⚠️ LG TV started this from the beginning, it did not go to 5:00"
+        assertEquals(missed, p.notice)
+        assertEquals(200, fetches(streams))
+        assertEquals("the device fetches on", missed, p.notice)
+        p.seek(300_000)
+        assertEquals(soundOnly, p.notice)
+        control.onStartMissed(300_000)
+        p.stop()
+        assertNull("nothing plays", p.notice)
+    }
+
+    @Test
     fun `the ended callback is the control's`() {
         val p = player()
         var failedSeen: Boolean? = null
@@ -614,6 +695,13 @@ class ChromecastPlayerTest {
         control.calls.clear()
         control.activeCaption = 1
         player().also { it.showCaptions("cy") }
+        assertEquals(listOf("captions=2"), control.calls)
+    }
+
+    @Test
+    fun `of two codes for one language the one that was picked is switched on`() {
+        captioned("en", CastTrack(1, "eng", "English"), CastTrack(2, "en", "English"))
+
         assertEquals(listOf("captions=2"), control.calls)
     }
 

@@ -12,6 +12,10 @@ public sealed interface ScreenCommand {
     public data class PlayRow(val position: Int, val key: String) : ScreenCommand {
         override val words: String get() = "play queue row #$position ($key)"
     }
+
+    public data object Disconnect : ScreenCommand {
+        override val words: String = "disconnect"
+    }
 }
 
 public sealed interface ScreenTransportCommand : ScreenCommand {
@@ -54,6 +58,7 @@ public fun readScreenCommand(query: Map<String, String>): ScreenCommandRead {
         "forward" -> ScreenTransportCommand.Forward
         "previous" -> ScreenTransportCommand.Previous
         "next" -> ScreenTransportCommand.Next
+        "disconnect" -> ScreenCommand.Disconnect
         else -> null
     }
     return when {

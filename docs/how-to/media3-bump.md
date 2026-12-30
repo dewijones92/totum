@@ -1,7 +1,7 @@
 ---
 title: Before a Media3 bump, what to run and what of ours to read against it
 kind: reference
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # Before a Media3 bump
@@ -26,6 +26,8 @@ These ask the real library, not our idea of it. All are instrumented, so CI runs
 | `AFragmentedMp4WithNoIndexTest` | does a stream that only reads on still make a sound |
 | `WhatAnUntrustedAppMayDoOnEachCardTest` | what another app may do on the phone's card and on the device's |
 | `WhatATvIsToldAboutTheStreamTest` | what a Chromecast is told about an item |
+| `AnMpeg2FilmEndsOnceTest` | does Media3 still give the last picture of an `.mpg` and a `.ts` again and again. **1.12 should turn its `aKnownDifference...` red: then `StaysAtItsEnd` goes** |
+| `ADvdsDolbyArrivesWholeTest` | does Media3 still leave the four bytes of a DVD in its Dolby sound. **1.12 should turn its `aKnownDifference...` red: then `DvdDolby` goes, or all of it but the choice of one track, if the test with two tracks says so** |
 | `AnMkvWhoseTracksComeLastTest`, `AnAviWithMp3CutAcrossFramesPlaysTest`, `DolbyAndDtsPlayThroughTheBundledDecoderTest` | our extractor and decoder wrappers |
 
 Two kinds of name say that a test pins what Media3 does **today, not what we want**:
@@ -34,6 +36,11 @@ Two kinds of name say that a test pins what Media3 does **today, not what we wan
 - `aKnownCost...` is the most it may cost, and stays green when Media3 gets better. The numbers are in the log under
   `dewidebug`, and today's are in [the todo](../todos/a-book-with-many-chapters-can-start-late.md).
 
+## Take
+
+`:lib:media3-ffmpeg` holds Media3's own files (ADR 324). The TV app's workflow is red until `tools/ffmpeg/same-as-media3.sh --take` has
+fetched them for the new version. Look at what changed in them, above all in `ffmpeg_jni.cc`.
+
 ## Read
 
 What of ours extends, wraps or relies on Media3, and what 1.11.1 changed there. The rows for `PlaybackService` and its session
@@ -41,8 +48,10 @@ callbacks are in pull request #148.
 
 | Ours | Theirs | 1.10.1 to 1.11.1 |
 |---|---|---|
-| `totumExtractors()` (`AviMp3Framing.kt`), also used by `MediaCodecAudioEngine` | `DefaultExtractorsFactory`, `Mp4Extractor`, `FragmentedMp4Extractor` | ⚠️ chapter titles are read before the first sound ([todo](../todos/a-book-with-many-chapters-can-start-late.md)); ⚠️ a fragmented MP4 with no index is looked up from its end. The factory has a new method we do not pass on (`setParseHagcMetadata`), which nothing calls |
+| `totumExtractors()` (`AviMp3Framing.kt` in `:lib:extractors`), also used by `MediaCodecAudioEngine` and Totum TV | `DefaultExtractorsFactory`, `Mp4Extractor`, `FragmentedMp4Extractor` | ⚠️ chapter titles are read before the first sound ([todo](../todos/a-book-with-many-chapters-can-start-late.md)); ⚠️ a fragmented MP4 with no index is looked up from its end. The factory has a new method we do not pass on (`setParseHagcMetadata`), which nothing calls |
 | `TracksFromTheSeekHead`, `DelegatingExtractor`, `BoundedInput`, `FrameRateStamp`, `Mp3Framer` | `Extractor`, `ExtractorInput`, `TrackOutput`, `MatroskaExtractor`, `AviExtractor` | the interfaces are the same. Media3 now finds an MKV's late track list itself, so ours is nearly a duplicate |
+| `StaysAtItsEnd` | `PsExtractor`, `TsExtractor`, `H262Reader` | written for 1.11.1. ⚠️ 1.12.0-rc02 has it mended (`sampleTimeUs = C.TIME_UNSET` in `H262Reader.endOfInputReached`), so take it out |
+| `DvdDolby` | `PsExtractor` | written for 1.11.1, and leans on how it reads a packet: a peek at four bytes, then all of it. ⚠️ 1.12.0-rc02 skips the four bytes (`maybeSkipPrivateStream1SubStreamHeader`), and still mixes the tracks |
 | `SabrDataSource` | `DataSource`, `ProgressiveMediaPeriod` | the same, but see the fragmented MP4 above: it cannot follow a jump |
 | `TotumCastConverter` | `DefaultMediaItemConverter` | ⚠️ the stream type is no longer sent as a recording |
 | `RemoteSessionController.RemoteSessionCallback` | `MediaSession.Callback` | ⚠️ the default gives an untrusted app read-only commands; `ControllerAccess` answers for the phone's session itself |

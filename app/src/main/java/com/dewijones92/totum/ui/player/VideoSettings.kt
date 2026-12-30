@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui.player
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.outlined.ClosedCaptionOff
@@ -21,9 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.dewijones92.totum.R
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SubtitleChoice
+import com.dewijones92.totum.playback.cast.CaptionPick
 
 /** Quality, speed and subtitles for the on-video overlay, bundled so the stage keeps one parameter. */
 data class VideoSettings(
@@ -31,15 +35,21 @@ data class VideoSettings(
     val speed: Float,
     val onSetSpeed: (Float) -> Unit,
     val subtitles: List<SubtitleChoice> = emptyList(),
-    /** Language showing, or null for off. */
+    /** The language that is asked for, or null for off. [shownCaptions] is what this item gives for it. */
     val subtitleLanguage: String? = null,
     val onSetSubtitleLanguage: (String?) -> Unit = {},
     val castDeviceName: String? = null,
 ) {
+    /** Null when captions are off, and when this item has none for the language that is asked for. */
+    val shownCaptions: SubtitleChoice? = subtitles.shownFor(subtitleLanguage)
+
     companion object {
         val None: VideoSettings = VideoSettings(QualityControl.None, 1f, {})
     }
 }
+
+internal fun List<SubtitleChoice>.shownFor(language: String?): SubtitleChoice? =
+    language?.let { wanted -> CaptionPick.shown(map { it.languageCode }, wanted) }?.let(this::get)
 
 /**
  * Builds the overlay's bundle. Exists so the inline player and the fullscreen player — which
@@ -85,16 +95,39 @@ internal fun VideoSettingsControls(settings: VideoSettings, modifier: Modifier =
  * where the thumb already is rather than at the bottom of a list of languages.
  */
 @Composable
-internal fun SubtitleMenu(settings: VideoSettings) {
+internal fun SubtitleMenu(settings: VideoSettings, there: ChoiceThere? = null) {
     var open by remember { mutableStateOf(false) }
-    val on = settings.subtitleLanguage != null
-    IconButton(onClick = { open = true }) {
+    val on = settings.shownCaptions != null && there.counts
+    val shown = if (on) settings.chosenCaptions() else stringResource(R.string.subtitles_off)
+    IconButton(onClick = { open = true }, modifier = Modifier.semantics { stateDescription = shown }) {
         Icon(
             if (on) Icons.Filled.ClosedCaption else Icons.Outlined.ClosedCaptionOff,
             contentDescription = stringResource(R.string.subtitles),
         )
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    SubtitleChoices(settings, expanded = open, onDismiss = { open = false })
+}
+
+/** The page beside a TV has the captions as an icon, so what stands between the choice and the TV is said below it. */
+@Composable
+internal fun WhereTheCaptionsAre(settings: VideoSettings, there: ChoiceThere?, modifier: Modifier = Modifier) {
+    if (there == null || settings.subtitles.isEmpty()) return
+    val chosen = settings.chosenCaptions()
+    LogWhatItSays("captions", chosen, there)
+    Text(
+        text = "${stringResource(R.string.subtitles)} · ${there.words(chosen)}",
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+internal fun VideoSettings.chosenCaptions(): String =
+    shownCaptions?.label ?: stringResource(R.string.subtitles_off)
+
+@Composable
+internal fun SubtitleChoices(settings: VideoSettings, expanded: Boolean, onDismiss: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         settings.castDeviceName?.let { device ->
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.subtitles_on_cast_device, device)) },
@@ -105,19 +138,19 @@ internal fun SubtitleMenu(settings: VideoSettings) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.subtitles_off)) },
             onClick = {
-                open = false
+                onDismiss()
                 settings.onSetSubtitleLanguage(null)
             },
-            trailingIcon = { SelectedMark(!on) },
+            trailingIcon = { SelectedMark(settings.shownCaptions == null) },
         )
         settings.subtitles.forEach { track ->
             DropdownMenuItem(
                 text = { Text(track.label) },
                 onClick = {
-                    open = false
+                    onDismiss()
                     settings.onSetSubtitleLanguage(track.languageCode)
                 },
-                trailingIcon = { SelectedMark(track.languageCode == settings.subtitleLanguage) },
+                trailingIcon = { SelectedMark(track == settings.shownCaptions) },
             )
         }
     }

@@ -2,7 +2,7 @@
 title: A sound with no decoder, and a video container a TV cannot be sent, both say so
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-28
 ---
 
 # 258. A sound with no decoder, and a video container a TV cannot be sent, both say so
@@ -43,6 +43,8 @@ Rows 1a and 5b of [format-gaps](../todos/format-gaps.md) are two silences:
 ## Consequences
 
 - The remux that would let a TV show an H.264 picture from a TS or FLV is not built; it stays open as the M half of row 5b.
-- The other half of the same silence is not covered: a **picture** with no decoder beside a sound that plays.
+- The other half of the same silence, a **picture** with no decoder beside a sound that plays, is told since
+  [ADR 327](0327-a-picture-that-fails-here-never-stops-the-queue.md).
+- Since the same ADR an item with no picture track, whose sound has no decoder, no longer runs in silence to its end: the next item plays.
 - When the preferred language picks a later track, an undecodable default is still named as passed over. It is true that it could
   not have played, though not always why the other was chosen.

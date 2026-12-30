@@ -9,13 +9,13 @@ import com.dewijones92.totum.domain.isYouTubeVideoId
 internal interface PlayedByHand {
     suspend fun played(itemId: MediaItemId)
 
-    suspend fun unplayed(itemId: MediaItemId)
+    suspend fun unplayed(itemId: MediaItemId, startedHere: Boolean, knownDurationMs: Long?)
 }
 
 internal object NoPlayedByHand : PlayedByHand {
     override suspend fun played(itemId: MediaItemId): Unit = Unit
 
-    override suspend fun unplayed(itemId: MediaItemId): Unit = Unit
+    override suspend fun unplayed(itemId: MediaItemId, startedHere: Boolean, knownDurationMs: Long?): Unit = Unit
 }
 
 internal class PlayedByHandReporter(
@@ -37,15 +37,16 @@ internal class PlayedByHandReporter(
         drain.kick()
     }
 
-    override suspend fun unplayed(itemId: MediaItemId) {
-        if (isYouTubeVideoId(itemId.value) && !accountHolds(itemId)) {
+    override suspend fun unplayed(itemId: MediaItemId, startedHere: Boolean, knownDurationMs: Long?) {
+        if (isYouTubeVideoId(itemId.value) && !startedHere && !accountHolds(itemId)) {
             Diag.log(
                 "yt-sync-item",
-                "${itemId.value} marked unplayed by hand: not told to the account, which holds no position for it",
+                "${itemId.value} marked unplayed by hand: not told to the account, which holds no position for it, " +
+                    "and it was never started here",
             )
             return
         }
-        val length = lengthFor(itemId, "unplayed") ?: return
+        val length = lengthFor(itemId, "unplayed", knownDurationMs) ?: return
         outbox.record(PendingAccountProgress(itemId, 0, length, finished = false, recordedAtEpochMs = now()))
         Diag.log(
             "yt-sync-item",
@@ -55,7 +56,7 @@ internal class PlayedByHandReporter(
         drain.kick()
     }
 
-    private suspend fun lengthFor(itemId: MediaItemId, what: String): Long? {
+    private suspend fun lengthFor(itemId: MediaItemId, what: String, knownDurationMs: Long? = null): Long? {
         val id = itemId.value
         val why = when {
             !isYouTubeVideoId(id) -> return null
@@ -67,7 +68,9 @@ internal class PlayedByHandReporter(
             Diag.log("yt-sync-item", "$id marked $what by hand: not told to the account: $why")
             return null
         }
-        val length = durationOf(itemId)?.takeIf { it > 0 }
+        val length = knownDurationMs?.takeIf { it > 0 }
+            ?: durationOf(itemId)?.takeIf { it > 0 }
+            ?: outbox.pending().firstOrNull { it.itemId == itemId }?.durationMs?.takeIf { it > 0 }
         if (length == null) {
             Diag.log("yt-sync-item", "$id marked $what by hand: not told to the account: no length known for it")
         }

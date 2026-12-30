@@ -29,6 +29,8 @@ import kotlin.coroutines.CoroutineContext
 public class FallbackDownloadStrategy(
     private val primary: DownloadStrategy,
     private val secondary: DownloadStrategy,
+    /** What the second path is, for the log. */
+    private val secondIs: String = "the app's own signed-in path",
     /** Whether this failure is one the second path could plausibly fix. */
     private val shouldFallBack: (DownloadState.Failed) -> Boolean,
 ) : DownloadStrategy {
@@ -43,7 +45,7 @@ public class FallbackDownloadStrategy(
         maxHeight: Int?,
     ): Flow<DownloadState> = flow {
         var failure: DownloadState.Failed? = null
-        primary.download(item, target, audioOnly, maxHeight).collect { state ->
+        primary.download(item, target, audioOnly, maxHeight).braked(item, target, audioOnly).collect { state ->
             if (state is DownloadState.Failed) failure = state else emit(state)
         }
         val refused = failure
@@ -57,11 +59,23 @@ public class FallbackDownloadStrategy(
         Diag.log(
             "download",
             "\"${item.item.title}\" was refused (${refused.reason.take(REASON_CHARS)}) — " +
-                "trying the app's own signed-in path",
+                "trying $secondIs",
         )
-        secondary.download(item, target, audioOnly, maxHeight).flowOn(FirstRoute(refused)).collect { state ->
-            emit(if (state is DownloadState.Failed) theOneThatDecides(item, refused, state) else state)
+        val second = secondary.download(item, target, audioOnly, maxHeight).braked(item, target, audioOnly)
+        second.flowOn(FirstRoute(refused)).collect { state ->
+            emit(
+                when (state) {
+                    is DownloadState.Failed -> theOneThatDecides(item, refused, state)
+                    is DownloadState.Downloading -> state.after(refused)
+                    else -> state
+                },
+            )
         }
+    }
+
+    private fun DownloadState.Downloading.after(refused: DownloadState.Failed): DownloadState.Downloading {
+        val file = came ?: return this
+        return copy(came = file.copy(passedOver = listOf(refused.reason) + file.passedOver))
     }
 
     private fun theOneThatDecides(
@@ -76,6 +90,7 @@ public class FallbackDownloadStrategy(
                 "decides [first=${refused.cause} second=${second.cause}: ${second.reason.take(REASON_CHARS)}]",
         )
         if (passes) return second
+        if (refused.cause == DownloadFailureCause.TOO_BIG_FOR_SOUND) return refused
         return refused.copy(
             reason = "${refused.reason.take(REASON_CHARS)} → ${second.reason}",
             knownCause = refused.cause,
@@ -88,6 +103,7 @@ public class FallbackDownloadStrategy(
             DownloadFailureCause.NETWORK,
             DownloadFailureCause.OUT_OF_SPACE,
             DownloadFailureCause.TOLD_TO_WAIT,
+            DownloadFailureCause.TOO_BIG_FOR_SOUND,
         )
     }
 }

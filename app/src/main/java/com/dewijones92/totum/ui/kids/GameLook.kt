@@ -53,7 +53,6 @@ internal val LocalAsked = compositionLocalOf<Clip?> { null }
 @Composable
 internal fun Pictures(round: Round, pictures: List<Picture>, clock: FloatState, onTap: (Int) -> Unit) {
     val feedback = LocalFeedback.current
-    val hintSpot = LocalHintSpot.current
     PictureGrid(pictures.size) { spot, size ->
         val mark = markOf(round, spot, feedback)
         val wobble = if (mark == CardMark.TRY_AGAIN) feedback?.token ?: 0 else 0
@@ -69,7 +68,6 @@ internal fun Pictures(round: Round, pictures: List<Picture>, clock: FloatState, 
                 word = pictures[spot].word.clip(round.language),
                 asked = LocalAsked.current,
                 mark = mark,
-                hinted = hintSpot == spot && mark != CardMark.RIGHT,
                 wobbleToken = wobble,
             )
         }

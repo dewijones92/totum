@@ -3,10 +3,13 @@ title: The mini player shows every mode that is on
 kind: feature
 status: built 2026-11-06
 area: player
-updated: 2026-11-06
+updated: 2026-12-29
 ---
 
 # The mini player shows every mode that is on
+
+> **Since 28 Dec 2026** one mode is a chip, and two or more are one line, "🔂 Repeating this one · 🧭 Explore on · and 1 more", that opens to
+> a chip each and stays as it was left ([ADR 312](../adr/0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md)).
 
 Dewi, 2026-11-06, after the repeat-one album bug: a mode that is quietly on should be visible without opening
 anything. One flow, `AppContainer.activeModes` (`ActiveModes.kt`, `ActiveModesWiring.kt` in the app's `playback`
@@ -25,6 +28,7 @@ package), lists what is on; the mini player, the playback notification and diagn
 | 👶 Kid lock | the kid lock is on | opens the player |
 | 🔕 Work apps quiet | the work-app quiet hours are snoozing now (`WorkAppsStatus.Quiet`) | opens the work-apps page |
 | ⏰ Sleep timer on | any sleep timer is armed | opens the player |
+| ⏳ Timer running | a timer of the [clock](clock.md) counts down | opens the clock |
 | 📶 Data limit reached | the [daily mobile-data limit](mobile-data-budget.md) is reached and the connection is metered | opens the player |
 
 Left out on purpose: skip silences and volume boost are chosen deliberately in the quick strip and read there, and

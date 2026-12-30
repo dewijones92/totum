@@ -29,9 +29,13 @@ internal class ScreenSession(
     val phone: Player,
     val switchTo: (Player) -> Unit,
     val current: () -> Player?,
-    val hasItem: () -> Boolean,
+    val hasItem: () -> Boolean = { current()?.currentMediaItem != null },
     val wantsAnItem: () -> Unit,
     val skip: (SkipDirection, String) -> Unit,
+    /** A person moved what plays, on a page and so without the session. */
+    val jumped: () -> Unit = {},
+    /** The device that plays went away by itself. [heard] is what it last said, for the log. */
+    val wentAway: (why: String, heard: String?) -> Unit,
 )
 
 @UnstableApi
@@ -50,6 +54,16 @@ internal class PcScreens(
     private val screen = ScreenPlayer(link, streams::urlForScreen)
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(screen, streams::timelineFor)
     private val controls = ScreenControls(session, ::whoPlays)
+    private val pageGone: (String) -> Unit = { why ->
+        if (session.current() === player) {
+            session.wentAway(why, screen.staysWhereItWasHeard())
+            tellWhichAreHere()
+        }
+    }
+    private val pageWatch = PageWatch(link, later = { ms, look -> main.postDelayed(look, ms) }, onGone = pageGone)
+
+    var onRefused: (why: String) -> Unit by screen::onRefused
+    var onBroke: (why: String) -> Unit by screen::onBroke
 
     init {
         streams.screens = link
@@ -59,12 +73,28 @@ internal class PcScreens(
             toThePc(id, report)
             forTvs.listeners.report(id, report)
         }
-        link.onScreensChanged = { present -> status.screens(present.filterNot { guests.isTv(it.id) }) }
+        link.onScreensChanged = { tellWhichAreHere() }
+        link.onBye = { id, atMs ->
+            tellWhichAreHere()
+            main.post { if (id == screen.screenId) screen.saidGoodbye(atMs) }
+        }
+        link.onDisconnect = { id ->
+            main.post {
+                if (id == screen.screenId) {
+                    screen.saidGoodbye(System.currentTimeMillis())
+                    pageGone("it was disconnected on its page")
+                }
+            }
+        }
         link.onWatch = { id -> main.post { watch(id) } }
         link.onSeek = { id, positionMs -> main.post { seek(id, positionMs) } }
         link.onCommand = { id, command -> main.post { controls.run(id, command) } }
         announcePage("the PC screen page is served at")
     }
+
+    /** A page that said goodbye cannot be played on, though the link still knows it for a while. */
+    private fun tellWhichAreHere() =
+        status.screens(link.present().filter { it.byeAtMs == 0L && !guests.isTv(it.id) })
 
     private fun whoPlays(target: Player): String = when {
         target === player -> "PC screen ${screen.screenId}"
@@ -112,6 +142,16 @@ internal class PcScreens(
         if (hadItem) player.play() else session.wantsAnItem()
     }
 
+    fun fetchSoundAgain(why: String) {
+        val id = screen.screenId?.takeIf { session.current() === player } ?: return
+        Diag.log(
+            TAG,
+            "screen $id fetches its sound again, and the picture with it: $why, and up to a minute of the old sound " +
+                "is in hand there. What plays in the next seconds stays, and more of it while its picture is lowered",
+        )
+        link.send(id, FRESH_SOUND_COMMAND)
+    }
+
     fun seek(id: String, tvPositionMs: Long) {
         val screenIsActive = session.current() === player
         if (!screenIsActive || screen.screenId != id) {
@@ -124,6 +164,7 @@ internal class PcScreens(
         }
         Diag.log(TAG, "the seek bar on screen $id: ${tvPositionMs}ms")
         screen.seekTo(tvPositionMs)
+        session.jumped()
     }
 
     fun observe(source: Player) = source.addListener(
@@ -179,6 +220,7 @@ internal class PcScreens(
         status.connected(CastTv(name, profile), Receiver(name, SendWay.BROWSER, plays = plays))
         Diag.log(TAG, "playing on screen ${named?.name} ($id) [codecs=${named?.codecs}]")
         session.switchTo(player)
+        pageWatch.begin(id) { if (session.current() === player) screen.look() else pageWatch.end() }
     }
 
     fun showPicture(id: String?, path: String?, title: String) {

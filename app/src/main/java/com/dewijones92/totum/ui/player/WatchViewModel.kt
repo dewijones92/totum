@@ -16,8 +16,7 @@ import com.dewijones92.totum.innertube.actions.VideoRating
 import com.dewijones92.totum.innertube.actions.YouTubeActions
 import com.dewijones92.totum.innertube.auth.YouTubeAccount
 import com.dewijones92.totum.innertube.comments.Comment
-import com.dewijones92.totum.innertube.comments.CommentsResult
-import com.dewijones92.totum.innertube.comments.RepliesResult
+import com.dewijones92.totum.innertube.comments.CommentSort
 import com.dewijones92.totum.innertube.comments.YouTubeComments
 import com.dewijones92.totum.innertube.related.RelatedResult
 import com.dewijones92.totum.innertube.related.YouTubeRelated
@@ -124,7 +123,17 @@ constructor(
 
     sealed interface CommentsState {
         data object Loading : CommentsState
-        data class Loaded(val comments: List<Comment>) : CommentsState
+        data class Loaded(
+            val comments: List<Comment>,
+            val sort: CommentSort = CommentSort.TOP,
+            val availableSorts: Set<CommentSort> = emptySet(),
+            val totalCountText: String? = null,
+            val moreToken: String? = null,
+            val loadingMore: Boolean = false,
+            val loadMoreError: Boolean = false,
+            val switchingSort: Boolean = false,
+            val sortError: Boolean = false,
+        ) : CommentsState
         data object Disabled : CommentsState
         data object Error : CommentsState
     }
@@ -147,12 +156,17 @@ constructor(
         data object Loading : RepliesState
 
         /** [moreToken] is set when the thread has further reply pages. */
-        data class Loaded(val replies: List<Comment>, val moreToken: String?) : RepliesState
+        data class Loaded(
+            val replies: List<Comment>,
+            val moreToken: String?,
+            val loadingMore: Boolean = false,
+            val loadMoreError: Boolean = false,
+        ) : RepliesState
         data object Error : RepliesState
     }
 
-    private val _comments = MutableStateFlow<CommentsState>(CommentsState.Loading)
-    val comments: StateFlow<CommentsState> get() = _comments.asStateFlow()
+    private val commentsController = CommentsController(commentsSource, viewModelScope)
+    val comments: StateFlow<CommentsState> get() = commentsController.comments
 
     private val _related = MutableStateFlow<RelatedState>(RelatedState.Loading)
     val related: StateFlow<RelatedState> = combine(_related, notForMe.items) { state, _ ->
@@ -163,9 +177,7 @@ constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RelatedState.Loading)
 
-    // Expanded comment threads, keyed by the parent comment id. Absent = collapsed.
-    private val _replies = MutableStateFlow<Map<String, RepliesState>>(emptyMap())
-    val replies: StateFlow<Map<String, RepliesState>> get() = _replies.asStateFlow()
+    val replies: StateFlow<Map<String, RepliesState>> get() = commentsController.replies.threads
 
     private val _signedIn = MutableStateFlow(false)
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
@@ -180,7 +192,6 @@ constructor(
     val postState: StateFlow<PostState> = _postState.asStateFlow()
 
     private var videoId: String? = null
-    private var pageFor: String? = null
     private var relatedFor: String? = null
 
     /**
@@ -190,8 +201,8 @@ constructor(
     fun bind(videoId: String, withPage: Boolean = true) {
         if (videoId != this.videoId) {
             this.videoId = videoId
-            pageFor = null
             relatedFor = null
+            commentsController.bind(videoId)
             _rating.value = VideoRating.NONE
             _inWatchLater.value = false
             _postState.value = PostState.Idle
@@ -202,22 +213,13 @@ constructor(
         if (withPage) loadComments()
     }
 
-    fun loadComments() {
-        val videoId = videoId ?: return
-        if (pageFor == videoId) return
-        pageFor = videoId
-        Diag.log("watch", "loading comments for $videoId")
-        _comments.value = CommentsState.Loading
-        _replies.value = emptyMap()
-        viewModelScope.launch {
-            val loaded = when (val result = commentsSource.forVideo(videoId)) {
-                is CommentsResult.Success -> CommentsState.Loaded(result.comments)
-                CommentsResult.Disabled -> CommentsState.Disabled
-                is CommentsResult.Failure -> CommentsState.Error
-            }
-            if (this@WatchViewModel.videoId == videoId) _comments.value = loaded
-        }
-    }
+    fun loadComments() = commentsController.load()
+
+    fun retryComments() = commentsController.retry()
+
+    fun selectCommentSort(sort: CommentSort) = commentsController.selectSort(sort)
+
+    fun loadMoreComments() = commentsController.loadMore()
 
     private fun loadRelated(videoId: String) {
         relatedFor = videoId
@@ -325,34 +327,11 @@ constructor(
         }
     }
 
-    /** Expands a comment's replies (loading them on first open) or collapses them. */
-    fun toggleReplies(comment: Comment) {
-        val token = comment.replyToken ?: return
-        if (_replies.value.containsKey(comment.id)) {
-            _replies.update { it - comment.id }
-            return
-        }
-        _replies.update { it + (comment.id to RepliesState.Loading) }
-        viewModelScope.launch {
-            val state = when (val result = commentsSource.repliesFor(token)) {
-                is RepliesResult.Success -> RepliesState.Loaded(result.replies, result.continuation)
-                is RepliesResult.Failure -> RepliesState.Error
-            }
-            _replies.update { it + (comment.id to state) }
-        }
-    }
+    fun toggleReplies(comment: Comment) = commentsController.replies.toggle(comment)
 
-    /** Appends the next page of a long thread's replies ("show more replies"). */
-    fun loadMoreReplies(commentId: String) {
-        val loaded = _replies.value[commentId] as? RepliesState.Loaded ?: return
-        val token = loaded.moreToken ?: return
-        viewModelScope.launch {
-            val result = commentsSource.repliesFor(token) as? RepliesResult.Success ?: return@launch
-            _replies.update {
-                it + (commentId to RepliesState.Loaded(loaded.replies + result.replies, result.continuation))
-            }
-        }
-    }
+    fun retryReplies(comment: Comment) = commentsController.replies.retry(comment)
+
+    fun loadMoreReplies(commentId: String) = commentsController.replies.loadMore(commentId)
 
     fun clearPostState() = _postState.update { PostState.Idle }
 

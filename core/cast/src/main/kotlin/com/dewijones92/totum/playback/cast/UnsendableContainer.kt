@@ -2,7 +2,9 @@
 
 package com.dewijones92.totum.playback.cast
 
-internal class UnsendableContainer(val name: String, val hasPicture: Boolean) {
+import com.dewijones92.totum.playback.cast.control.Sounds
+
+internal class UnsendableContainer(val name: String, val hasPicture: Boolean, val sound: String? = null) {
 
     companion object {
         fun of(head: ByteArray): UnsendableContainer? = when {
@@ -21,7 +23,11 @@ internal class UnsendableContainer(val name: String, val hasPicture: Boolean) {
 
         private fun transport(name: String, head: ByteArray, packet: Int, lead: Int): UnsendableContainer {
             val streams = (lead..head.size - TS_PACKET step packet).firstNotNullOfOrNull { streamTypesAt(head, it) }
-            return UnsendableContainer(name, streams?.any { it in TS_VIDEO_TYPES } ?: true)
+            return UnsendableContainer(
+                name,
+                hasPicture = streams?.any { it in TS_VIDEO_TYPES } ?: true,
+                sound = streams?.firstNotNullOfOrNull(Sounds::ofTransport),
+            )
         }
 
         private fun isPackets(head: ByteArray, packet: Int, lead: Int): Boolean =

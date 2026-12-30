@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +20,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,6 +35,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.searchableText
@@ -48,6 +52,7 @@ import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.NoFilterMatches
 import com.dewijones92.totum.ui.common.PlayProgressSliver
 import com.dewijones92.totum.ui.common.QueuedRowActions
+import com.dewijones92.totum.ui.common.RowGroup
 import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.SwitchListeningButton
 import com.dewijones92.totum.ui.common.filter
@@ -67,6 +72,7 @@ import com.dewijones92.totum.ui.queue.saysItsGroup
 @Composable
 internal fun UpNextSection(queue: QueueControls) {
     var menuFor by remember { mutableStateOf<Int?>(null) }
+    val groupMenu = remember { GroupMenuOfUpNext() }
     val listFilter = rememberListFilter("up next")
     val indexed = remember(queue.upNext) { queue.upNext.mapIndexed { index, entry -> index to entry } }
     val matching = listFilter.filter(indexed, fields = { (_, entry) -> entry.item.item.searchableText })
@@ -75,23 +81,7 @@ internal fun UpNextSection(queue: QueueControls) {
         groupPlaces(queue.upNext.take(UP_NEXT_SHOWN).map { DrawnRow(it.group?.id) }, playingGroup = null)
     }
     val places = panels.takeUnless { listFilter.filtering }.orEmpty()
-    menuFor?.let { index ->
-        queue.upNext.getOrNull(index)?.let { entry ->
-            ItemActionSheet(
-                entry.item.item,
-                onDismiss = { menuFor = null },
-                pillar = entry.item.pillar,
-                queued = QueuedRowActions(
-                    onRemove = { queue.onRemove(index) },
-                    onMoveToTop = queue.onMoveToEdge?.let { move -> { move(index, true) } },
-                    onMoveToBottom = queue.onMoveToEdge?.takeIf { index < queue.upNext.lastIndex }
-                        ?.let { move -> { move(index, false) } },
-                    onPlayInstead = queue.onPlayInstead?.let { instead -> { instead(index) } },
-                    onPlayingAfterThis = queue.onPlayingAfterThis?.let { after -> { after(index) } },
-                ),
-            )
-        }
-    }
+    menuFor?.let { index -> UpNextRowMenu(queue, index, groupMenu) { menuFor = null } }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -106,18 +96,25 @@ internal fun UpNextSection(queue: QueueControls) {
         if (listFilter.filtering && matching.isEmpty()) NoFilterMatches(listFilter.query)
         Column {
             rows.forEachIndexed { at, (index, queued) ->
-                val place = places.getOrNull(at)
-                if (place?.first == true) {
-                    GroupPanelHeading(queued.group?.title.orEmpty(), place.asHeading, side = 0.dp)
+                key(queued.item.item.id.value) {
+                    val place = places.getOrNull(at)
+                    if (place?.first == true) {
+                        GroupPanelHeading(queued.group?.title.orEmpty(), place.asHeading, side = 0.dp)
+                    }
+                    Box {
+                        UpNextRow(
+                            queued = queued,
+                            place = place?.underHeading,
+                            skip = queue.skips[queued.item.item.id],
+                            onPlay = { queue.onPlay(index) },
+                            onMenu = { menuFor = index },
+                            onRemove = { queue.onRemove(index) },
+                        )
+                        queued.group?.takeIf { groupMenu.isFor(queued) }?.let { group ->
+                            queue.groupMenu?.invoke(group, groupMenu.open) { groupMenu.open = false }
+                        }
+                    }
                 }
-                UpNextRow(
-                    queued = queued,
-                    place = place?.underHeading,
-                    skip = queue.skips[queued.item.item.id],
-                    onPlay = { queue.onPlay(index) },
-                    onMenu = { menuFor = index },
-                    onRemove = { queue.onRemove(index) },
-                )
             }
         }
         if (!listFilter.filtering && queue.upNext.size > UP_NEXT_SHOWN) {
@@ -132,6 +129,42 @@ internal fun UpNextSection(queue: QueueControls) {
             )
         }
     }
+}
+
+@Composable
+private fun UpNextRowMenu(queue: QueueControls, index: Int, groupMenu: GroupMenuOfUpNext, onDismiss: () -> Unit) {
+    val entry = queue.upNext.getOrNull(index) ?: return
+    ItemActionSheet(
+        entry.item.item,
+        onDismiss = onDismiss,
+        pillar = entry.item.pillar,
+        queued = QueuedRowActions(
+            onRemove = { queue.onRemove(index) },
+            onMoveToTop = queue.onMoveToEdge?.let { move -> { move(index, true) } },
+            onMoveToBottom = queue.onMoveToEdge?.takeIf { index < queue.upNext.lastIndex }
+                ?.let { move -> { move(index, false) } },
+            onPlayInstead = queue.onPlayInstead?.let { instead -> { instead(index) } },
+            onPlayingAfterThis = queue.onPlayingAfterThis?.let { after -> { after(index) } },
+        ),
+        inGroup = entry.group?.takeIf { queue.groupMenu != null }?.let { group ->
+            RowGroup(group.title) { groupMenu.ask(entry) }
+        },
+    )
+}
+
+/** The menu of a row's group. It stays drawn when it closes, because what it asks about is asked from there. */
+@Stable
+private class GroupMenuOfUpNext {
+    private var row by mutableStateOf<String?>(null)
+    var open by mutableStateOf(false)
+
+    fun ask(entry: QueueEntry) {
+        Diag.log("queue", "dewidebug the menu of group ${entry.group?.id} asked for from Up next in the player")
+        row = entry.item.item.id.value
+        open = true
+    }
+
+    fun isFor(entry: QueueEntry): Boolean = entry.item.item.id.value == row
 }
 
 @OptIn(ExperimentalFoundationApi::class)

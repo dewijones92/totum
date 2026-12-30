@@ -7,6 +7,8 @@ import java.net.URLEncoder
 public object TvWire {
     public const val SERVICE_TYPE: String = "_totum-tv._tcp"
     public const val PORT: Int = 8766
+    public const val RENDERER_PORT: Int = 8767
+    public const val MODEL: String = "Totum TV"
     public const val VERSION: Int = 1
     public const val OLDEST_UNDERSTOOD: Int = 1
 
@@ -16,6 +18,7 @@ public object TvWire {
     internal const val ONCE = "/totum-tv/once"
     internal const val COME = "/totum-tv/come"
     internal const val SIGNATURE = "&sig="
+    internal const val STAY = "stay"
 
     internal val json = Json {
         ignoreUnknownKeys = true
@@ -29,8 +32,8 @@ public object TvWire {
 
     internal fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 
-    internal fun bytes(hex: String?): ByteArray? {
-        if (hex.isNullOrEmpty() || hex.length % 2 != 0 || hex.length > MAX_HEX) return null
+    internal fun bytes(hex: String?, most: Int = MAX_HEX): ByteArray? {
+        if (hex.isNullOrEmpty() || hex.length % 2 != 0 || hex.length > most) return null
         return runCatching { hex.chunked(2) { it.toString().toInt(HEX).toByte() }.toByteArray() }.getOrNull()
     }
 
@@ -66,4 +69,5 @@ public enum class TvRefusal {
     NOT_UNDERSTOOD,
     TV_TOO_OLD,
     PHONE_TOO_OLD,
+    CLOCK_BEHIND,
 }

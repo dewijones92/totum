@@ -143,6 +143,17 @@ class ScreenLinkQueueAndControlsTest {
     }
 
     @Test
+    fun `disconnect on the page reaches the phone, for the screen that pressed it, and is no play control`() {
+        val left = mutableListOf<String>()
+        link.onDisconnect = left::add
+
+        assertEquals(Http.OK, get("/screen/do?key=k3y&id=pc1&action=disconnect&tab=t1").status)
+
+        assertEquals(listOf("pc1"), left)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
     fun `play with nothing loaded on the phone starts the queue's current item, and with something loaded plays it`() {
         val idle = get("/screen/do?key=k3y&id=pc1&action=playpause&tab=t1")
         link.nowPlaying = NowPlaying("Peep Show", null, playing = false, onScreen = null)

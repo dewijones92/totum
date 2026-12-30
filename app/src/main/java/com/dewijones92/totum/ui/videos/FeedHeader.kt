@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -22,14 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
-import com.dewijones92.totum.domain.MediaFilter
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.innertube.feeds.AccountFeed
-import com.dewijones92.totum.ui.common.MediaFilterChips
 import com.dewijones92.totum.ui.common.SourceAvatarStrip
 
-internal fun LazyListScope.feedHeader(
+@Composable
+internal fun FeedHeader(
     state: VideosViewModel.UiState,
     onChannelClick: (MediaSource.VideoChannel) -> Unit,
     showChannels: Boolean = true,
@@ -37,20 +35,16 @@ internal fun LazyListScope.feedHeader(
     selector: @Composable () -> Unit,
 ) {
     if (showChannels && state.subscriptions.isNotEmpty()) {
-        item {
-            SourceAvatarStrip(
-                state.subscriptions,
-                onClick = { (it as? MediaSource.VideoChannel)?.let(onChannelClick) }
-            )
-        }
+        SourceAvatarStrip(
+            state.subscriptions,
+            onClick = { (it as? MediaSource.VideoChannel)?.let(onChannelClick) }
+        )
     }
     // Signed in OR holding groups. The account feeds need an account, but a group can be
     // all podcasts and needs none — gating the whole selector on sign-in hid every group
     // Dewi had made, which is a strange way to treat the one part that was still working.
-    if (state.signedIn || state.groups.isNotEmpty()) {
-        item { selector() }
-    }
-    (state.selected as? FeedChoice.Group)?.let { selected -> item { groupAction(selected.group, true) } }
+    if (state.signedIn || state.groups.isNotEmpty()) selector()
+    (state.selected as? FeedChoice.Group)?.let { selected -> groupAction(selected.group, true) }
 }
 
 @Composable
@@ -133,10 +127,6 @@ internal fun feedTitle(selected: FeedChoice?): String = when (selected) {
     is FeedChoice.Account -> stringResource(feedChipRes(selected.feed))
     // The group's own name, which is the whole point of having named it.
     is FeedChoice.Group -> selected.group.name
-}
-
-internal fun LazyListScope.playStateFilter(filter: MediaFilter, onSetFilter: (MediaFilter) -> Unit) {
-    item { MediaFilterChips(selected = filter, onSelect = onSetFilter) }
 }
 
 internal fun groupChipShuffleTag(groupId: String): String = "group-chip-shuffle-$groupId"

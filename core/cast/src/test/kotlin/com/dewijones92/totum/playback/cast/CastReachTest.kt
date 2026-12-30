@@ -1,7 +1,10 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.CastProblem
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 
 class CastReachTest {
@@ -20,6 +23,21 @@ class CastReachTest {
         }
     }
     private val reach = CastReach(tvs, { clock }, { delay, run -> pending += (clock + delay) to run })
+
+    private val lines = mutableListOf<String>()
+    private val sinkBefore = Diag.sink
+
+    @Before
+    fun listenToTheLog() {
+        Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
+    }
+
+    @After
+    fun leaveTheLog() {
+        Diag.sink = sinkBefore
+    }
+
+    private fun fetchings() = lines.filter { it.endsWith("is fetching from the phone") }.map { it.substringBefore(':') }
 
     private fun advanceTo(ms: Long) {
         clock = ms
@@ -56,5 +74,27 @@ class CastReachTest {
         advanceTo(12_000)
         reach.reached("a", "tv")
         assertEquals(listOf(CastProblem.TV_NOT_FETCHING, null), problems)
+    }
+
+    @Test
+    fun `the log says once for each thing handed over that the TV came for it`() {
+        reach.handedOver("a", "token-a")
+        repeat(3) { reach.reached("a", "tv") }
+        reach.handedOver("b", "token-b")
+        reach.reached("a", "tv")
+        assertEquals(listOf("a"), fetchings())
+        repeat(3) { reach.reached("b", "tv") }
+        assertEquals(listOf("a", "b"), fetchings())
+        assertEquals("the strip is told once", listOf<CastProblem?>(null), problems)
+    }
+
+    @Test
+    fun `an item given again in another shape is logged again when the TV comes for it`() {
+        reach.handedOver("a", "the original")
+        reach.reached("a", "tv")
+        reach.handedOver("a", "converted")
+        assertEquals(listOf("a"), fetchings())
+        repeat(2) { reach.reached("a", "tv") }
+        assertEquals(listOf("a", "a"), fetchings())
     }
 }

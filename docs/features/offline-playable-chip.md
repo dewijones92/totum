@@ -3,10 +3,12 @@ title: Offline at a glance
 kind: feature
 status: built 2026-11-06, Batch A (tests written 2026-11-07)
 area: queue
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Offline at a glance
+
+> **Since 28 Dec 2026** the summary is one line, and the chip shows when it is opened, or while its filter is on ([ADR 312](../adr/0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md)).
 
 Dewi, 2026-11-06. [ADR 136](../adr/0136-offline-playable-is-whatever-routenow-plays-from-the-device.md).
 

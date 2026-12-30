@@ -300,4 +300,46 @@ class ScreenLinkTest {
         assertTrue(logged, logged.contains("http://jf:8096/Videos/a/stream"))
         assertFalse(logged, logged.contains("SECRETKEY"))
     }
+
+    private fun flow(second: Int, more: String) {
+        now += 1_000
+        get(
+            "/screen/state?key=k3y&id=pc1&load=1&pos=${second * 1_000}&playing=1&goal=60000&kbps=1700&height=1080" +
+                "&rungs=1080%3A4000%2C720%3A2500%2C480%3A1200&$more",
+        )
+    }
+
+    @Test
+    fun `a page that stalls on a slow link is told to take a lower picture, and the log says why`() {
+        Breadcrumbs.clear()
+        get("/screen/hello?key=k3y&name=PC&id=pc1&switches=1")
+        for (second in 1..10) flow(second, "ahead=20000&buffering=0")
+        assertEquals("[]", get("/screen/poll?key=k3y&id=pc1&after=0").text())
+
+        flow(10, "ahead=0&buffering=1")
+
+        val polled = get("/screen/poll?key=k3y&id=pc1&after=0").text()
+        assertTrue(polled, polled.contains("""{"do":"quality","height":480,"why":"slow"}"""))
+        val logged = Breadcrumbs.snapshot().map { it.message }
+        assertTrue(logged.joinToString("\n"), logged.any { "down from 1080p to 480p" in it && "1700kbps" in it })
+    }
+
+    @Test
+    fun `a page from before this says nothing about its buffer and is told nothing`() {
+        get("/screen/hello?key=k3y&name=PC&id=pc1")
+        repeat(40) {
+            now += 1_000
+            get("/screen/state?key=k3y&id=pc1&load=1&pos=5000&playing=1&buffering=1")
+        }
+
+        assertEquals("[]", get("/screen/poll?key=k3y&id=pc1&after=0").text())
+        assertFalse(screenProfile(link.screen("pc1")).switchesPicture)
+    }
+
+    @Test
+    fun `a page that changes the picture itself is known by its hello`() {
+        get("/screen/hello?key=k3y&name=PC&id=pc1&switches=1")
+
+        assertTrue(screenProfile(link.screen("pc1")).switchesPicture)
+    }
 }

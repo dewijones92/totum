@@ -1,7 +1,10 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.Extra
 import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
@@ -11,12 +14,17 @@ import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
+import com.dewijones92.totum.playback.cast.control.Sounds
 
 /**
  * What the stream server finds out and does, in the words of the one model (`Sending`). It decides nothing. Where no
  * device keeps a recorder it says nothing.
  */
-internal class SendingFacts(private val tvs: CastTvPort) {
+@Suppress("TooManyFunctions")
+internal class SendingFacts(
+    private val tvs: CastTvPort,
+    private val boosts: (mediaId: String) -> Boolean = { false },
+) {
 
     /** [again] is for the same item sent another way, after [SendingRecorder.tryAnotherWay]. */
     fun opened(mediaId: String, soFar: Part, again: Boolean) = tell(mediaId) {
@@ -49,9 +57,10 @@ internal class SendingFacts(private val tvs: CastTvPort) {
         relayed: Boolean = false,
         itsPicture: Part = AS_IT_IS,
         itsSound: Part = AS_IT_IS,
-        lacks: List<Without> = emptyList(),
+        lacks: List<Without> = boostLeftOut(mediaId),
+        again: Boolean = false,
     ) = tell(mediaId) {
-        begin(mediaId)
+        if (!again) begin(mediaId)
         about(mediaId) {
             copy(
                 picture = itsPicture,
@@ -67,6 +76,21 @@ internal class SendingFacts(private val tvs: CastTvPort) {
             cannotSee(StepKind.FETCHES_SOUND, Unseen.FETCHED_ELSEWHERE, mediaId)
         }
     }
+
+    /**
+     * A sound that goes as it is hears nothing of the boost, and the device may not ask for more for a long time. While
+     * [mediaId] plays, the device can have the one after it already, so that one is told too.
+     */
+    fun boostSwitched(mediaId: String) = tell(mediaId) {
+        aboutEach { id ->
+            val goesAsItIs = (sound as? Part.Sent)?.made == Made.AsItIs
+            Diag.log("cast", "dewidebug $id: boost=${boosts(id)} now; its sound goes as it is=$goesAsItIs")
+            if (goesAsItIs) copy(without = boostLeftOut(id) + without.filter { it.extra != Extra.BOOST }) else this
+        }
+    }
+
+    fun boostLeftOut(mediaId: String): List<Without> =
+        if (boosts(mediaId)) listOf(Without(Extra.BOOST, Why(Reason.THE_ORIGINAL_IS_SENT))) else emptyList()
 
     fun noAddress(mediaId: String) = tell(mediaId) {
         begin(mediaId)
@@ -123,8 +147,23 @@ internal class SendingFacts(private val tvs: CastTvPort) {
         private const val SOUND_START = "audio/init.mp4"
         val AS_IT_IS = Part.Sent(Shape(), Made.AsItIs)
 
-        fun noPicture(listening: Boolean): Part =
-            if (listening) Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR)) else Part.NotThere
+        /** A picture is only left out where there is one. What nobody knows to have one just plays its sound. */
+        fun noPicture(item: CastItem): Part =
+            if (item.listening && item.picture == Picture.YES) {
+                Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR))
+            } else {
+                Part.NotThere
+            }
+
+        fun nameOfSound(kind: String?): String? = when (kind) {
+            Sounds.AAC -> "AAC"
+            Sounds.MP3 -> "MP3"
+            Sounds.AC3 -> "Dolby Digital"
+            Sounds.E_AC3 -> "Dolby Digital Plus"
+            Sounds.DTS, Sounds.DTS_HD -> "DTS"
+            Sounds.TRUE_HD -> "Dolby TrueHD"
+            else -> kind?.substringAfter('/')?.uppercase()
+        }
 
         fun containerOf(type: String): String =
             (SharedFiles.endingOf(type) ?: type.substringAfter('/')).uppercase()

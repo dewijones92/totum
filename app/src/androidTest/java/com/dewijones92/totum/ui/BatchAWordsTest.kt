@@ -80,6 +80,10 @@ class BatchAWordsTest {
             "⏭️ Zib would not play on the TV: cannot play this",
             context.noticeMessage(QueueNotice.WouldNotPlayThere(playable("Zib"), null, "cannot play this")),
         )
+        assertEquals(
+            "⏭️ Zib was passed over: its file is no longer on this phone",
+            context.noticeMessage(QueueNotice.FileIsGone(playable("Zib"))),
+        )
     }
 
     @Test

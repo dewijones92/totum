@@ -94,7 +94,7 @@ class SsdpDiscoveryTest {
                     timeoutMs = 400L,
                     http = http,
                     mxSeconds = 1,
-                )
+                )!!
                 serverThread.join(1_000)
 
                 assertEquals(1, found.size)
@@ -108,5 +108,79 @@ class SsdpDiscoveryTest {
                 assertEquals("dlna-uuid:fake-renderer", device.id)
             }
         }
+    }
+
+    @Test
+    fun `scanTarget invokes bindSocket hook on the SSDP socket and still succeeds when binding throws`() {
+        FakeRenderer().use { renderer ->
+            DatagramSocket(0, InetAddress.getByName("127.0.0.1")).use { responder ->
+                responder.soTimeout = 100
+                val running = java.util.concurrent.atomic.AtomicBoolean(true)
+                val serverThread = thread(isDaemon = true) {
+                    val buf = ByteArray(2048)
+                    while (running.get()) {
+                        val req = DatagramPacket(buf, buf.size)
+                        val got = try {
+                            responder.receive(req)
+                            true
+                        } catch (_: java.net.SocketTimeoutException) {
+                            false
+                        }
+                        if (got) {
+                            val reply = "HTTP/1.1 200 OK\r\nLOCATION: ${renderer.descriptionUrl}\r\n" +
+                                "USN: uuid:bound-renderer\r\nST: ${SsdpDiscovery.MEDIA_RENDERER_ST}\r\n\r\n"
+                            val bytes = reply.toByteArray(Charsets.ISO_8859_1)
+                            responder.send(DatagramPacket(bytes, bytes.size, req.address, req.port))
+                        }
+                    }
+                }
+
+                val boundSockets = mutableListOf<DatagramSocket>()
+                val openedUrls = mutableListOf<String>()
+                val boundHttp = com.dewijones92.totum.playback.cast.control.JdkUpnpHttp(
+                    openConnection = { url ->
+                        openedUrls += url.toString()
+                        url.openConnection() as java.net.HttpURLConnection
+                    },
+                )
+                val foundBound = SsdpDiscovery.scanTarget(
+                    target = InetSocketAddress("127.0.0.1", responder.localPort),
+                    timeoutMs = 300L,
+                    http = boundHttp,
+                    mxSeconds = 1,
+                    bindSocket = { socket -> boundSockets += socket },
+                )!!
+                val foundFallback = SsdpDiscovery.scanTarget(
+                    target = InetSocketAddress("127.0.0.1", responder.localPort),
+                    timeoutMs = 300L,
+                    mxSeconds = 1,
+                    bindSocket = { throw java.io.IOException("simulated bindSocket failure") },
+                )!!
+                running.set(false)
+                serverThread.join(1_000)
+
+                assertEquals(1, boundSockets.size)
+                assertEquals(listOf(renderer.descriptionUrl), openedUrls)
+                assertEquals(1, foundBound.size)
+                assertEquals("Fake renderer", foundBound.single().name)
+                assertEquals(1, foundFallback.size)
+                assertEquals("Fake renderer", foundFallback.single().name)
+            }
+        }
+    }
+
+    @Test
+    fun `a search that could not be made is not one that nobody answered`() {
+        val nobodyThere = DatagramSocket(0, InetAddress.getByName("127.0.0.1")).use { silent ->
+            SsdpDiscovery.scanTarget(InetSocketAddress("127.0.0.1", silent.localPort), timeoutMs = 50L)
+        }
+        val notMade = SsdpDiscovery.scanTarget(
+            target = InetSocketAddress("127.0.0.1", 1900),
+            timeoutMs = 50L,
+            bindSocket = { socket -> socket.close() },
+        )
+
+        assertEquals(emptyList<DiscoveredDevice>(), nobodyThere)
+        assertNull(notMade)
     }
 }

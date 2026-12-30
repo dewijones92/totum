@@ -20,12 +20,14 @@ class EveryThingShownSaysWhereItIsKeptTest {
         "MediaThumbnail.kt" to "the picture itself",
         "SourceAvatar.kt" to "a channel or a show, not a thing to play",
         "AllSubscriptionsScreen.kt" to "a channel or a show, not a thing to play",
+        "CommentCard.kt" to "the picture of whoever wrote it, not a thing to play",
         "SourceHeader.kt" to "a page's header: every row under it says its own",
         "FullPlayer.kt" to "About this, on the same page, says it",
         "MiniPlayerBar.kt" to "says what is playing from where instead",
         "PhotoGrid.kt" to "every photo in it is on the phone, as its title says",
         "PhotoViewer.kt" to "opened from the grid of the phone's photos",
         "PhoneAlbums.kt" to "gives its row the count to say",
+        "RefineOrderPage.kt" to "its rows are small to show many at once, and the queue under it says it for each",
     )
 
     private val silent = File("src/main/java/com/dewijones92/totum/ui").walkTopDown()

@@ -18,6 +18,6 @@ included, to one JSON file. Only the place has changed. That is 120 whole writes
 **What could be done.** Save the place in a small file of its own, and the queue only when it changes. The place must survive a restart as
 well as it does now (`TargetDeckRestartPlaceTest`).
 
-**Why it is left as it is** (decided 25 December 2026 in the improvement loop, while Dewi is away). It happens only while something
+**Why it is left as it is** (decided 25 December 2026 in the improvement loop). It happens only while something
 plays, and losing a place or a queue after a restart would be worse than these small writes. Look at it again only if the Pi's
 disk or its wear turns out to be a problem.

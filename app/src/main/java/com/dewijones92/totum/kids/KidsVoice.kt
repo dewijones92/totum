@@ -2,19 +2,46 @@ package com.dewijones92.totum.kids
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.MediaDataSource
 import android.media.MediaPlayer
 import com.dewijones92.totum.common.Diag
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 interface KidsVoice {
     val saying: StateFlow<Clip?>
+    val sounding: StateFlow<Boolean>
     fun say(clips: List<Clip>, after: ShortArray? = null)
     fun squeak(sound: ShortArray)
     fun stop()
 }
+
+suspend fun KidsVoice.settles(atLeastMs: Long = 0) {
+    delay(atLeastMs)
+    if (!sounding.value) return
+    withTimeoutOrNull(LONGEST_WAIT_MS) { comesToRest() }
+        ?: Diag.log(KidsCorner.TAG, "the voice is still not done after $LONGEST_WAIT_MS ms; the game goes on")
+}
+
+private suspend fun KidsVoice.comesToRest() {
+    do {
+        sounding.first { !it }
+        delay(A_BREATH_MS)
+    } while (sounding.value)
+}
+
+suspend fun KidsVoice.isQuiet(forMs: Long) {
+    do {
+        withTimeoutOrNull(LONGEST_WAIT_MS) { sounding.first { !it } }
+            ?: return Diag.log(KidsCorner.TAG, "a sound lasts over $LONGEST_WAIT_MS ms; nobody waits for it")
+    } while (withTimeoutOrNull(forMs) { sounding.first { it } } != null)
+}
+
+internal const val LONGEST_WAIT_MS = 10_000L
+internal const val A_BREATH_MS = 300L
 
 class SilentKidsVoice : KidsVoice {
     val said = mutableListOf<List<Clip>>()
@@ -24,6 +51,7 @@ class SilentKidsVoice : KidsVoice {
     var stops = 0
         private set
     override val saying = MutableStateFlow<Clip?>(null)
+    override val sounding = MutableStateFlow(false)
 
     override fun say(clips: List<Clip>, after: ShortArray?) {
         said += clips
@@ -41,46 +69,23 @@ class SilentKidsVoice : KidsVoice {
 
 class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds) : KidsVoice {
     private val assets = context.applicationContext.assets
-    private val waiting = ArrayDeque<Clip>()
-    private var player: MediaPlayer? = null
-    private val sounding = MutableStateFlow<Clip?>(null)
-    override val saying: StateFlow<Clip?> = sounding.asStateFlow()
+    private val said = MutableStateFlow<Clip?>(null)
+    private val plays = MutableStateFlow(false)
+    override val saying: StateFlow<Clip?> = said.asStateFlow()
+    override val sounding: StateFlow<Boolean> = plays.asStateFlow()
+    private val turns = SoundsInTurn(::play, ::made, MediaPlayer::release, said, plays)
 
-    override fun say(clips: List<Clip>, after: ShortArray?) {
-        if (clips.isEmpty() && after == null) return
-        stop()
-        waiting += clips
-        player = after?.let(::made)
-        if (player == null) next()
-    }
+    override fun say(clips: List<Clip>, after: ShortArray?) = turns.say(clips, after)
 
-    override fun squeak(sound: ShortArray) {
-        if (player == null) player = made(sound)
-    }
+    override fun squeak(sound: ShortArray) = turns.squeak(sound)
+
+    override fun stop() = turns.stop()
 
     private fun made(sound: ShortArray): MediaPlayer? {
         val wav = OwnTake.asWav(sound)
-        return started("a sound made in code") { setDataSource(Held(wav)) }
+        return started("a sound made in code") { setDataSource(HeldSound(wav)) }
             .onFailure { Diag.warn(KidsCorner.TAG, "could not play a sound made in code", it) }
             .getOrNull()
-    }
-
-    override fun stop() {
-        waiting.clear()
-        player?.release()
-        player = null
-        sounding.value = null
-    }
-
-    private fun next() {
-        player?.release()
-        player = null
-        while (player == null) {
-            val clip = waiting.removeFirstOrNull()
-            sounding.value = clip
-            if (clip == null) return
-            player = play(clip)
-        }
     }
 
     private fun play(clip: Clip): MediaPlayer? = recorded(clip) ?: fromTheApp(clip)
@@ -105,29 +110,16 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
             made.apply {
                 setAudioAttributes(SPOKEN)
                 open()
-                setOnCompletionListener { next() }
-                setOnErrorListener { _, error, extra ->
+                setOnCompletionListener(turns::over)
+                setOnErrorListener { stopped, error, extra ->
                     Diag.warn(KidsCorner.TAG, "$what stopped: what=$error extra=$extra")
-                    next()
+                    turns.over(stopped)
                     true
                 }
                 prepare()
                 start()
             }
         }.onFailure { made.release() }
-    }
-
-    private class Held(private val sound: ByteArray) : MediaDataSource() {
-        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
-            val count = minOf(size.toLong(), sound.size - position).toInt()
-            if (count <= 0) return if (size == 0) 0 else -1
-            sound.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
-            return count
-        }
-
-        override fun getSize(): Long = sound.size.toLong()
-
-        override fun close() = Unit
     }
 
     companion object {

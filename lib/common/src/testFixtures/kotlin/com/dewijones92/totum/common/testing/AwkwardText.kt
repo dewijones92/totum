@@ -6,6 +6,7 @@ import kotlin.random.Random
 public object AwkwardText {
 
     public val SECRETS: List<String> = listOf("made-up-device-token-4f3e2d1c0b", "made-up-search-key-99887766")
+    public val NAMES: List<String> = listOf("Wren", "OK", "\u932B\u8239", "a.b", "Tin boat")
     public val HOSTS: List<String> = listOf("home.test", "totum.home.test", "localbox")
 
     public fun samples(count: Int, seed: Int): Sequence<String> {
@@ -61,10 +62,13 @@ public object AwkwardText {
         "2001:db8::7", "[2001:DB8::a:7]:443", "::ffff:192.0.2.9", "::1", "::", "a::b", "Queue::add",
         "password=\"p q\"", "\"api_key\": \"k\\\"1\"", "\\\"secret\\\":\\\"s1\\\"", "cookie='c1", "token=true",
         "token=\"\"",
+        "phone:audio:42.L21hZGUvdXA", "phone:video:g-7.", "phone", "home-file:audio:0a1b2c3d4e5f6071",
         "21:03:48.123",
         "key", "sig", "signature", "\u017Fig", "otp", "monkey", "S02E03", "12.5.2026", "<redacted>", "<secret>",
         "\$1", "\\",
         "Dvo\u0159\u00e1k", "\uD83C\uDFBE", "\uD83C", "\uFB05", "\u0130", "plain words", "", "\t", "\u00a0",
         "\r\n", "'", ";", ")", "%20",
+        "Wren", "\"Wren\"", "\"\u932B\u8239\"", "\\\"OK\\\"", "\"axb\"", "\"a.b\"",
+        "title=Wren, ", "Title=OK", "title=\"OK\"", "Tin boat",
     )
 }

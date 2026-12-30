@@ -14,8 +14,10 @@ import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,6 +79,9 @@ public interface PlaybackController {
     /** Latest user-visible problem connecting to or playing on a nearby DLNA or AirPlay device. */
     public val nearbyProblem: StateFlow<String?> get() = NO_NEARBY
 
+    /** The device that went away by itself last, until something plays on another one (ADR 336). */
+    public val wentAway: StateFlow<WentAway?> get() = NOTHING_GONE
+
     public fun connectNearby(
         device: DiscoveredDevice,
         credentials: HapCredentials? = null,
@@ -88,6 +93,9 @@ public interface PlaybackController {
     public fun abandonNearbyConnect(why: String) {}
 
     public fun setNearbyVolume(percent: Int) {}
+
+    /** How the surround sound of a film goes to the nearby device now, and from now on. */
+    public fun chooseNearbySound(choice: SoundSent) {}
 
     /**
      * Emits when the current stream died in a way a freshly-resolved URL would fix.
@@ -158,8 +166,13 @@ public interface PlaybackController {
     /** The next [play] of [itemId] prepares it paused instead of starting it; null cancels. */
     public fun holdPausedForNextPlay(itemId: MediaItemId?)
 
+    /** What a person jumps to while an item is being started again. */
+    public val jumps: JumpsDuringRestarts
+
     /** Seeks the current item to [positionMs] (clamped to [0, duration]). */
     public fun seekTo(positionMs: Long)
+
+    public fun resetToStart(itemId: MediaItemId) {}
 
     /** Jumps back by the configured increment (10s). */
     public fun seekBackward()
@@ -175,6 +188,8 @@ public interface PlaybackController {
     public fun setCastVolume(fraction: Float)
 
     public fun setFadeLevel(level: Float)
+
+    public fun lowerForASound(): AutoCloseable
 
     /** Toggles skipping of near-silent stretches (trims dead air, podcast-style). */
     public fun setSkipSilence(enabled: Boolean)
@@ -363,17 +378,40 @@ public data class PlaybackState(
         get() = durationMs?.let { (positionMs.toFloat() / it).coerceIn(0f, 1f) }
 }
 
-public data class PlaysOn(public val device: String, public val showsPictures: Boolean)
+public data class PlaysOn(
+    public val device: String,
+    public val showsPictures: Boolean,
+    public val way: SendWay = SendWay.UNKNOWN,
+)
 
 public data class ScreenTarget(val id: String, val name: String)
 
-public data class ScreenTargets(val present: List<ScreenTarget> = emptyList(), val pageUrl: String? = null)
+public data class ScreenTargets(
+    val present: List<ScreenTarget> = emptyList(),
+    val pageUrl: String? = null,
+    /** The nearby TV that is connected. It takes photos, but it is chosen elsewhere to play on. */
+    val nearby: ScreenTarget? = null,
+)
 
 private val NO_NEARBY: StateFlow<String?> = MutableStateFlow(null)
 
 private val NOWHERE_ELSE: StateFlow<PlaysOn?> = MutableStateFlow(null)
 
 private val NO_CONNECTION: StateFlow<NearbyConnection?> = MutableStateFlow(null)
+
+private val NOTHING_GONE: StateFlow<WentAway?> = MutableStateFlow(null)
+
+/**
+ * [itemId] is on the phone, paused, at [atMs]: the last place that was heard on [device]. One that [wasOver] there does
+ * not wait for anybody: nothing is told or saved, but it must not start here either.
+ */
+public data class WentAway(
+    public val device: String,
+    public val itemId: MediaItemId,
+    public val atMs: Long,
+    public val wasOver: Boolean,
+    public val count: Int,
+)
 
 private val NO_MISS: StateFlow<NearbyMiss?> = MutableStateFlow(null)
 

@@ -4,6 +4,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.cast.tv.RememberedTv
+import com.dewijones92.totum.playback.cast.tv.dlna.rendererIdOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -46,6 +47,21 @@ class RememberingScannerTest {
 
         assertEquals(listOf(tv("bedroom")), shown(listOf(tv("bedroom"))))
         assertEquals("10.0.0.20", tvs.remembered().single().host)
+    }
+
+    @Test
+    fun `a paired TV that is found only over DLNA stands there once, by its own link`() {
+        tvs.remember(RememberedTv("bedroom", "The bedroom", "10.0.0.20", 8766))
+        val renderer = DiscoveredDevice(
+            id = "dlna-uuid:${rendererIdOf("bedroom")}::urn:schemas-upnp-org:device:MediaRenderer:1",
+            name = "The bedroom",
+            host = "10.0.0.20",
+            port = 8767,
+            protocol = DiscoveredProtocol.DLNA,
+        )
+        val another = renderer.copy(id = "dlna-uuid:${rendererIdOf("kitchen")}::upnp:rootdevice")
+
+        assertEquals(listOf(another.id, "totum-tv-bedroom"), shown(listOf(renderer, another)).map { it.id })
     }
 
     @Test

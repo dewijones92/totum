@@ -70,6 +70,7 @@ import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.VideoChannelSaver
 import com.dewijones92.totum.ui.common.mediaFacts
+import com.dewijones92.totum.ui.common.rememberActionsInReach
 import com.dewijones92.totum.ui.common.rememberClearRecent
 import com.dewijones92.totum.ui.common.rememberForgetRecent
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
@@ -456,8 +457,10 @@ private fun ResultsList(
             Modifier.weight(1f).fillMaxWidth(),
             key = submitted,
         ) {
-            LazyColumn(state = listStates.getValue(selected ?: SearchTab.VIDEOS), modifier = Modifier.fillMaxSize()) {
-                val view = SearchTabView(results, state, rows, shelf, bookShelf)
+            val listState = listStates.getValue(selected ?: SearchTab.VIDEOS)
+            val reach = rememberActionsInReach(listState)
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                val view = SearchTabView(results, state, rows, shelf, bookShelf, reach)
                 tabSections(selected, view)
                 tabFooter(tabs.firstOrNull { it.tab == selected }, view)
             }

@@ -11,6 +11,7 @@ import com.dewijones92.totum.account.SharedPrefsTokenStore
 import com.dewijones92.totum.ai.AiFeatures
 import com.dewijones92.totum.ai.FOR_YOU_PLAYLIST
 import com.dewijones92.totum.ai.aiFeaturesOf
+import com.dewijones92.totum.ai.homeAiJobs
 import com.dewijones92.totum.audiobooks.BookPlayer
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.backup.asBackupSettings
@@ -31,6 +32,10 @@ import com.dewijones92.totum.cast.RememberingScanner
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.cast.settleCastHandOver
+import com.dewijones92.totum.clock.ClockCodec
+import com.dewijones92.totum.clock.ClockController
+import com.dewijones92.totum.clock.clockController
+import com.dewijones92.totum.clock.withClock
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
@@ -69,6 +74,7 @@ import com.dewijones92.totum.data.content.SeenItemsTracker
 import com.dewijones92.totum.data.diagnostics.FileExitMarker
 import com.dewijones92.totum.data.diagnostics.FileReportedCrashes
 import com.dewijones92.totum.data.diagnostics.ProcessExits
+import com.dewijones92.totum.data.download.CaptionsOfHomeCopies
 import com.dewijones92.totum.data.download.DefaultDownloadManager
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.DownloadedCaptions
@@ -85,6 +91,8 @@ import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.data.history.KnownItems
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayedOn
+import com.dewijones92.totum.data.home.DeviceBookClient
+import com.dewijones92.totum.data.home.DeviceTeller
 import com.dewijones92.totum.data.home.FileLastHeard
 import com.dewijones92.totum.data.home.FileOutbox
 import com.dewijones92.totum.data.home.HomeJobState
@@ -93,6 +101,7 @@ import com.dewijones92.totum.data.home.HomeSignIn
 import com.dewijones92.totum.data.home.HomeSignInClient
 import com.dewijones92.totum.data.home.JellyfinApi
 import com.dewijones92.totum.data.home.JellyfinClient
+import com.dewijones92.totum.data.home.SignedInDevicesClient
 import com.dewijones92.totum.data.home.TargetsClient
 import com.dewijones92.totum.data.home.seriesRunOf
 import com.dewijones92.totum.data.importexport.OpmlExporter
@@ -102,6 +111,10 @@ import com.dewijones92.totum.data.inbox.NewFromPhones
 import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.inbox.PhoneInboxClient
 import com.dewijones92.totum.data.inbox.PhoneInboxSync
+import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.voices.VoicesAsker
+import com.dewijones92.totum.data.labels.voices.VoicesNotes
+import com.dewijones92.totum.data.labels.voices.VoicesNotesOnDisk
 import com.dewijones92.totum.data.moments.FileMomentStore
 import com.dewijones92.totum.data.moments.Moments
 import com.dewijones92.totum.data.net.HttpTextFetcher
@@ -155,10 +168,16 @@ import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.GitHubLatestRelease
 import com.dewijones92.totum.data.update.ReleaseSource
+import com.dewijones92.totum.data.update.WhatsNewLists
+import com.dewijones92.totum.data.update.leadsTo
+import com.dewijones92.totum.data.words.FileWordsChoices
+import com.dewijones92.totum.data.words.LrcLib
+import com.dewijones92.totum.data.words.SongWordsFinder
 import com.dewijones92.totum.database.RoomAccountProgressOutbox
 import com.dewijones92.totum.database.RoomChannelLatestStore
 import com.dewijones92.totum.database.RoomDownloadStore
 import com.dewijones92.totum.database.RoomFeedCache
+import com.dewijones92.totum.database.RoomItemLabelStore
 import com.dewijones92.totum.database.RoomLocalPlaylistStore
 import com.dewijones92.totum.database.RoomPlayHistoryStore
 import com.dewijones92.totum.database.RoomPlaybackProgressStore
@@ -246,6 +265,7 @@ import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.downloads.home.PrefsKeptAtHome
 import com.dewijones92.totum.downloads.home.chosenForHome
 import com.dewijones92.totum.downloads.home.sendHome
+import com.dewijones92.totum.downloads.home.tellBigForItsSound
 import com.dewijones92.totum.downloads.home.tellLargerThanAsked
 import com.dewijones92.totum.downloads.observeStandings
 import com.dewijones92.totum.durations.LengthBackfill
@@ -263,7 +283,17 @@ import com.dewijones92.totum.groups.GroupNewsNotifier
 import com.dewijones92.totum.groups.PublishDays
 import com.dewijones92.totum.groups.diagnostics
 import com.dewijones92.totum.homeserver.HomeServerSignIn
+import com.dewijones92.totum.homeserver.MyDevices
+import com.dewijones92.totum.homeserver.PrefsChosenName
 import com.dewijones92.totum.homeserver.PrefsHomeSignInStore
+import com.dewijones92.totum.homeserver.PrefsSeenSignIns
+import com.dewijones92.totum.homeserver.PrivateDeviceWords
+import com.dewijones92.totum.homeserver.SignInName
+import com.dewijones92.totum.homeserver.deviceLabelsKeptOn
+import com.dewijones92.totum.homeserver.factsOfThisDevice
+import com.dewijones92.totum.homeserver.modelOfThisDevice
+import com.dewijones92.totum.homeserver.nameGivenInAndroid
+import com.dewijones92.totum.homeserver.withDeviceLabels
 import com.dewijones92.totum.importexport.SubscriptionImporter
 import com.dewijones92.totum.inbox.PhoneInboxHub
 import com.dewijones92.totum.innertube.actions.HttpYouTubeActions
@@ -303,6 +333,10 @@ import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.SharedPrefsLastRunStore
 import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.karaoke.PrefsKaraokeChoices
+import com.dewijones92.totum.karaoke.SongVolumes
+import com.dewijones92.totum.karaoke.page
+import com.dewijones92.totum.karaoke.songTracksDir
+import com.dewijones92.totum.karaoke.songVolumesFor
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.KidMode
 import com.dewijones92.totum.kidlock.KidRules
@@ -312,6 +346,10 @@ import com.dewijones92.totum.kidlock.withKidTv
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.kidsCornerFor
 import com.dewijones92.totum.kids.withKidsCorner
+import com.dewijones92.totum.labels.SpokenWords
+import com.dewijones92.totum.labels.WhoTalksAtHome
+import com.dewijones92.totum.labels.followQueue
+import com.dewijones92.totum.labels.noteRefusals
 import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.live.LiveNotifier
 import com.dewijones92.totum.live.LiveRefresher
@@ -362,13 +400,17 @@ import com.dewijones92.totum.playback.ActiveMode
 import com.dewijones92.totum.playback.AutoAdvancer
 import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.ExploreMode
+import com.dewijones92.totum.playback.HandPlayedProgressStore
 import com.dewijones92.totum.playback.MeteredAudioSwitch
 import com.dewijones92.totum.playback.NextUpPrefetcher
+import com.dewijones92.totum.playback.OtherKindsOfSegmentsAtOnce
 import com.dewijones92.totum.playback.PhoneFolders
 import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackTee
+import com.dewijones92.totum.playback.PlaybackVitals
+import com.dewijones92.totum.playback.QueueStays
 import com.dewijones92.totum.playback.SharedPrefsPlaybackSpeedStore
 import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.playback.SleepTimer
@@ -387,6 +429,7 @@ import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.playback.handOverFinishedDownloads
 import com.dewijones92.totum.playback.playRelatedAfterQueue
 import com.dewijones92.totum.playback.preloadableUrl
+import com.dewijones92.totum.playback.queueStaysAfter
 import com.dewijones92.totum.playback.startActiveModes
 import com.dewijones92.totum.playback.startPlaybackContext
 import com.dewijones92.totum.playback.startStreamRecovery
@@ -456,6 +499,7 @@ import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.DeviceMarks
 import com.dewijones92.totum.targets.DevicePlacesProgressStore
 import com.dewijones92.totum.targets.HomeWifiPhoneFiles
+import com.dewijones92.totum.targets.KaraokeOnDevices
 import com.dewijones92.totum.targets.MovedWhilePaused
 import com.dewijones92.totum.targets.PlacesFromDevices
 import com.dewijones92.totum.targets.PlacesToSend
@@ -465,9 +509,16 @@ import com.dewijones92.totum.targets.PrefsTargetColours
 import com.dewijones92.totum.targets.RequesterIdentity
 import com.dewijones92.totum.targets.SendToTarget
 import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.targets.castTo
 import com.dewijones92.totum.targets.phoneNow
-import com.dewijones92.totum.targets.phonePlayedOn
+import com.dewijones92.totum.targets.queuePlayedOn
 import com.dewijones92.totum.targets.startOnADevice
+import com.dewijones92.totum.targets.tallestWhereItPlays
+import com.dewijones92.totum.targets.wake.ContextWakeWords
+import com.dewijones92.totum.targets.wake.WakeGate
+import com.dewijones92.totum.targets.wake.Wakes
+import com.dewijones92.totum.targets.wake.WayBack
+import com.dewijones92.totum.targets.wake.WorkManagerLaterLook
 import com.dewijones92.totum.targets.withPlayOn
 import com.dewijones92.totum.targets.withTargetColours
 import com.dewijones92.totum.tell.Teller
@@ -480,12 +531,13 @@ import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
 import com.dewijones92.totum.ui.ask.PASSED_OVER_STATS
-import com.dewijones92.totum.ui.cast.SendingCardOpen
 import com.dewijones92.totum.ui.common.ChannelChooser
+import com.dewijones92.totum.ui.common.Folds
 import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.sharedPrefsGestureLockStore
+import com.dewijones92.totum.ui.queue.OrderPicksOfQueues
 import com.dewijones92.totum.ui.settings.signedInToHome
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.PrefsLastSeenVersion
@@ -499,6 +551,7 @@ import com.dewijones92.totum.video.AccountReadsWhileShown
 import com.dewijones92.totum.video.AccountResumePositions
 import com.dewijones92.totum.video.AccountSubscriptions
 import com.dewijones92.totum.video.AndroidSabrRoute
+import com.dewijones92.totum.video.CaptionsBeside
 import com.dewijones92.totum.video.CastAwareCodecSupport
 import com.dewijones92.totum.video.ChannelAccountProgress
 import com.dewijones92.totum.video.EmbeddedPlayer
@@ -506,6 +559,8 @@ import com.dewijones92.totum.video.FileLiveStatesStore
 import com.dewijones92.totum.video.FileLookupStore
 import com.dewijones92.totum.video.InnerTubePlayerStreams
 import com.dewijones92.totum.video.JellyfinResumeStore
+import com.dewijones92.totum.video.LinkNow
+import com.dewijones92.totum.video.LinkStallStepper
 import com.dewijones92.totum.video.LiveStates
 import com.dewijones92.totum.video.LiveStreamManifest
 import com.dewijones92.totum.video.PictureLimit
@@ -526,6 +581,8 @@ import com.dewijones92.totum.video.VideoCaptionOffers
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.video.WatchHistorySync
+import com.dewijones92.totum.video.bestHeight
+import com.dewijones92.totum.video.decodesAtAll
 import com.dewijones92.totum.video.decodesTenBitHevc
 import com.dewijones92.totum.video.limitOn
 import com.dewijones92.totum.video.solvingChallenges
@@ -618,6 +675,8 @@ interface AppContainer {
     val sendToTarget: SendToTarget
     val jellyfin: JellyfinApi?
     val karaoke: Karaoke
+    val songWords: SongWordsFinder
+    val songVolumes: SongVolumes
     val phoneMedia: PhoneMediaServices
     val trail: TrailNavigation
     val askCopies: AskCopies
@@ -628,6 +687,12 @@ interface AppContainer {
 
     /** Signs this phone in to the home server. */
     val homeServerSignIn: HomeServerSignIn
+
+    /** What this device is called there. */
+    val signInName: SignInName
+
+    /** Every device signed in to the home server, and what is known about each. */
+    val myDevices: MyDevices
     val torrentSubtitles: TorrentSidecarSubtitles?
     val torrentsSeen: TorrentsSeen?
 
@@ -654,7 +719,7 @@ interface AppContainer {
     val pendingDownloadDeletes: PendingDownloadDeletes? get() = null
     val kidLock: KidLock
     val gestureLock: GestureLock
-    val sendingCardOpen: SendingCardOpen
+    val folds: Folds
     val kidTv: KidTv? get() = null
     val kidsCorner: KidsCorner
     val ownVoice: OwnVoice
@@ -667,6 +732,9 @@ interface AppContainer {
     val downloadChooser: DownloadChooser
     val collectionDownloads: CollectionDownloads
     val placementChooser: PlacementChooser
+
+    /** The numbers of "Put in order", which outlive the queue's page. */
+    val orderPicks: OrderPicksOfQueues
     val channelChooser: ChannelChooser
 
     /** Full backup / restore of everything that is not re-downloadable. */
@@ -699,6 +767,7 @@ interface AppContainer {
 
     val exsurge: ExsurgeController
     val dailyAlarms: DailyAlarmController
+    val clock: ClockController
     val workApps: WorkAppsQuiet
     val phoneUse: PhoneUse
 
@@ -870,6 +939,7 @@ interface AppContainer {
     val recentActions: RecentActions
     val exploreMode: ExploreMode
     val activeModes: StateFlow<List<ActiveMode>>
+    val queueStays: QueueStays
     val lastRuns: LastRuns
     val queueTidy: QueueTidy
     val mobileData: MobileDataMeter
@@ -892,6 +962,8 @@ interface AppContainer {
     val itemNotificationActions: ItemNotificationActions
     val randomStarts: RandomStarts
     val albumYears: AlbumYears
+    val labelBook: LabelBook
+    val voicesNotes: VoicesNotes
 }
 
 // The count is the app's whole integration surface — every start*/install* entry point the
@@ -933,7 +1005,27 @@ class DefaultAppContainer(
         DefaultPodcastRepository(
             fetcher = textFetcher,
             store = RoomSubscriptionStore(database.podcastDao(), RoomSubscriptionStore.SourceType.PODCAST),
+            onWords = { labelBook.read(it, "a feed") },
         )
+    }
+
+    override val labelBook: LabelBook by lazy {
+        LabelBook(RoomItemLabelStore(database.itemLabelDao()), applicationScope)
+    }
+
+    override val voicesNotes: VoicesNotes by lazy {
+        VoicesNotes(VoicesNotesOnDisk(File(context.filesDir, "who-talks-asked.json")))
+    }
+
+    private val voicesAsker: VoicesAsker by lazy {
+        val sources = WhoTalksAtHome(
+            words = SpokenWords(transcripts, { videoResolver }, downloadedCaptions::tracksFor),
+            settings = { appPreferences.settings.value },
+            sponsorBlock = sponsorBlock::lookup,
+            jobs = { homeAiJobs(this, httpClient) },
+            link = networkHealth::now,
+        )
+        VoicesAsker(voicesNotes, labelBook, sources)
     }
 
     override val channelRepository: ChannelRepository by lazy {
@@ -999,7 +1091,9 @@ class DefaultAppContainer(
 
     internal val shufflePages by lazy { AppSourcePages(youTubeChannel, channelRepository, podcastRepository) }
 
-    private val releaseSource: ReleaseSource by lazy { GitHubLatestRelease(OkHttpTextFetcher(transferClient)) }
+    private val releaseSource: ReleaseSource by lazy {
+        GitHubLatestRelease(OkHttpTextFetcher(transferClient), leadsTo = leadsTo(transferClient))
+    }
 
     override val appUpdate: AppUpdateCheck by lazy { AppUpdateCheck(BuildConfig.VERSION_NAME, releaseSource) }
 
@@ -1008,7 +1102,8 @@ class DefaultAppContainer(
     }
 
     override val whatsNew: WhatsNew by lazy {
-        WhatsNew(BuildConfig.VERSION_NAME, releaseSource, PrefsLastSeenVersion(context)) {
+        val lists = WhatsNewLists(OkHttpTextFetcher(transferClient), File(context.filesDir, "whats-new.json"))
+        WhatsNew(BuildConfig.VERSION_NAME, releaseSource, lists, PrefsLastSeenVersion(context)) {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             info.firstInstallTime == info.lastUpdateTime
         }
@@ -1062,6 +1157,10 @@ class DefaultAppContainer(
             // Known before asking, so an offline play never even starts the read that used to hang it.
             offline = ::isOffline,
             seen = SeenProgress.positions,
+            resetsToSend = {
+                accountProgressOutbox.pending().filter { it.positionMs == 0L && !it.finished }
+                    .mapTo(mutableSetOf()) { it.itemId }
+            },
         )
     }
 
@@ -1090,6 +1189,7 @@ class DefaultAppContainer(
             offline = ::isOffline,
             scope = applicationScope,
             unsent = UnsentPositions.saved(context),
+            signIn = { appPreferences.settings.value.homeServerToken },
         )
     }
 
@@ -1114,13 +1214,20 @@ class DefaultAppContainer(
             reconciled = reconciledAccountProgress,
             scope = applicationScope,
             held = ::reportsHeld,
+            settleResets = accountResumePositions::settleResets,
         )
     }
 
     private fun reportsHeld(): Boolean =
         context.getSharedPreferences(TEST_HOLDS_PREFS, Context.MODE_PRIVATE).getBoolean(HOLD_YOUTUBE_REPORTS, false)
 
-    override val progressByHand: PlaybackProgressStore get() = accountProgressStore
+    override val progressByHand: PlaybackProgressStore by lazy {
+        HandPlayedProgressStore(
+            inner = randomStarts,
+            resetPlayer = { playbackController.resetToStart(it) },
+            resetTargets = { targets.resetToStart(it) },
+        )
+    }
 
     // Resumes and deliberate seeks are account-aware. `playState` deliberately delegates to the
     // raw store — it answers "what does THIS DEVICE know", which is the question the account
@@ -1221,6 +1328,26 @@ class DefaultAppContainer(
             context.getString(R.string.home_server_signing_in),
         )
     }
+
+    override val signInName: SignInName by lazy {
+        SignInName({ requesterIdentity.requester().id }, { nameGivenInAndroid(context) }, PrefsChosenName(context))
+    }
+
+    private val deviceLabels by lazy { deviceLabelsKeptOn(context) }
+
+    override val myDevices: MyDevices by lazy {
+        val base = { appPreferences.settings.value.homeServerBase }
+        val token = { appPreferences.settings.value.homeServerToken }
+        val signedIn = SignedInDevicesClient(httpClient, base, token)
+        val book = DeviceBookClient(httpClient, { "https://totum.${base()}/fetch" }, token)
+        val teller = DeviceTeller(signedIn, book, token, { requesterIdentity.requester().id }, {
+            val playsOn = playbackController.castDevice.value ?: playbackController.nearbyDeviceName.value
+            withContext(Dispatchers.IO) { factsOfThisDevice(context) }
+                .copy(waiting = playbackQueue.state.value.upNext.size, playsOn = playsOn.orEmpty())
+        })
+        val words = PrivateDeviceWords(modelOfThisDevice()) { deviceLabels.labels.value.words }
+        MyDevices(signedIn, book, teller, PrefsSeenSignIns(context), deviceLabels, words)
+    }
     override val torrentsSeen: TorrentsSeen? by lazy { TorrentsSeen(File(context.filesDir, "torrents-seen.json")) }
 
     override val torrentSubtitles: TorrentSidecarSubtitles? by lazy {
@@ -1235,7 +1362,7 @@ class DefaultAppContainer(
 
     override val askService: AskService? by lazy {
         appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
-            HttpAskService(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.homeServerToken })
+            HttpAskService(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.tokenAt(base) })
         }
     }
 
@@ -1243,9 +1370,24 @@ class DefaultAppContainer(
         TrailNavigation(PlayTrail(PrefsTrailStore(context)), playbackQueue, applicationScope)
     }
 
+    private val homeWifi by lazy { HomeWifiPhoneFiles(controller = playbackController) }
+
+    private val wakes by lazy {
+        Wakes(
+            WakeGate(
+                onHomeLan = homeWifi::onHomeWifi,
+                childHasIt = { kidLock.locked.value },
+                words = ContextWakeWords(context),
+                tell = { teller.failed(it, "targets") },
+                nowMs = SystemClock::elapsedRealtime,
+            ),
+            WayBack(WorkManagerLaterLook(context), SystemClock::elapsedRealtime),
+        )
+    }
+
     override val targets: TargetsRepository by lazy {
         val client = appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
-            TargetsClient(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.homeServerToken })
+            TargetsClient(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.tokenAt(base) })
         }
         TargetsRepository(
             client,
@@ -1260,10 +1402,12 @@ class DefaultAppContainer(
             unmetered = { !networkHealth.now().metered },
             resumePointMs = ::resumePointFor,
             handOver = resolveHandOver::offer,
-            phoneFiles = HomeWifiPhoneFiles(controller = playbackController),
+            phoneFiles = homeWifi,
+            nowMs = SystemClock::elapsedRealtime,
             playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
             playCursor = PrefsPlayCursor(context, appPreferences.settings.value.homeServerBase),
             known = KnownItems.inOrder(
+                KnownItems { id -> karaoke.known(id) },
                 KnownItems.inQueue { playbackQueue.state.value },
                 KnownItems.downloaded(downloadManager),
                 KnownItems.inHistory(playHistoryStore),
@@ -1272,6 +1416,8 @@ class DefaultAppContainer(
             places = placesFromDevices,
             placesToSend = PlacesToSend(placesFromDevices, { randomStarts.peek(it) != null }) { playStatesNow.value },
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
+            karaoke = KaraokeOnDevices(page = { karaoke.page() }, known = { karaoke.known(it) }),
+            wakes = wakes,
         )
     }
 
@@ -1331,7 +1477,7 @@ class DefaultAppContainer(
 
     override val jellyfin: JellyfinApi? by lazy {
         appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
-            JellyfinClient(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.homeServerToken })
+            JellyfinClient(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.tokenAt(base) })
         }
     }
 
@@ -1340,7 +1486,7 @@ class DefaultAppContainer(
             PhoneInboxClient(
                 httpClient,
                 "https://${HomeServerHosts.app(base)}/fetch",
-                { appPreferences.settings.value.homeServerToken },
+                { appPreferences.settings.value.tokenAt(base) },
             )
         }
 
@@ -1385,7 +1531,7 @@ class DefaultAppContainer(
             HomeJobsClient(
                 transferClient,
                 "https://totum.$base/fetch",
-                { appPreferences.settings.value.homeServerToken }
+                { appPreferences.settings.value.tokenAt(base) }
             )
         }
         HomeDownloads(
@@ -1492,20 +1638,26 @@ class DefaultAppContainer(
 
     private val skipSegmentsOnDisk by lazy { SkipSegmentsOnDisk(sponsorBlock, downloadStore) }
 
-    private val downloadedCaptions: DownloadedCaptions by lazy {
-        DownloadedCaptions(
-            downloadDir = downloadDir,
-            offers = RoutedCaptionOffers(
-                video = VideoCaptionOffers(videoResolver),
-                podcast = PodcastCaptionOffers(transcripts),
-            ),
-            fetcher = textFetcher,
-            wish = {
-                val settings = appPreferences.settings.value
-                CaptionWish(settings.captions.language, settings.secondCaptionLanguage)
-            },
-        )
+    private val downloadedCaptions: DownloadedCaptions by lazy { captionsKeptIn(downloadDir) }
+
+    /** In the cache, where Android tidies up: the copy itself is at home, and can go without this phone being told. */
+    private val captionsOfHomeCopies by lazy {
+        val kept = captionsKeptIn(File(context.cacheDir, "home-captions"))
+        CaptionsOfHomeCopies(kept, applicationScope, SystemClock::elapsedRealtime)
     }
+
+    private fun captionsKeptIn(folder: File) = DownloadedCaptions(
+        downloadDir = folder,
+        offers = RoutedCaptionOffers(
+            video = VideoCaptionOffers(videoResolver),
+            podcast = PodcastCaptionOffers(transcripts),
+        ),
+        fetcher = textFetcher,
+        wish = {
+            val settings = appPreferences.settings.value
+            CaptionWish(settings.captions.language, settings.secondCaptionLanguage)
+        },
+    )
 
     override fun freeDownloadSpaceBytes(): Long? = freeSpaceForDownloads(context)
 
@@ -1521,10 +1673,10 @@ class DefaultAppContainer(
             progress = playbackProgressStore,
             settings = appPreferences.asBackupSettings().withPins(pinStore)
                 .withRecent(recentActions).withNotForMe(notForMe).withBedtime(bedtime).withWorkApps(workApps)
-                .withDailyAlarms(dailyAlarms).withRecorderChoices(RecorderChoiceStore(context))
+                .withDailyAlarms(dailyAlarms).withClock(clock).withRecorderChoices(RecorderChoiceStore(context))
                 .withKidTv(kidTv).withKidsCorner(kidsCorner).withTreat(treat).withPhoneUse(phoneUse)
                 .withPlayOn { targets }.withTargetColours { targets }.withMoments(moments)
-                .withPlayerChoices(playbackSpeedStore, volumeBoostStore),
+                .withPlayerChoices(playbackSpeedStore, volumeBoostStore).withDeviceLabels(deviceLabels),
             appVersion = BuildConfig.VERSION_NAME,
             extras = BackupService.Extras(
                 groups = sourceGroupStore,
@@ -1539,11 +1691,14 @@ class DefaultAppContainer(
                     "phone-use" to phoneUse.settings,
                     "work-apps" to workApps.settings,
                     "daily-alarms" to dailyAlarms.view.map { it.alarms }.distinctUntilChanged(),
+                    "clock" to clock.view.map { ClockCodec.encodeKept(it) }.distinctUntilChanged(),
                     "target-colours" to flow { emitAll(targets.colourChoices) },
+                    "device-labels" to flow { emitAll(deviceLabels.labels) },
                     "player-choices" to playbackSpeedStore.saves.combine(volumeBoostStore.saves, ::Pair),
                 ),
                 alarmsUntouched = dailyAlarms::hasOnlyUntouchedReadyMade,
                 forYouName = context.getString(R.string.for_you_playlist_name),
+                labels = labelBook,
                 restoredOnANewPhone = dailyAlarms::restoredOnANewPhone,
             ),
         )
@@ -1565,11 +1720,22 @@ class DefaultAppContainer(
 
     override val gestureLock: GestureLock = GestureLock(sharedPrefsGestureLockStore(context))
 
-    override val sendingCardOpen: SendingCardOpen = SendingCardOpen.keptOnThisPhone(context)
+    override val folds: Folds = Folds.keptOnThisPhone(context)
 
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
 
     override val karaoke: Karaoke by lazy { Karaoke(PrefsKaraokeChoices(context), textFetcher) }
+
+    override val songVolumes: SongVolumes by lazy {
+        songVolumesFor(this, context, transferClient).also { it.start(applicationScope) }
+    }
+
+    override val songWords: SongWordsFinder by lazy {
+        SongWordsFinder(
+            LrcLib.askedBy(BuildConfig.VERSION_NAME, httpClient, File(context.cacheDir, "song-words")),
+            FileWordsChoices(File(context.filesDir, "song-words-choices.json")),
+        )
+    }
 
     override val kidsCorner: KidsCorner by lazy { kidsCornerFor(this, context) }
 
@@ -1620,6 +1786,8 @@ class DefaultAppContainer(
 
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
 
+    override val orderPicks = OrderPicksOfQueues()
+
     override val channelChooser: ChannelChooser by lazy {
         ChannelChooser(ChannelCredits(HttpYouTubeChannelCredits(innerTubeClient)), operations) { title ->
             context.getString(R.string.channels_finding, title)
@@ -1648,6 +1816,7 @@ class DefaultAppContainer(
                     codecs = phoneCodecs,
                 ),
                 tellLarger = { tellLargerThanAsked(context, it) },
+                deviceBestHeight = { tallestHere },
             ),
             scope = applicationScope,
             onDownloaded = { item -> skipSegmentsOnDisk.refresh(item.item.id) },
@@ -1656,6 +1825,9 @@ class DefaultAppContainer(
             automaticMayUse = { signal -> autoDownloadAllowedOn(metered = signal.metered) },
             health = networkHealth,
             captions = downloadedCaptions,
+            tellTooBig = { tellBigForItsSound(context, it) },
+            disk = Dispatchers.IO,
+            ruleChanges = appPreferences.settings.map { it.autoDownloadWifiOnly }.distinctUntilChanged(),
         )
     }
 
@@ -1677,6 +1849,7 @@ class DefaultAppContainer(
     }
 
     private val phoneCodecs: PlatformVideoCodecSupport by lazy { PlatformVideoCodecSupport() }
+    private val tallestHere: Int? by lazy { phoneCodecs.bestHeight() }
 
     private fun pictureLimitOf(item: MediaItem): PictureLimit? =
         jellyfin?.videoOf(item.id)?.let { phoneCodecs.limitOn(it.codec, it.width, it.height) }
@@ -1781,6 +1954,8 @@ class DefaultAppContainer(
             exemptBecause = ::kidTvPlaying,
         )
     }
+    override val clock: ClockController by lazy { clockController(context, applicationScope) }
+
     override val dailyAlarms by lazy {
         dailyAlarmController(
             context,
@@ -1895,11 +2070,21 @@ class DefaultAppContainer(
             sleepsAfter = sleepTimer::firesAfter,
             explore = { ended -> KidRules.explores(kidLock.playsForKids.value) && exploreMode.afterEnded(ended) },
             otherKindLeft = playbackQueue::onlyOtherKindAhead,
+            nothingLeftOf = playbackQueue.nothingLeftOf,
+            isStillPlaying = { failed -> playbackQueue.nowPlaying.value?.item?.id == failed },
         )
     }
 
     private fun startAutoAdvance() {
         autoAdvancer.start()
+        applicationScope.launch {
+            OtherKindsOfSegmentsAtOnce(
+                kinds = appPreferences.settings.map { it.skipCategories },
+                nowPlaying = playbackQueue.nowPlaying,
+                controller = playbackController,
+                lookUp = skipSegmentsOnDisk::again,
+            ).watch()
+        }
         TvRefusals(
             events = playbackController.events,
             queue = playbackQueue,
@@ -1921,7 +2106,8 @@ class DefaultAppContainer(
                     settings.homeServerBase,
                     settings.homeServerToken,
                     settings.prowlarrApiKey,
-                    karaoke = karaoke.settings.value.secrets,
+                    karaoke = karaoke.settings.value,
+                    devices = myDevices.words.all,
                 ).redact(text)
             },
         )
@@ -2010,7 +2196,6 @@ class DefaultAppContainer(
             playbackController,
             videoResolver,
             networkStatus,
-            autoPlayNextEnabled,
             prefetchOne,
             applicationScope,
             dropUnreadableCopy = downloadManager::markUnreadable,
@@ -2062,6 +2247,7 @@ class DefaultAppContainer(
                 },
                 exsurge = {
                     exsurge.diagnostics + ExsurgeLiveUpdate.diagnostics(context) + dailyAlarms.diagnostics +
+                        clock.diagnostics +
                         OverAPin.diagnostics(context) +
                         workApps.diagnostics + bedtime.diagnostics + phoneUse.diagnostics +
                         RecorderDiagnostics.values(context) +
@@ -2082,6 +2268,8 @@ class DefaultAppContainer(
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
+                labels = { labelBook.summaryOf(it) + "; the AI at home: " + voicesAsker.summary() },
+                songTracksBytes = { songTracksDir(context).listFiles().orEmpty().sumOf { it.length() } },
                 features = {
                     featureDiagnostics(
                         morning = aiFeatures.morningStore.state.value,
@@ -2134,7 +2322,8 @@ class DefaultAppContainer(
                     settings.homeServerToken,
                     settings.prowlarrApiKey,
                     keepIdentifiers = true,
-                    karaoke = karaoke.settings.value.secrets,
+                    karaoke = karaoke.settings.value,
+                    devices = myDevices.words.all,
                 )
             },
         )
@@ -2219,11 +2408,15 @@ class DefaultAppContainer(
                 videoPlaybackLauncher,
                 youTubeRelated,
                 musicCatalogue,
-                lengthBackfill
+                lengthBackfill,
+                labelBook,
             ) { homeTorrentServer },
             SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
         startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
+        voicesNotes.noteRefusals(polite.refusals, applicationScope)
+        val mayHaveChanged = combine(appPreferences.settings, networkHealth.changes()) { _, _ -> }
+        voicesAsker.followQueue(playbackQueue.state, mayHaveChanged, applicationScope)
         startQueueAutoDownloader(this)
         startHomeAhead(this)
         trail.start()
@@ -2257,14 +2450,17 @@ class DefaultAppContainer(
             // Asked per play, so an item downloaded after it was queued still plays from disk.
             localCopy = { id -> realCopyFor(id) },
             atHome = homeDownloads::atHome,
-            lookUpKaraoke = karaoke::lookUp,
+            tallestHere = { playbackController.tallestWhereItPlays(tallestHere) },
+            decodesAtAll = { height -> phoneCodecs.decodesAtAll(height) },
+            lookUpKaraoke = { route -> karaoke.lookUp(route)?.also { songVolumes.beforeItStarts(route.song) } },
+            playsTheOtherFile = { id -> songVolumes.playsTheOtherFile(id) },
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.
             offline = ::isOffline,
             readyThePicture = { item -> readyAhead.ready(item, "audio copy playing") },
             refresh = { item -> withContext(PoliteGate.background()) { readyAgain(item) } },
             sourceArtwork = { sourceArtworkNow.value },
-            refreshSkipsOnDisk = skipSegmentsOnDisk::refresh,
+            newerSkips = skipSegmentsOnDisk::again,
             passOver = { item ->
                 passOverReason(
                     item,
@@ -2284,6 +2480,7 @@ class DefaultAppContainer(
             liveRadioGroup = { musicRadio.activeGroupId },
             limitOf = ::pictureLimitOf,
             pictureIsElsewhere = ::playsOnAScreen,
+            youTubeAsksToWait = { polite.asksToWait },
             repeatOneOffForRun = RepeatOneRule(
                 chosen = { appPreferences.settings.value.repeatMode },
                 kidLocked = { kidLock.playsForKids.value },
@@ -2327,7 +2524,7 @@ class DefaultAppContainer(
             api = {
                 appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
                     PlaylistSyncClient(transferClient, "https://totum.$base/fetch") {
-                        appPreferences.settings.value.homeServerToken
+                        appPreferences.settings.value.tokenAt(base)
                     }
                 }
             },
@@ -2607,6 +2804,19 @@ class DefaultAppContainer(
     override val offlineChanges: Flow<Boolean>
         get() = networkHealth.changes().map { !it.online }.distinctUntilChanged()
 
+    val linkStalls: LinkStallStepper by lazy {
+        LinkStallStepper(
+            playing = { videoPlaybackLauncher.playingOnTheLink(it) },
+            measuredKbps = PlaybackVitals::measuredKbps,
+            stepDown = { id, kbps, why -> videoPlaybackLauncher.stepDownForLink(id, kbps, why) },
+            announce = { playbackQueue.announce(QueueNotice.PictureSteppedDown(it.text, forTheLink = true)) },
+        )
+    }
+
+    private fun linkNow(): LinkNow? = PlaybackVitals.measuredKbps()
+        ?.takeIf { CastTarget.screen == null }
+        ?.let { LinkNow(it, linkStalls.stalledLately()) }
+
     override val videoPlaybackLauncher: VideoPlaybackLauncher by lazy {
         VideoPlaybackLauncher(
             videoResolver,
@@ -2620,15 +2830,22 @@ class DefaultAppContainer(
                     ?: if (networkHealth.now().metered) settings.cellularMaxHeight else settings.wifiMaxHeight
             },
             choices = streamChoices,
-            onResolved = { playbackQueue.adoptFacts(it) },
+            onResolved = { resolved ->
+                playbackQueue.adoptFacts(resolved)
+                applicationScope.launch { labelBook.read(resolved, "a resolved video") }
+            },
             background = applicationScope,
             onPlayBegun = { applicationScope.launch { accountResumePositions.refreshAhead() } },
-            sidecarSubtitles = { item -> torrentSubtitles?.forItem(item).orEmpty() },
-            playedOn = targets::phonePlayedOn,
+            captionsBeside = CaptionsBeside(
+                inAFile = { item -> torrentSubtitles?.forItem(item).orEmpty() },
+                ofHomeCopy = { item -> captionsOfHomeCopies.of(item) },
+            ),
+            playedOn = { targets.queuePlayedOn(playbackController.castTo()) },
             playbackSpeed = { playbackSpeedStore.chosen.value },
             decodeLimits = decodeLimitsStore.load(),
             onDecodeLimitsLearned = decodeLimitsStore::save,
             onPictureChosen = playedPictures::note,
+            link = ::linkNow,
         )
     }
 
@@ -2794,6 +3011,14 @@ class DefaultAppContainer(
     override val activeModes: StateFlow<List<ActiveMode>> by lazy {
         activeModesFor(this).stateIn(applicationScope, SharingStarted.Eagerly, emptyList())
     }
+    override val queueStays: QueueStays by lazy {
+        QueueStays(
+            after = queueStaysAfter(this, autoAdvancer.staysAfter)
+                .stateIn(applicationScope, SharingStarted.WhileSubscribed(), null),
+            setAutoPlayNext = appPreferences::setAutoPlayNext,
+            goOn = autoAdvancer::goOnAfterAll,
+        )
+    }
 
     override val lastRuns: LastRuns by lazy {
         LastRuns(SharedPrefsLastRunStore(context.getSharedPreferences("totum_periodic_jobs", Context.MODE_PRIVATE)))
@@ -2909,10 +3134,12 @@ class DefaultAppContainer(
                 starredName = STARRED_PLAYLIST_NAME,
                 secrets = {
                     val settings = appPreferences.settings.value
-                    reportSecrets(settings.homeServerToken, settings.prowlarrApiKey, karaoke.settings.value.secrets)
+                    reportSecrets(settings.homeServerToken, settings.prowlarrApiKey, karaoke.settings.value)
                 },
+                names = { (karaoke.settings.value.names + myDevices.words.all).toList() },
                 hosts = { knownHomeHosts(appPreferences.settings.value.homeServerBase) },
                 titleFor = { id, title, author -> aiFeatures.spoilerShield.titleOf(MediaItemId(id), title, author) },
+                downloadFacts = { downloadManager.facts().first() },
             ),
         )
     }
@@ -3051,8 +3278,8 @@ private fun homeTorrentServerOf(prefs: AppPreferences, httpClient: OkHttpClient)
         // BOTH read per call, so signing in takes effect immediately rather than after a
         // restart. The key used to be captured here by value, which meant a fresh install
         // built this with no key and never picked up the one sign-in delivered.
-        prowlarrApiKey = { prefs.settings.value.prowlarrApiKey },
-        token = { prefs.settings.value.homeServerToken },
+        prowlarrApiKey = { prefs.settings.value.takeIf { it.isAt(base) }?.prowlarrApiKey.orEmpty() },
+        token = { prefs.settings.value.tokenAt(base) },
         torrentio = Torrentio(httpClient),
         cinemeta = Cinemeta(httpClient),
         apibay = Apibay(httpClient),
@@ -3141,6 +3368,7 @@ private fun followSkipRequests(c: DefaultAppContainer, context: Context) = c.app
         announce = { rung -> c.playbackQueue.announce(QueueNotice.PictureSteppedDown(rung.text)) },
         handled = c.playbackController::pictureStallHandled,
     ).follow(c.playbackController.pictureStalls)
+    c.linkStalls.follow(c.applicationScope, c.playbackController.state)
 }
 
 private fun startHomeAhead(c: DefaultAppContainer) {

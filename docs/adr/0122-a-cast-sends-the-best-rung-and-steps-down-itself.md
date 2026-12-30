@@ -2,7 +2,7 @@
 title: A cast sends the best picture the target can show, and steps down itself
 kind: adr
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-28
 ---
 
 # 122. A cast sends the best picture the target can show, and steps down itself
@@ -58,3 +58,9 @@ the receiver's own adaptation cannot be relied on.
 - Tests to add in the testing stretch: `CastScreenTest` (per-codec caps, `preference`, label), `QualityLabelTest`,
   `CastLadderTest`/`CastRungsTest` for the ceiling and `nextLowerHeight`, `StallsBeforeStepDownTest` (second stall in
   the window, a stall outside it), `screenProfile` with `VP9:2160` tokens, and `pictureVerdict` for `files?id=`.
+
+## Amended 2026-12-28: a page that can switch gets several rungs, and a step down goes to what the link carries ([ADR 314](0314-the-picture-follows-what-the-link-carries.md))
+
+A TV is still sent one rung. The PC screen page says in its hello that it can switch, gets up to five lower rungs of the same codec, and
+changes on the phone's command without a new start. A TV's step down goes to the tallest rung that fits the relay's measured speed, and one
+height lower only when nothing was measured.

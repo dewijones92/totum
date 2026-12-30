@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +49,8 @@ import com.dewijones92.totum.ui.common.SourceHeader
 import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filterOutcome
 import com.dewijones92.totum.ui.common.filteredByProgress
+import com.dewijones92.totum.ui.common.listActions
+import com.dewijones92.totum.ui.common.rememberActionsInReach
 import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberListShape
@@ -214,12 +217,14 @@ private fun EpisodeList(
     val playFrom = rememberBookChapterPlayer(container, book)
     val actions = rememberMediaItemActions(container)
     val shown = listFilter.filter(episodes, { it.searchableText })
+    val listState = rememberLazyListState()
+    val reach = rememberActionsInReach(listState)
     SelectableMediaList(listFilter.place, episodes, shown, { it }, key = selectionKey) {
         Column {
             FilterField(listFilter, shown.size, episodes.size, hosted = true)
-            LazyColumn(Modifier.fillMaxSize()) {
-                book?.let { (source, chapters) -> item { BookActions(container, source, chapters) } }
-                item {
+            LazyColumn(Modifier.fillMaxSize(), listState) {
+                listActions(reach) {
+                    book?.let { (source, chapters) -> BookActions(container, source, chapters) }
                     MediaFilterChips(selected = filter, onSelect = container.appPreferences::setMediaFilter)
                 }
                 filterOutcome(listFilter, shown.size, episodes.size) {

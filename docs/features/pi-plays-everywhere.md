@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -48,7 +48,7 @@ card. The layout the rest of this page described is gone; the facts below are wh
   sees it. It goes when the phone is chosen or the device has nothing left.
 - **One card at a time.** The phone's own card shows when no device is shown, or when only the phone is playing; otherwise the device's
   does (a tie goes to the chosen device), and the other's notification is withdrawn, so the shade never holds two sets of controls
-  (`NotificationCards`, `PlaybackService.onUpdateNotificationAsync`). Each move is logged with its
+  (`NotificationCards`, `ShownCard`, `PlaybackService.onUpdateNotificationAsync`). Each move is logged with its
   reason, and a card that stays up though the other was chosen is a warning.
 - **It shows** the title and art (through the spoiler shield), `📺 LG TV · ▶️ Playing · author` as the artist line, the device's name as the
   notification's sub-text and its colour as the notification colour, and the position moving between reads.
@@ -103,7 +103,8 @@ card. The layout the rest of this page described is gone; the facts below are wh
   phone's. A YouTube video is the phone's inputs (the chosen video stream, its own audio, the ladder), so the TV gets the
   best picture it can show, relayed untouched, and the sound as processed AAC segments (the Pi's ffmpeg and `PcmChain`);
   a home copy, a Jellyfin film, a podcast and a file on the Pi are cast as the file or address they are; a TV that cannot
-  show the video gets sound only and the target says why. A live stream gets `live.mpd` with its segments relayed by the
+  show the video gets sound only and the target says why. That goes for the whole item: a trouble is shown before it, and
+  it stands again when the trouble is over (`PiCastTv`). A live stream gets `live.mpd` with its segments relayed by the
   Pi. Seeking works on a processed item, and with silences cut (sound only) the position is the source's. A stream the
   core declines (a single muxed YouTube stream, a third party's manifest) is given as it is, through `/y/<token>` (2 MB
   ranges, because YouTube stops a plain fetch after about a megabyte); the same relay feeds mpv and ffmpeg over loopback.
@@ -194,7 +195,8 @@ card. The layout the rest of this page described is gone; the facts below are wh
   connection) every device the Pi lists is offered, switched off ones with 💤; away from home only this phone is. A slim
   "▶️ Play on [device ▾]" row under every tab's header but the Queue's (which has the chips, the same choice: one picker per
   screen) shows and changes it, every item menu has "📡 Play on…" to play
-  that item on a pick, and picking a switched-off device wakes it at once (a play to a sleeping one wakes it as before).
+  that item on a pick, and picking a switched-off device wakes it at once (a play to a sleeping one wakes it as before). Since 30 Dec 2026 a phone that is not
+  surely at home asks first, see "Asking before a wake" below.
   The device's colour is on the item wherever it is playing (a "📺 LG TV" badge on rows, the queue, the mini player and the
   full player). Peek stays on the phone; the phone's own notification is not recoloured (a device has its own, [ADR 188](../adr/0188-the-selected-device-is-a-second-media-session-for-the-lock-screen-and-notification.md)).
 
@@ -209,7 +211,7 @@ card. The layout the rest of this page described is gone; the facts below are wh
 | What a speaker's source promised and sent | `cli/…/serve/relay/` (`RelayedSound`, `HealingRead`, `OrdinarySounds`), offered by `StreamRelay` |
 | Speakers | `cli/…/serve/speakers/` (`Bluez.kt`, `MpvPlayer.kt` — now a `TargetPlayer`, `SpeakerSource`) |
 | TVs | `cli/…/serve/cast/` (`ChromecastPlayer`, `PiStreams` (owns the `CastStreamServer`), `PiCastTvs`, `FfmpegAudioEngine`, `CastControl`, `CastWire`, `StreamRelay`), `server/totum-cli/chromecast_helper.py`; the brain in `core/cast` (`CastStreamServer`, `ProcessedAudio`, `AudioEngine`, `LiveRelay`, `DashManifest`, `CastRungs`, `ChunkedUpstream`, `LocalRanges`), `HomeDownloads.castOf` for a YouTube ladder |
-| Phone | `app/…/targets/` (`TargetsRepository`, `TargetWords`, `SendToTarget`, `TargetColourStore`, `RequesterIdentity`), `ui/queue/` (`QueuePage`, `DeviceQueueSurface`, `TargetChips`, `SendToButton`), `queue/QueueDestination.kt` |
+| Phone | `app/…/targets/` (`TargetsRepository`, `TargetWords`, `SendToTarget`, `TargetColourStore`, `RequesterIdentity`), `ui/queue/` (`QueuePage`, `DeviceQueueSurface`, `TargetChips`, `QueueHeader`: "📡 Send to…" is in the queue's ⋮ More), `queue/QueueDestination.kt` |
 
 - **Repeat, files and problems (2026-11-07, [ADR 155](../adr/0155-a-target-repeats-plays-files-on-the-pi-and-says-why-it-could-not-play.md)).** A
   target repeats off / this one / the queue (set by a queue request or a `REPEAT` control, saved, shown in `GET /targets`);
@@ -352,7 +354,15 @@ this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). The playin
 - **LG webOS.** `TOTUM_WEBOS_TARGETS=LG TV=192.168.0.219`, paired once with `totum webos-pair "LG TV"` (the TV shows a
   PIN). A paired LG is on only while its panel says `Active` (port 3001 stays open in standby), can be put on an input and
   can be switched off. **⏻ Switch off** is on the remote panel and next to the selected chip when the Pi says it can. A TV that
-  is already in standby is sent nothing, because a second `turnOff` might switch it on.
+  is already in standby is sent nothing, because a second `turnOff` might switch it on. Since 30 Dec 2026 it also stands in every list
+  of devices, waits longer for the TV, tries twice, and then asks the TV through a stick shown on it (HDMI-CEC). When nothing says
+  whether the TV is off, it says so. When a stick plays on that TV, it asks first.
+- **Asking before a wake** ([ADR 359](../adr/0359-a-phone-that-is-not-at-home-asks-before-it-wakes-a-device.md), 30 Dec 2026). When the
+  phone is not surely at home, everything that would bring a sleeping device on asks "😴 *TV* is asleep. Wake it up?" first: 💡 Wake it,
+  📋 Only open its queue, or Cancel. With the kid lock on nothing wakes from away. After a wake, a row on every tab offers 🔌 Switch it off
+  again for 10 minutes, also when another device is chosen by then and also while the TV is still coming on. Woken from away with nothing
+  playing 10 minutes later, one silent notification has the same button, which counts for 5 minutes after the tap. What somebody set up to happen by itself, such as a treat, asks
+  nothing.
 - **Sleep timer.** A checkbox under the timer, off by default, switches the device off after the fade, the pause and the
   volume being put back. Since [ADR 246](../adr/0246-switch-off-when-the-timer-ends-is-kept-per-target-and-a-tick-changes-the-armed-timer.md)
   (17 Dec 2026, Dewi: it "doesn't persist when I restart app"): while a timer is armed the box shows what the Pi's timer will
@@ -427,7 +437,7 @@ this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). The playin
 ## Not built (see the todo)
 
 A name typed into the browser page (a stored name is read, none is written); the browser page away from home; Home Assistant's brown noise and jazz through Totum (the Totum side is built; the dot-files adapter is in `tools/handoff/hermes-audio/`, not deployed); the mini-player pill; "Play on…" as a long press on every play button; skip silences on a picture (the phone does
-not either); playback speed on a target; the phone's silence mode and speech gate on a target; TV volume in the strip.
+not either); playback speed on a target; the phone's silence mode on a target; TV volume in the strip.
 Not seen on a real TV or speaker yet: the manifest, the relayed picture, the Pi's segments, live on a TV and on mpv.
 
 ## Tests

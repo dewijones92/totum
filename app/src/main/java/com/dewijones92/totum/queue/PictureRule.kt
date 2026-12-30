@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class SoundWhy {
     PICTURE_GIVEN_UP,
 
+    /** No decoder on this phone shows it. A TV may, so it counts on the phone only. */
+    PICTURE_NOT_SHOWN_HERE,
+
     /** It was asked for when the device changed, and did not come, so the sound went on. */
     PICTURE_NOT_LOADED,
     MUSIC_ON_THE_PHONE,
@@ -40,8 +43,10 @@ sealed interface SoundOrPicture {
 val SoundOrPicture.isSound: Boolean get() = this is SoundOrPicture.Sound
 
 internal val SoundOrPicture.isOfTheItemItself: Boolean
-    get() = this is SoundOrPicture.Sound &&
-        (why == SoundWhy.PICTURE_GIVEN_UP || why == SoundWhy.MUSIC_ON_THE_PHONE)
+    get() = this is SoundOrPicture.Sound && why in OF_THE_ITEM_ITSELF
+
+private val OF_THE_ITEM_ITSELF =
+    setOf(SoundWhy.PICTURE_GIVEN_UP, SoundWhy.PICTURE_NOT_SHOWN_HERE, SoundWhy.MUSIC_ON_THE_PHONE)
 
 class PictureRule(
     private val mode: () -> PlaybackMode,
@@ -69,6 +74,7 @@ class PictureRule(
     }
 
     private fun onThePhone(item: MediaItem): SoundOrPicture = when {
+        choices.isNotShownHere(item.id) -> SoundOrPicture.Sound(SoundWhy.PICTURE_NOT_SHOWN_HERE)
         item.isKaraoke -> karaokeOnThePhone(item.id)
         item.contentKind == MediaContentKind.MUSIC && !choices.wasAskedFor(item.id) ->
             SoundOrPicture.Sound(SoundWhy.MUSIC_ON_THE_PHONE)
@@ -121,6 +127,12 @@ class PictureRule(
     }
 
     fun gaveUpOn(id: MediaItemId) = choices.gaveUpOn(id)
+
+    /** A decoder on this phone failed on the picture of [id], which is what plays. */
+    fun cannotShowHere(id: MediaItemId) = choices.cannotShowHere(id)
+
+    /** An item is started anew, so its picture is worth a try again. */
+    fun startsAfresh() = choices.startsAfresh()
 
     fun wantsThePictureAgain(id: MediaItemId) = choices.wantsThePictureAgain(id)
 

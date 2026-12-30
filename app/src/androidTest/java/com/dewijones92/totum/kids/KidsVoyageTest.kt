@@ -34,6 +34,7 @@ import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAINT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PLANE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PUMPKIN_TAG
+import com.dewijones92.totum.ui.kids.KIDS_SCENE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TOPPING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TO_THE_MAP_TAG
@@ -266,7 +267,7 @@ class KidsVoyageTest {
     }
 
     @Test
-    fun atThePartyTheCandlesAreCountedOutAndTheNextRideBegins() {
+    fun atThePartyTheCandlesAreCountedOutAndTheTrainGoesOnToTheNextWorld() {
         games.showTheVoyage(packed.copy(train = Stop.PARTY), widthDp = 1280, heightDp = 800)
         open(Stop.PARTY)
         TestShots.take("kids-party-tablet")
@@ -279,10 +280,10 @@ class KidsVoyageTest {
         assertEquals(0, games.voyage.ride)
         assertEquals(null, games.voyage.lastCake)
         games.touch(KIDS_GO_ON_TAG)
+        games.touch(KIDS_SCENE_TAG)
         theMapIsBack()
-        assertEquals(1, games.voyage.ride)
+        assertEquals(Stop.DIG, games.voyage.train)
         assertEquals(cake, games.voyage.lastCake)
-        assertTrue(games.voyage.candles != cake.candles)
     }
 
     @Test

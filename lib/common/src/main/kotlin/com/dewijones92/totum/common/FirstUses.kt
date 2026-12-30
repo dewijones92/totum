@@ -24,6 +24,7 @@ public object FirstUses {
         UPLOAD_RESUMED("a report or state that went on from where an earlier try stopped"),
         SWIPES_SWITCHED("the brightness and volume swipes switched off or on in the fullscreen player"),
         SAVED_PICTURE_DRAWN("a downloaded item's saved picture drawn while the network could not give it"),
+        TIMER_ENDED("a timer of the clock came to its end"),
     }
 
     public data class Use(val feature: Feature, val atMs: Long, val inputs: String, val outcome: String)

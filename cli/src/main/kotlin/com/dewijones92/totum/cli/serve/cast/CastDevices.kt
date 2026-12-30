@@ -15,8 +15,11 @@ import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
+import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.io.File
 import java.net.URI
 
@@ -152,6 +155,7 @@ internal class FirstReachableControl(
     override val way: SendWay get() = current.way
     override val format: CastFormat get() = current.format
     override val showsPictures: Boolean get() = current.showsPictures
+    override val takesNone: NoOriginal? get() = current.takesNone
     override val showsStills: Boolean get() = current.showsStills
     override val keepsAddressesPrivate: Boolean get() = current.keepsAddressesPrivate
     override val model: String? get() = current.model
@@ -185,6 +189,12 @@ internal class FirstReachableControl(
     override fun load(what: CastLoad) = current.load(what)
 
     override fun takes(file: FileKind): TakesFile = current.takes(file)
+
+    override fun hears(sound: String): Takes = current.hears(sound)
+
+    override val saysItTakes: String? get() = current.saysItTakes
+
+    override val whyFailed: WhyItFailed? get() = current.whyFailed
 
     override fun pause(paused: Boolean) = current.pause(paused)
 

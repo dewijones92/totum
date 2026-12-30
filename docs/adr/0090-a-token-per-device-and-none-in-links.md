@@ -2,7 +2,7 @@
 title: Each device has its own home-server token, and no link carries one
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-29
 ---
 
 # 90. Each device has its own home-server token, and no link carries one
@@ -13,6 +13,8 @@ updated: 2026-12-24
 - Amended 2026-11-27 by [ADR 182](0182-a-friends-chromecast-fetches-home-items-from-the-home-server-by-a-session-link.md): one
   exception, a per-session cast link
 - Amended 2026-12-24: the sign-in link carries a one-time code, which the app swaps for its token (the last section)
+- Amended 2026-12-29 by [ADR 332](0332-a-totum-tv-away-from-home-plays-its-own-queue-from-the-pi.md): a signed-in device can
+  let a Totum TV in, with a token that opens only that TV's own calls and streams
 
 ## Context
 

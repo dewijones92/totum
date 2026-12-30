@@ -25,10 +25,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.KidsVoice
-import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.theme.KidsPaints
 
 @Composable
@@ -37,15 +37,19 @@ internal fun VoyageScreen(
     visit: Visit,
     look: Look,
     night: Boolean,
-    company: Company,
-) = CompositionLocalProvider(LocalCompany provides company) {
-    if (travels.dressing) return@CompositionLocalProvider DressingRoom(travels, look)
-    when (travels.stop) {
-        null -> VoyageMap(travels, visit, look, night)
-        Stop.PATCH -> PatchStop(travels, look, travels.voice)
-        Stop.BAKERY -> BakeryStop(travels, look, travels.voice)
-        Stop.FLIGHT -> MangoIsElsewhere { FlightStop(travels, look, travels.voice) }
-        Stop.PARTY -> MangoIsElsewhere { PartyStop(travels, look, travels.voice) }
+) = CompositionLocalProvider(LocalRideWeather provides weatherOf(travels.voyage.ride)) {
+    val stop = travels.stop
+    val lesson = travels.lesson
+    when (val beside = travels.aside) {
+        Aside.Dressing -> DressingRoom(travels, look)
+        Aside.Album -> AlbumBook(travels, look)
+        is Aside.Story -> StoryScene(beside, travels, look)
+        null -> when {
+            stop != null && stop.look.mangoPlaysAPart -> MangoIsElsewhere { stop.look.Playing(travels, look) }
+            stop != null -> stop.look.Playing(travels, look)
+            lesson != null -> FirstLesson(lesson, travels, look)
+            else -> VoyageMap(travels, visit, look, night)
+        }
     }
 }
 
@@ -60,8 +64,11 @@ internal fun StopScreen(
     voice: KidsVoice,
     asked: String?,
     onDone: (() -> Unit)? = null,
+    clearOf: Dp = 0.dp,
+    asks: (() -> Unit)? = asked?.let { { travels.say(it) } },
     board: @Composable BoxScope.() -> Unit,
 ) = Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+    AsksAgain(asks)
     Framed(
         look = look,
         sign = Sign(travels.language, travels.others, travels::turn),
@@ -73,7 +80,7 @@ internal fun StopScreen(
         board = board,
     )
     if (onDone != null) {
-        val above = if (look.room.wide || asked == null) 0.dp else look.room.teller + EDGE
+        val above = if (look.room.wide || asked == null) 0.dp else look.room.teller + EDGE + clearOf
         val place = Modifier.align(Alignment.BottomEnd).padding(EDGE).padding(bottom = above)
         OnWithTheTrain(look.clock, onDone, place)
     }

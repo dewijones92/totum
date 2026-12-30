@@ -44,6 +44,7 @@ fun TellQueueNotices(queue: PlaybackQueue, teller: Teller, goBack: (QueueNotice.
 internal fun QueueNotice.asMessage(words: String, button: MessageButton? = null): Message = when (this) {
     is QueueNotice.SavePaused -> Message.Failure(words, "queue", button)
     is QueueNotice.WouldNotPlayThere -> Message.Failure(words, "queue", button, about = "would not play on $device")
+    is QueueNotice.FileIsGone -> Message.Failure(words, "queue", button)
     else -> Message.Plain(words, "queue", button)
 }
 
@@ -81,24 +82,25 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
     is QueueNotice.CarriedOn -> carriedOnMessage(notice)
     is QueueNotice.AlreadyQueued -> alreadyQueuedMessage(notice)
     is QueueNotice.MovedNext -> movedNextMessage(notice)
-    is QueueNotice.NothingToExplore ->
-        getString(
-            if (notice.afterAFilm) R.string.notice_nothing_to_explore_film else R.string.notice_nothing_to_explore
-        )
+    is QueueNotice.NothingToExplore -> nothingToExploreMessage(notice)
     is QueueNotice.SomeAlreadyQueued ->
         resources.getQuantityString(R.plurals.notice_some_already_queued, notice.count, notice.count)
     is QueueNotice.BeyondThisDevice -> warningWords(notice.limit)
-    is QueueNotice.PictureSteppedDown -> getString(R.string.notice_picture_stepped_down, notice.rungText)
+    is QueueNotice.PictureSteppedDown -> steppedDownWords(notice)
     is QueueNotice.WouldNotPlayThere -> getString(
         R.string.notice_would_not_play_there,
         ItemShields.titleOf(notice.item.item),
         nameOfTv(notice.device),
         notice.reason,
     )
+    is QueueNotice.FileIsGone -> getString(R.string.notice_file_is_gone, ItemShields.titleOf(notice.item.item))
     is QueueNotice.StaysWithoutItsPicture -> staysAsSoundMessage(notice)
     is QueueNotice.NoScreenThere -> modeWords(listen = false, notice.on)
     is QueueNotice.SavePaused -> savePausedMessage(notice.reason)
 }
+
+private fun Context.nothingToExploreMessage(notice: QueueNotice.NothingToExplore): String =
+    getString(if (notice.afterAFilm) R.string.notice_nothing_to_explore_film else R.string.notice_nothing_to_explore)
 
 private fun Context.staysAsSoundMessage(notice: QueueNotice.StaysWithoutItsPicture): String {
     val title = ItemShields.titleOf(notice.item.item)
@@ -113,3 +115,8 @@ private fun Context.savePausedMessage(reason: QueueSavePausedReason): String = w
     is QueueSavePausedReason.LoadFailed -> getString(R.string.notice_queue_load_failed, reason.detail)
     is QueueSavePausedReason.SaveFailed -> getString(R.string.notice_queue_save_failed, reason.detail)
 }
+
+private fun Context.steppedDownWords(notice: QueueNotice.PictureSteppedDown): String = getString(
+    if (notice.forTheLink) R.string.notice_link_stepped_down else R.string.notice_picture_stepped_down,
+    notice.rungText,
+)

@@ -61,6 +61,7 @@ internal fun ControlTile(
     longClickLabel: String? = null,
     description: String? = null,
     disabledReason: String? = null,
+    isOn: Boolean = active,
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = LocalTileAccent.current
@@ -74,7 +75,7 @@ internal fun ControlTile(
         return
     }
     val interaction = when {
-        onToggle != null -> Modifier.toggleable(value = active, role = Role.Switch, onValueChange = onToggle)
+        onToggle != null -> Modifier.toggleable(value = isOn, role = Role.Switch, onValueChange = onToggle)
         onClick != null && onLongClick != null -> Modifier.combinedClickable(
             role = Role.Button,
             onClick = onClick,
@@ -91,7 +92,10 @@ internal fun ControlTile(
             value?.let { "$name · $it" } ?: name,
             active,
             modifier = modifier,
-            interaction = interaction.semantics { contentDescription = description ?: label }
+            interaction = interaction.semantics {
+                contentDescription = description ?: label
+                value?.let { stateDescription = it }
+            }
         )
         return
     }
@@ -182,6 +186,10 @@ private fun CompactTile(
 }
 
 @Composable
+internal fun onOrOff(isOn: Boolean): String = stringResource(if (isOn) R.string.control_on else R.string.control_off)
+
+/** [note] stands where the state does, and says it too. Switched on, it is not [lit] where it counts for nothing. */
+@Composable
 internal fun ToggleTile(
     icon: ImageVector,
     label: String,
@@ -191,17 +199,20 @@ internal fun ToggleTile(
     detail: String? = null,
     shortLabel: String? = null,
     disabledReason: String? = null,
+    note: String? = null,
+    lit: Boolean = checked,
 ) {
-    val state = stringResource(if (checked) R.string.control_on else R.string.control_off)
+    val state = onOrOff(checked)
     ControlTile(
         icon = icon,
         label = label,
-        value = detail?.let { "$state · $it" } ?: state,
-        active = checked,
+        value = note ?: detail?.let { "$state · $it" } ?: state,
+        active = lit,
         onToggle = onCheckedChange,
         modifier = modifier,
         shortLabel = shortLabel,
         disabledReason = disabledReason,
+        isOn = checked,
     )
 }
 
@@ -217,13 +228,14 @@ internal fun <T> PickerTile(
     modifier: Modifier = Modifier,
     shortLabel: String? = null,
     disabledReason: String? = null,
+    note: String? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         ControlTile(
             icon = icon,
             label = label,
-            value = optionLabel(current),
+            value = note ?: optionLabel(current),
             active = active,
             onClick = { open = true },
             iconDescription = label,

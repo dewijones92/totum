@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.stats
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -42,6 +41,7 @@ import com.dewijones92.totum.stats.Totals
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.LocalItemShield
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.workapps.appLabel
 import java.time.Instant
 import java.time.ZoneId
@@ -56,7 +56,7 @@ fun StatsScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifier 
     val page by viewModel.page.collectAsStateWithLifecycle()
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.reload() }
-    BackHandler(enabled = detail != null) { viewModel.closeDetail() }
+    PageBackHandler(enabled = detail != null) { viewModel.closeDetail() }
     var byHours by rememberSaveable { mutableStateOf(false) }
     var phoneByTime by rememberSaveable { mutableStateOf(false) }
     var topKind by rememberSaveable { mutableStateOf(TopKind.ARTISTS) }

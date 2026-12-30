@@ -24,6 +24,7 @@ internal class PlayedStateRepair(
     private val reconciled: ReconciledAccountProgress,
     private val scope: CoroutineScope,
     private val held: () -> Boolean = { false },
+    private val settleResets: suspend (Map<String, AccountProgress>) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private var lastReadBack: String? = null
@@ -35,6 +36,7 @@ internal class PlayedStateRepair(
     }
 
     suspend fun scan(account: Map<String, AccountProgress>) {
+        settleResets(account)
         val local = states()
         val listed = account.filterKeys(::isYouTubeVideoId)
         val playedHere = listed.filterKeys { local[MediaItemId(it)] == PlayState.Played }

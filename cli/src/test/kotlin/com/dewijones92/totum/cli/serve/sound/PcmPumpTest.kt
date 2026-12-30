@@ -1,7 +1,7 @@
 package com.dewijones92.totum.cli.serve.sound
 
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.PcmChain
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

@@ -24,7 +24,7 @@ nothing to speed up.
 piece, and the download fills the rest from the far end, as ADR 186 meant, still with one fetch. The network is already asked in ranges of 2 MB below
 the cache (`ChunkedDataSource`), so this should add few requests or none. A pause should then no longer need a second fetch after 15 s.
 
-**Why it waits for Dewi.** It changes the read that every YouTube sound plays through, and Dewi is away and cannot hear a stutter. Pin first: no gap
+**Why it waits.** It changes the read that every YouTube sound plays through, and somebody has to listen for a stutter on a real phone. Pin first: no gap
 between two pieces, a seek, an address that expires between two pieces, the player and the download meeting at the same piece, and
 one fetch in every case of `AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest`. It needs a soak.
 

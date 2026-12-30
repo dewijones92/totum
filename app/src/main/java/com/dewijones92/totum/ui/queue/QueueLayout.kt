@@ -8,18 +8,19 @@ import com.dewijones92.totum.domain.TimeLeft
 
 internal sealed interface QueueRowSpec {
     val key: String
+    val index: Int
 
     data class GroupHeading(
-        val index: Int,
+        override val index: Int,
         val group: QueueGroup,
         val isFirstRun: Boolean,
         val groupSize: Int,
         override val key: String,
     ) : QueueRowSpec
 
-    data class UngroupedHeading(val index: Int, val runSize: Int, override val key: String) : QueueRowSpec
+    data class UngroupedHeading(override val index: Int, val runSize: Int, override val key: String) : QueueRowSpec
 
-    data class Entry(val index: Int, override val key: String) : QueueRowSpec
+    data class Entry(override val index: Int, override val key: String) : QueueRowSpec
 }
 
 internal data class QueueLayout(
@@ -33,6 +34,9 @@ internal data class QueueLayout(
     val addedKnown: Boolean by lazy { entries.any { it.addedAt != null } }
     val places: Map<String, GroupPlace> by lazy { placesByRow(rows, entries, playingAt) }
     val hidden: Map<String, Int> by lazy { hiddenByGroup(rows, entries) }
+
+    /** The places in [rows] of every heading, in order. */
+    val headings: List<Int> by lazy { rows.indices.filter { rows[it] !is QueueRowSpec.Entry } }
 }
 
 internal fun queueRows(

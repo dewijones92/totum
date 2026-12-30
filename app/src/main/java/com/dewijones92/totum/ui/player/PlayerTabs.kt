@@ -53,6 +53,7 @@ internal class PlayerTabContent(
     val replies: CommentReplies,
     val watchActions: WatchActions,
     val onSeekTo: (SeekAsk) -> Unit,
+    val onSing: (() -> Unit)? = null,
 )
 
 @Composable
@@ -90,13 +91,18 @@ internal fun PlayerTabs(state: PlaybackState, content: PlayerTabContent) {
                     PlayerNote(why)
                 } else {
                     LaunchedEffect(state.itemId) { content.replies.onWanted() }
-                    CommentsSection(content.comments, content.watchActions, content.replies)
+                    CommentsSection(
+                        comments = content.comments,
+                        watchActions = content.watchActions,
+                        replies = content.replies,
+                        onSeekTo = content.onSeekTo,
+                    )
                 }
             }
             PlayerTab.TRANSCRIPT -> TranscriptSection(state, content.onSeekTo)
             PlayerTab.DETAILS -> {
                 ItemFactsCard(state, detailsPublished(state, content.related), content.onSeekTo)
-                LyricsSection()
+                LyricsSection(state, content.onSeekTo, content.onSing)
                 NotesChaptersAndSponsors(state, content.onSeekTo, detailsDescription(state, content.related))
                 SourceSkipsSection(state)
             }

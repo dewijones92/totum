@@ -47,6 +47,8 @@ public data class KaraokeFile(
     public val singer: Singer,
     public val address: HttpUrl,
     public val bytes: Long,
+    /** Where in this file the song begins, which is second 0 of its words. */
+    public val songStartsAt: Duration = Duration.ZERO,
 )
 
 /** What plays: the wanted version, or the one the song has. [canSwitch] when it has both. */

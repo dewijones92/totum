@@ -44,16 +44,13 @@ class ARefusedStreamStopsRetryingTest {
     private var diskHasIt = false
 
     private fun TestScope.recovery(): StreamRecovery = StreamRecovery(
-        failures = failures,
+        broken = BrokenStreams(failures, JumpsDuringRestarts()),
         onSabrStalled = {},
         replay = { at ->
             replayedFrom += at
             true
         },
-        moveOn = {
-            movedOn++
-            true
-        },
+        nothingIsLeft = { movedOn++ },
         playWithoutTheStream = { at ->
             if (diskHasIt) playedFromDisk += at
             diskHasIt

@@ -19,6 +19,7 @@ fun ScreenHeader(
     modifier: Modifier = Modifier,
     supporting: String? = null,
     scrollsAway: Boolean = true,
+    more: List<MoreItem> = emptyList(),
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val style = MaterialTheme.typography.headlineLarge
@@ -44,5 +45,6 @@ fun ScreenHeader(
             }
         },
         actions = { Row(verticalAlignment = Alignment.CenterVertically) { actions() } },
+        more = more,
     )
 }

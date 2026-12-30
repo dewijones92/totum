@@ -40,6 +40,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.ScreenTarget
 import com.dewijones92.totum.playback.ScreenTargets
 import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.targets.wake.leftAsleep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,22 +59,23 @@ internal class PhotoScreens(
 
     private fun isDevice(screen: ScreenTarget): Boolean = devices?.targetOf(screen.id) != null
 
-    suspend fun show(screen: ScreenTarget, entry: PhoneMediaEntry, label: String) {
+    /** False when the screen sleeps and is not to be woken. */
+    suspend fun show(screen: ScreenTarget, entry: PhoneMediaEntry, label: String): Boolean =
         operations.showing("show-picture-on-screen", label) {
             val file = withContext(Dispatchers.IO) { pictures.forScreen(entry) }
             checkNotNull(file) { "${entry.title} could not be prepared for ${screen.name}" }
             if (isDevice(screen)) return@showing showOnDevice(screen, entry, file.path)
             Diag.log("phone-media", "dewidebug showing ${entry.id.value} on screen ${screen.name} (${screen.id})")
             controller.showPictureOnScreen(screen.id, file.path, entry.title)
+            true
         }
-    }
 
-    private suspend fun showOnDevice(screen: ScreenTarget, entry: PhoneMediaEntry, picturePath: String) {
+    private suspend fun showOnDevice(screen: ScreenTarget, entry: PhoneMediaEntry, picturePath: String): Boolean {
         val repository = checkNotNull(devices)
         val still = checkNotNull(entry.toStillOrNull(picturePath)) { "${entry.title} is not a photo" }
         Diag.log("phone-media", "dewidebug sending ${entry.id.value} to ${screen.name} (${screen.id}) as a photo")
         when (val answer = repository.playOnly(screen.id, listOf(still), null, "a photo from the photo viewer")) {
-            is HomeAnswer.No -> error(answer.reason)
+            is HomeAnswer.No -> if (answer.leftAsleep) return false else error(answer.reason)
             is HomeAnswer.Ok -> {
                 val state = if (answer.value.starting) repository.awaitStart(screen.id, screen.name) else answer.value
                 if (state == null || !state.playing) {
@@ -81,6 +83,7 @@ internal class PhotoScreens(
                 }
             }
         }
+        return true
     }
 
     fun stop(screen: ScreenTarget) {
@@ -96,7 +99,8 @@ internal class PhotoScreens(
 internal fun screensWithDevices(screens: ScreenTargets, offered: List<PlayOnOption>): ScreenTargets {
     val shown = offered.filter { !it.isPhone && it.target.kind.hasPicture }
         .map { ScreenTarget(it.id, it.target.label) }
-    return screens.copy(present = screens.present + shown)
+        .filter { it.name != screens.nearby?.name }
+    return screens.copy(present = screens.present + listOfNotNull(screens.nearby) + shown)
 }
 
 internal data class ScreenMirror(
@@ -127,7 +131,8 @@ internal fun rememberScreenMirror(
         val screen = showingOn ?: return@LaunchedEffect
         snapshotFlow { pager.currentPage }.collectLatest { page ->
             val entry = photos.getOrNull(page) ?: return@collectLatest
-            screens.show(screen, entry, resources.getString(R.string.photo_screen_working, entry.title, screen.name))
+            val working = resources.getString(R.string.photo_screen_working, entry.title, screen.name)
+            if (!screens.show(screen, entry, working)) showingId = null
         }
     }
     return ScreenMirror(targets, showingOn) { chosen ->

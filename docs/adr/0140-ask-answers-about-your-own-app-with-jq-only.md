@@ -2,7 +2,7 @@
 title: Ask answers about your own app with jq only, and keeps the data away from the web
 kind: adr
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-29
 ---
 
 # 140. Ask answers about your own app with jq only, and keeps the data away from the web
@@ -204,7 +204,8 @@ The last two prompt changes (always `both` when a web part exists; "my podcast /
 to web) were made after round 4 and re-run on the five cases that prompted them, not on the whole spread.
 
 Cost and time on the laptop: the router is 3 to 8 s and about $0.0004; an app call is 14 to 36 s, 1 to 8 jq calls and
-$0.002 to $0.007; a question is therefore 20 to 45 s end to end. The Pi's Haiku effort is medium as before.
+$0.002 to $0.007; a question is therefore 20 to 45 s end to end. The Pi's Haiku effort was medium for these runs; since
+2026-12-29 it is low, always ([ADR 113](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md)).
 
 ## Consequences
 
@@ -339,3 +340,10 @@ recorded; only the new prompt's routes are.
   web half. A tighter appQuestion from the router would help; the prompt asks for it and the runs show it only partly works.
 - The snapshot has no film or series type, so "what have I seen" is answered from title shapes (a year, a quality tag, SxxEyy).
   A kind field on downloads and listens would make these chains much stronger.
+
+## Amendment, 2026-12-26: ids of files on the phone are shortened
+
+In both modes of the redactor the id of a file on the phone keeps its kind and number and loses the rest (Claude's choice). A card still
+finds its file: the phone also looks its items up by the short id (`PhoneMediaIds.withoutPath`). Android can give a number to another file
+later, so a short id that two items share finds neither. A short id is never written to the queue, the progress or a playlist: a state
+dump that is loaded on the emulator leaves such files out (`StateDump.backupOf`).

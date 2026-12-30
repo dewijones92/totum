@@ -219,6 +219,8 @@ public class VideoRelay(
 
     public fun noteInFlight(): Boolean = log.noteInFlight()
 
+    public fun measuredKbps(): Int? = log.measuredKbps()
+
     override fun close() {
         synchronized(lock) {
             prefetches.forEach { it.result.cancel(true) }

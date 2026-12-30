@@ -3,7 +3,7 @@ title: A Carry on row in Library
 kind: feature
 status: built 2026-11-06, Batch A (tests written 2026-11-07)
 area: library
-updated: 2026-11-07
+updated: 2026-12-29
 ---
 
 # A Carry on row in Library
@@ -12,7 +12,7 @@ Dewi, 2026-11-06. [ADR 137](../adr/0137-carry-on-is-play-history-joined-to-progr
 
 ## What it does
 
-The top of the Library tab (under its header, above the group tiles) has a **▶️ Carry on** row: up to 12 things you
+The top of the Library tab (under its header and the 🐞 Send a report button, above the group tiles) has a **▶️ Carry on** row: up to 12 things you
 started and did not finish, most recently played first. Each card is the picture with its progress bar and length,
 the title, and how far in you are ("▶️ 34 of 96 minutes", or "▶️ 12 minutes in" while the length is unknown). Tap to
 carry on from where you were (it joins the queue after what is playing, like the History page's tap); long-press for

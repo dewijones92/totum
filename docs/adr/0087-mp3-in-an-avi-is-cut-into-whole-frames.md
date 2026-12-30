@@ -2,7 +2,7 @@
 title: MP3 in an AVI is cut into whole frames before the decoder
 kind: adr
 status: accepted
-updated: 2026-10-24
+updated: 2026-12-28
 ---
 
 # 87. MP3 in an AVI is cut into whole frames before the decoder
@@ -22,7 +22,7 @@ files it makes play.
 
 ## Decision
 
-- `totumExtractors()` (`:core:playback`, `AviMp3Framing.kt`) is Media3's `DefaultExtractorsFactory` with the AVI
+- `totumExtractors()` (`:lib:extractors`, `AviMp3Framing.kt`; in `:core:playback` until ADR 324, when Totum TV needed it too) is Media3's `DefaultExtractorsFactory` with the AVI
   extractor wrapped; the player's media sources and the cast audio path both use it. Every other container is
   untouched, and the subtitle and GOP settings are passed through to the wrapped factory.
 - On an AVI audio track whose format is `audio/mpeg`, `Mp3Framer` buffers the chunks and gives the decoder one

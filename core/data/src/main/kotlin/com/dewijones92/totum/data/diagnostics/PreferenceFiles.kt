@@ -17,6 +17,8 @@ public object PreferenceFiles {
         "totum_kids_progress",
         "totum_kids_voyage",
         "totum_karaoke",
+        "totum_clock",
+        "totum_my_devices",
     )
 
     /** The files a dump carries. One in neither list is left out; `EveryPreferenceFileIsClassifiedTest` names it. */
@@ -30,6 +32,7 @@ public object PreferenceFiles {
         "recorder-taps",
         "totum_alarm_herald",
         "totum_cast_codec_refusals",
+        "totum_cast_sending_memory",
         "totum_decode_limits",
         "totum_device_places",
         "totum_download_locks",

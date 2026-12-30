@@ -1,9 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.math.ceil
 
 internal class HlsRelay(
     private val label: String,
@@ -87,18 +85,8 @@ internal class HlsRelay(
     private fun subtitle(index: Int, playlist: Boolean): HttpReply {
         if (!playlist) return SubtitleFiles.reply(subtitles[index], label, subtitlesFrom)
         val known = durationMs?.takeIf { it > 0 }
-        val seconds = (known ?: UNKNOWN_LENGTH_MS) / MS_PER_SECOND
-        val text = listOf(
-            "#EXTM3U",
-            "#EXT-X-VERSION:3",
-            "#EXT-X-TARGETDURATION:${ceil(seconds).toInt()}",
-            "#EXT-X-MEDIA-SEQUENCE:0",
-            "#EXT-X-PLAYLIST-TYPE:VOD",
-            "#EXTINF:${String.format(Locale.ROOT, "%.3f", seconds)},",
-            "$index.vtt",
-            "#EXT-X-ENDLIST",
-            "",
-        ).joinToString("\n")
+        val seconds = (known ?: HlsPlaylist.UNKNOWN_SUBTITLE_LENGTH_MS) / MS_PER_SECOND
+        val text = HlsPlaylist.subtitleMedia("$index.vtt", known)
         Diag.log(
             "cast",
             "dewidebug $label: HLS subtitle playlist $index (${subtitles[index].language ?: "no language"}) " +
@@ -136,16 +124,7 @@ internal class HlsRelay(
         return lines.joinToString("\n")
     }
 
-    private fun subtitleGroup(): List<String> {
-        val names = mutableSetOf<String>()
-        return subtitles.mapIndexed { i, sub ->
-            val language = sub.language?.ifBlank { null } ?: "und"
-            val base = (sub.label ?: sub.language ?: "Subtitles").replace('"', '\'')
-            val name = if (names.add(base)) base else "$base ($i)".also(names::add)
-            "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"$SUBTITLE_GROUP\",NAME=\"$name\",LANGUAGE=\"$language\"," +
-                "DEFAULT=NO,AUTOSELECT=NO,URI=\"subtitles/$i.m3u8\""
-        }
-    }
+    private fun subtitleGroup(): List<String> = HlsPlaylist.subtitleLines(subtitles, SUBTITLE_GROUP)
 
     private class Rewritten(val text: String, val relayed: Int, val kept: Int, val segments: Int, val variants: Int)
 
@@ -207,7 +186,6 @@ internal class HlsRelay(
     companion object {
         const val ENTRY = "relay.m3u8"
         private const val SUBTITLE_GROUP = "totum-subtitles"
-        private const val UNKNOWN_LENGTH_MS = 43_200_000L
         private const val MS_PER_SECOND = 1000.0
         private val SUBTITLE_NAME = Regex("""subtitles/(\d+)\.(m3u8|vtt)""")
         private const val MAX_ADDRESSES = 20_000
@@ -258,6 +236,16 @@ internal class HlsRelay(
                 else -> upstreamType
             }
         }
+
+        fun whyRelayed(item: CastItem): String =
+            "YouTube offers only an HLS manifest (${hostOf(item.uri)}), " +
+                "which a receiver cannot fetch (googlevideo sends no CORS for anything but YouTube's own pages); " +
+                "Totum serves it and relays every playlist, segment and key itself " +
+                "[listening=${item.listening} separateAudio=${item.separateAudioUrl != null} " +
+                "ladder=${item.ladder.size} " +
+                "captions=${item.subtitles.size}[${item.subtitles.joinToString { it.language ?: "und" }}] " +
+                "durationMs=${item.durationMs ?: "unknown"}; the picture and sound are YouTube's, " +
+                "so silence cutting and the boost do not apply and a sound-only request still carries the picture]"
 
         fun hostOf(url: String): String = url.substringAfter("://", url).substringBefore('/').substringBefore('?')
     }

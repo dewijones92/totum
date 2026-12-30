@@ -2,14 +2,15 @@
 title: Totum TV
 kind: feature
 area: cast
-status: in progress — both halves are written; no real TV has been tried
-updated: 2026-12-26
+status: in progress — both halves and receiving from other apps are written; no real TV has been tried
+updated: 2026-12-30
 ---
 
 # Totum TV
 
-A small app for an Android TV that plays what Totum on the phone sends it. Why it is made this way, and what somebody on the same
-Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows-the-phones-screen-link.md).
+A small app for an Android TV that plays what Totum on the phone sends it, and what other apps send over DLNA. Why it is made this way, and what somebody on the same
+Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows-the-phones-screen-link.md) for the phone,
+[ADR 315](../adr/0315-totum-tv-plays-what-other-apps-send-over-dlna-once-somebody-allowed-it.md) for other apps.
 
 ## Putting it on a TV
 
@@ -27,7 +28,7 @@ The TV needs Android 7 or newer. Its app is one file, always at the same address
 **Once, on the phone** (with the newest Totum, on the same Wi-Fi):
 
 3. 📱 Tap the Cast button, and choose the TV. It stands first, as "Totum TV · asks for a PIN once".
-4. 🔐 Type the PIN the TV shows.
+4. 🔐 Type the PIN the TV shows, and press **🏠 My TV** or **👋 Just visiting**.
 5. ✅ The TV asks "May Totum TV open by itself?" Choose **Open that page**, and turn on Totum TV there (Android calls it "Display over
    other apps"). Android 9 and older do not ask. Some TVs have no such page: then open Totum TV on the TV before you send something.
 
@@ -36,11 +37,50 @@ The TV needs Android 7 or newer. Its app is one file, always at the same address
 
 If it does not come by itself, open Totum TV on the TV and send it again. No real TV has been tried yet: see "Not proven" below.
 
+## On somebody else's TV
+
+Press **👋 Just visiting** when you type the PIN ([ADR 353](../adr/0353-a-visited-tv-forgets-the-phone-by-itself.md)).
+
+- **It ends by itself:** 24 hours after it began, or after 6 hours without use. What plays then stops, and waits on the phone at its place. The TV
+  has no name and no key of the phone any more, and the phone forgets the TV. After that it asks for a PIN again. Playing and pressing something is use; a paused film is not.
+- **With "Always ready" off** on that TV, the phone's name goes only when Totum TV is next opened there. Its key opens nothing before that either.
+- **Leaving earlier:** on the TV, **⚙️ Settings**, **👋 Forget everything here**, twice.
+- **A TV paired before this was asked** is asked about when you next choose it: "Whose TV is it?" "Not now" plays as before. Until somebody answers, nothing
+  changes and nothing is forgotten. Was the TV off when you answered? It hears the answer when you next send it something, and a visit begins then.
+- **Changing the answer:** forget the phone in the TV's settings, and pair again.
+
+## Sending from another app
+
+1. 📺 Open Totum TV once after installing it. From then on it is ready by itself.
+2. 📱 On the same Wi-Fi, open the other app and tap its cast button, or in Windows choose "Cast to device" for a film or a song. The app has
+   to speak **DLNA** (also called UPnP). Choose the TV: it has the name that Totum TV shows.
+3. 🙋 The first time, the TV asks "… wants to play on this TV". "Not now" is chosen: press **down** once for **Allow**, then
+   OK. If another app is open on the TV, open Totum TV within two minutes to see the question. After that it is not asked again for that device.
+
+| From | Does it work? |
+|---|---|
+| Totum on a phone | Yes, with its own link and a PIN once. It comes first, whatever else wants to play. |
+| An app that speaks DLNA, on Android, an iPhone or a computer | Made for it, but not tried with other people's apps yet. |
+| Windows, "Cast to device" | The same. |
+| The Google Cast button | **No, and it cannot be built.** The app checks for a certificate that only Google gives to makers. |
+| AirPlay on an iPhone or a Mac | **No.** Apple's devices want a secret handshake. Totum TV does not say that it can. Use an app that speaks DLNA. |
+
+- **What plays:** films and sound that this TV or Totum TV has a decoder for, also live lists (HLS) and DASH. Totum TV tells the other app
+  exactly which. If only the picture or only the sound can be played, that half plays, and the TV says what is missing. Not yet: photos, and an album without gaps ([todo](../todos/totum-tv-receives-more-from-other-apps.md)).
+- **What does not play says why**, on the TV: no decoder, protected, a photo, not at a web address, or it could not be fetched.
+- **The remote:** OK pauses and plays, left goes back 10 s, right goes on 30 s, Back twice stops.
+- **While a Totum phone has the TV**, other apps are told that it is taken. When one comes, what another app plays ends.
+- **"Not now"**, Back, or two minutes without an answer: nothing plays, and that device is not asked about again for two minutes.
+- **Settings** (the button on the waiting screen) switches all of this off, and forgets each allowed device by itself.
+- An allowed device is known by its address on the network. One that gets a new address is asked about again.
+
 ## On the TV
 
-- **Waiting:** the TV's name and three steps. It also says when there is no network, when Android does not let it use the local network,
-  when it cannot announce itself after three tries (it goes on trying), and, in place of the steps, when the phone was lost. A button
-  forgets the paired phones, after a second press.
+- **Waiting:** the TV's name and three steps, and that other apps can send too. It also says when there is no network, when Android does not let it use the local network,
+  when it cannot announce itself after three tries (it goes on trying), and, in place of the steps, when the phone was lost. One button
+  opens the settings.
+- **Settings:** "Always ready", "Other apps may send to this TV", "👋 Forget everything here", and forgetting each paired phone (with when its visit ends) and each allowed device. What takes
+  something away asks for a second press.
 - **Buttons:** the chosen one is filled, has a light ring and is larger; the others are only outlined. One is chosen as soon as the
   screen shows (`TvButton`).
 - **Pairing:** the phone's name and a PIN of six digits, for two minutes. Back refuses.
@@ -51,12 +91,32 @@ If it does not come by itself, open Totum TV on the TV and send it again. No rea
 - **The remote:** OK pauses and plays, left and right go back and forward, the next and previous buttons move the phone's queue, Back
   twice stops. Each asks the phone.
 
+## What plays, and who decodes it
+
+Totum TV gets the original file and plays it itself ([ADR 324](../adr/0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md)).
+
+| | In this order |
+|---|---|
+| **Sound** | passed on to a soundbar that takes it, the TV's own decoder, Totum TV's own (Dolby Digital and Digital Plus, TrueHD, DTS, ALAC, FLAC, Opus and more) |
+| **Picture** | the TV's hardware, Android's software. Totum TV brings none of its own |
+
+- **A decoder that gives up**, or shows no picture for eight seconds, is followed by the next one, from the same place.
+- **What the TV cannot play** it tells the phone exactly, so that the phone can send it another way. The phone goes through its ways one by one,
+  as for every device ([ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md)). A sound that is not on the TV's list comes converted
+  at once. Only when nothing else is left, the TV plays the half that it can, and both screens say what is missing.
+- **Too slow:** when a third of the frames are missed for six seconds, the TV says so to the phone and on the screen, and plays on.
+- YouTube comes as before: picture and sound apart, packed by the phone.
+
 ## Ready without being open
 
 - **Another app or a screensaver over it** pauses what plays, and play on the phone brings it back. Home and standby end it.
-- Once a phone is paired, a small service keeps the TV findable: while another app is open, after an update, and from the moment the TV
-  starts. "Always ready for your phone" on the waiting screen turns it off after a second press, and on again with one.
-- **It opens by itself**, and wakes the TV, when a paired phone plays something. Not when a phone only connects or sends something paused.
+- From the first time Totum TV is opened, a small service keeps the TV findable: while another app is open, after an update, and from the
+  moment the TV starts. It runs while a phone is paired or other apps may send. "Always ready" in the settings turns it off after a second
+  press, and on again with one.
+- **It says that it is here** in two ways: over mDNS for a Totum phone, and over SSDP for other apps, at the start, every five minutes, and
+  when the network comes back.
+- **It opens by itself**, and wakes the TV, when a paired phone or an allowed device plays something. A device that nobody allowed never
+  puts anything over another app. Not when a phone only connects or sends something paused.
   No sound is heard before it is on the screen. From Android 10 Android wants "Display over other apps" for this; Totum TV asks once.
 - **Where it may not open**, the phone hears that Totum TV is not on the screen, and nothing plays.
 - **The screen goes back** to what was there when the phone lets go, or half a minute after the end, if it opened by itself. While the
@@ -78,6 +138,7 @@ HEVC 2160p. Play it on the phone, or on another device."
 
 ## On the phone
 
+- **Once in the list:** the phone also finds the TV over DLNA, knows that it is the same one, and shows only Totum's own link.
 - **Finding it:** Totum TV stands first in the Cast list when it is ready on a TV in the same Wi-Fi. A very long name is cut there
   (58 bytes, a limit of the network), between two characters. "Totum TV · asks for a PIN once"
   means this phone is not paired with it yet. What was chosen for it waits while the PIN is typed. Cancel lets go of both.
@@ -101,10 +162,18 @@ HEVC 2160p. Play it on the phone, or on another device."
 `[tv-receiver]`: `"<name>" is here [codecs=… height=…]`, each load, and why a TV did not come. `tv=` in the line about found devices
 counts the Totum TVs.
 
+`[tv-player]`, on the TV itself: which decoder has the picture and which the sound, whether the sound is passed on, each decoder that gave up and
+what came after it, what of a load cannot be played, and how many frames were missed. `[tv-receiver]` there: `this TV says it plays …`.
+
+On the TV itself, `[tv-dlna]`: what it lists, on which network it can be found, each device that sent something, whether it was allowed, and why
+a call was refused. Addresses and titles of what is sent are not logged.
+
 ## Not built yet
 
+- A TV away from home that plays its own queue from the Pi with the tablet off. The Pi's side is written and not used yet
+  ([ADR 332](../adr/0332-a-totum-tv-away-from-home-plays-its-own-queue-from-the-pi.md)).
+- More from other apps: photos, and albums without gaps ([todo](../todos/totum-tv-receives-more-from-other-apps.md)).
 - Photos, and the album picture with a song: [the next pull request](../todos/totum-tv-photos-and-album-pictures.md).
-- Sound the TV has no decoder for (Dolby, DTS), and telling the phone more exactly what it plays:
-  [Totum TV decodes for itself](../todos/totum-tv-decodes-for-itself.md).
+- The phone converting what the TV says it cannot play (ADR 323).
 - Subtitles, and an update check on the TV.
 - On the TV's screen a tablet is still called "the phone". On the tablet itself every text says "tablet".

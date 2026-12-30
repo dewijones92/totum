@@ -10,7 +10,6 @@ import com.dewijones92.totum.queue.groupRestartIndex
 import com.dewijones92.totum.settings.AppPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -128,14 +127,4 @@ internal fun startGapless(container: AppContainer, metered: () -> Boolean) {
         override fun disarm(reason: String) = controller.disarmNext(reason)
     }
     GaplessArmer(controller.state, line, container.applicationScope).start()
-    container.applicationScope.launch {
-        controller.events.filterIsInstance<PlaybackEvent.CrossedOver>().collect { event ->
-            val adopted = queue.adoptCrossover(event.itemId)
-            Diag.log(
-                "advance",
-                "${event.fromItemId.value} ${if (event.finished) "ended" else "was skipped"}; the player " +
-                    "crossed to ${event.itemId.value} by itself -> queue adopted=$adopted",
-            )
-        }
-    }
 }

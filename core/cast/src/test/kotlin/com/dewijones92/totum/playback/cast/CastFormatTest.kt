@@ -73,6 +73,10 @@ class CastFormatTest {
         assertEquals(kodi.codecs, CastFormat.HLS_FFMPEG.screenForFiles(kodi)!!.codecs)
         assertEquals(setOf(VideoCodecFamily.AVC), CastFormat.HLS.screenForFiles(kodi)!!.codecs)
         assertSame(lg, CastFormat.DASH.screenForFiles(lg))
+        assertTrue(CastFormat.HLS.screenForFiles(null, hasAnotherWay = true)!!.canDecode("hev1.1.6.L153.B0", 2160))
+        val known = kodi.copy(known = true)
+        assertEquals(kodi.codecs, CastFormat.HLS_FFMPEG.screenForFiles(known, hasAnotherWay = true)!!.codecs)
+        assertNull("DASH goes to a Chromecast", CastFormat.DASH.screenForFiles(null, hasAnotherWay = true))
         assertEquals(setOf(VideoCodecFamily.AVC), CastFormat.HLS_FFMPEG.screenForFiles(null)!!.codecs)
         VideoCodecFamily.entries.forEach { family ->
             val cut = family in setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC)

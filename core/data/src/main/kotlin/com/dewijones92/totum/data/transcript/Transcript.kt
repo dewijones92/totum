@@ -1,6 +1,8 @@
 package com.dewijones92.totum.data.transcript
 
 import com.dewijones92.totum.common.SubtitleTrack
+import com.dewijones92.totum.common.Timed
+import com.dewijones92.totum.common.indexAt
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -8,7 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-public data class Cue(val startMs: Long, val endMs: Long, val text: String)
+public data class Cue(override val startMs: Long, override val endMs: Long, val text: String) : Timed
 
 public enum class TranscriptFormat { VTT, SRT, JSON }
 
@@ -133,8 +135,6 @@ public fun pickTranscriptTrack(tracks: List<SubtitleTrack>, language: String): S
         ?: auto.firstOrNull { it.baseLanguage == wanted }
         ?: human.firstOrNull()
 }
-
-public fun List<Cue>.indexAt(positionMs: Long): Int = indexOfLast { it.startMs <= positionMs }
 
 public fun List<Cue>.textAt(positionMs: Long): String? =
     getOrNull(indexAt(positionMs))?.takeIf { positionMs < it.endMs }?.text

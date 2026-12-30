@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,12 +18,16 @@ import com.dewijones92.totum.ui.common.CollectionDownloadAsk
 import com.dewijones92.totum.ui.common.DeletedDownloadsUndo
 import com.dewijones92.totum.ui.common.DownloadChoiceAsk
 import com.dewijones92.totum.ui.common.EpisodePicker
+import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.LockedDownloadAsk
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.ui.common.PlacementChoiceAsk
 import com.dewijones92.totum.ui.inbox.PhoneSendAsk
 import com.dewijones92.totum.ui.library.AddedFilesAsk
 import com.dewijones92.totum.ui.playlist.PlaylistScreen
 import com.dewijones92.totum.ui.podcasts.PodcastFeedScreen
+import com.dewijones92.totum.ui.queue.PowerQuestions
+import com.dewijones92.totum.ui.queue.RefineOrderOverlay
 
 /**
  * The shell's full-screen overlays — a channel reached from a row ("go to channel"), and a playlist
@@ -41,6 +44,7 @@ internal fun ShellOverlays(
     DeletedDownloadsUndo(container.pendingDownloadDeletes)
     DownloadChoiceAsk(container.downloadChooser)
     PlacementChoiceAsk(container.placementChooser)
+    PowerQuestions(container.targets)
     PhoneSendAsk(container)
     AddedFilesAsk(container)
     val subscribedChannels by container.accountSubscriptions.channels.collectAsStateWithLifecycle()
@@ -58,9 +62,26 @@ internal fun ShellOverlays(
         container.downloadChooser::qualityFor,
     )
     CollectionDownloadAsk(container.collectionDownloads)
-    key(source) { BackHandler(enabled = source != null) { pages.closeSource() } }
+    RefineOrderOverlay(container)
+    key(source) { PageBackHandler(enabled = source != null) { pages.closeSource() } }
+    source?.let { open -> HeaderScrollHost("page ${open.title}") { SourcePage(container, open, pages) } }
+    // A playlist opened from that channel overlay, on top of it. Same shape, same reason.
+    key(playlist) { PageBackHandler(enabled = playlist != null) { pages.closePlaylist() } }
+    playlist?.let { open ->
+        HeaderScrollHost("playlist ${open.title}") {
+            PlaylistScreen(
+                container,
+                open,
+                onBack = { pages.closePlaylist() },
+                modifier = Modifier.safeDrawingPadding(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SourcePage(container: AppContainer, source: MediaSource, pages: ShellPages) {
     when (source) {
-        null -> Unit
         is MediaSource.PodcastFeed -> PodcastFeedScreen(
             container,
             source,
@@ -79,16 +100,6 @@ internal fun ShellOverlays(
             // is fine, which is why this only bites on "go to channel" from a
             // row. The full player and shorts reel are deliberately exempt: they
             // are full-bleed video and inset themselves.
-            modifier = Modifier.safeDrawingPadding(),
-        )
-    }
-    // A playlist opened from that channel overlay, on top of it. Same shape, same reason.
-    key(playlist) { BackHandler(enabled = playlist != null) { pages.closePlaylist() } }
-    playlist?.let { open ->
-        PlaylistScreen(
-            container,
-            open,
-            onBack = { pages.closePlaylist() },
             modifier = Modifier.safeDrawingPadding(),
         )
     }

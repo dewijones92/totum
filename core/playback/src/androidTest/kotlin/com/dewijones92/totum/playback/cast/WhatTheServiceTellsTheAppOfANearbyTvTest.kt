@@ -43,11 +43,20 @@ class WhatTheServiceTellsTheAppOfANearbyTvTest {
         status.nearby("Living room", deviceId = "tv-1")
         assertEquals("nothing refused yet", null, next().newRefusalThere(counted))
 
-        status.nearbyRefused(NearbyRefusal("zib", "cannot play this", 12_000L, mayMoveOn = true))
+        status.nearbyRefused(NearbyRefusal("zib", "cannot play this", 12_000L, true, fileIsGone = true))
         assertEquals(
-            PlaybackEvent.RefusedThere(MediaItemId("zib"), 12_000L, "Living room", "cannot play this", true),
+            PlaybackEvent.RefusedThere(MediaItemId("zib"), 12_000L, "Living room", "cannot play this", true, true),
             next().newRefusalThere(counted),
         )
+
+        status.nearbyRefused(NearbyRefusal("zib", "it ran out", 9_000L, false, wantsANewAddress = true))
+        val ranOut = next().newRefusalThere(counted)
+        assertEquals(listOf(true, false), listOf(ranOut?.wantsANewAddress, ranOut?.isPaused))
+
+        status.nearbyRefused(
+            NearbyRefusal("zib", "it ran out", 9_000L, false, wantsANewAddress = true, isPaused = true),
+        )
+        assertEquals(true, next().newRefusalThere(counted)?.isPaused)
 
         status.nearbyVolume(5)
         assertEquals("other news does not tell it again", null, next().newRefusalThere(counted))

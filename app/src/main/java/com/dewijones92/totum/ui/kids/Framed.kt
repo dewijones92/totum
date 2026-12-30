@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.KidsVoice
 
@@ -34,7 +36,7 @@ internal fun Framed(
     if (look.room.wide) {
         val sides = if (look.room.large) LARGE_SIDES else if (look.room.flags) FLAG_SIDES else SIDES
         Row(Modifier.weight(1f).padding(horizontal = EDGE).padding(top = EDGE)) {
-            Column(Modifier.width(sides.first).fillMaxHeight(), Arrangement.SpaceBetween) {
+            Column(Modifier.zIndex(1f).width(sides.first).fillMaxHeight(), Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     LanguageSign(sign, look.room)
                     if (look.room.flags) OtherFlags(sign)
@@ -46,7 +48,7 @@ internal fun Framed(
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = EDGE)) {
-            Box(Modifier.size(CORNER), Alignment.Center) { if (asked == null && below == 0.dp) MangoPeeksIn(look) }
+            Spacer(Modifier.size(CORNER))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(EDGE, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,

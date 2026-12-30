@@ -33,7 +33,7 @@ class KidsMangoTest {
     val compose = createComposeRule()
 
     private val games = KidsGamesShown(compose)
-    private val twoHats = Wardrobe().after(Stop.PATCH, ride = 0).after(Stop.BAKERY, ride = 0)
+    private val twoHats = Wardrobe().after(Stop.PATCH).after(Stop.BAKERY)
 
     private fun touch(treasure: Treasure) = games.touch("$KIDS_THING_TAG${treasure.name.lowercase()}")
 

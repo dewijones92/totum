@@ -79,13 +79,13 @@ class EngineDownloadStrategyTest {
     }
 
     @Test
-    fun `an audio-only download asks for bestaudio and records the variant`() = runTest {
+    fun `an audio-only download asks for the sound by itself and records the variant`() = runTest {
         engine.registerMedia(watchUrl, FakeYtDlpEngine.sampleMetadata(id = "abc"))
         val target = temp.newFile("out.media")
 
         val states = EngineDownloadStrategy(engine).download(videoItem(), target, audioOnly = true).toList()
 
-        assertEquals("ba/b", engine.lastRequest?.formatId)
+        assertEquals("ba", engine.lastRequest?.formatId)
         val done = states.last() as DownloadState.Downloaded
         assertTrue("an audio-only file must be marked as such", done.audioOnly)
     }

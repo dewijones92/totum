@@ -8,6 +8,8 @@ import com.dewijones92.totum.data.backup.BackupReadResult
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.group.FakeSourceGroupStore
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.SharingTestDevice
 import com.dewijones92.totum.data.playlist.TestPi
@@ -18,20 +20,28 @@ import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.subscription.fake.InMemorySubscriptionStore
 import com.dewijones92.totum.domain.AlbumRef
+import com.dewijones92.totum.domain.Clip
+import com.dewijones92.totum.domain.LabelSource
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.Said
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
+import com.dewijones92.totum.domain.Voices
 import com.dewijones92.totum.playback.fake.InMemoryPlaybackProgressStore
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,7 +74,7 @@ class BackupServiceTest {
         subscribedAt = Instant.ofEpochMilli(1_600_000_000_000),
     )
 
-    private class Fixture {
+    private inner class Fixture {
         val subscriptions = InMemorySubscriptionStore()
         val playlists = InMemoryLocalPlaylistStore()
         val queue = InMemoryQueueStore()
@@ -74,6 +84,7 @@ class BackupServiceTest {
         val groups = FakeSourceGroupStore()
         val history = InMemoryPlayHistoryStore()
         val downloads = FakeDownloadManager()
+        val labels = InMemoryItemLabelStore()
 
         fun service(playlists: LocalPlaylistStore = this.playlists) = BackupService(
             subscriptions = subscriptions,
@@ -93,8 +104,33 @@ class BackupServiceTest {
                 history = history,
                 downloads = downloads,
                 forYouName = "🤖 For you",
+                labels = LabelBook(labels, scope),
             ),
         )
+    }
+
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+
+    @After
+    fun stop() = scope.cancel()
+
+    @Test
+    fun `labels set by hand travel in a backup, and those that a feed gave do not`() = runTest {
+        val from = Fixture()
+        val clip = Said(Voices.ONE, Clip.Of())
+        from.labels.say(LabelSource.YOU, mapOf(MediaItemId("a") to clip, MediaItemId("b") to Said(clip = Clip.Not)))
+        from.labels.say(LabelSource.SHOW, mapOf(MediaItemId("read") to Said(Voices.SEVERAL)))
+        from.labels.sayOfSource(LabelSource.YOU, "https://lamps.example.com/feed", Said(Voices.SEVERAL))
+        val file = BackupCodec.encode(from.service().create())
+
+        val onto = Fixture()
+        val summary = onto.service().restore((BackupCodec.decode(file) as BackupReadResult.Ok).backup)
+
+        assertEquals(3, summary.labels)
+        val here = onto.labels.observe().first()
+        val onItems = here.ofItems.map { (id, labels) -> id.value to labels.byHand }.toMap()
+        assertEquals(mapOf("a" to clip, "b" to Said(clip = Clip.Not)), onItems)
+        assertEquals(Said(Voices.SEVERAL), here.ofSources.getValue("https://lamps.example.com/feed").byHand)
     }
 
     @Test

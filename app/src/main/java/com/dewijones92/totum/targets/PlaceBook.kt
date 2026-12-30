@@ -145,7 +145,10 @@ data class PlaceBook(
         ?.takeIf { it.device == null || it.beforeItWasSentAgain }
         ?.let { DevicePlaceRule.isBehind(place.state(), it.state()) } == true
 
-    fun reset(id: String, atMs: Long): PlaceBook = copy(resets = resets.newest(id, atMs, MOST_RESETS))
+    fun reset(id: String, atMs: Long): PlaceBook = copy(
+        resets = resets.newest(id, atMs, MOST_RESETS),
+        others = others - id,
+    )
 
     fun took(id: String, place: OtherPlace, phone: PhonePlace): PlaceBook {
         val before = sentWith[id]

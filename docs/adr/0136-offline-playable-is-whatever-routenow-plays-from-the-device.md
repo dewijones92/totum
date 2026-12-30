@@ -2,10 +2,12 @@
 title: Offline playable is whatever routeNow plays from the device
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-28
 ---
 
 # 136. Offline playable is whatever routeNow plays from the device
+
+> Amended by [ADR 312](0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md): where it is shown, not what it does.
 
 - Status: Accepted
 - Date: 2026-11-06

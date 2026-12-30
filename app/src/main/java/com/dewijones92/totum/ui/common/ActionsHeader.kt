@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 fun ActionsHeader(
     title: String,
     modifier: Modifier = Modifier,
+    more: List<MoreItem> = emptyList(),
     trailing: @Composable () -> Unit = {},
 ) {
     val style = MaterialTheme.typography.headlineLarge
@@ -31,5 +32,6 @@ fun ActionsHeader(
             )
         },
         actions = trailing,
+        more = more,
     )
 }

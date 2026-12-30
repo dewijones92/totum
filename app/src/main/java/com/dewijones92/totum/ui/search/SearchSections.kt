@@ -16,6 +16,8 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchSection
 import com.dewijones92.totum.data.search.TorrentPicks
+import com.dewijones92.totum.ui.common.ActionsInReach
+import com.dewijones92.totum.ui.common.listActions
 import com.dewijones92.totum.ui.search.SearchViewModel.Results
 
 /**
@@ -38,6 +40,7 @@ internal fun LazyListScope.torrentSection(
     onPlayTorrent: (SearchHit.Torrent) -> Unit,
     onDownloadTorrent: ((SearchHit.Torrent) -> Unit)? = null,
     shelf: TorrentShelf = TorrentShelf(),
+    reach: ActionsInReach? = null,
 ) {
     val all = results.torrents.itemsOrNull.orEmpty()
     val filtered = TorrentPicks.filtered(all, shelf.resolution, shelf.trustedOnly)
@@ -48,7 +51,9 @@ internal fun LazyListScope.torrentSection(
     hitSection(
         title = { stringResource(R.string.search_section_torrents) },
         section = section,
-        afterHeader = { if (all.isNotEmpty()) TorrentControls(all, shelf, onPlayTorrent) },
+        afterHeader = {
+            if (all.isNotEmpty()) listActions(reach) { TorrentControls(all, shelf, onPlayTorrent) }
+        },
         failure = { failed ->
             SectionMessage(
                 stringResource(
@@ -88,7 +93,7 @@ internal fun <T> LazyListScope.hitSection(
     title: @Composable () -> String,
     section: SearchSection<List<T>>,
     failure: @Composable (SearchSection.Failed) -> Unit = { SectionError() },
-    afterHeader: (@Composable () -> Unit)? = null,
+    afterHeader: LazyListScope.() -> Unit = {},
     nothingToShow: (@Composable () -> Unit)? = null,
     row: @Composable (T) -> Unit,
 ) {
@@ -103,7 +108,7 @@ internal fun <T> LazyListScope.hitSection(
     if (foundNothing && stillWaitingFor.isEmpty() && hidden == null) return
 
     item { SectionHeader(title()) }
-    afterHeader?.let { controls -> item { controls() } }
+    afterHeader()
     when (section) {
         is SearchSection.Searching -> item { SectionSearching() }
         is SearchSection.Failed -> item { failure(section) }

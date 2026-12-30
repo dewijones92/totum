@@ -41,6 +41,33 @@ class HttpYouTubeCommentsTest {
     }
 
     @Test
+    fun `page fetches a continuation or sort token`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(200).body(res("comments_page_sample.json")).build())
+
+        val result = comments().page("SORT_NEWEST_TOKEN")
+
+        assertEquals(listOf("c1", "c2"), (result as CommentsResult.Success).comments.map { it.id })
+        assertTrue(server.takeRequest().body?.utf8().orEmpty().contains("SORT_NEWEST_TOKEN"))
+    }
+
+    @Test
+    fun `repliesFor fetches a reply continuation token`() = runBlocking {
+        val body = """
+            {"frameworkUpdates":{"entityBatchUpdate":{"mutations":[
+              {"payload":{"commentEntityPayload":{
+                "properties":{"commentId":"c1.r1","content":{"content":"First reply"},"replyLevel":1},
+                "author":{"displayName":"Sera Lind"}}}}
+            ]}}}
+        """.trimIndent()
+        server.enqueue(MockResponse.Builder().code(200).body(body).build())
+
+        val result = comments().repliesFor("REPLY_TOK_1")
+
+        assertEquals(listOf("c1.r1"), (result as RepliesResult.Success).replies.map { it.id })
+        assertTrue(server.takeRequest().body?.utf8().orEmpty().contains("REPLY_TOK_1"))
+    }
+
+    @Test
     fun `no comment section means comments are disabled`() = runBlocking {
         server.enqueue(MockResponse.Builder().code(200).body("""{"contents":{}}""").build())
         assertEquals(CommentsResult.Disabled, comments().forVideo("v"))
@@ -50,5 +77,14 @@ class HttpYouTubeCommentsTest {
     fun `a server error on the watch page is a failure`() = runBlocking {
         server.enqueue(MockResponse.Builder().code(500).body("").build())
         assertTrue(comments().forVideo("v") is CommentsResult.Failure)
+    }
+
+    @Test
+    fun `unauthorized page or replies returns failure`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(401).body("").build())
+        server.enqueue(MockResponse.Builder().code(403).body("").build())
+
+        assertTrue(comments().page("tok") is CommentsResult.Failure)
+        assertTrue(comments().repliesFor("rtok") is RepliesResult.Failure)
     }
 }

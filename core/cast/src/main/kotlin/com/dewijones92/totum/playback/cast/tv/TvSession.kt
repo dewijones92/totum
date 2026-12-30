@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.Http
+import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.control.UpnpAnswer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -11,7 +12,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
-public data class TvFacts(val id: String, val name: String, val codecs: String, val height: Int?)
+public data class TvFacts(
+    val id: String,
+    val name: String,
+    val codecs: String,
+    val height: Int?,
+)
 
 public class TvTimings(
     public val reportMs: Long = 1_000L,
@@ -44,6 +50,7 @@ private data class TvCommand(
     val title: String = "",
     val direct: Boolean = false,
     val level: Double = 1.0,
+    val anyway: Boolean = false,
 )
 
 @Serializable
@@ -61,6 +68,7 @@ internal class TvSession(
     private val onChange: () -> Unit,
     private val onOver: (TvSession, TvOver) -> Unit,
 ) {
+    val phoneId: String get() = line.phoneId
     val phone: String get() = line.phone
 
     @Volatile var phoneNow: TvPhoneNow? = null
@@ -74,6 +82,9 @@ internal class TvSession(
 
     @Volatile var refused: TvFailure? = null
         private set
+
+    /** Somebody did something since this was last put back: on the phone, or with the remote. */
+    val asked = AtomicBoolean()
 
     private val over = AtomicBoolean()
     private val reportWaits = AtomicBoolean()
@@ -102,8 +113,9 @@ internal class TvSession(
     }
 
     fun ask(action: String, otherwise: () -> Unit) = onDesk {
+        asked.set(true)
         val answer = line.call("do", "action" to action)
-        Diag.log(TAG, "dewidebug the remote asks \"$phone\" for $action: ${answer?.status ?: "no answer"}")
+        Diag.log(TAG, "dewidebug the remote asks ${line.inLogs} for $action: ${answer?.status ?: "no answer"}")
         if (answer?.status != Http.OK) otherwise()
     }
 
@@ -119,7 +131,7 @@ internal class TvSession(
     private fun finish(why: TvOver) {
         if (!over.compareAndSet(false, true)) return
         desk.shutdown()
-        Diag.log(TAG, "dewidebug the link to \"$phone\" is over: $why")
+        Diag.log(TAG, "dewidebug the link to ${line.inLogs} is over: $why")
         onOver(this, why)
     }
 
@@ -132,7 +144,8 @@ internal class TvSession(
                 answer.status == Http.OK -> heard(answer)
                 line.sentAway(answer) -> return finish(TvOver.SENT_AWAY)
                 else -> {
-                    Diag.log(TAG, "dewidebug \"$phone\" answered ${answer.status} ${answer.body}; saying hello again")
+                    val said = "${answer.status} ${answer.body}"
+                    Diag.log(TAG, "dewidebug ${line.inLogs} answered $said; saying hello again")
                     greeted = false
                     pauseBeforeTrying()
                 }
@@ -150,20 +163,21 @@ internal class TvSession(
                 if (after == null) after = said.after
                 phoneNow = said.now
                 greeted = true
-                Diag.log(TAG, "dewidebug \"$phone\" answered the hello [after=$after]")
+                Diag.log(TAG, "dewidebug ${line.inLogs} answered the hello [after=$after]")
                 onChange()
             }
         } catch (e: SerializationException) {
-            Diag.warn(TAG, "dewidebug \"$phone\" said something this TV does not understand", e)
+            Diag.warn(TAG, "dewidebug ${line.inLogs} said something this TV does not understand", e)
             pauseBeforeTrying()
         }
     }
 
     private fun obey(numbered: TvNumbered) {
         if (over.get()) return
+        asked.set(true)
         after = numbered.n
         val command = numbered.command
-        Diag.log(TAG, "dewidebug #${numbered.n} from \"$phone\": ${command.what} [load=${command.load}]")
+        Diag.log(TAG, "dewidebug #${numbered.n} from ${line.inLogs}: ${command.what} [load=${command.load}]")
         when (command.what) {
             "load" -> load(command)
             "play" -> player.play()
@@ -191,10 +205,11 @@ internal class TvSession(
             command.play,
             command.rate,
             command.title,
+            playWhatYouCan = command.anyway,
         )
         loaded = load
         if (address == null) {
-            Diag.warn(TAG, "dewidebug load ${command.load} is not one of \"$phone\"'s own streams; not opened")
+            Diag.warn(TAG, "dewidebug load ${command.load} is not one of ${line.inLogs}'s own streams; not opened")
             player.stop()
             refused = TvFailure(TvFailure.Kind.NOT_FROM_THE_PHONE)
         } else {
@@ -221,6 +236,7 @@ internal class TvSession(
             "ended" to flag(now.ended && failure == null),
             "error" to failure?.onTheWire().orEmpty(),
             "vol" to now.volumePercent?.toString().orEmpty(),
+            "cannot" to CannotPlay.onTheWire(now.cannot.takeIf { refused == null }.orEmpty()),
         )
         if (answer?.status != Http.OK) return
         heardAtMs = clock()

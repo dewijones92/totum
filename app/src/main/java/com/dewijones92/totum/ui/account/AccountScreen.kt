@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.account
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,9 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,6 +28,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.parts.PartOnScreen
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountViewModel.FailureReason
 import com.dewijones92.totum.ui.account.AccountViewModel.UiState
@@ -37,6 +36,8 @@ import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.CopyableText
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.LinkText
+import com.dewijones92.totum.ui.common.ListThenDetail
+import com.dewijones92.totum.ui.devices.MyDevicesScreen
 import com.dewijones92.totum.ui.settings.SettingsScreen
 
 /**
@@ -46,24 +47,40 @@ import com.dewijones92.totum.ui.settings.SettingsScreen
  * [AccountViewModel] state.
  */
 @Composable
-fun AccountScreen(container: AppContainer, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
+fun AccountScreen(
+    container: AppContainer,
+    open: AccountSubPage?,
+    onOpen: (AccountSubPage?) -> Unit,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+) {
     val viewModel: AccountViewModel = viewModel(factory = AccountViewModel.factory(container))
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    val close = { onOpen(null) }
 
-    if (showSettings) {
-        SettingsScreen(container, onBack = { showSettings = false }, modifier = modifier)
-    } else {
+    ListThenDetail(open, listKey = "account", onBack = close, list = {
         AccountContent(
             state = state,
             onSignIn = viewModel::signIn,
             onCancel = viewModel::cancel,
             onSignOut = viewModel::signOut,
-            onOpenSettings = { showSettings = true },
+            onOpen = onOpen,
             onBack = onBack,
             modifier = modifier,
         )
+    }) { page ->
+        PartOnScreen(null) {
+            when (page) {
+                AccountSubPage.SETTINGS -> SettingsScreen(container, onBack = close, modifier = modifier)
+                AccountSubPage.MY_DEVICES -> MyDevicesScreen(container, onBack = close, modifier = modifier)
+            }
+        }
     }
+}
+
+enum class AccountSubPage(@StringRes val label: Int) {
+    MY_DEVICES(R.string.devices_title),
+    SETTINGS(R.string.settings),
 }
 
 @Composable
@@ -72,7 +89,7 @@ internal fun AccountContent(
     onSignIn: () -> Unit,
     onCancel: () -> Unit,
     onSignOut: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpen: (AccountSubPage) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
@@ -86,12 +103,14 @@ internal fun AccountContent(
             UiState.SignedIn -> SignedIn(onSignOut)
             is UiState.Failed -> Failed(state.reason, onSignIn)
         }
-        TextButton(
-            onClick = onOpenSettings,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(bottom = 24.dp),
-        ) { Text(stringResource(R.string.settings)) }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 24.dp),
+        ) {
+            AccountSubPage.entries.forEach { page ->
+                TextButton(onClick = { onOpen(page) }) { Text(stringResource(page.label)) }
+            }
+        }
     }
 }
 
@@ -246,5 +265,5 @@ private fun AccountSignedInPreview() {
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true)
 @Composable
 private fun AccountScreenPreview() {
-    TotumTheme { AccountScreen(FakeAppContainer()) }
+    TotumTheme { AccountScreen(FakeAppContainer(), open = null, onOpen = {}) }
 }

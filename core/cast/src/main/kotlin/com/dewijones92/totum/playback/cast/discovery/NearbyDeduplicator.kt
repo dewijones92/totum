@@ -22,6 +22,7 @@ public object NearbyDeduplicator {
         changes: LogOnChange = said,
     ): List<DiscoveredDevice> {
         val homeHosts = configuredHomeHosts.map { normalizeHost(it) }.filter { it.isNotEmpty() }.toSet()
+        val ownLinks = discovered.filter { it.protocol == DiscoveredProtocol.TOTUM_TV }.mapNotNull { it.deviceId }
         val homeLabels = configuredHomeLabels.map { normalizeLabel(it) }.filter { it.isNotEmpty() }.toSet()
 
         val excluded = mutableListOf<String>()
@@ -32,6 +33,8 @@ public object NearbyDeduplicator {
             val described = "\"${device.name}\" (${device.protocol} ${device.host})"
             when {
                 device.protocol == DiscoveredProtocol.TOTUM_TV -> kept += device
+                ownLinks.any(device::isTheRendererOf) ->
+                    excluded += "$described: the same Totum TV is there by its own link"
                 hostKey.isNotEmpty() && hostKey in homeHosts ->
                     excluded += "$described: host already configured as home Pi target"
                 labelKey.isNotEmpty() && labelKey in homeLabels ->

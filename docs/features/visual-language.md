@@ -3,7 +3,7 @@ title: One visual language across the app
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # One visual language
@@ -73,12 +73,13 @@ title**. Before/after screenshots were taken on `totum-api35` in both themes.
 | Tab titles | A big display title opens every tab. The Videos title is the feed you are on | `ui/common/ScreenHeader.kt` |
 | Header actions | Filter, sort and the notifications bell sit in the title row | `FilterToggle`, `SortControl` |
 | Headers on scroll | Scrolling down slides a tab's or page's header away (title, actions, the Queue's device chips and offline banner); any scroll up brings it back; the dock, the progress strip and the Play on row stay; fixed under TalkBack or with animations off ([ADR 198](../adr/0198-a-header-slides-away-on-scrolling-down-and-comes-back-on-scrolling-up.md)) | `ui/common/HeaderScroll.kt`, `TitleAndActions` |
+| What acts on a whole list | At rest a row of the list in its usual place. Deep in the list a small scroll up slides it back over the rows, with the header. An open group keeps a short heading at the top | `ui/common/ActionsInReach.kt`, `HeldAtTheTop.kt` (ADR 326) |
 | Filter field | Hidden behind the ⌕ toggle in every list's header; stays open while it holds text; clearing closes it. Pickers keep it open | `FilterField(hosted = true)` — [list-filter.md](list-filter.md) |
 | Sources | Channels and shows as an avatar strip, one component for both pillars | `SourceAvatarStrip` in `SourceChip.kt` |
 | Play-state filter | Segmented buttons | `MediaFilterChips` |
 | Rows | Rounded cards carrying the SAME pillar wash and played wash; an unplayed dot on the artwork and a bold title; ⋮ and download stacked so the title gets the width; no dividers | `MediaItemRow` |
 | Player | Sleep, skip silences, speed, boost, auto-play, listen and fast start as a two-column tile grid; tonal like / dislike / save; up next as cards with artwork | `ui/player/ControlTiles.kt` |
-| Library | A one-screen hub: Recently, Pinned, colour tiles (Stats, Downloads with a count line, Playlists, Subscriptions, History, Account); downloads on their own page ([ADR 73](../adr/0073-the-library-is-a-hub-and-downloads-have-their-own-page.md)) | `LibraryHub`, `LibraryScreen` |
+| Library | A one-screen hub: 🐞 Send a report on top, then Recently, Pinned, colour tiles (Stats, Downloads with a count line, Playlists, Subscriptions, History, Account); downloads on their own page ([ADR 73](../adr/0073-the-library-is-a-hub-and-downloads-have-their-own-page.md)) | `LibraryHub`, `LibraryScreen` |
 | Source pages | A hero on a pillar-wash gradient with a full-width subscribe button | `SourceHeader` |
 | Empty states | A brand-colour blob behind the icon | `EmptyState` |
 

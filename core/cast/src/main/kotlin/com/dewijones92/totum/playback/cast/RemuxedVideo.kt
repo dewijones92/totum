@@ -9,6 +9,7 @@ public interface RemuxedVideo {
     public val durationMs: Long
     public val timeline: List<VideoSegment>
     public val describe: String
+    public val sound: String? get() = null
 
     public fun init(): ByteArray
 

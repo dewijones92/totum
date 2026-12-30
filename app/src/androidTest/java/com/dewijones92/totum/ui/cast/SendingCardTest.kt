@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Shape
+import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.Step
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
@@ -43,9 +45,13 @@ import com.dewijones92.totum.domain.sending.Tried
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.WholeDrawing
+import com.dewijones92.totum.ui.common.Fold
+import com.dewijones92.totum.ui.common.Folds
+import com.dewijones92.totum.ui.common.LocalFolds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -60,7 +66,7 @@ class SendingCardTest {
     private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
     private val words = SendingWords(resources)
     private val control = FakePlaybackController().apply { nearbyDeviceFlow.value = TV }
-    private val card = SendingCardOpen()
+    private val folds = Folds()
     private var sending by mutableStateOf<Sending?>(null)
     private val drawing = WholeDrawing()
 
@@ -92,7 +98,7 @@ class SendingCardTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(pxPerDp, letters),
                 LocalScreenControl provides control,
-                LocalSendingCardOpen provides card,
+                LocalFolds provides folds,
             ) {
                 TotumTheme(darkTheme = dark) {
                     Surface {
@@ -124,7 +130,7 @@ class SendingCardTest {
 
         compose.onNodeWithTag(SENDING_SENTENCE_TAG).performClick()
         compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
-        assertTrue(card.open.value)
+        assertTrue(Fold.SENDING in folds.open.value)
 
         sending = playing().copy(itemId = "another", startedAtMs = 5)
         compose.waitForIdle()
@@ -133,7 +139,7 @@ class SendingCardTest {
 
     @Test
     fun theMiniPlayerHasTheSentenceAndNothingToOpen() {
-        card.set(true)
+        folds.set(Fold.SENDING, true)
         show(playing(), whole = false)
 
         compose.onNodeWithText("📺 Picture and sound play, only the sound converted, on $TV").assertIsDisplayed()
@@ -143,7 +149,7 @@ class SendingCardTest {
 
     @Test
     fun theStepsAreOneLineOnceItPlaysAndOpenByThemselvesWhenOneHangs() {
-        card.set(true)
+        folds.set(Fold.SENDING, true)
         show(playing())
         compose.onNodeWithText("✅ It took 3.2 s until it played").assertExists()
         compose.onNodeWithText("✅ Connected to it: 1.2 s").assertDoesNotExist()
@@ -188,7 +194,7 @@ class SendingCardTest {
 
     @Test
     fun theOpenCardInTheDark() {
-        card.set(true)
+        folds.set(Fold.SENDING, true)
         show(converting(), dark = true, forAPicture = true)
         compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
         drawing.keep("the-card-open-dark")
@@ -196,7 +202,7 @@ class SendingCardTest {
 
     @Test
     fun theOpenCardInTheLight() {
-        card.set(true)
+        folds.set(Fold.SENDING, true)
         show(converting(), forAPicture = true)
         compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
         drawing.keep("the-card-open-light")
@@ -204,7 +210,7 @@ class SendingCardTest {
 
     @Test
     fun theOpenCardInTheLargestLettersStaysInsideItsPlace() {
-        card.set(true)
+        folds.set(Fold.SENDING, true)
         show(converting(), width = 320.dp, letters = 2f, forAPicture = true)
 
         val strip = compose.onNodeWithTag(CAST_STRIP_TAG).getUnclippedBoundsInRoot()
@@ -262,6 +268,47 @@ class SendingCardTest {
         assertEquals("⏸️ Paused on $TV", words.sentence(saving, paused = true))
         assertFalse(words.saysDataIsSaved(saving, paused = true))
     }
+
+    @Test
+    fun aFilmWhoseSurroundSoundWasConvertedSaysSoAndOffersTheOriginal() {
+        folds.set(Fold.SENDING, true)
+        show(converted(SoundOffer.SEND_THE_ORIGINAL), forAPicture = true)
+
+        compose.onNodeWithText("The surround sound is lost.", substring = true).assertExists()
+        compose.onNodeWithTag(SENDING_SOUND_TAG).assertExists()
+        drawing.keep("the-card-converted-surround")
+    }
+
+    /** At the size it has on a phone: enlarged for a picture, the button stands below the edge of a small screen. */
+    @Test
+    fun theSoundIsChosenWithATapAlsoOnASmallScreen() {
+        folds.set(Fold.SENDING, true)
+        show(converted(SoundOffer.SEND_THE_ORIGINAL), width = 320.dp)
+
+        compose.onNodeWithTag(SENDING_SOUND_TAG).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf(SoundSent.ORIGINAL), control.nearbySounds)
+
+        sending = converted(SoundOffer.CONVERT_IT)
+        compose.waitForIdle()
+        compose.onNodeWithTag(SENDING_SOUND_TAG).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf(SoundSent.ORIGINAL, SoundSent.CONVERTED), control.nearbySounds)
+    }
+
+    @Test
+    fun aDeviceThatThisPhoneDoesNotSendToOffersNoSoundChoice() {
+        control.nearbyDeviceFlow.value = null
+        folds.set(Fold.SENDING, true)
+        show(converted(SoundOffer.SEND_THE_ORIGINAL))
+
+        compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
+        compose.onNodeWithTag(SENDING_SOUND_TAG).assertDoesNotExist()
+    }
+
+    private fun converted(offer: SoundOffer) = playing().copy(
+        sound = Part.Sent(Shape("AAC", "MP4"), Made.Converted(Shape("DTS"), Why(Reason.OFTEN_STAYS_SILENT))),
+        soundOffer = offer,
+    )
+
     private fun sentence() = compose.onNodeWithTag(SENDING_SENTENCE_TAG).getUnclippedBoundsInRoot()
 
     private fun buttonTop() = compose.onNodeWithTag(NEARBY_DISCONNECT_TAG).getUnclippedBoundsInRoot().top

@@ -12,8 +12,7 @@ updated: 2026-12-26
 - Amends: [ADR 209](0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md) and
   [ADR 278](0278-everything-you-can-play-says-where-it-is-kept.md) (the words for a copy, and which one stands out)
 - Source: Dewi, finding #355, 26 Dec 2026: a film was saved on the device and on the Pi, and they thought it was only on the Pi.
-  "Can you fix inconsistencies like this and other consistencies within the app?" The words are the coordinator's and Claude's,
-  while Dewi is away.
+  "Can you fix inconsistencies like this and other consistencies within the app?" The words are the coordinator's and Claude's.
 
 ## Context
 

@@ -2,13 +2,9 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.domain.sending.Reason
-import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.ScreenListeners
 import com.dewijones92.totum.playback.cast.ScreenWords
-import com.dewijones92.totum.playback.cast.control.CastControl
-import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.ScreenControl
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.util.concurrent.Executors
@@ -46,7 +42,7 @@ public class TotumTvControl private constructor(
     private val phone: PhoneForTvs,
     private val helloWithinMs: Long,
     private val there: ScreenControl,
-) : CastControl by there {
+) : TvOnALink(there) {
 
     public constructor(
         tvId: String,
@@ -79,13 +75,7 @@ public class TotumTvControl private constructor(
         }
     }
 
-    override val way: SendWay get() = SendWay.TOTUM_TV
-
     override val playsOnlyFromThePhone: Boolean get() = true
-
-    override val showsStills: Boolean get() = false
-
-    override val takesNone: NoOriginal get() = NoOriginal.THIS_WAY_CANNOT_CARRY_IT
 
     override suspend fun reachable(): Boolean {
         val refusal = come()
@@ -121,12 +111,16 @@ public class TotumTvControl private constructor(
             is ScreenPort.None -> return given.why
         }
         val before = phone.link.screen(tvId)?.tab
-        val said = calls.invite(paired.phoneId, secret, port) {
+        val whose = paired.choiceFor(tvId)
+        val said = calls.invite(paired.phoneId, secret, port, whose) {
             key = it
             phone.guests.expect(tvId, it)
         }
         return when (said) {
-            is TvAnswer.Yes -> if (saysHello(before)) null else noHello
+            is TvAnswer.Yes -> {
+                paired.heard(tvId, whose)
+                if (saysHello(before)) null else noHello
+            }
             is TvAnswer.No -> {
                 if (said.why == TvRefusal.NOT_PAIRED) paired.forget(tvId)
                 wordsFor(said)
@@ -140,7 +134,11 @@ public class TotumTvControl private constructor(
         while (System.nanoTime() < until) {
             val now = phone.link.screen(tvId)
             if (now != null && now.tab != before) {
-                Diag.log(TAG, "dewidebug \"${now.name}\" is here [codecs=${now.codecs} height=${now.height}]")
+                val plays = now.canPlay?.onTheWire() ?: "not said"
+                Diag.log(
+                    TAG,
+                    "dewidebug \"${now.name}\" is here [codecs=${now.codecs} height=${now.height} plays=$plays]",
+                )
                 return true
             }
             Thread.sleep(LOOK_AGAIN_MS)
@@ -156,6 +154,8 @@ public class TotumTvControl private constructor(
 
         private val here get() = DeviceWord.thisDevice
         private val notPaired get() = "$here is not paired with it. Tap it again, and type the PIN it shows"
+        private val clockBehind get() =
+            "the date and time on the TV are wrong. Set them there, or forget $here in the settings of Totum TV"
         private val noHello get() = "it could not reach $here. Are both on the same Wi-Fi?"
 
         public fun wordsFor(no: TvAnswer.No): String = when (no.why) {
@@ -167,23 +167,12 @@ public class TotumTvControl private constructor(
             TvRefusal.NOT_ON_SCREEN -> "it shows a PIN only while Totum TV is open. Open it on the TV, and try again"
             TvRefusal.TV_TOO_OLD -> "Totum TV is too old there for $here. Update it on the TV, and try again"
             TvRefusal.PHONE_TOO_OLD -> "it needs a newer Totum on $here. Update Totum here, and try again"
+            TvRefusal.CLOCK_BEHIND -> clockBehind
             TvRefusal.NOT_UNDERSTOOD -> "it did not understand $here. Is Totum up to date on both?"
         }
 
         private fun tooMany(waitS: Int) = "too many wrong PINs. Try again in $waitS seconds"
 
-        public fun wordsFor(failure: TvFailure): WhyItFailed =
-            failure.words(TvTeller.THE_PHONE).let { WhyItFailed(it.why, it.helps, failure.kind.reason) }
+        public fun wordsFor(failure: TvFailure): WhyItFailed = failure.whyItFailed(TvTeller.THE_PHONE)
     }
 }
-
-private val TvFailure.Kind.reason: Reason
-    get() = when (this) {
-        TvFailure.Kind.PICTURE, TvFailure.Kind.SOUND -> Reason.CANNOT_PLAY_THIS_FORMAT
-        TvFailure.Kind.FILE -> Reason.CANNOT_BE_READ
-        TvFailure.Kind.NOT_REACHED -> Reason.DID_NOT_FETCH_IT
-        TvFailure.Kind.NOT_FROM_THE_PHONE -> Reason.REFUSED
-        TvFailure.Kind.NOT_ON_SCREEN -> Reason.DID_NOT_START
-        TvFailure.Kind.DECODER, TvFailure.Kind.NOT_THERE, TvFailure.Kind.BROKE_OFF, TvFailure.Kind.OTHER ->
-            Reason.STOPPED_WITH_AN_ERROR
-    }

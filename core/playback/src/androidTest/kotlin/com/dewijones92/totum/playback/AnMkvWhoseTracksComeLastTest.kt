@@ -12,6 +12,8 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.inspector.MediaExtractorCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.extractors.MkvBytes
+import com.dewijones92.totum.extractors.totumExtractors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

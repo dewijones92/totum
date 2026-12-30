@@ -9,6 +9,9 @@ import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
+import com.dewijones92.totum.ui.common.Padlock
+import com.dewijones92.totum.ui.common.PadlockControls
+import com.dewijones92.totum.ui.common.rememberPadlockControls
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +22,7 @@ enum class GestureLockFlag(val key: String) {
     /** Whether the one-off tip that points at the padlock button has been shown on this device. */
     TIP_SHOWN("tip-shown"),
     SWIPES_OFF("swipes-off"),
+    CLOCK_LOCKED("clock-locked"),
 }
 
 /**
@@ -76,28 +80,15 @@ private const val PREFS_NAME = "totum_gesture_lock"
  * volume swipes. The two are independent, and neither changes the other.
  */
 class GestureLock(private val store: GestureLockStore) {
-    private val lockedState = MutableStateFlow(store.load(GestureLockFlag.LOCKED))
-    val locked: StateFlow<Boolean> = lockedState.asStateFlow()
+    val padlock = Padlock(TAG, store.load(GestureLockFlag.LOCKED)) { store.save(GestureLockFlag.LOCKED, it) }
+    val locked: StateFlow<Boolean> get() = padlock.locked
 
     private val swipesOffState = MutableStateFlow(store.load(GestureLockFlag.SWIPES_OFF))
     val swipesOff: StateFlow<Boolean> = swipesOffState.asStateFlow()
 
-    fun set(locked: Boolean, why: String) {
-        if (!lockedState.keep(GestureLockFlag.LOCKED, locked)) {
-            Diag.log(TAG, "already ${if (locked) "locked" else "unlocked"}; asked again from $why")
-            return
-        }
-        Diag.log(
-            TAG,
-            if (locked) {
-                "locked from $why: the screen takes no touches until the unlock icon is held for 3 s"
-            } else {
-                "unlocked from $why: the screen takes touches again"
-            },
-        )
-    }
+    fun set(locked: Boolean, why: String) = padlock.set(locked, why)
 
-    fun toggle(why: String) = set(!lockedState.value, why)
+    fun toggle(why: String) = padlock.toggle(why)
 
     fun setSwipesOff(off: Boolean, why: String) {
         val now = if (off) "off" else "on"
@@ -112,7 +103,7 @@ class GestureLock(private val store: GestureLockStore) {
     fun toggleSwipes(why: String) = setSwipesOff(!swipesOffState.value, why)
 
     fun diagnostics(): Map<String, String> = mapOf(
-        "player.padlock" to if (lockedState.value) "locked" else "unlocked",
+        "player.padlock" to if (locked.value) "locked" else "unlocked",
         "player.brightnessAndVolumeSwipes" to if (swipesOffState.value) "off" else "on",
     )
 
@@ -141,18 +132,20 @@ class GestureLock(private val store: GestureLockStore) {
  * own (the windowed one, another device's) passes null and gets neither button, no hold and no tip.
  */
 class GestureLockControls(
-    val locked: Boolean,
-    val toggle: (why: String) -> Unit,
+    val padlock: PadlockControls,
     val takeTip: () -> Boolean,
     val swipesOff: Boolean,
     val toggleSwipes: (why: String) -> Unit,
-)
+) {
+    val locked: Boolean get() = padlock.locked
+    val toggle: (why: String) -> Unit get() = padlock.toggle
+}
 
 @Composable
 internal fun rememberGestureLockControls(lock: GestureLock): GestureLockControls {
-    val locked by lock.locked.collectAsStateWithLifecycle()
+    val padlock = rememberPadlockControls(lock.padlock)
     val swipesOff by lock.swipesOff.collectAsStateWithLifecycle()
-    return remember(lock, locked, swipesOff) {
-        GestureLockControls(locked, lock::toggle, lock::takeTip, swipesOff, lock::toggleSwipes)
+    return remember(lock, padlock, swipesOff) {
+        GestureLockControls(padlock, lock::takeTip, swipesOff, lock::toggleSwipes)
     }
 }

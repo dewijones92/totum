@@ -61,6 +61,12 @@ class WhyItStoppedTest {
     }
 
     @Test
+    fun `protection is told apart from a missing decoder`() = listOf(
+        PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED,
+    ).forEach { code -> assertEquals("$code", Kind.PROTECTED, kindOf(code, false, "video/avc")) }
+
+    @Test
     fun `anything else is passed on as it is`() {
         assertEquals(Kind.OTHER, kindOf(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED, true, "audio/mp4a-latm"))
         assertEquals(Kind.OTHER, kindOf(PlaybackException.ERROR_CODE_UNSPECIFIED, false, null))

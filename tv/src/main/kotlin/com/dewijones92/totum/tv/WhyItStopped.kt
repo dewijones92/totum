@@ -19,6 +19,7 @@ internal fun kindOf(
         else -> TvFailure.Kind.OTHER
     }
     errorCode in DECODING -> TvFailure.Kind.DECODER
+    errorCode in PROTECTION -> TvFailure.Kind.PROTECTED
     else -> TvFailure.Kind.OTHER
 }
 
@@ -35,4 +36,5 @@ private val NO_DECODER = setOf(
     PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
 )
 private val READING = 3_000..3_999
-private val DECODING = 4_000..4_999
+internal val DECODING = 4_000..4_999
+private val PROTECTION = 6_000..6_999

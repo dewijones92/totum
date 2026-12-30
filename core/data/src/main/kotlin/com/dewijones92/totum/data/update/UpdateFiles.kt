@@ -27,10 +27,29 @@ public class UpdateFiles(
         .mapNotNull { card -> runCatching { releaseFrom(card.readText(), TOTUM_REPOSITORY) }.getOrNull() }
         .mapNotNull { release ->
             val apk = apkOf(release)
-            val whole = apk.isFile
-            val bytes = if (whole) apk.length() else apk.partialDownload().length()
-            HeldUpdate(release, bytes, whole).takeIf { bytes > 0 }
+            val part = apk.partialDownload().length()
+            val pieces = apk.inPieces().length()
+            when {
+                apk.isFile -> HeldUpdate(release, apk.length(), whole = true).takeIf { it.bytes > 0 }
+                pieces > part -> heldInPieces(release, apk, pieces)
+                part > 0 -> HeldUpdate(release, part, whole = false)
+                else -> null
+            }
         }
+
+    /** Without its note nobody knows what of it was fetched, so it is no reason to finish it first. */
+    private fun heldInPieces(release: Release, apk: File, bytes: Long): HeldUpdate {
+        val note = runCatching { apk.inPieces().noteBeside().readText() }.getOrNull()
+        val (fetched, toFetch) = note?.let { fetchedOf(it, bytes) } ?: (0L to null)
+        return HeldUpdate(release, bytes, whole = false, fetched, toFetch)
+    }
+
+    /** How many bytes too few are free to fetch [release]. Zero when there is room, or when nobody knows its size. */
+    public fun missingRoomFor(release: Release): Long {
+        val size = release.apk?.sizeBytes ?: return 0
+        val here = held().firstOrNull { it.release.version == release.version }?.bytes ?: 0
+        return (size - here - folder().usableSpace).coerceAtLeast(0)
+    }
 
     public fun keepOnly(kept: List<Release>) {
         val names = kept.map(::nameOf)

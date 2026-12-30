@@ -31,6 +31,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.AnswerSharedPages
 import com.dewijones92.totum.R
+import com.dewijones92.totum.SharedPages
 import com.dewijones92.totum.cast.DeviceSends
 import com.dewijones92.totum.cast.words
 import com.dewijones92.totum.common.Diag
@@ -44,6 +45,7 @@ import com.dewijones92.totum.domain.ReelStart
 import com.dewijones92.totum.navigation.TabNews
 import com.dewijones92.totum.navigation.TabSeenStore
 import com.dewijones92.totum.navigation.TopLevelDestination
+import com.dewijones92.totum.parts.PartRequests
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.tell.Message
@@ -51,6 +53,7 @@ import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.MessagePlace
 import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.ask.AnswerAskRequests
 import com.dewijones92.totum.ui.common.BannerVisibility
 import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.Dock
@@ -61,7 +64,6 @@ import com.dewijones92.totum.ui.common.LocalAnimationsHidden
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalQueueSkip
 import com.dewijones92.totum.ui.common.MessageBar
-import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.ShellBannerEndsInPictureInPicture
@@ -90,8 +92,11 @@ import com.dewijones92.totum.ui.playlist.AnswerLibraryRequests
 import com.dewijones92.totum.ui.podcasts.PodcastsScreen
 import com.dewijones92.totum.ui.queue.DockShown
 import com.dewijones92.totum.ui.queue.GroupDownloadAsk
+import com.dewijones92.totum.ui.queue.GroupMenuInThePlayer
 import com.dewijones92.totum.ui.queue.QueueScreen
+import com.dewijones92.totum.ui.queue.refinesTheOrder
 import com.dewijones92.totum.ui.queue.rememberDockShown
+import com.dewijones92.totum.ui.queue.rememberPhoneSurface
 import com.dewijones92.totum.ui.settings.DriveBackupPrompt
 import com.dewijones92.totum.ui.shorts.ShortsReelScreen
 import com.dewijones92.totum.ui.videos.VideosScreen
@@ -118,10 +123,11 @@ fun AppShell(
      */
     askForNotifications: @Composable () -> Unit = { RequestNotificationPermissionOnce() },
     openPlayerRequest: Int = 0,
-    openMusicPage: MusicPage? = null,
 ) {
     var selected by rememberSaveable { mutableStateOf(TopLevelDestination.Videos) }
     var showFullPlayer by rememberSaveable { mutableStateOf(false) }
+    // Not the same as asked for: with nothing playing there is no player to see, and the page below is in front.
+    var playerShown by remember { mutableStateOf(false) }
     var shortsReel by remember { mutableStateOf<ReelStart?>(null) }
     // "Go to channel" / "Go to podcast" work from ANY row because the shell hosts the destination once.
     val pages = remember { ShellPages() }
@@ -149,28 +155,21 @@ fun AppShell(
 
     val messages = rememberPlaceOfTheShell(container)
     val openPlayer = remember { { showFullPlayer = !container.kidLock.locked.value } }
-    // The callback, not the gate, checks search: gating on it would reopen
-    // the player when search closes (the gate flipping back on reads as a
-    // fresh request), while checking inside only suppresses the opening an
-    // external search would otherwise cause by clearing the reel.
-    OpenVideoOnLandscape(
-        shell?.hasVideo == true,
-        shell?.itemId?.value,
-        shortsReel == null,
-        onOpen = { if (!tabs.showSearch) openPlayer() },
-    )
+    val reelsPlace = remember { ReelsPlace() }
+    LandscapeOpensTheVideo(shell, reelOpen = shortsReel != null, reelsPlace, tabs, pages, openPlayer)
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
-    LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
     AnswerCastStarts(container.nearbyDevices.sends, container.teller)
     val uncover: (String) -> Unit = remember {
         {
                 why ->
             Diag.log("nav", "$why: closing player=$showFullPlayer shorts=${shortsReel != null} tab=${selected.name}")
             showFullPlayer = false
+            reelsPlace.askedFor(reelWasOpen = shortsReel != null)
             shortsReel = null
+            container.orderPicks.closeRefine(why)
         }
     }
-    AnswerShellRequests(container, tabs, pages, uncover) { selected = TopLevelDestination.Library }
+    AnswerShellRequests(container.sharedPages, tabs, pages, uncover) { selected = TopLevelDestination.Library }
 
     ProvideShellLocals(container, videoBounds, openPlayer, tabs, selected, offers, { showFullPlayer = false }) {
         val openSource: (MediaSource) -> Unit = remember {
@@ -182,7 +181,9 @@ fun AppShell(
         }
         ProvidePlayStates(container, onOpenSource = openSource) {
             Box(modifier = modifier.fillMaxSize()) {
-                val shellCovered = showFullPlayer || shortsReel != null || pages.open
+                val refining = refinesTheOrder(container)
+                val pageCovered = playerShown || shortsReel != null
+                val shellCovered = pageCovered || pages.open || refining
                 ShellScaffold(
                     container,
                     banners,
@@ -195,11 +196,13 @@ fun AppShell(
                 ) { shortsReel = it }
 
                 // Same as the Videos tab's overlays: back should close the channel, not quit.
-                ShellOverlays(container, pages)
+                CompositionLocalProvider(LocalAnimationsHidden provides pageCovered) { ShellOverlays(container, pages) }
                 // Full player overlays the whole app (above the mini player + nav) when
                 // expanded; the mini player keeps the audio/video running underneath.
                 if (showFullPlayer) {
-                    PlayerHost(shell != null, controller, container, watchViewModel) { showFullPlayer = false }
+                    PlayerHost(shell != null, controller, container, watchViewModel, { playerShown = it }) {
+                        showFullPlayer = false
+                    }
                 }
 
                 // The Shorts reel is a full-screen overlay (above the nav + mini player),
@@ -218,9 +221,48 @@ fun AppShell(
     }
 }
 
+/**
+ * The callback, not the gate, looks at the pages: gating on them would open the player when a page closes, because the
+ * gate flipping back on reads as a fresh request. What took the place of the reel was asked for, a page or a tab.
+ */
 @Composable
-private fun AnswerShellRequests(
-    container: AppContainer,
+internal fun LandscapeOpensTheVideo(
+    shell: ShellPlayback?,
+    reelOpen: Boolean,
+    reelsPlace: ReelsPlace,
+    tabs: TabNavigation,
+    pages: ShellPages,
+    openPlayer: () -> Unit,
+) {
+    LaunchedEffect(reelOpen) { if (reelOpen) reelsPlace.reelOpened() }
+    OpenVideoOnLandscape(shell?.hasVideo == true, shell?.itemId?.value, enabled = !reelOpen) { turned ->
+        val wasTaken = reelsPlace.wasTaken()
+        val pageInFront = if (turned) tabs.showSearch else wasTaken || tabs.anyPageOpen || pages.open
+        if (!pageInFront) openPlayer()
+    }
+}
+
+/**
+ * Whether something that was asked for took the place of the reel. Asked for each time and answered once, because
+ * Downloads and a playlist are shown by the Library tab itself, so no page says that they are open.
+ */
+internal class ReelsPlace {
+    private var taken = false
+
+    fun askedFor(reelWasOpen: Boolean) {
+        if (reelWasOpen) taken = true
+    }
+
+    fun reelOpened() {
+        taken = false
+    }
+
+    fun wasTaken(): Boolean = taken.also { taken = false }
+}
+
+@Composable
+internal fun AnswerShellRequests(
+    sharedPages: SharedPages,
     tabs: TabNavigation,
     pages: ShellPages,
     uncover: (String) -> Unit,
@@ -232,9 +274,14 @@ private fun AnswerShellRequests(
         onLibrary()
         pages.clear()
     }
-    AnswerSharedPages(container.sharedPages) { page ->
+    AnswerSharedPages(sharedPages) { page ->
         uncover("shared page asked for")
         pages.show(page, tabs)
+    }
+    AnswerAskRequests { from ->
+        uncover("Ask asked for")
+        pages.clear()
+        tabs.openAsk(from)
     }
     ClearShellForExternalSearch(tabs) {
         uncover("external search asked for")
@@ -322,7 +369,10 @@ private fun ShellScaffold(
                     selected,
                     container.playbackController::togglePlayPause,
                     onExpand = onExpand,
-                    onSelect = tabs.choosing(onSelect),
+                    onSelect = tabs.choosing { tab: TopLevelDestination ->
+                        PartRequests.movedOn("a tab was chosen")
+                        onSelect(tab)
+                    },
                     onSkipNext = LocalQueueSkip.current?.next ?: {},
                 )
             },
@@ -457,10 +507,16 @@ private fun PlayerHost(
     controller: PlaybackController,
     container: AppContainer,
     watchViewModel: WatchViewModel,
+    onShown: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val dock = rememberDockShown(container.targets)
     val remote = (dock as? DockShown.Remote)?.remote
+    val shown = remote != null || phonePlaying
+    DisposableEffect(shown) {
+        onShown(shown)
+        onDispose { onShown(false) }
+    }
     when {
         remote != null -> TargetPlayerHost(container, remote, onDismiss)
         phonePlaying -> FullPlayerHost(controller, container, watchViewModel, onDismiss)
@@ -531,6 +587,8 @@ private fun FullPlayerFor(
             currentIndex,
             container.sleepTimer,
             state.chapters,
+            container.songWords,
+            container.karaoke,
         )
     ) {
         FullPlayerOverlay(
@@ -542,6 +600,10 @@ private fun FullPlayerFor(
                 onToggle = watchViewModel::toggleReplies,
                 onLoadMore = watchViewModel::loadMoreReplies,
                 onWanted = watchViewModel::loadComments,
+                onRetry = watchViewModel::retryComments,
+                onSelectSort = watchViewModel::selectCommentSort,
+                onLoadMoreComments = watchViewModel::loadMoreComments,
+                onRetryReplies = watchViewModel::retryReplies,
             ),
             related = related,
             watchActions = rememberWatchActions(watchViewModel),
@@ -551,9 +613,13 @@ private fun FullPlayerFor(
             onPlayRelated = watchViewModel::playRelated,
             actions = actions,
             toggles = playbackToggles(state, actions, container, settings)
-                .copy(singer = singerSwitch(container, playing)),
+                .copy(singer = singerSwitch(container, playing), volumes = volumesControl(container, playing)),
             lock = lock,
-            queue = upNextControls(container.playbackQueue, upNext),
+            queue = upNextControls(container.playbackQueue, upNext).copy(
+                groupMenu = { group, open, onClose ->
+                    GroupMenuInThePlayer(container, rememberPhoneSurface(container), group, open, onClose)
+                },
+            ),
             onMore = { showItemSheet = true }.takeIf { playing != null },
         )
     }

@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
+import com.dewijones92.totum.playback.BrokenStreams
 import com.dewijones92.totum.playback.StreamFailure
 import com.dewijones92.totum.playback.StreamRecovery
 import com.dewijones92.totum.playback.fake.FakePlaybackController
@@ -77,10 +78,10 @@ class TappingAFailedItemAgainTest {
      * chasing a bug that was not there.
      */
     private fun recoveryFor(queue: PlaybackQueue) = StreamRecovery(
-        failures = controller.streamFailures,
+        broken = BrokenStreams(controller.streamFailures, controller.jumps),
         onSabrStalled = {},
         replay = queue::replayCurrent,
-        moveOn = { queue.playNextInQueue() },
+        nothingIsLeft = queue::nothingIsLeftOfTheStream,
         freshStarts = queue.freshStarts,
         isPlaying = { id -> controller.state.value?.let { it.itemId == id && it.isPlaying } == true },
         forgetResolved = queue::forgetResolved,

@@ -31,6 +31,11 @@ concurrency:
 permissions:
   contents: read
 
+# Without it each compiled Python file has the time of the build in it, and 6 MB of every update are new for nothing
+# (ADR 348). It only has to be there: the compiler then writes a sum of the source instead of a time.
+env:
+  SOURCE_DATE_EPOCH: "1767225600"
+
 jobs:
   changes:
     name: What changed (Totum)
@@ -104,17 +109,30 @@ jobs:
           mkdir -p evidence
           tools/cast-bench/screen/queue-screen.sh "${RUNNER_TEMP}/screen-shots" 2>&1 | tee evidence/screen-queue-checks.txt
 
+      - name: Play a film on the page over links that are slow, stop and fail
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          tools/ci/apt-install.sh ffmpeg
+          mkdir -p evidence
+          python3 -u tools/cast-bench/screen/slow-link-check.py core/cast/src/main/resources/screen.html \
+            "${RUNNER_TEMP}/slow-link-shots" 2>&1 | tee evidence/screen-slow-link-checks.txt
+
       - name: Collect the pictures of the page
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
           mkdir -p evidence
-          for names in queue-pc:screen-queue-wide queue-idle:screen-queue-nothing-loaded queue-narrow:screen-queue-phone-width relay/queue-pc:screen-queue-served-by-a-tablet; do
+          for names in queue-pc:screen-queue-wide queue-idle:screen-queue-nothing-loaded queue-narrow:screen-queue-phone-width relay/queue-pc:screen-queue-served-by-a-tablet queue-playing-here:screen-video-here; do
             shot="${RUNNER_TEMP}/screen-shots/${names%%:*}.png"
             if [ -f "$shot" ]; then
               cp "$shot" "evidence/${names#*:}.png"
             else
               echo "dewidebug no ${names%%:*}.png: the run ended before that picture was taken"
             fi
+          done
+          for name in slow-link stood-still; do
+            shot="${RUNNER_TEMP}/slow-link-shots/${name}.png"
+            if [ -f "$shot" ]; then cp "$shot" "evidence/screen-${name}.png"; else echo "dewidebug no ${name}.png"; fi
           done
 
       - name: Keep the pictures and the checks as evidence for the pull request
@@ -404,7 +422,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Reads the caches of the other jobs and writes none: together they are over the 10 GB the repository may keep.
+      # Reads the caches of the other jobs and writes none of its own but the TV app's sound decoder, which is about 3 MB:
+      # together they are over the 10 GB the repository may keep.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
@@ -423,6 +442,38 @@ jobs:
           if [ -n "${now}" ] && [ "${now}" = "${before}" ]; then build=false; fi
           echo "the TV app: build=${build} [made of ${now:-unknown}, published ${before:-none}]"
           echo "build=${build}" >> "$GITHUB_OUTPUT"
+
+      # The sounds a TV cannot decode by itself (ADR 324). Before the key is unpacked, because it runs a source from outside,
+      # checked against its SHA-256. Kept from one release to the next, so that only the first one after a change to it waits.
+      # Without it the TV keeps the app it has.
+      - name: What is the TV app's own sound decoder made of?
+        id: tv-sound-made-of
+        if: ${{ steps.tv.outputs.build != 'false' }}
+        run: echo "key=tv-sound-arm-$(tools/ffmpeg/build-media3-ffmpeg.sh --made-of)" >> "$GITHUB_OUTPUT"
+
+      - name: Is it there already?
+        id: tv-sound-kept
+        if: ${{ steps.tv.outputs.build != 'false' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: lib/media3-ffmpeg/build/ffmpeg/jniLibs
+          key: ${{ steps.tv-sound-made-of.outputs.key }}
+
+      - name: Build the TV app's own sound decoder
+        id: tv-sound
+        if: ${{ steps.tv.outputs.build != 'false' && steps.tv-sound-kept.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 8
+        run: tools/ffmpeg/build-media3-ffmpeg.sh armeabi-v7a arm64-v8a
+
+      - name: Keep it for the next release
+        if: ${{ steps.tv-sound.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: lib/media3-ffmpeg/build/ffmpeg/jniLibs
+          key: ${{ steps.tv-sound-made-of.outputs.key }}
 
       # Only this step and the build's are given the key. A part of it that is missing stops the job here, so that nothing
       # is ever built with another key instead: no installed Totum would accept that APK as an update.
@@ -455,12 +506,15 @@ jobs:
           TOTUM_PHOTOS_CLIENT_ID: ${{ secrets.TOTUM_PHOTOS_CLIENT_ID }}
           TOTUM_PHOTOS_CLIENT_SECRET: ${{ secrets.TOTUM_PHOTOS_CLIENT_SECRET }}
           BUILD_TV: ${{ steps.tv.outputs.build }}
+          TV_SOUND: ${{ steps.tv-sound-kept.outputs.cache-hit == 'true' && 'kept' || steps.tv-sound.outcome }}
         run: |
           version="-PversionCode=$((100 + GITHUB_RUN_NUMBER)) -PversionName=0.1.${GITHUB_RUN_NUMBER} -PgitSha=${GITHUB_SHA:0:7}"
-          ./gradlew :app:assembleRelease --no-daemon ${version}
+          ./gradlew :app:assembleRelease --no-daemon ${version} -PphoneOnly
           # The TV app comes second, in at most eight minutes, and whatever goes wrong with it is a warning: the phone
           # app's APK is made by then and its release goes on without the TV app's (ADR 297).
-          if [ "${BUILD_TV}" != false ]; then
+          if [ "${BUILD_TV}" != false ] && [ "${TV_SOUND}" != success ] && [ "${TV_SOUND}" != kept ]; then
+            echo "::warning::the TV app's sound decoder was not built (${TV_SOUND}), so the TV keeps the version it has"
+          elif [ "${BUILD_TV}" != false ]; then
             began=$SECONDS
             timeout -k 10 480 ./gradlew :tv:assembleRelease --no-daemon ${version} \
               || echo "::warning::the TV app was not built, so the TV keeps the version it has"
@@ -557,9 +611,64 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # What changed, as the comments of the pull requests tell it (ADR 356). A list that cannot be made never holds back a
+  # release: every step here may fail, so the job is green all the same, and the release then lists its commits. It runs
+  # code of the shared rules, so it is not in the job with the signing key, nor in one whose token may write.
+  whats-new:
+    name: What is new, in plain words
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.totum != 'false' }}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Fetch the whole history, and only this script's files
+        uses: actions/checkout@v7
+        continue-on-error: true
+        timeout-minutes: 4
+        with:
+          fetch-depth: 0
+          sparse-checkout: tools/ci
+
+      - name: Fetch the shared rules, which read the comments
+        uses: actions/checkout@v7
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          repository: dewijones92/semel-scriptum-ubique-valet
+          path: shared-rules
+
+      - name: Make the list
+        id: list
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 tools/ci/whats-new.py --repo "${GITHUB_REPOSITORY}" --head "${GITHUB_SHA}"
+          --version "0.1.${GITHUB_RUN_NUMBER}" --rules shared-rules --out "${RUNNER_TEMP}/whats-new"
+
+      - name: Hand the list to the job that publishes the release
+        if: ${{ steps.list.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          name: whats-new
+          path: ${{ runner.temp }}/whats-new/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Say so when there is no list
+        if: ${{ !cancelled() && steps.list.outcome != 'success' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: echo "::warning::there is no list of what is new in plain words, so this release lists its commits. The steps above say why"
+
   publish:
     name: Publish the release (canary channel)
-    needs: [build, signed]
+    needs: [build, signed, whats-new]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.signed.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -572,6 +681,30 @@ jobs:
           name: release
           path: release
 
+      - name: Fetch what is new in plain words
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          name: whats-new
+          path: whats-new
+
+      # GitHub refuses a text of more than 125,000 characters, and with it the release.
+      - name: Tell what is new in plain words, or keep the list of commits
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          if jq -e '.format == 1 and (.changes | length) > 0' whats-new/whats-new.json > /dev/null \
+            && [ "$(head -n 1 whats-new/whats-new.md)" = "## What's new" ] \
+            && [ "$(wc -c < whats-new/whats-new.md)" -lt 100000 ]; then
+            { sed "/^## What's new\$/,\$d" release/release-notes.md; cat whats-new/whats-new.md; } > told.md
+            mv told.md release/release-notes.md
+            mv whats-new/whats-new.json release/whats-new.json
+            echo "the release tells what is new in plain words"
+          else
+            echo "::warning::no usable list of what is new in plain words, so the release keeps its list of commits"
+          fi
+
       # A real tag per build, not a rolling one. Obtainium's default version string for a
       # GitHub source is the release TAG, so a permanently-fixed `latest` meant the
       # version never appeared to change and an update was only ever detected by
@@ -583,8 +716,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          set -- totum.apk totum-mapping.txt totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh
+          if [ -f whats-new.json ]; then set -- "$@" whats-new.json; fi
           gh release create "v0.1.${GITHUB_RUN_NUMBER}" \
-            totum.apk totum-mapping.txt totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh \
+            "$@" \
             --target "${GITHUB_SHA}" \
             --title "Totum main tip (0.1.${GITHUB_RUN_NUMBER})" \
             --notes-file release-notes.md \
@@ -615,7 +750,7 @@ jobs:
 
   promote:
     name: Promote to Latest (stable channel)
-    needs: [changes, verify-sponsorblock, verify-mock-youtube, screen-page, instrumented, instrumented-count, build, signed, publish]
+    needs: [changes, verify-sponsorblock, verify-mock-youtube, screen-page, instrumented, instrumented-count, build, signed, whats-new, publish]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-26.04
     permissions:

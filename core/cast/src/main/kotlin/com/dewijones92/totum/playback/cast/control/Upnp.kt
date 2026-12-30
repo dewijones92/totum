@@ -16,12 +16,16 @@ public class UpnpAnswer(public val status: Int, public val body: String)
 public interface UpnpHttp {
     public fun get(url: String): UpnpAnswer
     public fun post(url: String, headers: Map<String, String>, body: String): UpnpAnswer
+
+    /** The same way out of the phone, for a question that may not take longer than this. */
+    public fun within(timeoutMs: Int): UpnpHttp = this
 }
 
 public class JdkUpnpHttp(
     private val timeoutMs: Int = TIMEOUT_MS,
     private val connectMs: Int = timeoutMs,
     private val followsRedirects: Boolean = true,
+    private val openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) : UpnpHttp {
 
     override fun get(url: String): UpnpAnswer = exchange(url, "GET", emptyMap(), null)
@@ -29,8 +33,11 @@ public class JdkUpnpHttp(
     override fun post(url: String, headers: Map<String, String>, body: String): UpnpAnswer =
         exchange(url, "POST", headers, body)
 
+    override fun within(timeoutMs: Int): UpnpHttp =
+        JdkUpnpHttp(timeoutMs, minOf(connectMs, timeoutMs), followsRedirects, openConnection)
+
     private fun exchange(url: String, method: String, headers: Map<String, String>, body: String?): UpnpAnswer {
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val connection = openConnection(URL(url))
         try {
             connection.requestMethod = method
             connection.connectTimeout = connectMs
@@ -180,9 +187,11 @@ public class UpnpSoap(private val http: UpnpHttp) {
 }
 
 public object Didl {
+    private const val SEC = " xmlns:sec=\"http://www.sec.co.kr/\""
 
     public const val MUSIC: String = "object.item.audioItem.musicTrack"
     public const val VIDEO: String = "object.item.videoItem"
+    public const val PHOTO: String = "object.item.imageItem.photo"
 
     public fun item(
         title: String,
@@ -190,18 +199,27 @@ public object Didl {
         protocolInfo: String,
         upnpClass: String,
         file: FileFacts? = null,
+        subtitles: SubtitlesBeside? = null,
     ): String =
         "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
             "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
-            "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
+            "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"${if (subtitles == null) "" else SEC}>" +
             "<item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
             "<dc:title>${UpnpXml.escape(title)}</dc:title>" +
             "<upnp:class>$upnpClass</upnp:class>" +
             "<res protocolInfo=\"${UpnpXml.escape(protocolInfo)}\"${facts(file)}>${UpnpXml.escape(url)}</res>" +
-            "</item></DIDL-Lite>"
+            "${beside(subtitles)}</item></DIDL-Lite>"
+
+    /** The standard has a second resource for them. Some makes read only the element that one of them added. */
+    private fun beside(subtitles: SubtitlesBeside?): String {
+        if (subtitles == null) return ""
+        val url = UpnpXml.escape(subtitles.url)
+        return "<res protocolInfo=\"http-get:*:${UpnpXml.escape(subtitles.type)}:*\">$url</res>" +
+            "<sec:CaptionInfoEx sec:type=\"srt\">$url</sec:CaptionInfoEx>"
+    }
 
     public fun protocolInfo(mime: String, file: FileFacts? = null): String =
-        "http-get:*:$mime:${if (file == null) "*" else DlnaFile.FEATURES}"
+        "http-get:*:$mime:${file?.kind?.let(DlnaFile::featuresOf) ?: "*"}"
 
     private fun facts(file: FileFacts?): String {
         val duration = file?.durationMs?.takeIf { it > 0 }
@@ -216,8 +234,12 @@ public object DlnaFile {
     private const val ANY_BYTES_CAN_BE_ASKED_FOR = "DLNA.ORG_OP=01"
     private const val NOT_CONVERTED = "DLNA.ORG_CI=0"
     private const val HOW_IT_MAY_BE_FETCHED = "DLNA.ORG_FLAGS=01700000000000000000000000000000"
+    private const val ALL_OF_IT_AT_ONCE = "DLNA.ORG_FLAGS=00F00000000000000000000000000000"
 
     public const val FEATURES: String = "$ANY_BYTES_CAN_BE_ASKED_FOR;$NOT_CONVERTED;$HOW_IT_MAY_BE_FETCHED"
+    private const val OF_A_PHOTO = "$ANY_BYTES_CAN_BE_ASKED_FOR;$NOT_CONVERTED;$ALL_OF_IT_AT_ONCE"
+
+    public fun featuresOf(file: FileKind): String = if (file.still) OF_A_PHOTO else FEATURES
 }
 
 public object UpnpTime {

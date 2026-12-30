@@ -13,6 +13,7 @@ import com.dewijones92.totum.ytdlp.PlayerWarmth
 import com.dewijones92.totum.ytdlp.VideoSearchResult
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.bridge.parseChannel
+import com.dewijones92.totum.ytdlp.bridge.parseChosen
 import com.dewijones92.totum.ytdlp.bridge.parseDownloadCompletion
 import com.dewijones92.totum.ytdlp.bridge.parseEngineState
 import com.dewijones92.totum.ytdlp.bridge.parseExtraction
@@ -102,12 +103,14 @@ public class ProcessYtDlpEngine(
                 request.sponsorBlockCategories.joinToString(","),
             ),
         ).collect { line ->
-            if (line.startsWith(PROGRESS)) {
-                val (done, total, eta) = line.removePrefix(PROGRESS).trim('[', ']').split(',')
-                    .map { it.trim().toLongOrNull() ?: 0 }
-                emit(DownloadEvent.Progress(done, total.takeIf { it > 0 }, eta))
-            } else {
-                last = line
+            when {
+                line.startsWith(CHOSEN) -> emit(parseChosen(line.removePrefix(CHOSEN)))
+                line.startsWith(PROGRESS) -> {
+                    val (done, total, eta) = line.removePrefix(PROGRESS).trim('[', ']').split(',')
+                        .map { it.trim().toLongOrNull() ?: 0 }
+                    emit(DownloadEvent.Progress(done, total.takeIf { it > 0 }, eta))
+                }
+                else -> last = line
             }
         }
         emit(parseDownloadCompletion(request.url, last) { File(it) })
@@ -128,6 +131,7 @@ public class ProcessYtDlpEngine(
 private fun List<String>.asJsonArray(): String =
     joinToString(",", "[", "]") { "\"" + it.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" }
 
+private const val CHOSEN = "CHOSEN "
 private const val PROGRESS = "PROGRESS "
 private const val NANOS_PER_MS = 1_000_000L
 private const val WARM_LOGGED_CHARS = 400

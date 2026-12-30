@@ -555,6 +555,84 @@ class BadLinkDownloadOptionsTest(unittest.TestCase):
             self.assertLess(waits[0], 5, f"{kind} first retry is quick: {waits}")
 
 
+class WhatCameTest(unittest.TestCase):
+    """The app is told which format is fetched, and what there was when nothing fitted (ADR 345)."""
+
+    FILMS = [
+        {"format_id": "18", "vcodec": "avc1", "acodec": "mp4a", "height": 360},
+        {"format_id": "37", "vcodec": "avc1", "acodec": "mp4a", "height": 1080},
+        {"format_id": "247", "vcodec": "vp9", "acodec": "none", "height": 720},
+    ]
+    SOUND = {
+        "format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus", "tbr": 127.6,
+        "filesize_approx": 41000000.4, "language": "en", "duration": 2580,
+    }
+
+    def _download(self, formats, picks):
+        module, stub = _bridge_with_stubbed_ytdlp()
+
+        class Listener:
+            def __init__(self):
+                self.chosen, self.order = [], []
+
+            def onChosen(self, facts):
+                self.chosen.append(json.loads(facts))
+                self.order.append("chosen")
+
+            def onProgress(self, *_):
+                self.order.append("progress")
+
+            def stopped(self):
+                return False
+
+        def extract_info(ydl, url, download=False):
+            picked = list(ydl.format_selector({"formats": formats}))
+            if not picked:
+                raise stub.utils.DownloadError("Requested format is not available")
+            for info in picked:
+                for status in ("downloading", "downloading", "finished"):
+                    for hook in ydl.options["progress_hooks"]:
+                        hook({"status": status, "downloaded_bytes": 1, "total_bytes": 2, "info_dict": info})
+            return {"id": "x", "requested_downloads": [{"filepath": "/tmp/x.webm"}]}
+
+        def selector(ctx):
+            yield from (f for f in ctx["formats"] if f["format_id"] in picks)
+
+        stub.YoutubeDL.format_selector = staticmethod(selector)
+        stub.YoutubeDL.extract_info = extract_info
+        listener = Listener()
+        result = json.loads(module.download("https://x.test/v", "/tmp", "ba", listener, None, ""))
+        return result, listener
+
+    def test_the_format_is_told_once_and_before_its_first_byte(self):
+        result, listener = self._download([*self.FILMS, self.SOUND], {"251"})
+
+        self.assertTrue(result["ok"], result)
+        self.assertEqual("chosen", listener.order[0])
+        self.assertEqual([{
+            "id": "251", "carries": "sound", "ext": "webm", "vcodec": "none", "acodec": "opus", "kbps": 128,
+            "height": None, "bytes": 41000000, "language": "en", "seconds": 2580,
+            "offered": {"sound": 1, "film": 2, "picture": 1},
+        }], listener.chosen)
+
+    def test_a_film_of_two_files_is_told_once_for_each(self):
+        _, listener = self._download([*self.FILMS, self.SOUND], {"247", "251"})
+
+        self.assertEqual(["picture", "sound"], [told["carries"] for told in listener.chosen])
+
+    def test_nothing_that_fits_is_a_failure_that_says_what_there_was(self):
+        result, listener = self._download(self.FILMS, set())
+
+        self.assertFalse(result["ok"])
+        self.assertEqual({"sound": 0, "film": 2, "picture": 1}, result["none_fitted"])
+        self.assertEqual([], listener.chosen)
+
+    def test_a_codec_nobody_knows_counts_as_there(self):
+        _, listener = self._download([{"format_id": "0"}], {"0"})
+
+        self.assertEqual("film", listener.chosen[0]["carries"])
+
+
 class OnlyTriesWithoutANewByteAreCountedTest(unittest.TestCase):
     def _download(self, steps):
         module, stub = _bridge_with_stubbed_ytdlp()

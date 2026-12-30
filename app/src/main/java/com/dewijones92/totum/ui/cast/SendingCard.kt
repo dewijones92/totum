@@ -1,16 +1,8 @@
 package com.dewijones92.totum.ui.cast
 
-import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -33,8 +24,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.SoundOffer
 import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.needsALook
+import com.dewijones92.totum.playback.cast.control.SoundSent
+import com.dewijones92.totum.ui.common.Fold
+import com.dewijones92.totum.ui.common.LocalFolds
+import com.dewijones92.totum.ui.common.Opener
 import com.dewijones92.totum.ui.common.rememberCopier
 import kotlinx.coroutines.delay
 
@@ -54,17 +50,24 @@ internal fun SendingSentence(words: String, open: Boolean, onToggle: (() -> Unit
 @Composable
 internal fun SendingInFull(sending: Sending, paused: Boolean, modifier: Modifier = Modifier) {
     val words = rememberSendingWords()
-    val card = LocalSendingCardOpen.current
-    val open by card.open.collectAsStateWithLifecycle()
+    val folds = LocalFolds.current
+    val opened by folds.open.collectAsStateWithLifecycle()
+    val open = Fold.SENDING in opened
     Column(modifier) {
-        SendingSentence(words.sentence(sending, paused), open, onToggle = { card.set(!open) })
+        SendingSentence(words.sentence(sending, paused), open, onToggle = { folds.set(Fold.SENDING, !open) })
         if (open) SendingDetails(sending, words, paused)
     }
 }
 
 /** Everything that is known about it, in words. */
 @Composable
-internal fun SendingDetails(sending: Sending, words: SendingWords, paused: Boolean, modifier: Modifier = Modifier) {
+internal fun SendingDetails(
+    sending: Sending,
+    words: SendingWords,
+    paused: Boolean,
+    modifier: Modifier = Modifier,
+    onSound: ((SoundSent) -> Unit)? = null,
+) {
     val parts = remember(sending, words) { words.parts(sending) }
     val copy = rememberCopier()
     val what = stringResource(R.string.sending_copied_what)
@@ -79,12 +82,37 @@ internal fun SendingDetails(sending: Sending, words: SendingWords, paused: Boole
                 part.lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
+        val offer = sending.soundOffer
+        if (offer != null && onSound != null) TheOtherSound(offer, onSound)
         TextButton(
             onClick = { copy(words.allOf(sending, System.currentTimeMillis(), paused), what) },
             modifier = Modifier.testTag(SENDING_COPY_TAG),
         ) {
             Text(stringResource(R.string.sending_copy))
         }
+    }
+}
+
+/** The one choice about the sound of a film. It is remembered for the device. */
+@Composable
+private fun TheOtherSound(offer: SoundOffer, onSound: (SoundSent) -> Unit) {
+    val (label, what, choice) = when (offer) {
+        SoundOffer.SEND_THE_ORIGINAL -> Triple(
+            R.string.sending_sound_send_original,
+            R.string.sending_sound_send_original_what,
+            SoundSent.ORIGINAL,
+        )
+        SoundOffer.CONVERT_IT -> Triple(
+            R.string.sending_sound_convert,
+            R.string.sending_sound_convert_what,
+            SoundSent.CONVERTED,
+        )
+    }
+    Column {
+        TextButton(onClick = { onSound(choice) }, modifier = Modifier.testTag(SENDING_SOUND_TAG)) {
+            Text(stringResource(label))
+        }
+        Text(stringResource(what), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -130,26 +158,6 @@ private fun nowWhile(itGoesOn: Boolean): Long {
 }
 
 @Composable
-private fun Opener(
-    open: Boolean,
-    onToggle: () -> Unit,
-    @StringRes show: Int,
-    @StringRes hide: Int,
-    modifier: Modifier = Modifier,
-    content: @Composable (Modifier) -> Unit,
-) {
-    val label = stringResource(if (open) hide else show)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = modifier.heightIn(min = TOUCH).clickable(onClickLabel = label, onClick = onToggle),
-    ) {
-        content(Modifier.weight(1f))
-        Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = label)
-    }
-}
-
-@Composable
 private fun PartTitle(title: String) {
     Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
 }
@@ -157,6 +165,6 @@ private fun PartTitle(title: String) {
 const val SENDING_SENTENCE_TAG: String = "sending-sentence"
 const val SENDING_DETAILS_TAG: String = "sending-details"
 const val SENDING_STEPS_TAG: String = "sending-steps"
+const val SENDING_SOUND_TAG: String = "sending-sound"
 const val SENDING_COPY_TAG: String = "sending-copy"
-private val TOUCH = 48.dp
 private const val SECOND_MS = 1_000L

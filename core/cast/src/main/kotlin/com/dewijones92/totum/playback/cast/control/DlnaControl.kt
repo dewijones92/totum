@@ -37,6 +37,9 @@ public class DlnaControl(
 
     @Volatile private var deviceVolume: Int? = null
 
+    @Volatile override var whyFailed: WhyItFailed? = null
+        private set
+
     private val watch = RendererWatch(
         label,
         clock,
@@ -142,17 +145,29 @@ public class DlnaControl(
     override fun takes(file: FileKind): TakesFile =
         SinkList(listed).spellingOf(file.type)?.let(TakesFile::As) ?: TakesFile.No(NoOriginal.NOT_ON_ITS_LIST)
 
+    override fun hears(sound: String): Takes = SinkList(listed).hears(sound)
+
+    override val readsSubtitlesBeside: Takes get() = SinkList(listed).readsSubtitles()
+
+    override val saysItTakes: String? get() = listed.ifBlank { null }
+
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean): Unit =
         load(CastLoad(url, contentType, title, startAtMs, picture))
 
     override fun load(what: CastLoad) {
         watch.beforeLoad()
+        whyFailed = null
         val shown = what.picture && picturesListed
         val mime = what.contentType.takeIf { what.file != null } ?: hlsMimeFrom(listed, shown) ?: what.contentType
-        val upnpClass = if (shown) Didl.VIDEO else Didl.MUSIC
-        val described = Didl.item(what.title, what.url, Didl.protocolInfo(mime, what.file), upnpClass, what.file)
+        val upnpClass = when {
+            what.file?.kind?.still == true -> Didl.PHOTO
+            shown -> Didl.VIDEO
+            else -> Didl.MUSIC
+        }
+        val described =
+            Didl.item(what.title, what.url, Didl.protocolInfo(mime, what.file), upnpClass, what.file, what.subtitles)
         try {
-            runCatching { transport("Stop", by = patientSoap) }
+            letGoOfWhatPlays()
             transport(
                 "SetAVTransportURI",
                 "CurrentURI" to what.url,
@@ -162,6 +177,7 @@ public class DlnaControl(
             transport("Play", "Speed" to "1", by = patientSoap)
         } catch (e: java.io.IOException) {
             Diag.warn("cast-target", "$label: load of \"${what.title}\" was refused: ${e.message}")
+            whyFailed = notReached(descriptionUrl, e)
             watch.refused()
             return
         }
@@ -169,16 +185,43 @@ public class DlnaControl(
         val whole = what.file?.let { " whole=${it.bytes} bytes, ${it.durationMs ?: "unknown"}ms" }.orEmpty()
         Diag.log(
             "cast-target",
-            "$label: DLNA load sent as $mime $upnpClass from=${what.startAtMs}ms$whole \"${what.title}\"",
+            "$label: DLNA load sent as $mime $upnpClass from=${what.startAtMs}ms$whole " +
+                "subtitles beside it=${what.subtitles?.run { language ?: "und" } ?: "none"} \"${what.title}\"",
         )
     }
+
+    /**
+     * A device that is still letting go of the old film when the new address comes can play the sound of the new one
+     * and leave the last picture of the old one standing, and it does not tell. So it is asked until it has stopped.
+     */
+    private fun letGoOfWhatPlays() {
+        val began = System.nanoTime()
+        var answer = "nothing, for the Stop was not taken"
+        try {
+            transport("Stop", by = patientSoap)
+            answer = "nothing, though it took the Stop"
+            val took = System.nanoTime()
+            do {
+                val leftMs = STOPS_WITHIN_MS - msSince(took)
+                val inTime = UpnpSoap(http.within(leftMs.coerceAtLeast(ASKED_EVERY_MS).toInt()))
+                answer = said("GetTransportInfo", inTime)["CurrentTransportState"].orEmpty()
+                val asksAgain = answer !in HAS_STOPPED && msSince(took) < STOPS_WITHIN_MS
+                if (asksAgain) Thread.sleep(ASKED_EVERY_MS)
+            } while (asksAgain)
+        } catch (e: java.io.IOException) {
+            answer += " (${e.message})"
+        }
+        Diag.log("cast-target", "dewidebug $label: ${msSince(began)}ms after it was told to stop it says \"$answer\"")
+    }
+
+    private fun msSince(nanos: Long): Long = (System.nanoTime() - nanos) / NANOS_IN_MS
 
     public fun poll(readVolumeToo: Boolean = false) {
         watch.poll(readVolumeToo)
     }
 
-    private fun said(question: String): Map<String, String> =
-        transport(question).ifEmpty { throw java.io.IOException("$question was answered with nothing") }
+    private fun said(question: String, by: UpnpSoap = soap): Map<String, String> =
+        transport(question, by = by).ifEmpty { throw java.io.IOException("$question was answered with nothing") }
 
     private fun look(): RendererSnapshot {
         val state = said("GetTransportInfo")
@@ -190,7 +233,7 @@ public class DlnaControl(
             state = when (transportState) {
                 "PLAYING" -> RendererState.PLAYING
                 "PAUSED_PLAYBACK" -> RendererState.PAUSED
-                "STOPPED", "NO_MEDIA_PRESENT" -> RendererState.OVER
+                in HAS_STOPPED -> RendererState.OVER
                 else -> RendererState.OTHER
             },
             positionMs = placeMs ?: 0,
@@ -272,11 +315,15 @@ public class DlnaControl(
 
     public companion object {
         private const val POLL_MS = 1_000L
-        private const val LOAD_TIMEOUT_MS = 20_000
+        private const val STOPS_WITHIN_MS = 3_000L
+        private const val ASKED_EVERY_MS = 50L
+        private const val NANOS_IN_MS = 1_000_000L
+        private val HAS_STOPPED = setOf("STOPPED", "NO_MEDIA_PRESENT")
+        public const val LOAD_TIMEOUT_MS: Int = 20_000
         private const val SINK_LOGGED = 240
         private const val MAX_PERCENT = 100
         private val HTTP_OK = 200..299
-        private val HLS_MIMES = setOf(
+        public val HLS_MIMES: Set<String> = setOf(
             "application/vnd.apple.mpegurl",
             "application/x-mpegurl",
             "audio/mpegurl",

@@ -37,7 +37,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.tell.teller
 
-private fun openVpnSettings(context: Context) {
+internal fun openVpnSettings(context: Context) {
     runCatching {
         context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.onFailure {

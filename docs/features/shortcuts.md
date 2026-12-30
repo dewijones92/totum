@@ -3,7 +3,7 @@ title: Shortcuts — pin anything; a pin plays at once
 kind: feature
 status: shipped
 area: library
-updated: 2026-12-24
+updated: 2026-12-29
 ---
 
 # Shortcuts
@@ -13,6 +13,7 @@ row at the top of the Music tab's home and of Library, and as icons on the phone
 the pin straight away; a video opens the full player. Every pinned and recent tile says what it is under its
 title (📻 Radio, 💿 Album, 🎵 Every song, 🔀 Shuffle all, 🎤 Artist, 🎵 Song …), because one artist's radio, album and
 songs all carry the artist's name (report 0.1.824: *"isn't the lists a bit ambiguous what is what?"*). Decisions: [ADR 28](../adr/0028-pins-and-home-screen-shortcuts.md).
+The parts of Totum itself (the clock, Stats …) get their icons from the same `HomeScreenShortcuts`: [parts](parts.md).
 Un-pinning and "Remove from Recently" offer Undo on the shell's snackbar and put the tile back in its slot
 (2026-11-06, [ADR 128](../adr/0128-undo-already-queued-and-not-for-me-share-the-queue-entry-seam.md)).
 
@@ -28,10 +29,11 @@ kept, travels in the backup and comes back with a restore
 |---|---|
 | The pin model and its codec | `app/…/pins/Pin.kt` |
 | Storage, backup | `pins/PinStore.kt`, `pins/PinBackup.kt` |
+| An icon that opens a page instead of playing (a [timer](clock.md)) | `pins/HomeScreenDoor.kt`, asked for and kept up to date by the same `HomeScreenShortcuts.requestPin` and `refresh` |
 | Playing a pin | `pins/PinPlayer.kt` (the tile menu's Shuffle and song-seed go through `PinTileActions`, which also records the pin reason) |
 | Home-screen and app-icon shortcuts (one dynamic Recently shortcut; the static ones, see [the recorder doc](totum-recorder.md), keep the other launcher slots) | `pins/HomeScreenShortcuts.kt`, `xml/shortcuts.xml`, `MainActivity.handlePinIntent` |
 | What a card says, where it is kept, and how much of a collection is | `ui/common/ItemCard.kt`, `ui/common/KeptLines.kt`, `pins/PinHoldings.kt` |
-| Rearranging | `ui/common/PinRearrange.kt`, `ui/common/DragGrip.kt` (shared with the queue), `PinStore.move` |
+| Rearranging | `ui/common/PinRearrange.kt`, `PinStore.move`; the list is `ui/common/RearrangeList.kt`, shared with the queue's Refine page, and `ui/common/DragGrip.kt` is shared with the queue too |
 | Menu entries, the row, the page toggles | `ui/common/Pins.kt`, `ui/common/PinnedRow.kt`, `MediaItemSheet.kt` |
 
 ## Tests

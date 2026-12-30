@@ -78,6 +78,23 @@ class KaraokePageTest {
     }
 
     @Test
+    fun `the parts are found with a file that starts with the song, and not with one that starts later`() = runTest {
+        val at = "https://songs.example/sing/songs/r7/tin-boat.json"
+        val film = file("film", "withSinger", "a.mp4")
+        assertNull("the page has no parts", lookUp().orNull()?.tracks)
+
+        val parts = """{"content":"piano","speed":"normal","key":"original","type":"audio/mpeg","samples":900,
+            "sampleRate":8000,"channels":2,"cutAtStart":0,"pieces":[{"address":"p.mp3","from":0,"samples":900}]}"""
+        fun withParts(film: String) = """{"format":1,"files":[$film],"tracks":[$parts]}"""
+        files[at] = withParts(film)
+        assertEquals(setOf(SongPart.PIANO), lookUp().orNull()?.tracks?.parts)
+
+        files[at] = withParts(film.dropLast(1) + ""","songStartsAt":2.5}""")
+        assertEquals("a.mp4", lookUp().orNull()?.choice?.file?.address?.value?.substringAfterLast('/'))
+        assertNull("the film starts before the song", lookUp().orNull()?.tracks)
+    }
+
+    @Test
     fun `the film with the singer, and the one without, are looked up in today's files`() = runTest {
         val with = requireNotNull(lookUp().orNull())
         val without = requireNotNull(lookUp(singer = Singer.OFF).orNull())

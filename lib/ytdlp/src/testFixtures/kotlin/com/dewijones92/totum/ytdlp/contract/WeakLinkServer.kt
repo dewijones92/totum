@@ -26,8 +26,8 @@ private const val SHOWN = 3
 internal fun YtDlpEngine.fetching(url: String, ended: (DownloadEvent) -> Unit): Unit =
     inAFolder { ended(eventsOf(url, it).last()) }
 
-internal fun YtDlpEngine.eventsOf(url: String, dir: File): List<DownloadEvent> = runBlocking {
-    withTimeout(ATTEMPT_MS) { download(DownloadRequest(HttpUrl.of(url), dir, formatId = "b")).toList() }
+internal fun YtDlpEngine.eventsOf(url: String, dir: File, asking: String = "b"): List<DownloadEvent> = runBlocking {
+    withTimeout(ATTEMPT_MS) { download(DownloadRequest(HttpUrl.of(url), dir, formatId = asking)).toList() }
 }
 
 internal fun inAFolder(work: (File) -> Unit) {
@@ -82,6 +82,8 @@ internal class WeakLinkServer(
         asked += path
         val out = client.getOutputStream()
         when {
+            path == ONLY_FILMS -> out.list(FILMS)
+            path == FILMS_AND_SOUND -> out.list(PICTURES_AND_SOUND)
             path.endsWith(".m3u8") -> out.playlist(middle = path.removeSuffix(".m3u8"))
             path == GONE -> out.head("404 Not Found", "text/plain", 0)
             from == null -> out.head("200 OK", "video/mp4", SIZE)
@@ -105,9 +107,12 @@ internal class WeakLinkServer(
         write(ByteArray(minOf(bytes, SIZE - from)))
     }
 
-    private fun OutputStream.playlist(middle: String) {
-        val list = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n" +
-            listOf(FIRST, middle, LAST).joinToString("") { "#EXTINF:4,\n$it\n" } + "#EXT-X-ENDLIST\n"
+    private fun OutputStream.playlist(middle: String) = list(
+        "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n" +
+            listOf(FIRST, middle, LAST).joinToString("") { "#EXTINF:4,\n$it\n" } + "#EXT-X-ENDLIST\n",
+    )
+
+    private fun OutputStream.list(list: String) {
         head("200 OK", "application/vnd.apple.mpegurl", list.length)
         write(list.toByteArray())
     }
@@ -128,7 +133,19 @@ internal class WeakLinkServer(
         const val GONE = "gone.ts"
         const val FIRST = "first.ts"
         const val LAST = "last.ts"
+        const val ONLY_FILMS = "films.m3u8"
+        const val FILMS_AND_SOUND = "films-and-sound.m3u8"
         const val SIZE = 400_000
+        private val HEIGHTS = listOf(360, 1080, 144)
+
+        private fun heights(more: String) = HEIGHTS.joinToString("") { height ->
+            "#EXT-X-STREAM-INF:BANDWIDTH=${height}000,RESOLUTION=${height * 16 / 9}x$height," +
+                "CODECS=\"avc1.42001e,mp4a.40.2\"$more\n$height.m3u8\n"
+        }
+
+        private val FILMS = "#EXTM3U\n" + heights("")
+        private val PICTURES_AND_SOUND = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"One\"," +
+            "LANGUAGE=\"en\",DEFAULT=YES,URI=\"sound.m3u8\"\n" + heights(",AUDIO=\"a\"")
         private const val BACKLOG = 16
         private val RANGE = Regex("""^range: bytes=(\d+)-""", RegexOption.IGNORE_CASE)
     }

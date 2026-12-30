@@ -16,7 +16,7 @@ updated: 2026-12-25
   [ADR 124](0124-work-apps-are-snoozed-outside-work-hours.md) (Work apps),
   [ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)
   (an older or failed answer cannot replace a newer one)
-- Source: eleven faults found by reading the code on 24 December 2026, while Dewi is away. None came from a report. The
+- Source: eleven faults found by reading the code on 24 December 2026. None came from a report. The
   choices are Claude's.
 
 ## Context

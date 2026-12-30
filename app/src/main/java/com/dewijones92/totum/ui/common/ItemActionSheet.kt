@@ -29,6 +29,7 @@ internal fun ItemActionSheet(
     onDismiss: () -> Unit,
     pillar: MediaKind = item.pillar,
     queued: QueuedRowActions? = null,
+    inGroup: RowGroup? = null,
 ) {
     val actions = LocalItemActions.current ?: return
     val readyAhead = LocalReadyAhead.current
@@ -60,7 +61,7 @@ internal fun ItemActionSheet(
         onMoveToBottom = queued?.onMoveToBottom,
         onPlayingAfterThis = queued?.onPlayingAfterThis,
         onSetPlayed = { played -> actions.setPlayed(item.id, played) },
-        played = playStateOf(item.id).isPlayed,
+        playedActions = PlayedSheetActions.forState(playStateOf(item.id)),
         onDismiss = onDismiss,
         extras = sheetExtrasFor(
             item,
@@ -68,7 +69,7 @@ internal fun ItemActionSheet(
                 ?.let { start -> { start(item) } },
             onStartDiscover = LocalStartDiscover.current?.takeIf { item.discoverSeed() != null }
                 ?.let { start -> { start(item) } },
-        ),
+        ).copy(group = inGroup),
     )
 }
 

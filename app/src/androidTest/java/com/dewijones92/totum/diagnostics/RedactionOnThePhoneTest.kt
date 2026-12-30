@@ -19,8 +19,13 @@ class RedactionOnThePhoneTest {
     @Test
     fun leavingOutTheRulesThatCannotMatchRedactsTheSame() {
         listOf(false, true).forEach { keepIdentifiers ->
-            val quick = ReportRedactor(AwkwardText.SECRETS, AwkwardText.HOSTS, keepIdentifiers)
-            val everyRule = EveryRuleRedactor(AwkwardText.SECRETS, AwkwardText.HOSTS, keepIdentifiers)
+            val quick = ReportRedactor(AwkwardText.SECRETS, AwkwardText.HOSTS, keepIdentifiers, AwkwardText.NAMES)
+            val everyRule = EveryRuleRedactor(
+                AwkwardText.SECRETS,
+                AwkwardText.HOSTS,
+                keepIdentifiers,
+                AwkwardText.NAMES,
+            )
             val different = AwkwardText.samples(SAMPLES, seed = 349)
                 .filter { quick.redact(it) != everyRule.redact(it) }.take(MOST_SHOWN).toList()
 

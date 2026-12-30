@@ -36,7 +36,7 @@ internal data class QueueActions(
 )
 
 @Stable
-internal class GroupCollapse(private val folded: MutableState<Set<String>>) {
+internal class GroupCollapse(private val folded: MutableState<Set<String>>, private val place: QueuePlace) {
     val collapsedIds: Set<String> get() = folded.value
 
     fun isCollapsed(id: String): Boolean = id in collapsedIds
@@ -45,6 +45,7 @@ internal class GroupCollapse(private val folded: MutableState<Set<String>>) {
 
     fun toggle(id: String) {
         val collapsing = id !in collapsedIds
+        place.folding { it == id }
         Diag.log(
             "queue",
             "${if (collapsing) "collapsed" else "expanded"} group $id (${collapsedIds.size} collapsed before)"
@@ -52,7 +53,11 @@ internal class GroupCollapse(private val folded: MutableState<Set<String>>) {
         folded.value = if (collapsing) collapsedIds + id else collapsedIds - id
     }
 
+    /** [change] moves or removes the group, and says whether it changed anything. */
+    fun leaving(id: String, change: () -> Boolean) = place.leaving(id, change)
+
     fun toggleAll(ids: Set<String>) {
+        place.folding { it in ids }
         folded.value = collapseAllLogged(ids, collapsedIds)
     }
 }
@@ -108,9 +113,6 @@ internal fun rememberQueueActions(
     orderPicks: OrderPicks,
 ): QueueActions {
     val scope = rememberCoroutineScope()
-    val startAgain = rememberStartGroupAgain(changes)
-    val itemActions = LocalItemActions.current
-    val phone = surface.phone
     return QueueActions(
         surface = surface,
         changes = changes,
@@ -121,31 +123,52 @@ internal fun rememberQueueActions(
         onDownload = { item -> container.downloadChooser.request(item) },
         onDownloadVideo = { item -> container.downloadChooser.request(item, videoOnly = true) },
         onDeleteDownload = { id -> scope.launch { container.downloadManager.deleteSoon(id) } },
-        forGroup = { id ->
-            GroupHeaderActions(
-                onToggle = { groups.toggle(id) },
-                onRemove = { changes.make(QueueEdit.RemoveGroup(id)) },
-                onMove = { changes.make(QueueEdit.MoveGroupTo(id, it)) },
-                onShuffle = shuffles.inside(id),
-                onShuffleAndPlay = shuffles.andPlay(id),
-                onSetDownload = phone?.takeIf { surface.snapshot.hasAudioOnlyFetchIn(id) }
-                    ?.let { tools -> { on -> tools.onSetDownload(id, on) } },
-                onPullNew = phone?.takeIf { id.startsWith("shuffle:") }
-                    ?.let { tools -> { scope.launch { changes.say(tools.onPullNew(id)) } } },
-                onSort = { changes.sort(it, id) },
-                onSelect = { selection.selectAll(changes.queue.now().idsIn(id)) },
-                onStartAgain = { startAgain(id) },
-                onPickDownloads = { pickDownloads(container, changes.queue.now(), id) }
-                    .takeIf { changes.queue.now().hasDownloadsIn(id) },
-                homeAhead = phone?.homeAheadOf?.invoke(id),
-                onKeepAtHome = phone?.onKeepAtHome?.let { keep -> { count -> keep(id, count) } },
-                onShare = itemActions?.let { actions -> { changes.queue.now().giveGroup(id, actions::shareList) } },
-                onSendToPhone = itemActions?.takeIf { phone != null }
-                    ?.let { actions -> { changes.queue.now().giveGroup(id, actions::sendToPhone) } },
-                onTune = phone?.onTune.takeIf { id == phone?.liveRadioGroup },
-            )
-        },
+        forGroup = rememberGroupActions(container, surface, changes, shuffles, groups, selection),
     )
+}
+
+/** What can be done with a group. Where there is no list to fold or to select in, [groups] and [selection] are null. */
+@Composable
+internal fun rememberGroupActions(
+    container: AppContainer,
+    surface: QueueSurface,
+    changes: QueueChanges,
+    shuffles: QueueShuffles,
+    groups: GroupCollapse? = null,
+    selection: Selection? = null,
+): (String) -> GroupHeaderActions {
+    val scope = rememberCoroutineScope()
+    val startAgain = rememberStartGroupAgain(changes)
+    val itemActions = LocalItemActions.current
+    val phone = surface.phone
+    fun leaving(id: String, edit: QueueEdit) {
+        val change = { changes.make(edit)?.changed == true }
+        if (groups == null) change() else groups.leaving(id, change)
+    }
+    return { id ->
+        GroupHeaderActions(
+            onToggle = { groups?.toggle(id) },
+            onRemove = { leaving(id, QueueEdit.RemoveGroup(id)) },
+            onMove = { to -> leaving(id, QueueEdit.MoveGroupTo(id, to)) },
+            onShuffle = shuffles.inside(id),
+            onShuffleAndPlay = shuffles.andPlay(id),
+            onSetDownload = phone?.takeIf { surface.snapshot.hasAudioOnlyFetchIn(id) }
+                ?.let { tools -> { on -> tools.onSetDownload(id, on) } },
+            onPullNew = phone?.takeIf { id.startsWith("shuffle:") }
+                ?.let { tools -> { scope.launch { changes.say(tools.onPullNew(id)) } } },
+            onSort = { changes.sort(it, id) },
+            onSelect = selection?.let { chosen -> { chosen.selectAll(changes.queue.now().idsIn(id)) } },
+            onStartAgain = { startAgain(id) },
+            onPickDownloads = { pickDownloads(container, changes.queue.now(), id) }
+                .takeIf { changes.queue.now().hasDownloadsIn(id) },
+            homeAhead = phone?.homeAheadOf?.invoke(id),
+            onKeepAtHome = phone?.onKeepAtHome?.let { keep -> { count -> keep(id, count) } },
+            onShare = itemActions?.let { actions -> { changes.queue.now().giveGroup(id, actions::shareList) } },
+            onSendToPhone = itemActions?.takeIf { phone != null }
+                ?.let { actions -> { changes.queue.now().giveGroup(id, actions::sendToPhone) } },
+            onTune = phone?.onTune.takeIf { id == phone?.liveRadioGroup },
+        )
+    }
 }
 
 private fun QueueSnapshot.hasAudioOnlyFetchIn(groupId: String) =

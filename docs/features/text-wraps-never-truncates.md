@@ -3,7 +3,7 @@ title: Text wraps — nothing in the app ends in three dots
 kind: feature
 status: shipped
 area: ui
-updated: 2026-11-28
+updated: 2026-12-27
 ---
 
 # Text wraps, everywhere
@@ -39,6 +39,7 @@ A cap that clips is still not wrapping, so each remaining one is declared, with 
 | `ActionsHeader` | 1 | A fixed string resource (the Queue title), kept at least its own width by `TitleAndActions`, so it cannot need a second line |
 | `SettingsScreen` diagnostics note | 6 | `minLines`/`maxLines` on a text **input**, which scrolls rather than truncating |
 | `FullPlayer` description | 4 collapsed | Collapses behind an explicit "Show more"; **clips** rather than dotting |
+| `CommentCard` comment text | 5 collapsed | Collapses long comments behind an explicit "Show more"; **clips** rather than dotting |
 
 The description is the only judgement call: it still hides most of a long show-notes block until
 you tap, but the overflow is `TextOverflow.Clip`, so nothing ends in dots and the affordance that

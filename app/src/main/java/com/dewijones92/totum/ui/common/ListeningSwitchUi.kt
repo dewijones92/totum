@@ -3,14 +3,11 @@ package com.dewijones92.totum.ui.common
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.di.AppContainer
@@ -23,20 +20,20 @@ val LocalListeningSwitch = compositionLocalOf<ListeningSwitchUi?> { null }
 
 @Composable
 fun SwitchListeningButton(from: String, modifier: Modifier = Modifier) {
-    val ui = LocalListeningSwitch.current ?: return
-    val to = ui.target ?: return
-    IconButton(onClick = { ui.onTap(from) }, modifier = modifier.testTag(switchListeningTag(from))) {
-        Icon(
-            if (to == Listening.MUSIC) Icons.Filled.MusicNote else Icons.Filled.Mic,
-            contentDescription = stringResource(
-                if (to == Listening.MUSIC) {
-                    PlaybackR.string.playback_switch_to_music
-                } else {
-                    PlaybackR.string.playback_switch_to_talk
-                },
-            ),
-        )
-    }
+    switchListeningItem(from)?.let { MoreItemIcon(it, modifier) }
+}
+
+@Composable
+internal fun switchListeningItem(from: String): MoreItem? {
+    val ui = LocalListeningSwitch.current ?: return null
+    val toMusic = (ui.target ?: return null) == Listening.MUSIC
+    return MoreItem(
+        label = stringResource(
+            if (toMusic) PlaybackR.string.playback_switch_to_music else PlaybackR.string.playback_switch_to_talk,
+        ),
+        icon = if (toMusic) Icons.Filled.MusicNote else Icons.Filled.Mic,
+        tag = switchListeningTag(from),
+    ) { ui.onTap(from) }
 }
 
 @Composable

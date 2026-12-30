@@ -55,8 +55,9 @@ internal fun activeModesFor(c: AppContainer): Flow<List<ActiveMode>> {
         c.mobileData.state,
         c.appPreferences.settings.map { it.dataLimitMb }.distinctUntilChanged(),
     ) { used, limitMb -> used.holdingBack(limitMb) }.distinctUntilChanged()
-    return combine(first, sleeping, limited) { inputs, asleep, overLimit ->
-        inputs.copy(sleepTimer = asleep, dataLimit = overLimit)
+    val timing = c.clock.view.map { memory -> memory.timers.any { it.running } }.distinctUntilChanged()
+    return combine(first, sleeping, limited, timing) { inputs, asleep, overLimit, timer ->
+        inputs.copy(sleepTimer = asleep, dataLimit = overLimit, timer = timer)
     }
         .map(::activeModesOf)
         .distinctUntilChanged()

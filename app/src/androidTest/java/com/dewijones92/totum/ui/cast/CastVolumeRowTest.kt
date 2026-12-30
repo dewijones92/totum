@@ -7,12 +7,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.Fold
+import com.dewijones92.totum.ui.common.Folds
+import com.dewijones92.totum.ui.common.LocalFolds
+import com.dewijones92.totum.ui.common.foldTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -25,6 +30,7 @@ class CastVolumeRowTest {
     val compose = createComposeRule()
 
     private val control = FakePlaybackController()
+    private val folds = Folds()
 
     private fun casting(volume: CastVolume?) = PlaybackState(
         itemId = MediaItemId("film"),
@@ -43,7 +49,10 @@ class CastVolumeRowTest {
     private fun show(state: PlaybackState, withControl: Boolean = true) {
         compose.setContent {
             TotumTheme {
-                CompositionLocalProvider(LocalScreenControl provides control.takeIf { withControl }) {
+                CompositionLocalProvider(
+                    LocalScreenControl provides control.takeIf { withControl },
+                    LocalFolds provides folds,
+                ) {
                     CastStrip(state)
                 }
             }
@@ -86,6 +95,8 @@ class CastVolumeRowTest {
         assertNull(control.castVolumeAsked)
 
         val slider = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
+        compose.onNode(slider).assertDoesNotExist()
+        compose.onNodeWithTag(foldTag(Fold.CAST_VOLUME)).performClick()
         compose.onNode(slider).performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
         compose.waitForIdle()
 

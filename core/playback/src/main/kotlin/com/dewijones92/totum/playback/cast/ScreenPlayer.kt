@@ -11,6 +11,7 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.SeekSteps
+import com.dewijones92.totum.playback.cast.control.PageFailure
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -33,11 +34,14 @@ internal class ScreenPlayer(
     private var wantsToPlay = false
     private var parameters = PlaybackParameters.DEFAULT
     private var tracks = TrackSelectionParameters.DEFAULT
-    private var asked = 0L
-    private var report: ScreenReport? = null
-    private var reportCountsFrom = 0L
+    private val place = PagePlace(now, goodbyeAtMs = ::goodbyeAtMs)
+    private val report: ScreenReport? get() = place.latest
     private var loads = 0L
     private val stale = StaleReports(now)
+    private var refusedLoad = 0L
+
+    var onRefused: (why: String) -> Unit = {}
+    var onBroke: (why: String) -> Unit = {}
 
     fun follow() {
         link.onReport = { id, latest ->
@@ -48,7 +52,8 @@ internal class ScreenPlayer(
                         if (ignored > 0) {
                             Diag.log(TAG, "the page reports load $loads again after $ignored stale report(s)")
                         }
-                        if (latest.atMs >= reportCountsFrom) report = latest
+                        place.heard(latest)
+                        tellARefusal(latest)
                     } else {
                         val verdict = stale.stale(latest.load, loads)
                         verdict.lines.forEach { Diag.log(TAG, it) }
@@ -58,6 +63,30 @@ internal class ScreenPlayer(
                 }
             }
         }
+    }
+
+    private fun goodbyeAtMs(): Long? = screenId?.let(link::screen)?.byeAtMs?.takeIf { it != 0L }
+
+    fun saidGoodbye(atMs: Long) {
+        place.saidGoodbye(atMs)
+        invalidateState()
+    }
+
+    /** What counts as playing changes with the time alone once a page falls silent. */
+    fun look() = invalidateState()
+
+    /** For a page that is gone for good. Returns what it last said, for the log. */
+    fun staysWhereItWasHeard(): String =
+        place.staysWhereItWasHeard(parameters.speed, lengthMs()).also { invalidateState() }
+
+    private fun lengthMs(): Long? = items.getOrNull(index)?.mediaMetadata?.durationMs
+
+    private fun tellARefusal(latest: ScreenReport) {
+        val failure = latest.error?.let(PageFailure::read) ?: return
+        if (latest.load == null || refusedLoad == loads) return
+        refusedLoad = loads
+        val why = failure.words().why
+        if (failure.kind == PageFailure.Kind.FORMAT) onRefused(why) else onBroke(why)
     }
 
     override fun getState(): State {
@@ -70,6 +99,13 @@ internal class ScreenPlayer(
             .setPlaybackParameters(parameters)
             .setTrackSelectionParameters(tracks)
             .setPlaybackState(playbackState(current))
+            .setPlaybackSuppressionReason(
+                if (place.isUnheard) {
+                    Player.PLAYBACK_SUPPRESSION_REASON_UNSUITABLE_AUDIO_OUTPUT
+                } else {
+                    Player.PLAYBACK_SUPPRESSION_REASON_NONE
+                },
+            )
         if (current != null) {
             builder.setPlaylist(
                 items.mapIndexed { i, item ->
@@ -96,12 +132,7 @@ internal class ScreenPlayer(
         }
     }
 
-    private fun positionNow(): Long {
-        val latest = report ?: return asked
-        val moving = latest.playing && !latest.buffering
-        val running = if (moving) ((now() - latest.atMs) * parameters.speed).toLong() else 0L
-        return (latest.positionMs + running).coerceAtLeast(0)
-    }
+    private fun positionNow(): Long = place.reachedMs(parameters.speed, lengthMs())
 
     override fun handleSetMediaItems(
         mediaItems: MutableList<MediaItem>,
@@ -110,8 +141,7 @@ internal class ScreenPlayer(
     ): ListenableFuture<*> {
         items = mediaItems.toList()
         index = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
-        asked = startPositionMs.takeIf { it != C.TIME_UNSET } ?: 0L
-        forgetReport()
+        place.askFor(startPositionMs.takeIf { it != C.TIME_UNSET } ?: 0L)
         if (prepared) load()
         return Futures.immediateVoidFuture()
     }
@@ -129,8 +159,8 @@ internal class ScreenPlayer(
     }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
-        asked = positionMs.takeIf { it != C.TIME_UNSET } ?: 0L
-        forgetReport()
+        val asked = (positionMs.takeIf { it != C.TIME_UNSET } ?: 0L).coerceAtLeast(0)
+        place.askFor(asked)
         if (mediaItemIndex != index && mediaItemIndex in items.indices) {
             index = mediaItemIndex
             load()
@@ -158,7 +188,7 @@ internal class ScreenPlayer(
 
     override fun handleStop(): ListenableFuture<*> {
         prepared = false
-        forgetReport()
+        place.forget()
         tell("""{"do":"stop"}""")
         return Futures.immediateVoidFuture()
     }
@@ -195,11 +225,6 @@ internal class ScreenPlayer(
                 ScreenLoad(loads, stream, positionNow(), wantsToPlay, parameters.speed, title, captionsWanted(tracks)),
             ),
         )
-    }
-
-    private fun forgetReport() {
-        report = null
-        reportCountsFrom = now()
     }
 
     private fun tell(command: String) {

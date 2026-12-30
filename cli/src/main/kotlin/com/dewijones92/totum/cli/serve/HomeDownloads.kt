@@ -12,10 +12,13 @@ import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DefaultDownloadManager
+import com.dewijones92.totum.data.download.DownloadOrigin
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.data.download.JsonDownloadStore
 import com.dewijones92.totum.data.download.RetryPlan
+import com.dewijones92.totum.data.download.kept
+import com.dewijones92.totum.data.download.withDownloadOrigin
 import com.dewijones92.totum.data.home.AccountHandover
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobRequest
@@ -31,6 +34,7 @@ import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
@@ -108,7 +112,7 @@ internal interface Home {
     suspend fun start(request: HomeJobRequest): Started
     suspend fun jobs(since: String? = null): HomeJobs
     suspend fun cancel(id: String)
-    suspend fun retry(id: String)
+    suspend fun retry(id: String, oneOfMany: Boolean)
     suspend fun fileOf(id: String): File?
     suspend fun receive(id: String, audioOnly: Boolean, declaredBytes: Long, body: InputStream): Received
     suspend fun signIn(handover: AccountHandover): Admission
@@ -181,6 +185,7 @@ internal class HomeDownloads(
         scope = scope,
         mayDelete = holds::ownsFile,
         heightOf = { file -> mediaTools?.let { withContext(Dispatchers.IO) { VideoHeightProbe(it).heightOf(file) } } },
+        disk = Dispatchers.IO,
     )
 
     private val posters = PosterRepair(store, posterFor)
@@ -225,6 +230,7 @@ internal class HomeDownloads(
             resolver = resolverFor(decodersOf[item.item.id.value].orEmpty()),
             transferClient = if (atHome) client else client.outsideOnly(mayReach),
             sabr = SabrRoute.NONE,
+            capToDeviceReach = false,
         )
         return if (torrent && atHome) ResetsTorrentsOnFailure(routes, torrServer::reset) else routes
     }
@@ -289,7 +295,9 @@ internal class HomeDownloads(
                 "maxHeight=${request.maxHeight} decoders=${request.decoders.size} free=${free() / GB}GB " +
                 "byHand=${request.byHand}",
         )
-        manager.download(item, request.audioOnly, request.maxHeight)
+        withDownloadOrigin(if (request.byHand) DownloadOrigin.HAND else DownloadOrigin.AUTOMATIC) {
+            manager.download(item, request.audioOnly, request.maxHeight)
+        }
         if (item.item.thumbnailUrl == null) scope.launch { posters.repair(manager.observeRecords().first()) }
         return Started.Accepted(item.item.id.value)
     }
@@ -299,8 +307,12 @@ internal class HomeDownloads(
     private suspend fun readJobs(): List<HomeJob> {
         val records = holds.forgetGone(manager.observeRecords().first())
         val plans = manager.retryPlans().first()
+        val facts = manager.facts().first()
         finished.keepOnly(records.mapNotNullTo(HashSet()) { (it.state as? DownloadState.Downloaded)?.localPath })
-        return records.map { it.toJob(plans[it.item.item.id], finished) }
+        return records.map { record ->
+            val id = record.item.item.id
+            record.toJob(plans[id], finished).copy(facts = facts[id]?.kept())
+        }
     }
 
     override suspend fun jobs(since: String?): HomeJobs {
@@ -330,7 +342,10 @@ internal class HomeDownloads(
 
     override suspend fun cancel(id: String): Unit = manager.delete(MediaItemId(id))
 
-    override suspend fun retry(id: String): Unit = manager.retry(MediaItemId(id))
+    override suspend fun retry(id: String, oneOfMany: Boolean) {
+        val item = MediaItemId(id)
+        if (oneOfMany) manager.retryMany(listOf(item)) else manager.retry(item)
+    }
 
     override suspend fun fileOf(id: String): File? = manager.observeDownloaded().first()
         .firstOrNull { it.playable.item.id.value == id }?.localPath?.let(::File)?.takeIf { it.isFile }
@@ -361,6 +376,10 @@ internal class HomeDownloads(
             return SegmentLookup.Answered(emptyList())
         }
         return sponsorBlock.lookup(videoId, categories)
+    }
+
+    fun forgetAddressOf(item: PlayableItem) {
+        (item.handle as? PlayHandle.Video)?.let { resolverFor(emptyList()).forget(it.watchUrl) }
     }
 
     suspend fun castOf(item: PlayableItem, picture: Boolean): CastItem? {
@@ -400,6 +419,7 @@ internal class HomeDownloads(
                 .map { CastRung(rewrite(it.videoUrl.value), it.height, it.codec, it.fps) },
             durationMs = item.item.duration?.inWholeMilliseconds,
             subtitles = subtitles,
+            picture = Picture.YES,
         )
     }
 

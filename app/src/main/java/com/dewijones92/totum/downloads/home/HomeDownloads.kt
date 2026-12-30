@@ -218,16 +218,21 @@ class HomeDownloads(
     }
 
     fun start(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean = false) {
-        if (client != null && !automatic) phoneDownloads.forgetCancelled(listOf(item.item.id))
-        scope.launch { startNow(item, choice, automatic) }
+        if (client != null && !automatic) acts.askedByHand(item.item.id, phoneDownloads)
+        scope.launch { sendHome(item, choice, automatic) }
     }
 
     suspend fun startNow(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean = false): Started {
+        if (client != null && !automatic) acts.askedByHand(item.item.id, phoneDownloads)
+        return sendHome(item, choice, automatic)
+    }
+
+    /** The wish is noted when it is made and not here, as a cancel can come before this has its turn. */
+    private suspend fun sendHome(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean): Started {
         val home = client ?: run {
             Diag.warn(TAG, "\"${item.item.title}\": no home server; not sent home")
             return Started.NoHomeServer
         }
-        if (!automatic) phoneDownloads.forgetCancelled(listOf(item.item.id))
         if (item.handle is PlayHandle.Video) handover.ensure(home)
         val request = HomeJobRequest(
             item.toBackup(),
@@ -517,7 +522,7 @@ class HomeDownloads(
     fun runningAmong(ids: Collection<MediaItemId>): List<MediaItemId> = acts.runningAmong(ids)
 
     fun cancelRunning(ids: Collection<MediaItemId>, why: String) =
-        acts.cancelRunning(ids, why, phoneDownloads::rememberCancelled)
+        acts.cancelRunning(ids, why, phoneDownloads)
 
     val copiesByItself: Boolean get() = phone.copyOnWifi()
 
@@ -601,9 +606,9 @@ class HomeDownloads(
         scope.launch { phoneDownloads.delete(id) }
     }
 
-    fun retry(id: MediaItemId) = acts.retry(listOf(id))
+    fun retry(id: MediaItemId) = acts.retry(listOf(id), oneOfMany = false)
 
-    fun retryMany(ids: Collection<MediaItemId>) = acts.retry(ids)
+    fun retryMany(ids: Collection<MediaItemId>) = acts.retry(ids, oneOfMany = true)
 
     fun forgetAccount() {
         handover.forget()

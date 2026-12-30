@@ -53,7 +53,13 @@ internal fun speedLabel(speed: Float): String =
 // Both pillars now: silence is handled by raising the playback rate, which retimes
 // audio and video together, so the old audio-only restriction is gone.
 @Composable
-internal fun SkipSilenceTile(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+internal fun SkipSilenceTile(
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    there: ChoiceThere? = null,
+) {
+    LogWhatItSays("skip silences", if (checked) "on" else "off", there)
     ToggleTile(
         Icons.Outlined.GraphicEq,
         stringResource(R.string.skip_silence),
@@ -61,6 +67,8 @@ internal fun SkipSilenceTile(checked: Boolean, onChange: (Boolean) -> Unit, modi
         onChange,
         modifier,
         disabledReason = unavailableReason(PlayerFeature.SKIP_SILENCE),
+        note = there?.words(onOrOff(checked)),
+        lit = checked && there.counts,
     )
 }
 
@@ -174,14 +182,20 @@ internal fun BoostControl(boost: VolumeBoost, onSetBoost: (VolumeBoost) -> Unit,
     }
 }
 
-private fun VolumeBoost.labelRes(): Int = when (this) {
+internal fun VolumeBoost.labelRes(): Int = when (this) {
     VolumeBoost.OFF -> R.string.boost_off
     VolumeBoost.AUTO -> R.string.boost_auto
     VolumeBoost.EVEN_OUT -> R.string.boost_even_out
 }
 
 @Composable
-internal fun SpeedTile(speed: Float, onSetSpeed: (Float) -> Unit, modifier: Modifier = Modifier) {
+internal fun SpeedTile(
+    speed: Float,
+    onSetSpeed: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    there: ChoiceThere? = null,
+) {
+    LogWhatItSays("speed", speedLabel(speed), there)
     PickerTile(
         icon = Icons.Outlined.Speed,
         label = stringResource(R.string.playback_speed),
@@ -190,24 +204,10 @@ internal fun SpeedTile(speed: Float, onSetSpeed: (Float) -> Unit, modifier: Modi
         options = PlaybackSpeeds,
         optionLabel = { speedLabel(it) },
         onSelect = onSetSpeed,
-        active = speed != 1f,
+        active = speed != 1f && there.counts,
         modifier = modifier,
         disabledReason = unavailableReason(PlayerFeature.SPEED),
-    )
-}
-
-@Composable
-internal fun BoostTile(boost: VolumeBoost, onSetBoost: (VolumeBoost) -> Unit, modifier: Modifier = Modifier) {
-    PickerTile(
-        icon = Icons.AutoMirrored.Outlined.VolumeUp,
-        label = stringResource(R.string.volume_boost),
-        shortLabel = stringResource(R.string.quick_boost),
-        current = boost,
-        options = VolumeBoost.entries,
-        optionLabel = { stringResource(it.labelRes()) },
-        onSelect = onSetBoost,
-        active = boost != VolumeBoost.OFF,
-        modifier = modifier,
+        note = there?.words(speedLabel(speed)),
     )
 }
 

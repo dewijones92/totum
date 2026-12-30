@@ -3,7 +3,7 @@ title: ⏻ Switch the LG off, put it on an input, and start Kodi on the Fire Sti
 kind: todo
 status: built 2026-11-20 (ADR 177, proved against a fake SSAP server and a fake adb shell); run on the real devices 2026-11-28, switch-off works, five defects fixed against the fakes the same day; the fixes are owed a real-TV run
 priority: medium
-updated: 2026-11-28
+updated: 2026-12-30
 ---
 
 # ⏻ Switch the LG off, put it on an input, and start Kodi on the Fire Stick
@@ -43,3 +43,8 @@ one the stick authorises.
 Done: a close the TV makes within two minutes of Totum's own successful switch off is logged at INFO as "the TV closed the
 connection as it switched off" and does not mark webOS unavailable (ADR 177, amended 2026-11-27). Still to see on the real LG:
 whether 1008 is what it sends every time, and how long after `turnOff` it comes.
+
+## Owed on the real devices (30 Dec 2026)
+
+A switch off through the stick when webOS does not answer, one tapped while the TV is still coming on, and the notification 10 minutes
+after a wake from away ([ADR 359](../adr/0359-a-phone-that-is-not-at-home-asks-before-it-wakes-a-device.md)). All three ran against stand-ins only.

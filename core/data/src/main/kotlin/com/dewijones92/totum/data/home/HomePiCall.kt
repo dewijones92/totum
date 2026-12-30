@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.home
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.data.ask.AskJson
+import com.dewijones92.totum.data.network.await
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.IOException
 
 public class HomePiCall(
@@ -17,6 +19,8 @@ public class HomePiCall(
     private val token: () -> String,
     private val diagTag: String = DEFAULT_TAG,
     private val misses: PiRouteMisses = PiRouteMisses.process,
+    /** False where an answer holds names, labels or addresses: then the log is told that it was bad, and not how. */
+    private val quotesAnswers: Boolean = true,
 ) {
     public suspend fun <T> call(
         what: String,
@@ -36,27 +40,43 @@ public class HomePiCall(
                 return@withContext HomeAnswer.No(NOT_SIGNED_IN)
             }
             val built = request().header(HomeServerAuth.HEADER, signedInToken).build()
+            val sent = client.newCall(built)
             try {
-                client.newCall(built).execute().use { response ->
-                    val text = response.body.string()
-                    if (response.isSuccessful) {
-                        runCatching { HomeAnswer.Ok(read(text)) }.getOrElse {
-                            Diag.warn(diagTag, "$what -> unreadable answer: ${text.take(LOGGED)}", it)
-                            HomeAnswer.No(MADE_NO_SENSE)
-                        }
-                    } else {
-                        Diag.warn(diagTag, "$what -> HTTP ${response.code}: ${text.take(LOGGED)}")
-                        val error = errorOf(text)
-                        val tooOld = isUnknownRoute(error)
-                        if (tooOld) misses.record(what)
-                        HomeAnswer.No(reasonFor(response.code, error), response.code, piTooOld = tooOld)
-                    }
+                // A cancel cuts off a question. A command may have been done already, so its answer is waited for.
+                if (built.method == "GET") {
+                    sent.await { answerOf(what, it, read) }
+                } else {
+                    sent.execute().use { answerOf(what, it, read) }
                 }
             } catch (e: IOException) {
                 Diag.warn(diagTag, "$what failed", e)
                 HomeAnswer.No(DID_NOT_ANSWER, unreachable = true)
             }
         }
+
+    private fun <T> answerOf(what: String, response: Response, read: (String) -> T): HomeAnswer<T> {
+        val text = response.body.string()
+        if (response.isSuccessful) {
+            return runCatching { HomeAnswer.Ok(read(text)) }.getOrElse {
+                val why = it.takeIf { quotesAnswers }
+                Diag.warn(diagTag, "$what -> unreadable answer: ${quoted(text)}", why)
+                HomeAnswer.No(MADE_NO_SENSE)
+            }
+        }
+        Diag.warn(diagTag, "$what -> HTTP ${response.code}: ${quoted(text)}")
+        val error = errorOf(text)
+        val tooOld = isUnknownRoute(error)
+        if (tooOld) misses.record(what)
+        return HomeAnswer.No(
+            reasonFor(response.code, error),
+            response.code,
+            piTooOld = tooOld,
+            notSetUp = NotSetUpAnswer.isSaidIn(text),
+        )
+    }
+
+    private fun quoted(answer: String): String =
+        if (quotesAnswers) answer.take(LOGGED) else "${answer.length} character(s), not quoted"
 
     private fun errorOf(text: String): String? =
         runCatching { AskJson.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()

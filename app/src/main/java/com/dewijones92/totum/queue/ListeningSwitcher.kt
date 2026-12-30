@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SwitchTarget
 import com.dewijones92.totum.domain.listening
 import com.dewijones92.totum.domain.switchTarget
+import com.dewijones92.totum.domain.toldTitle
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.pins.RecentActions
 import com.dewijones92.totum.playback.PlaybackController
@@ -39,7 +40,7 @@ class ListeningSwitcher(
                 if (to != mutableTarget.value) {
                     Diag.log(
                         TAG,
-                        "switch now goes to ${to ?: "nothing"} (playing ${item?.title})"
+                        "switch now goes to ${to ?: "nothing"} (playing ${item?.toldTitle})"
                     )
                 }
                 mutableTarget.value = to
@@ -59,7 +60,7 @@ class ListeningSwitcher(
         val target = switchTarget(snapshot.entries.map { it.item.item }, snapshot.currentIndex, lastOf.toMap())
         Diag.log(
             TAG,
-            "switch from $from: playing=${playing?.title} (${playing?.listening}) " +
+            "switch from $from: playing=${playing?.toldTitle} (${playing?.listening}) " +
                 "remembered=${lastOf.mapValues { it.value.value }} -> $target",
         )
         when (target) {

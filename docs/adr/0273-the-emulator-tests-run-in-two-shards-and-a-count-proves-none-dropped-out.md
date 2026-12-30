@@ -2,7 +2,7 @@
 title: The emulator tests run in two shards, and a count proves none dropped out
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # 273. The emulator tests run in two shards, and a count proves none dropped out
@@ -304,7 +304,11 @@ A trial on a real emulator (run 51735567553, 25 Dec 2026), on a temporary branch
   `connection terminated: read failed`.
 - **The test that was running in #137 was not shown to be the cause.** It writes 900 long log lines at once, and #137's log
   ends just as they were due. Run 215 times in a row, it never cost the link. That does not rule out a fault that comes
-  once in several hundred times. The test stays as it is; the next one that is lost will say more.
+  once in several hundred times. The test stayed as it was; the next one that is lost would say more.
+- **It came a second time, in the same test** (30 Dec 2026, #251, job 163162305919), and the kept logs say more. The 900 lines
+  were written in 42 ms, and 18 ms after the last one adb's service wrote `connection terminated: write failed`. That service
+  and Android's kernel had not restarted, and memory was not short. So the burst, which Gradle reads over adb as well, is the
+  likely cause and not a proven one. The test now writes 50 lines at a time with 20 ms between them. What it checks is the same.
 
 ## Another split was worked out, and left
 

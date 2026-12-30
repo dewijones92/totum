@@ -16,6 +16,8 @@ import com.dewijones92.totum.diagnostics.WaitReason
 import com.dewijones92.totum.diagnostics.WaitingReports
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.report.ReportStatusLine
+import com.dewijones92.totum.ui.report.WAITING_REPORTS_TAG
 import org.junit.Rule
 import org.junit.Test
 

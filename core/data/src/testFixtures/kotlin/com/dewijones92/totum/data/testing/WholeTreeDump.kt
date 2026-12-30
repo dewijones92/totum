@@ -27,7 +27,7 @@ public class WholeTreeDump(given: AppStateInputs, preferences: Map<String, Map<S
     private val inputs = given.copy(
         secrets = given.secrets + (preferences - kept.keys).values.flatMap { it.values }.filterIsInstance<String>(),
     )
-    private val redactor = EveryRuleRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true)
+    private val redactor = EveryRuleRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true, names = inputs.names)
 
     private val names = HashMap<String, String>()
 

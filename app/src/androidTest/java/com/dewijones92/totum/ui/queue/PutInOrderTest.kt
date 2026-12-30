@@ -37,6 +37,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.pickInMore
 import com.dewijones92.totum.ui.scrollListToText
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -92,8 +93,7 @@ class PutInOrderTest {
     }
 
     private fun startNumbering() {
-        compose.onNodeWithTag(PUT_IN_ORDER_TAG).performClick()
-        compose.waitForIdle()
+        compose.pickInMore(PUT_IN_ORDER_TAG)
     }
 
     @Test
@@ -155,6 +155,27 @@ class PutInOrderTest {
 
         assertEquals(listOf("now", "a", "b", "c", "d"), container.ids())
         compose.onNodeWithTag(PUT_IN_ORDER_BAR_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTapNumbersARowThatCannotPlayHereAndOutsideTheModeItStillDoesNothing() {
+        val container = phoneQueue()
+        val here = playable("elsewhere")
+        container.playbackQueue.enqueueAll(listOf(here.copy(item = here.item.copy(mediaUrl = null))))
+        show(container)
+        val playing = container.playbackQueue.state.value.currentIndex
+
+        tap("elsewhere")
+        assertEquals("it cannot play here", playing, container.playbackQueue.state.value.currentIndex)
+        startNumbering()
+        tap("elsewhere")
+        tap("b")
+
+        assertBadgeOn("elsewhere", 1)
+        assertBadgeOn("b", 2)
+        compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("now", "elsewhere", "b", "a", "c", "d"), container.ids())
     }
 
     private fun holdAndPick(id: String, number: Int) {

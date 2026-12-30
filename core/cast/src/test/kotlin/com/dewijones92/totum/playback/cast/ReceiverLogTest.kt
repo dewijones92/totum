@@ -46,6 +46,12 @@ class ReceiverLogTest {
     }
 
     @Test
+    fun `only an error about the kind of file is a refusal, and one about the network is not`() {
+        listOf(102, 104, 412, 420, 905).forEach { assertTrue("$it", ReceiverLog.isAboutTheFormat(it)) }
+        listOf(null, 101, 103, 301, 312, 321, 901, 999).forEach { assertFalse("$it", ReceiverLog.isAboutTheFormat(it)) }
+    }
+
+    @Test
     fun `only the first few requests are logged one by one`() {
         repeat(20) { log.sent() }
 

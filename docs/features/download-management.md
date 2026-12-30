@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # Managing downloads
@@ -24,6 +24,13 @@ updated: 2026-12-26
 > restart. It now writes first, publishes only on success, logs the failure (`dewidebug the download list … could not be
 > written`) and rethrows it to the caller. See also [ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md):
 > a playing YouTube audio stream is its own download, so the audio is no longer fetched twice.
+
+> 🚚 **A film deleted while it is being filed does not stay behind (2026-12-29).** On the Pi, a delete could read the film's old
+> place while the new one was already on the disk, or come between the move and the note of it: the row went and the film stayed,
+> with nothing that names it. Now whoever reads `JsonDownloadStore` waits for a change in hand, `DownloadStore.remove` says where the
+> file was by then and `DefaultDownloadManager` deletes it there too, and `FiledPlaces` deletes a film whose row went during its move
+> (`dewidebug … was deleted while it was filed`). A film with any row at all, also one that cannot be read, is left alone. Found by a test that went red
+> once and by reading, not on the Pi. Tests: `JsonDownloadStoreTest`, `AFileMovedWhileItIsDeletedTest`, `AFilmFiledWhereAnOlderOneWasTest`.
 
 > 🗂️ **A download list that cannot be read is kept, not forgotten (2026-12-04, [ADR 213](../adr/0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md)).**
 > `JsonDownloadStore` used to treat an unreadable `downloads.json` as empty and the first new job wrote `[]` over it. It now
@@ -263,6 +270,13 @@ still show a title.
 - **Test:** `DownloadGroupCardTest` now lays the list out 320 dp wide, and "a downloading row keeps real width for its title beside a
   long status" asserts the title is one line and wider than it is tall (the title is wrap-content, so its width is the width of its words, not a share of the list; old code gave 6 px wide, about 200 px tall). Run on the emulator by the orchestrator.
 
+## What acts on the list stays in reach (2026-12-28, ADR 326)
+
+- **The section chips, sort, filter, Try all again and Clear** are in the page's header. They slide away on scrolling down and come back with a
+  small scroll up. With TalkBack on or animations off they are the first row of the list, as before. Choosing a section starts at its top.
+- **The card of an open group of files stays at the top** while its files go by, in a short form: its name, how many files, and the fold. Closing
+  it there keeps your place and brings back the whole card, with its progress and its Cancel or Try again.
+
 ## A download file's name cannot be shared (2026-12-08, ADR 226)
 
 A file used to be named from the item id's `hashCode()`, so two ids that hash alike (`"Aa"` and `"BB"`) were fetched into one
@@ -460,10 +474,24 @@ selector log carries `deviceBestHeight=`. The same code runs for "At home" throu
 download logs that nothing falls back to the phone by itself. [ADR 194](../adr/0194-best-means-the-best-this-device-decodes-and-a-failure-says-why-and-offers-a-way-out.md).
 Test: `ABestDownloadIsTheBestThisDeviceDecodesTest`.
 
+**Since 28 December 2026 ([ADR 313](../adr/0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md)):**
+
+- The cap is on every download kept on this device: a height picked by hand, the copy taken from home, and the signed-in
+  fallback route too. It counts hardware reach, and only the codecs YouTube publishes at that height, so an AVC or HEVC
+  decoder that reaches 2160p no longer makes 4K VP9 look playable.
+- A copy meant for the Pi has no height cap: it is for the TVs. It still avoids the codecs the asking device cannot decode.
+- A YouTube copy at home that is taller than this device decodes is not streamed here; a smaller one comes from YouTube.
+  Listening, casting, and anything that comes in one size are unchanged. When the stream will not play (the video is gone, or
+  recovery gave up on it and no other picture is left), the taller copy is tried after all, with its picture. Only its sound plays
+  if this device then turns out not to show it.
+
+Tests: `HomeCopyRespectsDeviceReachTest`, `PlayRouteTest`, `ATallerCopyAtHomeIsTheLastWayLeftTest`, `PictureDecoderWatchTest`.
+
 ## A finished video remembers its height (2026-12-04, report #278, ADR 209)
 
 When `DefaultDownloadManager` records a finished video copy it asks one shared `VideoHeightProbe` (`:core:cast`, ffprobe on the
-first video stream) for the file's real height and stores it in `DownloadState.Downloaded.height`: the phone's Room column
+first video stream) for the file's real height (since 28 Dec 2026 its shorter side, so an upright 1080 × 1920 video is 1080p;
+heights stored earlier stay) and stores it in `DownloadState.Downloaded.height`: the phone's Room column
 `downloads.videoHeight` (schema 30, nullable), the Pi's JSON store, and the optional `HomeJob.height`. A sound-only copy never
 has one; a copy made before this change, or a file ffprobe could not read, says nothing about quality rather than guess (logged
 `dewidebug … height probe failed`). Rows and the About card show it (`📱 On this phone · Video · 720p · 412 MB`), and the item page can
@@ -481,3 +509,33 @@ of the size and version it was cut from; a rest that does not match is not joine
 on the Pi, a finished download whose row could not be written is written again until it is, and one deleted while its recovery
 waits for room stays deleted. On the phone a full disk is Room's own error, not an `IOException`, so there the row still waits
 for `recoverStranded()`.
+
+## Sound only is never a film by itself (2026-12-29, [ADR 345](../adr/0345-a-sound-only-download-never-fetches-a-film-by-itself.md))
+
+- **Where the sound is looked for:** the copy at home or the bytes of the playing stream, then yt-dlp's sound by itself, then the app's own signed-in
+  route, and only when none has it the smallest film that has sound. A site with one file per video still gives that file.
+- **A file far too big to be only the sound** of that length is noticed as soon as its size is known. What the app fetches by itself is stopped in its
+  first bytes and deleted. What you tapped goes on, and a message says how big it is, once.
+- **Under Failed** such a row says `🎬 There was only the whole film, 1.05 GB. Only its sound was wanted (at most …), so the film was not fetched`, with
+  **🎬 Fetch it anyway**. 🔁 Try all again, and a group tried again, look for the sound once more and fetch no film, whatever the row failed of
+  before. On the Pi's list the same words and the same rule.
+- **The log says once per file what comes**: `dewidebug <id> fetches 🎧 sound by itself, format 251, webm, … by yt-dlp [asked for its sound; offered …;
+  passed over: …]`. The pages say it too, see below.
+- Not tried on a phone. Tests: [the list](../tests/_index.md).
+
+## What a download is, on every page (2026-12-29, [ADR 346](../adr/0346-a-download-says-what-it-is.md))
+
+- **On the row:** `🎧 Sound only · Opus 128 kbit/s` or `🎬 Film · 1080p · H.264`, and under it how much of how much, the speed and the time left. Before
+  the file is known: `🎧 Sound only was asked for`, or `🎬 The film was asked for · at most 1080p`. A film that comes for its sound says
+  `🎬 A film, for its sound · 144p · H.264`. ℹ️ stands under the ✕ of a running row, and among the buttons of any other.
+- **ℹ️ Details:** codec, bitrate, container and format number, language, the route, what was tried before it, what there was to choose from, who asked,
+  when it began and ended, which try this is and what stopped the last one, the network it may use, where it is kept and the space left there. 📋 Copy takes
+  it all as text.
+  They stay open while the download goes from one section to the next.
+- **On top of the page:** how many run, wait and failed, on the phone and on the Pi, what is still to come, the space left on the phone and the mobile data
+  used today. What waits for Wi-Fi, for signal or for its next try counts as waiting.
+- **While a new copy is on its way** the finished row still tells the older one, and so it does when the new one fails or is cancelled.
+- **📱 On this phone:** the row names the file; Details are in the row's menu. A copy from before this change says nothing of it.
+- **🏠 On the Pi:** the same, from the Pi. A Pi that is not updated yet says only what it always said.
+- What is known outlives a restart (`download-facts.json`, the newest 1,000 that have ended). A deleted download takes its facts along.
+- Not tried on a phone. Tests: [the list](../tests/_index.md).

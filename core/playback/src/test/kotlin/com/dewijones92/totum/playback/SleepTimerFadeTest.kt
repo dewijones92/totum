@@ -297,6 +297,30 @@ class SleepTimerFadeTest {
         assertTrue(ended.single(), Regex("after \\d+ step").containsMatchIn(ended.single()))
     }
 
+    @Test
+    fun `a sound in the middle of the fade never makes the player louder than the fade`() = runTest {
+        controller.emitState(playing("ep"))
+        val timer = timer(fade = 20.seconds)
+        timer.start(20.seconds)
+        runCurrent()
+
+        moveTo(12_000)
+        val sound = controller.lowerForASound()
+        moveTo(15_000)
+        val during = controller.heardLevels.last()
+        sound.close()
+        val after = controller.heardLevels.last()
+        val fade = controller.fadeLevels.last()
+        moveTo(21_000)
+
+        assertEquals("lowered from where the fade is", after * PlayerLoudness.LOWERED, during, 0.0001f)
+        assertEquals("given back at the level of the fade", fade, after, 0f)
+        assertTrue("the fade was well under way, at $fade", fade < HALF_WAY_LOUDNESS)
+        assertTrue("it went on down: ${controller.heardLevels}", controller.heardLevels.dropLast(1).last() < after)
+        assertEquals("full again once it has paused", 1f, controller.heardLevels.last(), 0f)
+        assertFalse(controller.state.value!!.isPlaying)
+    }
+
     private companion object {
         const val HALF_WAY_LOUDNESS = 0.315f
         const val TWENTIETH_LOUDNESS = 0.0068f

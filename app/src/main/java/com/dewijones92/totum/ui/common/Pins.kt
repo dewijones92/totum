@@ -60,7 +60,11 @@ data class SheetExtras(
     val onShareList: (() -> Unit)? = null,
     val onNotForMeList: (() -> Unit)? = null,
     val starList: List<PlayableItem>? = null,
+    val group: RowGroup? = null,
 )
+
+/** The queue group a row is in; [onMenu] opens the menu that the group's own heading has. */
+class RowGroup(val title: String, val onMenu: () -> Unit)
 
 @Composable
 internal fun sheetExtrasFor(

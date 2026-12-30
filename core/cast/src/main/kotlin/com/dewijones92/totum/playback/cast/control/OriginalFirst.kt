@@ -17,13 +17,18 @@ public class OriginalFirst(
         private var hasPlayed = false
         private var hasTried = false
 
+        /** Its error is being looked into already: a device can tell the same one twice. */
+        val isSeenTo: Boolean get() = hasTried && !hasPlayed
+
         fun soughtTo(ms: Long) {
             askedMs = ms
             place.soughtTo(ms)
         }
 
-        fun heard(reading: CastReading) {
-            if (reading.playing && place.hasMovedAt(reading.positionMs)) hasPlayed = true
+        fun playsNowFor(reading: CastReading): Boolean {
+            if (hasPlayed || !reading.playing || !place.hasMovedAt(reading.positionMs)) return false
+            hasPlayed = true
+            return true
         }
 
         fun mayTryAnotherWay(): Boolean =
@@ -32,16 +37,16 @@ public class OriginalFirst(
 
     private val lock = Any()
     private val loading = Any()
-    private val refused = mutableSetOf<FileKind>()
     private var current: Playing? = null
     private var toStartPaused = false
+    private var whyItIsOver: WhyItFailed? = null
     private var endedHandler: (failed: Boolean) -> Unit = {}
     private var lostHandler: (reason: String) -> Unit = {}
 
     init {
         control.onEnded = ::over
         control.onLost = { reason ->
-            forget()
+            synchronized(lock) { current = null }
             lostHandler(reason)
         }
     }
@@ -65,15 +70,17 @@ public class OriginalFirst(
             control.startsPaused = value
         }
 
-    override fun takes(file: FileKind): TakesFile =
-        if (synchronized(lock) { file in refused }) TakesFile.No(NoOriginal.REFUSED_BEFORE) else control.takes(file)
+    override val whyFailed: WhyItFailed? get() = synchronized(lock) { whyItIsOver } ?: control.whyFailed
 
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean): Unit =
         load(CastLoad(url, contentType, title, startAtMs, picture))
 
     override fun load(what: CastLoad) {
         val mine = Playing(what, paused = toStartPaused && control.startsPaused)
-        synchronized(lock) { current = mine }
+        synchronized(lock) {
+            whyItIsOver = null
+            current = mine
+        }
         loadIfWanted(mine)
     }
 
@@ -87,8 +94,10 @@ public class OriginalFirst(
         control.seek(positionMs)
     }
 
-    override fun reading(): CastReading? =
-        control.reading()?.also { heard -> synchronized(lock) { current?.heard(heard) } }
+    override fun reading(): CastReading? = control.reading()?.also { heard ->
+        val begun = synchronized(lock) { current?.takeIf { it.playsNowFor(heard) } }
+        begun?.what?.ifItPlays?.invoke(control.cannotPlay)
+    }
 
     override fun stop() {
         synchronized(lock) { current = null }
@@ -96,34 +105,59 @@ public class OriginalFirst(
     }
 
     override fun release() {
-        forget()
+        synchronized(lock) { current = null }
         control.release()
-    }
-
-    private fun forget() = synchronized(lock) {
-        current = null
-        refused.clear()
     }
 
     private fun over(failed: Boolean) {
         if (failed) reading()
-        val wouldNot = synchronized(lock) { current?.takeIf { failed && it.mayTryAnotherWay() } }
-        if (wouldNot == null) endedHandler(failed) else runs { goAnotherWay(wouldNot) }
+        val why = control.whyFailed
+        val isRefusal = failed && SendingLadder.movesARung(why?.reason)
+        if (failed && synchronized(lock) { current?.isSeenTo == true }) {
+            Diag.log("cast-target", "dewidebug $label: told again that it would not play; the next way is on its way")
+            return
+        }
+        val wouldNot = synchronized(lock) { current?.takeIf { isRefusal && it.mayTryAnotherWay() } }
+        if (failed && !isRefusal) {
+            Diag.log("cast-target", "dewidebug $label: ${why?.reason} is no refusal, so no other way is tried")
+        }
+        val brokeOff = if (isRefusal) synchronized(lock) { current?.takeIf { it.what.sourceTrouble != null } } else null
+        when {
+            wouldNot != null -> runs { goAnotherWay(wouldNot, why) }
+            brokeOff != null -> runs { askTheSource(brokeOff, why) }
+            else -> endedHandler(failed)
+        }
     }
 
-    private fun goAnotherWay(from: Playing) {
+    /** It stopped on the way, so no other way is tried. It can be the source, and then it is not the device's fault. */
+    private fun askTheSource(from: Playing, why: WhyItFailed?) {
+        val trouble = from.what.sourceTrouble?.invoke()
+        val stillWanted = synchronized(lock) {
+            (current === from).also { if (it) whyItIsOver = trouble?.after(why) }
+        }
+        Diag.log(
+            "cast-target",
+            "dewidebug $label: \"${from.what.title}\" stopped with an error on the way; the source: " +
+                "${trouble?.why ?: "answers"} [stillWanted=$stillWanted]",
+        )
+        if (stillWanted) endedHandler(true)
+    }
+
+    private fun goAnotherWay(from: Playing, why: WhyItFailed?) {
         val atMs = synchronized(lock) { from.askedMs }
-        val kind = from.what.file?.kind
         Diag.warn(
             "cast-target",
-            "dewidebug $label: would not play the original of \"${from.what.title}\" ($kind); trying the other way " +
-                "once from ${atMs}ms",
+            "dewidebug $label: would not play \"${from.what.title}\" as " +
+                "${from.what.file?.kind ?: from.what.contentType} (${why?.inFull ?: "it does not say why"}); " +
+                "looking for the next way from ${atMs}ms",
         )
-        val instead = from.what.ifRefused?.invoke(atMs)
-        val next = instead?.let { Playing(it.what, from.paused) }
+        val answer = from.what.ifRefused?.invoke(atMs)
+        val next = (answer as? NextWay.Go)?.let { Playing(it.what, from.paused) }
         val stillWanted = synchronized(lock) {
-            if (instead?.theDeviceWouldNot == true && kind != null && current === from) refused += kind
-            (current === from).also { if (it && next != null) current = next.apply { paused = from.paused } }
+            (current === from).also { wanted ->
+                if (wanted && next != null) current = next.apply { paused = from.paused }
+                if (wanted) whyItIsOver = (answer as? NextWay.Over)?.why?.after(why)
+            }
         }
         when {
             !stillWanted -> Diag.log("cast-target", "dewidebug $label: something newer was asked for since")
@@ -135,6 +169,9 @@ public class OriginalFirst(
             }
         }
     }
+
+    private fun WhyItFailed.after(device: WhyItFailed?): WhyItFailed =
+        if (device == null) this else copy(why = "$why. ${device.why}", helps = helps.ifBlank { device.helps })
 
     private fun loadIfWanted(mine: Playing) = synchronized(loading) {
         val pausedNow = synchronized(lock) { mine.paused.takeIf { current === mine } } ?: return@synchronized

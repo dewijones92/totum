@@ -14,7 +14,7 @@ updated: 2026-12-26
   [ADR 76](0076-kid-lock-pins-the-app-to-a-bare-video.md) (the corner that leaves the kid lock when Android has not pinned the app); the same corner in the kids' games ([ADR 285](0285-the-kids-corner-is-pictures-and-voices-kept-in-the-app-under-the-kid-lock.md))
 - Source: Dewi, 26 Dec 2026: "the full screen lock. It's good, but … I don't want to press, like the top left of the screen where
   there's no icon to unlock it. I want icons, but … I want them to disappear if the screen's not being touched … I want to be able
-  to press icons to lock and unlock." The details below are the coordinator's and Claude's, while Dewi is away.
+  to press icons to lock and unlock." The details below are the coordinator's and Claude's.
 
 ## Context
 

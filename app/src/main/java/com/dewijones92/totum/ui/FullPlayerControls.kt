@@ -24,6 +24,7 @@ import com.dewijones92.totum.ui.player.PlayerActions
 import com.dewijones92.totum.ui.player.QualityControl
 import com.dewijones92.totum.ui.player.QueueControls
 import com.dewijones92.totum.ui.player.SingerSwitch
+import com.dewijones92.totum.ui.player.VolumesControl
 import com.dewijones92.totum.ui.player.WatchViewModel
 import com.dewijones92.totum.ui.queue.QueueChanges
 import com.dewijones92.totum.ui.queue.rememberQueueChanges
@@ -105,6 +106,30 @@ internal fun singerSwitch(container: AppContainer, playing: PlayableItem?): Sing
     val id = playing?.item?.takeIf { it.karaokeSong in withBoth }?.id ?: return null
     return SingerSwitch(on = settings.singer == Singer.ON) { on ->
         container.karaoke.setSinger(if (on) Singer.ON else Singer.OFF)
-        container.applicationScope.launch { container.playbackQueue.switchCurrentMode(id) }
+        // With its parts here the voice only goes silent, and nothing has to start again.
+        if (!container.songVolumes.playsParts(id)) {
+            container.applicationScope.launch { container.playbackQueue.switchCurrentMode(id) }
+        }
     }
+}
+
+/** How loud each part of the karaoke song is that plays on this phone. */
+@Composable
+internal fun volumesControl(container: AppContainer, playing: PlayableItem?): VolumesControl? {
+    val withParts by container.karaoke.withParts.collectAsStateWithLifecycle()
+    val settings by container.karaoke.settings.collectAsStateWithLifecycle()
+    val elsewhere by container.playbackController.playsOn.collectAsStateWithLifecycle()
+    val song = playing?.item?.karaokeSong
+    val tracks = withParts[song]
+    if (song == null || tracks == null || elsewhere != null) return null
+    val states by container.songVolumes.states.collectAsStateWithLifecycle()
+    return VolumesControl(
+        now = settings.heard,
+        changed = settings.volumes != null || settings.singer == Singer.OFF,
+        parts = tracks.parts,
+        state = states[song],
+        onLook = { container.songVolumes.lookAt(song, container.applicationScope) },
+        onSet = container.songVolumes::set,
+        onLetGo = { container.songVolumes.letGo(song, container.applicationScope) },
+    )
 }

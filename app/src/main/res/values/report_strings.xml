@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="library_report">🐞 Send a report</string>
+    <string name="library_report_line">Tell what went wrong, with a screenshot if you like</string>
+    <string name="library_report_note">Sent by hand from the Library</string>
     <string name="report_github_row">🐙 Report on GitHub</string>
     <string name="report_github_row_summary">🐙 Opens a GitHub issue with what you wrote. You read exactly what it says first, and nothing is sent until you submit it there.</string>
     <string name="report_github_note_supporting">🐙 This opens a GitHub issue you can read and edit before you submit it. Screenshots can be attached on the GitHub page.</string>

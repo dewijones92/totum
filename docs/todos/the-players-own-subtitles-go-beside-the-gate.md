@@ -16,4 +16,4 @@ has asked for, and a 429 is not told to the gate. Every YouTube call but the pla
 The subtitles the phone fetches for a TV go through it since 2026-12-25 (`PoliteSubtitles`,
 [ADR 174](../adr/0174-dlna-and-airplay-are-more-controls-behind-the-one-cast-player.md), amended). The same rule can serve the player.
 
-It is a change to playback, so it waits for Dewi (January 2027).
+It is a change to playback, so it waits for a check on a real phone.

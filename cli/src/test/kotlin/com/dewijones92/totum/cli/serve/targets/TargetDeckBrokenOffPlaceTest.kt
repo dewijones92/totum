@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetSleepAsk
+import com.dewijones92.totum.domain.PlayableItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +15,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 
@@ -22,7 +25,14 @@ class TargetDeckBrokenOffPlaceTest {
     private val player = RecordingPlayer().apply { durationMs = 3_600_000 }
     private val dir = Files.createTempDirectory("deck-broken-off").toFile()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val sounds = TargetSounds { item, _ -> "https://sound/${item.item.id.value}" }
+    private val forgotten = mutableListOf<String>()
+    private val sounds = object : TargetSounds {
+        override suspend fun urlFor(item: PlayableItem, picture: Boolean) = "https://sound/${item.item.id.value}"
+
+        override fun forgetAddressOf(item: PlayableItem) {
+            forgotten += item.item.id.value
+        }
+    }
 
     @After
     fun stop() = scope.cancel()
@@ -67,6 +77,25 @@ class TargetDeckBrokenOffPlaceTest {
 
             assertEquals("a" to 2_400_000L, lastStart())
         }
+
+    @Test
+    fun `an address that ran out is asked for anew once from its place, and then it is a failure`() = runBlocking {
+        val deck = deck()
+        deck.send("a", "b")
+        player.addressRanOut = true
+
+        deck.breaksOffAt(2_400_000)
+
+        assertEquals(listOf("a" to 0L, "a" to 2_400_000L), starts())
+        assertEquals("what is held of it is not given again", listOf("a"), forgotten)
+        assertTrue(deck.state().playing)
+        assertNull(deck.state().problem)
+
+        deck.breaksOffAt(2_400_000)
+
+        assertEquals("the next one played", "b" to 0L, lastStart())
+        assertEquals(listOf("a"), forgotten)
+    }
 
     @Test
     fun `the place the player had is used when it can still say it`() = runBlocking {

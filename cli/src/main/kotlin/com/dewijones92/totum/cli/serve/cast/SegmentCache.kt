@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.cast
 
+import com.dewijones92.totum.cli.serve.KaraokeHidden
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.SegmentKeep
 import java.io.File
@@ -25,7 +26,8 @@ internal class SegmentCache(
     val usedBytes: Long get() = used.get()
 
     fun open(label: String): SegmentKeep {
-        val dir = File(root, "${opened.incrementAndGet()}-${label.replace(UNSAFE, "_").takeLast(MAX_NAME)}")
+        val name = KaraokeHidden.hide(label).replace(UNSAFE, "_").takeLast(MAX_NAME)
+        val dir = File(root, "${opened.incrementAndGet()}-$name")
         Diag.log(
             "cast",
             "dewidebug audio cache: opened $label at ${dir.path} [cache holds ${used.get()} of $capBytes bytes, " +

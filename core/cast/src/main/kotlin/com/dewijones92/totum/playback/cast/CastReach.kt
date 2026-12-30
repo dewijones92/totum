@@ -18,11 +18,15 @@ public class CastReach(
 
     @Volatile private var warned = false
 
+    /** Items handed over that no receiver has asked for since. */
+    private val notAskedFor = mutableSetOf<String>()
+
     public fun noAddress(): Unit = tvs.problem(CastProblem.NO_ADDRESS)
 
     @Synchronized
     public fun handedOver(mediaId: String, token: String) {
         val handedAt = now()
+        notAskedFor += mediaId
         if (vpnInTheWay()) {
             warned = true
             Diag.warn(
@@ -39,7 +43,7 @@ public class CastReach(
     public fun reached(mediaId: String, from: String) {
         val previous = lastRequestAt
         lastRequestAt = now()
-        if (previous == Long.MIN_VALUE || warned) {
+        if (notAskedFor.remove(mediaId) || previous == Long.MIN_VALUE || warned) {
             Diag.log("cast", "$mediaId: the TV ($from) is fetching from the phone")
         }
         if (warned || previous == Long.MIN_VALUE) tvs.problem(null)
@@ -51,6 +55,7 @@ public class CastReach(
     public fun clear() {
         lastRequestAt = Long.MIN_VALUE
         warned = false
+        notAskedFor.clear()
     }
 
     @Synchronized

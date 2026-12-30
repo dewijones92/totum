@@ -2,7 +2,9 @@ package com.dewijones92.totum.ui.library
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
@@ -15,6 +17,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +33,8 @@ import com.dewijones92.totum.data.download.DownloadFolds
 import com.dewijones92.totum.data.download.Folded
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.ui.common.HeldAtTheTop
+import com.dewijones92.totum.ui.common.ListPlace
 import com.dewijones92.totum.ui.common.rowCard
 
 @Suppress("LongParameterList")
@@ -50,14 +57,13 @@ internal fun <T> LazyListScope.foldedRows(
         context = context,
         keyOf = keyOf,
         row = row,
-        group = { group, key ->
+        group = { group, spot ->
             val cancelMany = onCancelMany
             val failed = if (onRetryMany == null) emptyList() else group.entries.filter(mayRetry)
             DownloadGroupCard(
-                key = key,
+                spot = spot,
                 title = stringResource(R.string.download_group_title, group.emoji, group.title),
                 countLine = groupFilesLine(group.emoji, group.entries.size),
-                open = context.open,
                 tint = tint(),
                 onCancel = cancelMany?.let { cancel ->
                     {
@@ -73,7 +79,7 @@ internal fun <T> LazyListScope.foldedRows(
                     {
                         Diag.log(
                             "downloads",
-                            "dewidebug group $key: try again asked for ${failed.size} failed file(s) " +
+                            "dewidebug group ${spot.key}: try again asked for ${failed.size} failed file(s) " +
                                 "of ${group.entries.size}",
                         )
                         retry(failed.map { MediaItemId(keyOf(it)) })
@@ -91,7 +97,7 @@ internal fun <T> LazyListScope.foldedRows(
     section: String,
     context: GroupContext,
     keyOf: (T) -> String,
-    group: @Composable (Folded.Many<T>, String) -> Unit,
+    group: @Composable (Folded.Many<T>, GroupSpot) -> Unit,
     row: @Composable (T) -> Unit,
 ) {
     rows.forEach { folded ->
@@ -99,23 +105,50 @@ internal fun <T> LazyListScope.foldedRows(
             is Folded.One -> item(key = "$section-${keyOf(folded.entry)}") { row(folded.entry) }
             is Folded.Many -> {
                 val groupKey = "$section-group-${folded.hash}"
-                item(key = groupKey) { group(folded, groupKey) }
+                stickyHeader(key = groupKey) { index ->
+                    GroupInItsPlace(context, groupKey, index) { spot -> group(folded, spot) }
+                }
                 if (context.open.isOpen(groupKey)) {
                     items(folded.entries.size, key = { "$groupKey-${keyOf(folded.entries[it])}" }) {
                         row(folded.entries[it])
                     }
                 }
+                // The last heading above the rows is the one that stays. What follows is in no group: none from here.
+                stickyHeader(key = "$groupKey-end") { Spacer(Modifier.height(1.dp)) }
             }
         }
     }
 }
 
+/** Where the card of a group is drawn: whole in its own place, [short] while it is held over the group's files. */
+internal class GroupSpot(val key: String, val isOpen: Boolean, val short: Boolean, val onToggle: () -> Unit)
+
+/** The card of an open group stays at the top of the list while its files go by, as a queue heading does (ADR 326). */
+@Composable
+private fun GroupInItsPlace(context: GroupContext, key: String, index: Int, card: @Composable (GroupSpot) -> Unit) {
+    val place = context.place
+    val isOpen = context.open.isOpen(key)
+    if (place == null) {
+        card(GroupSpot(key, isOpen, short = false) { context.open.toggle(key) })
+        return
+    }
+    val held by remember(place, index) { derivedStateOf { place.list.firstVisibleItemIndex > index } }
+    HeldAtTheTop(place, key, held, alwaysShort = true) { short ->
+        card(
+            GroupSpot(key, isOpen, short) {
+                if (held) place.showNext("closing $key") { ListPlace.Top(index) }
+                context.open.toggle(key)
+            },
+        )
+    }
+}
+
+/** When short it keeps its name, its count and the fold: closing the group brings the whole card and its buttons. */
 @Composable
 internal fun DownloadGroupCard(
-    key: String,
+    spot: GroupSpot,
     title: String,
     countLine: String,
-    open: OpenGroups,
     tint: Color,
     modifier: Modifier = Modifier,
     detail: String? = null,
@@ -125,7 +158,7 @@ internal fun DownloadGroupCard(
     onRetry: (() -> Unit)? = null,
     retryLabel: String = "",
 ) {
-    val isOpen = open.isOpen(key)
+    val isOpen = spot.isOpen
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -142,7 +175,7 @@ internal fun DownloadGroupCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag(DOWNLOAD_GROUP_COUNT_TAG),
                 )
-                detail?.let {
+                detail?.takeUnless { spot.short }?.let {
                     Text(
                         it,
                         style = MaterialTheme.typography.labelMedium,
@@ -152,8 +185,9 @@ internal fun DownloadGroupCard(
             }
             IconButton(
                 onClick = {
-                    Diag.log("downloads", "dewidebug group $key ${if (isOpen) "closed" else "opened"} by the user")
-                    open.toggle(key)
+                    val what = if (isOpen) "closed" else "opened"
+                    Diag.log("downloads", "dewidebug group ${spot.key} $what by the user [held=${spot.short}]")
+                    spot.onToggle()
                 },
                 modifier = Modifier.testTag(DOWNLOAD_GROUP_TOGGLE_TAG),
             ) {
@@ -165,34 +199,38 @@ internal fun DownloadGroupCard(
                 )
             }
         }
-        progress?.let {
-            val fraction = it.fraction
-            val bar = Modifier.fillMaxWidth().padding(top = 6.dp, end = 12.dp)
-            if (fraction != null) {
-                LinearProgressIndicator(progress = { fraction }, modifier = bar)
-            } else {
-                LinearProgressIndicator(bar)
+        if (!spot.short) {
+            progress?.let { GroupProgressBar(it.fraction) }
+            onRetry?.let {
+                TextButton(onClick = it, modifier = Modifier.testTag(DOWNLOAD_GROUP_RETRY_TAG)) { Text(retryLabel) }
+            }
+            onCancel?.let {
+                TextButton(onClick = it, modifier = Modifier.testTag(DOWNLOAD_GROUP_CANCEL_TAG)) { Text(cancelLabel) }
             }
         }
-        onRetry?.let {
-            TextButton(onClick = it, modifier = Modifier.testTag(DOWNLOAD_GROUP_RETRY_TAG)) { Text(retryLabel) }
-        }
-        onCancel?.let {
-            TextButton(onClick = it, modifier = Modifier.testTag(DOWNLOAD_GROUP_CANCEL_TAG)) { Text(cancelLabel) }
-        }
+    }
+}
+
+@Composable
+private fun GroupProgressBar(fraction: Float?) {
+    val bar = Modifier.fillMaxWidth().padding(top = 6.dp, end = 12.dp)
+    if (fraction != null) {
+        LinearProgressIndicator(progress = { fraction }, modifier = bar)
+    } else {
+        LinearProgressIndicator(bar)
     }
 }
 
 @Composable
 internal fun ActiveGroupCard(
     group: Folded.Many<ActiveDownload>,
-    key: String,
+    spot: GroupSpot,
     groups: GroupContext,
     onCancelMany: (Collection<MediaItemId>) -> Unit,
 ) {
     val summary = summarise(group.entries, groups.finishedByHash[group.hash] ?: 0)
     DownloadGroupCard(
-        key = key,
+        spot = spot,
         title = stringResource(R.string.download_group_title, group.emoji, group.title),
         countLine = if (summary.finished > 0) {
             pluralStringResource(
@@ -205,7 +243,6 @@ internal fun ActiveGroupCard(
         } else {
             groupFilesLine(group.emoji, summary.files)
         },
-        open = groups.open,
         tint = MaterialTheme.colorScheme.surfaceContainerLow,
         detail = pluralStringResource(
             R.plurals.download_group_detail,

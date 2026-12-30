@@ -83,11 +83,34 @@ class CastStreamServerTest {
     }
 
     @Test
-    fun `a live manifest is not offered as HLS, and DASH stays the default`() {
+    fun `a live manifest with nothing HLS carries is not offered as HLS, and DASH stays the default`() {
         val published = LocalManifests.publish("live-hls", "<MPD/>")
 
         assertNull(server.urlFor(CastItem("live-hls", published.value), CastFormat.HLS))
         assertTrue(server.urlFor(CastItem("live-hls", published.value))!!.endsWith("live.mpd"))
+    }
+
+    @Test
+    fun `asked for HLS a live stream gets playlists over the same pieces, or over its sound alone`() {
+        val pieces = "timescale=\"1000000\" duration=\"5000000\" startNumber=\"7\" " +
+            "media=\"https://live.example/p?a=1&amp;sq=${'$'}Number${'$'}\""
+        val published = LocalManifests.publish(
+            "live-both",
+            "<MPD><AdaptationSet mimeType=\"video/mp4\"><Representation codecs=\"avc1.4d401e\">" +
+                "<SegmentTemplate $pieces></SegmentTemplate></Representation></AdaptationSet>" +
+                "<AdaptationSet mimeType=\"audio/mp4\"><Representation codecs=\"mp4a.40.2\">" +
+                "<SegmentTemplate $pieces></SegmentTemplate></Representation></AdaptationSet></MPD>",
+        )
+        val item = CastItem("live-both", published.value)
+
+        val watched = server.urlFor(item, CastFormat.HLS)!!
+        val heard = server.urlFor(item.soundOnly(), CastFormat.HLS)!!
+
+        assertTrue(watched, Regex("""http://pi:$port/c/[0-9a-f]{16}/live\.m3u8""").matches(watched))
+        assertTrue(String(get(watched).second).contains("avc1.4d401e"))
+        assertFalse(String(get(heard).second).contains("avc1.4d401e"))
+        assertTrue(String(get(watched.replace("live.m3u8", "live/0.m3u8")).second).contains("0/7.m4s"))
+        assertEquals(CastFormat.HLS_MIME, CastFormat.mimeOf(watched, CastFormat.HLS))
     }
 
     @Test

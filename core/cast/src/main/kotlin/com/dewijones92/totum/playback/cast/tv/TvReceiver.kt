@@ -2,14 +2,27 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.CastHttpServer
-import com.dewijones92.totum.playback.cast.control.JdkUpnpHttp
+import com.dewijones92.totum.playback.cast.tv.dlna.NobodyElse
+import com.dewijones92.totum.playback.cast.tv.dlna.OtherApps
+import com.dewijones92.totum.playback.cast.tv.dlna.Sender
+import com.dewijones92.totum.playback.cast.tv.dlna.SenderMemory
 
 public sealed interface TvFace {
-    public data class Waiting(val name: String, val phones: Int, val lost: String? = null) : TvFace
+    public data class Waiting(
+        val name: String,
+        val phones: List<KnownPhone> = emptyList(),
+        val lost: String? = null,
+    ) : TvFace
 
     public data class Pairing(val shown: TvPairingShown) : TvFace
 
-    public data class Ready(val phone: String, val coming: Boolean = false) : TvFace
+    public data class Asking(val sender: Sender) : TvFace
+
+    public data class Ready(
+        val phone: String,
+        val coming: Boolean = false,
+        val fromAnotherApp: Boolean = false,
+    ) : TvFace
 
     public data class Playing(
         val phone: String,
@@ -17,6 +30,7 @@ public sealed interface TvFace {
         val by: String?,
         val now: TvPlayerNow,
         val coming: Boolean = false,
+        val fromAnotherApp: Boolean = false,
     ) : TvFace
 }
 
@@ -28,8 +42,10 @@ public class TvReceiver(
     private val player: TvPlayer,
     private val timings: TvTimings = TvTimings(),
     private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MS },
+    private val today: () -> Long = System::currentTimeMillis,
     newPin: () -> String = TvPairing::randomPin,
     private val onScreen: () -> Boolean = { true },
+    senders: SenderMemory = NobodyElse,
     private val onFace: (TvFace) -> Unit,
 ) {
     @Volatile private var session: TvSession? = null
@@ -40,13 +56,15 @@ public class TvReceiver(
 
     private val drawing = Any()
 
+    public val others: OtherApps = OtherApps(senders, player, clock, ::unlessAPhoneIsHere, ::draw)
+
     private val pairing = TvPairing(
         tvId = { facts().id },
         memory = memory,
         clock = clock,
         whyNotNow = {
             when {
-                session?.loaded != null -> TvRefusal.BUSY
+                session?.loaded != null || others.isPlaying -> TvRefusal.BUSY
                 !onScreen() -> TvRefusal.NOT_ON_SCREEN
                 else -> null
             }
@@ -58,21 +76,26 @@ public class TvReceiver(
         },
     )
 
+    private val visits = TvVisits(memory, clock, today, onOver = ::forget)
+
     private val port = TvPort(
         about = { facts().let { TvAbout(it.id, it.name, TvWire.VERSION, TvWire.OLDEST_UNDERSTOOD) } },
         pairing = pairing,
         memory = memory,
         clock = clock,
+        today = today,
         onInvited = ::invited,
     )
 
-    private val server = CastHttpServer(handle = port::reply, ownPageOnly = { true }, door = TvDoor(clock))
+    private val server = CastHttpServer(handle = port::reply, ownPageOnly = { true }, door = TvDoor(clock = clock))
 
     public fun start(preferredPort: Int = TvWire.PORT): Int {
         player.onChange = {
             session?.reportSoon()
+            others.onHeard()
             draw()
         }
+        endVisits()
         val bound = server.start(preferredPort)
         Diag.log(TAG, "dewidebug this TV waits for a phone on port $bound [paired phones=${memory.phones().size}]")
         draw()
@@ -83,26 +106,51 @@ public class TvReceiver(
         server.stop()
         pairing.cancel()
         session?.leave()
+        others.letGo()
     }
 
     public fun leave(): Boolean {
         if (pairing.cancel()) return true
-        val current = session ?: return false
+        val current = session ?: return others.leave()
         current.leave()
         return true
     }
 
-    public fun forgetPhones() {
-        Diag.log(TAG, "dewidebug forgetting ${memory.phones().size} paired phone(s)")
-        memory.forgetAll()
+    public fun forgetEverything() {
+        val phones = memory.phones()
+        Diag.log(TAG, "dewidebug forgetting everything: ${phones.size} paired phone(s), and what other apps may do")
+        pairing.cancel()
+        phones.forEach { forget(it.id) }
         session?.leave()
+        others.forgetAll()
+        lost = null
         draw()
     }
 
-    public fun tick(): Unit = pairing.tick()
+    public fun forget(phoneId: String) {
+        val phone = memory.phones().firstOrNull { it.id == phoneId } ?: return
+        Diag.log(TAG, "dewidebug ${phone.inLogs} is forgotten")
+        memory.forget(phoneId)
+        session?.takeIf { it.phoneId == phoneId }?.leave()
+        if (lost == phone.name) lost = null
+        draw()
+    }
+
+    private fun endVisits() {
+        session?.let { visits.sees(it, player.now().playing) }
+        visits.look()
+    }
+
+    public fun tick() {
+        pairing.tick()
+        others.tick()
+        if (visits.isTimeToLook) endVisits()
+        if (session == null && others.isPlaying) draw()
+    }
 
     public fun press(key: TvKey): Boolean {
-        val current = session?.takeIf { it.loaded != null } ?: return false
+        val current = session ?: return others.press(key)
+        if (current.loaded == null) return false
         val playing = player.now().playing
         when (key) {
             TvKey.PLAY_PAUSE -> current.ask("playpause") { if (playing) player.pause() else player.play() }
@@ -119,18 +167,15 @@ public class TvReceiver(
     @Synchronized
     private fun invited(invitation: TvInvitation) {
         val before = session
+        before?.let { visits.ends(it, player.now().playing) }
         session = null
         before?.leave()
+        others.aPhoneComes()
         player.stop()
         lost = null
         pairing.cancel()
         val next = TvSession(
-            line = TvLine(
-                invitation = invitation,
-                facts = facts(),
-                polls = JdkUpnpHttp(POLL_READ_MS, CONNECT_MS, followsRedirects = false),
-                calls = JdkUpnpHttp(CALL_READ_MS, CONNECT_MS, followsRedirects = false),
-            ),
+            line = TvLine(PhoneWay(invitation), facts(), player::canPlay),
             player = player,
             timings = timings,
             clock = clock,
@@ -145,10 +190,18 @@ public class TvReceiver(
     @Synchronized
     private fun over(ended: TvSession, why: TvOver) {
         if (session !== ended) return
+        visits.ends(ended, player.now().playing)
         session = null
         lost = ended.phone.takeIf { why == TvOver.LOST }
         player.stop()
         draw()
+    }
+
+    @Synchronized
+    private fun unlessAPhoneIsHere(work: () -> Unit): Boolean {
+        val free = session == null && pairingShown == null
+        if (free) work()
+        return free
     }
 
     private fun draw(): Unit = synchronized(drawing) { onFace(face()) }
@@ -159,7 +212,7 @@ public class TvReceiver(
         val loaded = current?.loaded
         return when {
             shown != null -> TvFace.Pairing(shown)
-            current == null -> TvFace.Waiting(facts().name, memory.phones().size, lost)
+            current == null -> others.face ?: TvFace.Waiting(facts().name, memory.phones().map { it.known }, lost)
             loaded == null -> TvFace.Ready(current.phone, current.coming)
             else -> playing(current, loaded)
         }
@@ -175,8 +228,5 @@ public class TvReceiver(
     private companion object {
         const val TAG = "tv-receiver"
         const val NANOS_PER_MS = 1_000_000L
-        const val CONNECT_MS = 5_000
-        const val CALL_READ_MS = 5_000
-        const val POLL_READ_MS = 30_000
     }
 }

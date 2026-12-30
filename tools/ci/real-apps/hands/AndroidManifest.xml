@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dewijones92.totum.hands">
+    <application android:label="Totum's test hands" android:hasCode="true" />
+    <!-- Its own target, so the apps it presses run as they do for anybody: installed, and never restarted by a test. -->
+    <instrumentation android:name=".Hands" android:targetPackage="com.dewijones92.totum.hands" />
+</manifest>

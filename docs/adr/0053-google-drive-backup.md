@@ -134,7 +134,7 @@ before the first write there. See
 
 A place is saved every 5 s while something plays, so the 30 s settle never came and the 5 minute limit wrote the whole backup
 12 times an hour, on mobile data too. Now, **while nothing but places changed, the longest wait is 30 minutes**, so an hour of
-listening is 2 backups. (Decided under Dewi's go-ahead while Dewi is away.)
+listening is 2 backups. (Decided under Dewi's go-ahead.)
 
 - **Unchanged:** the 30 s settle, so a pause or the end of listening still writes a backup at once; and at most 5 minutes after any
   other change, also one made while listening. Starting an item is such a change (it goes into the history).
@@ -145,7 +145,7 @@ listening is 2 backups. (Decided under Dewi's go-ahead while Dewi is away.)
 
 ## Amendment 2026-12-25: what a backup or a restore still lost
 
-Found by reading; decided by Claude under Dewi's go-ahead while Dewi is away.
+Found by reading; decided by Claude under Dewi's go-ahead.
 
 - **A file you pick is seen through.** "Full backup" (Back up and Restore) and the OPML export ran as long as their page was open,
   so leaving the page left half a restore or an empty file. They now go on, as a Drive restore does, through one helper for both

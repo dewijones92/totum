@@ -7,7 +7,7 @@ updated: 2026-12-26
 
 # 294. A TV that does not connect says so, and nothing starts until it is connected
 
-- Status: Accepted (26 Dec 2026; the choices are Claude's while Dewi is away). Tested against a stand-in for Google's callbacks. No real TV has
+- Status: Accepted (26 Dec 2026; the choices are Claude's). Tested against a stand-in for Google's callbacks. No real TV has
   been tried.
 - Date: 2026-12-26
 - Extends: [ADR 179](0179-a-silent-cast-moves-to-the-next-codec-and-an-unmeasured-tv-gets-h264-first.md) (a cast that says nothing),

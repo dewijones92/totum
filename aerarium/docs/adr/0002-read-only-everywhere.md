@@ -19,7 +19,7 @@ never to move it.
 - Trading 212: the existing read-only API key.
 - Monzo: its own API. Its token has no scopes and could move money between pots; Dewi accepted that
   ("I don't really use Monzo"), so it is the one exception, and Aerarium only ever calls its read endpoints.
-- Savings, pensions, the mortgage and the childcare account are typed in by hand: no credentials at all.
+- Savings, pensions, a mortgage and other accounts without a connector are typed in by hand: no credentials at all.
 - Gmail: amended by [ADR 0009](0009-a-narrow-mail-importer.md). A narrow importer reads only allow-listed
   senders, read-only by construction in code, because an app password itself is full-access.
 - Every connector talks through an HTTP client built with an explicit list of allowed methods and paths;

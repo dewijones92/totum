@@ -18,7 +18,6 @@ import com.dewijones92.totum.domain.encodeSourceSkips
 import com.dewijones92.totum.playback.CaptionChoice
 import com.dewijones92.totum.playback.DEFAULT_CAPTION_LANGUAGE
 import com.dewijones92.totum.playback.SilenceMode
-import com.dewijones92.totum.playback.SpeechGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -80,6 +79,8 @@ interface AppPreferences {
 
     /** Experimental: resolve and stream over SABR instead of extracting. Off by default. */
     fun setSabrPlayback(enabled: Boolean)
+
+    /** Another address drops the token of the one before: no other server is to see it. */
     fun setHomeServer(base: String, prowlarrApiKey: String)
 
     /** Stores the token a sign-in returned. Never logged. */
@@ -93,6 +94,7 @@ interface AppPreferences {
     fun setShuffleIncludeShorts(include: Boolean)
     fun setShuffleRandomStarts(randomStarts: Boolean)
     fun setCopyHomeOnWifi(enabled: Boolean)
+    fun setAskWhoTalks(enabled: Boolean)
 
     fun setSharePlaylists(enabled: Boolean)
     fun setPlaybackMode(mode: PlaybackMode)
@@ -104,7 +106,6 @@ interface AppPreferences {
     fun setFeedHiddenUntilAsked(hidden: Boolean)
     fun setGaplessQueue(enabled: Boolean)
 
-    fun setSpeechGate(gate: SpeechGate)
     fun setExploreByDefault(enabled: Boolean)
     fun setExploreCap(cap: Int)
     fun setRewindOnResume(enabled: Boolean)
@@ -180,6 +181,8 @@ interface AppPreferences {
         val shuffleIncludeShorts: Boolean = false,
         val shuffleRandomStarts: Boolean = false,
         val copyHomeOnWifi: Boolean = false,
+        /** The AI at home may read short pieces of transcripts, to tell whether several people talk (ADR 343). */
+        val askWhoTalks: Boolean = true,
         val sharePlaylists: Boolean = true,
         /**
          * Which items feeds show, by progress. Global rather than per-feed: "hide what I have
@@ -192,7 +195,6 @@ interface AppPreferences {
         val silenceMode: SilenceMode = SilenceMode.DEFAULT,
         val feedHiddenUntilAsked: Boolean = true,
         val gaplessQueue: Boolean = true,
-        val speechGate: SpeechGate = SpeechGate.OFF,
         val exploreByDefault: Boolean = false,
         val exploreCap: Int = 0,
         val rewindOnResume: Boolean = true,
@@ -212,7 +214,22 @@ interface AppPreferences {
         val dataLimitMb: Int = 0,
         val sendReportsToHome: Boolean = true,
         val reportGesture: Boolean = true,
-    )
+    ) {
+        /**
+         * The token for a part that was built with [base] and lives as long as the app does. Once another address is
+         * set it gets none, because the token of the new server is not for the old one.
+         */
+        fun tokenAt(base: String): String = if (isAt(base)) homeServerToken else ""
+
+        fun isAt(base: String): Boolean = base.trim().equals(homeServerBase, ignoreCase = true)
+
+        /** [homeServerToken] belongs to the server that gave it, so another address starts without one. */
+        fun withHomeServer(base: String, prowlarrApiKey: String): Settings = copy(
+            homeServerBase = base.trim(),
+            prowlarrApiKey = prowlarrApiKey.trim(),
+            homeServerToken = tokenAt(base),
+        )
+    }
 
     companion object {
         /** A cap meaning "no limit — pick the best". */
@@ -254,6 +271,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             shuffleIncludeShorts = prefs.getBoolean(KEY_SHUFFLE_INCLUDE_SHORTS, false),
             shuffleRandomStarts = prefs.getBoolean(KEY_SHUFFLE_RANDOM_STARTS, false),
             copyHomeOnWifi = prefs.getBoolean(KEY_COPY_HOME_ON_WIFI, false),
+            askWhoTalks = prefs.getBoolean(KEY_ASK_WHO_TALKS, true),
             sharePlaylists = prefs.getBoolean(KEY_SHARE_PLAYLISTS, true),
             playbackMode = prefs.getString(KEY_PLAYBACK_MODE, null)
                 ?.let { name -> runCatching { PlaybackMode.valueOf(name) }.getOrNull() }
@@ -269,7 +287,6 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             silenceMode = SilenceMode.fromStoredName(prefs.getString(KEY_SILENCE_MODE, null)),
             feedHiddenUntilAsked = prefs.getBoolean(KEY_FEED_HIDDEN, true),
             gaplessQueue = prefs.getBoolean(KEY_GAPLESS, true),
-            speechGate = SpeechGate.fromStoredName(prefs.getString(KEY_SPEECH_GATE, null)),
             exploreByDefault = prefs.getBoolean(KEY_EXPLORE, false),
             exploreCap = prefs.getInt(KEY_EXPLORE_CAP, 0),
             rewindOnResume = prefs.getBoolean(KEY_REWIND, true),
@@ -329,14 +346,21 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
      * Set together, because half of it is useless: an address without a key cannot search, and a
      * key without an address has nothing to search. The key is NOT logged.
      */
-    override fun setHomeServer(base: String, prowlarrApiKey: String): Unit = change(
-        "homeServer",
-        base.ifBlank { "(none)" },
-        {
-            putString(KEY_HOME_SERVER, base.trim())
-            putString(KEY_PROWLARR_KEY, prowlarrApiKey.trim())
-        },
-    ) { it.copy(homeServerBase = base.trim(), prowlarrApiKey = prowlarrApiKey.trim()) }
+    override fun setHomeServer(base: String, prowlarrApiKey: String) {
+        val next = settings.value.withHomeServer(base, prowlarrApiKey)
+        if (next.homeServerToken != settings.value.homeServerToken) {
+            Diag.log("settings", "dewidebug another home server: this device's sign-in to the one before is dropped")
+        }
+        change(
+            "homeServer",
+            base.ifBlank { "(none)" },
+            {
+                putString(KEY_HOME_SERVER, next.homeServerBase)
+                putString(KEY_PROWLARR_KEY, next.prowlarrApiKey)
+                putString(KEY_HOME_TOKEN, next.homeServerToken)
+            },
+        ) { it.withHomeServer(base, prowlarrApiKey) }
+    }
 
     override fun setHomeServerToken(token: String): Unit = change(
         // The VALUE is never logged; whether one exists is, because "signed in?" is the first
@@ -386,6 +410,9 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             it.copy(shuffleRandomStarts = randomStarts)
         }
 
+    override fun setAskWhoTalks(enabled: Boolean): Unit =
+        change("askWhoTalks", enabled, { putBoolean(KEY_ASK_WHO_TALKS, enabled) }) { it.copy(askWhoTalks = enabled) }
+
     override fun setCopyHomeOnWifi(enabled: Boolean): Unit =
         change("copyHomeOnWifi", enabled, { putBoolean(KEY_COPY_HOME_ON_WIFI, enabled) }) {
             it.copy(copyHomeOnWifi = enabled)
@@ -418,9 +445,6 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         change("feedHiddenUntilAsked", hidden, { putBoolean(KEY_FEED_HIDDEN, hidden) }) {
             it.copy(feedHiddenUntilAsked = hidden)
         }
-
-    override fun setSpeechGate(gate: SpeechGate): Unit =
-        change("speechGate", gate, { putString(KEY_SPEECH_GATE, gate.name) }) { it.copy(speechGate = gate) }
 
     override fun setGaplessQueue(enabled: Boolean): Unit =
         change("gaplessQueue", enabled, { putBoolean(KEY_GAPLESS, enabled) }) { it.copy(gaplessQueue = enabled) }
@@ -558,6 +582,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         const val KEY_SHUFFLE_INCLUDE_SHORTS = "shuffle_include_shorts"
         const val KEY_SHUFFLE_RANDOM_STARTS = "shuffle_random_starts"
         const val KEY_COPY_HOME_ON_WIFI = "copy_home_on_wifi"
+        const val KEY_ASK_WHO_TALKS = "ask_who_talks"
         const val KEY_SHARE_PLAYLISTS = "share_playlists"
         const val KEY_MEDIA_FILTER = "media_filter"
         const val KEY_SKIP_CATEGORIES = "skip_categories"
@@ -565,7 +590,6 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         const val KEY_SILENCE_MODE = "silence_mode"
         const val KEY_FEED_HIDDEN = "feed_hidden_until_asked"
         const val KEY_GAPLESS = "gapless_queue"
-        const val KEY_SPEECH_GATE = "speech_gate"
         const val KEY_EXPLORE = "explore_by_default"
         const val KEY_EXPLORE_CAP = "explore_cap"
         const val KEY_REWIND = "rewind_on_resume"
@@ -600,7 +624,7 @@ class InMemoryAppPreferences : AppPreferences {
 
     override fun setSabrPlayback(enabled: Boolean) = _settings.update { it.copy(sabrPlayback = enabled) }
     override fun setHomeServer(base: String, prowlarrApiKey: String) =
-        _settings.update { it.copy(homeServerBase = base, prowlarrApiKey = prowlarrApiKey) }
+        _settings.update { it.withHomeServer(base, prowlarrApiKey) }
     override fun setHomeServerToken(token: String) = _settings.update { it.copy(homeServerToken = token) }
     override fun setAutoDownloadQueue(enabled: Boolean) = _settings.update { it.copy(autoDownloadQueue = enabled) }
     override fun setAutoDownloadWifiOnly(enabled: Boolean) =
@@ -616,6 +640,8 @@ class InMemoryAppPreferences : AppPreferences {
         _settings.update { it.copy(shuffleRandomStarts = randomStarts) }
     override fun setCopyHomeOnWifi(enabled: Boolean) = _settings.update { it.copy(copyHomeOnWifi = enabled) }
 
+    override fun setAskWhoTalks(enabled: Boolean) = _settings.update { it.copy(askWhoTalks = enabled) }
+
     override fun setSharePlaylists(enabled: Boolean) = _settings.update { it.copy(sharePlaylists = enabled) }
     override fun setSkipCategories(categories: Set<SkipCategory>) =
         _settings.update { it.copy(skipCategories = categories) }
@@ -629,7 +655,6 @@ class InMemoryAppPreferences : AppPreferences {
 
     override fun setGaplessQueue(enabled: Boolean) = _settings.update { it.copy(gaplessQueue = enabled) }
 
-    override fun setSpeechGate(gate: SpeechGate) = _settings.update { it.copy(speechGate = gate) }
     override fun setExploreByDefault(enabled: Boolean) = _settings.update { it.copy(exploreByDefault = enabled) }
     override fun setExploreCap(cap: Int) = _settings.update { it.copy(exploreCap = cap) }
     override fun setRewindOnResume(enabled: Boolean) = _settings.update { it.copy(rewindOnResume = enabled) }

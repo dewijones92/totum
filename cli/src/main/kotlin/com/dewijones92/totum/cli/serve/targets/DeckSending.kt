@@ -1,6 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
-import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.cli.serve.KaraokeHidden
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
@@ -18,6 +18,7 @@ import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.failure
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.SendingRecorder
 
@@ -93,7 +94,8 @@ internal class DeckSending(label: String, private val kind: TargetKind, clock: (
     }
 
     fun failed(said: String?) {
-        val why = if (said == null) Why(Reason.STOPPED_WITH_AN_ERROR) else Why(Reason.STOPPED_WITH_AN_ERROR, said)
+        val words = said?.let(KaraokeHidden::hide)
+        val why = if (words == null) Why(Reason.STOPPED_WITH_AN_ERROR) else Why(Reason.STOPPED_WITH_AN_ERROR, words)
         name?.let { recorder.failed(StepKind.PLAYING, why, it) }
     }
 

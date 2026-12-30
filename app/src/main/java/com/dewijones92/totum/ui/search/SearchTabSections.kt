@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.asPodcast
 import com.dewijones92.totum.data.search.map
 import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.ui.common.ActionsInReach
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.MediaItemActions
 import com.dewijones92.totum.ui.common.nextPageFooter
@@ -37,6 +38,7 @@ internal class SearchTabView(
     val rows: SearchRowActions,
     val shelf: TorrentShelf,
     val bookShelf: TorrentShelf,
+    val reach: ActionsInReach,
 )
 
 internal fun LazyListScope.tabSections(tab: SearchTab?, view: SearchTabView) {
@@ -47,7 +49,8 @@ internal fun LazyListScope.tabSections(tab: SearchTab?, view: SearchTabView) {
             view.results,
             view.rows.onPlayTorrent,
             view.rows.onDownloadTorrent,
-            view.shelf
+            view.shelf,
+            view.reach,
         )
         SearchTab.AUDIOBOOKS -> bookSections(view.results, view.bookShelf, view.rows.bookActions())
         SearchTab.PODCASTS -> podcastSection(view.results, view.state, view.rows.onSubscribe)

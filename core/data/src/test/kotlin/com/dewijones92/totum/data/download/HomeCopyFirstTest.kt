@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.HomeCopy
 import com.dewijones92.totum.domain.MediaItem
@@ -16,12 +17,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -172,5 +176,44 @@ class HomeCopyFirstTest {
             assertTrue("asking again cannot help", said.isPermanent)
         }
         assertEquals(emptyList<PlayableItem>(), fetched)
+    }
+
+    private val aFilmAtHome = HomeCopy(homeUrl, audioOnly = false, height = 1080)
+    private val copiesAFilm = DownloadStrategy { _, target, _ ->
+        flow {
+            target.partialDownload().writeBytes(ByteArray(7))
+            emit(DownloadState.Downloading(7, 1_050_000_000))
+            emit(DownloadState.Downloaded(target.path))
+        }
+    }
+
+    @Test
+    fun `a film at home that is stopped leaves the parts another route keeps for the next try`() = runTest {
+        val target = File(temp.root, "a.media")
+        val kept = File(target.engineWorkDir(), "sound.part").apply {
+            parentFile.mkdirs()
+            writeBytes(ByteArray(9))
+        }
+
+        val states = withContext(SoundBrake(stops = true) { error("nobody asked, so nobody is told") }) {
+            HomeCopyFirst({ aFilmAtHome }, copiesAFilm, next).download(video, target, audioOnly = true).toList()
+        }
+
+        assertEquals(listOf(DownloadState.Failed("next")), states)
+        assertEquals("the sound begun by another route is gone", 9L, kept.length())
+        assertFalse("bytes of the film were kept", target.partialDownload().exists())
+    }
+
+    @Test
+    fun `a film copied from home for its sound because a person asked is told as one from home`() = runTest {
+        val told = mutableListOf<TooBigForItsSound>()
+
+        withContext(SoundBrake(stops = false, told::add)) {
+            HomeCopyFirst({ aFilmAtHome }, copiesAFilm, next)
+                .download(video, File(temp.root, "b.media"), audioOnly = true).toList()
+        }
+
+        assertEquals(listOf(DownloadRoute.FROM_HOME), told.map { it.route })
+        assertEquals(emptyList<PlayableItem>(), nextUsed)
     }
 }

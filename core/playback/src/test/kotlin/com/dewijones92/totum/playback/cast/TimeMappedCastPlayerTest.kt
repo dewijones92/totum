@@ -157,4 +157,84 @@ class TimeMappedCastPlayerTest {
         cast.stopWatching()
         assertTrue(waiting.isEmpty() && listeners.isEmpty())
     }
+
+    @Test
+    fun `what is seen to in another way when it is to play is not told to the TV as well`() {
+        val told = mutableListOf<String>()
+        val player = stubPlayer { method, args -> told.add(method + args).let { Unanswered } }
+        val cast = TimeMappedCastPlayer(player, { null }, ticker)
+        var sentAgain = true
+        cast.beforeItPlays = { sentAgain }
+        told.clear()
+
+        cast.play()
+        cast.playWhenReady = true
+        assertEquals(emptyList<String>(), told)
+
+        cast.playWhenReady = false
+        sentAgain = false
+        cast.play()
+        assertEquals(listOf("setPlayWhenReady[false]", "play[]"), told)
+    }
+
+    @Test
+    fun `the item that waits here since the link broke is where the TV is now`() {
+        val cast = castOf(null)
+        val has = OnTheTv("episode", atMs = 160_000, isPlaying = true)
+
+        assertEquals(160_000L, cast.placeOf(has, "episode"))
+        assertEquals("paused there", 160_000L, cast.placeOf(has.copy(isPlaying = false), "episode"))
+    }
+
+    @Test
+    fun `the place here stays when the TV has another item or none, and when nothing waits here`() {
+        val cast = castOf(null)
+        val has = OnTheTv("episode", atMs = 160_000, isPlaying = true)
+
+        assertEquals(null, cast.placeOf(null, "episode"))
+        assertEquals(null, cast.placeOf(has.copy(itemId = null), "episode"))
+        assertEquals(null, cast.placeOf(has, "another"))
+        assertEquals(null, cast.placeOf(has, null))
+    }
+
+    @Test
+    fun `an item that was played here since its device went away waits no more, also when it is paused again`() {
+        val waits = OnlyWaitsHere()
+        waits.since("episode")
+        waits.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        assertEquals("episode", waits.itemId)
+
+        waits.onPlayWhenReadyChanged(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        waits.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+
+        assertEquals(null, waits.itemId)
+    }
+
+    @Test
+    fun `an item waits here while it is loaded anew, and not once another one is`() {
+        val waits = OnlyWaitsHere()
+        waits.since("episode")
+        fun loaded(id: String) = waits.onMediaItemTransition(
+            MediaItem.Builder().setMediaId(id).build(),
+            Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
+        )
+
+        loaded("episode")
+        assertEquals("episode", waits.itemId)
+        loaded("another")
+        loaded("episode")
+
+        assertEquals(null, waits.itemId)
+    }
+
+    @Test
+    fun `the times of a stream with cut silences are still known after its server has let go of it`() {
+        var served: CastTimeline? = cut
+        val cast = TimeMappedCastPlayer(tv, { served }, ticker)
+        tvPositionMs = 100_000
+        assertEquals(200_000L, cast.currentPosition)
+        served = null
+
+        assertEquals(240_000L, cast.placeOf(OnTheTv("episode", atMs = 120_000, isPlaying = true), "episode"))
+    }
 }

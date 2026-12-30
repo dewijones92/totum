@@ -24,6 +24,7 @@ import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
+import com.dewijones92.totum.playback.cast.tv.StayChoice
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.targets.InMemoryTargetColours
@@ -93,7 +94,7 @@ class ChromecastSendsTest {
 
     private object TakesAnyPin : NearbyPairing {
         override fun begin() = Unit
-        override fun finish(pin: String): HapCredentials? = null
+        override fun finish(pin: String, choice: StayChoice?): HapCredentials? = null
         override fun close() = Unit
     }
 
@@ -492,6 +493,28 @@ class ChromecastSendsTest {
         assertEquals(listOf("ep-1"), rig.playback.played.toList())
         assertTrue(rig.scanner.selectedRoutes.isEmpty())
     }
+
+    @Test
+    fun `a Chromecast whose session ended for another device is connected to afresh when it is chosen again`() =
+        rigged { rig ->
+            rig.nearby.playItemOnNearby(episode, tv)
+            runCurrent()
+            rig.connects()
+            runCurrent()
+
+            rig.nearby.playItemOnNearby(song, tv)
+            runCurrent()
+            assertEquals("its session is there", listOf("route-Living Room"), rig.scanner.selectedRoutes)
+
+            rig.starts.ended()
+            rig.nearby.playItemOnNearby(episode, tv)
+            runCurrent()
+            assertEquals(listOf("route-Living Room", "route-Living Room"), rig.scanner.selectedRoutes)
+            assertEquals("not before it is connected", listOf("ep-1", "song-1"), rig.playback.played.toList())
+            rig.connects()
+            runCurrent()
+            assertEquals(listOf("ep-1", "song-1", "ep-1"), rig.playback.played.toList())
+        }
 
     @Test
     fun `Try again sends the same item once more, and it plays when the TV connects`() = rigged { rig ->

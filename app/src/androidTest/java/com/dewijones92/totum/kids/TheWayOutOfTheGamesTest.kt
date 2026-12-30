@@ -41,6 +41,7 @@ import com.dewijones92.totum.ui.kids.KIDS_MANGO_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_THING_TAG
+import com.dewijones92.totum.ui.kids.KIDS_TO_THE_ALBUM_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TO_THE_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerStage
@@ -108,6 +109,7 @@ class TheWayOutOfTheGamesTest {
 
     private fun lockedSideways(): KidLock {
         val container = FakeAppContainer()
+        container.kidsCorner.pastTheLessons()
         compose.setContent {
             val pxPerDp = LocalWindowInfo.current.containerSize.width / 800f
             CompositionLocalProvider(LocalDensity provides Density(pxPerDp)) {
@@ -153,13 +155,16 @@ class TheWayOutOfTheGamesTest {
         assertEquals("the hold did not unlock", 1, games.unlocks)
         icon().performTouchInput { up() }
         after(KidsGamesShown.ROUND_ENDS_MS)
-        assertEquals("the hold did something in the game too", before, theRound())
+        val held = theRound()
+        assertEquals("the hold changed the cards or the language too", before.first, held.first)
+        val since = held.second.drop(before.second.size).flatten().map { it.word.value }
+        assertEquals("more than Mango's question was heard", emptyList<String>(), since.filter { it != "train" })
 
         games.tap(0)
         after(KidsGamesShown.ROUND_ENDS_MS)
         val answered = theRound()
-        assertNotEquals("an answer is not seen in the cards", before.first, answered.first)
-        assertNotEquals("an answer is not heard", before.second, answered.second)
+        assertNotEquals("an answer is not seen in the cards", held.first, answered.first)
+        assertNotEquals("an answer is not heard", held.second, answered.second)
     }
 
     @Test
@@ -292,7 +297,7 @@ class TheWayOutOfTheGamesTest {
 
     private fun theJourneyIsFree(name: String, widthDp: Int, heightDp: Int) {
         games.notPinned = true
-        val aCap = Wardrobe().after(Stop.PATCH, ride = 0)
+        val aCap = Wardrobe().after(Stop.PATCH)
         games.showTheVoyage(Voyage(train = Stop.BAKERY, wardrobe = aCap), widthDp, heightDp, driver = aDriver())
         theIconIsFree("map-$name")
         assertEquals(emptyList<String>(), games.flagsOverPlaces())
@@ -316,7 +321,7 @@ class TheWayOutOfTheGamesTest {
         val icon = icon().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val others = tagged(KIDS_CARD_TAG, KIDS_DRIVER_TAG, KIDS_FLAG_TAG, KIDS_HOME_TAG, KIDS_LANGUAGE_TAG) or
             tagged(KIDS_STOP_TAG, KIDS_TO_THE_MAP_TAG, KIDS_EGG_TAG, KIDS_AGAIN_TAG) or
-            tagged(KIDS_BOX_TAG, KIDS_MANGO_TAG, KIDS_THING_TAG)
+            tagged(KIDS_BOX_TAG, KIDS_MANGO_TAG, KIDS_THING_TAG, KIDS_TO_THE_ALBUM_TAG)
         val under = placesOf(others)
         assertTrue("nothing to compare with", under.isNotEmpty())
         val covered = under.filterValues(icon.deflate(A_PIXEL)::overlaps)

@@ -52,6 +52,9 @@ public data class Progress(
     val practised: Set<String> = emptySet(),
     val cleanRounds: Int = 0,
     val rewards: Set<Reward> = emptySet(),
+    val known: Map<Act, Int> = emptyMap(),
+    val sizes: Map<Movement, Size> = emptyMap(),
+    val begun: Map<Stop, Begun> = emptyMap(),
 ) {
     public fun level(skill: Skill): Level = levels[skill.key] ?: Level()
 
@@ -84,7 +87,7 @@ public data class Progress(
             levels = levels.filterKeys { !it.endsWith("/${what.language.code}") },
             words = words.filterKeys { !it.isIn(what.language) },
         )
-        StartAgain.OfTheJourney -> this
+        StartAgain.OfTheJourney -> copy(begun = emptyMap())
         StartAgain.OfEverything -> Progress(practised = practised)
     }
 
@@ -99,6 +102,11 @@ public data class Progress(
         public const val MOST_PRACTISED: Int = 8
     }
 }
+
+public fun Progress.times(act: Act): Int = known[act] ?: 0
+
+public fun Progress.did(act: Act): Progress =
+    copy(known = known + (act to (times(act) + 1).coerceAtMost(Guide.KNOWN)))
 
 @Serializable
 public data class HowItGoes(val drivers: Map<String, Progress> = emptyMap()) {

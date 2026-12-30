@@ -1,5 +1,6 @@
 package com.dewijones92.totum.domain.sending
 
+import com.dewijones92.totum.domain.PhoneMediaIds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -33,13 +34,21 @@ public object SendingText {
 
 /** One line for the log and a report: the same facts as on the card. */
 public fun Sending.inOneLine(): String = buildString {
-    append("${itemId ?: "no item"} to \"${to.name}\" over ${to.way} ")
+    append("${itemId?.let(PhoneMediaIds::withoutPath) ?: "no item"} to \"${to.name}\" over ${to.way} ")
     append("[model=${to.model ?: "?"}]: ")
     append(steps.joinToString(", ") { "${it.kind} ${it.state.inShort()}" })
     append("; picture ${picture.inShort()}; sound ${sound.inShort()}; from $from")
     fetched?.let { append("; fetched ${it.bytes}B at ${it.bitsPerSecond ?: "?"}bit/s") }
     playedAfterMs?.let { append("; played after ${it}ms") }
     if (tried.isNotEmpty()) append("; tried before: ${tried.joinToString { it.inShort() }}")
+    newChoice?.let {
+        val about = listOfNotNull(
+            "boost".takeIf { _ -> it.boost },
+            "silences".takeIf { _ -> it.silences },
+            "captions".takeIf { _ -> it.captions },
+        )
+        append("; new choice ${it.comes} $about")
+    }
     if (without.isNotEmpty()) append("; without: ${without.joinToString { "${it.extra} (${it.why.inShort()})" }}")
 }
 

@@ -8,6 +8,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.dewijones92.totum.cast.startCastScreens
+import com.dewijones92.totum.clock.ClockEvent
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
@@ -43,7 +44,10 @@ import com.dewijones92.totum.ui.common.homeServerAwareImageLoader
 import com.dewijones92.totum.uploads.NewUploadsWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -138,6 +142,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
             recordFinishedDownloads(container.downloadManager, container.statsLog)
         }
         container.dailyAlarms.tickAll("startup")
+        container.clock.tell(ClockEvent.Look, "startup")
         container.phoneUse.start()
         container.applicationScope.launch { container.phoneUse.sync("app started") }
         cleanUpAfterAKilledRecording(this, container.applicationScope)
@@ -154,6 +159,20 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
     private fun syncWithTheHomeServerEvery() {
         syncPreSummariesEvery()
         pollThePhoneInboxEvery()
+        tellOfThisDeviceAfterASignIn()
+    }
+
+    private fun tellOfThisDeviceAfterASignIn() {
+        if (!warmEngineAfterLaunch) return Diag.log("devices", "not told after a sign-in: under instrumentation")
+        container.applicationScope.launch {
+            container.appPreferences.settings.map { it.homeServerToken }.distinctUntilChanged().drop(1)
+                .collect { tellOfThisDevice("signed in", now = true) }
+        }
+    }
+
+    private suspend fun tellOfThisDevice(why: String, now: Boolean = false) {
+        runCatching { container.myDevices.teller.tell(why, now) }
+            .onFailure { Diag.warn("devices", "dewidebug this device could not tell of itself: ${it.javaClass.name}") }
     }
 
     private fun syncPreSummariesEvery() {
@@ -175,6 +194,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
                 val why = "the ${INBOX_EVERY.inWholeMinutes}-minute check for things sent from other phones"
                 runCatching { hub.sync.poll(why) }
                     .onFailure { Diag.warn("inbox", "dewidebug the periodic inbox check failed: $it", it) }
+                tellOfThisDevice("with the inbox")
                 delay(INBOX_EVERY)
             }
         }

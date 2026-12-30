@@ -1,0 +1,200 @@
+package com.dewijones92.totum.clock
+
+import android.content.res.Resources
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dewijones92.totum.R
+import com.dewijones92.totum.ui.common.LocalSnackbarOffers
+import com.dewijones92.totum.ui.common.rememberRemoveWithUndo
+import com.dewijones92.totum.ui.settings.QuestCard
+import com.dewijones92.totum.ui.settings.SnappingSlider
+import com.dewijones92.totum.ui.settings.SwitchRow
+
+@Composable
+internal fun TimersPart(clock: ClockController, onBig: (BigOf) -> Unit) {
+    val memory by clock.view.collectAsStateWithLifecycle()
+    val now = rememberSecondsNow(clock)
+    val trouble = rememberEndSoundTrouble()
+    memory.timers.forEach { GoingTimer(it, now, clock, onBig) }
+    NewTimer(memory, clock, onBig)
+    trouble?.let {
+        Text(
+            stringResource(it.words),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+    MyTimers(memory.ready, clock, onBig)
+    ChoicesCard(memory.choices, clock)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GoingTimer(timer: ClockTimer, now: State<Reading>, clock: ClockController, onBig: (BigOf) -> Unit) {
+    val digits by remember(timer, now) { derivedStateOf { countdownDigits(timer.leftMs(now.value)) } }
+    val remove = rememberTimerRemover(clock)
+    val ask = { ask: TimerAsk -> clock.tell(ClockEvent.Timer(timer.id, ask), "the timers page") }
+    val context = LocalContext.current
+    Card(
+        onClick = { onBig(BigOf.Timer(timer.id)) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("$GOING_TAG-${timer.id}"),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(LocalResources.current.title(timer.face, timer.lengthMs), style = MaterialTheme.typography.titleMedium)
+            val end = timer.state as? TimerState.Ended
+            Text(
+                end?.let { context.endedWords(it) } ?: digits,
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                when (timer.state) {
+                    is TimerState.Running -> RowButton(R.string.clock_pause) { ask(TimerAsk.Pause) }
+                    is TimerState.Paused -> RowButton(R.string.clock_go_on) { ask(TimerAsk.GoOn) }
+                    is TimerState.Ended -> RowButton(R.string.clock_again) { ask(TimerAsk.Again) }
+                }
+                RowButton(R.string.clock_add_minute) { ask(TimerAsk.Add()) }
+                RowButton(R.string.clock_delete) { remove(timer) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowButton(words: Int, onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Text(stringResource(words)) }
+}
+
+@Composable
+private fun rememberTimerRemover(clock: ClockController): (ClockTimer) -> Unit {
+    val resources = LocalResources.current
+    return rememberRemoveWithUndo(
+        offers = LocalSnackbarOffers.current,
+        undoLabel = stringResource(R.string.clock_undo),
+        tag = ClockController.TAG,
+        duration = SnackbarDuration.Long,
+        removedMessage = { gone: ClockTimer ->
+            resources.getString(R.string.clock_deleted, resources.title(gone.face, gone.lengthMs))
+        },
+        remove = { timer: ClockTimer ->
+            timer.takeUnless { clock.tell(ClockEvent.Remove(timer.id), "the timers page").refused }
+        },
+        restore = { clock.tell(ClockEvent.PutBack(it), "undo") },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NewTimer(memory: ClockMemory, clock: ClockController, onBig: (BigOf) -> Unit) {
+    var lengthMs by rememberSaveable { mutableLongStateOf(memory.recentLengthsMs.firstOrNull() ?: FIRST_LENGTH_MS) }
+    var saving by rememberSaveable { mutableStateOf(false) }
+    val start = rememberStarter(clock, "the timers page") { onBig(BigOf.Timer(it)) }
+    val resources = LocalResources.current
+    QuestCard(Icons.Outlined.Timer, stringResource(R.string.clock_new_timer)) {
+        LengthSetter(lengthMs, { lengthMs = it })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = { start(Face(), lengthMs, null) },
+                enabled = TimerLengths.allowed(lengthMs),
+                modifier = Modifier.weight(1f).heightIn(min = 64.dp).testTag(START_TAG),
+            ) { Text(stringResource(R.string.clock_start), style = MaterialTheme.typography.titleLarge) }
+            TextButton(
+                onClick = { saving = true },
+                enabled = TimerLengths.allowed(lengthMs),
+                modifier = Modifier.weight(1f).testTag(KEEP_TAG),
+            ) { Text(stringResource(R.string.clock_keep)) }
+        }
+        Text(stringResource(R.string.clock_quick), style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TimerLengths.offered(memory.recentLengthsMs).forEach { quick ->
+                AssistChip(
+                    onClick = { start(Face(), quick, null) },
+                    label = { Text(resources.lengthWords(quick), style = MaterialTheme.typography.titleMedium) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("$QUICK_TAG-${quick / TimerLengths.SECOND_MS}"),
+                )
+            }
+        }
+    }
+    if (saving) {
+        TimerEditor(R.string.clock_new_ready, Face(), lengthMs, onDismiss = { saving = false }) { face, chosenMs ->
+            (clock.keepNewReady(face, chosenMs, "the timers page") != null).also { kept -> saving = !kept }
+        }
+    }
+}
+
+@Composable
+private fun ChoicesCard(choices: ClockChoices, clock: ClockController) {
+    val choose = { chosen: ClockChoices -> clock.tell(ClockEvent.Choose(chosen), "the timers page") }
+    val resources = LocalResources.current
+    QuestCard(Icons.Outlined.Tune, stringResource(R.string.clock_choices)) {
+        SwitchRow(
+            label = stringResource(R.string.clock_choice_half),
+            summary = stringResource(R.string.clock_choice_half_summary),
+            checked = choices.signHalfWay,
+            onCheckedChange = { choose(choices.copy(signHalfWay = it)) },
+        )
+        SnappingSlider(
+            label = stringResource(R.string.clock_choice_minutes),
+            value = choices.signMinutesLeft,
+            range = ClockChoices.SIGN_MINUTES,
+            step = 1,
+            shown = {
+                if (it == 0) resources.getString(R.string.clock_choice_off) else resources.minutes(it)
+            },
+            tag = SIGN_MINUTES_TAG,
+        ) { choose(choices.copy(signMinutesLeft = it)) }
+        SnappingSlider(
+            label = stringResource(R.string.clock_choice_sound),
+            value = choices.endSoundSeconds,
+            range = ClockChoices.END_SOUND_SECONDS,
+            step = SOUND_STEP_SECONDS,
+            shown = { resources.lengthWords(it * TimerLengths.SECOND_MS) },
+            tag = END_SOUND_TAG,
+        ) { choose(choices.copy(endSoundSeconds = it)) }
+    }
+}
+
+private fun Resources.minutes(minutes: Int) = getString(R.string.clock_minutes_short, minutes)
+
+private const val FIRST_LENGTH_MS = 5 * TimerLengths.MINUTE_MS
+private const val SOUND_STEP_SECONDS = 10
+internal const val GOING_TAG = "clock-going"
+internal const val START_TAG = "clock-start"
+internal const val KEEP_TAG = "clock-keep"
+internal const val QUICK_TAG = "clock-quick"
+internal const val SIGN_MINUTES_TAG = "clock-sign-minutes"
+internal const val END_SOUND_TAG = "clock-end-sound"

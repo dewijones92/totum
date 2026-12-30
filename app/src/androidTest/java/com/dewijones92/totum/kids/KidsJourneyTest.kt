@@ -212,6 +212,7 @@ class KidsJourneyTest {
     @Test
     fun aGrownUpCanLeaveInTheMiddleOfIt() = games.withAnimations(on = true) {
         val container = FakeAppContainer()
+        container.kidsCorner.pastTheLessons()
         compose.mainClock.autoAdvance = false
         compose.setContent { TotumTheme(darkTheme = false) { Box { TopLayers(container, still = false) {} } } }
         compose.runOnIdle { container.kidsCorner.start("test") }

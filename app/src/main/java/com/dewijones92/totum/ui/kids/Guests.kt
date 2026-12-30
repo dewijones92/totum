@@ -38,12 +38,14 @@ internal fun Greeting(
     seed: Int = 0,
     dances: Boolean = false,
     jumper: Color? = null,
+    content: @Composable () -> Unit = { Drawn(drawn, side) },
 ) {
     val lively = rememberLively()
     val manner = if (jumper != null || dances) Manner.HOP else mannerOf(drawn)
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = modifier
+            .swelling(tag)
             .testTag(tag)
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
@@ -58,7 +60,7 @@ internal fun Greeting(
             },
     ) {
         if (jumper != null) Spacer(Modifier.size(side, side * TALL_GUEST).drawBehind { guestJumper(jumper) })
-        Drawn(drawn, side)
+        content()
     }
 }
 

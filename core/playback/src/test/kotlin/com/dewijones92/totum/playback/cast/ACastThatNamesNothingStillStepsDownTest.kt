@@ -90,4 +90,15 @@ class ACastThatNamesNothingStillStepsDownTest {
         assertTrue("asked for $asked", asked.isEmpty())
         assertTrue(resent.isEmpty())
     }
+
+    @Test
+    fun `an item that this phone converts too slowly is sent again, but only while the TV is on it`() {
+        val watch = watch(sent)
+
+        watch.phoneFellBehind("another-id")
+        assertEquals(emptyList<List<String>>(), resent)
+
+        watch.phoneFellBehind("sent-id")
+        assertEquals(listOf(listOf("sent-id")), resent)
+    }
 }

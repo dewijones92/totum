@@ -10,7 +10,7 @@ updated: 2026-12-24
 - Status: Accepted
 - Date: 2026-12-24
 - Amends: [ADR 53](0053-google-drive-backup.md) (the Drive backup, its prompt and its merge on restore)
-- Source: a read-only bug hunt. Dewi was away, so the choices are Claude's.
+- Source: a read-only bug hunt. The choices are Claude's.
 
 ## Context
 

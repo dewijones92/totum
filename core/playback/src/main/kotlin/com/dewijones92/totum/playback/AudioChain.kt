@@ -33,6 +33,7 @@ internal fun silenceAwareRenderers(
     cutter: SilenceCuttingAudioProcessor,
     booster: BoostingAudioProcessor,
     video: SilenceVideoPresence = SilenceVideoPresence(),
+    mixer: TrackMixingAudioProcessor = TrackMixingAudioProcessor(),
     skipSilence: () -> Boolean,
 ): DefaultRenderersFactory = object : DefaultRenderersFactory(context) {
     override fun buildAudioSink(
@@ -43,10 +44,11 @@ internal fun silenceAwareRenderers(
         val sink = DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            .setAudioProcessorChain(SilenceCuttingAudioProcessorChain(cutter, after = arrayOf(booster)))
+            .setAudioProcessorChain(SilenceCuttingAudioProcessorChain(cutter, after = arrayOf(booster), before = mixer))
             .setAudioTrackBufferSizeProvider(SkipSilenceOutputBuffer(skipSilence))
             .build()
-        return HeardSilenceAudioSink(sink, cutter, { video.selected }, { video.droppedFrames }, video::cutOwed)
+        val knowing = TracksKnownSink(sink, mixer)
+        return HeardSilenceAudioSink(knowing, cutter, { video.selected }, { video.droppedFrames }, video::cutOwed)
     }
 
     override fun buildAudioRenderers(

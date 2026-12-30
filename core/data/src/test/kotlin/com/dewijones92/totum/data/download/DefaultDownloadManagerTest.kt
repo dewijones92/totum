@@ -1,6 +1,9 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Carries
+import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
@@ -11,11 +14,13 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StreamTee
 import com.dewijones92.totum.domain.TeeOutcome
 import com.dewijones92.totum.domain.TeeProgress
+import com.dewijones92.totum.domain.WhatCame
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.fillingSilenceFrom
 import com.dewijones92.totum.domain.isPermanent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -122,7 +128,8 @@ class DefaultDownloadManagerTest {
             advanceTimeBy(6_000)
             runCurrent()
 
-            assertEquals(DownloadState.Downloading(10, 58), store.puts.last())
+            val came = WhatCame(DownloadRoute.FROM_THE_STREAM, FetchedFormat(Carries.SOUND, sizeBytes = 58))
+            assertEquals(DownloadState.Downloading(10, 58, came = came), store.puts.last())
         }
 
     @Test
@@ -225,9 +232,9 @@ class DefaultDownloadManagerTest {
                     DownloadState.Downloaded(target.absolutePath)
                 ).also { asked += audioOnly to maxHeight }
         }
-        manager(strategy, backgroundScope).download(item.asPlayable(), audioOnly = true, maxHeight = 720)
-        advanceUntilIdle()
-        asked.clear()
+        val firstApp = CoroutineScope(StandardTestDispatcher(testScheduler) + kotlinx.coroutines.Job())
+        manager(strategy, firstApp).download(item.asPlayable(), audioOnly = true, maxHeight = 720)
+        firstApp.cancel()
         store.put(item.asPlayable(), DownloadState.Downloading(500, 1000), audioOnly = true)
 
         manager(strategy, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
@@ -458,7 +465,7 @@ internal class InMemoryDownloadStore : DownloadStore {
     override suspend fun get(id: MediaItemId): DownloadState =
         states.value[id]?.state ?: DownloadState.NotDownloaded
 
-    override suspend fun remove(id: MediaItemId) { states.update { it - id } }
+    override suspend fun remove(id: MediaItemId): DownloadState = get(id).also { states.update { it - id } }
 
     override suspend fun noteOpened(id: MediaItemId): Boolean = states.value.containsKey(id)
 

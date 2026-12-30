@@ -13,6 +13,7 @@ import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
@@ -156,6 +157,23 @@ class AutoAdvanceLoopTest {
             "the second end of the same item must advance too, not cite the first",
             awaitCurrent("third"),
         )
+    }
+
+    @Test
+    fun `with auto-play next off the queue stays and one touch goes on`() = runBlocking(Dispatchers.Main) {
+        container.appPreferences.setAutoPlayNext(false)
+        queue.enqueue(item("second"))
+        queue.playNow(item("first"))
+        awaitPlaying("first")
+
+        val stays = withTimeoutOrNull(TIMEOUT_MS) { container.queueStays.after.first { it != null } }
+        assertEquals("it says where it stays", idOf("first"), stays?.value)
+        assertEquals("the line needs the end", true, controller.state.value?.hasEnded)
+
+        container.queueStays.turnOnAndGoOn()
+
+        assertEquals("and goes on", idOf("second"), awaitCurrent("second")?.value)
+        assertEquals("from now on by itself", true, container.appPreferences.settings.value.autoPlayNext)
     }
 
     /**

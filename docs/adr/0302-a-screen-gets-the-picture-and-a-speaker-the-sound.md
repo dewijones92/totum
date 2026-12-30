@@ -2,12 +2,12 @@
 title: A screen gets the picture, a speaker the sound, and one rule decides
 kind: adr
 status: accepted
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 # 302. A screen gets the picture, a speaker the sound, and one rule decides
 
-- Status: Accepted (26 Dec 2026; the choices are Claude's while Dewi is away). Tested with stand-ins. No real TV has been tried.
+- Status: Accepted (26 Dec 2026; the choices are Claude's). Tested with stand-ins. No real TV has been tried.
 - Date: 2026-12-26
 - Extends: [ADR 70](0070-listen-and-watch-follow-the-picture-not-the-pillar.md) (Listen and Watch),
   [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) (nearby devices)
@@ -40,10 +40,19 @@ Shorts all ask it; no cast code decides it again.
   by the data saver, which also leaves a picture alone that was asked for there.
 - **A device chosen while something plays**: it is loaded once more, at its place and paused if it was paused, only when the answer changed
   and there is a picture. If the picture cannot be had, the sound goes on and a message says so. Back on the phone, the phone's mode rules.
+- **Straight from a Chromecast to another device (added 2026-12-29)** the same is asked again. A Chromecast has its own way over (`CastMoves`),
+  because its session begins and ends in the app. But the session can outlast its turn, and then that way never comes. So each device says of what kind
+  it is (`PlaysOn.way`), and only a Chromecast, or the way back from one, is left to it.
+- **That session is ended then (added 2026-12-29)**, once the item is on the other device (`LeftForAnother`). It used to stay, so that Chromecast
+  counted as chosen and choosing it again did nothing. Its receiver stops, so the two never play at once. The end moves nothing to the phone,
+  whichever the app hears first, the end or the new device (`leftForAnotherDevice`). If the other device refuses the item, what follows is as with any
+  device. Kids' TV on that Chromecast is over with it, as when its cast ends in any other way.
 - **Watch pressed on a device without a screen** is kept as the phone's mode for later. A message says that the device has no screen, and the
   player leaves the sound there alone.
 - **A copy saved as sound only** does not stand in for the picture on a screen, as it does not while watching. With no network it plays.
-- **A picture given up on** for an item stays given up on until it is asked for, wherever it plays.
+- **A picture given up on** for an item stays given up on until it is asked for, wherever it plays. *(Since 28 December: that is a picture
+  its server refused. One that this phone cannot decode counts on the phone only, and until the item is started again,
+  [ADR 327](0327-a-picture-that-fails-here-never-stops-the-queue.md).)*
 
 ## Consequences
 

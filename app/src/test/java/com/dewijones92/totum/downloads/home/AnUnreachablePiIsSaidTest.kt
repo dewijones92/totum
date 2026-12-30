@@ -181,6 +181,7 @@ class AnUnreachablePiIsSaidTest {
         runCurrent()
 
         assertEquals(listOf("a", "b"), api.retryAsked)
+        assertEquals("a group is no yes to a film", listOf(true, true), api.retriedAsOneOfMany)
         assertEquals(readsBefore + 1, api.jobsAsked)
         assertEquals(emptyList<Any>(), notices.undone)
     }

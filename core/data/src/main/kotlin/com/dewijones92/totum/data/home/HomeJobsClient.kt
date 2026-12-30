@@ -24,6 +24,8 @@ public sealed interface HomeAnswer<out T> {
         val httpCode: Int? = null,
         val unreachable: Boolean = false,
         val piTooOld: Boolean = false,
+        /** This part of the home server was never set up, in its own clear word: [NotSetUpAnswer]. */
+        val notSetUp: Boolean = false,
     ) : HomeAnswer<Nothing>
 }
 
@@ -32,7 +34,9 @@ public interface HomeJobsApi {
     public suspend fun jobs(since: String? = null): HomeAnswer<HomeJobs>
     public fun listCounts(): String? = null
     public suspend fun cancel(id: String): HomeAnswer<Unit>
-    public suspend fun retry(id: String): HomeAnswer<Unit>
+
+    /** [oneOfMany]: a whole group is tried again, which is not a yes to a film where only its sound was wanted. */
+    public suspend fun retry(id: String, oneOfMany: Boolean = false): HomeAnswer<Unit>
     public suspend fun handOver(account: AccountHandover): HomeAnswer<Unit>
     public suspend fun forgetAccount(by: String?): HomeAnswer<Unit>
     public fun fileUrl(id: String): HttpUrl
@@ -71,8 +75,8 @@ public class HomeJobsClient(
     override suspend fun cancel(id: String): HomeAnswer<Unit> =
         call("DELETE /jobs?id=$id", { Request.Builder().url("$base/jobs?id=${encoded(id)}").delete() }) { }
 
-    override suspend fun retry(id: String): HomeAnswer<Unit> =
-        call("POST /jobs/retry?id=$id", post("jobs/retry?id=${encoded(id)}", "{}")) { }
+    override suspend fun retry(id: String, oneOfMany: Boolean): HomeAnswer<Unit> =
+        call("POST /jobs/retry?id=$id&many=$oneOfMany", post("jobs/retry?id=${encoded(id)}&many=$oneOfMany", "{}")) { }
 
     override suspend fun handOver(account: AccountHandover): HomeAnswer<Unit> = call(
         "PUT /account",

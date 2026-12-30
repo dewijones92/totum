@@ -24,7 +24,6 @@ internal fun PlaybackQueue.startStreamRecovery(
     controller: PlaybackController,
     resolver: VideoResolver,
     network: NetworkStatus,
-    autoPlayNext: () -> Boolean,
     prefetchOne: suspend (PlayableItem) -> Unit,
     scope: CoroutineScope,
     dropUnreadableCopy: suspend (MediaItemId, String) -> Unit = { _, _ -> },
@@ -33,10 +32,9 @@ internal fun PlaybackQueue.startStreamRecovery(
     tellOfTheWholeFile: (String) -> Unit = {},
 ) {
     StreamRecovery(
-        failures = controller.streamFailures,
+        broken = BrokenStreams(controller.streamFailures, controller.jumps),
         replay = this::replayCurrent,
-        moveOn = { playNextInQueue() },
-        autoPlayNext = autoPlayNext,
+        nothingIsLeft = this::nothingIsLeftOfTheStream,
         // The last thing to try before abandoning the item: the copy already on the disk.
         playWithoutTheStream = this::playCurrentWithoutItsStream,
         dropUnreadableCopy = dropUnreadableCopy,
@@ -52,6 +50,9 @@ internal fun PlaybackQueue.startStreamRecovery(
             val title = controller.state.value?.title
             playCurrentFromItsWholeFile(at).also { if (it) tellOfTheWholeFile(title.orEmpty()) }
         },
+        playTallerCopy = this::playCurrentFromTallerCopy,
+        playItsStream = this::playCurrentFromItsStream,
+        playsFromHome = this::playsFromHome,
         linkQuality = { health.now().quality },
         playOneHeightLower = { at -> playCurrentOneHeightLower(at) },
         noteTrouble = health::noteTrouble,
@@ -64,6 +65,7 @@ internal fun PlaybackQueue.startStreamRecovery(
         isPlaying = { id ->
             controller.state.value?.let { it.itemId == id && it.isPlaying } == true
         },
+        playerIsOn = { id -> controller.state.value?.itemId == id },
         forgetResolved = this::forgetResolved,
         forgetHeldStreams = { forgetLiveSabrStreamsFor(it.value) },
         // A SABR stall must stop that item being resolved over SABR again. Without this, recovery

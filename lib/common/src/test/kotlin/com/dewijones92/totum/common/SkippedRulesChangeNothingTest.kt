@@ -9,8 +9,8 @@ import org.junit.Test
 class SkippedRulesChangeNothingTest {
 
     private fun differences(keepIdentifiers: Boolean): List<String> {
-        val quick = ReportRedactor(AwkwardText.SECRETS, AwkwardText.HOSTS, keepIdentifiers)
-        val everyRule = EveryRuleRedactor(AwkwardText.SECRETS, AwkwardText.HOSTS, keepIdentifiers)
+        val quick = ReportRedactor(AwkwardText.SECRETS, AwkwardText.HOSTS, keepIdentifiers, AwkwardText.NAMES)
+        val everyRule = EveryRuleRedactor(AwkwardText.SECRETS, AwkwardText.HOSTS, keepIdentifiers, AwkwardText.NAMES)
         return AwkwardText.samples(SAMPLES, seed = 349)
             .filter { quick.redact(it) != everyRule.redact(it) }.take(MOST_SHOWN).toList()
     }

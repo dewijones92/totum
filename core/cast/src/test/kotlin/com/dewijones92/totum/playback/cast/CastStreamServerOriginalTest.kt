@@ -1,11 +1,14 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.testing.TestPorts
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.DlnaFile
 import com.dewijones92.totum.playback.cast.control.FileKind
-import com.dewijones92.totum.playback.cast.control.InsteadOfIt
+import com.dewijones92.totum.playback.cast.control.NextWay
 import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.Sounds
+import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
@@ -68,12 +71,12 @@ class CastStreamServerOriginalTest {
 
     private fun given(item: CastItem, owner: String = "TV"): Original.Given = original(item, owner) as Original.Given
 
-    private fun refused(given: Original.Given): InsteadOfIt {
-        val load = server.loadOf(given, "Film", startAtMs = 5_000) { atMs ->
-            CastLoad("http://pi/list", "application/x-mpegURL", "Film", atMs, picture = true)
-        }
-        return checkNotNull(load.ifRefused?.invoke(7_000))
+    private fun loaded(item: CastItem): CastLoad {
+        val wanted = WantedThere(item, "TV", CastFormat.HLS, TakesFiles { TakesFile.As(it.type) })
+        return checkNotNull(server.walk(wanted).load("Film", startAtMs = 5_000))
     }
+
+    private fun CastLoad.refused(): NextWay = checkNotNull(ifRefused).invoke(7_000)
 
     private fun whyNot(item: CastItem): NoOriginal = (original(item) as Original.None).why
 
@@ -95,23 +98,37 @@ class CastStreamServerOriginalTest {
         { LocalRanges.reply(file, it.header("range"), type) }
 
     @Test
+    fun `a film is known by its sound, whichever container it lies in`() {
+        fun with(name: String, sound: String, instead: String): FileKind {
+            val bytes = String(resource(name).readBytes(), Charsets.ISO_8859_1).replace(sound, instead)
+            val film = File(dir, "$instead-$name").apply { writeBytes(bytes.toByteArray(Charsets.ISO_8859_1)) }
+            return given(CastItem(film.name, film.path)).file.kind
+        }
+
+        assertEquals(Sounds.DTS, with("hevc-audio-first.mkv", "A_AAC", "A_DTS").sound)
+        assertEquals(Sounds.AC3, with("hevc-audio-first.mkv", "A_AAC", "A_AC3").sound)
+        assertEquals(Sounds.DTS, with("avc-bframes-moov-end.mp4", "mp4a", "dtsc").sound)
+        assertEquals(Sounds.E_AC3, with("avc-bframes-moov-end.mp4", "mp4a", "ec-3").sound)
+    }
+
+    @Test
     fun `every kind of file is given whole and in parts, as what it is`() {
         listOf(
-            Triple("avc-bframes-moov-end.mp4", "video/mp4", "avc1"),
-            Triple("hvc1-whole-320x180.mp4", "video/mp4", "hvc1"),
-            Triple("hevc-audio-first.mkv", "video/x-matroska", "hev1"),
-            Triple("vp9-320x180.webm", "video/webm", "vp09"),
-            Triple("picture.avi", "video/x-msvideo", null),
-            Triple("picture.wmv", "video/x-ms-wmv", null),
-            Triple("song.mp3", "audio/mpeg", null),
-            Triple("song.wma", "audio/x-ms-wma", null),
-        ).forEach { (name, type, codec) ->
+            "avc-bframes-moov-end.mp4" to FileKind("video/mp4", "avc1", Sounds.AAC),
+            "hvc1-whole-320x180.mp4" to FileKind("video/mp4", "hvc1"),
+            "hevc-audio-first.mkv" to FileKind("video/x-matroska", "hev1", Sounds.AAC),
+            "vp9-320x180.webm" to FileKind("video/webm", "vp09"),
+            "picture.avi" to FileKind("video/x-msvideo"),
+            "picture.wmv" to FileKind("video/x-ms-wmv"),
+            "song.mp3" to FileKind("audio/mpeg"),
+            "song.wma" to FileKind("audio/x-ms-wma"),
+        ).forEach { (name, kind) ->
             val file = resource(name)
 
             val given = given(CastItem(name, file.path, durationMs = 9_000))
 
-            assertEquals(name, FileKind(type, codec), given.file.kind)
-            assertEquals(name, type, given.type)
+            assertEquals(name, kind, given.file.kind)
+            assertEquals(name, kind.type, given.type)
             assertEquals(name, file.length() to 9_000L, given.file.bytes to given.file.durationMs)
             assertTrue(given.url, given.url.endsWith("/original.${file.extension}"))
             assertTrue(name, get(given.url).second.contentEquals(file.readBytes()))
@@ -189,7 +206,7 @@ class CastStreamServerOriginalTest {
             val short = HttpReply.Stream(whole.status, whole.type, whole.length, whole.extra) { EndsAfter(50) }
             if (gone) short else whole
         }
-        val given = given(CastItem("song", url))
+        val given = loaded(CastItem("song", url))
 
         gone = true
         val connection = asked(given.url, "GET", "Range" to "bytes=0-")
@@ -200,7 +217,7 @@ class CastStreamServerOriginalTest {
         gone = false
         val rest = song.readBytes().copyOfRange(50, song.length().toInt())
         assertTrue(get(given.url, "bytes=50-").second.contentEquals(rest))
-        assertTrue("it is the device that would not", refused(given).theDeviceWouldNot)
+        assertTrue("it is the device that would not", given.refused() is NextWay.Go)
     }
 
     @Test
@@ -209,28 +226,47 @@ class CastStreamServerOriginalTest {
         var gone = false
         val away = HttpReply.Bytes(503, "text/plain", ByteArray(0))
         val url = source { if (gone) away else whole(song, "audio/mpeg")(it) }
-        val given = given(CastItem("song", url))
+        val given = loaded(CastItem("song", url))
         gone = true
 
         val answer = get(given.url, "bytes=0-")
 
         assertEquals(502, answer.first)
-        assertFalse("nothing is held against the device", refused(given).theDeviceWouldNot)
+        val over = given.refused() as NextWay.Over
+        assertEquals("nothing is held against the device", Reason.SOURCE_NOT_REACHED, over.why.reason)
         assertEquals("and its address is gone", 404, get(given.url).first)
     }
 
     @Test
+    fun `an address that ran out is told apart from a source that is away`() {
+        val song = resource("song.mp3")
+        listOf(403, 410).forEach { status ->
+            var old = false
+            val no = HttpReply.Bytes(status, "text/plain", ByteArray(0))
+            val given = loaded(CastItem("song", source { if (old) no else whole(song, "audio/mpeg")(it) }))
+            old = true
+            get(given.url, "bytes=0-")
+
+            assertEquals("on the way", Reason.ADDRESS_RAN_OUT, given.sourceTrouble?.invoke()?.reason)
+            assertEquals("$status", Reason.ADDRESS_RAN_OUT, (given.refused() as NextWay.Over).why.reason)
+        }
+    }
+
+    @Test
     fun `an original is loaded with what it is, and when it is refused its address goes and the other way starts`() {
-        val given = given(CastItem("film", resource("hvc1-whole-320x180.mp4").path, durationMs = 9_000))
+        val film = resource("hvc1-whole-320x180.mp4")
 
-        val load = server.loadOf(given, "Film", startAtMs = 5_000) { null }
-        val instead = refused(given).what
+        val load = loaded(CastItem("film", film.path, durationMs = 9_000))
+        val given = get(load.url).first
+        val instead = (load.refused() as NextWay.Go).what
 
-        assertEquals(listOf(given.url, "video/mp4", "Film"), listOf(load.url, load.contentType, load.title))
+        assertTrue(load.url, load.url.endsWith("/original.mp4"))
+        assertEquals(listOf("video/mp4", "Film"), listOf(load.contentType, load.title))
         assertEquals(5_000L to true, load.startAtMs to load.picture)
-        assertEquals(given.file, load.file)
-        assertEquals("http://pi/list" to 7_000L, instead.url to instead.startAtMs)
-        assertEquals(404, get(given.url).first)
+        assertEquals(FileKind("video/mp4", "hvc1") to film.length(), load.file?.let { it.kind to it.bytes })
+        assertTrue(instead.url, instead.url.endsWith("/hls.m3u8"))
+        assertEquals(7_000L, instead.startAtMs)
+        assertEquals(200 to 404, given to get(load.url).first)
     }
 
     @Test
@@ -295,7 +331,7 @@ class CastStreamServerOriginalTest {
         val film = withItsSoundFirst(resource("avc-fragmented-sidx.mp4").readBytes(), soundInPieces())
         val file = File(dir, "sound-first.mp4").apply { writeBytes(film) }
 
-        assertEquals(FileKind("video/mp4"), given(CastItem("film", file.path)).file.kind)
+        assertEquals(FileKind("video/mp4", sound = Sounds.AAC), given(CastItem("film", file.path)).file.kind)
     }
 
     @Test
@@ -364,5 +400,53 @@ class CastStreamServerOriginalTest {
 
     private class EndsAfter(private var left: Int) : InputStream() {
         override fun read(): Int = if (left-- > 0) 7 else -1
+    }
+
+    private class ReadsBeside(private val reads: Takes) : TakesFiles {
+        override fun takes(file: FileKind) = TakesFile.As(file.type)
+        override val readsSubtitlesBeside get() = reads
+    }
+
+    private fun withSubtitles(on: String?): CastItem {
+        val srt = File(dir, "film.cy.vtt").apply { writeText("WEBVTT\n\n00:01.000 --> 00:02.500\n<v Boat>Helo\n") }
+        return CastItem(
+            "a",
+            resource("avc-bframes-moov-faststart.mp4").path,
+            subtitles = listOf(CastSubtitleSource(srt.path, "cy", "Cymraeg")),
+            defaultSubtitleLanguage = on,
+        )
+    }
+
+    private fun sentTo(reads: Takes, item: CastItem): CastLoad =
+        checkNotNull(server.walk(WantedThere(item, "TV", CastFormat.HLS, ReadsBeside(reads))).load("Film", 0))
+
+    @Test
+    fun `with subtitles on, the original comes with them beside it, as SubRip`() {
+        val load = sentTo(Takes.YES, withSubtitles(on = "cy"))
+
+        val beside = checkNotNull(load.subtitles)
+        assertEquals("1\n00:00:01,000 --> 00:00:02,500\nHelo\n", String(get(beside.url).second))
+        assertEquals(beside.url, asked(load.url, "HEAD", "getCaptionInfo.sec" to "1").getHeaderField("CaptionInfo.sec"))
+        assertNull(asked(load.url, "HEAD").getHeaderField("CaptionInfo.sec"))
+        assertEquals(0, server.captionsOf("a")?.shown)
+    }
+
+    @Test
+    fun `with subtitles off the TV is told of none, and it is known that it can be sent again with them`() {
+        val load = sentTo(Takes.YES, withSubtitles(on = null))
+
+        assertNotNull(load.file)
+        assertNull(load.subtitles)
+        val captions = checkNotNull(server.captionsOf("a"))
+        assertNull(captions.shown)
+        assertEquals(0, captions.shownFor("cy"))
+        assertNull("a language it does not have", captions.shownFor("fr"))
+    }
+
+    @Test
+    fun `a TV that reads no subtitle file gets the film in pieces that have them, but only while they are on`() {
+        assertNull(sentTo(Takes.NO, withSubtitles(on = "cy")).file)
+        assertNotNull(sentTo(Takes.NO, withSubtitles(on = null)).file)
+        assertNotNull(sentTo(Takes.NOT_SAID, withSubtitles(on = "cy")).subtitles)
     }
 }

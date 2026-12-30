@@ -51,6 +51,8 @@ internal class RetryPolicy(
             cause == DownloadFailureCause.PERMANENT -> RetryDecision.GiveUp("it can never be fetched by this account")
             cause == DownloadFailureCause.OUT_OF_SPACE ->
                 RetryDecision.GiveUp("${DeviceWord.thisDevice} is out of space")
+            cause == DownloadFailureCause.TOO_BIG_FOR_SOUND ->
+                RetryDecision.GiveUp("only a file far too big to be its sound was to be had, and nobody asked for that")
             !online -> RetryDecision.PauseForSignal(++tally.pausedForSignal)
             cause == DownloadFailureCause.TOLD_TO_WAIT -> waitAsTold(failure, ++tally.toldToWait)
             cause == DownloadFailureCause.NETWORK -> {

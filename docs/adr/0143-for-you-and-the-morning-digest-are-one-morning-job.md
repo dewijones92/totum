@@ -57,7 +57,7 @@ likes.
 
 ## Dry runs (2026-11-07, Haiku through a local `totum serve` built from this branch)
 
-Inputs: a made-up household (13 well-known public channels including two for a toddler, 4 shows, 8 most-played names, 4
+Inputs: a made-up household (13 well-known public channels including two for children, 4 shows, 8 most-played names, 4
 starred and 4 liked titles; no personal data), asked twice (the second with the first day's picks listed), and the digest
 from four groups made of real public titles (tennis, with one title hidden by the shield, football, science, and an
 empty one), one group alone, and a group whose title is an injection.

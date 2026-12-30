@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed)
 batch: A (2026-11), phase 7
 priority: high
-updated: 2026-12-08
+updated: 2026-12-28
 ---
 
 # 📡 The Pi plays to any TV, browser or speaker; the phone is a remote
@@ -153,7 +153,7 @@ to the phone with a notice; send-to is an insert; the YouTube owner is the reque
 (a second phone's hand-over or sign-out is refused); skip silence follows the per-kind rule on the Pi; a Chromecast is
 retried after a failure and stale idle statuses are ignored; connecting happens outside the deck lock; TV sound switches
 are greyed over a picture; play next on a remote row; the target poll is lifecycle-gated. See ADRs 152, 153, 154, 108.
-Still owed from them: carrying the phone's silence mode and speech gate to a target; hiding the Jellyfin tile when
+Still owed from them: carrying the phone's silence mode to a target; hiding the Jellyfin tile when
 Jellyfin is off; Add to queue and Peek on a remote row (recorded as exceptions).
 
 ### Tests
@@ -199,5 +199,5 @@ Still owed, with the reason:
   the queue moves on; Pi log `the player ended ... at its end while the deck believed it paused`, and earlier `the device
   is playing on its own`). Also still open: the deck's `playing` flag does not follow a TV resumed from its own remote
   (the read path runs outside the deck's lock and the watch does not run while paused, so it is a larger change).
-- Compose: `RemoteQueue` rows and `SendToButton` (device).
+- Compose: `RemoteQueue` rows and "📡 Send to…" in the queue's ⋮ More (device).
 - `PyCastControl` against a real Chromecast and the real `chromecast_helper.py` (the Pi).

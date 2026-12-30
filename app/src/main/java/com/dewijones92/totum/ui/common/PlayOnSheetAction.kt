@@ -34,12 +34,14 @@ import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbySheetItems
+import com.dewijones92.totum.ui.cast.rememberVpnSearchGuard
 import com.dewijones92.totum.ui.queue.AddBrowserDialog
 import com.dewijones92.totum.ui.queue.AddBrowserEntry
 import com.dewijones92.totum.ui.queue.PLAY_ON_DOT_PREFIX
 import com.dewijones92.totum.ui.queue.PLAY_ON_OPTION_PREFIX
 import com.dewijones92.totum.ui.queue.PLAY_ON_UNREACHABLE_TAG
 import com.dewijones92.totum.ui.queue.PlayOnHintLine
+import com.dewijones92.totum.ui.queue.SWITCH_OFF_PREFIX
 import com.dewijones92.totum.ui.queue.asColour
 import com.dewijones92.totum.ui.queue.chipLabel
 
@@ -66,6 +68,7 @@ internal fun PlayOnSheetAction(item: MediaItem?, onDismiss: () -> Unit) {
     }
     val homeOptions = options.takeIf { hasHomeOptions && actions != null }.orEmpty()
     val shownNearby = nearbyDevices.takeIf { hasNearbyOptions }.orEmpty()
+    val vpnActive = nearby?.vpnActive?.collectAsStateWithLifecycle()?.value == true
     PlayOnSheetExpandable(
         item = item,
         homeOptions = homeOptions,
@@ -73,9 +76,14 @@ internal fun PlayOnSheetAction(item: MediaItem?, onDismiss: () -> Unit) {
         address = address.takeIf { hasHomeOptions },
         nearby = nearby.takeIf { hasNearbyOptions },
         nearbyDevices = shownNearby,
+        vpnActive = vpnActive,
         onPickHome = { option ->
             onDismiss()
             actions?.playOn(item, option)
+        },
+        onSwitchOff = { id ->
+            onDismiss()
+            devices?.switchOffFromAList(id)
         },
         onDismiss = onDismiss,
     )
@@ -90,16 +98,27 @@ private fun PlayOnSheetExpandable(
     address: String?,
     nearby: NearbyDeviceController?,
     nearbyDevices: List<DiscoveredDevice>,
+    vpnActive: Boolean,
     onPickHome: (PlayOnOption) -> Unit,
+    onSwitchOff: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var open by remember(item.id) { mutableStateOf(false) }
     var adding by remember(item.id) { mutableStateOf(false) }
-    SheetRow(Icons.Outlined.Cast, stringResource(R.string.play_on_item), PLAY_ON_SHEET_TAG) { open = !open }
+    val searchGuard = rememberVpnSearchGuard("play-on-sheet", vpnActive) { open = true }
+    SheetRow(Icons.Outlined.Cast, stringResource(R.string.play_on_item), PLAY_ON_SHEET_TAG) {
+        if (open) {
+            open = false
+            searchGuard.onClosed()
+        } else {
+            searchGuard.requestOpen()
+        }
+    }
     if (open) {
         Column {
             homeOptions.forEach { option ->
                 PlayOnHomeSheetOption(option, colours) { onPickHome(option) }
+                if (option.offersSwitchOff) SwitchOffSheetOption(option) { onSwitchOff(option.id) }
             }
             address?.let { AddBrowserEntry({ adding = true }, Modifier.padding(start = 56.dp)) }
             if (nearby != null && nearbyDevices.isNotEmpty()) {
@@ -117,6 +136,19 @@ private fun PlayOnSheetExpandable(
         }
     }
     address?.takeIf { adding }?.let { AddBrowserDialog(it) { adding = false } }
+}
+
+@Composable
+private fun SwitchOffSheetOption(option: PlayOnOption, onClick: () -> Unit) {
+    Text(
+        stringResource(R.string.device_switch_off, option.target.label),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier
+            .testTag(SWITCH_OFF_PREFIX + option.id)
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = 96.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
+    )
 }
 
 @Composable

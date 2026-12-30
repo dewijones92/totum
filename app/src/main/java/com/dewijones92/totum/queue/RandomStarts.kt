@@ -109,6 +109,14 @@ class RandomStarts(
         inner.save(itemId, positionMs, durationMs, chosen)
     }
 
+    override suspend fun setPlayed(itemId: MediaItemId, played: Boolean) {
+        if (!played && pending.remove(itemId) != null) {
+            Diag.log("shuffle", "dewidebug ${itemId.value} marked unplayed; its pending random start is cleared")
+            save()
+        }
+        inner.setPlayed(itemId, played)
+    }
+
     fun keepOnly(queued: Set<MediaItemId>) {
         val gone = pending.keys - queued
         if (gone.isEmpty()) return

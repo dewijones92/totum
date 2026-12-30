@@ -11,8 +11,11 @@ import androidx.core.content.ContextCompat
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
+import com.dewijones92.totum.data.targets.TargetSleepAsk
+import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
@@ -20,6 +23,7 @@ import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.pins.PinRun
 import com.dewijones92.totum.pins.playlistRun
 import com.dewijones92.totum.pins.titleThrough
+import com.dewijones92.totum.targets.TargetsRepository
 
 internal fun treatFor(c: AppContainer, context: Context): Treat = Treat(
     store = SharedPrefsTreatStore(context),
@@ -28,9 +32,7 @@ internal fun treatFor(c: AppContainer, context: Context): Treat = Treat(
         targets = c.targets.targets,
         fadeSeconds = c.targets::fadeSeconds,
         content = { pin -> treatContentOf(pin, c.youTubePlaylists) },
-        play = { id, content, ask ->
-            c.targets.playOnly(id, content.items, content.group(), "the treat button", sleep = ask)
-        },
+        play = c.targets::playTreat,
         look = { id ->
             val answered = c.targets.refresh("looking for the treat")
             TreatLook(answered, c.targets.targets.value.firstOrNull { answered && it.target.id == id })
@@ -47,6 +49,14 @@ internal fun treatFor(c: AppContainer, context: Context): Treat = Treat(
     operations = c.operations,
     scope = c.applicationScope,
 )
+
+/** Somebody set it up to come on by itself, so nobody is asked. */
+internal suspend fun TargetsRepository.playTreat(
+    id: String,
+    content: TreatContent,
+    ask: TargetSleepAsk,
+): HomeAnswer<TargetState> =
+    playOnly(id, content.items, content.group(), "the treat button", sleep = ask, setUpBefore = true)
 
 internal fun treatDetailRes(end: TreatEnd): Int = when (end) {
     TreatEnd.SWITCH_OFF -> R.string.treat_detail_switch_off

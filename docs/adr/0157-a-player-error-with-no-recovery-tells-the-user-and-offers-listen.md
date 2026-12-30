@@ -2,12 +2,13 @@
 title: A player error with no recovery tells the user why, and offers Listen when the picture is the problem
 kind: adr
 status: accepted
-updated: 2026-11-07
+updated: 2026-12-28
 ---
 
 # 157. A player error with no recovery tells the user why, and offers Listen when the picture is the problem
 
-- Status: Accepted
+- Status: Accepted, in part superseded by [ADR 327](0327-a-picture-that-fails-here-never-stops-the-queue.md) on 2026-12-28: when the picture fails
+  the item goes on by itself, in another picture or as sound, so 🎧 Listen is no longer offered. The rest stands
 - Date: 2026-11-07
 - Builds on: [ADR 70](0070-listen-and-watch-follow-the-picture-not-the-pillar.md) (Listen switches the video track off,
   for any source), [ADR 154](0154-jellyfin-is-browsed-and-streamed-through-the-pi.md) (a Jellyfin film is the original

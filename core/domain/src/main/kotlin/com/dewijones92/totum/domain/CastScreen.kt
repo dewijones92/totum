@@ -25,6 +25,15 @@ public enum class VideoCodecFamily(public val prefixes: List<String>) {
     }
 }
 
+public val VideoCodecFamily.mimeType: String
+    get() = when (this) {
+        VideoCodecFamily.AVC -> "video/avc"
+        VideoCodecFamily.HEVC -> "video/hevc"
+        VideoCodecFamily.VP9 -> "video/x-vnd.on2.vp9"
+        VideoCodecFamily.VP8 -> "video/x-vnd.on2.vp8"
+        VideoCodecFamily.AV1 -> "video/av01"
+    }
+
 public val VideoCodecFamily.plainName: String
     get() = when (this) {
         VideoCodecFamily.AVC -> "H.264"
@@ -41,6 +50,7 @@ public data class CastScreen(
     val known: Boolean,
     val codecHeights: Map<VideoCodecFamily, Int> = emptyMap(),
     val order: List<VideoCodecFamily> = PREFERRED,
+    val switchesPicture: Boolean = false,
 ) {
     public fun maxHeightOf(family: VideoCodecFamily): Int = minOf(maxHeight, codecHeights[family] ?: maxHeight)
 

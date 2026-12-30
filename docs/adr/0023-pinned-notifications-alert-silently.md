@@ -47,7 +47,7 @@ pin the alarm board always (rather than only while something is set or asked tod
 
 ## Amendment (2026-12-26): "Turn on" never guesses which alarm
 
-"Turn on" switched on every alarm, also one that had been off on purpose for months. Logged as decision 116, while Dewi is away.
+"Turn on" switched on every alarm, also one that had been off on purpose for months. Logged as decision 116.
 
 - **One alarm in the list:** the button says **Turn on** and switches that one on, as before.
 - **Several:** the board says "⚪ Alarms off", "Choose which to turn on", and its button **Choose alarms** opens the alarms page,

@@ -17,6 +17,12 @@ internal class TimeMappedCastPlayer(
 
     private var nudged: String? = null
 
+    /** The times of the item before a link that broke: the stream's own are gone when it is back. */
+    private var known: Pair<String, CastTimeline>? = null
+
+    /** Asked when it is told to play. True when that was seen to in another way. */
+    var beforeItPlays: () -> Boolean = { false }
+
     private val endWatch = object : Runnable {
         override fun run() {
             nudgeAtTheRealEnd()
@@ -36,8 +42,20 @@ internal class TimeMappedCastPlayer(
         if (cast.isPlaying) ticker.later(endWatch, WATCH_MS)
     }
 
-    private fun timeline(): CastTimeline? =
-        cast.currentMediaItem?.mediaId?.let(timelineFor)?.takeIf { it.cutsSilences }
+    private fun timeline(): CastTimeline? {
+        val id = cast.currentMediaItem?.mediaId ?: return null
+        return timelineFor(id)?.also { known = id to it }?.takeIf { it.cutsSilences }
+    }
+
+    /**
+     * Where the TV [has] the item that only [waits] here since the link to it broke, or null when it has another one.
+     * The TV may have played on, so its place is the true one.
+     */
+    fun placeOf(has: OnTheTv?, waits: String?): Long? {
+        if (has == null || waits == null || waits != has.itemId) return null
+        val times = timelineFor(waits) ?: known?.takeIf { it.first == waits }?.second
+        return times?.takeIf { it.cutsSilences }?.sourceFor(has.atMs * MICROS_PER_MS)?.div(MICROS_PER_MS) ?: has.atMs
+    }
 
     private fun toSourceMs(tvMs: Long): Long =
         timeline()?.sourceFor(tvMs * MICROS_PER_MS)?.div(MICROS_PER_MS) ?: tvMs
@@ -71,6 +89,14 @@ internal class TimeMappedCastPlayer(
             mediaItemIndex,
             if (mediaItemIndex == cast.currentMediaItemIndex) toTvMs(positionMs) else positionMs
         )
+    }
+
+    override fun play() {
+        if (!beforeItPlays()) super.play()
+    }
+
+    override fun setPlayWhenReady(playWhenReady: Boolean) {
+        if (!playWhenReady || !beforeItPlays()) super.setPlayWhenReady(playWhenReady)
     }
 
     private fun nudgeAtTheRealEnd() {

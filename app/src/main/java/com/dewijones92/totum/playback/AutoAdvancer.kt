@@ -7,6 +7,11 @@ import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.word
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 
 /**
@@ -51,9 +56,30 @@ internal class AutoAdvancer(
     private val sleepsAfter: (MediaItemId) -> Boolean = { false },
     private val explore: suspend (MediaItemId) -> Boolean = { false },
     private val otherKindLeft: () -> Pair<Listening, Int>? = { null },
+    /** Items that would not play in any way, which is no end: nothing of them was played. */
+    private val nothingLeftOf: Flow<MediaItemId> = emptyFlow(),
+    private val isStillPlaying: (MediaItemId) -> Boolean = { true },
 ) {
     @Volatile var choosesNext: Boolean = false
         private set
+
+    /** Whether something played since the queue last went round, or it would go round items that all fail. */
+    private var somethingPlayed = false
+
+    private val _staysAfter = MutableStateFlow<PlaybackEvent.Ended?>(null)
+
+    /** The end at which the queue stays because auto-play next is off, until another item ends or it goes on. */
+    val staysAfter: StateFlow<PlaybackEvent.Ended?> = _staysAfter.asStateFlow()
+
+    /** What would have followed at that end, had auto-play next been on. It must be on by now. */
+    fun goOnAfterAll() {
+        val ended = _staysAfter.getAndUpdate { null } ?: return
+        if (!isStillPlaying(ended.itemId)) {
+            Diag.log("advance", "dewidebug not going on after ${ended.itemId.value}: something else was chosen since")
+            return
+        }
+        scope.launch { choosing { advancePast(ended) } }
+    }
 
     fun start() {
         // Said out loud so "nothing ended" and "the advancer was not running" stop looking
@@ -61,21 +87,22 @@ internal class AutoAdvancer(
         // it showed no end-of-video at all, and without this line there is no way to tell
         // that apart from a collector that never started or was cancelled.
         Diag.log("advance", "watching for end of playback (auto-play next is ${onOrOff()})")
+        scope.launch { nothingLeftOf.collect(::goPast) }
         scope.launch {
             events.collect { event ->
+                if (event is PlaybackEvent.Ended || event is PlaybackEvent.CrossedOver) {
+                    somethingPlayed = true
+                    _staysAfter.value = null
+                }
                 when (event) {
                     is PlaybackEvent.Ended -> if (sleepsAfter(event.itemId)) {
                         Diag.log("advance", "not advancing past ${event.itemId.value}: the sleep timer stops after it")
                     } else {
-                        choosesNext = true
-                        try {
-                            advancePast(event)
-                        } finally {
-                            choosesNext = false
-                        }
+                        choosing { advancePast(event) }
                     }
                     is PlaybackEvent.CarriedOn -> Unit
-                    is PlaybackEvent.CouldNotPlay -> Unit
+                    // The queue goes on with what is left of the item. If that is nothing, [nothingLeftOf] says so.
+                    is PlaybackEvent.CouldNotPlay, is PlaybackEvent.PictureLeftOut -> Unit
                     is PlaybackEvent.RefusedThere -> Unit
                     is PlaybackEvent.CrossedOver -> Diag.log(
                         "advance",
@@ -84,6 +111,44 @@ internal class AutoAdvancer(
                 }
             }
         }
+    }
+
+    private suspend fun <T> choosing(next: suspend () -> T): T {
+        choosesNext = true
+        return try {
+            next()
+        } finally {
+            choosesNext = false
+        }
+    }
+
+    /**
+     * Past an item that would not play. Repeat one and Explore do not count here: the one would try it for ever, and
+     * the other follows on something that was watched.
+     */
+    private suspend fun goPast(failed: MediaItemId) {
+        val staysBecause = when {
+            !isStillPlaying(failed) -> "something else was chosen since"
+            !isEnabled() -> "auto-play next is off"
+            sleepsAfter(failed) -> "the sleep timer stops after it"
+            else -> null
+        }
+        val moved = staysBecause == null && choosing {
+            goesRound(repeat().repeatsGroup) { restartGroup(failed) } ||
+                advance() ||
+                goesRound(repeat().repeatsQueue, fromTheTop)
+        }
+        Diag.log(
+            "advance",
+            "dewidebug ${failed.value} would not play -> " +
+                if (moved) "the queue goes on" else "it stops here: ${staysBecause ?: "nothing else in it would play"}",
+        )
+    }
+
+    private suspend fun goesRound(repeats: Boolean, start: suspend () -> Boolean): Boolean {
+        val started = repeats && somethingPlayed && start()
+        if (started) somethingPlayed = false
+        return started
     }
 
     private fun onOrOff(): String = if (isEnabled()) "on" else "off"
@@ -99,13 +164,19 @@ internal class AutoAdvancer(
             // The one refusal left, and it still says so: an item ending with nothing happening
             // is otherwise indistinguishable from the advancer being dead.
             Diag.log("advance", "not advancing past $id: auto-play next is off")
+            _staysAfter.value = ended
             return
         }
         if (mode.repeatsGroup && restartGroup(ended.itemId)) {
             Diag.log("advance", "$id ended at ${ended.atMs}ms; repeat group is on -> its group started again")
             return
         }
+        val playedUntilNow = isStillPlaying(ended.itemId)
         val explored = explore(ended.itemId)
+        if (!explored && playedUntilNow && !isStillPlaying(ended.itemId)) {
+            Diag.log("advance", "dewidebug the queue does not go on after $id: something else was chosen meanwhile")
+            return
+        }
         val advanced = explored || advance()
         Diag.log(
             "advance",

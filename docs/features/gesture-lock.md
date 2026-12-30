@@ -3,7 +3,7 @@ title: Padlock and swipes switch: lock the whole screen, or switch off only the 
 kind: feature
 area: player
 status: built 2026-12-23, button, tip and swipes switch 2026-12-24, the icon that unlocks 2026-12-26 (ADRs 251, 261, 298; JVM and emulator tests; not tried on a real device)
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # 🔒 Padlock and 🚫 swipes switch (gesture lock)
@@ -76,13 +76,16 @@ Decision: [ADR 261](../adr/0261-a-5-second-hold-switches-the-brightness-and-volu
 
 ## Seams
 
-`ui/player/GestureLock` (the state: a `StateFlow<Boolean>` seeded from its store, written through on every
-change, no-op sets write nothing) over `GestureLockStore`, which keeps the `GestureLockFlag`s (`locked`, `tip-shown`,
-`swipes-off`) — `SharedPrefsGestureLockStore` (own preferences file `totum_gesture_lock`) in the app, `InMemoryGestureLockStore` in tests and `FakeAppContainer`. The
+The lock itself is `ui/common/Padlock` (the state: a `StateFlow<Boolean>` seeded from what was kept, written through on every
+change, no-op sets write nothing) and `ui/common/PadlockStage` (the hold, the sheet, the icon, back), one seam for every page
+with a padlock. The player and the [clock](clock.md) each hold their own `Padlock`, so locking one leaves the other alone.
+
+`ui/player/GestureLock` is the player's, with the swipes switch and the tip beside it, over `GestureLockStore`, which keeps the `GestureLockFlag`s (`locked`, `tip-shown`,
+`swipes-off`, and the clock's `clock-locked`) — `SharedPrefsGestureLockStore` (own preferences file `totum_gesture_lock`) in the app, `InMemoryGestureLockStore` in tests and `FakeAppContainer`. The
 container exposes it as `AppContainer.gestureLock`, beside `kidLock`. `AppShell` calls `rememberGestureLockControls` and
 passes one `GestureLockControls` down through `FullPlayerOverlay` (both overloads) to the fullscreen
 `VideoStageWithControls`; a player with no lock passes null and gets no button, hold or tip.
-`StageCornerButtons` draws the button. There, `Modifier.holdToLock` watches presses in the Initial pass
+`StageCornerButtons` draws the button. In `PadlockStage`, `Modifier.holdToLock` watches presses in the Initial pass
 without consuming them and fires after 3 s still-down and undrifted; locked, `LockedSheet`, over
 the whole stage, consumes every touch, `UnlockIcon` lies on it while it is touched,
 the controls are hidden and their toggles go quiet, `BackHandler` ignores back, and

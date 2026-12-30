@@ -1,10 +1,10 @@
 ---
 title: Feedback on the speech boost from a phone that is not signed in
 kind: todo
-status: open
+status: closed
 area: diagnostics
 priority: low
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # Feedback on the speech boost from a phone that is not signed in
@@ -15,3 +15,6 @@ sends no reports there ([ADR 146](../adr/0146-gpl-3-and-reports-go-to-the-pi-onl
 Every other way to report opens the GitHub form there.
 
 Neither ADR says what this box does without a sign-in. For Dewi to choose: the GitHub form, as elsewhere, or no Feedback button.
+
+**Closed 2026-12-29:** the settings and their Feedback box are gone, so there is nothing left to choose
+([ADR 335](../adr/0335-the-speech-aware-settings-go-and-even-out-stays.md)).

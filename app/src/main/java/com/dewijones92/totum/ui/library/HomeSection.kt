@@ -32,6 +32,8 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.StorageUsage
 import com.dewijones92.totum.jobs.agoText
+import com.dewijones92.totum.ui.common.DownloadDetailsButton
+import com.dewijones92.totum.ui.common.DownloadFactsLine
 import com.dewijones92.totum.ui.common.HomeRow
 import com.dewijones92.totum.ui.common.LocalItemShield
 import com.dewijones92.totum.ui.common.LocalNow
@@ -39,6 +41,8 @@ import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.downloadStateOf
 import com.dewijones92.totum.ui.common.homeStateText
 import com.dewijones92.totum.ui.common.rowFacts
+import com.dewijones92.totum.ui.common.told
+import com.dewijones92.totum.ui.common.toldPillar
 
 class HomeSection(
     val available: Boolean = false,
@@ -158,7 +162,10 @@ private fun HomeJobRow(job: HomeJob, home: HomeSection) {
         } else if (!staleBusy) {
             HomeProgress(job)
         }
-        if (!home.stale) HomeButtons(job, local, home)
+        if (!home.stale) {
+            DownloadFactsLine(id, job.told(job.mediaItem().toldPillar), Modifier.padding(horizontal = 16.dp))
+            HomeButtons(job, local, home)
+        }
     }
 }
 
@@ -194,10 +201,12 @@ private fun HomeButtons(job: HomeJob, local: DownloadState, home: HomeSection) {
         }
         if (offers.retry) {
             TextButton(onClick = { home.onRetry(id) }) {
-                Text(stringResource(if (job.retrying) R.string.downloads_retry_now else R.string.downloads_retry))
+                Text(stringResource(offers.retryWords))
             }
         }
         TextButton(onClick = { home.removeOrStop(job) }) { Text(stringResource(offers.remove)) }
+        val item = job.mediaItem()
+        DownloadDetailsButton(item, job.told(item.toldPillar))
     }
 }
 

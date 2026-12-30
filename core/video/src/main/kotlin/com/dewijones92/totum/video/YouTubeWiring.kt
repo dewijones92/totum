@@ -36,10 +36,23 @@ fun solvingChallenges(
     }
 }
 
-fun signedInVideo(resolver: VideoResolver): suspend (PlayableItem, Int?) -> VideoQuality? = { item, maxHeight ->
+fun signedInVideo(
+    resolver: VideoResolver,
+    codecs: VideoCodecSupport? = null,
+): suspend (PlayableItem, Int?) -> VideoQuality? = { item, maxHeight ->
+    val cap = listOfNotNull(maxHeight, codecs?.bestHeight()).minOrNull()
     val qualities = resolver.resolve(item, "download")?.qualities.orEmpty()
-    qualities.firstOrNull { maxHeight == null || it.height <= maxHeight } ?: qualities.lastOrNull()
+    val playable = if (codecs == null) {
+        qualities
+    } else {
+        qualities.filter { codecs.usableForDownload(it.codec, it.height * WIDE / TALL, it.height) }
+            .ifEmpty { qualities }
+    }
+    playable.firstOrNull { cap == null || it.height <= cap } ?: playable.lastOrNull()
 }
+
+private const val WIDE = 16
+private const val TALL = 9
 
 class EmbeddedPlayer(
     private val client: InnerTubeClient,

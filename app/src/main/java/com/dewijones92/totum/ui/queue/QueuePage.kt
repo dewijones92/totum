@@ -1,27 +1,26 @@
 package com.dewijones92.totum.ui.queue
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -34,25 +33,17 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ItemFilters
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.searchableText
-import com.dewijones92.totum.ui.common.ActionsHeader
 import com.dewijones92.totum.ui.common.BulkAction
 import com.dewijones92.totum.ui.common.CountRecompositions
-import com.dewijones92.totum.ui.common.ExploreToggle
 import com.dewijones92.totum.ui.common.FilterField
-import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.LocalDownloadStates
 import com.dewijones92.totum.ui.common.LocalLongPressHeldElsewhere
-import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.MessagesHereOutsideTheShell
 import com.dewijones92.totum.ui.common.NoFilterMatches
 import com.dewijones92.totum.ui.common.SelectableMediaList
-import com.dewijones92.totum.ui.common.SortControl
-import com.dewijones92.totum.ui.common.SwitchListeningButton
-import com.dewijones92.totum.ui.common.destructiveTexts
 import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filteredByItems
-import com.dewijones92.totum.ui.common.rememberHoldToConfirmAsk
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberSelection
@@ -70,33 +61,35 @@ private fun QueueAndItsHeader(container: AppContainer, surface: QueueSurface) {
     val changes = rememberQueueChanges(surface.queue)
     val entries = surface.snapshot.entries
     val listState = rememberLazyListState()
+    val place = remember(listState) { QueuePlace(listState) }
     val listFilter = rememberListFilter("queue")
     ForgetTheFilterWhenTheQueueEmpties(entries.isEmpty(), listFilter)
     val filters = rememberItemFilters("queue")
     val folded = rememberSaveable { mutableStateOf(emptySet<String>()) }
-    val groups = remember(folded) { GroupCollapse(folded) }
+    val groups = remember(folded, place) { GroupCollapse(folded, place) }
     val jump = rememberJumpToPlaying(listState, surface, groups.collapsedIds) { folded.value = it }
     val selection = rememberSelection("queue")
-    val picks = rememberOrderPicks(surface.queue.name)
-    LaunchedEffect(entries, picks.active) {
-        if (picks.active) picks.retainOnly(entries.mapTo(HashSet()) { it.item.item.id.value })
-    }
+    val picks = rememberOrderPicks(container.orderPicks, surface)
     val ask = rememberShuffleAsk(container.appPreferences, offersRandomStarts = surface.phone != null)
     val shuffles = QueueShuffles(container, surface, changes, ask)
     val session = rememberQueueDragSession(changes)
     val actions = rememberQueueActions(container, surface, changes, session, groups, shuffles, selection, picks)
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        QueueHeader(container, actions, shuffles, jump, listFilter, filters)
-        if (picks.active) PutInOrderBar(picks, onDone = { changes.putInOrder(picks) })
+    var heightPx by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val low = with(LocalDensity.current) { heightPx < LOW_PAGE.toPx() * fontScale }
+
+    Column(modifier = Modifier.fillMaxSize().onSizeChanged { heightPx = it.height }) {
+        val barAlone = picks.active && low && !listFilter.fieldShown
+        if (!barAlone) QueueHeader(container, actions, shuffles, jump, listFilter, filters)
+        if (picks.active) PutInOrderBar(picks, low, onDone = { changes.putInOrder(picks) })
         if (entries.isEmpty()) {
             surface.empty()
         } else {
-            if (surface.phone != null) {
+            if (surface.phone != null && !barAlone) {
                 val downloads = LocalDownloadStates.current
                 QueueOfflineSummary(container, entries, downloads, filters, Modifier.scrollsAway())
             }
-            FilterableQueue(listFilter, filters.value, listState, actions)
+            FilterableQueue(listFilter, filters.value, place, actions)
         }
     }
 }
@@ -105,7 +98,7 @@ private fun QueueAndItsHeader(container: AppContainer, surface: QueueSurface) {
 private fun FilterableQueue(
     listFilter: ListFilter,
     filters: ItemFilters,
-    listState: LazyListState,
+    place: QueuePlace,
     actions: QueueActions,
 ) {
     val surface = actions.surface
@@ -129,7 +122,7 @@ private fun FilterableQueue(
         extra = { chosen -> queueBulkActions(actions.changes, chosen.map { it.item.item.id }, togetherTitle) },
     ) {
         if (!filtering) {
-            ReorderableQueue(listState, actions)
+            ReorderableQueue(place, actions)
         } else if (matches.isEmpty()) {
             NoFilterMatches(listFilter.query)
         } else {
@@ -143,7 +136,8 @@ private fun FilterableQueue(
 }
 
 @Composable
-private fun ReorderableQueue(listState: LazyListState, actions: QueueActions) {
+private fun ReorderableQueue(place: QueuePlace, actions: QueueActions) {
+    val listState = place.inList.list
     val surface = actions.surface
     val session = actions.dragSession
     val shownQueue = rememberShownQueue(surface.snapshot, surface.queue.name, session)
@@ -151,7 +145,6 @@ private fun ReorderableQueue(listState: LazyListState, actions: QueueActions) {
     val shown = shownQueue.value
     val entries = shown.entries
     CompositionLocalProvider(LocalLongPressHeldElsewhere provides { session.grip.held }) {
-        WatchForOverlappingRows(listState)
         val dragging = session.dragging
         val collapsedIds = actions.groups.collapsedIds
         val blockCount = remember(entries) { entries.blocks().size }
@@ -159,10 +152,12 @@ private fun ReorderableQueue(listState: LazyListState, actions: QueueActions) {
         val layout = remember(shown, collapsedIds, dragging, blockCount, timesLeft) {
             QueueLayout(shown, queueRows(entries, collapsedIds, dragging, shown.currentIndex), blockCount, timesLeft)
         }
+        SideEffect { place.drawn(layout) }
+        WatchForOverlappingRows(listState) { key -> layout.headings.any { layout.rows[it].key == key } }
         LogGroupPanels(layout, dragging)
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag(QUEUE_LIST_TAG)) {
             item(key = QUEUE_TOP_KEY) { surface.top?.invoke() ?: Spacer(Modifier.height(0.dp)) }
-            itemsWithGroupHeaders(layout, reorder, actions)
+            itemsWithGroupHeaders(layout, reorder, actions, place)
         }
     }
 }
@@ -194,60 +189,7 @@ private fun ForgetTheFilterWhenTheQueueEmpties(empty: Boolean, listFilter: ListF
     }
 }
 
-@Composable
-private fun QueueHeader(
-    container: AppContainer,
-    actions: QueueActions,
-    shuffles: QueueShuffles,
-    onJump: () -> Unit,
-    listFilter: ListFilter,
-    filters: MutableState<ItemFilters>,
-) {
-    val surface = actions.surface
-    val entries = surface.snapshot.entries
-    val picks = actions.orderPicks
-    val groups = actions.groups
-    val groupIds = remember(entries) { entries.mapNotNullTo(linkedSetOf()) { it.group?.id } }
-    val addedKnown = remember(entries) { entries.any { it.addedAt != null } }
-    ActionsHeader(title = stringResource(R.string.queue_title)) {
-        if (surface.phone != null) SendToButton(container.sendToTarget, container.targets, surface.plays)
-        FilterToggle(listFilter, entries.size)
-        SortControl(
-            options = MediaSort.offered(addedKnown),
-            current = MediaSort.AS_LISTED,
-            label = { it.labelRes },
-            onSelect = { order -> if (surface.snapshot.upNext.size > 1) actions.changes.sort(order, null) },
-            filters = filters.value,
-            onFilters = { filters.value = it },
-        )
-        if (surface.plays) JumpToPlayingButton(onJump)
-        if (groupIds.isNotEmpty()) {
-            CollapseAllButton(groupIds.all(groups::isCollapsed)) { groups.toggleAll(groupIds) }
-        }
-        if (surface.phone != null) {
-            SwitchListeningButton("queue header")
-            ExploreToggle("queue header")
-        }
-        shuffles.upNextOrNull?.let { QueueShuffleButton(it, shuffles.groupsOrNull) }
-        if (entries.size > 1 && !picks.active) {
-            PutInOrderButton {
-                actions.selection.clear("put in order started")
-                picks.begin(emptyList(), "the header button")
-            }
-        }
-        if (entries.isNotEmpty()) ClearAllButton(entries.size) { actions.changes.make(QueueEdit.Clear) }
-    }
-}
-
-@Composable
-private fun ClearAllButton(count: Int, onClear: () -> Unit) {
-    val confirm = rememberHoldToConfirmAsk()
-    val texts = destructiveTexts(R.plurals.queue_clear_confirm, count, R.string.queue_clear_all)
-    TextButton(onClick = { confirm(texts, onClear) }, contentPadding = ClearAllPadding) {
-        Text(stringResource(R.string.queue_clear_all))
-    }
-}
-
-private val ClearAllPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+// Lower than this for letters of the usual size, the header and the bar under each other leave no row of the queue.
+private val LOW_PAGE = 240.dp
 private const val QUEUE_TOP_KEY = "queue-top"
 const val QUEUE_LIST_TAG = "queue-list"

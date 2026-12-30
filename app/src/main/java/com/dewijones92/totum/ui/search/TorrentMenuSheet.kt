@@ -9,11 +9,14 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.showTitleOf
 import com.dewijones92.totum.ui.common.ActionSheet
 import com.dewijones92.totum.ui.common.ItemActionSheet
 import com.dewijones92.totum.ui.common.LocalItemActions
+import com.dewijones92.totum.ui.common.LocalPlayStates
+import com.dewijones92.totum.ui.common.PlayedSheetActions
 import com.dewijones92.totum.ui.common.SheetExtras
 
 @Composable
@@ -26,6 +29,7 @@ internal fun TorrentMenuSheet(search: SearchViewModel, container: AppContainer) 
         return
     }
     val actions = LocalItemActions.current
+    val states = LocalPlayStates.current.value
     ActionSheet(
         title = pluralStringResource(R.plurals.torrent_menu_title, chosen.items.size, chosen.title, chosen.items.size),
         onPlayInsteadOfCurrent = null,
@@ -45,7 +49,7 @@ internal fun TorrentMenuSheet(search: SearchViewModel, container: AppContainer) 
         onMoveToTop = null,
         onMoveToBottom = null,
         onSetPlayed = actions?.let { a -> { played -> chosen.items.forEach { a.setPlayed(it.item.id, played) } } },
-        played = false,
+        playedActions = PlayedSheetActions.forStates(chosen.items.map { states[it.item.id] ?: PlayState.Unplayed }),
         onDismiss = search::closeTorrentMenu,
         extras = SheetExtras(
             onShareList = actions?.shareList(chosen.title, chosen.items.map { it.item }),

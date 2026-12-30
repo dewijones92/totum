@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.setDialogContent
 import com.dewijones92.totum.ui.settings.ReportDialog
 
 class SendReportActivity : ComponentActivity() {
@@ -21,7 +21,7 @@ class SendReportActivity : ComponentActivity() {
         val fallback = getString(
             if (from == FROM_TILE) R.string.send_report_note_tile else R.string.send_report_note_shortcut
         )
-        setContent {
+        setDialogContent {
             TotumTheme {
                 ReportDialog(
                     container = container,

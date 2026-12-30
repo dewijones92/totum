@@ -120,4 +120,28 @@ class UpnpTest {
         assertNull(UpnpTime.parse(null))
         assertFalse(UpnpTime.parse("12:34") != null)
     }
+
+    @Test
+    fun `JdkUpnpHttp routes GET and POST through the injected openConnection seam`() {
+        FakeRenderer().use { renderer ->
+            val opened = mutableListOf<String>()
+            val http = JdkUpnpHttp(
+                openConnection = { url ->
+                    opened += url.toString()
+                    url.openConnection() as java.net.HttpURLConnection
+                },
+            )
+
+            val description = http.get(renderer.descriptionUrl)
+            val device = UpnpDevice.parse(description.body, renderer.descriptionUrl)
+            val outputs = UpnpSoap(http).call(device.service("AVTransport")!!, "GetTransportInfo")
+
+            assertEquals(200, description.status)
+            assertEquals("STOPPED", outputs["CurrentTransportState"])
+            assertEquals(
+                listOf(renderer.descriptionUrl, device.service("AVTransport")!!.controlUrl),
+                opened,
+            )
+        }
+    }
 }

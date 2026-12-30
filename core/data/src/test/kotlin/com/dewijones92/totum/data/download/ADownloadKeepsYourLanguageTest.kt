@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -109,6 +110,6 @@ class ADownloadKeepsYourLanguageTest {
     fun `an audio-only download also prefers the language`() = runTest {
         val selector = selectorWith(listOf("de"), audioOnly = true)
 
-        assertTrue("got: $selector", selector!!.contains("language^=de"))
+        assertEquals("ba[language^=de]/ba", selector)
     }
 }

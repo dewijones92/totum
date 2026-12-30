@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # Crash reporting
@@ -269,7 +269,7 @@ Code first for Batch A; tests follow in the testing stretch. Decision and limits
 
 A Quick Settings tile **🐞 Send Totum report** and a long-press app-icon shortcut **🐞 Send report** open the same
 "What went wrong?" box as Settings, over whatever is on screen: a small translucent activity
-(`SendReportActivity`) hosting `DiagnosticsNoteDialog`, which was moved out of `SettingsScreen` so both use one
+(`SendReportActivity`, whose one window holds the box, ADR 135) hosting `DiagnosticsNoteDialog`, which was moved out of `SettingsScreen` so both use one
 dialog, screenshots picker included. Sending saves the report through `container.sendDiagnostics`, shows a task in
 the progress strip while it is written, and a toast says it is saved and will send. An empty note is still sent,
 with the fallback "Sent from the Quick Settings tile" or "Sent from the app-icon shortcut", so triage can tell the
@@ -664,13 +664,23 @@ video" from "SponsorBlock never ran". It now says `<id>: N segment(s) to skip` o
 
 ## One send path, and a hold in the corner (2026-11-27)
 
-Every hand-sent report now goes through `ReportSubmitter` (Settings row, Quick Settings tile and shortcut, speech-boost
-feedback, and the corner hold), which reports the upload's real outcome by toast and the progress strip, and which never
+Every hand-sent report now goes through `ReportSubmitter` (Settings row, Quick Settings tile and shortcut,
+and the corner hold), which reports the upload's real outcome by toast and the progress strip, and which never
 disables itself: the Settings row used to lock after one send (a saved flag never reset), so a second report needed an app
 restart. Holding the top-right corner of any `MainActivity` screen for 1.5 s takes a window screenshot (PixelCopy) and opens
 a bottom sheet with a note box, screenshot previews, Add screenshots and Send. Setting: "Hold the top-right corner to send a
 report", on by default; off in the kid lock; signed-out phones get the GitHub dialog without a picture.
 See [ADR 190](../adr/0190-hold-the-top-right-corner-to-send-a-report-and-a-report-never-blocks-the-next.md).
+
+## A button on top of the Library (2026-12-29)
+
+The first thing on the Library page, above Carry on, is **🐞 Send a report**: full width, 72 dp high or more. Dewi asked for an easier way
+than Settings. It is the same `SendReportRow` as Settings → "Send diagnostics" (`ui/report/`), told where it stands by `ReportPlace`: the
+same box, the same `ReportSubmitter`, the same line about how reports stand, and the GitHub way when reports do not go home. Here that line
+takes the place of the help line, so at the ordinary letter size the button stays 72 dp high and nothing below it moves under a finger when a
+report starts to wait or is sent. A report sent from there says so in the log ("report from Library") and, when nothing was typed, in its
+note. It is not there while the kid lock is on.
+Settings, the tile, the app-icon shortcut and the corner hold stay as they are.
 
 ## More kept tags, `radio.live`, and a quieter `home jobs` (2026-11-27)
 

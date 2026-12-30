@@ -3,7 +3,7 @@ title: A polite YouTube client
 kind: feature
 status: built 2026-10-15; the Pi shares it since 2026-11-07 (unit-tested; not yet seen on the Pi or the phone)
 area: network/playback
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # A polite YouTube client
@@ -25,6 +25,7 @@ bot-blocked the home IP. See [ADR 51](../adr/0051-a-polite-youtube-client.md).
   (`:lib:common`) knows both wordings. A download that meets it waits until the back-off is over and is not given up
   ([download management](download-management.md)). Signed in, playback goes through the account anyway (ADR 50).
 - **Look-ahead** (`ReadyAhead`) is skipped while YouTube asks us to slow down.
+- **Asking the AI at home who talks** ([ADR 343](../adr/0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md)) stops for a day after either.
 - **One visitor id per install** (`PrefsVisitorIdStore`) instead of a fresh one each launch.
 - **Banner** on every tab while either lasts: "🐢 YouTube says slow down" or "🤖 YouTube bot check", each
   with the time it ends. Since 2026-12-18 ([ADR 255](../adr/0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md))
@@ -58,6 +59,13 @@ clock). `ChannelLatestUploads` and `GroupNews.check` (the unattended checks) run
 and 8-minute budget did not change. Work on the background lane is also kept off the global busy bar (`Busy.backgroundWork`).
 Diagnostics: `polite.backgroundHeldForTaps` (times a background call was held for the reserve) and a clause on the gate's
 once-a-minute summary. See the follow-ups in [diagnostics-and-gate-follow-ups](../todos/diagnostics-and-gate-follow-ups.md).
+
+## The queue does not ask for item after item (2026-12-28)
+
+When an item will not play, the queue tries the next one, and the next. During a 429 slow-down or a bot back-off
+(`Politeness.asksToWait`) one item that YouTube gives nothing for ends that: the entries after it are passed over unless they play without
+asking (a download, a copy at home, a podcast, a held lookup). One is still asked for, because a signed-in account may be served while the
+anonymous route backs off. `QueueStepping.starts`, [ADR 327](../adr/0327-a-picture-that-fails-here-never-stops-the-queue.md).
 
 ## The Pi too (2026-11-07)
 

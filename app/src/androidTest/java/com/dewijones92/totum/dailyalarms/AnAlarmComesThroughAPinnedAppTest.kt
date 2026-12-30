@@ -26,6 +26,7 @@ import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.VisitLength
 import com.dewijones92.totum.kids.WordId
+import com.dewijones92.totum.kids.pastTheLessons
 import com.dewijones92.totum.ownvoice.OwnRecordings
 import com.dewijones92.totum.ownvoice.OwnVoice
 import com.dewijones92.totum.ownvoice.OwnVoiceStep
@@ -264,6 +265,7 @@ class AnAlarmComesThroughAPinnedAppTest {
         val moves = Settings.Global.ANIMATOR_DURATION_SCALE
         animationsWere = Settings.Global.getFloat(context.contentResolver, moves, 1f)
         PhoneInHand.shell("$ANIMATIONS 1")
+        onMain { container.kidsCorner.pastTheLessons() }
         kidLockWithItsOwnPin { onMain { container.kidsCorner.start("test") } }
         fun cards() = OwnScreen.tagged(KIDS_CARD_TAG)
         fun rolling() = OwnScreen.tagged(KIDS_JOURNEY_TAG).isNotEmpty()

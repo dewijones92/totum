@@ -5,6 +5,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.playback.cast.control.CanPlay
+import com.dewijones92.totum.playback.cast.control.CannotPlay
 import java.net.URLDecoder
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
@@ -22,6 +24,7 @@ public data class ScreenReport(
     val atMs: Long,
     val load: Long? = null,
     val volumePercent: Int? = null,
+    val cannot: List<CannotPlay> = emptyList(),
 )
 
 public data class NowPlaying(
@@ -43,6 +46,8 @@ public data class Screen(
     val height: Int? = null,
     val tab: String = "",
     val byeAtMs: Long = 0,
+    val switchesPicture: Boolean = false,
+    val canPlay: CanPlay? = null,
 )
 
 public enum class ScreenHost(public val word: String) {
@@ -66,6 +71,7 @@ public class ScreenLink(
     private val sent = mutableMapOf<String, MutableList<Pair<Long, String>>>()
     private val random = SecureRandom()
     private var numbered = 0L
+    private val pictures = ScreenPictures(clock)
 
     /** For what the page says to a person: a tablet is called a tablet. [ScreenHost.word] is part of the protocol. */
     private val hostInWords: String get() = if (host == ScreenHost.PHONE) DeviceWord.word else host.word
@@ -77,10 +83,16 @@ public class ScreenLink(
     public var onScreensChanged: (List<Screen>) -> Unit = {}
 
     @Volatile
+    public var onBye: (id: String, atMs: Long) -> Unit = { _, _ -> }
+
+    @Volatile
     public var onWatch: (String) -> Unit = {}
 
     @Volatile
     public var onSeek: (String, Long) -> Unit = { _, _ -> }
+
+    @Volatile
+    public var onDisconnect: (String) -> Unit = {}
 
     @Volatile
     public var onCommand: ((String, ScreenTransportCommand) -> Unit)? = null
@@ -98,12 +110,20 @@ public class ScreenLink(
 
     public fun evictGone(afterMs: Long): List<String> = lock.withLock {
         val gone = screens.values.filter { clock() - it.seenAtMs >= afterMs }.map { it.id }
-        gone.forEach { id ->
+        drop(gone)
+        if (gone.isNotEmpty()) Diag.log(TAG, "screens not heard from for ${afterMs / MS_PER_S}s forgotten: $gone")
+        gone
+    }
+
+    /** As if it had never said hello. */
+    public fun forget(screenId: String): Unit = lock.withLock { drop(listOf(screenId)) }
+
+    private fun drop(ids: List<String>) {
+        ids.forEach { id ->
             screens.remove(id)
             sent.remove(id)
         }
-        if (gone.isNotEmpty()) Diag.log(TAG, "screens not heard from for ${afterMs / MS_PER_S}s forgotten: $gone")
-        gone
+        pictures.forget(ids)
     }
 
     public fun heardWithin(id: String, ms: Long): Boolean =
@@ -165,6 +185,16 @@ public class ScreenLink(
         return call(path, query, request.from)
     }
 
+    /** For a caller whose id was proved before it came here. What it says of its own id or key counts for nothing. */
+    public fun replyToGuest(screenId: String, call: String, says: String, from: String): HttpReply {
+        val query = runCatching { queryOf("?$says") }.getOrNull()
+        if (query == null) {
+            Diag.warn(TAG, "dewidebug $from said something unreadable with $call; refused")
+            return json(Http.CLIENT_ERROR, """{"error":"unreadable"}""")
+        }
+        return guestCall(screenId, "/screen/$call", query - "key" + ("id" to screenId), from)
+    }
+
     private fun guestCall(screenId: String, path: String, query: Map<String, String>, from: String): HttpReply {
         val mayCall = path in GUEST_CALLS && query["action"] != "row"
         if (query["id"] == screenId && mayCall) return call(path, query, from)
@@ -208,9 +238,18 @@ public class ScreenLink(
         val codecs = query["codecs"].orEmpty()
         val height = query["height"]?.toDoubleOrNull()?.toInt()
         val after = lock.withLock { sent[id]?.lastOrNull()?.first ?: 0L }
-        screens[id] = Screen(id, name, clock(), codecs, height, tab)
+        screens[id] = Screen(
+            id = id,
+            name = name,
+            seenAtMs = clock(),
+            codecs = codecs,
+            height = height,
+            tab = tab,
+            switchesPicture = query["switches"] == "1",
+            canPlay = CanPlay.read(query["plays"]),
+        )
         noteHello(before, screens.getValue(id), from)
-        if (before == null || before.name != name) onScreensChanged(present())
+        if (before == null || before.name != name || before.byeAtMs != 0L) onScreensChanged(present())
         val can = """{"queue":${queue() != null},"control":${onCommand != null}}"""
         return json(
             Http.OK,
@@ -229,7 +268,7 @@ public class ScreenLink(
             before == null -> Diag.log(
                 TAG,
                 "screen \"${now.name}\" (${now.id}) from $from said hello to the ${host.word} " +
-                    "[codecs=${now.codecs} height=${now.height}]",
+                    "[codecs=${now.codecs} height=${now.height} switches=${now.switchesPicture}]",
             )
             before.byeAtMs != 0L -> Diag.log(TAG, "screen ${now.id} said hello again after saying goodbye")
             before.name != now.name ->
@@ -278,9 +317,11 @@ public class ScreenLink(
             atMs = clock(),
             load = query["load"]?.toLongOrNull(),
             volumePercent = query["vol"]?.toIntOrNull()?.coerceIn(0, MAX_PERCENT),
+            cannot = CannotPlay.read(query["cannot"]),
         )
         report.error?.let { Diag.warn(TAG, "screen $id reports an error: $it") }
         onReport(id, report)
+        pictures.heard(id, query)?.let { send(id, it) }
         val queue = queue()
         val coming = queue?.nextIsComing() == true
         val version = queue?.version() ?: "null"
@@ -352,6 +393,10 @@ public class ScreenLink(
             null
         }
         is ScreenCommand.PlayRow -> queue()?.play(command.position, command.key) ?: noQueueIfMissing()
+        ScreenCommand.Disconnect -> {
+            onDisconnect(id)
+            null
+        }
         is ScreenTransportCommand -> transport(id, command)
     }
 
@@ -423,8 +468,10 @@ public class ScreenLink(
             replacedBy(id, query) ->
                 Diag.log(TAG, "goodbye from a replaced tab of $id ($from); the newer tab stays")
             else -> {
-                screens[id] = screen.copy(byeAtMs = clock())
+                val atMs = clock()
+                screens[id] = screen.copy(byeAtMs = atMs)
                 Diag.log(TAG, "screen \"${screen.name}\" ($id) from $from said goodbye; its page was closed")
+                onBye(id, atMs)
             }
         }
         return json(Http.OK, """{"bye":true}""")
@@ -506,12 +553,14 @@ public data class ScreenLoad(
     val rate: Float,
     val title: String,
     val subs: String?,
+    val playWhatYouCan: Boolean = false,
 )
 
 public fun loadCommand(it: ScreenLoad): String =
     """{"do":"load","load":${it.load},"url":${quoted(it.stream.url)},"pos":${it.positionMs},"play":${it.play},""" +
         """"rate":${it.rate},"title":${quoted(it.title)},"subs":${it.subs?.let(::quoted)}""" +
-        """${if (it.stream.direct) ""","direct":true""" else ""}}"""
+        """${if (it.stream.direct) ""","direct":true""" else ""}""" +
+        """${if (it.playWhatYouCan) ""","anyway":true""" else ""}}"""
 
 public fun showPictureCommand(url: String, title: String, direct: Boolean = false): String =
     """{"do":"show","url":${quoted(url)},"title":${quoted(title)}${if (direct) ""","direct":true""" else ""}}"""
@@ -543,6 +592,7 @@ public fun screenProfile(screen: Screen?): CastScreen {
     val height = (screen?.height ?: DEFAULT_SCREEN_HEIGHT).coerceIn(MIN_SCREEN_HEIGHT, MAX_SCREEN_HEIGHT)
     val perCodec = reported.mapNotNull { (family, cap) -> cap?.let { family to it } }.toMap()
     return CastScreen(screen?.name ?: "a PC", families, height, known = false, codecHeights = perCodec)
+        .copy(switchesPicture = screen?.switchesPicture == true)
 }
 
 private const val DEFAULT_SCREEN_HEIGHT = 1080

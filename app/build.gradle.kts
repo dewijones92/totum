@@ -161,7 +161,7 @@ androidComponents {
     onVariants { variant ->
         val tabletTexts = tasks.register<TabletTexts>("${variant.name}TabletTexts") {
             texts.from(fileTree("src/main/res/values") { include("*.xml") })
-            leftAlone.set(setOf("google_setup_body"))
+            leftAlone.set(setOf("google_setup_body", "devices_kind_phone"))
         }
         variant.sources.res?.addGeneratedSourceDirectory(tabletTexts, TabletTexts::outputDir)
     }
@@ -177,6 +177,7 @@ dependencies {
   implementation(project(":lib:ytdlp-chaquopy"))
   implementation(project(":lib:innertube"))
   implementation(project(":lib:exsurge"))
+  implementation(project(":lib:clock"))
   implementation(project(":lib:dailyalarms"))
   implementation(project(":core:karaoke"))
   implementation(project(":lib:kids"))
@@ -230,6 +231,7 @@ dependencies {
   // The fast player path is HTTP-shaped, so its tests drive a real InnerTubeClient against a
   // local server rather than faking the client and proving nothing about the parsing.
   testImplementation(libs.okhttp.mockwebserver)
+  testImplementation(libs.okhttp.tls)
 
   // Instrumented tests: jUnit rules and runners
   // The SABR playback test drives a real ExoPlayer; :core:playback keeps media3 internal.

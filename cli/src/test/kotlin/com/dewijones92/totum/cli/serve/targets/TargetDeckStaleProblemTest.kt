@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
@@ -39,7 +40,7 @@ class TargetDeckStaleProblemTest {
         override suspend fun connect(): String? = sink
         override suspend fun release() = Unit
         override val canSwitchOff: Boolean = true
-        override suspend fun switchOff(): String? = null
+        override suspend fun switchOff(): OffAnswer = OffAnswer.Off
     }
 
     private val player = NoticePlayer()

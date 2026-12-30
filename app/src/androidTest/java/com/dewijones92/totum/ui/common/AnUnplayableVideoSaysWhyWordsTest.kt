@@ -73,6 +73,21 @@ class AnUnplayableVideoSaysWhyWordsTest {
     }
 
     @Test
+    fun aVideoWhoseSoundPlaysInsteadSaysThatAndWhy() {
+        val tap = RefusedTap(
+            "Hoof",
+            null,
+            problem = PlaybackProblem.CannotDecode(TrackKind.VIDEO, "HEVC 10-bit", "ERROR_CODE_DECODING_FAILED"),
+            soundPlays = true,
+        )
+
+        assertEquals(
+            "🎧 Only the sound plays: this phone can't play this video (HEVC 10-bit). “Hoof”",
+            context.refusalMessage(tap, signedIn = true),
+        )
+    }
+
+    @Test
     fun aPictureBeyondTheDeviceSaysWhatItReaches() {
         val tap = RefusedTap(
             "Hoof",

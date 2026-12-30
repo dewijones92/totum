@@ -10,6 +10,9 @@ import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.RendererSnapshot
 import com.dewijones92.totum.playback.cast.control.RendererState
 import com.dewijones92.totum.playback.cast.control.RendererWatch
+import com.dewijones92.totum.playback.cast.control.Takes
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
+import com.dewijones92.totum.playback.cast.control.notReached
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -56,6 +59,9 @@ internal class KodiControl(
 
     @Volatile private var playerId: Int? = null
 
+    @Volatile override var whyFailed: WhyItFailed? = null
+        private set
+
     private val watch = RendererWatch(
         label,
         clock,
@@ -65,6 +71,8 @@ internal class KodiControl(
         seekNow = ::seekNow,
         extras = ::readVolume,
     )
+
+    override fun hears(sound: String): Takes = Takes.YES
 
     override val whyUnreachable: String? get() = unreachableBecause
 
@@ -150,6 +158,7 @@ internal class KodiControl(
 
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         watch.beforeLoad()
+        whyFailed = null
         try {
             rpc.call(
                 "Player.Open",
@@ -160,6 +169,7 @@ internal class KodiControl(
             )
         } catch (e: java.io.IOException) {
             Diag.warn("cast-target", "$label: Player.Open of \"$title\" was refused: ${e.message}")
+            whyFailed = notReached(address, e)
             watch.refused()
             return
         }

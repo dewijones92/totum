@@ -30,5 +30,5 @@ public class TvVideos(private val tvs: CastTvPort) {
         publish()
     }
 
-    private fun publish(): Unit = tvs.videos(refusals.toMap(), sent.toMap())
+    private fun publish(): Unit = tvs.videos(HashMap(refusals), HashMap(sent))
 }

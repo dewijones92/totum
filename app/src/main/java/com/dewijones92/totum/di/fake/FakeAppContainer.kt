@@ -11,6 +11,9 @@ import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.EmptyNearbyScanner
 import com.dewijones92.totum.cast.InMemoryAirPlayCredentialStore
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.clock.ClockController
+import com.dewijones92.totum.clock.InMemoryClockStore
+import com.dewijones92.totum.clock.NoClockPorts
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.dailyalarms.DailyAlarmController
@@ -36,12 +39,18 @@ import com.dewijones92.totum.data.group.GroupFeed
 import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.home.DeviceFacts
+import com.dewijones92.totum.data.home.DeviceTeller
 import com.dewijones92.totum.data.home.HomeSignIn
 import com.dewijones92.totum.data.home.HomeSignInClient
 import com.dewijones92.totum.data.home.InMemoryHomeSignInStore
 import com.dewijones92.totum.data.home.PiKnowledge
 import com.dewijones92.totum.data.importexport.OpmlExporter
 import com.dewijones92.totum.data.importexport.SubscriptionImportParser
+import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
+import com.dewijones92.totum.data.labels.voices.InMemoryVoicesNotes
+import com.dewijones92.totum.data.labels.voices.VoicesNotes
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore
@@ -71,6 +80,9 @@ import com.dewijones92.totum.data.torrent.TorrentsSeen
 import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.ReleaseLookup
+import com.dewijones92.totum.data.words.SongWordsFinder
+import com.dewijones92.totum.data.words.WordsAnswer
+import com.dewijones92.totum.data.words.fake.InMemoryWordsChoices
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.MediaItemId
@@ -89,7 +101,12 @@ import com.dewijones92.totum.exsurge.InMemoryExsurgeStore
 import com.dewijones92.totum.exsurge.NoExsurgePorts
 import com.dewijones92.totum.groups.GroupNews
 import com.dewijones92.totum.groups.InMemoryGroupNewsStore
+import com.dewijones92.totum.homeserver.DeviceLabelStore
 import com.dewijones92.totum.homeserver.HomeServerSignIn
+import com.dewijones92.totum.homeserver.InMemoryChosenName
+import com.dewijones92.totum.homeserver.InMemorySeenSignIns
+import com.dewijones92.totum.homeserver.MyDevices
+import com.dewijones92.totum.homeserver.SignInName
 import com.dewijones92.totum.importexport.SubscriptionImporter
 import com.dewijones92.totum.innertube.actions.YouTubeActions
 import com.dewijones92.totum.innertube.actions.fake.FakeYouTubeActions
@@ -118,6 +135,9 @@ import com.dewijones92.totum.jobs.InMemoryLastRunStore
 import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.karaoke.InMemoryKaraokeChoices
 import com.dewijones92.totum.karaoke.Karaoke
+import com.dewijones92.totum.karaoke.NoSongPlayer
+import com.dewijones92.totum.karaoke.SongTracksMaker
+import com.dewijones92.totum.karaoke.SongVolumes
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kids.InMemoryKidsStore
 import com.dewijones92.totum.kids.KidsCorner
@@ -152,6 +172,7 @@ import com.dewijones92.totum.playback.ExploreMode
 import com.dewijones92.totum.playback.NoOpPlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
+import com.dewijones92.totum.playback.QueueStays
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
@@ -175,10 +196,11 @@ import com.dewijones92.totum.shuffle.AppSourcePages
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.stars.Stars
 import com.dewijones92.totum.stats.StatsLog
-import com.dewijones92.totum.ui.cast.SendingCardOpen
 import com.dewijones92.totum.ui.common.ChannelChooser
+import com.dewijones92.totum.ui.common.Folds
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.InMemoryGestureLockStore
+import com.dewijones92.totum.ui.queue.OrderPicksOfQueues
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.WhatsNew
 import com.dewijones92.totum.uploads.InboxSources
@@ -213,6 +235,8 @@ class FakeAppContainer(
     override val appUpdate: AppUpdateCheck = AppUpdateCheck("0.1.0-dev", { ReleaseLookup.Unavailable("fake") }),
     override val appInstaller: AppUpdateInstaller? = null,
     override val whatsNew: WhatsNew? = null,
+    override val homeReports: com.dewijones92.totum.diagnostics.HomeReports =
+        com.dewijones92.totum.diagnostics.NoHomeReports,
     override val polite: com.dewijones92.totum.polite.Politeness = com.dewijones92.totum.polite.Politeness(),
     override val podcastRepository: PodcastRepository = FakePodcastRepository(),
     override val channelRepository: ChannelRepository = FakeChannelRepository(),
@@ -226,6 +250,7 @@ class FakeAppContainer(
     override val torrentSearchSource: SearchSource? = null,
     private val targetsApi: com.dewijones92.totum.data.home.TargetsApi? = null,
     private val targetWords: com.dewijones92.totum.targets.TargetWords? = null,
+    private val targetWakes: com.dewijones92.totum.targets.wake.Wakes = com.dewijones92.totum.targets.wake.Wakes(),
     override val askService: AskService? = null,
     override val aiFeatures: AiFeatures = AiFeatures.fake(applicationScope),
     override val askCopies: AskCopies = AskCopies({ emptyList() }),
@@ -252,7 +277,7 @@ class FakeAppContainer(
     override val kidLock: KidLock = KidLock(),
     override val autoDownloadsPausedForRoom: StateFlow<DownloadRoom?> = MutableStateFlow(null),
     override val gestureLock: GestureLock = GestureLock(InMemoryGestureLockStore()),
-    override val sendingCardOpen: SendingCardOpen = SendingCardOpen(),
+    override val folds: Folds = Folds(),
     override val feedCache: FeedCache = NoOpFeedCache,
     override val channelLatestUploads: ChannelLatestUploads = ChannelLatestUploads(
         fetcher = { FetchResult.Failure("no network in the fake") },
@@ -297,7 +322,10 @@ class FakeAppContainer(
         scope = applicationScope,
     ),
     override val karaoke: Karaoke = Karaoke(InMemoryKaraokeChoices(), { FetchResult.Failure("no page here") }),
+    override val songWords: SongWordsFinder =
+        SongWordsFinder({ WordsAnswer.Found(emptyList()) }, InMemoryWordsChoices()),
     override val kidsCorner: KidsCorner = KidsCorner(InMemoryKidsStore(), kidLock, SilentKidsVoice(), ownVoice),
+    override val clock: ClockController = ClockController(InMemoryClockStore(), NoClockPorts),
     override val dailyAlarms: DailyAlarmController = DailyAlarmController(InMemoryDailyAlarmStore(), NoDailyAlarmPorts),
     override val phoneUse: PhoneUse = PhoneUse(
         InMemoryPhoneUseStore(),
@@ -381,6 +409,8 @@ class FakeAppContainer(
 
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
 
+    override val orderPicks = OrderPicksOfQueues()
+
     override val channelChooser: ChannelChooser by lazy {
         ChannelChooser(ChannelCredits { ChannelCreditsResult.Failure("the fake container has no network") }, operations)
     }
@@ -411,6 +441,15 @@ class FakeAppContainer(
     }
 
     override val operations: Operations = Operations()
+    override val songVolumes: SongVolumes = SongVolumes(
+        karaoke,
+        SongTracksMaker(File("nowhere"), ending = ".wav", fetch = { null }, decode = { null }),
+        NoSongPlayer,
+        operations,
+        metered = { false },
+        label = "the parts",
+    )
+
     override val sharedPages: SharedPages by lazy { sharedPagesOf(this) }
 
     override val homeServerSignIn: HomeServerSignIn by lazy {
@@ -421,6 +460,22 @@ class FakeAppContainer(
             operations,
             applicationScope,
             "Signing in",
+        )
+    }
+
+    override val signInName: SignInName = SignInName({ "a3f9c1d2" }, { "Example Phone" }, InMemoryChosenName())
+
+    val signedInDevices: FakeSignedInDevices = FakeSignedInDevices()
+    val deviceBook: FakeDeviceBook = FakeDeviceBook()
+    var deviceFacts: DeviceFacts = DeviceFacts(kind = DeviceFacts.PHONE, model = "Example Phone", totum = "0.1.0")
+    override val myDevices: MyDevices by lazy {
+        val token = { appPreferences.settings.value.homeServerToken }
+        MyDevices(
+            signedInDevices,
+            deviceBook,
+            DeviceTeller(signedInDevices, deviceBook, token, { "a3f9c1d2" }, { deviceFacts }),
+            InMemorySeenSignIns(),
+            DeviceLabelStore(),
         )
     }
 
@@ -479,6 +534,7 @@ class FakeAppContainer(
             known = com.dewijones92.totum.data.history.KnownItems.inHistory(playHistoryStore),
             words = targetWords,
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
+            wakes = targetWakes,
         )
     }
     val nearbyScanner: EmptyNearbyScanner = EmptyNearbyScanner()
@@ -543,6 +599,7 @@ class FakeAppContainer(
 
     override val recentActions: RecentActions = RecentActions()
     override val activeModes: StateFlow<List<ActiveMode>> = MutableStateFlow(emptyList())
+    override val queueStays: QueueStays = QueueStays(MutableStateFlow(null), {}, {})
     override val lastRuns: LastRuns = LastRuns(InMemoryLastRunStore())
     override val queueTidy: QueueTidy by lazy {
         QueueTidy(playbackQueue, playbackProgressStore, downloadManager, { emptySet() })
@@ -568,6 +625,8 @@ class FakeAppContainer(
         )
     }
     override val groupDownloads: GroupDownloads = GroupDownloads(null, applicationScope)
+    override val labelBook: LabelBook by lazy { LabelBook(InMemoryItemLabelStore(), applicationScope) }
+    override val voicesNotes: VoicesNotes by lazy { VoicesNotes(InMemoryVoicesNotes()) }
     override val albumYears: AlbumYears by lazy { AlbumYears(musicCatalogue, applicationScope, null) }
     override val stars: Stars by lazy {
         Stars(localPlaylistStore) { id, title, liked -> musicFavourites.setSongLiked(id, title, liked) }
@@ -661,9 +720,6 @@ class FakeAppContainer(
             scope = applicationScope,
             send = this::sendDiagnostics,
         )
-
-    override val homeReports: com.dewijones92.totum.diagnostics.HomeReports =
-        com.dewijones92.totum.diagnostics.NoHomeReports
 
     override fun startWatchHistorySync() = Unit
 

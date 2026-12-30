@@ -7,6 +7,8 @@ import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
+import com.dewijones92.totum.playback.cast.control.notReached
 import com.dewijones92.totum.playback.cast.discovery.AirPlayFeatures
 import java.io.IOException
 import java.net.DatagramPacket
@@ -345,6 +347,9 @@ public class AirPlayControl(
 
     @Volatile private var unreachableReason: String? = null
 
+    @Volatile override var whyFailed: WhyItFailed? = null
+        private set
+
     @Volatile private var latest: CastReading? = null
 
     @Volatile private var loaded = false
@@ -413,6 +418,7 @@ public class AirPlayControl(
         val gen = generation.incrementAndGet()
         teardownCurrent(sendStop = true)
         latest = null
+        whyFailed = null
         sawV1Playing = false
         activeRoute = AirPlayFeatures.routeName(activeFeatures)
         Diag.log(
@@ -440,6 +446,7 @@ public class AirPlayControl(
         Diag.warn(TAG, "dewidebug airplay $label load failed (${e.javaClass.simpleName}): ${e.message}", e)
         teardownCurrent(sendStop = false)
         loaded = false
+        whyFailed = (e as? IOException)?.let { notReached(host, it) }
         onEnded(true)
     }
 

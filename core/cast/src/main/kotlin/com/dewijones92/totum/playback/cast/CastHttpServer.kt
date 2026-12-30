@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
 import java.io.BufferedInputStream
+import java.io.DataInputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -18,6 +19,7 @@ public class HttpRequest(
     public val path: String,
     public val headers: Map<String, String>,
     public val from: String,
+    public val body: ByteArray? = null,
 ) {
     public fun header(name: String): String? = headers[name.lowercase()]
 }
@@ -56,6 +58,7 @@ public class CastHttpServer(
     /** Paths only a page served from here may read. Every other reply may be read from any origin: a TV needs that. */
     private val ownPageOnly: (HttpRequest) -> Boolean = { false },
     private val door: HttpDoor? = null,
+    private val mostBody: Int = 0,
     private val pool: ExecutorService = Executors.newCachedThreadPool { work ->
         Thread(work, "cast-http").apply { isDaemon = true }
     },
@@ -172,7 +175,12 @@ public class CastHttpServer(
             .take(MAX_HEADERS)
             .filter { it.indexOf(':') > 0 }
             .associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
-        return HttpRequest(parts[0], parts[1], headers, from)
+        return HttpRequest(parts[0], parts[1], headers, from, body(input, headers))
+    }
+
+    private fun body(input: InputStream, headers: Map<String, String>): ByteArray? {
+        val length = headers["content-length"]?.toIntOrNull()?.takeIf { it in 1..mostBody } ?: return null
+        return ByteArray(length).also { DataInputStream(input).readFully(it) }
     }
 
     private fun readLine(input: InputStream): String? {
@@ -240,6 +248,11 @@ public object Http {
     internal const val CLIENT_ERROR: Int = 400
     public const val FORBIDDEN: Int = 403
     internal const val CONFLICT: Int = 409
+    internal const val LENGTH_REQUIRED: Int = 411
+    internal const val PRECONDITION_FAILED: Int = 412
+    internal const val TOO_LARGE: Int = 413
+    internal const val SERVER_ERROR: Int = 500
+    internal const val UNAVAILABLE: Int = 503
     public const val NOT_FOUND: Int = 404
     public const val RANGE_NOT_SATISFIABLE: Int = 416
     internal const val BAD_GATEWAY: Int = 502

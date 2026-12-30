@@ -1,8 +1,11 @@
 package com.dewijones92.totum.ytdlp.contract
 
+import com.dewijones92.totum.common.Carries
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.OfferedFormats
 import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.DownloadRequest
+import com.dewijones92.totum.ytdlp.SoundSelector
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -209,6 +212,53 @@ public abstract class YtDlpEngineContract {
 
                 assertTrue("the last fragment was not asked for", WeakLinkServer.LAST in server.asked)
                 assertEndsWhole(FRAGMENTS * WeakLinkServer.SIZE, events)
+            }
+        }
+
+    @Test
+    public fun aSiteOfFilmsOnlyIsToldAsThatAndNoFilmIsFetchedForItsSound(): Unit =
+        WeakLinkServer { WeakLinkServer.SIZE }.use { server ->
+            inAFolder { dir ->
+                val url = server.url(WeakLinkServer.ONLY_FILMS)
+                val events = newEngine().eventsOf(url, dir, SoundSelector.byItself("en"))
+
+                val end = events.last()
+                assertEquals("$end", OfferedFormats(0, 3, 0), (end as? DownloadEvent.Failed)?.noneFitted)
+                assertTrue("bytes were asked for: ${server.asked}", WeakLinkServer.FIRST !in server.asked)
+            }
+        }
+
+    @Test
+    public fun theSmallestFilmIsTheSmallestAndIsToldBeforeItsBytes(): Unit =
+        WeakLinkServer { WeakLinkServer.SIZE }.use { server ->
+            inAFolder { dir ->
+                val url = server.url(WeakLinkServer.ONLY_FILMS)
+                val events = newEngine().eventsOf(url, dir, SoundSelector.inTheSmallestFilm("en"))
+
+                assertTrue("ended by ${events.last()}", events.last() is DownloadEvent.Completed)
+                assertTrue("the wrong film: ${server.asked}", "144" in server.asked && "1080" !in server.asked)
+                val chosen = events.first { it !is DownloadEvent.Started } as? DownloadEvent.Chosen
+                val film = checkNotNull(chosen) { "not told first: $events" }.format
+                assertEquals(Carries.FILM to 144, film.carries to film.height)
+                assertEquals("avc1.42001e" to "mp4a.40.2", film.videoCodec to film.audioCodec)
+                assertEquals(OfferedFormats(0, 3, 0), chosen.offered)
+                assertEquals("it is told once", 1, events.count { it is DownloadEvent.Chosen })
+            }
+        }
+
+    @Test
+    public fun aSoundByItselfIsTakenAndToldAsOne(): Unit =
+        WeakLinkServer { WeakLinkServer.SIZE }.use { server ->
+            inAFolder { dir ->
+                val url = server.url(WeakLinkServer.FILMS_AND_SOUND)
+                val events = newEngine().eventsOf(url, dir, SoundSelector.byItself("en"))
+
+                assertTrue("ended by ${events.last()}", events.last() is DownloadEvent.Completed)
+                val chosen = events.filterIsInstance<DownloadEvent.Chosen>().single()
+                assertEquals(Carries.SOUND to "en", chosen.format.carries to chosen.format.language)
+                assertEquals(null, chosen.format.videoCodec)
+                assertEquals(OfferedFormats(1, 0, 3), chosen.offered)
+                assertTrue("only the sound is fetched: ${server.asked}", "sound" in server.asked)
             }
         }
 

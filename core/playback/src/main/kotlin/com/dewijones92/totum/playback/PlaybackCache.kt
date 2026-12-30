@@ -74,24 +74,22 @@ internal object PlaybackCache {
         }
     }
 
-    fun factory(context: Context, upstream: DataSource.Factory): DataSource.Factory =
-        factory(get(context), upstream)
+    /**
+     * What everything reads a stream through: the phone's player and the cast relay alike. It never waits for a part
+     * another reader holds; the copy made from the stream does, so it carries a source of its own ([TeeFill]).
+     */
+    fun factory(context: Context, plainUpstream: DataSource.Factory): DataSource.Factory =
+        factory(get(context), plainUpstream)
 
     internal fun factory(store: Cache, plainUpstream: DataSource.Factory): DataSource.Factory {
-        val upstream = counted(plainUpstream)
-        val cached = cacheSource(store, upstream, BLOCKING_FLAGS)
-        PlaybackTee.install({ store }) { cached.createDataSource() }
-        return DataSource.Factory { Router(store, cached.createDataSource(), upstream.createDataSource()) }
-    }
-
-    fun relayFactory(context: Context, plainUpstream: DataSource.Factory): DataSource.Factory =
-        relayFactory(get(context), plainUpstream)
-
-    internal fun relayFactory(store: Cache, plainUpstream: DataSource.Factory): DataSource.Factory {
         val upstream = counted(RelayOpenTimes.timed(plainUpstream))
         val cached = cacheSource(store, upstream, NON_BLOCKING_FLAGS)
-        return DataSource.Factory { Router(store, cached.createDataSource(), upstream.createDataSource()) }
+        val fill = TeeFill(store, waiting(store, upstream)::createDataSource)
+        return DataSource.Factory { Router(fill, cached.createDataSource(), upstream.createDataSource()) }
     }
+
+    internal fun waiting(store: Cache, upstream: DataSource.Factory): CacheDataSource.Factory =
+        cacheSource(store, upstream, BLOCKING_FLAGS)
 
     fun heldFrom(context: Context, url: String, position: Long): Long {
         val key = PlaybackCacheKeys.key(url) ?: return NOT_CACHEABLE
@@ -162,7 +160,7 @@ internal object PlaybackCache {
     }
 
     private class Router(
-        private val store: Cache,
+        private val fill: TeeFill,
         private val cached: DataSource,
         private val direct: DataSource,
     ) : DataSource {
@@ -177,8 +175,8 @@ internal object PlaybackCache {
             val dataSpec = SideLoadedText.cacheable(requested)
             val cacheable = PlaybackCacheKeys.cacheable(dataSpec.uri.toString())
             (if (cacheable) PlaybackCacheReport.opensCached else PlaybackCacheReport.opensDirect).incrementAndGet()
-            runCatching { logOpen(store, dataSpec, cacheable) }
-            if (cacheable) PlaybackTee.noteOpen(dataSpec.uri.toString())
+            runCatching { logOpen(fill.store, dataSpec, cacheable) }
+            if (cacheable) PlaybackTee.noteOpen(dataSpec.uri.toString(), fill)
             val chosen = if (cacheable) cached else direct
             current = chosen
             return chosen.open(dataSpec)

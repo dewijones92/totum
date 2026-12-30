@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clock_name">⏱️ Clock</string>
+    <string name="clock_intro">⏳ Timers you can see across a table, a stopwatch and a big clock. The screen can stay on, and a padlock keeps stray touches out.</string>
+    <string name="clock_tile_detail">⏳ Timers, a stopwatch and a big clock</string>
+    <string name="clock_tile_next">%1$s · ends at %2$s</string>
+    <string name="clock_part_timers">⏳ Timers</string>
+    <string name="clock_part_stopwatch">⏱️ Stopwatch</string>
+    <string name="clock_part_clock">🕰️ Clock</string>
+    <string name="clock_channel_going">Clock: timers that run</string>
+    <string name="clock_channel_ended">Clock: time\'s up</string>
+
+    <string name="clock_new_timer">New timer</string>
+    <string name="clock_hours">hours</string>
+    <string name="clock_minutes">minutes</string>
+    <string name="clock_seconds">seconds</string>
+    <string name="clock_more">More %1$s</string>
+    <string name="clock_less">Fewer %1$s</string>
+    <string name="clock_hours_short">%1$d h</string>
+    <string name="clock_minutes_short">%1$d min</string>
+    <string name="clock_seconds_short">%1$d s</string>
+    <string name="clock_start">▶️ Start</string>
+    <string name="clock_keep">⭐ Keep as my timer</string>
+    <string name="clock_quick">⚡ Or start one of these at once:</string>
+    <string name="clock_not_kept">⚠️ Not kept. Delete one of your timers first: the most is %1$d.</string>
+    <string name="clock_not_started">⚠️ Not started. Delete a timer first: the most at once is %1$d.</string>
+
+    <string name="clock_pause">⏸️ Pause</string>
+    <string name="clock_paused">⏸️ Paused</string>
+    <string name="clock_paused_left">⏸️ Paused · %1$s left</string>
+    <string name="clock_go_on">▶️ Go on</string>
+    <string name="clock_add_minute">➕ 1 min</string>
+    <string name="clock_set_to">⏲️ Set to…</string>
+    <string name="clock_set_to_title">⏲️ How long should it still take?</string>
+    <string name="clock_other_length">⏲️ Another length…</string>
+    <string name="clock_set">Set</string>
+    <string name="clock_save">Save</string>
+    <string name="clock_cancel">Cancel</string>
+    <string name="clock_again">🔁 Again</string>
+    <string name="clock_done">✅ Done</string>
+    <string name="clock_delete">🗑️ Delete</string>
+    <string name="clock_deleted">🗑️ Deleted: %1$s</string>
+    <string name="clock_undo">Undo</string>
+
+    <string name="clock_my_timers">My timers</string>
+    <string name="clock_my_timers_none">📭 None yet. Set a length above and tap “Keep as my timer”.</string>
+    <string name="clock_new_ready">⭐ A new timer of mine</string>
+    <string name="clock_edit">✏️ Change</string>
+    <string name="clock_timer_name">Name</string>
+    <string name="clock_timer_emoji">Picture</string>
+    <string name="clock_move_up">⬆️ Move up</string>
+    <string name="clock_move_down">⬇️ Move down</string>
+    <string name="clock_home_screen">📌 Put on my home screen</string>
+    <string name="clock_home_screen_not">⚠️ This home screen takes no icons from apps.</string>
+    <string name="clock_ready_gone">🤷 That timer was deleted. Here are the others.</string>
+
+    <string name="clock_choices">Choices</string>
+    <string name="clock_choice_half">🌓 A soft sign half-way</string>
+    <string name="clock_choice_half_summary">Some words and two quiet notes, while the timer is shown big</string>
+    <string name="clock_choice_minutes">⏳ And a soft sign before the end</string>
+    <string name="clock_choice_off">⚪ off</string>
+    <string name="clock_choice_sound">🔔 The end sound lasts</string>
+    <string name="clock_open_alarms">⏰ Alarms and reminders</string>
+
+    <string name="clock_trouble_volume">🔇 The alarm volume of this phone is off, so you will see the end but not hear it.</string>
+    <string name="clock_trouble_disturb">🌙 Do not disturb keeps alarms quiet now, so you may not hear the end.</string>
+    <string name="clock_trouble_notifications">🔕 Notifications of Totum are off, so the end only shows while the timer is open.</string>
+
+    <string name="clock_time_is_up">🌟 Time\'s up</string>
+    <string name="clock_ended_at">🌟 Ended at %1$s</string>
+    <string name="clock_ended_while_off">🌟 Ended at %1$s, while the phone was off</string>
+    <string name="clock_ends_at">⏳ Ends at %1$s</string>
+    <string name="clock_stop_sound">Stop the sound</string>
+    <string name="clock_stop_sound_hint">👆 Tap anywhere to stop the sound</string>
+    <string name="clock_stop_sound_locked">🔒 To stop the sound, hold the padlock for 3 seconds</string>
+    <string name="clock_sun">A smiling sun</string>
+    <string name="clock_sign_half">🌓 Half-way there</string>
+    <plurals name="clock_sign_minutes">
+        <item quantity="one">⏳ %1$d minute left</item>
+        <item quantity="other">⏳ %1$d minutes left</item>
+    </plurals>
+    <plurals name="clock_disc_minutes">
+        <item quantity="one">%1$d minute left</item>
+        <item quantity="other">%1$d minutes left</item>
+    </plurals>
+
+    <string name="clock_screen_stays">💡 Screen stays on</string>
+    <string name="clock_screen_sleeps">💤 Screen may go off</string>
+    <string name="clock_dim_on">🌙 Dim is on</string>
+    <string name="clock_dim_off">☀️ Dim is off</string>
+    <string name="clock_lock">🔒 Lock</string>
+    <string name="clock_now_locked">🔒 Locked. Hold the padlock for 3 seconds to unlock.</string>
+    <string name="clock_locked_line">🔒 Locked · 💡 screen stays on</string>
+    <string name="clock_locked_short">🔒 Locked</string>
+    <string name="clock_locked_note">🔒 The clock is locked, so nothing can be changed here.</string>
+    <string name="clock_locked_open">👀 Show it, to unlock it</string>
+    <string name="clock_show_big">🔎 Show it big</string>
+
+    <string name="clock_lap">🏁 Lap</string>
+    <string name="clock_lap_line">🏁 %1$d. %2$s (%3$s)</string>
+    <string name="clock_laps">laps</string>
+    <string name="clock_laps_copy">📋 Copy laps</string>
+    <string name="clock_laps_share">📤 Share laps</string>
+    <string name="clock_reset">↩️ Back to zero</string>
+    <string name="clock_stopwatch_reset_done">↩️ The stopwatch is at zero</string>
+    <string name="clock_over_a_restart">🔌 The phone restarted meanwhile, so this may be a few seconds out.</string>
+    <string name="mode_timer">⏳ Timer running</string>
+</resources>

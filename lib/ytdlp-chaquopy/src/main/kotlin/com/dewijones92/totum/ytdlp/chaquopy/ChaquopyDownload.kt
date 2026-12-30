@@ -3,6 +3,7 @@ package com.dewijones92.totum.ytdlp.chaquopy
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.DownloadRequest
+import com.dewijones92.totum.ytdlp.bridge.parseChosen
 import com.dewijones92.totum.ytdlp.bridge.parseDownloadCompletion
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,10 @@ internal fun FaultSafeBridge.downloading(
     // flow{} would reject emissions from there ("flow invariant violated"),
     // so the channel — safe to send to from any thread — carries them out.
     val listener = object : ProgressListener {
+        override fun onChosen(facts: String) {
+            trySend(parseChosen(facts))
+        }
+
         override fun onProgress(downloadedBytes: Long, totalBytes: Long, etaSeconds: Long) {
             trySend(
                 DownloadEvent.Progress(
@@ -56,6 +61,9 @@ private const val ID_CHARS = 11
 
 /** Called from Python (yt-dlp progress hook) via Chaquopy's Java proxying. */
 public interface ProgressListener {
+    /** What yt-dlp picked, as the bridge's JSON, before the first byte of it. */
+    public fun onChosen(facts: String)
+
     public fun onProgress(downloadedBytes: Long, totalBytes: Long, etaSeconds: Long)
 
     public fun stopped(): Boolean

@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.jellyfin.JellyfinKind
 import com.dewijones92.totum.data.jellyfin.toPlayable
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
@@ -178,6 +179,14 @@ class TargetStreamsTest {
         assertEquals("https://home/audio:false", stream.url)
         assertEquals(true, stream.cast!!.listening)
         assertEquals("yt1", stream.cast!!.mediaId)
+    }
+
+    @Test
+    fun `the device's card can tell a podcast from a video that is only listened to`() = runBlocking {
+        val home = withHome(null)
+
+        assertEquals(Picture.YES, home.streamFor(youtube, picture = false)!!.cast!!.picture)
+        assertEquals(Picture.UNKNOWN, home.streamFor(episode, picture = false)!!.cast!!.picture)
     }
 
     @Test

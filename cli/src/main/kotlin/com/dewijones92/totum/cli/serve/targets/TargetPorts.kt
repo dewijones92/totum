@@ -1,9 +1,9 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.targets.KeepAwake
 import com.dewijones92.totum.data.targets.NoCaptions
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
@@ -14,6 +14,7 @@ import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.VolumeMode
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.SendingRecorder
 
@@ -30,6 +31,9 @@ internal data class PlayRequest(
 )
 
 internal class TargetStream(val url: String, val cast: CastItem? = null, val noCaptions: NoCaptions? = null)
+
+/** The device can be given no address for this item, so the queue passes over it. */
+internal class CannotBeSent(why: String) : IllegalStateException(why)
 
 internal interface TargetPlayer {
     fun play(request: PlayRequest)
@@ -57,6 +61,8 @@ internal interface TargetPlayer {
     val failure: String? get() = null
     val sourceUnreachable: Boolean get() = false
     val audioOutputFailed: Boolean get() = false
+    val addressRanOut: Boolean get() = false
+    val outOfTouch: Boolean get() = false
     val soundCutShort: Boolean get() = false
     val notice: String? get() = null
     val live: Boolean get() = false
@@ -98,7 +104,13 @@ internal interface TargetLink {
     val canSwitchOff: Boolean get() = false
     val powerNote: String? get() = null
 
-    suspend fun switchOff(): String? = "Totum has no way to switch it off"
+    /** The sleeping TV that a start here would wake too. */
+    val alsoWakes: String? get() = null
+
+    /** The id of the device whose screen this one is shown on. */
+    val shownOn: String? get() = null
+
+    suspend fun switchOff(): OffAnswer = OffAnswer.NO_WAY
 
     suspend fun look() = Unit
 
@@ -116,6 +128,9 @@ internal fun interface TargetSounds {
     fun refusedUntil(item: PlayableItem): Long? = null
 
     fun resumeFor(item: PlayableItem): Long? = null
+
+    /** The next look-up asks for a new address, and does not give what is held. */
+    fun forgetAddressOf(item: PlayableItem) = Unit
 
     suspend fun segmentsFor(item: PlayableItem, categories: Set<SkipCategory>): SegmentLookup =
         SegmentLookup.Answered(emptyList())
@@ -174,7 +189,8 @@ internal class TargetKit(
     val keeper: TargetKeeper? = null,
 )
 
-internal class FoundTarget(val target: Target, val kit: () -> TargetKit)
+/** [keptAs] is what its queue is held and saved under: the target itself, unless its queues end before it does. */
+internal class FoundTarget(val target: Target, val keptAs: String = target.id, val kit: () -> TargetKit)
 
 internal fun interface TargetSource {
     suspend fun find(fresh: Boolean): List<FoundTarget>

@@ -44,6 +44,8 @@ public fun HttpUrl.youTubeVideoId(): String? {
 public fun HttpUrl.canonicalWatchUrl(): HttpUrl =
     youTubeVideoId()?.let(::youTubeWatchUrl) ?: this
 
+public fun HttpUrl.isYouTubeShortLink(): Boolean = "youtube.com/shorts/" in value
+
 public fun youTubeWatchUrl(videoId: String): HttpUrl? =
     videoId.takeIf { VIDEO_ID_SHAPE.matches(it) }?.let { HttpUrl.parse(YOUTUBE_WATCH_PREFIX + it) }
 

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for Totum; written by tools/kids-pictures/own.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200"
+    tools:ignore="VectorPath,VectorRaster">
+    <path
+        android:strokeColor="#c9b88f"
+        android:strokeWidth="32"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M56 24L68 96L54 168" />
+    <path
+        android:strokeColor="#fff6dc"
+        android:strokeWidth="22"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M56 24L68 96L54 168" />
+    <path
+        android:fillColor="#fff6dc"
+        android:strokeColor="#c9b88f"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16 180a28 13 0 1 0 56 0a28 13 0 1 0 -56 0z" />
+    <path
+        android:strokeColor="#c9b88f"
+        android:strokeWidth="32"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M150 24L162 96L148 168" />
+    <path
+        android:strokeColor="#fff6dc"
+        android:strokeWidth="22"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M150 24L162 96L148 168" />
+    <path
+        android:fillColor="#fff6dc"
+        android:strokeColor="#c9b88f"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M110 180a28 13 0 1 0 56 0a28 13 0 1 0 -56 0z" />
+</vector>

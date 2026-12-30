@@ -1,7 +1,7 @@
 ---
 title: Architecture — unified seams & modules
 kind: reference
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 > **Status correction (2026-12-12).** The module table and notes below had not listed `:lib:sabr` or `:lib:ytdlp-process`, though
@@ -25,7 +25,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:core:playback` | Android/Media3 | `PlaybackController` port + `Media3PlaybackController`, `PlaybackService`, `SleepTimer`, `PlaybackProgressStore`, `PlaybackSpeedStore`. Kover-exempt adapter. |
 | `:core:cast` | pure JVM | The plain-Kotlin half of casting: `DashManifest`, `HlsPlaylist`, the rung choice (`CastLadder`, `CastRungs`), container layouts and remuxers (`Mp4Video`, `MkvVideo`, `WebmLayout`, `Fmp4Aac`), `CastHttpServer`, `CastReach`, `ScreenLink`, `TvCaptions`, `VideoProbe`, `CastTvPort`, plus shared `CastControl` (`DlnaControl`, `Upnp`, `RendererWatch`, pure-Kotlin `AirPlayControl` + HAP pairing) and LAN discovery (`SsdpDiscovery`, `AirPlayFeatures`, `NearbyDeduplicator`). Packages `…playback.cast{,.control,.discovery,.airplay}`. `explicitApi()`. Held by `koverVerify` ([ADR 119](adr/0119-cast-and-sound-code-shared-with-the-pi.md), [ADR 201](adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)). Shared with the Pi's `:cli`. |
 | `:core:android` | Android | What both Android apps share: the theme, the font, the launcher mark, and how tall a picture this device decodes (`tallestPicture`). Builds for Android 7 (`tvMinSdk`). Kover-exempt ([ADR 297](adr/0297-totum-tv-is-a-small-app-that-follows-the-phones-screen-link.md)). |
-| `:core:sound` | pure JVM | The sound processing: `SilenceCutter`, `SpeechModel` (the Silero VAD in plain Kotlin, weights in this module's Java resources), `SpeechTrack`, `LoudnessBoost`, `VolumeBoost`, `LookaheadLimiter`, and the audio-quality suite. `explicitApi()`. The Media3 wrappers stay in `:core:playback`. Shared with the Pi's `:cli`. |
+| `:core:sound` | pure JVM | The sound processing: `SilenceCutter`, `SpeechModel` (the Silero VAD in plain Kotlin, weights in this module's Java resources), `SpeechTrack`, `LoudnessBoost`, `VolumeBoost`, `LookaheadLimiter`, `SoundSettings` (what was chosen for the sound, for the phone's casts and the Pi's players), and the audio-quality suite. `explicitApi()`. The Media3 wrappers stay in `:core:playback`. Shared with the Pi's `:cli`. |
 | `:core:video` | JVM | YouTube resolution: `VideoResolver`, `SignedInTvPlayer`, `PlayerStreams`, `VideoQuality`, `RangedFetch`, `LookupStore`, the `VideoCodecSupport` port. Pure JVM so the CLI's home-download service runs the same code as the app; the Android decoder list (`PlatformVideoCodecSupport`) stays in `:app`. |
 | `:lib:ytdlp` | pure JVM | yt-dlp API: `YtDlpEngine` (extract/search/download), result types. Platform-neutral. |
 | `:lib:ytdlp-chaquopy` | Android | Real engine on embedded CPython; `BridgeJson` (JSON in/out), wheel self-update. |
@@ -34,13 +34,16 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:lib:innertube` | pure JVM | YouTube InnerTube seams: auth (TV device-code OAuth), feeds, comments, related, actions, playlists, subscriptions, history. `InnerTubeClient`. |
 | `:lib:common` | pure JVM | `HttpUrl` — the one validated URL type; `SafeXml` — the one parser for network XML (ADR 201, amended 2026-12-02); `LabelledText` — bytes to text by the encoding they name (ADR 274). |
 | `:lib:exsurge` | pure JVM | Exsurge et Disce, the side quest: one sealed state machine and the stats. Android adapters in `app/…/exsurge/`. Deliberately not the shared seam in two places (ADRs 2, 3). |
-| `:core:karaoke` | pure JVM | The owner's karaoke page: its address, its format, which file plays (`KaraokePage`). `explicitApi()`. The app fetches the text and keeps what was chosen (`app/…/karaoke/`, ADR 305). |
+| `:core:karaoke` | pure JVM | The owner's karaoke page: its address, its format, which file plays (`KaraokePage`), and the parts of a song in one file (`FourTracks`), which `:core:playback` mixes. `explicitApi()`. The app fetches the text and keeps what was chosen (`app/…/karaoke/`, ADR 305). |
 | `:lib:kids` | pure JVM | The kids' corner: `Round` and its four games, `Rounds`, the words and who made each clip. Screens in `app/…/ui/kids/` (ADR 285). `explicitApi()`. |
+| `:lib:extractors` | Android | `totumExtractors()`: Media3's extractors with what real files need (MP3 in an AVI cut into whole frames, an MKV whose tracks come last, the frame rate). Both Android apps read files with it. Builds for Android 7. Kover-exempt ([ADR 87](adr/0087-mp3-in-an-avi-is-cut-into-whole-frames.md)). |
+| `:lib:media3-ffmpeg` | Android | Media3's own FFmpeg sound decoder, its files unchanged, for Totum TV. The native half is built from FFmpeg's source on GitHub and is not in the repo. Builds for Android 7. Kover-exempt ([ADR 324](adr/0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md)). |
 | `:lib:reminders` | pure JVM | The reminder kit shared by the side quests (ADR 17); its Android half is `app/…/reminders/kit/`. |
+| `:lib:clock` | pure JVM | The clock (ADR 337): timers counted in elapsed time, the stopwatch, ready-made timers, the rules of the big view. `explicitApi()`. Android half in `app/…/clock/`. |
 | `:lib:dailyalarms` | pure JVM | Daily alarms (ADR 18): `DailyAlarm` and the per-day state machine. Android half in `app/…/dailyalarms/`. |
 | `:lib:stats` | pure JVM | The stats log's events and every aggregation (ADR 44). |
 | `server/` | the Pi | What the app talks to on the home Pi, one compose project each (ADR 85). See `server/README.md`. |
-| `:tv` | Android/Compose | Totum TV, the receiver app: `TvActivity`, `TvScreen`, `ExoTvPlayer`, `TvAnnouncer`. Its brain (`TvReceiver`, `TvPairing`, `TvPort`, `TvCalls`) is in `:core:cast`, package `…playback.cast.tv`, beside the phone's half (`TotumTvControl`, `PairedTvs`, `TvGuests`) (ADR 297). |
+| `:tv` | Android/Compose | Totum TV, the receiver app: `TvActivity`, `TvScreen`, `ExoTvPlayer`, `TvAnnouncer`. Its brain (`TvReceiver`, `TvPairing`, `TvPort`, `TvCalls`) is in `:core:cast`, package `…playback.cast.tv`, beside the phone's half (`TotumTvControl`, `PairedTvs`, `TvGuests`) (ADR 297). What other apps send comes in through `…tv.dlna`: `TvRenderer` (the DLNA renderer, found through `SsdpPresence`) and `OtherApps`, the one owner of who may play and what is on (ADR 315). |
 | `:app` | Android/Compose | UI (`AppShell`, screens), ViewModels, manual DI (`AppContainer`), SharedPrefs impls, video resolve/launch, queue, notifications. |
 
 ## The one-seam-per-capability map
@@ -121,7 +124,7 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   `SearchHit`s (Podcast | Video), implemented by `ItunesPodcastSearchSource`
   (iTunes directory API) and `YtDlpVideoSearchSource` (engine `ytsearch`).
   Also `SkipSegmentSource` (SponsorBlock-backed, fail-open: lookup failure =
-  no segments). Business logic lives here, testably, off Android.
+  no segments; it is asked by the start of the id's hash, never the id). Business logic lives here, testably, off Android.
 - Skip segments (`SkipSegment` + `skipTargetFor` in `:core:domain`) are
   enforced in exactly one place — `Media3PlaybackController`'s position
   ticker — so any pillar's playback skips them.
@@ -225,7 +228,7 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
 - `:core:cast` — the plain-Kotlin half of casting (manifest, rung choice, container layouts and remuxers, the cast HTTP
   server, reach, `ScreenLink`, captions, probes, the `CastTvPort`), pure JVM with `explicitApi()`, package
   `…playback.cast`, so the Pi's `:cli` runs the same code as the phone (ADR 119). `:core:playback` keeps what touches
-  Media3, MediaCodec or Android (`CastStreams` as an adapter, `MediaCodecAudioEngine`, `CastHost`, `CastStatus`, `ScreenPlayer`); the stream server itself (`CastStreamServer`, `ProcessedAudio`) is here. Held by `koverVerify` (87.5%
+  Media3, MediaCodec or Android (`CastStreams` as an adapter, `MediaCodecAudioEngine`, `MediaCodecPictureEngine`, `CastHost`, `CastStatus`, `ScreenPlayer`); the stream server itself (`CastStreamServer`, `ProcessedAudio`, `ConvertedPicture`) is here. Held by `koverVerify` (87.5%
   on 2026-11-07).
 - `:core:sound` — the sound processing (`SilenceCutter`, `SpeechModel`, `SpeechTrack`, `LoudnessBoost`, `VolumeBoost`,
   `LookaheadLimiter`), pure JVM with `explicitApi()`, shared with the Pi (ADR 119). The Silero weights
@@ -298,6 +301,9 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   lock-screen helper and a JSON prefs store.
 - `:lib:stats` — the stats log's events and every aggregation, pure; `app/…/stats/` records them and
   `app/…/ui/stats/` shows them (ADR 44).
+- `:lib:clock` — **Clock** (ADR 337): one `ClockMachine` for every change to a timer, the stopwatch and the choices.
+  `app/…/clock/` holds the controller, `TimerEndService` (systemExempted foreground service that owns the end sound), the
+  notifications, receiver, tile, page and big view. The big view uses the player's padlock (`ui/common/PadlockStage.kt`).
 - `:lib:dailyalarms` — **Daily alarms** (ADR 18): `DailyAlarm` and the per-day state machine.
   `app/…/dailyalarms/` holds the controller, `RingService` (systemExempted foreground service that owns
   the ringing), the question and ring screens, notifications, receiver, tile and settings.

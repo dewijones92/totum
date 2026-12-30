@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.library
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,6 +27,8 @@ import com.dewijones92.totum.queue.playFromHere
 import com.dewijones92.totum.ui.common.LoadMoreOnScrollToEnd
 import com.dewijones92.totum.ui.common.LoadingMoreFooter
 import com.dewijones92.totum.ui.common.MediaItemRow
+import com.dewijones92.totum.ui.common.listActions
+import com.dewijones92.totum.ui.common.rememberActionsInReach
 import com.dewijones92.totum.ui.common.rowFacts
 import kotlinx.coroutines.launch
 
@@ -45,6 +46,7 @@ internal fun MediaListTab(
     val state = browse.state
     val playables = remember(state.entries) { state.entries.mapNotNull { it.toPlayableOrNull() } }
     val listState = rememberLazyListState()
+    val reach = rememberActionsInReach(listState)
     val scope = rememberCoroutineScope()
     val groupTitle = browse.controls.folder?.let { stringResource(R.string.phone_group_folder, it) }
         ?: stringResource(if (kind == PhoneMediaKind.VIDEO) R.string.phone_group_videos else R.string.phone_group_audio)
@@ -56,15 +58,13 @@ internal fun MediaListTab(
         loadMore = { scope.launch { browse.browser.more() } },
     )
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag(PHONE_LIST_TAG)) {
-        item(key = "controls") {
-            Column {
-                PhoneControls(kind, browse)
-                Text(
-                    stringResource(R.string.phone_play_note),
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+        listActions(reach) { PhoneControls(kind, browse) }
+        item(key = "play-note") {
+            Text(
+                stringResource(R.string.phone_play_note),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         item(key = "notes") { PhoneListNotes(browse) }
         items(playables, key = { it.item.id.value }) { playable ->

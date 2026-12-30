@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.data.update.FetchReason
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.ReleaseApk
+import com.dewijones92.totum.data.update.UpdateSize
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.update.UpdateInstall
 import org.junit.Assert.assertEquals
@@ -74,6 +75,17 @@ class UpdateBannerSaysTest {
     }
 
     @Test
+    fun `how much smaller it is stands on the folded and the open banner, for that version only`() {
+        val size = UpdateSize(newest.version, toFetch = 16_300_000, whole = 54_676_876)
+        val shown = updateBannerSays(status, UpdateInstall.Idle, canFetch = true, size = size)
+        val another = updateBannerSays(status, UpdateInstall.Idle, canFetch = true, size.copy(version = older.version))
+
+        assertEquals(BannerLine(R.string.out_of_date_smaller, listOf("0.1.1352", 17L, 55L)), shown.lines.last())
+        assertEquals(BannerLine(R.string.out_of_date_smaller_brief, listOf("0.1.1352", 17L, 55L)), shown.brief)
+        assertEquals(says(UpdateInstall.Idle), another)
+    }
+
+    @Test
     fun `asking GitHub is said and can be cancelled`() {
         assertEquals(
             UpdateBannerSays(listOf(BannerLine(R.string.out_of_date_checking)), listOf(BannerButton.Cancel)),
@@ -112,6 +124,29 @@ class UpdateBannerSaysTest {
         assertEquals(
             listOf(BannerButton.Update),
             says(UpdateInstall.Refused(newest, why), canFetch = false).buttons,
+        )
+    }
+
+    @Test
+    fun `folded, the banner's one line goes with its first button`() {
+        fun brief(install: UpdateInstall) = says(install).let { it.brief.id to it.buttons.first() }
+
+        assertEquals(R.string.out_of_date_title to BannerButton.Download, brief(UpdateInstall.Idle))
+        assertEquals(
+            R.string.out_of_date_ready_brief to BannerButton.Install(newest.version),
+            brief(UpdateInstall.Ready(newest)),
+        )
+        assertEquals(
+            R.string.out_of_date_newer to BannerButton.Get(newest.version),
+            brief(UpdateInstall.Ready(older)),
+        )
+        assertEquals(
+            R.string.out_of_date_failed_brief to BannerButton.Retry,
+            brief(UpdateInstall.Failed(newest, "network error")),
+        )
+        assertEquals(
+            R.string.out_of_date_refused_brief to BannerButton.Retry,
+            brief(UpdateInstall.Refused(newest, "it is bad")),
         )
     }
 

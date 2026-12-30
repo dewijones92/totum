@@ -1,6 +1,8 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.cli.serve.KaraokeHidden
 import com.dewijones92.totum.cli.serve.LogOnChange
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.queue.PlayPlacement
@@ -14,7 +16,6 @@ import com.dewijones92.totum.data.targets.CaptionsAsk
 import com.dewijones92.totum.data.targets.KeepAwake
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.SleepKind
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.StillPictures
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
@@ -30,6 +31,7 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.keepsItsPlace
+import com.dewijones92.totum.data.targets.needsTheDeviceOn
 import com.dewijones92.totum.data.targets.nextAfterEnd
 import com.dewijones92.totum.data.targets.onATarget
 import com.dewijones92.totum.data.targets.toSnapshot
@@ -46,8 +48,10 @@ import com.dewijones92.totum.domain.isStill
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.skipsSilence
 import com.dewijones92.totum.playback.CaptionChoice
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.PictureStallJudge
 import com.dewijones92.totum.playback.cast.control.DeviceTries
+import com.dewijones92.totum.playback.cast.control.FreshAddressOnce
 import com.dewijones92.totum.playback.cast.control.MovedOn
 import com.dewijones92.totum.playback.cast.control.PauseMirror
 import com.dewijones92.totum.playback.cast.control.PauseVerdict
@@ -92,6 +96,9 @@ internal class TargetDeck(
     private var queue = QueueSnapshot()
 
     @Volatile
+    private var closed = false
+
+    @Volatile
     private var playing = false
     private var ended = false
     private var destination: String? = null
@@ -132,6 +139,7 @@ internal class TargetDeck(
     private val hiddenLooks = LogOnChange("targets")
     private var audioRetriedItem: String? = null
     private var audioRetriedAtMs = 0L
+    private val freshAddress = FreshAddressOnce(clock)
     private val provenance = Provenances()
     private val edits = DeckEdits(target.id)
     private var reachedAhead: String? = null
@@ -167,6 +175,7 @@ internal class TargetDeck(
 
     private fun shownProblem(): Problem? {
         val held = problem ?: return null
+        if (held === notSwitchedOff && link.power == TargetPower.ASLEEP) return null
         val itemId = held.trouble.itemId ?: return held
         if (queue.entries.any { it.itemId() == itemId }) return held
         hiddenLooks.log(
@@ -244,17 +253,19 @@ internal class TargetDeck(
         volumeMode = volumeControl?.mode,
         keepAwake = keeper?.state,
         linked = destination != null,
-        problem = shownProblem()?.text ?: stoppedNotice ?: shownNotice(),
+        problem = (shownProblem()?.text ?: stoppedNotice ?: shownNotice())?.let(KaraokeHidden::hide),
         sound = sound,
         repeat = repeat,
         live = isLive(),
         power = link.power ?: player.power,
         switchedOnByHand = link.switchedOnByHand,
         starting = starting,
-        trouble = shownProblem()?.trouble,
+        trouble = shownProblem()?.trouble?.let { it.copy(reason = it.reason?.let(KaraokeHidden::hide)) },
         sleep = sleep.state(),
         startsApp = link.startsApp,
         canSwitchOff = link.canSwitchOff,
+        alsoWakes = link.alsoWakes.takeIf { destination == null },
+        shownOn = link.shownOn,
         powerNote = if ((link.power ?: player.power) == TargetPower.WAKING) link.powerNote else null,
         plays = player.plays,
         captions = captions.state(captionChoice),
@@ -262,12 +273,20 @@ internal class TargetDeck(
         anchor = queue.anchor?.value.takeIf { queue.currentIndex < 0 },
         skips = skips.state(),
         lastStart = startTimes.state(),
-        sendingText = sending.text(at = queue.current?.itemId()),
+        sendingText = sending.text(at = queue.current?.itemId())?.let(KaraokeHidden::withoutPages),
         startsAt = startPlaces.startsAt({ entries.mapTo(HashSet()) { it.item.itemId } }, queue.current?.itemId()),
         carriedOn = startPlaces.carriedOn(queue.current?.itemId()).takeIf { destination != null },
     )
 
-    private fun positionNow(): Long = (if (queue.current != null) playerPlace() else null) ?: placeMs
+    private fun positionNow(): Long {
+        val place = (if (queue.current != null) playerPlace() else null) ?: placeMs
+        return if (player.outOfTouch) place.coerceAtMost(lengthNow() ?: place) else place
+    }
+
+    /** While the device is out of touch its place is a guess. That is shown, and never kept or reported. */
+    private fun heardPlace(): Long? = if (player.outOfTouch) null else playerPlace()
+
+    private fun keptPlace(): Long = queue.current?.let { heardPlace() } ?: placeMs
 
     private class PlayerRead(val itemId: String, val placeMs: Long)
 
@@ -305,7 +324,7 @@ internal class TargetDeck(
 
     private fun playerPlace(): Long? {
         val read = player.positionMs
-        notePlayerRead(read)
+        if (!player.outOfTouch) notePlayerRead(read)
         val wasLoading = loadingPlace.isLoading
         val place = loadingPlace.place(read, playing)
         val holdJustEnded = wasLoading && !loadingPlace.isLoading
@@ -537,6 +556,7 @@ internal class TargetDeck(
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun startGuarded(index: Int, asked: StartAsk, because: String, acceptedAtMs: Long? = null) {
+        if (closed) return Diag.log("targets", "dewidebug ${target.id}: closed, so nothing is started ($because)")
         attemptedIndex = null
         startTimes.begin(acceptedAtMs)
         try {
@@ -597,8 +617,7 @@ internal class TargetDeck(
         if (control.action == TargetAction.VOLUME) {
             volumeChanged(control)
         } else {
-            val needsLink = control.action in STARTING_ACTIONS || control.edit?.startsAnItem == true
-            reachingFirst(needsLink, because = "${control.action}") {
+            reachingFirst(control.needsTheDeviceOn, because = "${control.action}") {
                 controlLocked(control)
             }
         }
@@ -631,6 +650,7 @@ internal class TargetDeck(
             "targets",
             "${target.id}: ${control.action} index=${control.index} at=${queue.currentIndex} playing=$playing"
         )
+        if (control.needsTheDeviceOn && offSinceTheLastConnect) return staysOff(control)
         if (control.action in PLAY_AGAIN_ACTIONS || control.edit?.startsAnItem == true) {
             playingAgain("${control.action} was asked")
         }
@@ -644,12 +664,8 @@ internal class TargetDeck(
             TargetAction.NEXT -> moveTo(queue.place + 1)
             TargetAction.PREVIOUS -> moveTo((queue.place - 1).coerceAtLeast(0))
             TargetAction.JUMP -> index?.let { moveTo(it) }
-            TargetAction.SEEK -> control.positionMs?.let {
-                Diag.log("targets", "dewidebug ${target.id}: seek to ${it}ms asked, held place was ${placeMs}ms")
-                seekTo(it)
-                noteThePlaceSoughtTo(it)
-                skips.sought(it)
-            }
+            TargetAction.SEEK -> control.positionMs?.let { seekRequested(it, control.itemId) }
+                ?: control.itemIds?.forEach { seekRequested(0L, it) }
             TargetAction.VOLUME -> Unit
             TargetAction.STOP -> {
                 problem = null
@@ -674,6 +690,25 @@ internal class TargetDeck(
         }
         save()
         return state()
+    }
+
+    private fun seekRequested(positionMs: Long, askedId: String?) {
+        val currentId = queue.current?.itemId()
+        if (askedId != null && currentId != askedId) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: $askedId is to start at ${positionMs}ms; the player stays on $currentId",
+            )
+            if (positionMs == 0L) {
+                brokenOff.sought(askedId, 0L)
+                startPlaces.sought(askedId, 0L, null)
+            }
+            return
+        }
+        Diag.log("targets", "dewidebug ${target.id}: seek to ${positionMs}ms asked, held place was ${placeMs}ms")
+        seekTo(positionMs)
+        noteThePlaceSoughtTo(positionMs)
+        skips.sought(positionMs)
     }
 
     private fun noteThePlaceSoughtTo(ms: Long) {
@@ -707,7 +742,7 @@ internal class TargetDeck(
     private suspend fun skipIfInsideASegment(): Long? {
         val entry = queue.current ?: return null
         val at = playerPlace()
-        if (at == null || loadingPlace.isLoading) return null
+        if (at == null || loadingPlace.isLoading || player.outOfTouch) return null
         val length = listOfNotNull(player.durationMs, entry.item.item.duration?.inWholeMilliseconds).maxOrNull()
         val skip = skips.judge(entry.itemId(), at, length) as? SegmentSkip.Seek ?: return at
         if (skip.endsItem) {
@@ -781,16 +816,25 @@ internal class TargetDeck(
         save()
     }
 
+    /** What is wrong with the switch off, if anything, stays told. */
+    private suspend fun staysOff(control: TargetControl): TargetState {
+        Diag.log("targets", "${target.id}: switched off while ${control.action} was linking, so nothing starts")
+        link.release()
+        return state()
+    }
+
     private suspend fun switchedOff() {
         if (!link.canSwitchOff) {
             Diag.warn("targets", "${target.id}: switch off asked, but Totum has no way to switch it off")
-            problem = switchOffProblem("Totum has no way to switch it off")
+            problem = switchOffProblem(OffAnswer.NO_WAY)
             return
         }
         if (playing || destination != null) {
             problem = null
             finish("it was switched off from the phone")
         }
+        cancelPending("it was switched off from the phone")
+        supersedeStart("it was switched off from the phone")
         powerOff()
     }
 
@@ -811,15 +855,29 @@ internal class TargetDeck(
     }
 
     private suspend fun powerOff() {
-        val why = link.switchOff()
-        problem = why?.let(::switchOffProblem)
-        Diag.log("targets", "${target.id}: switch off ${if (why == null) "done" else "failed: $why"}")
+        val answer = link.switchOff()
+        problem = switchOffProblem(answer)
+        offSinceTheLastConnect = true
+        Diag.log("targets", "${target.id}: switch off answered $answer")
     }
 
-    private fun switchOffProblem(why: String): Problem = TroubleWords.problem(
-        target.label,
-        TargetTrouble(TroubleKind.WONT_WAKE, reason = "❌ ${target.label} didn't switch off: $why"),
-    )
+    /** Asked for, whatever came of it. A start that was already linking then does not go on. */
+    @Volatile private var offSinceTheLastConnect = false
+
+    /** Not shown any more once the device is known to be asleep. */
+    private var notSwitchedOff: Problem? = null
+
+    private fun switchOffProblem(answer: OffAnswer): Problem? {
+        val words = when (answer) {
+            OffAnswer.Off -> null
+            OffAnswer.Asked -> "⚠️ ${target.label} was asked to switch off, but it does not say whether it is off"
+            is OffAnswer.Failed -> "❌ ${target.label} didn't switch off: ${answer.why}"
+        }
+        notSwitchedOff = words?.let {
+            TroubleWords.problem(target.label, TargetTrouble(TroubleKind.WONT_WAKE, reason = it))
+        }
+        return notSwitchedOff
+    }
 
     private suspend fun armSleep(ask: TargetSleepAsk) {
         if (ask.onlySwitchOff) {
@@ -880,8 +938,34 @@ internal class TargetDeck(
             }
             return
         }
+        val ranOutAt = lock.withLock { whereItsAddressRanOut(failed) }
+        if (ranOutAt != null) {
+            reachingFirst(needsLink = true, because = "asking for a new address") {
+                startGuarded(queue.currentIndex, StartAsk.SameAgain(ranOutAt), "its address had run out")
+            }
+            return
+        }
         val there = !playing || looked("the player ending") != LinkPresence.Gone
         reachingFirst(needsLink = false, because = "the player ending") { endedLocked(failed, there) }
+    }
+
+    /** The place to go on from with a new address, or null when that is not what is wrong. */
+    private fun whereItsAddressRanOut(failed: Boolean): Long? {
+        val item = queue.current?.item ?: return null
+        val wasOn = playing && resolving == null && pending == null
+        if (!failed || !wasOn) return null
+        if (!player.addressRanOut) return null
+        val itemId = item.item.id.value
+        val place = playerPlace() ?: lastReadOf(itemId) ?: placeMs
+        val due = freshAddress.isDue(itemId)
+        Diag.warn(
+            "targets",
+            "dewidebug ${target.id}: the address of $itemId had run out at ${place}ms; " +
+                if (due) "a new one is asked for" else "a new one was asked for already, so it failed",
+        )
+        if (!due) return null
+        sounds.forgetAddressOf(item)
+        return place
     }
 
     private fun audioRetryDue(failed: Boolean): Boolean {
@@ -920,7 +1004,7 @@ internal class TargetDeck(
     private fun noteWhereItBrokeOff() {
         val item = queue.current?.item ?: return
         val remembered = lastReadOf(item.item.id.value)
-        val place = playerPlace() ?: remembered ?: placeMs
+        val place = heardPlace() ?: remembered ?: placeMs
         val heard = player.soundCutShort || remembered != null
         if (player.soundCutShort) tries.played()
         brokenOff.brokeOff(SoundBreak(item, place, lengthNow(), isLive(), heard, player.sourceUnreachable))
@@ -936,7 +1020,7 @@ internal class TargetDeck(
         val current = queue.current?.takeIf { pending == null && resolving == null } ?: return
         val itemId = current.itemId()
         val remembered = lastReadOf(itemId)
-        val read = playerPlace() ?: remembered ?: placeMs
+        val read = heardPlace() ?: remembered ?: placeMs
         val place = if (finished) maxOf(read, remembered ?: 0) else read
         val entry = provenance.stamp(current.toTargetEntry())
         val sight = PlaceSight(current.item, entry, place, lengthNow(), isLive(), startPlaces.startOf(itemId))
@@ -1259,7 +1343,10 @@ internal class TargetDeck(
         val linked = held && !(needsLink && heldLinkIsGone(because))
         val began = clock()
         val connects = !linked && needsLink
-        if (connects) sending.connects()
+        if (connects) {
+            offSinceTheLastConnect = false
+            sending.connects()
+        }
         val ahead = if (connects) link.connect() else null
         if (connects) sending.connected(ahead != null)
         val connectedFor = clock() - began
@@ -1293,7 +1380,7 @@ internal class TargetDeck(
         if (!playing) return
         volumeControl?.refresh()
         lock.withLock {
-            if (playing && resolving == null) {
+            if (playing && resolving == null && !player.outOfTouch) {
                 reportProgress(finished = false)
                 captureThePlace()
                 save()
@@ -1526,6 +1613,15 @@ internal class TargetDeck(
 
     suspend fun lost(reason: String) = lock.withLock { lostLocked(reason) }
 
+    /** For good: what plays stops, its timer goes, nothing starts any more, and nothing is saved from now on. */
+    suspend fun close(reason: String) {
+        closed = true
+        lock.withLock {
+            lostLocked(reason)
+            sleep.release(reason)
+        }
+    }
+
     private suspend fun lostLocked(reason: String) {
         cancelPending("connection lost: $reason")
         supersedeStart("connection lost: $reason")
@@ -1586,7 +1682,7 @@ internal class TargetDeck(
     private fun captureThePlace() {
         val current = queue.current ?: return
         if (isLive() || current.item.item.contentKind == MediaContentKind.LIVE) return
-        playerPlace()?.let { placeMs = it }
+        heardPlace()?.let { placeMs = it }
     }
 
     private fun forgetPlace() {
@@ -1644,7 +1740,7 @@ internal class TargetDeck(
     private suspend fun changeSound(wanted: SoundSettings) {
         if (wanted == sound) return
         val pictureChanged = wanted.audioOnly != sound.audioOnly
-        val where = positionNow()
+        val where = if (player.outOfTouch) keptPlace() else positionNow()
         sound = wanted
         Diag.log(
             "targets",
@@ -1811,6 +1907,26 @@ internal class TargetDeck(
     }
 
     private suspend fun startAt(index: Int, asked: StartAsk) {
+        var at: Int? = index
+        var place = asked
+        while (at != null) {
+            at = startOrPassOver(at, place)
+            place = place.forTheNextItem()
+        }
+    }
+
+    /** Answers where to go on when the player cannot give the device an item, and null when all is settled. */
+    private suspend fun startOrPassOver(index: Int, asked: StartAsk): Int? = try {
+        startTheFirstWithAStream(index, asked)
+        null
+    } catch (e: CannotBeSent) {
+        val passed = attemptedIndex ?: index
+        val item = queue.entries[passed].item
+        passOverForNoStream(item, wantsPicture(item), e.message)
+        passed + 1
+    }
+
+    private suspend fun startTheFirstWithAStream(index: Int, asked: StartAsk) {
         var at = index
         var place = asked
         while (at in queue.entries.indices) {
@@ -1892,7 +2008,7 @@ internal class TargetDeck(
         val index = queue.currentIndex
         val entry = state().entries.getOrNull(index) ?: return
         val duration = if (isLive()) null else player.durationMs ?: entry.item.durationMs
-        val position = if (finished && duration != null) duration else positionNow()
+        val position = if (finished && duration != null) duration else keptPlace()
         val videoId = TargetReporting.videoIdToReport(entry, signedIn = true)
         Diag.log(
             "targets",
@@ -2005,37 +2121,43 @@ internal class TargetDeck(
 
     private fun heldPlaceOf(itemId: String): Long? = brokenOff.placeOf(itemId) ?: startPlaces.nextOf(itemId)
 
-    private fun save() = store.save(
-        state().copy(
-            revision = 0,
-            playing = false,
-            problem = null,
-            volume = null,
-            volumeMode = null,
-            keepAwake = null,
-            live = false,
-            power = TargetPower.ON,
-            switchedOnByHand = false,
-            starting = false,
-            trouble = null,
-            sleep = null,
-            startsApp = false,
-            canSwitchOff = false,
-            powerNote = null,
-            captions = TargetCaptions(captionChoice.on, captionChoice.language),
-            ranOut = ended,
-            skips = skips.saved(),
-            lastStart = null,
-            startsAt = emptyMap(),
-            carriedOn = null,
-        ),
-        target.id,
-        DeckExtras(
-            brokenOff.saved(),
-            provenance.phonesOf(queue.entries.map { it.itemId() }),
-            startPlaces.saved(queue.itemIds()),
-        ),
-    )
+    private fun save() {
+        if (closed) return
+        store.save(
+            state().copy(
+                positionMs = keptPlace(),
+                revision = 0,
+                playing = false,
+                problem = null,
+                volume = null,
+                volumeMode = null,
+                keepAwake = null,
+                live = false,
+                power = TargetPower.ON,
+                switchedOnByHand = false,
+                starting = false,
+                trouble = null,
+                sleep = null,
+                startsApp = false,
+                canSwitchOff = false,
+                powerNote = null,
+                alsoWakes = null,
+                shownOn = null,
+                captions = TargetCaptions(captionChoice.on, captionChoice.language),
+                ranOut = ended,
+                skips = skips.saved(),
+                lastStart = null,
+                startsAt = emptyMap(),
+                carriedOn = null,
+            ),
+            target.id,
+            DeckExtras(
+                brokenOff.saved(),
+                provenance.phonesOf(queue.entries.map { it.itemId() }),
+                startPlaces.saved(queue.itemIds()),
+            ),
+        )
+    }
 
     private fun restore() {
         val saved = store.restore(target.id) ?: return
@@ -2129,9 +2251,6 @@ private const val UNREACHABLE_BRAKE_AFTER = 3
 
 private val PLAY_AGAIN_ACTIONS =
     setOf(TargetAction.PLAY, TargetAction.NEXT, TargetAction.PREVIOUS, TargetAction.JUMP, TargetAction.STOP)
-
-private val STARTING_ACTIONS =
-    setOf(TargetAction.PLAY, TargetAction.NEXT, TargetAction.PREVIOUS, TargetAction.JUMP, TargetAction.WAKE)
 
 private fun TargetQueueRequest.playables(random: Random, targetId: String): List<PlayableItem> = items
     .mapNotNull { backup ->

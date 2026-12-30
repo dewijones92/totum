@@ -32,12 +32,14 @@ public enum class CastFormat(
         (screen ?: CastScreen.of(null)).let { it.copy(codecs = it.codecs intersect carried) }
     } ?: screen
 
-    internal fun screenForFiles(screen: CastScreen?): CastScreen? =
-        if (extraFileFamilies.isEmpty() || screen == null) {
-            screenFor(screen)
-        } else {
-            screen.copy(codecs = screen.codecs intersect fileFamilies())
-        }
+    /** What is only assumed of a screen keeps no picture from it, as long as a refusal still [hasAnotherWay]. */
+    internal fun screenForFiles(screen: CastScreen?, hasAnotherWay: Boolean = false): CastScreen? = when {
+        hasAnotherWay && families != null && screen?.known != true ->
+            (screen ?: CastScreen.of(null))
+                .copy(codecs = fileFamilies(), maxHeight = TALLEST, codecHeights = emptyMap())
+        extraFileFamilies.isEmpty() || screen == null -> screenFor(screen)
+        else -> screen.copy(codecs = screen.codecs intersect fileFamilies())
+    }
 
     internal fun cutsFilesOf(family: VideoCodecFamily): Boolean =
         family == VideoCodecFamily.AVC || family == VideoCodecFamily.HEVC || family in extraFileFamilies
@@ -52,6 +54,8 @@ public enum class CastFormat(
 
         public fun mimeOf(address: String, format: CastFormat): String =
             if (HlsRelay.serves(address)) HLS_RELAY_MIME else format.mime
+
+        private const val TALLEST = 4320
 
         internal const val HLS_VIDEO: String = "hls-video.m3u8"
         internal const val HLS_SOUND: String = "hls-audio.m3u8"

@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # Architecture decision records
@@ -131,7 +131,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 112 | [The boost is at full loudness at once, not after it has caught up](0112-the-boost-is-at-full-loudness-at-once.md) | Accepted |
 | 113 | [An AI service on the Pi, and health the Pi judges](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) | Accepted, amended 2026-12-25 (`ai-serve` has a log; neither service logs what was asked or answered) |
 | 114 | [Back and forward through what played](0114-back-and-forward-through-what-played.md) | Accepted |
-| 115 | [The boost can listen for speech, two ways, each with feedback](0115-the-boost-can-listen-for-speech.md) | Accepted |
+| 115 | [The boost can listen for speech, two ways, each with feedback](0115-the-boost-can-listen-for-speech.md) | Superseded by 335 |
 | 116 | [A speaker's queue plays on the Pi, on the shared queue model](0116-speaker-queues-play-on-the-pi.md) | Accepted |
 | 117 | [A restarted clock can run for its own length, for that sitting only](0117-a-restarted-clock-can-run-for-its-own-length.md) | Accepted |
 | 118 | [Every new-content notification can be switched off, per group and per kind](0118-every-new-content-notification-can-be-switched-off.md) | Accepted |
@@ -169,7 +169,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 154 | [Jellyfin is browsed and streamed through the Pi, with the key kept there](0154-jellyfin-is-browsed-and-streamed-through-the-pi.md) | Accepted |
 | 155 | [A target repeats, plays sound files on the Pi, and says why it could not play](0155-a-target-repeats-plays-files-on-the-pi-and-says-why-it-could-not-play.md) | Accepted |
 | 156 | [One casting brain, the Pi casts with the phone's own code](0156-one-casting-brain-the-pi-casts-with-the-phones-own-code.md) | Accepted |
-| 157 | [A player error with no recovery tells the user why, and offers Listen when the picture is the problem](0157-a-player-error-with-no-recovery-tells-the-user-and-offers-listen.md) | Accepted |
+| 157 | [A player error with no recovery tells the user why, and offers Listen when the picture is the problem](0157-a-player-error-with-no-recovery-tells-the-user-and-offers-listen.md) | Accepted, in part superseded by 327 |
 | 158 | [Targets, end-of-batch fixes: loops, ids, a loopback listener, slow answers, a TV that is switched off, resume, structured problems](0158-targets-end-of-batch-fixes.md) | Accepted |
 | 159 | [A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report](0159-a-crash-screen-and-a-state-dump-for-every-report.md) | Accepted |
 | 160 | [Phone use is read from Android's own history, and the unlock nudge only asks](0160-phone-use-is-read-from-androids-own-history-and-the-nudge-only-asks.md) | Accepted |
@@ -241,7 +241,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 227 | [One network health says how good the connection is, and weak is judged, not guessed](0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md) | Accepted |
 | 230 | [A video credited to several channels asks which one, and subscribes per channel](0230-a-video-credited-to-several-channels-asks-which-one-and-subscribes-per-channel.md) | Accepted |
 | 231 | [A stream the server holds back is a fact about its route, so the next rescue uses another and the link is not blamed](0231-a-stream-the-server-holds-back-is-a-fact-about-its-route.md) | Accepted |
-| 233 | [Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device](0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md) | Accepted; amended 2026-12-18 (choose a number) |
+| 233 | [Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device](0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md) | Accepted; amended 2026-12-18 (choose a number) and 2026-12-29 (Refine; the numbers outlive the tab) |
 | 232 | [A download keeps its captions, and a second caption language is a line under the first](0232-a-download-keeps-its-captions-and-a-second-caption-language-is-a-line-under-the-first.md) | Accepted |
 | 236 | [The notification offers Play next, Add and Download; the sleep timer can stop at a chapter's end; a moment is saved from the player or the notification](0236-notification-actions-an-end-of-chapter-sleep-and-moments.md) | Accepted |
 | 234 | [A feature proves itself on its first use, and the Stats page reports play quality and TV time](0234-a-feature-proves-itself-on-its-first-use-and-the-stats-page-reports-play-quality-and-tv-time.md) | Accepted |
@@ -307,9 +307,48 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 298 | [An icon unlocks a locked screen, and at rest nothing lies over the picture](0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md) | Accepted |
 | 299 | [Every casting change is played to real receivers](0299-every-casting-change-is-played-to-real-receivers.md) | Accepted |
 | 300 | [Mango the otter is the mascot of the kids' corner, alive and everywhere in it](0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) | Accepted |
+| 301 | [The installed app plays to the installed TV app on pull requests](0301-the-installed-app-plays-to-the-installed-tv-app-on-pull-requests.md) | Accepted |
 | 302 | [A screen gets the picture, a speaker the sound, and one rule decides](0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md) | Accepted |
 | 303 | [One card says what is happening while something is sent to a TV or speaker, and why](0303-one-card-says-what-is-happening-while-something-is-sent.md) | Accepted |
 | 304 | [A TV that plays files is given the original](0304-a-tv-that-plays-files-is-given-the-original.md) | Accepted |
 | 305 | [A karaoke song is kept by its id, and looked up when it plays](0305-a-karaoke-song-is-kept-by-its-id-and-looked-up-when-it-plays.md) | Accepted |
 | 306 | [The kids' games remember on this device how it goes, and a visit can end with an evening](0306-the-kids-games-remember-on-this-device-how-it-goes.md) | Accepted |
 | 307 | [The kids' games climb six levels, answer clearly and put the child in the scene](0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md) | Accepted |
+| 309 | [YouTube comments support sorting, pagination, rich badges, clickable timestamps and a per-video cache](0309-youtube-comments-support-sorting-pagination-badges-timestamps-and-per-video-cache.md) | Accepted |
+| 310 | [Marking an item unplayed resets play progress to zero everywhere](0310-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md) | Accepted |
+| 311 | [Every player control declares its fullscreen placement and shares one controls seam](0311-every-player-control-declares-its-fullscreen-placement-and-shares-one-controls-seam.md) | Accepted |
+| 312 | [Extras fold to one line, and a title row keeps few actions beside one More menu](0312-extras-fold-to-one-line-and-a-title-row-keeps-few-actions-beside-one-more-menu.md) | Accepted |
+| 313 | [What stays on this device is capped at what it decodes, and the Pi keeps the best](0313-what-stays-on-this-device-is-capped-at-what-it-decodes-and-the-pi-keeps-the-best.md) | Accepted |
+| 314 | [The picture follows what the link carries, on the phone, on a cast and on the PC screen page](0314-the-picture-follows-what-the-link-carries.md) | Accepted |
+| 315 | [Totum TV plays what other apps send over DLNA, once somebody at the TV allowed it](0315-totum-tv-plays-what-other-apps-send-over-dlna-once-somebody-allowed-it.md) | Accepted |
+| 316 | [The kids' corner is one story that gives the rainbow its colours back](0316-the-kids-corner-is-one-story-that-gives-the-rainbow-its-colours-back.md) | Accepted |
+| 317 | [Each chapter of the kids' story is a world with its own map, and most new things to do are a sorting or a rubbing](0317-each-chapter-of-the-kids-story-is-a-world-with-its-own-map.md) | Accepted |
+| 318 | [The kids' story ends with a festival made of what the child did, and the next ride differs](0318-the-kids-story-ends-with-a-festival-made-of-what-the-child-did-and-the-next-ride-differs.md) | Accepted |
+| 320 | [The words of a song come with their times from LRCLIB](0320-the-words-of-a-song-come-with-their-times-from-lrclib.md) | Accepted |
+| 321 | [The words fill the screen and a colour goes along with the singing](0321-the-words-fill-the-screen-and-a-colour-goes-along-with-the-singing.md) | Accepted |
+| 322 | [The parts of a karaoke song lie side by side in one file](0322-the-parts-of-a-karaoke-song-lie-side-by-side-in-one-file.md) | Accepted |
+| 323 | [Nothing is refused while a way is left](0323-nothing-is-refused-while-a-way-is-left.md) | Accepted |
+| 324 | [Totum TV decodes for itself, and says what it can and cannot play](0324-totum-tv-decodes-for-itself-and-says-what-it-can-and-cannot-play.md) | Accepted |
+| 325 | [The heading of the queue group you are in stays at the top](0325-the-heading-of-the-queue-group-you-are-in-stays-at-the-top.md) | Accepted |
+| 326 | [The actions of a whole list come back with a small scroll up](0326-the-actions-of-a-whole-list-come-back-with-a-small-scroll-up.md) | Accepted |
+| 327 | [A picture that fails here never stops the queue](0327-a-picture-that-fails-here-never-stops-the-queue.md) | Accepted |
+| 328 | [Gradle asks Google's copy of Maven Central first, and goes on when it fails](0328-gradle-asks-googles-copy-of-maven-central-first.md) | Accepted |
+| 329 | [The kids' games wait for a small hand, and show what they mean](0329-the-kids-games-wait-for-a-small-hand-and-show-what-they-mean.md) | Accepted |
+| 330 | [The Pi plays karaoke songs, and keeps neither their names nor the page](0330-the-pi-plays-karaoke-songs-and-keeps-neither-their-names-nor-the-page.md) | Accepted |
+| 331 | [A jump made during a rescue is kept](0331-a-jump-made-during-a-rescue-is-kept.md) | Accepted |
+| 332 | [A Totum TV away from home plays its own queue, straight from the Pi](0332-a-totum-tv-away-from-home-plays-its-own-queue-from-the-pi.md) | Accepted |
+| 335 | [The speech-aware settings go, and Even out stays as it is](0335-the-speech-aware-settings-go-and-even-out-stays.md) | Accepted |
+| 336 | [A device that goes away by itself leaves the item paused on the phone](0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md) | Accepted |
+| 337 | [A clock that can be read across a table](0337-a-clock-that-can-be-read-across-a-table.md) | Accepted |
+| 341 | [My devices: who is signed in, and a way to end it](0341-my-devices-who-is-signed-in-and-a-way-to-end-it.md) | Accepted |
+| 342 | [One list of Totum's parts, and each one opens like its own app](0342-one-list-of-totums-parts-each-one-like-its-own-app.md) | Accepted |
+| 343 | [A label says who talks and what is a clip, and who says so](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) | Accepted |
+| 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |
+| 346 | [A download says what it is, in the same words everywhere](0346-a-download-says-what-it-is.md) | Accepted |
+| 347 | [Extras come when they are wanted, and their list is signed with the key of the app](0347-extras-come-when-they-are-wanted-and-their-list-is-signed.md) | Accepted, not built yet |
+| 348 | [An update fetches only what is new in it, and the rest comes from the installed app](0348-an-update-fetches-only-what-is-new-in-it.md) | Accepted |
+| 351 | [A new choice is heard on the TV at once](0351-a-new-choice-is-heard-on-the-tv-at-once.md) | Accepted |
+| 352 | [The kids' story grows with the child, for each kind of movement by itself](0352-the-kids-story-grows-with-the-child.md) | Accepted |
+| 353 | [A visited TV forgets the phone by itself](0353-a-visited-tv-forgets-the-phone-by-itself.md) | Accepted |
+| 356 | [What is new is told in plain words, from the pull requests, on one card and one page](0356-what-is-new-is-told-in-plain-words-from-the-pull-requests.md) | Accepted |
+| 359 | [A phone that is not at home asks before it wakes a device, and a wake can be taken back](0359-a-phone-that-is-not-at-home-asks-before-it-wakes-a-device.md) | Accepted |

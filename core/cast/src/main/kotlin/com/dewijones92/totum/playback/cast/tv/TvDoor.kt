@@ -4,7 +4,11 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.HttpDoor
 import java.net.InetAddress
 
-public class TvDoor(private val clock: () -> Long = System::currentTimeMillis) : HttpDoor {
+public class TvDoor(
+    private val atOnce: Double = AT_ONCE,
+    private val perSecond: Double = PER_SECOND,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : HttpDoor {
     private class Caller(var left: Double, var atMs: Long)
 
     private val callers = object : LinkedHashMap<InetAddress, Caller>() {
@@ -37,8 +41,8 @@ public class TvDoor(private val clock: () -> Long = System::currentTimeMillis) :
 
     private fun hasOneLeft(from: InetAddress): Boolean {
         val now = clock()
-        val caller = callers.getOrPut(from) { Caller(AT_ONCE, now) }
-        caller.left = (caller.left + (now - caller.atMs) * PER_MS).coerceAtMost(AT_ONCE)
+        val caller = callers.getOrPut(from) { Caller(atOnce, now) }
+        caller.left = (caller.left + (now - caller.atMs) * perSecond / MS_PER_S).coerceAtMost(atOnce)
         caller.atMs = now
         if (caller.left < 1) return false
         caller.left--
@@ -51,7 +55,8 @@ public class TvDoor(private val clock: () -> Long = System::currentTimeMillis) :
         private const val MOST_CALLERS = 64
         private const val LOG_EVERY = 100L
         const val AT_ONCE = 20.0
-        private const val PER_MS = 0.005
+        private const val PER_SECOND = 5.0
+        private const val MS_PER_S = 1_000.0
 
         fun isLocal(address: InetAddress): Boolean =
             address.isSiteLocalAddress || address.isLinkLocalAddress || address.isLoopbackAddress

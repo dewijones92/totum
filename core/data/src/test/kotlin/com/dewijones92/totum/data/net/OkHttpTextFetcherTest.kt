@@ -135,4 +135,14 @@ class OkHttpTextFetcherTest {
 
         assertEquals("Caffè", titleRead())
     }
+
+    @Test
+    fun `a server that wants quiet says for how long`() = runTest {
+        listOf("90", "Sat, 26 Dec 2026 16:00:00 GMT").forEach {
+            server.enqueue(MockResponse.Builder().code(429).addHeader("Retry-After", it).build())
+        }
+
+        assertEquals(FetchResult.Failure("HTTP 429", httpStatus = 429, retryAfterS = 90), fetcher.fetch(url()))
+        assertEquals(FetchResult.Failure("HTTP 429", httpStatus = 429), fetcher.fetch(url()))
+    }
 }

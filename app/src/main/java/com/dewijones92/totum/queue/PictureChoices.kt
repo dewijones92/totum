@@ -21,6 +21,9 @@ internal class PictureChoices {
     private val pictureAskedFor = mutableSetOf<String>()
     private val listenedTo = mutableSetOf<String>()
 
+    /** Its picture cannot be shown on this phone. Of the item that plays only, until it is started again. */
+    private var notShownHere: String? = null
+
     fun gaveUpOn(id: MediaItemId) {
         pictureGivenUpOn.add(id.value)
     }
@@ -28,7 +31,9 @@ internal class PictureChoices {
     fun wantsThePictureAgain(id: MediaItemId) {
         val refused = pictureGivenUpOn.remove(id.value)
         val firstAsk = pictureAskedFor.add(id.value)
-        if (refused || firstAsk) {
+        val failedHere = isNotShownHere(id)
+        if (failedHere) notShownHere = null
+        if (refused || firstAsk || failedHere) {
             Diag.log("playback", "${id.value} asked for its picture back; routes will try the video again")
         }
     }
@@ -38,6 +43,16 @@ internal class PictureChoices {
     }
 
     fun isListenedTo(id: MediaItemId): Boolean = id.value in listenedTo
+
+    fun cannotShowHere(id: MediaItemId) {
+        notShownHere = id.value
+    }
+
+    fun startsAfresh() {
+        notShownHere = null
+    }
+
+    fun isNotShownHere(id: MediaItemId): Boolean = id.value == notShownHere
 
     fun gaveUp(id: MediaItemId): Boolean = id.value in pictureGivenUpOn
 

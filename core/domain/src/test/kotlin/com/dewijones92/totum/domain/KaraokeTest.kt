@@ -53,6 +53,13 @@ class KaraokeTest {
     }
 
     @Test
+    fun `it is told by a neutral name, and anything else by its own`() {
+        assertEquals(KaraokeIds.UNNAMED, item("karaoke:tin-boat").toldTitle)
+        assertEquals("Tin boat", item("another").toldTitle)
+        assertEquals(KaraokeIds.UNNAMED, KaraokeIds.toldName("karaoke:an id of a later version", "Tin boat"))
+    }
+
+    @Test
     fun `it streams as a film, or as sound when only sound is wanted, and not offline`() {
         assertEquals(PlayRoute.KaraokeStream(playable, song, soundOnly = false), routed())
         assertEquals(PlayRoute.KaraokeStream(playable, song, soundOnly = true), routed(audio = true))

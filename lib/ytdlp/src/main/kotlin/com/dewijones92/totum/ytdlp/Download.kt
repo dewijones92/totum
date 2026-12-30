@@ -1,6 +1,8 @@
 package com.dewijones92.totum.ytdlp
 
+import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.OfferedFormats
 import java.io.File
 
 /** What to download and where to put it. */
@@ -30,6 +32,11 @@ public sealed interface DownloadEvent {
 
     public data class Started(val url: HttpUrl) : DownloadEvent
 
+    /**
+     * What yt-dlp picked, told before the first byte of it. A film made of two files is told once for each.
+     */
+    public data class Chosen(val format: FetchedFormat, val offered: OfferedFormats? = null) : DownloadEvent
+
     public data class Progress(
         val bytesDownloaded: Long,
         val totalBytes: Long?,
@@ -52,5 +59,7 @@ public sealed interface DownloadEvent {
     public data class Failed(
         val reason: ExtractionResult.Failure,
         val askAgainAtMs: Long? = null,
+        /** What there was to choose from, told only when nothing of it was what the selector asked for. */
+        val noneFitted: OfferedFormats? = null,
     ) : DownloadEvent
 }

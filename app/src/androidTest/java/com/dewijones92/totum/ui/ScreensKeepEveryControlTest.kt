@@ -3,13 +3,12 @@ package com.dewijones92.totum.ui
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -22,12 +21,17 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.parts.PartPlace
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.FILTER_FIELD_TAG
 import com.dewijones92.totum.ui.common.HOLD_TO_CONFIRM_TAG
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
 import com.dewijones92.totum.ui.library.LibraryHub
+import com.dewijones92.totum.ui.library.PartIcon
+import com.dewijones92.totum.ui.library.partTag
+import com.dewijones92.totum.ui.queue.CLEAR_ALL_TAG
 import com.dewijones92.totum.ui.queue.QueueScreen
 import com.dewijones92.totum.ui.videos.VideosContent
 import com.dewijones92.totum.ui.videos.VideosViewModel
@@ -53,14 +57,6 @@ class ScreensKeepEveryControlTest {
         mediaUrl = HttpUrl.of("https://x.test/$id.mp3"),
     )
 
-    private fun tapInList(label: String) {
-        val named = hasText(label, substring = true) or hasContentDescription(label, substring = true)
-        val tile = named and hasClickAction()
-        composeTestRule.onNode(hasScrollAction()).performScrollToNode(tile)
-        composeTestRule.onNode(tile, useUnmergedTree = false).performClick()
-        composeTestRule.waitForIdle()
-    }
-
     private fun tap(label: String) {
         composeTestRule.onNode(
             (hasText(label, substring = true) or hasContentDescription(label, substring = true)) and hasClickAction(),
@@ -71,27 +67,16 @@ class ScreensKeepEveryControlTest {
 
     @Test
     fun `every library tile opens its page`() {
-        val opened = mutableListOf<String>()
+        val opened = mutableListOf<TotumPart>()
+        val inTheGrid = TotumPart.entries.filter { it.place == PartPlace.GRID }
         composeTestRule.setContent {
-            TotumTheme {
-                LibraryHub(
-                    onOpenPlaylists = { opened += "playlists" },
-                    onOpenHistory = { opened += "history" },
-                    onOpenSubscriptions = { opened += "subscriptions" },
-                    onOpenAccount = { opened += "account" },
-                    onOpenStats = { opened += "stats" },
-                    onOpenDownloads = { opened += "downloads" },
-                )
-            }
+            TotumTheme { LibraryHub(parts = inTheGrid.map { PartIcon(it) }, onOpenPart = { opened += it }) }
         }
 
-        tapInList(context.getString(R.string.playlists_title))
-        tapInList(context.getString(R.string.all_subscriptions_title))
-        tapInList(context.getString(R.string.history_title))
-        tapInList(context.getString(R.string.destination_account))
-        tapInList(context.getString(R.string.library_downloads))
+        composeTestRule.openDownloadsInLibrary()
+        inTheGrid.forEach { composeTestRule.tapInLibrary(hasTestTag(partTag(it))) }
 
-        assertEquals(listOf("playlists", "subscriptions", "history", "account", "downloads"), opened)
+        assertEquals(listOf(TotumPart.DOWNLOADS) + inTheGrid, opened)
     }
 
     @Test
@@ -148,7 +133,7 @@ class ScreensKeepEveryControlTest {
         }
         composeTestRule.waitForIdle()
 
-        tap(context.getString(R.string.queue_clear_all))
+        composeTestRule.pickInMore(CLEAR_ALL_TAG)
         composeTestRule.waitForIdle()
         assertEquals("a tap alone must not clear it", 2, container.playbackQueue.state.value.entries.size)
 

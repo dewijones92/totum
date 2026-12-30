@@ -2,6 +2,7 @@ package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.titleOf
+import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobsApi
@@ -13,6 +14,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 enum class HomeAct { DELETE, CANCEL, RETRY }
 
@@ -29,6 +31,7 @@ internal class HomeActs(
     private val readAgain: suspend (String) -> Unit,
 ) {
     private val undone = mutableMapOf<HomeAct, LinkedHashSet<String>>()
+    private val askedSinceItsCancel = ConcurrentHashMap.newKeySet<MediaItemId>()
 
     fun heardOf(id: MediaItemId): HomeJob? =
         live.value[id] ?: (knowledge.value as? PiKnowledge.Heard)?.jobs?.get(id)
@@ -40,7 +43,8 @@ internal class HomeActs(
         each(act, listOf(id)) { client?.cancel(it) }
     }
 
-    fun retry(ids: Collection<MediaItemId>) = each(HomeAct.RETRY, ids) { client?.retry(it) }
+    fun retry(ids: Collection<MediaItemId>, oneOfMany: Boolean) =
+        each(HomeAct.RETRY, ids) { client?.retry(it, oneOfMany) }
 
     private fun each(act: HomeAct, ids: Collection<MediaItemId>, call: suspend (String) -> HomeAnswer<Unit>?) {
         if (ids.none { heardOf(it) != null }) return
@@ -68,11 +72,13 @@ internal class HomeActs(
         }
     }
 
-    fun cancelRunning(
-        ids: Collection<MediaItemId>,
-        why: String,
-        remember: (Collection<MediaItemId>) -> Unit,
-    ) {
+    /** A wish by hand is newer than any cancel before it, also one that is still on its way to the Pi. */
+    fun askedByHand(id: MediaItemId, phone: DownloadManager) {
+        phone.forgetCancelled(listOf(id))
+        askedSinceItsCancel += id
+    }
+
+    fun cancelRunning(ids: Collection<MediaItemId>, why: String, phone: DownloadManager) {
         val running = runningAmong(ids)
         val lastHeardRunning = ids.filter { it !in live.value && heardOf(it)?.busy == true }
         if (running.isEmpty() && lastHeardRunning.isEmpty()) {
@@ -82,13 +88,14 @@ internal class HomeActs(
             )
             return
         }
-        remember(running + lastHeardRunning)
+        askedSinceItsCancel -= (running + lastHeardRunning).toSet()
+        phone.rememberCancelled(running + lastHeardRunning)
         val runningWhenAsked = running.mapNotNull(::heardOf)
         scope.launch {
+            phone.cancelsWritten()
             if (lastHeardRunning.isNotEmpty()) readAgain("cancel ($why), some known only from the list as last heard")
-            val sent = (runningWhenAsked + runningAmong(lastHeardRunning).mapNotNull(::heardOf)).map { job ->
-                job to client?.cancel(job.id)
-            }
+            val sent = (runningWhenAsked + runningAmong(lastHeardRunning).mapNotNull(::heardOf))
+                .mapNotNull { job -> if (job.isStillCancelled(why)) job to client?.cancel(job.id) else null }
             val unsent = lastHeardRunning.filter { it !in live.value }.mapNotNull(::heardOf).map { it to unreachable }
             val tally = (sent + unsent).groupingBy { it.second.toString() }.eachCount()
             Diag.log(
@@ -99,6 +106,13 @@ internal class HomeActs(
             tell(HomeAct.CANCEL, sent + unsent)
             readAgain("after cancel ($why)")
         }
+    }
+
+    /** The memory of the cancel does not say it: the queue forgets that too, when the item leaves it. */
+    private fun HomeJob.isStillCancelled(why: String): Boolean {
+        val still = MediaItemId(id) !in askedSinceItsCancel
+        if (!still) Diag.log(TAG, "dewidebug cancel at home ($why): $id was asked for again meanwhile, so it goes on")
+        return still
     }
 
     private fun tell(act: HomeAct, answers: List<Pair<HomeJob, HomeAnswer<Unit>?>>) {

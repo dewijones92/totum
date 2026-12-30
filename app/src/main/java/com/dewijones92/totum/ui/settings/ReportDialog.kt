@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -39,7 +38,9 @@ import com.dewijones92.totum.diagnostics.GitHubReportSources
 import com.dewijones92.totum.diagnostics.OpenedReport
 import com.dewijones92.totum.diagnostics.OpenedReports
 import com.dewijones92.totum.diagnostics.reportRedactorFor
+import com.dewijones92.totum.karaoke.KaraokeSettings
 import com.dewijones92.totum.settings.AppPreferences
+import com.dewijones92.totum.ui.common.TotumDialog
 import com.dewijones92.totum.ui.common.rememberLinkOpener
 import com.dewijones92.totum.ui.common.rememberSuspendCopier
 import kotlinx.coroutines.launch
@@ -64,12 +65,17 @@ internal fun ReportDialog(
     if (settings.reportsToHome()) {
         DiagnosticsNoteDialog(onDismiss = onDismiss, onSend = onSendToPi)
     } else {
-        GitHubReportDialog(settings, karaoke.secrets, onDismiss)
+        GitHubReportDialog(settings, karaoke, container.myDevices.words.all, onDismiss)
     }
 }
 
 @Composable
-private fun GitHubReportDialog(settings: AppPreferences.Settings, karaoke: List<String>, onDismiss: () -> Unit) {
+private fun GitHubReportDialog(
+    settings: AppPreferences.Settings,
+    karaoke: KaraokeSettings,
+    devices: Set<String>,
+    onDismiss: () -> Unit,
+) {
     var note by rememberSaveable { mutableStateOf<String?>(null) }
     var draftNote by rememberSaveable { mutableStateOf("") }
     val typed = note
@@ -90,7 +96,7 @@ private fun GitHubReportDialog(settings: AppPreferences.Settings, karaoke: List<
             extra = { EarlierReports(earlier) },
         )
     } else {
-        GitHubPreviewDialog(settings, karaoke, typed, onBack = { note = null }, onDone = onDismiss)
+        GitHubPreviewDialog(settings, karaoke, typed, onBack = { note = null }, onDone = onDismiss, devices = devices)
     }
 }
 
@@ -122,21 +128,23 @@ private fun ColumnScope.EarlierReports(earlier: List<OpenedReport>) {
 @Composable
 internal fun GitHubPreviewDialog(
     settings: AppPreferences.Settings,
-    karaoke: List<String>,
+    karaoke: KaraokeSettings,
     note: String,
     onBack: () -> Unit,
     onDone: () -> Unit,
     trace: String = "",
+    devices: Set<String> = emptySet(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var withEvents by rememberSaveable { mutableStateOf(false) }
-    val redactor = remember(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey, karaoke) {
+    val redactor = remember(settings, karaoke, devices) {
         reportRedactorFor(
             settings.homeServerBase,
             settings.homeServerToken,
             settings.prowlarrApiKey,
             karaoke = karaoke,
+            devices = devices,
         )
     }
     val facts = remember { GitHubReportSources.facts() }
@@ -147,9 +155,9 @@ internal fun GitHubPreviewDialog(
     val copy = rememberSuspendCopier()
     val open = rememberLinkOpener()
     val what = stringResource(R.string.report_github_what)
-    AlertDialog(
-        onDismissRequest = onBack,
-        title = { Text(stringResource(R.string.report_github_preview_title)) },
+    TotumDialog(
+        title = stringResource(R.string.report_github_preview_title),
+        onDismiss = onBack,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(

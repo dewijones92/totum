@@ -66,7 +66,7 @@ class ATvPlaysWhatThePhoneSendsTest {
         scenario = ActivityScenario.launch(TvActivity::class.java)
         eventually("the TV answers at its port", SLOW_MS) { calls.about() is TvAnswer.Yes }
         tvId = (calls.about() as TvAnswer.Yes).value.id
-        home.receiver.forgetPhones()
+        home.receiver.forgetEverything()
         eventually("it waits for a phone") { home.face is TvFace.Waiting }
     }
 
@@ -184,7 +184,6 @@ class ATvPlaysWhatThePhoneSendsTest {
     @Test
     fun theLargestLettersStillFit() {
         withTheLargestLetters {
-            scenario.recreate()
             shot("tv-waiting-largest-letters")
             pairAndConnect("-largest-letters")
             phone.link.nowPlaying = NowPlaying(LONG_NAME, "A band", true, tvId)

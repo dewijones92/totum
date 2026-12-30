@@ -51,17 +51,18 @@ origin. `MODE=phone` sends the load the old way, without `"direct":true`, and fa
 
 `screen/queue-screen.sh [shots dir]` checks the page's queue panel and play controls (ADR 254): the stand-in in `queue` mode plays the
 phone's side with a 6,869-row queue, and `screen/queue-screen-check.py` drives the real `screen.html` in a headless Chromium on the LAN
-path (as a phone) and on the relay session path (as a tablet, `SCREEN_DEVICE=tablet`; 60 checks each: paging, the current row, every key, the seek bar, a row tap, a gone row, the key on
+path (as a phone) and on the relay session path (as a tablet, `SCREEN_DEVICE=tablet`; 61 checks each: paging, the current row, every key, the seek bar, a row tap, a gone row, the key on
 every call, rows past 100 kept and the scroll kept after a queue change, at most 300 rows held, the same item kept in place when one above
 it leaves, a hello again after a blip that does not jump, 🎯 Now, no press lost during a read, the controls and ▶️ with nothing loaded,
 ⏳ Starting… and a refused start, a shielded picture's blur, hiding the panel, its 📜 Queue button
 fading with the bar while a video plays, 🔀 Switch phone reachable at phone width and in a short window, and a host that offers nothing). The stand-in's
 test hooks (`/standin/idle`, `/standin/bump`, `/standin/drop`, `/standin/empty`, `/standin/blip`, `/standin/play-here`,
-`/standin/stop-here`, and `/standin/starts` to count the starts)
+and `/standin/starts` to count the starts)
 change the phone's side from the check script. **CI runs it on every Totum change** (`ci.yml`, "PC screen page (browser)") and keeps the
 pictures and the log as evidence on a pull request. `PAGE=<file>` runs it against another
 copy of the page, such as the one from before a change, to see a check fail. Needs python3 with playwright and its Chromium; leaves
-`queue-pc.png`, `queue-idle.png` and `queue-narrow.png` in the shots dir.
+`queue-pc.png`, `queue-idle.png` and `queue-narrow.png` in the shots dir. At its end `screen/page-goodbye-check.py` hides, reloads and closes
+the page and checks its goodbye (ADR 336); `/standin/visits` lists each hello and goodbye with its time.
 
 ## DLNA and AirPlay stand-ins (no device needed, silent)
 
@@ -95,3 +96,6 @@ or unicast to one host).
 - `targets-e2e.py --target <id> --video-url <address the Pi can read> --duration-ms <n>` queues a video instead of the tone and
   runs the same play, pause, play, seek, stop drive.
 
+`python3 screen/slow-link-check.py <screen.html> <shots dir>` plays a film made by ffmpeg on the real page over a link that is too slow, that
+stops and that fails (ADR 314), beside the page as it was before, which must freeze. It needs ffmpeg and Playwright's Chromium, and runs in CI
+in the job "PC screen page (browser)".

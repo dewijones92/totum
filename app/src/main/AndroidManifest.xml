@@ -126,6 +126,9 @@
             android:name=".notifications.DownloadCancelReceiver"
             android:exported="false" />
         <receiver
+            android:name=".targets.wake.SwitchOffReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".notifications.ItemActionReceiver"
             android:exported="false" />
         <receiver
@@ -173,6 +176,37 @@
             android:name=".dailyalarms.AlarmBoardService"
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
+        <service
+            android:name=".clock.TimerEndService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+        <service
+            android:name=".clock.ClockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_clock"
+            android:label="@string/clock_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".clock.ClockReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".clock.ClockActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity="com.dewijones92.totum.clock"
+            android:label="@string/clock_name"
+            android:theme="@style/Theme.Totum" />
         <service
             android:name=".dailyalarms.NewAlarmTileService"
             android:exported="true"
@@ -323,6 +357,13 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".parts.HomeIconActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
@@ -390,6 +431,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="totum" android:host="subscriptions" />
+            </intent-filter>
+            <!-- totum://part/<key> opens one of Totum's parts (TotumPart) and does nothing else. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="totum" android:host="part" />
             </intent-filter>
             <intent-filter>
                 <action android:name="com.dewijones92.totum.EXPORT_SUBSCRIPTIONS" />

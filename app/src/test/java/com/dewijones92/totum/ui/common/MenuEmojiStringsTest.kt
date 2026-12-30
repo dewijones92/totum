@@ -80,8 +80,12 @@ class MenuEmojiStringsTest {
             "queue_group_select",
             "queue_group_start_again",
             "queue_remove_group",
-            "queue_shuffle_up_next_menu",
+            "queue_shuffle_up_next",
             "queue_shuffle_groups",
+            "queue_put_in_order",
+            "queue_collapse_all",
+            "queue_expand_all",
+            "queue_row_group_menu",
         )
 
         val QUEUE_GROUP_PLURALS = listOf(
@@ -156,11 +160,9 @@ class MenuEmojiStringsTest {
         )
 
         val PLAIN_ACCESSIBILITY_STRINGS = listOf(
-            "queue_shuffle_up_next",
             "queue_remove_description",
             "pin_pin_description",
             "pin_unpin_description",
-            "queue_put_in_order",
             "queue_menu",
             "queue_group_menu",
             "queue_group_shuffle_play",

@@ -10,7 +10,7 @@ updated: 2026-12-26
 - Status: Accepted
 - Date: 2026-12-26
 - Source: Dewi, Dec 2026: "I want shared playlists between devices … I don't want to keep creating the same playlist on different
-  devices." The way and the words are the coordinator's and Claude's, while Dewi is away.
+  devices." The way and the words are the coordinator's and Claude's.
 - Builds on: [ADR 90](0090-a-token-per-device-and-none-in-links.md) (the device's token)
 
 ## Decision

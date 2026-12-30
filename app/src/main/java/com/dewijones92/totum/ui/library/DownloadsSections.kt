@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.download.Folded
+import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItem
@@ -28,16 +29,21 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.downloads.home.chosenForHome
+import com.dewijones92.totum.ui.common.DownloadDetailsButton
+import com.dewijones92.totum.ui.common.DownloadFactsLine
 import com.dewijones92.totum.ui.common.KeptLines
 import com.dewijones92.totum.ui.common.LengthChipStyle
 import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.clockTime
+import com.dewijones92.totum.ui.common.downloadFactsOf
 import com.dewijones92.totum.ui.common.downloadStateOf
+import com.dewijones92.totum.ui.common.homeJobOf
 import com.dewijones92.totum.ui.common.lengthChipLabel
 import com.dewijones92.totum.ui.common.rowCard
 import com.dewijones92.totum.ui.common.rowFace
+import com.dewijones92.totum.ui.common.transferText
 
 class Sections(
     val current: DownloadsSection? = null,
@@ -76,21 +82,30 @@ internal fun LazyListScope.waitingSection(
         section = "waiting",
         context = groups,
         keyOf = { it.id.value },
-        group = { group, key -> ActiveGroupCard(group, key, groups, onCancelMany) },
+        group = { group, spot -> ActiveGroupCard(group, spot, groups, onCancelMany) },
         row = { entry ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            val fromPi = comesFromPi(entry.id)
+            val told = entry.told(downloadFactsOf(entry.id), fromPi)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .rowCard(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
                     .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             ) {
-                Column(Modifier.weight(1f)) { DownloadCardHeader(entry.item) }
-                TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+                DownloadCardHeader(entry.item, status = transferText(entry.transferWords(fromPi)))
+                DownloadFactsLine(entry.id, told)
+                FlowRow {
+                    TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+                    DownloadDetailsButton(entry.item, told)
+                }
             }
         },
     )
 }
+
+/** Whether the phone copies what the Pi has already. */
+@Composable
+internal fun comesFromPi(id: MediaItemId): Boolean = homeJobOf(id)?.state == HomeJobState.DONE
 
 internal fun LazyListScope.inProgressBody(
     inProgress: List<ActiveDownload>,
@@ -102,19 +117,6 @@ internal fun LazyListScope.inProgressBody(
     runningSection(running, groups, handlers.onCancel, handlers.onCancelMany, handlers.onCancelAll, handlers.onRetry)
     waitingSection(waiting, groups, handlers.onCancel, handlers.onCancelMany)
     retryingSection(retrying, groups, handlers.onRetry, handlers.onCancel, handlers.onCancelMany)
-}
-
-@Suppress("LongParameterList")
-internal fun LazyListScope.failedBody(
-    stopped: List<LibraryViewModel.Failed>,
-    total: Int,
-    sections: Sections,
-    groups: GroupContext,
-    onRetry: (MediaItemId) -> Unit,
-    onDismiss: (MediaItemId) -> Unit,
-) {
-    failedActions(total, sections.onRetryAll, sections.onClearFailed)
-    failedSection(stopped, onRetry, onDismiss, groups, sections.onHandOff, sections.onRetryMany)
 }
 
 class Handlers(
@@ -145,19 +147,25 @@ internal fun LazyListScope.activeBody(
 ) {
     when (current) {
         DownloadsSection.IN_PROGRESS -> {
-            if (lists.home.stale) item(key = "home-heard-in-progress") { HomeHeardLine(lists.home.heard) }
-            sectionTools(lists.progress)
+            sectionOutcome(lists.progress)
             inProgressBody(lists.active, lists.retrying, lists.groups, handlers)
             if (lists.progress.total == 0) sectionEmpty { stringResource(R.string.downloads_none_running) }
         }
         DownloadsSection.FAILED -> {
-            sectionTools(lists.failed)
-            failedBody(lists.stopped, lists.failed.total, sections, lists.groups, handlers.onRetry, handlers.onDismiss)
+            sectionOutcome(lists.failed)
+            failedSection(
+                lists.stopped,
+                handlers.onRetry,
+                handlers.onDismiss,
+                lists.groups,
+                sections.onHandOff,
+                sections.onRetryMany,
+            )
             if (lists.failed.total == 0) sectionEmpty { stringResource(R.string.downloads_none_failed) }
         }
         DownloadsSection.ON_THE_PHONE -> Unit
         DownloadsSection.AT_HOME -> {
-            sectionTools(lists.atHome)
+            sectionOutcome(lists.atHome)
             homeBody(lists.home, lists.groups)
             if (lists.atHome.total == 0) sectionEmpty { stringResource(R.string.downloads_none_at_home) }
         }
@@ -181,6 +189,14 @@ internal fun LibraryViewModel.InProgress.isWaiting(): Boolean = when (state.phas
     is DownloadPhase.RetryingIn,
     -> false
 }
+
+internal class SectionCounts(
+    val running: Int,
+    val failed: Int,
+    val onThePhone: Int,
+    val atHome: Int,
+    val homeAvailable: Boolean,
+)
 
 @Composable
 internal fun SectionChips(
@@ -248,32 +264,18 @@ internal fun LazyListScope.retryingSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
-                Row {
+                val told = entry.told(downloadFactsOf(entry.id), homeJobOf(entry.id))
+                DownloadFactsLine(entry.id, told)
+                FlowRow {
                     TextButton(onClick = { onRetryNow(entry.id) }) {
                         Text(stringResource(R.string.downloads_retry_now))
                     }
                     TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+                    DownloadDetailsButton(entry.item, told)
                 }
             }
         },
     )
-}
-
-internal fun LazyListScope.failedActions(count: Int, onRetryAll: () -> Unit, onClearFailed: () -> Unit) {
-    if (count == 0) return
-    item {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        ) {
-            TextButton(onClick = onRetryAll, modifier = Modifier.testTag(DOWNLOADS_RETRY_ALL_TAG)) {
-                Text(stringResource(R.string.downloads_retry_all, count))
-            }
-            TextButton(onClick = onClearFailed, modifier = Modifier.testTag(DOWNLOADS_CLEAR_FAILED_TAG)) {
-                Text(stringResource(R.string.downloads_clear_failed))
-            }
-        }
-    }
 }
 
 internal fun LazyListScope.sectionEmpty(text: @Composable () -> String) {

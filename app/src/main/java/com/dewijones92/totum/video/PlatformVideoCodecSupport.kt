@@ -6,6 +6,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.PhoneDecoder
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.VideoProfile
+import com.dewijones92.totum.domain.mimeType
 import com.dewijones92.totum.domain.videoLevelOf
 import android.media.MediaFormat as AndroidMediaFormat
 
@@ -77,7 +78,7 @@ public class PlatformVideoCodecSupport : VideoCodecSupport {
     private fun describeDecoder(decoder: PhoneDecoder): String =
         "${decoder.codec}≤${decoder.maxHeight}p ${if (decoder.hardware) "hardware" else "software"}"
 
-    private fun String?.toMimeType(): String? = VideoCodecFamily.of(this)?.mimeType()
+    private fun String?.toMimeType(): String? = VideoCodecFamily.of(this)?.mimeType
 }
 
 private fun VideoProfile.platformProfiles(): List<Int> = when (this) {

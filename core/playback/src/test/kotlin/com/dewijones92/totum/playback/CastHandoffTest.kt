@@ -117,6 +117,23 @@ class CastHandoffTest {
     }
 
     @Test
+    fun `an item is over until the TV plays it again or another one starts`() {
+        handoff.started("A", 5_000, "cast began")
+        assertFalse(handoff.isOver)
+
+        handoff.over("A")
+        assertTrue(handoff.isOver)
+        handoff.progressed(1_000)
+        assertFalse("the TV plays it again", handoff.isOver)
+
+        handoff.over("A")
+        handoff.started("B", 0, "the next one")
+        assertFalse("another item", handoff.isOver)
+        handoff.over("A")
+        assertFalse("the end of the one before", handoff.isOver)
+    }
+
+    @Test
     fun `the source of the hand-back item is named for the log`() {
         assertEquals("the one kept while casting (the receiver had none)", handoff.sourceOf(null))
         assertEquals("the one Totum sent (the receiver names nothing)", handoff.sourceOf(""))

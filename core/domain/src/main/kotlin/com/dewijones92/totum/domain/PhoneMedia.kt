@@ -35,6 +35,15 @@ public object PhoneMediaIds {
 
     public fun id(kind: PhoneMediaKind, key: String): MediaItemId = MediaItemId("$PREFIX${kind.key}:$key")
 
+    /** How a report, a state dump and Ask name an item: a file on the phone by its kind and number only. */
+    public fun withoutPath(itemId: String): String {
+        val (kind, key) = parse(itemId) ?: return itemId
+        return id(kind, refOf(key)).value
+    }
+
+    /** Whether [itemId] came from [withoutPath]. Such an id is for reading only and is never stored. */
+    public fun isShort(itemId: String): Boolean = parse(itemId)?.let { (_, key) -> pathOf(key) == null } ?: false
+
     public fun thumbnail(kind: PhoneMediaKind, key: String): HttpUrl =
         HttpUrl.of("https://$THUMBNAIL_HOST/${kind.key}/$key")
 

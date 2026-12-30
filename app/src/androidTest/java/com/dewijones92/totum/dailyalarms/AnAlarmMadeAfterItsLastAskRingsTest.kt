@@ -15,6 +15,7 @@ import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.playback.PlaybackInterruption
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.support.ActivityWatch
+import com.dewijones92.totum.support.KeyboardOnTheScreen
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.support.PhoneInHand.eventually
@@ -37,6 +38,9 @@ import java.util.TimeZone
 class AnAlarmMadeAfterItsLastAskRingsTest {
     @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
     val leavesTheAppAsItFound = LeavesTheAppAsItFound()
+
+    @get:Rule(order = KeyboardOnTheScreen.BEFORE_THE_PAGE)
+    val keyboard = KeyboardOnTheScreen()
 
     @get:Rule
     val compose = createEmptyComposeRule()
@@ -107,12 +111,12 @@ class AnAlarmMadeAfterItsLastAskRingsTest {
         compose.onNodeWithTag(NEW_ALARM_TAG).performClick()
         compose.onNodeWithTag("new-repeat-every_day").performScrollTo().performClick()
         compose.onNodeWithTag(NEW_ALARM_PICK_TIME_TAG).performScrollTo().performClick()
-        val typed = TypedTime(compose)
+        val typed = TypedTime(compose, keyboard)
         typed.typeInstead()
         typed.typeHours("%02d".format(at.hour))
         typed.otherField()
         typed.typeMinutes("%02d".format(at.minute))
-        compose.onNodeWithTag("time-picker-ok").performClick()
+        typed.take()
         compose.onNodeWithTag(NEW_ALARM_SET_TAG).performScrollTo().performClick()
         compose.waitUntil(SET_WITHIN_MS) { madeHere.isNotEmpty() }
         compose.waitForIdle()

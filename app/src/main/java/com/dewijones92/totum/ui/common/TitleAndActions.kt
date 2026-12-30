@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.Dp
  * A title on the left with its actions on the right, the actions moving onto a line below when
  * they would leave the title less than [titleWidth]. Every screen title goes through this, so no
  * header squeezes its title to a letter or breaks a word to make room for icons.
+ *
+ * The few most used actions are icons in [actions], and the rest are named in [more] (ADR 312).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -29,10 +31,11 @@ internal fun TitleAndActions(
     scrollsAway: Boolean = true,
     title: @Composable (Modifier) -> Unit,
     actions: @Composable () -> Unit,
+    more: List<MoreItem> = emptyList(),
     standardActions: @Composable () -> Unit = {
         CastingAction()
-        AskAction()
         SearchAction()
+        MoreAction(more + listOfNotNull(askItem()))
     },
 ) {
     FlowRow(

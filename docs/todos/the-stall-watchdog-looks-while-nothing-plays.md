@@ -18,5 +18,5 @@ the player is paused. Each look reads a value already in memory, so it costs ver
 **What to do.** Wait for the player to want to play, as `ListenRecorder` does since the same day, and look every 5 s only then.
 The sign must be the wish to play and not `isPlaying`, which is false in the very stall the watchdog is there for.
 
-**Why it waits.** It rescues a stuck play. A mistake here is silence that nobody rescues, the gain is tiny, and Dewi is away and
-cannot check it on the phone. Pin first: a stall just after a resume, a stall at the end of an item, and a rescue already spent.
+**Why it waits.** It rescues a stuck play. A mistake here is silence that nobody rescues, the gain is tiny, and it
+has to be checked on a real phone. Pin first: a stall just after a resume, a stall at the end of an item, and a rescue already spent.

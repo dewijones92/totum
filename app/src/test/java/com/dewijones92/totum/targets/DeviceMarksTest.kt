@@ -18,6 +18,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.ui.common.deviceStateWords
 import com.dewijones92.totum.ui.common.reachedWords
 import com.dewijones92.totum.ui.common.remoteHeadingWords
@@ -210,5 +211,43 @@ class DeviceMarksTest {
         val marks = marks(phone = PhoneNow("a", playing = false))
 
         assertEquals(DeviceMarkState.PAUSED, marks.getValue("a").state)
+    }
+
+    @Test
+    fun `an item cast to a nearby device names that device in this phone's colour, even with nothing at home`() {
+        val alone = listOf(PlayOnOption(PlayOn.phone))
+
+        val playing = marks(options = alone, phone = PhoneNow("a", playing = true, castTo = "Living Room"))
+        val starting = marks(options = alone, phone = PhoneNow("a", false, castTo = "Living Room", starting = true))
+
+        assertEquals("▶️ Playing on Living Room", playing.getValue("a").words())
+        assertEquals(colours["phone"], playing.getValue("a").colour)
+        assertEquals("⏳ Starting on Living Room", starting.getValue("a").words())
+    }
+
+    @Test
+    fun `what the player says of the device it plays on reaches the mark, named or not`() {
+        val here = PlaybackState(
+            itemId = MediaItemId("a"),
+            title = "A film",
+            artist = null,
+            artworkUrl = null,
+            isPlaying = true,
+            positionMs = 0,
+            durationMs = null,
+            speed = 1f,
+        )
+
+        assertNull(here.phoneNow()?.castTo)
+        assertEquals("Living Room", here.copy(onCastDevice = true, castDeviceName = "Living Room").phoneNow()?.castTo)
+        assertEquals("the TV", here.copy(onCastDevice = true).phoneNow()?.castTo)
+    }
+
+    @Test
+    fun `an item played earlier on a nearby device says so in this phone's colour`() {
+        val marks = marks(played = mapOf("h" to PlayedOn(CAST_DEVICE_ID, "📺 Living Room")))
+
+        assertEquals("📺 Played on Living Room", marks.getValue("h").words())
+        assertEquals(colours["phone"], marks.getValue("h").colour)
     }
 }

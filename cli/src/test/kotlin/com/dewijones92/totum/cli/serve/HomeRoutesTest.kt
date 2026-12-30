@@ -45,7 +45,10 @@ class HomeRoutesTest {
         override suspend fun cancel(id: String) {
             cancelled += id
         }
-        override suspend fun retry(id: String) = Unit
+        val retried = mutableListOf<Pair<String, Boolean>>()
+        override suspend fun retry(id: String, oneOfMany: Boolean) {
+            retried += id to oneOfMany
+        }
         val received = mutableListOf<Received>()
         override suspend fun receive(id: String, audioOnly: Boolean, declaredBytes: Long, body: java.io.InputStream) =
             (refuseUpload ?: Received.Stored(body.readBytes().size.toLong())).also { received += it }
@@ -119,6 +122,15 @@ class HomeRoutesTest {
         assertEquals(507, response.statusCode())
         assertTrue("Not enough space" in String(response.body()))
         assertEquals(400, call("POST", "/jobs", "nope").statusCode())
+    }
+
+    @Test
+    fun `a file tried again is one of many only when the phone says so, and an older phone never does`() {
+        listOf("id=a", "id=b&many=false", "id=c&many=true").forEach {
+            assertEquals(200, call("POST", "/jobs/retry?$it", "{}").statusCode())
+        }
+
+        assertEquals(listOf("a" to false, "b" to false, "c" to true), home.retried)
     }
 
     @Test

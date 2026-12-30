@@ -15,7 +15,7 @@ import org.junit.Test
 
 class ClaudeCodeBrainTest {
 
-    private val grumbark = AskRequest(listOf(AskTurn("a Grumbark film for my toddler")))
+    private val grumbark = AskRequest(listOf(AskTurn("a Grumbark film for a child")))
 
     private fun envelope(structured: String?, isError: Boolean = false) = ProcessResult(
         0,
@@ -49,7 +49,7 @@ class ClaudeCodeBrainTest {
         val tools = calls.map { it[it.indexOf("--tools") + 1] }
         assertEquals(listOf("WebSearch,WebFetch", ""), tools)
         assertTrue(calls.all { it[it.indexOf("--model") + 1] == "haiku" && "--strict-mcp-config" in it })
-        assertTrue("every call is at medium effort", calls.all { it[it.indexOf("--effort") + 1] == "medium" })
+        assertTrue("every call is at low effort", calls.all { it[it.indexOf("--effort") + 1] == "low" })
     }
 
     @Test

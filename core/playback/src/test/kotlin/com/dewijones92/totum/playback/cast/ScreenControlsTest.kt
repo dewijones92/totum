@@ -15,6 +15,7 @@ class ScreenControlsTest {
     private val tv = SeekRecordingPlayer()
     private var current: Player? = phone.player
     private val skips = mutableListOf<SkipDirection>()
+    private var jumps = 0
     private val controls = ScreenControls(
         ScreenSession(
             phone = phone.player,
@@ -23,6 +24,8 @@ class ScreenControlsTest {
             hasItem = { true },
             wantsAnItem = {},
             skip = { direction, _ -> skips += direction },
+            jumped = { jumps++ },
+            wentAway = { _, _ -> error("no device went away") },
         ),
         whoPlays = { "player" },
     )
@@ -65,6 +68,16 @@ class ScreenControlsTest {
 
         assertEquals(listOf("seekTo(120000)"), phone.calls)
         assertEquals(emptyList<SkipDirection>(), skips)
+    }
+
+    @Test
+    fun `a jump asked for on the page is told, as one from a headset is, and nothing else is`() {
+        press(ScreenTransportCommand.PlayPause, ScreenTransportCommand.Next)
+        assertEquals(0, jumps)
+
+        press(ScreenTransportCommand.Back, ScreenTransportCommand.Forward, ScreenTransportCommand.SeekTo(120_000))
+
+        assertEquals(3, jumps)
     }
 
     @Test

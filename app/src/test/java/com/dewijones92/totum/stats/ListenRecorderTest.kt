@@ -3,6 +3,7 @@ package com.dewijones92.totum.stats
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
@@ -160,6 +161,23 @@ class ListenRecorderTest {
 
         val listen = log.all("a test").filterIsInstance<StatEvent.Listen>().single()
         assertEquals("A beat B in the final", listen.title)
+    }
+
+    @Test
+    fun `the log does not say which karaoke song was sung, and the stats on this device do`() = runTest {
+        val work = backgroundScope
+        val log = StatsLog(null, work, StandardTestDispatcher(testScheduler))
+        recorder(log, work).start()
+        runCurrent()
+
+        controller.emitState(state("karaoke:tin", playing = true, title = "Tin"))
+        advanceTimeBy(40_000)
+        controller.emitState(state("ep2", playing = true))
+        advanceTimeBy(2_000)
+
+        assertEquals("Tin", log.listens().single().title)
+        assertTrue("$said", said.any { "listen ended" in it && KaraokeIds.UNNAMED in it })
+        assertEquals(emptyList<String>(), said.filter { "Tin" in it })
     }
 
     @Test

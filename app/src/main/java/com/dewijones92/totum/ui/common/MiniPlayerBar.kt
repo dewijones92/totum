@@ -51,6 +51,7 @@ import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.isLoading
 import com.dewijones92.totum.queue.Starting
 import com.dewijones92.totum.ui.cast.CastStrip
+import com.dewijones92.totum.ui.cast.hasCastStrip
 import com.dewijones92.totum.ui.player.DestinationBadge
 import com.dewijones92.totum.ui.player.LocalPlayerDestination
 import com.dewijones92.totum.ui.queue.icon
@@ -85,6 +86,7 @@ fun MiniPlayerBar(
             } else {
                 CastStrip(state, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
                 NoSoundStrip(state, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
+                QueueStaysStrip(state, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
             }
             PictureOfferStrip(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
             if (starting == null) PlayGoesOnLine(state, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
@@ -285,7 +287,7 @@ private fun NowPlayingText(state: PlaybackState, starting: Starting?, modifier: 
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
-        if (starting == null) DeviceMarkBadge(state.itemId, Modifier.padding(top = 2.dp))
+        if (starting == null && !state.hasCastStrip) DeviceMarkBadge(state.itemId, Modifier.padding(top = 2.dp))
         if (starting != null) {
             Text(
                 text = stringResource(R.string.starting_play),

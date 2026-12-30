@@ -22,5 +22,5 @@ things follow when you listen to a torrent's film:
   that is closed in between leaves it finished.
 - **The length saved** from an open playlist is the length of what was made so far.
 
-**To do, when Dewi is home (it touches the rescue of a stuck play):** ask for a start beyond the end of an open playlist from the whole film,
+**To do, with a real phone at hand (it touches the rescue of a stuck play):** ask for a start beyond the end of an open playlist from the whole film,
 and give the playlist the film's own length.

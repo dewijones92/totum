@@ -141,6 +141,7 @@ object StateTestData {
         events: List<Breadcrumbs.Entry> = this.events,
         secrets: List<String> = emptyList(),
         hosts: List<String> = emptyList(),
+        names: List<String> = emptyList(),
         titleFor: (String, String, String?) -> String = { _, title, _ -> title },
     ): AppStateInputs = AppStateInputs(
         backup = backup,
@@ -168,6 +169,7 @@ object StateTestData {
         sizeOf = sizeOf,
         secrets = secrets,
         hosts = hosts,
+        names = names,
         titleFor = titleFor,
     )
 

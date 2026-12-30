@@ -72,6 +72,18 @@ class HomeJobsClientTest {
     }
 
     @Test
+    fun `a file tried again says whether it is one of many`() = runTest {
+        repeat(2) { server.enqueue(MockResponse.Builder().code(200).body("{}").build()) }
+
+        client().retry("a b")
+        client().retry("a b", oneOfMany = true)
+
+        val sent = List(2) { server.takeRequest().url }
+        assertEquals(listOf("a b", "a b"), sent.map { it.queryParameter("id") })
+        assertEquals(listOf("false", "true"), sent.map { it.queryParameter("many") })
+    }
+
+    @Test
     fun `no token, no request`() = runTest {
         assertTrue(client(token = "").jobs() is HomeAnswer.No)
         assertEquals(0, server.requestCount)

@@ -129,7 +129,7 @@ class NextLineTest {
     fun `a reshuffled queue round has no known first item`() {
         assertEquals(
             "the queue reshuffles for its next round",
-            (line(inputs(three, "c", RepeatMode.QUEUE_SHUFFLED)) as NextLine.Unknown).why,
+            (line(inputs(three, "c", RepeatMode.QUEUE_SHUFFLED)) as NextLine.Reshuffles).why,
         )
     }
 
@@ -150,12 +150,21 @@ class NextLineTest {
     }
 
     @Test
+    fun `explore goes on unless a group starts again there`() {
+        val group = listOf(entry("a", peep), entry("b", peep), entry("c"))
+
+        assertEquals("in no group", NextLine.ExplorePicks, line(inputs(three, "a", RepeatMode.GROUP, explore = true)))
+        assertEquals("not its last", NextLine.ExplorePicks, line(inputs(group, "a", RepeatMode.GROUP, explore = true)))
+        assertEquals(NextLine.Queued("Title a"), line(inputs(group, "b", RepeatMode.GROUP, explore = true)))
+    }
+
+    @Test
     fun `a reshuffled group round has no known first item`() {
         val grouped = listOf(entry("a", peep), entry("b", peep))
 
         assertEquals(
             "the group reshuffles for its next round",
-            (line(inputs(grouped, "b", RepeatMode.GROUP_SHUFFLED)) as NextLine.Unknown).why,
+            (line(inputs(grouped, "b", RepeatMode.GROUP_SHUFFLED)) as NextLine.Reshuffles).why,
         )
     }
 
@@ -217,5 +226,45 @@ class NextLineTest {
         val repeating = contextOf(listOf(ActiveMode.RepeatOne), NextAfter(MediaItemId("a"), NextLine.Unknown("x")))
 
         assertTrue(repeating.repeatOne)
+    }
+
+    private fun stays(ended: String, inputs: NextLineInputs) =
+        staysOnlyForAutoPlay(MediaItemId(ended), inputs, passOver = { null })
+
+    @Test
+    fun `the queue stays for auto-play alone when it is off and something would follow`() {
+        assertTrue(stays("a", inputs(three, "a", autoPlay = false)))
+        assertTrue(stays("a", inputs(three, "a", autoPlay = false, sleepStopsAfter = "c")))
+        assertTrue(stays("c", inputs(three, "c", autoPlay = false, explore = true)))
+        assertTrue(stays("c", inputs(three, "c", RepeatMode.QUEUE_SHUFFLED, autoPlay = false)))
+    }
+
+    @Test
+    fun `a shuffled repeat is offered only when it has something to start`() {
+        val alone = listOf(entry("a"))
+        val group = listOf(entry("a", peep), entry("b", peep))
+
+        assertFalse(
+            "in no group, and nothing after it",
+            stays("a", inputs(alone, "a", RepeatMode.GROUP_SHUFFLED, autoPlay = false)),
+        )
+        assertTrue(stays("b", inputs(group, "b", RepeatMode.GROUP_SHUFFLED, autoPlay = false)))
+        assertTrue(
+            "in no group, and Explore goes on",
+            stays("a", inputs(alone, "a", RepeatMode.GROUP_SHUFFLED, autoPlay = false, explore = true)),
+        )
+        assertTrue("it plays again", stays("a", inputs(alone, "a", RepeatMode.QUEUE_SHUFFLED, autoPlay = false)))
+    }
+
+    @Test
+    fun `it is not said when auto-play is on, another item plays, something else stops it or nothing follows`() {
+        assertFalse(stays("a", inputs(three, "a")))
+        assertFalse(stays("a", inputs(three, "b", autoPlay = false)))
+        assertFalse(stays("a", inputs(three, "a", autoPlay = false, sleepStopsAfter = "a")))
+        assertFalse(
+            stays("a", inputs(three, "a", RepeatMode.QUEUE_SHUFFLED, autoPlay = false, sleepStopsAfter = "a")),
+        )
+        assertFalse(stays("a", inputs(three, "a", RepeatMode.ONE, autoPlay = false)))
+        assertFalse(stays("c", inputs(three, "c", autoPlay = false)))
     }
 }

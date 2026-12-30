@@ -257,15 +257,22 @@ private fun ChapterMarkerBar(chapters: List<Chapter>, durationMs: Long) {
 
 /** The chapters as a tappable list; tapping one seeks the player to its start. */
 @Composable
-internal fun ChapterList(chapters: List<Chapter>, onSeekTo: (SeekAsk) -> Unit, modifier: Modifier = Modifier) {
+internal fun ChapterList(
+    chapters: List<Chapter>,
+    onSeekTo: (SeekAsk) -> Unit,
+    modifier: Modifier = Modifier,
+    showTitle: Boolean = true,
+) {
     if (chapters.isEmpty()) return
     val sorted = chapters.sortedBy { it.start }
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.chapters_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
+        if (showTitle) {
+            Text(
+                text = stringResource(R.string.chapters_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
         sorted.forEachIndexed { index, chapter ->
             Row(
                 modifier = Modifier

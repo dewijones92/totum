@@ -30,8 +30,8 @@ internal class DevicePlacesProgressStore(
             ?: inner.watchedFurtherElsewhereMs(itemId, playingAtMs, pausedMs)
 
     override suspend fun setPlayed(itemId: MediaItemId, played: Boolean) {
-        inner.setPlayed(itemId, played)
         if (!played) places().reset(itemId.value)
+        inner.setPlayed(itemId, played)
     }
 }
 

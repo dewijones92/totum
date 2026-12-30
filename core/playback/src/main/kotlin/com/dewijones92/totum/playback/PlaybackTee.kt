@@ -12,6 +12,7 @@ import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.safeCopy
 import com.dewijones92.totum.domain.ByteRange
 import com.dewijones92.totum.domain.PlayerSpot
 import com.dewijones92.totum.domain.STREAM_COPY_SUFFIX
@@ -33,11 +34,15 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
+/** Where the rest of a playing stream is fetched into, and through what. An offer cannot exist without one. */
+@OptIn(markerClass = [UnstableApi::class])
+internal class TeeFill(val store: Cache, val source: () -> CacheDataSource)
+
 @Suppress("TooManyFunctions")
 @OptIn(markerClass = [UnstableApi::class])
 public object PlaybackTee : StreamTee {
 
-    private data class Offer(val key: String, val url: String, val length: Long, val itag: String)
+    private class Offer(val key: String, val url: String, val length: Long, val itag: String, val fill: TeeFill)
 
     private data class Refusal(val key: String, val why: String)
 
@@ -54,20 +59,11 @@ public object PlaybackTee : StreamTee {
 
     @Volatile private var spotOf: (String) -> PlayerSpot? = { null }
 
-    @Volatile private var cacheOf: (() -> Cache)? = null
-
-    @Volatile private var sourceOf: (() -> CacheDataSource)? = null
-
     public val teeableNow: StateFlow<Set<String>> = teeable.asStateFlow()
 
     public fun attach(languages: () -> List<String> = { emptyList() }, spot: (String) -> PlayerSpot?) {
         wantedLanguages = languages
         spotOf = spot
-    }
-
-    internal fun install(store: () -> Cache, fillSource: () -> CacheDataSource) {
-        cacheOf = store
-        sourceOf = fillSource
     }
 
     public fun networkBytesFor(itemId: String): Long =
@@ -80,7 +76,7 @@ public object PlaybackTee : StreamTee {
         }
     }
 
-    internal fun noteOpen(url: String) {
+    internal fun noteOpen(url: String, fill: TeeFill) {
         val key = StreamOwners.youTubeKey(url) ?: return
         if (url.substringAfter('?', "").split('&').none { it.startsWith("mime=audio") }) return
         val parts = key.split(':')
@@ -93,9 +89,9 @@ public object PlaybackTee : StreamTee {
             return refuse(id, key, why, "stream $streamId, itag $itag, $length bytes")
         }
         refusals.remove(id)
-        val earlier = offers.put(id, Offer(key, url, length, itag))
+        val earlier = offers.put(id, Offer(key, url, length, itag, fill))
         if (earlier?.key != key) {
-            teeable.value = offers.keys.toSet()
+            tellTeeable()
             Diag.log(
                 "tee",
                 "dewidebug $id: its audio (itag $itag, $length bytes) streams through the playback cache, " +
@@ -106,8 +102,14 @@ public object PlaybackTee : StreamTee {
         }
     }
 
+    /** Streams open and end on several threads, so the last one to change something also tells it last. */
+    @Synchronized
+    private fun tellTeeable() {
+        teeable.value = offers.keys.safeCopy().toSet()
+    }
+
     private fun refuse(id: String, key: String, why: String, what: String) {
-        if (offers.remove(id) != null) teeable.value = offers.keys.toSet()
+        if (offers.remove(id) != null) tellTeeable()
         if (refusals.put(id, Refusal(key, why))?.key == key) return
         Diag.log(
             "tee",
@@ -146,8 +148,8 @@ public object PlaybackTee : StreamTee {
         progress: TeeProgress,
     ): TeeOutcome {
         val offer = offers[itemId] ?: return TeeOutcome.Failed("no audio stream of $itemId has been opened")
-        val store = cacheOf?.invoke() ?: return TeeOutcome.Failed("the playback cache is not open")
-        val source = sourceOf ?: return TeeOutcome.Failed("no cache source is installed")
+        val store = offer.fill.store
+        val source = offer.fill.source
         noRoomFor(offer, store, target)?.let { return TeeOutcome.Failed(it) }
         val buffer = ByteArray(BUFFER_BYTES)
         val fetchedHere = AtomicLong()
@@ -195,7 +197,7 @@ public object PlaybackTee : StreamTee {
         } catch (e: IOException) {
             if (!mayFetch()) return paused()
             offers.remove(itemId)
-            teeable.value = offers.keys.toSet()
+            tellTeeable()
             TeeOutcome.Failed("${e.javaClass.simpleName}: ${e.message}")
         }
     }

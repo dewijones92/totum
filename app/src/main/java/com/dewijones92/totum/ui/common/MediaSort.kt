@@ -7,12 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -149,20 +146,29 @@ fun <T> SortControl(
     modifier: Modifier = Modifier,
     filters: ItemFilters? = null,
     onFilters: ((ItemFilters) -> Unit)? = null,
-) {
+) = MoreItemIcon(rememberSortItem(options, current, label, onSelect, filters, onFilters), modifier)
+
+/** The same control for a title row's "More". Its sheet is drawn here, so it stays when the menu closes. */
+@Composable
+fun <T> rememberSortItem(
+    options: List<T>,
+    current: T,
+    label: (T) -> Int,
+    onSelect: (T) -> Unit,
+    filters: ItemFilters? = null,
+    onFilters: ((ItemFilters) -> Unit)? = null,
+): MoreItem {
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }, modifier = modifier) {
-        BadgedBox(badge = { filters?.activeCount?.takeIf { it > 0 }?.let { Badge { Text(it.toString()) } } }) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.Sort,
-                contentDescription = stringResource(R.string.sort_and_filter)
-            )
-        }
-    }
-    if (open) {
-        SortAndFilterSheet(options, current, label, onSelect, filters, onFilters) { open = false }
-    }
+    if (open) SortAndFilterSheet(options, current, label, onSelect, filters, onFilters) { open = false }
+    return MoreItem(
+        label = stringResource(R.string.sort_and_filter),
+        icon = Icons.AutoMirrored.Filled.Sort,
+        tag = SORT_AND_FILTER_TAG,
+        count = filters?.activeCount ?: 0,
+    ) { open = true }
 }
+
+const val SORT_AND_FILTER_TAG = "sort-and-filter"
 
 @Composable
 fun <T> CheckedOptionsMenu(

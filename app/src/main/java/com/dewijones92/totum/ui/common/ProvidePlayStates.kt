@@ -40,6 +40,7 @@ internal fun ProvidePlayStates(
     val deviceMarks = remember(container) { container.deviceMarks.marks }.collectAsStateWithLifecycle()
     val liveStates = remember(container) { container.liveStates.states }.collectAsStateWithLifecycle()
     val playedFrom = remember(container) { container.playbackQueue.playedFrom }.collectAsStateWithLifecycle()
+    val labels = remember(container) { container.labelBook.known }.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val setPlayed = remember(container, scope) {
         {
@@ -55,6 +56,7 @@ internal fun ProvidePlayStates(
         LocalPlayStates provides states,
         LocalExploreMode provides container.exploreMode,
         LocalActiveModes provides container.activeModes,
+        LocalQueueStays provides container.queueStays,
         LocalAppPreferences provides container.appPreferences,
         LocalTranscripts provides container.transcripts,
         LocalDigests provides container.aiFeatures.digestRuns,
@@ -76,10 +78,15 @@ internal fun ProvidePlayStates(
         LocalSetPlayed provides setPlayed,
         LocalSourceArtwork provides artwork,
         LocalAlbumYears provides container.albumYears,
+        LocalItemLabels provides labels,
+        LocalLabelBook provides container.labelBook,
+        LocalVoicesNotes provides container.voicesNotes,
         LocalLengthBackfill provides container.lengthBackfill,
     ) {
         ProvideSpoilerShield(container) {
-            ProvideFollowing(container) { ProvideItemActions(container, onOpenSource, content) }
+            ProvideDownloadFacts(container) {
+                ProvideFollowing(container) { ProvideItemActions(container, onOpenSource, content) }
+            }
         }
     }
 }

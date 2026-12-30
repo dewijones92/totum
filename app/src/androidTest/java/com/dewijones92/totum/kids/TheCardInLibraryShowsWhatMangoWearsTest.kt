@@ -33,7 +33,7 @@ class TheCardInLibraryShowsWhatMangoWearsTest {
         compose.waitUntil(WITHIN_MS) { corner.journey.value != null }
         compose.waitForIdle()
         assertEquals("something else on the card has the colour of the cap", 0, ofTheCap())
-        compose.runOnIdle { corner.keep(Voyage(wardrobe = Wardrobe().after(Stop.PATCH, ride = 0))) }
+        compose.runOnIdle { corner.keep(Voyage(wardrobe = Wardrobe().after(Stop.PATCH))) }
         compose.waitForIdle()
         TestShots.take("library-mango-with-a-cap")
         assertTrue("the card still shows Mango without the cap", ofTheCap() > A_CAP)

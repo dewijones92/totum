@@ -7,7 +7,7 @@ updated: 2026-12-26
 
 # 304. A TV that plays files is given the original
 
-- Status: Accepted (26 Dec 2026; the choices are Claude's while Dewi is away). Tried on the receiver matrix. No real TV has been tried.
+- Status: Accepted (26 Dec 2026; the choices are Claude's). Tried on the receiver matrix. No real TV has been tried.
 - Date: 2026-12-26
 - Extends: [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) (nearby devices),
   [ADR 156](0156-one-casting-brain-the-pi-casts-with-the-phones-own-code.md) (the Pi casts with the phone's code),

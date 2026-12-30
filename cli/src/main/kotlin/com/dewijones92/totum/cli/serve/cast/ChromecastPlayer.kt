@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.power.DevicePower
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.cli.serve.power.WakeOnLan
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.cli.serve.targets.TargetLink
@@ -25,8 +26,9 @@ import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.SendingRecorder
+import com.dewijones92.totum.playback.cast.SendingWalk
+import com.dewijones92.totum.playback.cast.WantedThere
 import com.dewijones92.totum.playback.cast.control.CastControl
-import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.startedFromTheBeginning
 import com.dewijones92.totum.playback.cast.plays
 import com.dewijones92.totum.playback.cast.soundOnly
@@ -39,6 +41,8 @@ internal class ChromecastPlayer(
     private val streams: PiStreams,
     private val wake: DevicePower? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** What tells its streams from those of every other device. Two devices can have one [label]. */
+    private val receiver: String = label,
     private val watch: (check: () -> Boolean) -> Unit = ::watchWhileTrue,
 ) : TargetPlayer, TellsWhatItSends {
 
@@ -77,6 +81,10 @@ internal class ChromecastPlayer(
 
     override val sourceUnreachable: Boolean get() = unreachableWhy != null
 
+    override val addressRanOut: Boolean get() = control.whyFailed?.reason == Reason.ADDRESS_RAN_OUT
+
+    override val outOfTouch: Boolean get() = control.outOfTouch
+
     override val live: Boolean get() = liveNow
 
     override val captionsOffered: List<String>
@@ -101,10 +109,7 @@ internal class ChromecastPlayer(
             return
         }
         val chosen = wanted?.let { language ->
-            CaptionPick.indexOf(
-                tracks.map { CaptionPick.normal(it.language.orEmpty()) },
-                listOf(CaptionPick.normal(language)),
-            )?.let(tracks::get)
+            CaptionPick.shown(tracks.map { it.language.orEmpty() }, language)?.let(tracks::get)
         }
         val active = control.activeCaption
         val verdict = when {
@@ -126,8 +131,6 @@ internal class ChromecastPlayer(
 
     @Volatile private var lastSeek: Pair<Long, Long>? = null
 
-    @Volatile private var startMissed: String? = null
-
     init {
         wake?.usedWhile { lastRequest != null }
         control.onLost = { reason ->
@@ -136,7 +139,7 @@ internal class ChromecastPlayer(
         }
         control.onTracks = { applyCaptions("the receiver listed its tracks") }
         control.onStartMissed = { tvMs ->
-            startMissed = startedFromTheBeginning(label, sourceMs(tvMs)).also { tv.notice = it }
+            tv.startMissed = startedFromTheBeginning(label, sourceMs(tvMs))
         }
         tv.onSourceUnreachable = ::sourceUnreachable
     }
@@ -207,53 +210,53 @@ internal class ChromecastPlayer(
         )
         play(request.copy(startAtMs = at))
         val note = "📉 $label's picture kept stalling, so it is now sent at ${step.toText}"
-        tv.notice = note
+        tv.note = note
         note
     }
 
     override fun play(request: PlayRequest) = synchronized(itemLock) {
         stop()
         lastRequest = request
-        tv.notice = null
+        tv.trouble = null
         unreachableWhy = null
         tellWhoItIs()
         if (request.still) return@synchronized playStill(request)
         val wanted = request.cast ?: CastItem(request.title, request.url, listening = !request.picture)
         liveNow = LocalManifests.isLive(wanted.uri)
-        val named = wanted.copy(mediaId = "$label|${wanted.mediaId}", skipsSilence = request.sound.skipSilence)
+        val named = wanted.copy(
+            mediaId = "$receiver|${wanted.mediaId}",
+            skipsSilence = request.sound.skipSilence,
+            defaultSubtitleLanguage = wantedCaptions,
+        )
         val item = if (control.showsPictures && request.picture) named else named.soundOnly()
-        val whole = theOriginal(request, item)
-        val load = whole ?: processed(request, item, request.startAtMs)
+        val load = if (streams.available) walk(request, item).load(request.title, request.startAtMs) else null
         if (load != null) {
             mediaId = item.mediaId
             soundOnlyNote(request)
             control.load(load)
-            if (whole == null) watchTheCutEnd(item.mediaId)
+            if (load.file == null) watchTheCutEnd(item.mediaId)
         } else {
             loadAsItComes(request)
         }
     }
 
-    private fun theOriginal(request: PlayRequest, item: CastItem): CastLoad? {
-        if (!streams.available || control.format == CastFormat.DASH) return null
-        return streams.originals.loadOf(tv, item, request, control) { theOtherWay(request, item, it) }
-    }
-
-    private fun theOtherWay(request: PlayRequest, item: CastItem, atMs: Long): CastLoad? {
-        val load = processed(request, item, atMs)
-        if (mediaId != item.mediaId) {
-            streams.release(item.mediaId)
-            return null
-        }
-        watchTheCutEnd(item.mediaId)
-        return load
-    }
-
-    private fun processed(request: PlayRequest, item: CastItem, atMs: Long): CastLoad? {
+    private fun walk(request: PlayRequest, item: CastItem): SendingWalk {
         val format = control.format
-        val manifest = (if (streams.available) streams.urlFor(tv, item, request.sound, format) else null) ?: return null
-        val picture = !item.listening && sendsPicture(request, manifest, format)
-        return CastLoad(manifest, CastFormat.mimeOf(manifest, format), request.title, atMs, picture)
+        val wanted = WantedThere(
+            item,
+            receiver,
+            format,
+            takes = control,
+            showsAPicture = { url -> sendsPicture(request, url, format) },
+            goesOn = { isStillWanted(item.mediaId) },
+        )
+        return streams.walk(tv, wanted, request.sound)
+    }
+
+    private fun isStillWanted(id: String): Boolean {
+        val wanted = mediaId == id
+        if (wanted) watchTheCutEnd(id) else streams.release(id)
+        return wanted
     }
 
     private fun playStill(request: PlayRequest) {
@@ -292,11 +295,11 @@ internal class ChromecastPlayer(
 
     private fun soundOnlyNote(request: PlayRequest) {
         if (control.showsPictures || !request.picture || !hasAPicture(request)) return
-        tv.notice = "🔈 $label plays the sound of this; it lists no video format it takes"
+        tv.note = control.whySoundOnly ?: "🔈 $label plays the sound of this; it lists no video format it takes"
         mediaId?.let { id ->
             tv.sendings?.about(id) { copy(picture = Part.LeftOut(Why(Reason.PLAYS_SOUND_ONLY))) }
         }
-        Diag.log("cast-target", "$label: ${request.title} has a picture, but the device takes sound only; ${tv.notice}")
+        Diag.log("cast-target", "$label: ${request.title} has a picture, but the device takes sound only; ${tv.note}")
     }
 
     private fun hasAPicture(request: PlayRequest): Boolean {
@@ -348,7 +351,7 @@ internal class ChromecastPlayer(
             )
         }
         lastSeek = tvMs to positionMs
-        if (tv.notice == startMissed) tv.notice = null
+        tv.startMissed = null
         control.seek(tvMs)
     }
 
@@ -367,6 +370,8 @@ internal class ChromecastPlayer(
         mediaId?.let(streams::release)
         mediaId = null
         lastRequest = null
+        tv.note = null
+        tv.startMissed = null
     }
 
     override val positionMs: Long?
@@ -437,10 +442,13 @@ internal class CastLink(
 
     override val powerNote: String? get() = wake?.note
 
+    override val alsoWakes: String? get() = wake?.alsoWakes
+
+    override val shownOn: String? get() = wake?.shownOn
+
     override val power: TargetPower? get() = wake?.power
 
-    override suspend fun switchOff(): String? =
-        if (wake == null) "Totum has no way to switch it off" else wake.switchOff()
+    override suspend fun switchOff(): OffAnswer = wake?.switchOff() ?: OffAnswer.NO_WAY
 
     @Volatile override var unreachable: TargetTrouble? = null
         private set

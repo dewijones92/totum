@@ -1,11 +1,19 @@
 package com.dewijones92.totum.data.update
 
-public data class HeldUpdate(val release: Release, val bytes: Long, val whole: Boolean) {
+/** [bytes] are on the disk, and [fetched] of [toFetch] came from the server: pieces are mostly copied from the app. */
+public data class HeldUpdate(
+    val release: Release,
+    val bytes: Long,
+    val whole: Boolean,
+    val fetched: Long = bytes,
+    val toFetch: Long? = release.apk?.sizeBytes,
+) {
     public val halfHere: Boolean
-        get() = whole || release.apk?.sizeBytes?.let { bytes > 0 && bytes * 2 >= it } ?: false
+        get() = whole || toFetch?.let { fetched > 0 && fetched * 2 >= it } ?: false
 
     override fun toString(): String =
-        "v${release.version} ${if (whole) "whole" else "part"} ${bytes}B of ${release.apk?.sizeBytes ?: "?"}B"
+        "v${release.version} ${if (whole) "whole" else "part"} ${bytes}B of ${release.apk?.sizeBytes ?: "?"}B" +
+            if (fetched == bytes) "" else ", ${fetched}B of ${toFetch}B fetched"
 }
 
 public enum class FetchReason(public val words: String) {

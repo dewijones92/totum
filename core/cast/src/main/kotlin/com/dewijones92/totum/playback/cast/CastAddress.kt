@@ -6,6 +6,7 @@ public data class CastNetwork(
     val vpn: Boolean,
     val ipv4: List<String>,
     val routes: List<String> = emptyList(),
+    val interfaceName: String? = null,
 ) {
     val label: String
         get() {
@@ -13,7 +14,8 @@ public data class CastNetwork(
                 .ifEmpty { listOf("other") }.joinToString("+")
             val addresses = ipv4.ifEmpty { listOf("no-ipv4") }.joinToString(",")
             val routing = if (vpn && routes.isNotEmpty()) " routes=${routes.joinToString(",")}" else ""
-            return "$kinds $addresses$routing"
+            val iface = interfaceName?.takeIf { it.isNotBlank() }?.let { " iface=$it" }.orEmpty()
+            return "$kinds $addresses$routing$iface"
         }
 }
 
@@ -79,9 +81,18 @@ public object CastAddress {
     private const val OCTET_BITS = 8
     private const val OCTET_MAX = 255
     private const val FULL_MASK = 0xFFFFFFFFL
+    private val VPN_INTERFACE_PREFIXES = listOf("tun", "wg", "ppp", "tap", "utun", "ipsec")
+
+    public fun isVpnInterface(name: String?): Boolean {
+        val lower = name?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
+        return VPN_INTERFACE_PREFIXES.any { lower.startsWith(it) }
+    }
+
+    public fun isVpnActive(networks: List<CastNetwork>): Boolean =
+        networks.any { it.vpn || isVpnInterface(it.interfaceName) }
 
     public fun choose(networks: List<CastNetwork>): String? {
-        val local = networks.filter { !it.vpn && it.ipv4.isNotEmpty() }
+        val local = networks.filter { !it.vpn && !isVpnInterface(it.interfaceName) && it.ipv4.isNotEmpty() }
         return (local.firstOrNull { it.wifi } ?: local.firstOrNull { it.ethernet })?.ipv4?.first()
     }
 }

@@ -1,11 +1,20 @@
 package com.dewijones92.totum.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.dewijones92.totum.domain.OfflineReadiness
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.Fold
+import com.dewijones92.totum.ui.common.Folds
+import com.dewijones92.totum.ui.common.LocalFolds
+import com.dewijones92.totum.ui.common.foldTag
+import com.dewijones92.totum.ui.queue.OfflinePlayable
 import com.dewijones92.totum.ui.queue.OfflineSummary
+import com.dewijones92.totum.ui.queue.QUEUE_PLAYABLE_CHIP_TAG
 import org.junit.Rule
 import org.junit.Test
 
@@ -24,20 +33,49 @@ class OfflineSummaryTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val folds = Folds()
+
     private fun show(
         readiness: OfflineReadiness,
         autoDownloadOff: Boolean = false,
         waitingForWifi: Boolean = false,
         pausedForRoom: Boolean = false,
+        playable: OfflinePlayable? = null,
     ) = composeTestRule.setContent {
         TotumTheme {
-            OfflineSummary(
-                readiness = readiness,
-                autoDownloadOff = autoDownloadOff,
-                waitingForWifi = waitingForWifi,
-                pausedForRoom = pausedForRoom,
-            )
+            CompositionLocalProvider(LocalFolds provides folds) {
+                OfflineSummary(
+                    readiness = readiness,
+                    autoDownloadOff = autoDownloadOff,
+                    waitingForWifi = waitingForWifi,
+                    pausedForRoom = pausedForRoom,
+                    playable = playable,
+                )
+            }
         }
+    }
+
+    private fun openIt() = composeTestRule.onNodeWithTag(foldTag(Fold.QUEUE_DOWNLOADS)).performClick()
+
+    @Test
+    fun foldedItIsOneShortLineAndTheFilterIsOneTapAway() {
+        val ready = OfflineReadiness(ready = 73, downloading = 0, waiting = 0, unavailableOffline = 4)
+        show(ready, playable = OfflinePlayable(73, false, false) {})
+
+        composeTestRule.onNodeWithText("📱 73 on this phone").assertIsDisplayed()
+        composeTestRule.onNodeWithTag(QUEUE_PLAYABLE_CHIP_TAG).assertDoesNotExist()
+
+        openIt()
+        composeTestRule.onNodeWithTag(QUEUE_PLAYABLE_CHIP_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText("📱 73 on this phone · ☁️ 4 online only").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFilterThatHidesRowsStaysInSightWhileFolded() {
+        val ready = OfflineReadiness(ready = 73, downloading = 0, waiting = 0, unavailableOffline = 4)
+        show(ready, playable = OfflinePlayable(73, false, true) {})
+
+        composeTestRule.onNodeWithTag(QUEUE_PLAYABLE_CHIP_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -55,6 +93,7 @@ class OfflineSummaryTest {
     fun itemsThatCanNeverDownloadAreCountedSeparately() {
         show(OfflineReadiness(ready = 73, downloading = 0, waiting = 0, unavailableOffline = 4))
 
+        openIt()
         composeTestRule.onNodeWithText("📱 73 on this phone · ☁️ 4 online only").assertIsDisplayed()
     }
 
@@ -62,6 +101,7 @@ class OfflineSummaryTest {
     fun whatCanNeverBeHereIsOneCountWhateverTheReason() {
         show(OfflineReadiness(ready = 10, downloading = 0, waiting = 0, unavailableOffline = 2, streamOnly = 1))
 
+        openIt()
         composeTestRule.onNodeWithText("📱 10 on this phone · ☁️ 3 online only").assertIsDisplayed()
     }
 
@@ -76,6 +116,7 @@ class OfflineSummaryTest {
     fun whatCanOnlyBeStreamedIsNamedApartSoTheNumbersAddUp() {
         show(OfflineReadiness(ready = 60, downloading = 1, waiting = 16, unavailableOffline = 0, streamOnly = 2))
 
+        openIt()
         composeTestRule
             .onNodeWithText("⬇️ 60 of 77 on this phone · 17 still to fetch · ☁️ 2 online only")
             .assertIsDisplayed()
@@ -86,6 +127,7 @@ class OfflineSummaryTest {
     fun aQueueThatIsReadyButForWhatCanOnlyBeStreamedDoesNotSayAll() {
         show(OfflineReadiness(ready = 12, downloading = 0, waiting = 0, unavailableOffline = 0, streamOnly = 1))
 
+        openIt()
         composeTestRule.onNodeWithText("📱 12 on this phone · ☁️ 1 online only").assertIsDisplayed()
     }
 
@@ -100,6 +142,8 @@ class OfflineSummaryTest {
     fun downloadsPausedForSignalAreNamedNotCountedAsFetching() {
         show(OfflineReadiness(ready = 60, downloading = 0, waiting = 0, unavailableOffline = 0, pausedForSignal = 3))
 
+        composeTestRule.onNodeWithText("⏸️ Waiting for signal").assertIsDisplayed()
+        openIt()
         composeTestRule.onNodeWithText("⏸️ Waiting for signal · 60 of 63 on this phone · 3 downloads paused")
             .assertIsDisplayed()
     }

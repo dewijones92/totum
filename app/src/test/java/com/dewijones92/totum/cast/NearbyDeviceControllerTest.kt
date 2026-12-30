@@ -10,6 +10,7 @@ import com.dewijones92.totum.playback.cast.airplay.HapPairingException
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
+import com.dewijones92.totum.playback.cast.tv.StayChoice
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,14 +105,16 @@ class NearbyDeviceControllerTest {
         var begun = false
         var closed = false
         var submittedPin: String? = null
+        var choice: StayChoice? = null
 
         override fun begin() {
             begun = true
             onBegin()
         }
 
-        override fun finish(pin: String): HapCredentials? {
+        override fun finish(pin: String, choice: StayChoice?): HapCredentials? {
             submittedPin = pin
+            this.choice = choice
             return onFinish(pin)
         }
 
@@ -226,6 +229,7 @@ class NearbyDeviceControllerTest {
     fun `a Totum TV asks for its PIN once, and is connected to at once from then on`() = runTest {
         val playback = FakePlaybackController()
         var pinsAsked = 0
+        lateinit var handle: FakePairingHandle
         val controller = NearbyDeviceController(
             scanner = EmptyNearbyScanner(listOf(totumTv)),
             credentials = InMemoryAirPlayCredentialStore(),
@@ -239,9 +243,9 @@ class NearbyDeviceControllerTest {
             pairingFactory = { device ->
                 pinsAsked++
                 FakePairingHandle(onFinish = {
-                    tvs.keep(device.deviceId!!, "a secret")
+                    tvs.keep(device.deviceId!!, "a secret", handle.choice)
                     null
-                })
+                }).also { handle = it }
             },
         )
         assertFalse(controller.isPaired(totumTv))
@@ -249,10 +253,11 @@ class NearbyDeviceControllerTest {
         controller.connect(totumTv)
         advanceUntilIdle()
         assertEquals(NearbyPairingUiState.AwaitingPin(totumTv), controller.pairingState.value)
-        controller.submitPin("246810")
+        controller.submitPin("246810", StayChoice.VISIT)
         advanceUntilIdle()
         assertNull(controller.pairingState.value)
         assertTrue(controller.isPaired(totumTv))
+        assertEquals("whose it is goes with the PIN", StayChoice.VISIT, handle.choice)
         controller.connect(totumTv)
         advanceUntilIdle()
 
@@ -554,6 +559,31 @@ class NearbyDeviceControllerTest {
         assertTrue(controller.vpnBlockingLan.value)
         scanner.mutableVpnBlockingLan.value = false
         assertFalse(controller.vpnBlockingLan.value)
+    }
+
+    @Test
+    fun `vpnActive reflects scanner VPN state independently of LAN route blocking`() = runTest {
+        val scanner = EmptyNearbyScanner(
+            initial = listOf(dlna),
+            initialVpnBlocking = false,
+            initialVpnActive = true,
+        )
+        val controller = NearbyDeviceController(
+            scanner = scanner,
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = FakePlaybackController(),
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            ports = sendPorts(),
+            tvs = tvs,
+            scope = this,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        assertFalse(controller.vpnBlockingLan.value)
+        assertTrue(controller.vpnActive.value)
+        scanner.mutableVpnActive.value = false
+        assertFalse(controller.vpnActive.value)
     }
 
     @Test

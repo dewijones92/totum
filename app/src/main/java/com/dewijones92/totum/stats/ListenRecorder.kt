@@ -2,6 +2,7 @@ package com.dewijones92.totum.stats
 
 import android.os.SystemClock
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.listening
@@ -36,7 +37,8 @@ class ListenRecorder(
                     .onSuccess { recovered ->
                         Diag.log(
                             TAG,
-                            "recovered a play cut off by the process ending: ${recovered.title} ${recovered.heardMs}ms"
+                            "recovered a play cut off by the process ending: ${recovered.toldTitle} " +
+                                "${recovered.heardMs}ms",
                         )
                         log.record(recovered)
                     }
@@ -105,7 +107,8 @@ class ListenRecorder(
             else -> ListenKind.VIDEO
         }
         val title = item?.title ?: state.realTitle ?: state.title
-        Diag.log(TAG, "listen began: $title as $kind (queued=${item != null})")
+        val told = KaraokeIds.toldName(state.itemId.value, title)
+        Diag.log(TAG, "listen began: $told as $kind (queued=${item != null})")
         return StatEvent.Listen(
             at = now(),
             playId = UUID.randomUUID().toString(),
@@ -130,7 +133,8 @@ class ListenRecorder(
         log.record(done)
         Diag.log(
             TAG,
-            "listen ended ($why): ${done.title} heard ${done.heardMs}ms of ${done.durationMs}ms, counts=${done.counts}"
+            "listen ended ($why): ${done.toldTitle} heard ${done.heardMs}ms of ${done.durationMs}ms, " +
+                "counts=${done.counts}",
         )
     }
 
@@ -141,3 +145,5 @@ class ListenRecorder(
         const val MAX_STEP_MS = 5_000L
     }
 }
+
+private val StatEvent.Listen.toldTitle: String get() = KaraokeIds.toldName(itemId, title)

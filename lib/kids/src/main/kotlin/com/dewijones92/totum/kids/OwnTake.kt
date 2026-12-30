@@ -48,12 +48,12 @@ public object OwnTake {
         return ShortArray(cut.size) { (cut[it] * gain * FULL_SCALE).roundToInt().toShort() }
     }
 
-    public fun asWav(samples: ShortArray): ByteArray {
+    public fun asWav(samples: ShortArray, rate: Int = RATE): ByteArray {
         val soundBytes = samples.size * Short.SIZE_BYTES
         val wav = ByteBuffer.allocate(HEADER_BYTES + soundBytes).order(ByteOrder.LITTLE_ENDIAN)
         wav.put("RIFF".toByteArray()).putInt(HEADER_BYTES - RIFF_BYTES + soundBytes).put("WAVE".toByteArray())
         wav.put("fmt ".toByteArray()).putInt(FORMAT_BYTES).putShort(1).putShort(1)
-        wav.putInt(RATE).putInt(RATE * Short.SIZE_BYTES).putShort(Short.SIZE_BYTES.toShort()).putShort(BITS.toShort())
+        wav.putInt(rate).putInt(rate * Short.SIZE_BYTES).putShort(Short.SIZE_BYTES.toShort()).putShort(BITS.toShort())
         wav.put("data".toByteArray()).putInt(soundBytes)
         samples.forEach { wav.putShort(it) }
         return wav.array()

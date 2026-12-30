@@ -24,7 +24,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -77,60 +76,51 @@ class AnUnplayableVideoSaysWhyTest {
     }
 
     @Test
-    fun `a video the phone cannot decode is told to the user with its codec, and Listen is offered for the item`() =
-        runTest {
-            val taps = failing(queue(), tenBitHevc)
-
-            assertEquals(1, taps.size)
-            assertEquals("21 Quill Street", taps.single().title)
-            assertEquals(tenBitHevc, taps.single().problem)
-            assertEquals("jellyfin:00112233445566778899aabbccddeeff", taps.single().listen?.item?.id?.value)
-        }
-
-    @Test
-    fun `a film with no sound is told but offered no Listen`() = runTest {
-        val taps = failing(queue(), tenBitHevc, hasSound = false)
-
-        assertEquals(tenBitHevc, taps.single().problem)
-        assertNull(taps.single().listen)
-    }
-
-    @Test
-    fun `a sound the phone cannot decode is told, and Listen would not help so it is not offered`() = runTest {
-        val sound = PlaybackProblem.CannotDecode(TrackKind.AUDIO, "E-AC-3", "ERROR_CODE_DECODING_FAILED")
-
-        val taps = failing(queue(), sound)
-
-        assertEquals(sound, taps.single().problem)
-        assertNull(taps.single().listen)
-    }
-
-    @Test
-    fun `a film that plays without sound is told, and Listen is not offered for it`() = runTest {
-        val silent = PlaybackProblem.NoDecoderForSound("AC-4", instead = null)
-
-        val taps = failing(queue(), silent, hasSound = false)
+    fun `a video the phone cannot decode is told to the user with its codec, and its sound plays`() = runTest {
+        val taps = failing(queue(), tenBitHevc)
 
         assertEquals("21 Quill Street", taps.single().title)
-        assertEquals(silent, taps.single().problem)
-        assertNull(taps.single().listen)
+        assertEquals(tenBitHevc, taps.single().problem)
+        assertEquals("jellyfin:00112233445566778899aabbccddeeff", taps.single().item?.item?.id?.value)
+        assertEquals(true, taps.single().soundPlays)
+        assertEquals(true, controller.lastAudioOnly)
     }
 
     @Test
-    fun `any other failure with no recovery is told with its error name, and offers nothing`() = runTest {
+    fun `a film with no sound is told, and nothing of it plays`() = runTest {
+        assertToldAndNothingPlays(tenBitHevc, failing(queue(), tenBitHevc, hasSound = false))
+    }
+
+    @Test
+    fun `a sound the phone cannot decode is told, and the sound alone would not help`() = runTest {
+        val sound = PlaybackProblem.CannotDecode(TrackKind.AUDIO, "E-AC-3", "ERROR_CODE_DECODING_FAILED")
+
+        assertToldAndNothingPlays(sound, failing(queue(), sound))
+    }
+
+    @Test
+    fun `a film that plays without sound is told, and goes on as it is`() = runTest {
+        val silent = PlaybackProblem.NoDecoderForSound("AC-4", instead = null)
+
+        assertToldAndNothingPlays(silent, failing(queue(), silent, hasSound = false))
+    }
+
+    @Test
+    fun `any other failure with no recovery is told with its error name`() = runTest {
         val other = PlaybackProblem.Failed("ERROR_CODE_IO_FILE_NOT_FOUND")
 
-        val taps = failing(queue(), other)
-
-        assertEquals(other, taps.single().problem)
-        assertNull(taps.single().listen)
+        assertToldAndNothingPlays(other, failing(queue(), other, hasSound = false))
     }
 
     @Test
-    fun `while already listening a failure does not offer Listen again`() = runTest {
-        val taps = failing(queue(listening = true), tenBitHevc)
+    fun `while already listening a failure does not try the sound again`() = runTest {
+        assertToldAndNothingPlays(tenBitHevc, failing(queue(listening = true), tenBitHevc))
+    }
 
-        assertEquals(tenBitHevc, taps.single().problem)
-        assertNull(taps.single().listen)
+    private fun assertToldAndNothingPlays(problem: PlaybackProblem, taps: List<RefusedTap>) {
+        assertEquals("21 Quill Street", taps.single().title)
+        assertEquals(problem, taps.single().problem)
+        assertEquals(false, taps.single().soundPlays)
+        assertEquals("nothing else was started", 1, controller.played.size)
     }
 }

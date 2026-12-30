@@ -1,12 +1,12 @@
 package com.dewijones92.totum.update
 
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.data.update.ApkVerdict
 import com.dewijones92.totum.data.update.FetchReason
 import com.dewijones92.totum.data.update.RELEASE_APK_NAME
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.UpdateChoice
+import com.dewijones92.totum.data.update.UpdateDownload
 import com.dewijones92.totum.data.update.UpdateFiles
 import com.dewijones92.totum.data.update.apkDownload
 import com.dewijones92.totum.data.update.saysTheFileIsGone
@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 
 internal class UpdateDelivery(
     private val files: UpdateFiles,
-    private val strategy: DownloadStrategy,
+    private val source: UpdateDownload,
     private val operations: Operations,
     private val news: UpdateNews,
     private val state: MutableStateFlow<UpdateInstall>,
@@ -49,26 +49,31 @@ internal class UpdateDelivery(
             Diag.warn(TAG, "dewidebug v${release.version} was here but does not check out ($onDisk); deleted")
             if (choice.reason == FetchReason.FINISHING) return false
         }
+        val missing = withContext(disk) { files.missingRoomFor(release) }
+        if (missing > 0) {
+            fail(release, "there is not enough space: ${missing / BYTES_IN_MB + 1} MB more have to be free", inHand)
+            return true
+        }
         Diag.log(TAG, "download: fetching v${release.version} from ${release.apk?.url} (${release.apk?.sizeBytes}B)")
         val downloading = UpdateInstall.Downloading(release, null, choice.reason, inHand)
         state.value = downloading
         val failure = download(downloading, item)
-        if (failure == null) {
-            settle(release, inHand)
-            return true
+        when {
+            failure == null -> settle(release, inHand)
+            choice.reason == FetchReason.FINISHING && saysTheFileIsGone(failure) -> return false
+            else -> fail(release, failure, inHand)
         }
-        if (choice.reason == FetchReason.FINISHING && saysTheFileIsGone(failure)) return false
-        fail(release, failure, inHand)
         return true
     }
 
     private suspend fun download(downloading: UpdateInstall.Downloading, item: PlayableItem): String? {
         val release = downloading.release
         var failure: String? = null
-        val end = operations.track(KEY, OperationKind.TASK, item.item.title) { progress ->
+        val end = operations.track(KEY, OperationKind.UPDATE, item.item.title) { progress ->
             progress.report(step = 0, steps = PERCENT)
+            progress.detail(news.why(downloading.reason))
             var lastPercent = -1
-            strategy.download(item, files.apkOf(release), audioOnly = false).collect { step ->
+            source.download(release, item, files.apkOf(release)).collect { step ->
                 when (step) {
                     is DownloadState.Downloading -> {
                         val percent = step.fraction?.let { (it * PERCENT).toInt() }
@@ -119,5 +124,6 @@ internal class UpdateDelivery(
         const val TAG = "update"
         const val KEY = "app-update"
         const val PERCENT = 100
+        const val BYTES_IN_MB = 1_000_000L
     }
 }

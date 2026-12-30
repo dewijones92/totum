@@ -4,7 +4,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -21,6 +20,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.queue.QueueScreen
+import com.dewijones92.totum.ui.queue.SHUFFLE_GROUPS_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -92,10 +92,7 @@ class QueueGroupMenuTest {
         showGroups()
 
         repeat(TRIES) {
-            composeTestRule.onNodeWithContentDescription(context.getString(R.string.queue_shuffle_up_next))
-                .performClick()
-            composeTestRule.onNodeWithText(context.getString(R.string.queue_shuffle_groups)).performClick()
-            composeTestRule.waitForIdle()
+            composeTestRule.pickInMore(SHUFFLE_GROUPS_TAG)
         }
 
         val order = ids()

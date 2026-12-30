@@ -42,6 +42,12 @@ class FrameClockTest {
         assertEquals(1000L, FrameClock.of(frameNs = 2_000_000_000).timescale)
     }
 
+    /** The range was once counted through, frame length by frame length: most of a second a film on a fast machine. */
+    @Test(timeout = 5_000)
+    fun `finding the clock takes no time`() {
+        repeat(1_000) { assertEquals(25_000L, FrameClock.of(frameNs = 40_000_000).timescale) }
+    }
+
     private companion object {
         const val TRUN_ENTRIES = 16
     }

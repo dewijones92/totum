@@ -123,6 +123,28 @@ class CastHttpServerTest {
     }
 
     @Test
+    fun `a body is read only where one is wanted, and only up to its bound`() {
+        val bodies = mutableListOf<String?>()
+        val s = CastHttpServer(
+            handle = {
+                bodies += it.body?.toString(Charsets.UTF_8)
+                HttpReply.Bytes(200, "text/plain", ByteArray(0))
+            },
+            address = InetAddress.getLoopbackAddress(),
+            mostBody = 5,
+        )
+        server = s
+        val port = s.start(0)
+
+        ask(port, "POST /x HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello")
+        ask(port, "POST /x HTTP/1.1\r\nContent-Length: 6\r\n\r\n")
+        ask(port, "POST /x HTTP/1.1\r\nContent-Length: -1\r\n\r\n")
+        ask(port, "POST /x HTTP/1.1\r\n\r\n")
+
+        assertEquals(listOf("hello", null, null, null), bodies)
+    }
+
+    @Test
     fun `a HEAD gets the headers and the length but no body`() {
         val port = serving { HttpReply.Bytes(200, "text/plain", "hello".toByteArray()) }
 

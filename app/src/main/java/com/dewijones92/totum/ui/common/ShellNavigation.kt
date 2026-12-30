@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,11 +35,9 @@ fun SearchAction() {
 }
 
 @Composable
-fun AskAction() {
-    val open = LocalOpenAsk.current ?: return
-    IconButton(onClick = open, modifier = Modifier.testTag(ASK_ACTION_TAG)) {
-        Icon(Icons.Outlined.AutoAwesome, contentDescription = stringResource(R.string.ask_action))
-    }
+internal fun askItem(): MoreItem? {
+    val open = LocalOpenAsk.current ?: return null
+    return MoreItem(stringResource(R.string.ask_action), Icons.Outlined.AutoAwesome, ASK_ACTION_TAG, onClick = open)
 }
 
 @Composable

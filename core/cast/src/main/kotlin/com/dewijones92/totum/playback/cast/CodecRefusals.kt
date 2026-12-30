@@ -5,14 +5,17 @@ import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
 
 public interface RefusalStore {
-    public fun load(): Map<String, Set<VideoCodecFamily>>
+    public fun load(): Map<String, Map<VideoCodecFamily, Long>>
 
-    public fun save(refusals: Map<String, Set<VideoCodecFamily>>)
+    public fun save(refusals: Map<String, Map<VideoCodecFamily, Long>>)
 }
 
-public class CodecRefusals(private val store: RefusalStore? = null) {
+public class CodecRefusals(
+    private val store: RefusalStore? = null,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
 
-    private val confirmed = store?.load().orEmpty().mapValues { it.value.toMutableSet() }.toMutableMap()
+    private val confirmed = store?.load().orEmpty().mapValues { it.value.toMutableMap() }.toMutableMap()
     private val tentative = mutableMapOf<String, MutableSet<VideoCodecFamily>>()
 
     init {
@@ -21,7 +24,10 @@ public class CodecRefusals(private val store: RefusalStore? = null) {
 
     @Synchronized
     public fun refusedFor(model: String): Set<VideoCodecFamily> =
-        confirmed[key(model)].orEmpty() + tentative[key(model)].orEmpty()
+        stillRefused(key(model)) + tentative[key(model)].orEmpty()
+
+    private fun stillRefused(key: String): Set<VideoCodecFamily> =
+        confirmed[key].orEmpty().filterValues { now() - it < SendingMemory.FORGOTTEN_AFTER_MS }.keys
 
     @Synchronized
     public fun appliedTo(screen: CastScreen): CastScreen = screen.without(refusedFor(screen.model))
@@ -42,8 +48,8 @@ public class CodecRefusals(private val store: RefusalStore? = null) {
     @Synchronized
     public fun worked(model: String, family: VideoCodecFamily) {
         if (tentative[key(model)]?.remove(family) != true) return
-        confirmed.getOrPut(key(model)) { mutableSetOf() } += family
-        store?.save(confirmed.mapValues { it.value.toSet() })
+        confirmed.getOrPut(key(model)) { mutableMapOf() }[family] = now()
+        store?.save(confirmed.mapValues { it.value.toMap() })
         Diag.log(
             "cast",
             "dewidebug $model: another codec played after ${family.name} would not start, " +
@@ -58,6 +64,6 @@ public class CodecRefusals(private val store: RefusalStore? = null) {
 
     private fun key(model: String): String = model.trim().lowercase()
 
-    private fun describe(map: Map<String, Set<VideoCodecFamily>>): String =
-        map.entries.joinToString { (model, families) -> "$model=${families.joinToString("+") { it.name }}" }
+    private fun describe(map: Map<String, Map<VideoCodecFamily, Long>>): String =
+        map.entries.joinToString { (model, families) -> "$model=${families.keys.joinToString("+") { it.name }}" }
 }

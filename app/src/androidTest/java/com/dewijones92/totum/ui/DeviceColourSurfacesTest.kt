@@ -70,7 +70,7 @@ class DeviceColourSurfacesTest {
             TotumTheme {
                 CompositionLocalProvider(LocalDeviceMarks provides shown) {
                     Column {
-                        PlayOnMenuItems(options, colours, currentId = tv.id) {}
+                        PlayOnMenuItems(options, colours, currentId = tv.id, onSwitchOff = {}) {}
                         options.forEach { option ->
                             Box(Modifier.testTag("chip-${option.id}")) {
                                 TargetChip(

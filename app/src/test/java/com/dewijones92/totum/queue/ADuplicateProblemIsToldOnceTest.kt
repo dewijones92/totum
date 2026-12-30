@@ -31,11 +31,24 @@ class ADuplicateProblemIsToldOnceTest {
         attempts.taps.onEach { told += it }.launchIn(CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
         val id = MediaItemId("film")
 
-        attempts.announceProblem("Film", id, sound, listen = null)
+        attempts.announceProblem("Film", id, sound)
         clock += 2
-        attempts.announceProblem("Film", id, sound, listen = null)
+        attempts.announceProblem("Film", id, sound)
 
         assertEquals(1, told.size)
+    }
+
+    @Test
+    fun `that its sound goes on, and then that it does not, are two things to tell`() = runTest {
+        val told = mutableListOf<RefusedTap>()
+        attempts.taps.onEach { told += it }.launchIn(CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        val id = MediaItemId("film")
+
+        attempts.announceProblem("Film", id, sound, soundPlays = true)
+        clock += 2
+        attempts.announceProblem("Film", id, sound)
+
+        assertEquals(listOf(true, false), told.map { it.soundPlays })
     }
 
     @Test
@@ -43,11 +56,11 @@ class ADuplicateProblemIsToldOnceTest {
         val told = mutableListOf<RefusedTap>()
         attempts.taps.onEach { told += it }.launchIn(CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
 
-        attempts.announceProblem("Film", MediaItemId("film"), sound, listen = null)
+        attempts.announceProblem("Film", MediaItemId("film"), sound)
         clock += 5_000
-        attempts.announceProblem("Film", MediaItemId("film"), sound, listen = null)
+        attempts.announceProblem("Film", MediaItemId("film"), sound)
         clock += 2
-        attempts.announceProblem("Other", MediaItemId("other"), sound, listen = null)
+        attempts.announceProblem("Other", MediaItemId("other"), sound)
 
         assertEquals(3, told.size)
     }

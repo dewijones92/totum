@@ -49,6 +49,8 @@ Checks, cheapest first:
     directly), set `permissions: {}` and run in `environment: totum-pi`. This is a tripwire, not the control (the
     `totum-pi` environment's main-only branch policy is): it follows no expression, matrix, computed secret name,
     called workflow or other workflow file.
+    The job that makes the list of what is new (`NEWS_SCRIPT`, ADR 356) may end without one and never holds back a release:
+    each of its steps has `continue-on-error: true` and a time limit, so the job is green all the same. Its token only reads.
 12. `AppContainer` reads metered only through the `NetworkHealth` seam (ADR 227). Four consumers had kept
     `networkStatus::isMetered`, which is the same answer today and a second path tomorrow.
 13. `tools/emulator/small-screen-itest.sh` runs on the signed-in emulator, so it never installs, uninstalls,
@@ -474,6 +476,10 @@ ALLOWED_MAXLINES = {
         ["maxLines = if (expanded) Int.MAX_VALUE else DESCRIPTION_COLLAPSED_LINES"],
         "the description collapses behind an explicit 'Show more', and clips rather than dotting",
     ),
+    "app/src/main/java/com/dewijones92/totum/ui/player/CommentCard.kt": (
+        ["maxLines = if (expanded) Int.MAX_VALUE else COMMENT_COLLAPSED_LINES"],
+        "a long comment collapses behind an explicit 'Show more', and clips rather than dotting",
+    ),
 }
 MAXLINES = re.compile(r"\bmaxLines\s*=\s*[^,\n]+")
 # Every spelling of an ellipsis overflow, not just the one in use. `StartEllipsis` and
@@ -741,8 +747,35 @@ def release_channel_problems(workflow: dict) -> list[str]:
     return problems
 
 
+NEWS_SCRIPT = "tools/ci/whats-new.py"
+
+
+def news_job_problems(workflow: dict) -> list[str]:
+    problems = []
+    jobs = workflow.get("jobs") or {}
+    for name, job in jobs.items():
+        job_steps = job.get("steps") or []
+        if not any(NEWS_SCRIPT in (step.get("run") or "") for step in job_steps):
+            continue
+        for step in job_steps:
+            missing = [] if step.get("continue-on-error") is True else ["continue-on-error: true"]
+            missing += [] if "timeout-minutes" in step else ["timeout-minutes"]
+            problems += [
+                f"{name}'s step {str(step.get('name'))!r} needs {part}, or a list that fails holds back the release"
+                for part in missing
+            ]
+        rights = job.get("permissions")
+        if not isinstance(rights, dict) or any(right != "read" for right in rights.values()):
+            problems.append(f"{name} runs code of another repository, so its permissions: may only be read")
+        problems += [
+            f"{other} must not ask in its if: how {name} ended"
+            for other, needing in jobs.items() if f"needs.{name}." in str(needing.get("if", ""))
+        ]
+    return problems
+
+
 def check_release_channels(workflow: dict) -> int:
-    problems = release_channel_problems(workflow)
+    problems = release_channel_problems(workflow) + news_job_problems(workflow)
     for message in problems:
         fail(message)
     if not problems:
@@ -1158,6 +1191,35 @@ def check_metered_reads_go_through_network_health() -> int:
     return problems
 
 
+# A yt-dlp selector that begins with a sound. `[...]` may hold a Kotlin template, and a `/` starts the next alternative.
+SOUND_SELECTOR = re.compile(r'"((?:ba|bestaudio)\*?(?:\[[^"\]]*\])*(?:/[^"\s]*)?)"')
+BEST_FILM = re.compile(r"(?:b|best|bv|bestvideo)\*?(?:$|[\[+])")
+SELECTORS_ARE_IN = (".kt", ".py", ".sh", ".yml")
+
+
+def sound_selectors_that_take_a_film(source: str) -> list[tuple[int, str]]:
+    return [
+        (source.count("\n", 0, found.start()) + 1, found[1])
+        for found in SOUND_SELECTOR.finditer(source)
+        if any(BEST_FILM.match(step) for step in found[1].split("/")[1:])
+    ]
+
+
+def check_sound_never_ends_in_a_best_film() -> int:
+    problems = 0
+    for path in repo_text_files():
+        if path.suffix not in SELECTORS_ARE_IN or path.name.startswith("preflight"):
+            continue
+        for line, selector in sound_selectors_that_take_a_film(path.read_text(errors="replace")):
+            problems += fail(
+                f"{path.relative_to(ROOT)}:{line}: \"{selector}\" asks for a sound and takes the best film there is when "
+                "there is none, which is a silent 1 GB. Use `SoundSelector` (ADR 345)."
+            )
+    if not problems:
+        print("  ok: no yt-dlp selector for a sound ends in a best film")
+    return problems
+
+
 APP_SOURCES = ROOT / "app/src/main/java/com/dewijones92/totum"
 A_TOAST = re.compile(r"\bandroid\.widget\.Toast\b|\bToast\.makeText\b")
 MAKES_A_TOAST = {
@@ -1213,9 +1275,13 @@ SESSION_GETTERS_ON_THE_MAIN_THREAD = {
         "PcScreens or NearbyCastSession, HiddenPicture's handler and player listener)",
     "ItemActionButtons.kt:onCommand": SESSION_CALLBACK,
     "ListeningSwitchButton.kt:onCommand": SESSION_CALLBACK,
+    "OutsideJumps.kt:onPositionDiscontinuity": "a player listener; every player it is added to calls it on the main "
+        "looper",
+    "OutsideJumps.kt:tellTheApp": "the same listener; or a jump on the PC screen page, which PcScreens posts to main",
     "QueueSkipButtons.kt:tellTheApp": SESSION_CALLBACK + "; or the PC screen page's skip, which PcScreens posts to main",
     "RemoteTintedNotificationProvider.kt:tinted": "Media3 builds a notification, and hands over late artwork, on the "
         "player's thread",
+    "ShownCard.kt:inputs": "onUpdateNotificationAsync, player listeners and handlers on the main looper",
     "PlaybackService.kt:onCreate": "read by the notification's text, which Media3 builds on the player's thread",
     "PlaybackService.kt:onPlayerCommandRequest": SESSION_CALLBACK,
     "PlaybackService.kt:setUpChromecast": "the debug stand-in, called from a broadcast receiver's onReceive",
@@ -1223,7 +1289,6 @@ SESSION_GETTERS_ON_THE_MAIN_THREAD = {
         "post to main",
     "PlaybackService.kt:switchTo": "sets the player: a session callback, Cast's availability listener, or a post to main",
     "PlaybackService.kt:askTheAppToStepThePictureDown": "PictureWatch's handler, on the main looper",
-    "PlaybackService.kt:cardInputs": "onUpdateNotificationAsync, player listeners and handlers on the main looper",
     "PlaybackService.kt:onUpdateNotificationAsync": "Media3 calls it on the main thread",
 }
 
@@ -1654,6 +1719,40 @@ def check_example_titles_are_made_up() -> int:
     return problems
 
 
+# The repo is public. When its owner is not at home is nobody's business, and it says nothing about a decision.
+OWNER_NOT_AT_HOME = re.compile(
+    r"\bDewi,?\s+(?:who\s+)?(?:is|was|will\s+be)\s+(?:still\s+)?(?:away|abroad|travelling|on\s+holiday|not\s+(?:at\s+)?home)\b"
+    r"|\b(?:when|until|once|while|after|before)\s+Dewi\s+(?:is|was|gets|comes|returns)\s+(?:back|home)\b", re.I,
+)
+
+
+def says_the_owner_is_away(text: str) -> list[int]:
+    """The line of each place, also where a line break falls inside it."""
+    return [text.count("\n", 0, found.start()) + 1 for found in OWNER_NOT_AT_HOME.finditer(text)]
+
+
+def texts_that_name_the_owner() -> dict[str, str]:
+    listed = subprocess.run(
+        ["git", "grep", "-lzIi", "--untracked", "-w", "-F", "Dewi"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split("\0")
+    return {name: (ROOT / name).read_text(errors="replace") for name in listed if name}
+
+
+def check_nothing_says_the_owner_is_away() -> int:
+    problems = 0
+    texts = texts_that_name_the_owner()
+    for path, text in sorted(texts.items()):
+        for number in says_the_owner_is_away(text):
+            problems += fail(
+                f"{path}:{number} says when the owner is not at home. This repo is public: write who chose "
+                "(\"the choices are Claude's\") or what it waits for (\"a real phone\"), and leave the rest out."
+            )
+    if not problems:
+        print(f"  ok: nothing says when the owner is not at home ({len(texts)} files name them)")
+    return problems
+
+
 def main() -> int:
     options = argparse.ArgumentParser(description="The parts of CI that the Gradle gate cannot see.")
     options.add_argument("--evidence", type=pathlib.Path, help="an existing folder for the names of some suites' tests")
@@ -1691,12 +1790,14 @@ def main() -> int:
     problems += check_metered_reads_go_through_network_health()
     problems += check_session_getters_are_asked_on_the_main_thread()
     problems += check_toasts_are_made_in_one_place()
+    problems += check_sound_never_ends_in_a_best_film()
     problems += check_small_screen_script_stays_safe()
     problems += check_index_statuses_agree_with_their_files()
     problems += check_architecture_names_every_module()
     problems += check_no_file_that_must_not_be_pushed()
     problems += check_required_checks_always_report()
     problems += check_example_titles_are_made_up()
+    problems += check_nothing_says_the_owner_is_away()
     problems += check_workflow_reach(workflow)
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")
