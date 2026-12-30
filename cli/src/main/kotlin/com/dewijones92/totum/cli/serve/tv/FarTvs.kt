@@ -57,6 +57,7 @@ internal class FarTvs private constructor(
 
     init {
         link.onBye = { id, _ -> listeners.closed(id) }
+        link.onNewTab = listeners::closed
     }
 
     private val given = HashMap<String, List<String>>()

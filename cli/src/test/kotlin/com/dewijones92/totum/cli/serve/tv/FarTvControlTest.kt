@@ -22,7 +22,7 @@ class FarTvControlTest {
     init {
         control.onEnded = { ended += it }
         control.onLost = { lost += it }
-        say("hello", "name=Kitchen")
+        say("hello", "name=Kitchen&tab=first")
         control.load("http://pi:8771/c/0123456789abcdef/manifest.mpd", "application/dash+xml", "A", 0, picture = false)
     }
 
@@ -105,6 +105,39 @@ class FarTvControlTest {
         silentFor(ScreenListeners.SWEEP_MS)
         assertEquals(listOf("Totum TV was closed on the TV"), lost)
         assertTrue("ready for the next play", runBlocking { control.reachable() })
+    }
+
+    @Test
+    fun `a TV that starts anew in the middle of a song is told at once and once, at the place it was last heard`() {
+        reports(atMs = 60_000, more = "playing=1&tab=first")
+        silentFor(60_000)
+        var placeWhenLost: Long? = null
+        control.onLost = {
+            lost += it
+            placeWhenLost = place()
+        }
+
+        say("hello", "name=Kitchen&tab=second")
+        repeat(3) { silentFor(ScreenListeners.SWEEP_MS) }
+
+        assertEquals(1, lost.size)
+        assertEquals(60_000L, placeWhenLost)
+        assertTrue("ready for the next play", runBlocking { control.reachable() })
+    }
+
+    @Test
+    fun `a TV whose network dropped for a moment says hello again, and nothing is stopped for that`() {
+        reports(atMs = 60_000, more = "playing=1&tab=first")
+        silentFor(30_000)
+
+        say("hello", "name=Kitchen&tab=first")
+        reports(atMs = 90_000, more = "playing=1&tab=first")
+        silentFor(ScreenListeners.SWEEP_MS)
+
+        assertEquals(emptyList<String>(), lost)
+        assertEquals(emptyList<Boolean>(), ended)
+        assertEquals(true, control.reading()?.playsNow)
+        assertEquals(91_000L, place())
     }
 
     @Test

@@ -48,11 +48,18 @@ internal class AFarTvPlaysThroughTheRealGateTest : WithTheRealGate() {
     private inner class MadeUpTv(val id: String = TV) {
         val token = letIn(id)
         private var heardUpTo = 0L
+        private var tab = "t1"
+
+        /** As after a crash or a pulled plug: without a goodbye. */
+        fun startsAnew() {
+            tab = "t2"
+            hello()
+        }
 
         fun say(what: String, said: String = "x=1"): Got = call("/fetch/tv/$id/screen/$what", token, said)
 
         fun hello(plays: String = "") {
-            val said = "name=Attic&tab=t1&plays=${URLEncoder.encode(plays, "UTF-8")}"
+            val said = "name=Attic&tab=$tab&plays=${URLEncoder.encode(plays, "UTF-8")}"
             assertEquals(200, say("hello", said).status)
         }
 
@@ -60,7 +67,7 @@ internal class AFarTvPlaysThroughTheRealGateTest : WithTheRealGate() {
 
         fun nextCommand(wanted: String): JsonObject {
             repeat(TRIES) {
-                val heard = Json.parseToJsonElement(say("poll", "tab=t1&after=$heardUpTo").text).jsonArray
+                val heard = Json.parseToJsonElement(say("poll", "tab=$tab&after=$heardUpTo").text).jsonArray
                 heard.map { it.jsonObject }.forEach {
                     heardUpTo = it.getValue("n").jsonPrimitive.long
                     val command = it.getValue("command").jsonObject
@@ -72,7 +79,7 @@ internal class AFarTvPlaysThroughTheRealGateTest : WithTheRealGate() {
 
         fun reports(load: JsonObject, atMs: Long, more: String = "playing=1") {
             val number = load.getValue("load").jsonPrimitive.long
-            assertEquals(200, say("state", "tab=t1&load=$number&pos=$atMs&$more").status)
+            assertEquals(200, say("state", "tab=$tab&load=$number&pos=$atMs&$more").status)
         }
     }
 
@@ -123,6 +130,31 @@ internal class AFarTvPlaysThroughTheRealGateTest : WithTheRealGate() {
         tv.reports(second, atMs = 3_000, more = "ended=1")
         eventually("the queue is over") { !it.playing }
     }
+
+    @Test
+    fun `a line that drops in a song leaves the queue playing, and a TV that starts anew pauses it there`(): Unit =
+        runBlocking {
+            val tv = MadeUpTv()
+            tv.hello()
+            deck().accept(TargetQueueRequest(listOf("one", "two").map(::podcastItem), QueueMode.REPLACE))
+            decks.startInBackground(deck())
+            val first = tv.nextCommand("load")
+            tv.reports(first, atMs = 1_000)
+            eventually("the first plays") { it.playing && !it.starting }
+
+            ahead += 30_000
+            tv.hello()
+            tv.reports(first, atMs = 1_500)
+            Thread.sleep(3 * lookEveryMs)
+            val after = deck().state()
+            assertTrue("$after", after.playing && after.problem == null && after.at == 0)
+
+            tv.startsAnew()
+            assertEquals("one", eventually("the queue waits") { !it.playing }.current?.item?.itemId)
+
+            deck().control(TargetControl(TargetAction.PLAY))
+            assertEquals("Blonk one", tv.nextCommand("load").text("title"))
+        }
 
     @Test
     fun `an item it cannot fetch is passed over with its reason, and the queue goes on`(): Unit = runBlocking {
