@@ -47,6 +47,7 @@ class PoliteInterceptorTest {
         assertEquals(30_000L, slept.single())
         assertEquals(2, server.requestCount)
         assertNull(gate.slowDown.value)
+        assertEquals("when it refused is still known", 1_000_000L, gate.refusedAt.value)
     }
 
     @Test

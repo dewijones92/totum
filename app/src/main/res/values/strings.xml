@@ -253,6 +253,17 @@
     <string name="label_by_you">✋ You said so</string>
     <string name="label_by_show">📡 The show names a guest</string>
     <string name="label_by_words">📝 Its own words say so</string>
+    <string name="settings_ask_who_talks">👥 Ask the AI at home who talks</string>
+    <string name="settings_ask_who_talks_summary">Haiku, the AI on your home server, reads about 1,000 characters from the middle of a transcript and says whether several people talk. At most 100 pieces a day, never from the parts SponsorBlock marks, and never of your own files.</string>
+    <string name="label_by_ai">🤖 The AI at home read a piece of what is said</string>
+    <string name="label_why_not_sure">🤖 The AI at home was not sure</string>
+    <string name="label_why_not_english">🗣️ What is said is not in English, and only that was tested</string>
+    <string name="label_why_too_short">📏 Too little is said to tell</string>
+    <string name="label_why_all_adverts">📢 Nearly all of it is adverts or an intro</string>
+    <string name="label_why_no_transcript">📭 There is no transcript to read</string>
+    <string name="label_why_no_transcript_yet">⏳ There is no transcript yet; looked for again another day</string>
+    <string name="label_why_transcript_later">🔁 The transcript could not be fetched; tried again another day</string>
+    <string name="label_why_adverts_later">🔁 Where its adverts are could not be asked; tried again another day</string>
     <string name="label_set">🏷️ Set the label…</string>
     <string name="label_let_totum">🤖 Let Totum decide</string>
     <string name="label_always">🔁 Always for “%1$s”</string>

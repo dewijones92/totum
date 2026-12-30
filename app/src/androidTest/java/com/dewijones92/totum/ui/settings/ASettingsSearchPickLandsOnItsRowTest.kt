@@ -21,6 +21,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.parts.TotumPart
+import com.dewijones92.totum.parts.nameOf
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.FILTER_FIELD_TAG
 import org.junit.Assert.assertEquals
@@ -64,6 +66,25 @@ class ASettingsSearchPickLandsOnItsRowTest {
         composeTestRule.mainClock.advanceTimeBy(LONGER_THAN_THE_TINT_MS)
         composeTestRule.waitForIdle()
         assertEquals(null, focus.highlighted)
+    }
+
+    @Test
+    fun aPartOfTotumIsFoundByItsNameAndOpens() {
+        val opened = mutableListOf<TotumPart>()
+        composeTestRule.setContent {
+            TotumTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SettingsSearchBox(focus, open = {}, parts = partsWithoutARow, onPart = { opened += it }) {}
+                }
+            }
+        }
+        partsWithoutARow.forEach { part ->
+            val name = context.getString(part.title)
+            composeTestRule.onNodeWithTag(FILTER_FIELD_TAG).performTextInput(context.resources.nameOf(part))
+            val result = hasTestTag(SETTINGS_RESULT_TAG) and hasText(name) and hasText(context.getString(part.line))
+            composeTestRule.onNode(result).performScrollTo().performClick()
+        }
+        assertEquals(partsWithoutARow, opened)
     }
 
     private companion object {

@@ -12,14 +12,16 @@ object TreatRequests {
     fun handle(intent: Intent, context: Context, treat: Treat?, via: String) {
         if (intent.action != ACTION_TREAT) return
         intent.action = null
-        if (treat == null) {
-            return Diag.warn("treat", "dewidebug the treat shortcut was used via $via but there is no treat here")
-        }
-        Diag.log("treat", "dewidebug treat asked for by the app-icon shortcut via $via; status ${treat.status.value}")
+        give(context, treat, "the app-icon shortcut via $via")
+    }
+
+    fun give(context: Context, treat: Treat?, from: String) {
+        if (treat == null) return Diag.warn("treat", "dewidebug a treat was asked for by $from but there is none here")
+        Diag.log("treat", "dewidebug treat asked for by $from; status ${treat.status.value}")
         if (treat.status.value is TreatStatus.NotSetUp) {
             context.teller.failed(context.getString(R.string.treat_tile_set_up), "treat")
             return
         }
-        treat.tap("the app-icon shortcut")
+        treat.tap(from)
     }
 }

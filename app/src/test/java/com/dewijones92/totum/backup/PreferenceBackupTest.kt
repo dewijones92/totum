@@ -93,6 +93,13 @@ class PreferenceBackupTest {
     }
 
     @Test
+    fun `whether the AI at home is asked who talks comes back, both ways`() {
+        listOf(true, false).forEach { on ->
+            assertEquals(on, roundTrip({ setAskWhoTalks(!on) }) { setAskWhoTalks(on) }.askWhoTalks)
+        }
+    }
+
+    @Test
     fun `each repeat, silence and filter choice comes back as itself`() {
         RepeatMode.entries.forEach { mode ->
             assertEquals("$mode", mode, roundTrip { setRepeatMode(mode) }.repeatMode)

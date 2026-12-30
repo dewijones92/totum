@@ -21,6 +21,25 @@ internal data class UpdatePlan(val steps: List<Step>) {
     val size: Long get() = steps.sumOf { it.bytes }
     val requests: Int get() = steps.count { it is Step.Fetch }
     val toFetch: Long get() = steps.filterIsInstance<Step.Fetch>().sumOf { it.bytes }
+
+    /** What lies beside the pieces, so that a later look can tell what of them was fetched. */
+    fun asNote(): String = steps.joinToString(" ") { (if (it is Step.Fetch) FETCHED else COPIED) + it.bytes }
+}
+
+/** How much of the first [built] bytes was fetched, and how much there is to fetch in all. Null for a damaged note. */
+internal fun fetchedOf(note: String, built: Long): Pair<Long, Long>? {
+    var at = 0L
+    var fetched = 0L
+    var toFetch = 0L
+    for (step in note.trim().split(' ')) {
+        val bytes = step.drop(1).toLongOrNull()?.takeIf { it >= 0 } ?: return null
+        if (step.startsWith(FETCHED)) {
+            fetched += (built - at).coerceIn(0, bytes)
+            toFetch += bytes
+        }
+        at += bytes
+    }
+    return fetched to toFetch
 }
 
 private data class Kept(val at: Long, val from: Long, val bytes: Long) {
@@ -67,4 +86,6 @@ private fun keptOf(old: ApkEntry, new: ApkEntry): Kept? {
     return Kept(new.until - bytes, old.until - bytes, bytes).takeIf { bytes > 0 }
 }
 
+private const val FETCHED = "f"
+private const val COPIED = "c"
 private const val WORTH_A_STOP = 64 * 1024L

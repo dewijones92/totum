@@ -6,8 +6,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.annotation.ColorInt
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.IconCompat
 
-class HomeScreenDoor(val key: String, val label: String, val picture: Bitmap, val intent: Intent)
+class HomeScreenDoor(val key: String, val label: String, val icon: IconCompat, val intent: Intent)
 
 fun emojiPicture(emoji: String, @ColorInt behind: Int): Bitmap {
     val bitmap = createBitmap(ADAPTIVE_PX, ADAPTIVE_PX)

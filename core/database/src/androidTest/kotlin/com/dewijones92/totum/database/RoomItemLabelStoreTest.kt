@@ -69,6 +69,17 @@ class RoomItemLabelStoreTest {
     }
 
     @Test
+    fun whatTheAiSaidIsKeptAndIsTheWeakestWord() {
+        runBlocking { RoomItemLabelStore(open().itemLabelDao()).say(LabelSource.AI, mapOf(a to several)) }
+        assertEquals(Told(Voices.SEVERAL, LabelSource.AI), known().ofItems[a]?.voices)
+
+        runBlocking {
+            RoomItemLabelStore(open().itemLabelDao()).say(LabelSource.DESCRIPTION, mapOf(a to Said(Voices.ONE)))
+        }
+        assertEquals(Told(Voices.ONE, LabelSource.DESCRIPTION), known().ofItems[a]?.voices)
+    }
+
+    @Test
     fun aWordOfANewerVersionIsSilenceAndNotACrash() {
         runBlocking {
             val row = ItemLabelEntity("item", "a", "SHOW", "A_CHOIR", "remix", null, null, 9, 0)

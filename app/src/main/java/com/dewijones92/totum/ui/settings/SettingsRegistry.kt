@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.settings
 
 import androidx.annotation.StringRes
 import com.dewijones92.totum.R
+import com.dewijones92.totum.parts.TotumPart
 
 internal enum class SettingsSubPage {
     IMPORT_EXPORT,
@@ -23,6 +24,7 @@ internal enum class SettingsRow(
     @StringRes val summary: Int? = null,
     val keywords: String = "",
     val page: SettingsSubPage? = null,
+    val part: TotumPart? = null,
 ) {
     QUALITY_WIFI(
         R.string.settings_quality_wifi,
@@ -108,6 +110,7 @@ internal enum class SettingsRow(
         R.string.exsurge_name,
         keywords = "stand up study walk sitting surgius loquax",
         page = SettingsSubPage.EXSURGE,
+        part = TotumPart.EXSURGE,
     ),
     EXSURGE_ENABLED(
         R.string.exsurge_settings_enabled,
@@ -145,6 +148,7 @@ internal enum class SettingsRow(
         R.string.dailyalarm_settings_row,
         keywords = "alarm reminder pickup morning",
         page = SettingsSubPage.DAILY_ALARMS,
+        part = TotumPart.ALARMS,
     ),
     CLOCK(
         R.string.clock_name,
@@ -152,6 +156,7 @@ internal enum class SettingsRow(
         R.string.clock_intro,
         "timer countdown stopwatch laps meal keep screen on awake lock child big",
         SettingsSubPage.CLOCK,
+        TotumPart.CLOCK,
     ),
     WORK_APPS(
         R.string.work_apps_name,
@@ -159,6 +164,7 @@ internal enum class SettingsRow(
         R.string.work_apps_intro,
         "slack outlook teams quiet notifications work hours snooze",
         SettingsSubPage.WORK_APPS,
+        TotumPart.WORK_APPS,
     ),
     BEDTIME(
         R.string.bedtime_name,
@@ -166,6 +172,7 @@ internal enum class SettingsRow(
         R.string.bedtime_intro,
         "sleep timer night fade stop after item wake",
         SettingsSubPage.BEDTIME,
+        TotumPart.BEDTIME,
     ),
     PHONE_USE(
         R.string.phone_use_name,
@@ -173,6 +180,7 @@ internal enum class SettingsRow(
         R.string.phone_use_intro,
         "unlock screen time usage access nudge tracker checking phone",
         SettingsSubPage.PHONE_USE,
+        TotumPart.PHONE_USE,
     ),
     NOT_FOR_ME(
         R.string.not_for_me_settings_row,
@@ -187,6 +195,7 @@ internal enum class SettingsRow(
         R.string.kidtv_intro,
         "kid child toddler tv cast playlist loop lock",
         SettingsSubPage.KID_TV,
+        TotumPart.KID_TV,
     ),
     YOUTUBE_ALERTS(
         R.string.settings_youtube_alerts,
@@ -294,5 +303,11 @@ internal enum class SettingsRow(
         R.string.settings_morning_section,
         R.string.settings_overnight_summaries_summary,
         "tldr summary chapters night pre-summarise transcript ai home server",
+    ),
+    ASK_WHO_TALKS(
+        R.string.settings_ask_who_talks,
+        R.string.settings_feed_section,
+        R.string.settings_ask_who_talks_summary,
+        "label conversation interview several people monologue transcript ai home server",
     ),
 }
