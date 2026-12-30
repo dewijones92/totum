@@ -16,6 +16,7 @@ dependencies {
     api(project(":lib:stats"))
     api(project(":lib:ytdlp"))
     api(project(":lib:innertube"))
+    api(project(":core:cast"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)

@@ -6,6 +6,7 @@ import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Speaker
+import androidx.compose.material.icons.outlined.TabletAndroid
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -27,6 +28,7 @@ internal fun TargetKind.icon(): ImageVector = when (this) {
     TargetKind.TV -> Icons.Outlined.Tv
     TargetKind.CHROMECAST -> Icons.Outlined.Cast
     TargetKind.BROWSER -> Icons.Outlined.Language
+    TargetKind.OWN_DEVICE -> Icons.Outlined.TabletAndroid
 }
 
 @StringRes

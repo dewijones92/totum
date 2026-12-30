@@ -137,5 +137,5 @@ private val TargetKind.way: SendWay
         TargetKind.SPEAKER -> SendWay.SPEAKER
         TargetKind.BROWSER -> SendWay.BROWSER
         TargetKind.CHROMECAST -> SendWay.CHROMECAST
-        TargetKind.TV, TargetKind.PHONE -> SendWay.UNKNOWN
+        TargetKind.TV, TargetKind.PHONE, TargetKind.OWN_DEVICE -> SendWay.UNKNOWN
     }
