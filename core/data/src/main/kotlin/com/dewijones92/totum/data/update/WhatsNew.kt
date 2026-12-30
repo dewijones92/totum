@@ -25,7 +25,7 @@ public fun whatsNewLines(notes: String?): List<String> {
         .takeWhile { !it.trimStart().startsWith("#") }
         .map { it.trim().removePrefix("-").removePrefix("*").trim() }
         .filter { it.isNotEmpty() && NOISE_PREFIXES.none { prefix -> it.startsWith(prefix, ignoreCase = true) } }
-        .map(::readable)
+        .map(::readableSubject)
         .distinct()
 }
 
@@ -46,7 +46,7 @@ private val TYPE_EMOJI = mapOf(
     "style" to "🔧",
 )
 
-private fun readable(subject: String): String {
+internal fun readableSubject(subject: String): String {
     val match = SUBJECT.matchEntire(subject) ?: return "• $subject"
     val (type, scope, text) = match.destructured
     val emoji = TYPE_EMOJI[type.lowercase()] ?: return "• $subject"
