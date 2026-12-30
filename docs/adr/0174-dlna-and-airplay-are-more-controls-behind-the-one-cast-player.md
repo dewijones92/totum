@@ -94,7 +94,8 @@ the laptop:
 - **No new `TroubleKind` and no new wire value** for these devices' wording: their notices are plain text in the target's
   `problem` (an unknown enum value would break an old phone's decoding, ADR 158).
 - **Work does not grow with the queue** (Dewi's real queues hold thousands of items). A control receives one item at a time
-  from the deck; `DlnaControl` makes exactly three actions per item (`Stop`, `SetAVTransportURI`, `Play`) and reads nothing
+  from the deck; `DlnaControl` makes four actions per item (`Stop`, `GetTransportInfo` until it has
+  stopped, `SetAVTransportURI`, `Play`) and reads nothing
   ahead (`SetNextAVTransportURI` is not used), and the stream server keeps at most six sessions. A test sends 300 items and
   counts the actions.
 - **Kodi.** It plays through `DlnaControl` today (`TOTUM_DLNA_TARGETS=Kodi=http://192.168.0.211:1285/`). A Kodi JSON-RPC
