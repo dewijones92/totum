@@ -39,12 +39,14 @@ internal fun VoyageScreen(
     night: Boolean,
 ) = CompositionLocalProvider(LocalRideWeather provides weatherOf(travels.voyage.ride)) {
     val stop = travels.stop
+    val ride = travels.ride
     val lesson = travels.lesson
     when (val beside = travels.aside) {
         Aside.Dressing -> DressingRoom(travels, look)
         Aside.Album -> AlbumBook(travels, look)
         is Aside.Story -> StoryScene(beside, travels, look)
         null -> when {
+            ride != null -> RideScreen(ride, travels, look, night)
             stop != null && stop.look.mangoPlaysAPart -> MangoIsElsewhere { stop.look.Playing(travels, look) }
             stop != null -> stop.look.Playing(travels, look)
             lesson != null -> FirstLesson(lesson, travels, look)

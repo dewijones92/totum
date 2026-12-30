@@ -29,9 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,8 +53,6 @@ import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.theme.KidsLight
-import com.dewijones92.totum.theme.KidsMeadowNear
-import com.dewijones92.totum.theme.KidsMeadowSky
 import com.dewijones92.totum.theme.KidsRight
 import com.dewijones92.totum.theme.KidsSun
 import kotlinx.coroutines.launch
@@ -84,10 +80,14 @@ private fun TheMap(board: Board, world: Chapter, travels: Travels, visit: Visit,
     val scope = rememberCoroutineScope()
     val wobbles = rememberLively()
     val practice = LocalPractice.current
-    fun enter(stop: Stop?) = if (stop == null) travels.play() else travels.arrive(stop, visit.chosen)
+    fun enter(stop: Stop?, straight: Boolean = false) = when (stop) {
+        null -> travels.play()
+        travels.voyage.train -> if (straight) travels.arrive(stop, visit.chosen) else travels.setOff(visit.chosen)
+        else -> travels.arrive(stop, visit.chosen)
+    }
     fun go(stop: Stop?) {
         if (stop != null && !travels.voyage.open(stop)) return wobbles.touch()
-        if (going) return enter(stop)
+        if (going) return enter(stop, straight = true)
         practice.followed(stop, travels.voyage.train)
         going = true
         travels.sounds(Noise.TOOT)
@@ -200,18 +200,7 @@ private fun OnTheMap(
             }
             .drawBehind { if (next) drawCircle(KidsSun, size.width * 0.58f, alpha = 0.75f) },
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .shadow(side * 0.04f, CircleShape)
-                .clip(CircleShape)
-                .drawWithContent {
-                    worldOf(stop)
-                    drawContent()
-                    if (!open) drawRect(KidsLight, alpha = 0.5f)
-                },
-        ) { if (stop == null) TheGames(side) else with(stop.look) { Tile(side, voyage) } }
-        Spacer(Modifier.fillMaxSize().border(side * 0.045f, KidsLight, CircleShape))
+        RoundPlace(stop, voyage, side, open = open) { TheGames(side) }
         if (stop != null && stop < voyage.train) Done(stop, side, voyage.lastCake)
     }
 }
@@ -237,16 +226,10 @@ private fun BoxScope.Done(stop: Stop, side: Dp, cake: Cake?) {
 }
 
 @Composable
-private fun BoxScope.TheGames(side: Dp) {
+private fun TheGames(side: Dp) = Box(Modifier.size(side)) {
     Drawn("🎈", side * 0.32f, Modifier.align(BiasAlignment(0.45f, -0.65f)))
     Drawn("🐮", side * 0.42f, Modifier.align(BiasAlignment(-0.6f, 0.4f)))
     Drawn("🦆", side * 0.36f, Modifier.align(BiasAlignment(0.5f, 0.55f)))
-}
-
-private fun DrawScope.worldOf(stop: Stop?) {
-    drawRect(stop?.look?.sky ?: KidsMeadowSky[1])
-    val ground = stop?.look?.ground ?: KidsMeadowNear.first()
-    drawOval(ground, Offset(-size.width * 0.15f, size.height * 0.64f), Size(size.width * 1.3f, size.height * 0.75f))
 }
 
 internal const val KIDS_MAP_TAG = "kids-map"

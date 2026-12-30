@@ -134,7 +134,7 @@ internal fun DrawScope.arch(foot: Offset, tall: Float, brush: Brush) {
     drawRect(brush, foot - Offset(half, tall - half), Size(half * 2, tall - half + tall * 0.05f))
 }
 
-private fun riverPath(size: Size) = Path().apply {
+internal fun riverPath(size: Size) = Path().apply {
     fun at(x: Float) = (RIVER + x) * size.width
     val top = (NEAR.heightAt(RIVER) - 0.004f) * size.height
     moveTo(at(-0.1f), top)
@@ -144,7 +144,7 @@ private fun riverPath(size: Size) = Path().apply {
     close()
 }
 
-private fun DrawScope.river(bed: Path, water: List<Color>, duck: ImageBitmap?) {
+internal fun DrawScope.river(bed: Path, water: List<Color>, duck: ImageBitmap?) {
     drawPath(bed, Brush.verticalGradient(water, startY = size.height * 0.72f))
     val thin = unitOf(size) * 0.008f
     listOf(-0.05f to 0.785f, 0.04f to 0.82f, -0.07f to 0.86f, 0.09f to 0.895f).forEach { (x, y) ->
@@ -154,7 +154,7 @@ private fun DrawScope.river(bed: Path, water: List<Color>, duck: ImageBitmap?) {
     duck?.let { picture(it, Offset((RIVER + 0.02f) * size.width, size.height * 0.8f), unitOf(size) * 0.11f) }
 }
 
-private fun DrawScope.bridge(rail: Float, track: Color) {
+internal fun DrawScope.bridge(rail: Float, track: Color) {
     val half = size.width * 0.32f
     val high = minOf(size.height * 0.17f, size.width * 0.3f)
     val middle = Offset(RIVER * size.width, rail)
@@ -178,5 +178,5 @@ private fun DrawScope.bridge(rail: Float, track: Color) {
 
 internal const val KIDS_JOURNEY_TAG = "kids-journey"
 private const val MIDDLE = 0.5f - Trip.INSIDE
-private const val RIVER = -0.32f
+internal const val RIVER = -0.32f
 private const val HALF_AN_ARCH = 0.46f

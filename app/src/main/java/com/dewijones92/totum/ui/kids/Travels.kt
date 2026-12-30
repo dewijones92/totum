@@ -17,6 +17,7 @@ import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.Progress
+import com.dewijones92.totum.kids.Ride
 import com.dewijones92.totum.kids.Step
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Tune
@@ -60,6 +61,10 @@ internal class Travels(
         private set
     var stop: Stop? by mutableStateOf(null)
         private set
+    var ride: Ride? by mutableStateOf(null)
+        private set
+    var roads: (Voyage) -> Ride? = { Ride.of(it) }
+    private var chosen: Language? = null
     var at: Stop? by mutableStateOf(first.train.previous)
         private set
     var size: Step = Step.FIRST
@@ -80,15 +85,17 @@ internal class Travels(
     private var laterLessons by mutableStateOf(false)
     val lesson: Lesson? get() = voyage.lesson.takeUnless { laterLessons }
 
-    val busy: Boolean get() = stop != null || aside != null
+    val busy: Boolean get() = stop != null || ride != null || aside != null
 
     val tune: Tune?
         get() {
             val beside = aside
             val at = stop
+            val on = ride
             return when {
                 beside is Aside.Story -> beside.chapter.look.tune
                 dances -> Tune.PARTY
+                on != null -> on.to.chapter.look.tune
                 at == null -> Tune.MAP
                 at.look.makesItsOwnMusic -> null
                 else -> at.chapter.look.tune
@@ -117,7 +124,20 @@ internal class Travels(
         voice.say(spoken.map(::clip), after)
     }
 
+    fun setOff(chosen: Language?) {
+        val road = roads(voyage) ?: return arrive(voyage.train, chosen)
+        this.chosen = chosen
+        language = chosen ?: others.firstOrNull() ?: language
+        asked = emptyList()
+        voyage = voyage.setsOff().also(keep)
+        val way = road.meets.joinToString { it.what.name.lowercase() }
+        Diag.log(KidsCorner.TAG, "the train sets off for ${road.to.name.lowercase()} in ${language.englishName}: $way")
+        ride = road
+    }
+
     fun arrive(at: Stop, chosen: Language?) {
+        if (ride == null) this.chosen = chosen
+        ride = null
         language = chosen ?: others.firstOrNull() ?: language
         Diag.log(KidsCorner.TAG, "the journey stops at ${at.name.lowercase()} in ${language.englishName}")
         asked = emptyList()
@@ -155,6 +175,7 @@ internal class Travels(
     fun toTheMap() {
         voice.stop()
         stop = null
+        ride = null
         playground = false
         aside = null
         if (lesson != null) {
@@ -173,16 +194,17 @@ internal class Travels(
         voyage = voyage.keeping(at, luggage).also(keep)
     }
 
-    fun finish(luggage: Luggage) {
+    fun finish(luggage: Luggage, drivesOn: Boolean = false) {
         val at = stop ?: return
-        val closes = at == voyage.train && at.endsItsChapter
+        val isNext = at == voyage.train
+        val closes = isNext && at.endsItsChapter
         val was = voyage.coloured(at.chapter)
         voyage = voyage.finished(at, luggage).also(keep)
         grows.finish(at)
         Diag.log(KidsCorner.TAG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
         stop = null
-        if (closes) lay(Aside.Closes(at.chapter, was))
         tells(Happening.StopDone)
+        if (closes) lay(Aside.Closes(at.chapter, was)) else if (drivesOn && isNext) setOff(chosen)
     }
 }
 

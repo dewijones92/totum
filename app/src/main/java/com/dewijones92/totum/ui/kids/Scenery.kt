@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.ceil
 import kotlin.math.sin
 
 @Composable
@@ -57,12 +58,12 @@ internal fun Scenery(
     }
 }
 
-internal class Travel(private val far: Boolean, val by: () -> Float) {
-    fun beyond(share: Float): Float = if (far) REACH * share else 0f
+internal class Travel(private val reach: Float, val by: () -> Float) {
+    fun beyond(share: Float): Float = reach * share
 
     companion object {
-        val NONE = Travel(far = false) { 0f }
-        private const val REACH = 2.4f
+        val NONE = Travel(reach = 0f) { 0f }
+        const val BY_THE_TRIP = 2.4f
     }
 }
 
@@ -106,7 +107,8 @@ private fun FurtherOff(land: Land, travel: Travel) = Spacer(
         val path = mid.path(size, beyond)
         val brush = Brush.verticalGradient(land.mid, startY = mid.top(size))
         val unit = unitOf(size)
-        val trees = (-1..1).flatMap { away -> TREES.map { (x, tall) -> x + away to tall } }
+        val more = ceil(beyond).toInt() + 1
+        val trees = (-more..more).flatMap { away -> TREES.map { (x, tall) -> x + away to tall } }
             .filter { (x, _) -> x > -beyond - 0.1f && x < 1.1f + beyond }
         onDrawBehind {
             drawPath(path, brush)

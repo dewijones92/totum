@@ -333,7 +333,7 @@ private fun Landscape(place: Place, air: Air, clock: FloatState, halt: Halt) {
     Crossfade(Sight(place, halt.scene), label = "the place changes") { sight ->
         val rolls = trip != null && (!trip.over || sight.scene == trip.scene)
         val travel = remember(trip, rolls) {
-            if (trip == null || !rolls) Travel.NONE else Travel(far = true) { trip.travelled(sight.scene) }
+            if (trip == null || !rolls) Travel.NONE else Travel(Travel.BY_THE_TRIP) { trip.travelled(sight.scene) }
         }
         Scenery(sight.place, air, clock, travel = travel)
     }

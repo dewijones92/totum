@@ -40,6 +40,8 @@ public enum class Act(public val movement: Movement) {
     COMFORT(Movement.DRAG),
     CLIMB(Movement.DRAG),
     LIGHT(Movement.TOUCH),
+    ROLL(Movement.TOUCH),
+    TOOT(Movement.TOUCH),
 }
 
 public enum class Cue { NONE, GLOW, HAND }

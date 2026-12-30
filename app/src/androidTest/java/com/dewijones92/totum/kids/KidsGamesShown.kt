@@ -115,10 +115,12 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         driver: DriverSeen = DriverSeen(),
         settings: KidsSettings = KidsSettings(),
         fromTheVeryStart: Boolean = false,
+        rides: Boolean = false,
     ) {
         voyage = if (fromTheVeryStart) from else from.pastTheLessons()
         val grows = Grows({ progress }, settings.languages) { progress = it(progress) }
         travels = Travels(voyage, settings, spoken, recorded = emptySet(), grows) { voyage = it }
+        if (!rides) travels.roads = { null }
         show(first = null, widthDp, heightDp, letters, dark, driver = driver, settings = settings)
     }
 

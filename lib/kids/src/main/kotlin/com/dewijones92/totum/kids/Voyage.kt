@@ -80,6 +80,7 @@ public data class Voyage(
     val patches: Int? = null,
     val placed: Boolean = false,
     val melody: List<Int> = emptyList(),
+    val rides: Int = 0,
 ) {
     public val patchesPlayed: Int
         get() = patches ?: if (train > Stop.PATCH && Stop.PATCH in stickers) ride + 1 else ride
@@ -124,6 +125,8 @@ public data class Voyage(
         val waits = train.beginsItsChapter && coloured(train.chapter) == 1f
         return if (waits && !placed) copy(train = next.stops.first(), patches = patchesPlayed) else this
     }
+
+    public fun setsOff(): Voyage = copy(rides = rides + 1)
 
     public fun open(stop: Stop): Boolean = stop <= train || stop in stickers
 
