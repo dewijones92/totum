@@ -20,9 +20,9 @@ were on. Two things went wrong:
   "no captions". So the film was sent without them.
 - **The button repeated the choice**, and not what the TV was given.
 
-[ADR 351](0351-a-new-choice-is-heard-on-the-tv-at-once.md) compares what was given with what is wanted, so it would send the film once more. In CI, with the real service and a
-stand-in TV, it did: the film went first without words and then a second time with them. In the version before ADR 351 it went once, and the
-words never came. Whether it went wrong hung on which of the two came first: a TV that takes the original got them in some orders and not in others.
+[ADR 351](0351-a-new-choice-is-heard-on-the-tv-at-once.md) compares what was given with what is wanted, so it sends the film once more. Seen in
+CI with the real service and a stand-in TV, for a film that was listened to on the phone and then watched on a TV: with ADR 351 it went first
+without words, and 0.7 s later again with them. In the version before it, it went once and the words never came.
 
 ## Decision
 
