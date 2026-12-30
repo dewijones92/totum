@@ -102,6 +102,25 @@ class AnythingPlaysAnywhereTest {
     }
 
     @Test
+    fun `the original sound is not offered where it would not come, for the captions are only in the pieces`() {
+        val film = Media("film", FileKind("video/x-matroska", "avc1", Sounds.DTS))
+        val tv = EVERY_KIND_OF_DEVICE[1]
+        val readsNone = tv.copy(
+            takes = object : TakesFiles by tv.takes {
+                override val readsSubtitlesBeside = Takes.NO
+            },
+        )
+        val before = sendTo(readsNone, film).ways.card
+        assertEquals(SoundOffer.CONVERT_IT, before.soundOffer)
+
+        val words = listOf(CastSubtitleSource("/a/words.vtt", "cy", "Cymraeg"))
+        val withThem = sendTo(readsNone, film.copy(captions = words), before = before)
+
+        assertNull("in pieces", withThem.plays?.file)
+        assertNull(withThem.ways.card.soundOffer)
+    }
+
+    @Test
     fun `Dolby stays the original until somebody says that nothing is heard`() {
         val film = Media("film", FileKind("video/mp4", "avc1", Sounds.E_AC3))
         val tv = EVERY_KIND_OF_DEVICE.first()

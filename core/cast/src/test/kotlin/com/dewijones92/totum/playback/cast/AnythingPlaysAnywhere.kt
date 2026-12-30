@@ -29,6 +29,8 @@ internal data class Media(
     val apart: Boolean = false,
     val otherVersions: List<VideoCodecFamily> = emptyList(),
     val listening: Boolean = false,
+    /** That are switched on. */
+    val captions: List<CastSubtitleSource> = emptyList(),
     /** Whether this phone converts its picture fast enough. */
     val keepsUp: Boolean = true,
 ) {
@@ -165,8 +167,10 @@ internal fun sendTo(
     media: Media,
     memory: SendingMemory = SendingMemory(),
     trouble: WhyItFailed? = null,
+    before: Sending? = null,
 ): Ended {
     val ways = PretendWays(media, there).also { it.trouble = trouble }
+    before?.let { ways.tell(media.name) { it } }
     val item = CastItem(
         media.name,
         "/a/file",
@@ -174,6 +178,8 @@ internal fun sendTo(
         listening = media.listening,
         ladder = (listOfNotNull(media.family) + media.otherVersions).filter { media.otherVersions.isNotEmpty() }
             .map { CastRung("https://pictures.example/${it.name}", 1080, it.name) },
+        subtitles = media.captions,
+        defaultSubtitleLanguage = media.captions.firstOrNull()?.language,
     )
     val shows = { _: String -> ways.inPieces != null }
     val walk = SendingWalk(WantedThere(item, there.name, there.format, there.takes, shows), ways, memory)

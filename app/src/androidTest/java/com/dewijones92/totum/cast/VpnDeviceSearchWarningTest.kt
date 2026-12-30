@@ -16,8 +16,6 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
-import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
-import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.targets.InMemoryPlayOn
 import com.dewijones92.totum.targets.InMemoryTargetColours
 import com.dewijones92.totum.targets.TargetsRepository
@@ -32,9 +30,7 @@ import com.dewijones92.totum.ui.cast.VPN_SEARCH_WARNING_SETTINGS_TAG
 import com.dewijones92.totum.ui.mainThreadScope
 import com.dewijones92.totum.ui.queue.PLAY_ON_ROW_TAG
 import com.dewijones92.totum.ui.queue.PlayOnRow
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -77,25 +73,6 @@ class VpnDeviceSearchWarningTest {
             HomeAnswer.No("unused")
     }
 
-    private fun buildController(scanner: EmptyNearbyScanner): NearbyDeviceController = NearbyDeviceController(
-        scanner = scanner,
-        credentials = InMemoryAirPlayCredentialStore(),
-        playbackController = FakePlaybackController(),
-        selectPhoneTarget = {},
-        playOnPhone = {},
-        ports = DeviceSendPorts(
-            starts = CastStarts { 0L },
-            operations = null,
-            connecting = { it },
-            settleHandOver = {},
-            playsAskedFor = MutableStateFlow(0L),
-            homeDevicePicks = MutableStateFlow(0L),
-        ),
-        scope = scope,
-        ioDispatcher = Dispatchers.Main,
-        tvs = PairedTvsInMemory("phone-test", "Test Phone"),
-    )
-
     private fun showPicker(scanner: EmptyNearbyScanner) {
         val repo = TargetsRepository(
             emptyApi,
@@ -105,7 +82,7 @@ class VpnDeviceSearchWarningTest {
             playOn = InMemoryPlayOn(),
             unmetered = { false },
         )
-        val controller = buildController(scanner)
+        val controller = nearbyDevicesOn(scanner, scope)
         compose.setContent {
             TotumTheme {
                 CompositionLocalProvider(LocalNearbyDevices provides controller) {

@@ -5,6 +5,9 @@ import java.io.File
 
 internal object SubtitleFiles {
 
+    /** The words, and not the list that names them: a device that shows none may read that too. */
+    fun isText(what: String): Boolean = what.startsWith("subtitles/") && what.endsWith(".vtt")
+
     /** `0.m3u8` is the list for the first of [offered] and `0.vtt` its text. Null for one there is not. */
     fun part(
         name: String,
