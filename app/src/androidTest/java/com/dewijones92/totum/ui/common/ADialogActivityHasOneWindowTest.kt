@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
@@ -87,8 +88,9 @@ class ADialogActivityHasOneWindowTest {
         PhoneInHand.letters(2f)
         try {
             ActivityScenario.launch<SendReportActivity>(report).use {
-                compose.onNodeWithTag(NOTE).performClick()
+                compose.onNodeWithTag(NOTE).performScrollTo().performClick().performTextInput("the list is empty")
                 TestShots.take("one-window-report-largest-letters-keyboard")
+                compose.onNodeWithTag(NOTE).assertTextContains("the list is empty")
                 compose.onNodeWithText(context.getString(R.string.report_github_preview_button)).assertIsDisplayed()
                 compose.onNodeWithText(context.getString(R.string.cancel)).assertIsDisplayed()
             }
