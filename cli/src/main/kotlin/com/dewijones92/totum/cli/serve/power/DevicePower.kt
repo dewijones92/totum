@@ -17,6 +17,7 @@ internal interface DevicePower {
     val sentWake: Boolean
     val startsApp: Boolean
     val canSwitchOff: Boolean
+    val alsoWakes: String? get() = null
 
     suspend fun refresh()
 
@@ -28,7 +29,7 @@ internal interface DevicePower {
 
     suspend fun ensureAwake(): Boolean
 
-    suspend fun switchOff(): String?
+    suspend fun switchOff(): OffAnswer
 
     fun watch(everyMs: Long = WATCH_MS)
 
@@ -45,14 +46,10 @@ internal interface WakeStep {
     val repeatsEveryMs: Long? get() = null
     val startsAfterMs: Long get() = 0L
 
+    /** What sleeps now and would be woken by this step. */
+    val wakes: String? get() = null
+
     suspend fun run(): Boolean
-}
-
-internal interface PowerOff {
-    val name: String
-    val available: Boolean get() = true
-
-    suspend fun run(): String?
 }
 
 internal class SteppedPower(
@@ -85,6 +82,8 @@ internal class SteppedPower(
 
     override val canSwitchOff: Boolean get() = off?.available == true
 
+    override val alsoWakes: String? get() = readySteps.firstNotNullOfOrNull { it.wakes }
+
     private val lock = Mutex()
     private val watching = AtomicBoolean(false)
     private val pace = WatchPace(label, phones)
@@ -92,6 +91,9 @@ internal class SteppedPower(
     @Volatile private var offSettledUntil = 0L
 
     @Volatile private var holding = false
+
+    /** When a wake was sent that the device has not answered yet. */
+    private var wakeSentAt: Long? = null
 
     override suspend fun refresh() {
         if (!lock.tryLock()) return
@@ -167,12 +169,14 @@ internal class SteppedPower(
             } + ")" + evidence()?.let { " [$it]" }.orEmpty(),
         )
         sentWake = true
+        wakeSentAt = startedAt
         wakeSteps.forEachIndexed { index, step -> if (begun[index]) runStep(step, "the wake") }
         while (clock() - startedAt < timeoutMs) {
             pause(POLL_MS)
             if (answersAwake()) {
                 power = TargetPower.ON
                 note = null
+                wakeSentAt = null
                 Diag.log(
                     "cast-target",
                     "$label: answered ${clock() - startedAt}ms after the wake" + evidence()?.let { " [$it]" }.orEmpty(),
@@ -212,22 +216,36 @@ internal class SteppedPower(
         false
     }
 
-    override suspend fun switchOff(): String? = lock.withLock {
+    override suspend fun switchOff(): OffAnswer = lock.withLock {
         val way = off?.takeIf { it.available }
         if (way == null) {
             Diag.warn("cast-target", "$label: switch off asked, but Totum has no way to do it")
-            return@withLock "Totum has no way to switch it off"
+            return@withLock OffAnswer.NO_WAY
         }
+        letTheWakeArrive()
         Diag.log("cast-target", "$label: switching it off (${way.name})")
-        val why = way.run()
-        if (why == null) {
-            power = TargetPower.ASLEEP
-            offSettledUntil = clock() + OFF_SETTLE_MS
-            Diag.log("cast-target", "$label: off now (${way.name}); power is ASLEEP")
-        } else {
-            Diag.warn("cast-target", "$label: ${way.name} failed: $why")
+        val answer = way.run()
+        when (answer) {
+            OffAnswer.Off -> {
+                power = TargetPower.ASLEEP
+                offSettledUntil = clock() + OFF_SETTLE_MS
+                Diag.log("cast-target", "$label: off now (${way.name}); power is ASLEEP")
+            }
+            OffAnswer.Asked -> Diag.warn(
+                "cast-target",
+                "$label: ${way.name} was asked, and nothing says whether it is off; power stays ${power.name}",
+            )
+            is OffAnswer.Failed -> Diag.warn("cast-target", "$label: ${way.name} failed: ${answer.why}")
         }
-        why
+        answer
+    }
+
+    /** A TV that was sent a wake still says it is off for some seconds, and then comes on. */
+    private suspend fun letTheWakeArrive() {
+        val sentAt = wakeSentAt ?: return
+        while (clock() - sentAt < WAKE_ARRIVES_MS && !answers() && !unsure()) pause(POLL_MS)
+        Diag.log("cast-target", "$label: a wake was sent ${clock() - sentAt}ms before this switch off")
+        wakeSentAt = null
     }
 
     override fun watch(everyMs: Long) {
@@ -264,6 +282,7 @@ internal class SteppedPower(
         )
         immediate.forEach { runStep(it, "the wake") }
         sentWake = immediate.isNotEmpty()
+        if (sentWake) wakeSentAt = clock()
         return true
     }
 
@@ -290,5 +309,6 @@ internal class SteppedPower(
         const val WAKE_TIMEOUT_MS = 25_000L
         const val POLL_MS = 1_000L
         const val OFF_SETTLE_MS = 10_000L
+        const val WAKE_ARRIVES_MS = 20_000L
     }
 }

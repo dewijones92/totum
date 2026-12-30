@@ -4,8 +4,10 @@ import com.dewijones92.totum.cli.serve.power.Adb
 import com.dewijones92.totum.cli.serve.power.AdbStartApp
 import com.dewijones92.totum.cli.serve.power.AdbWakeStick
 import com.dewijones92.totum.cli.serve.power.CecNudge
+import com.dewijones92.totum.cli.serve.power.CecStandby
 import com.dewijones92.totum.cli.serve.power.CecWakeStep
 import com.dewijones92.totum.cli.serve.power.DevicePower
+import com.dewijones92.totum.cli.serve.power.OffInTwoWays
 import com.dewijones92.totum.cli.serve.power.OkWebOsDial
 import com.dewijones92.totum.cli.serve.power.PhoneLooks
 import com.dewijones92.totum.cli.serve.power.PowerOff
@@ -189,7 +191,7 @@ internal class DevicePowers(
         } else {
             emptyList()
         }
-        val off: PowerOff? = webos?.let(::WebOsPowerOff)
+        val off: PowerOff? = webos?.let { withCecAfter(device, WebOsPowerOff(it), probe) }
             ?: if (shown != null && display != null) SwitchOffDisplay(display, shown.display) else null
         if (wake.isEmpty() && ready.isEmpty() && off == null) return null
         return SteppedPower(
@@ -232,13 +234,25 @@ internal class DevicePowers(
         }
     }
 
+    private fun sticksShownOn(device: KnownDevice): List<KnownDevice> = config.shownOn.entries
+        .filter { (stickId, shown) -> castIdOf(shown.display) == device.id && stickId in config.adb }
+        .mapNotNull { (stickId, _) -> byId[stickId] }
+
+    private fun withCecAfter(device: KnownDevice, first: PowerOff, probe: TvPowerProbe): PowerOff {
+        val stick = sticksShownOn(device).firstOrNull() ?: return first
+        val adb = Adb(config.adb.getValue(stick.id).address, config.shell, config.adbBinary)
+        val isOff: suspend () -> Boolean? = {
+            val on = probe.answers()
+            if (!on && probe.unsure) null else !on
+        }
+        val timing = config.timing
+        return OffInTwoWays(device.name, first, CecStandby(stick.name, adb), isOff, timing.pause, timing.clock)
+    }
+
     private fun cecStepsFor(device: KnownDevice, hasWol: Boolean, signOfLife: suspend () -> String?): List<WakeStep> =
-        config.shownOn.entries
-            .filter { (stickId, shown) -> castIdOf(shown.display) == device.id && stickId in config.adb }
-            .mapNotNull { (stickId, _) ->
-                val stick = byId[stickId] ?: return@mapNotNull null
-                val nudge = nudgeFor(stickId) ?: return@mapNotNull null
-                val after = if (hasWol) config.timing.cecAfterWolMs else 0L
-                CecWakeStep(device.name, stick.name, nudge, after, signOfLife)
-            }
+        sticksShownOn(device).mapNotNull { stick ->
+            val nudge = nudgeFor(stick.id) ?: return@mapNotNull null
+            val after = if (hasWol) config.timing.cecAfterWolMs else 0L
+            CecWakeStep(device.name, stick.name, nudge, after, signOfLife)
+        }
 }

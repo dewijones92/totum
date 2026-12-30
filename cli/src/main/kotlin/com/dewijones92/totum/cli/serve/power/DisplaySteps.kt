@@ -13,6 +13,8 @@ internal class ShownOnStep(
 
     override val note: String = "📺 Switching $displayLabel on…"
 
+    override val wakes: String? get() = displayLabel.takeIf { display.power == TargetPower.ASLEEP }
+
     override suspend fun run(): Boolean {
         val woke = display.ensureAwake()
         val power = display.power
@@ -43,5 +45,5 @@ internal class SwitchOffDisplay(
 
     override val available: Boolean get() = display.canSwitchOff
 
-    override suspend fun run(): String? = display.switchOff()
+    override suspend fun run(): OffAnswer = display.switchOff()
 }

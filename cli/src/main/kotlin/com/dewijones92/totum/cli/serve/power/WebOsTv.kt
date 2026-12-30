@@ -10,8 +10,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal class WebOsFault(message: String) : IOException(message)
+
+internal class WebOsSilent(message: String) : IOException(message)
 
 internal sealed interface Registration {
     class Registered(val clientKey: String?) : Registration
@@ -73,6 +76,8 @@ internal class WebOsSession(
         line.send(WebOsWire.request(id, uri, payload))
         val answer = try {
             await { WebOsReply.id(it) == id }
+        } catch (e: WebOsSilent) {
+            throw e
         } catch (e: IOException) {
             return endedWithoutAnswer(uri, closeMeansDone, e)
         }
@@ -116,7 +121,7 @@ internal class WebOsSession(
     }
 
     private fun next(): JsonObject =
-        line.receive(responseMs) ?: throw IOException("the TV did not answer in ${responseMs}ms")
+        line.receive(responseMs) ?: throw WebOsSilent("the TV did not answer in ${responseMs}ms")
 
     companion object {
         const val RESPONSE_MS = 8_000L
@@ -161,27 +166,47 @@ internal class WebOsTv(
         return state
     }
 
-    /** Null when the TV is off, also when it already was: a turnOff may switch a TV in standby on. */
-    suspend fun powerOff(): String? {
-        var sent = false
-        val failure = ask { session ->
-            if (!alreadyOff(session)) {
-                session.request(WebOsWire.POWER_OFF, closeMeansDone = true)
-                sent = true
-            }
-        }.reason()
-        if (sent) switchedOffAtMs = now()
-        return failure
+    /** Off also when it already was: a turnOff may switch a TV in standby on, so it is not sent twice blindly. */
+    suspend fun powerOff(): OffAnswer {
+        val began = now()
+        val sent = AtomicBoolean(false)
+        var outcome = turnOff(sent)
+        if (outcome is Outcome.Unavailable && outcome.mayPass && now() - began < TRY_AGAIN_WITHIN_MS) {
+            Diag.log("webos", "$label: switch off, a second try after ${now() - began}ms (${outcome.why})")
+            outcome = turnOff(sent)
+        }
+        val answer = when {
+            outcome is Outcome.Value -> if (outcome.value) OffAnswer.Off else OffAnswer.Asked
+            outcome is Outcome.Unavailable && !(sent.get() && outcome.mayPass) -> OffAnswer.Failed(outcome.why)
+            else -> OffAnswer.Asked
+        }
+        if (sent.get() && answer !is OffAnswer.Failed) switchedOffAtMs = now()
+        return answer
     }
 
-    private fun alreadyOff(session: WebOsSession): Boolean {
+    /** Whether it is off for certain. */
+    private suspend fun turnOff(sent: AtomicBoolean): Outcome<Boolean> = ask(patient = true) { session ->
+        val off = alreadyOff(session, sentBefore = sent.get())
+        if (off == false) {
+            sent.set(true)
+            session.request(WebOsWire.POWER_OFF, closeMeansDone = true)
+        }
+        off != null
+    }
+
+    /** Null when a turnOff was sent before and the TV does not say what came of it. */
+    private fun alreadyOff(session: WebOsSession, sentBefore: Boolean): Boolean? {
         val state = try {
             panelState(session)
         } catch (e: WebOsClosedByTv) {
             throw e
         } catch (e: IOException) {
-            Diag.log("webos", "dewidebug $label: its power state could not be read (${e.message}); turnOff is sent")
-            return false
+            Diag.log(
+                "webos",
+                "dewidebug $label: its power state could not be read (${e.message}); " +
+                    if (sentBefore) "turnOff is not sent again" else "turnOff is sent",
+            )
+            return if (sentBefore) null else false
         }
         val off = state in WebOsWire.OFF
         Diag.log(
@@ -217,19 +242,23 @@ internal class WebOsTv(
     private sealed interface Outcome<out T> {
         class Value<T>(val value: T) : Outcome<T>
 
-        class Unavailable(val why: String) : Outcome<Nothing>
+        class Unavailable(val why: String, val mayPass: Boolean = false) : Outcome<Nothing>
     }
 
     private fun Outcome<*>.reason(): String? = (this as? Outcome.Unavailable)?.why
 
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun <T> ask(block: (WebOsSession) -> T): Outcome<T> = withContext(Dispatchers.IO) {
+    private suspend fun <T> ask(
+        patient: Boolean = false,
+        block: (WebOsSession) -> T,
+    ): Outcome<T> = withContext(Dispatchers.IO) {
         val key = keys.read() ?: return@withContext unavailable("it has not been paired: run totum webos-pair")
         if (key.clientKey == refusedKey) {
             return@withContext unavailable("it refused the stored key earlier; run totum webos-pair again")
         }
         try {
-            dial.open(key.cert).use { line ->
+            val opened = if (patient) dial.openPatiently(key.cert) else dial.open(key.cert)
+            opened.use { line ->
                 val session = WebOsSession(line)
                 when (val registered = session.register(key.clientKey, WebOsWire.PAIRING_PROMPT)) {
                     is Registration.Registered -> {
@@ -248,7 +277,7 @@ internal class WebOsTv(
         } catch (e: WebOsClosedByTv) {
             closedByTv(e)
         } catch (e: IOException) {
-            unavailable("it could not be reached: ${e.message}")
+            unavailable("it could not be reached: ${e.message}", mayPass = true)
         } catch (e: CancellationException) {
             throw e
         } catch (e: RuntimeException) {
@@ -260,29 +289,32 @@ internal class WebOsTv(
     private fun closedByTv(e: WebOsClosedByTv): Outcome.Unavailable {
         val sinceSwitchOffMs = switchedOffAtMs?.let { now() - it }
         if (sinceSwitchOffMs == null || sinceSwitchOffMs > SWITCH_OFF_WINDOW_MS) {
-            return unavailable("it could not be reached: ${e.message}")
+            return unavailable("it could not be reached: ${e.message}", mayPass = true)
         }
         Diag.log(
             "webos",
             "$label: the TV closed the connection as it switched off (code ${e.code}, ${sinceSwitchOffMs}ms after " +
                 "Totum switched it off); webOS control is not marked unavailable",
         )
-        return Outcome.Unavailable("the TV closed the connection as it switched off")
+        return Outcome.Unavailable("the TV closed the connection as it switched off", mayPass = true)
     }
 
-    private fun unavailable(why: String): Outcome.Unavailable {
+    private fun unavailable(why: String, mayPass: Boolean = false): Outcome.Unavailable {
         if (why != lastUnavailable) Diag.warn("webos", "$label: webOS control unavailable, $why")
         lastUnavailable = why
-        return Outcome.Unavailable(why)
+        return Outcome.Unavailable(why, mayPass)
     }
 }
 
 private const val SWITCH_OFF_WINDOW_MS = 2 * 60_000L
+
+/** A phone waits 60 s for the whole answer, and a second way may come after this one. */
+private const val TRY_AGAIN_WITHIN_MS = 15_000L
 
 internal class WebOsPowerOff(private val tv: WebOsTv) : PowerOff {
     override val name: String = "webOS system/turnOff"
 
     override val available: Boolean get() = tv.paired
 
-    override suspend fun run(): String? = tv.powerOff()
+    override suspend fun run(): OffAnswer = tv.powerOff()
 }

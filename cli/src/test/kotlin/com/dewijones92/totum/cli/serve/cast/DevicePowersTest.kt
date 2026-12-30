@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.cli.serve.power.DevicePower
 import com.dewijones92.totum.cli.serve.power.FakeAdb
 import com.dewijones92.totum.cli.serve.power.FakeSsapServer
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.cli.serve.power.OkWebOsDial
 import com.dewijones92.totum.cli.serve.power.WakeSender
 import com.dewijones92.totum.cli.serve.power.WebOsKey
@@ -223,12 +224,12 @@ class DevicePowersTest {
     fun `a paired webOS TV can be switched off and a TV that was never paired cannot`() = runBlocking {
         val unpaired = powers(config(webos = "LG TV=127.0.0.1")).of("LG TV")!!
         assertFalse(unpaired.canSwitchOff)
-        assertEquals("Totum has no way to switch it off", unpaired.switchOff())
+        assertEquals(OffAnswer.NO_WAY, unpaired.switchOff())
 
         pairTv()
         val paired = powers(config(webos = "LG TV=127.0.0.1")).of("LG TV")!!
         assertTrue(paired.canSwitchOff)
-        assertNull(paired.switchOff())
+        assertEquals(OffAnswer.Off, paired.switchOff())
         assertTrue(tv.uris().contains("ssap://system/turnOff"))
         assertEquals(TargetPower.ASLEEP, paired.power)
     }
@@ -280,7 +281,7 @@ class DevicePowersTest {
             val input = tv.requests.first { it["uri"]?.toString()?.contains("tv/switchInput") == true }
             assertTrue(input.toString(), input.toString().contains("HDMI_1"))
 
-            assertNull(power.switchOff())
+            assertEquals(OffAnswer.Off, power.switchOff())
             assertTrue(tv.uris().contains("ssap://system/turnOff"))
         }
 
@@ -679,6 +680,24 @@ class DevicePowersTest {
         assertTrue(power.ensureAwake())
 
         assertEquals(listOf("sleep", "wake"), events)
+    }
+
+    @Test
+    fun `a stick that runs says that a start would wake the TV it is shown on, only while that sleeps`() = runBlocking {
+        pairTv()
+        kodiListener = listening(kodiPort)
+        tv.powerState = "Active Standby"
+        val powers = powers(
+            config(adbSpec = kodiAdb, apps = kodiApp, shown = "Kodi=LG TV@HDMI_1", webos = "LG TV=127.0.0.1"),
+        )
+        val kodi = powers.of("Kodi")!!
+        val lg = powers.of("LG TV")!!
+
+        refreshedTo(lg, TargetPower.ASLEEP)
+        assertEquals("LG TV", kodi.alsoWakes)
+        tv.powerState = "Active"
+        refreshedTo(lg, TargetPower.ON)
+        assertNull(kodi.alsoWakes)
     }
 
     private companion object {

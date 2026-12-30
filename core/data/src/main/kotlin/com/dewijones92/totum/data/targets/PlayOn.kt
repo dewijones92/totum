@@ -13,6 +13,9 @@ public data class PlayOnOption(
     val id: String get() = target.id
     val isPhone: Boolean get() = target.kind == TargetKind.PHONE
     val wakesWhenPicked: Boolean get() = power == TargetPower.ASLEEP && !switchedOnByHand
+
+    /** Also while it wakes, and while nobody knows. */
+    val offersSwitchOff: Boolean get() = canSwitchOff && power != TargetPower.ASLEEP
     val hint: PlayOnHint
         get() = when {
             plays == TargetPlays.JELLYFIN_ONLY ->

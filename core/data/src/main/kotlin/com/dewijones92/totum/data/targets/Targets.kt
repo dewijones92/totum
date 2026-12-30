@@ -211,6 +211,8 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val lastStart: TargetStartTimes? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val startsAt: Map<String, Long> = emptyMap(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val carriedOn: CarriedOn? = null,
+    /** The TV this device is shown on, when that one sleeps and a start here would wake it. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val alsoWakes: String? = null,
     /** As [SendingText] writes it, so a word that only a newer Pi knows never costs a phone the rest of the state. */
     @SerialName("sending") @EncodeDefault(EncodeDefault.Mode.NEVER) val sendingText: String? = null,
 ) {
