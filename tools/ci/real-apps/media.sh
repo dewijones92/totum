@@ -21,6 +21,9 @@ film() {
 }
 song() { make -f lavfi -i "sine=frequency=$3" -t "$2" "${sound[@]}" -metadata title="$1" "$1.m4a"; }
 film "Film with seconds" 120 440
+# DTS is never sent as it is, so Totum makes this sound itself. It is so quiet that a boost has much to lift.
+make -f lavfi -i "color=0x007800:size=1280x720:rate=25,$second" -f lavfi -i "sine=frequency=440,volume=-30dB" -t 120 \
+    "${h264[@]}" -c:a dca -strict -2 -b:a 768k -ar 48000 -ac 2 -metadata title="Film with a quiet sound" "Film with a quiet sound.mkv"
 song "Song of one note" 60 330
 song "First of two" 30 262
 song "Song that is gone" 20 294

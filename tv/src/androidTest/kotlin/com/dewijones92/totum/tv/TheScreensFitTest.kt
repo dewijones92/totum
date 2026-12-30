@@ -12,9 +12,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.control.CannotPlay.Part
 import com.dewijones92.totum.playback.cast.control.CannotPlay.Why
+import com.dewijones92.totum.playback.cast.tv.KnownPhone
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
+import com.dewijones92.totum.playback.cast.tv.TvStay
 import com.dewijones92.totum.playback.cast.tv.dlna.Sender
 import com.dewijones92.totum.playback.cast.tv.eventually
 import com.dewijones92.totum.theme.TotumTheme
@@ -66,7 +68,7 @@ class TheScreensFitTest {
 
     @Composable
     private fun Screen(home: TvHome, face: TvFace, network: TvNetwork = TvNetwork.THERE) =
-        TvScreen(face, null, network, 0L, 0L, home.ready, home.others, {}, {}, {}, { _, _ -> })
+        TvScreen(face, null, network, 0L, 0L, home.ready, home.others, {}, {}, {}, {}, { _, _ -> })
 
     private fun ActivityScenario<TvActivity>.fails(
         name: String,
@@ -91,9 +93,10 @@ class TheScreensFitTest {
         try {
             senders.forEach(others::allow)
             val switches = listOf("Always ready", "Other apps may send")
-            val buttons = switches + listOf("Forget the 2 phones", "A laptop", LONG_PHONE, "Back")
+            val phones = listOf("Forget A phone", "a visit, over by itself on")
+            val buttons = switches + "Forget everything here" + phones + listOf("A laptop", "10.0.0.6", "Back")
             shows(name, switches + SETTINGS, buttons) {
-                Settings(2, it.ready, it.others, {}, {}, {})
+                Settings(PHONES, it.ready, it.others, {}, {}, {}, {})
             }
         } finally {
             senders.forEach { others.forget(it.address) }
@@ -101,11 +104,11 @@ class TheScreensFitTest {
     }
 
     private fun everyScreen(size: String) = ActivityScenario.launch(TvActivity::class.java).use { tv ->
-        tv.waits("tv-waiting-always-ready$size", TvFace.Waiting("Living room", 2), TvNetwork.THERE)
-        tv.waits("tv-waiting-everything$size", TvFace.Waiting(LONG, 2, LONG_PHONE), TvNetwork.THERE)
-        tv.waits("tv-waiting-everything-chinese$size", TvFace.Waiting(CHINESE, 2, CHINESE), TvNetwork.THERE)
-        tv.waits("tv-waiting-long-name$size", TvFace.Waiting(LONG, 2), TvNetwork.THERE)
-        tv.waits("tv-waiting-not-heard$size", TvFace.Waiting(LONG, 2), TvNetwork.NOT_HEARD)
+        tv.waits("tv-waiting-always-ready$size", TvFace.Waiting("Living room", PHONES), TvNetwork.THERE)
+        tv.waits("tv-waiting-everything$size", TvFace.Waiting(LONG, PHONES, LONG_PHONE), TvNetwork.THERE)
+        tv.waits("tv-waiting-everything-chinese$size", TvFace.Waiting(CHINESE, PHONES, CHINESE), TvNetwork.THERE)
+        tv.waits("tv-waiting-long-name$size", TvFace.Waiting(LONG, PHONES), TvNetwork.THERE)
+        tv.waits("tv-waiting-not-heard$size", TvFace.Waiting(LONG, PHONES), TvNetwork.NOT_HEARD)
         val answers = listOf("Open that page", "Not now")
         tv.shows("tv-ask$size", answers + "May Totum TV open by itself", answers) {
             Ask(TvAsk.OPEN_THE_PAGE, it.ready)
@@ -143,7 +146,7 @@ class TheScreensFitTest {
         fun ok() = instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
         onMain { if (!ready.wanted) ready.turn() }
         tv.shows("tv-switch-on", listOf(SETTINGS), listOf("ready: on")) {
-            Settings(2, it.ready, it.others, {}, {}, {})
+            Settings(PHONES, it.ready, it.others, {}, {}, {}, {})
         }
 
         ok()
@@ -172,7 +175,7 @@ class TheScreensFitTest {
 
     @Test
     fun theRemoteOpensTheSettingsAndBackLeavesThem() = ActivityScenario.launch(TvActivity::class.java).use { tv ->
-        tv.waits("tv-settings-closed", TvFace.Waiting("Living room", 0), TvNetwork.THERE)
+        tv.waits("tv-settings-closed", TvFace.Waiting("Living room"), TvNetwork.THERE)
 
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
         eventually("the settings are open") { isChosen("Always ready") }
@@ -186,6 +189,10 @@ class TheScreensFitTest {
         const val SETTINGS = "Settings"
         const val LONG = "The big television in the living room upstairs, beside the window"
         const val LONG_PHONE = "The telephone with the longest name of all"
+        val PHONES = listOf(
+            KnownPhone("a", "A phone", TvStay.Mine),
+            KnownPhone("b", LONG_PHONE, TvStay.Visit(untilMs = 1_798_592_700_000L)),
+        )
         const val CHINESE = "樓上客廳窗戶旁邊那台最大的電視機樓上客廳窗戶旁邊那台最大的電視機"
     }
 }

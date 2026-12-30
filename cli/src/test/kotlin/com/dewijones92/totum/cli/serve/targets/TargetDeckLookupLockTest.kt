@@ -2,11 +2,11 @@ package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.QueueMode
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.playback.SoundSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

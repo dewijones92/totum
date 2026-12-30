@@ -44,7 +44,7 @@ class EveryFilmIsSeenTest {
         scenario = ActivityScenario.launch(TvActivity::class.java)
         eventually("the TV answers at its port", SLOW_MS) { calls.about() is TvAnswer.Yes }
         tvId = (calls.about() as TvAnswer.Yes).value.id
-        home.receiver.forgetPhones()
+        home.receiver.forgetEverything()
         eventually("it waits for a phone") { home.face is TvFace.Waiting }
         val asked = (calls.startPairing(phone.id, phone.name) as TvAnswer.Yes).value
         eventually("the PIN is on the screen") { pin() != null }

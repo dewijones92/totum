@@ -77,11 +77,16 @@ internal class SendingFacts(
         }
     }
 
-    /** A sound that goes as it is hears nothing of the boost, and the device may not ask for more for a long time. */
-    fun boostSwitched(mediaId: String) = about(mediaId) {
-        val goesAsItIs = (sound as? Part.Sent)?.made == Made.AsItIs
-        Diag.log("cast", "dewidebug $mediaId: boost=${boosts(mediaId)} now; its sound goes as it is=$goesAsItIs")
-        if (goesAsItIs) copy(without = boostLeftOut(mediaId) + without.filter { it.extra != Extra.BOOST }) else this
+    /**
+     * A sound that goes as it is hears nothing of the boost, and the device may not ask for more for a long time. While
+     * [mediaId] plays, the device can have the one after it already, so that one is told too.
+     */
+    fun boostSwitched(mediaId: String) = tell(mediaId) {
+        aboutEach { id ->
+            val goesAsItIs = (sound as? Part.Sent)?.made == Made.AsItIs
+            Diag.log("cast", "dewidebug $id: boost=${boosts(id)} now; its sound goes as it is=$goesAsItIs")
+            if (goesAsItIs) copy(without = boostLeftOut(id) + without.filter { it.extra != Extra.BOOST }) else this
+        }
     }
 
     fun boostLeftOut(mediaId: String): List<Without> =

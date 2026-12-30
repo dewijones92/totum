@@ -8,6 +8,7 @@ import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.CastProblem
 import com.sun.net.httpserver.HttpServer
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.URL
@@ -16,6 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 internal class FakeAudioEngine(
     private val durationUs: Long = 10_000_000,
     private val segments: Int = 3,
+    private var failures: Int = 0,
 ) : AudioEngine {
     var closed = false
     val plans = mutableListOf<TranscodePlan>()
@@ -24,6 +26,7 @@ internal class FakeAudioEngine(
     override fun silentFrame(format: AacFormat) = byteArrayOf(9, 9, 9)
     override fun transcode(plan: TranscodePlan, sink: TranscodeSink) {
         plans += plan
+        if (failures-- > 0) throw IOException("the source broke off")
         for (i in plan.first until plan.first + segments) {
             if (sink.stale()) return
             val tvEnd = plan.samplesToUs((i + 1) * plan.segmentSamples)

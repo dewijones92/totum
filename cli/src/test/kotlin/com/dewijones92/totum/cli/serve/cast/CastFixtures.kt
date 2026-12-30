@@ -32,11 +32,11 @@ internal class CastFixtures {
         ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=$seconds", "-ar", "22050", "-ac", "1", it.path)
     }
 
-    fun toneSilenceTone(name: String): File = File(dir, name).also {
+    fun toneSilenceTone(name: String, seconds: Int = 3): File = File(dir, name).also {
         ffmpeg(
-            "-f", "lavfi", "-i", "sine=frequency=440:duration=3",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=$seconds",
             "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono",
-            "-f", "lavfi", "-i", "sine=frequency=330:duration=3",
+            "-f", "lavfi", "-i", "sine=frequency=330:duration=$seconds",
             "-filter_complex", "[1:a]atrim=duration=4[s];[0:a][s][2:a]concat=n=3:v=0:a=1",
             "-ar", "22050", "-ac", "1", it.path,
         )

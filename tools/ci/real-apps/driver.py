@@ -13,6 +13,7 @@ import os
 import pathlib
 import re
 import socket
+import statistics
 import struct
 import subprocess
 import sys
@@ -28,6 +29,10 @@ HEADER_PX = 380
 SWIPE_AGAIN_S = 2.0
 FILM_S = 120
 HANDED_OVER = "Back to phone$"
+LOOKS_BACK = 20
+CLEARLY_LOUDER_DB = 8
+# A receiver has two pieces of four seconds ahead, so what it gets without being sent the film again is heard later.
+HEARD_WITHIN_S = 8
 
 
 class Covered(Exception):
@@ -163,6 +168,25 @@ def second_on(picture, wide=0.25):
     return second
 
 
+def loudness_in(said):
+    """How loud what Android plays is, in dB under the loudest there is, by its own notes (`dumpsys media.audio_flinger`):
+    the middle one of the last ones it wrote down, about a second of them. The click of a tap is louder than a quiet film,
+    but it is over in a few of them. None when it wrote nothing down."""
+    newest = None
+    for part in said.split("Signal power history")[1:]:
+        lines = []
+        for line in part.splitlines()[1:]:
+            if not re.fullmatch(r"[\s\d:.\-\[\]a-z()]*", line) or not re.search(r"-?\d+\.\d", line):
+                break
+            lines.append(line)
+        when = re.findall(r"\d\d-\d\d \d\d:\d\d:\d\d\.\d+", " ".join(lines))
+        clean = re.sub(r"\d\d-\d\d \d\d:\d\d:\d\d\.\d+|sum\([^)]*\)", " ", " ".join(lines))
+        powers = [float(power) for power in re.findall(r"-?\d+\.\d+", clean)]
+        if when and powers and (newest is None or when[-1] > newest[0]):
+            newest = when[-1], statistics.median(powers[-LOOKS_BACK:])
+    return newest and newest[1]
+
+
 def uid_of(app):
     found = re.search(rf"package:{re.escape(app)} uid:(\d+)", shell(f"pm list packages -U {app}"))
     return int(found.group(1)) if found else None
@@ -187,6 +211,11 @@ def asked_for_at(log):
         elif asked and asked.group(1) == given:
             reached = address
     return reached
+
+
+def times_sent_again(log):
+    """How often Totum sent what plays there once more because of a new choice, by its own log."""
+    return len(re.findall(r"\[cast\] dewidebug \S+: sent again, because ", log))
 
 
 def crash_in(log, mark):
@@ -294,7 +323,7 @@ class Bench:
 
     def bring_media(self):
         for file in sorted(self.media.glob("*.m*")):
-            adb("push", str(file), f"/sdcard/{'Movies' if file.suffix == '.mp4' else 'Music'}/")
+            adb("push", str(file), f"/sdcard/{'Music' if file.suffix == '.m4a' else 'Movies'}/")
         shell("content call --uri content://media --method scan_volume --arg external_primary")
         for kind in ("video", "audio"):
             listed = shell(f"content query --uri content://media/external/{kind}/media --projection _id:_display_name")
@@ -462,9 +491,12 @@ class Bench:
     def sound_runs(self, missing):
         wait_for(missing, lambda: sounding(self.receiver_uid))
 
+    def totum_wrote(self):
+        return shell(f"logcat -d -s dewidebug:I --pid=$(pidof {TOTUM})")
+
     def right_address(self):
         found = wait_for("Totum's log has no request from the receiver for what it was given last",
-                         lambda: asked_for_at(shell(f"logcat -d -s dewidebug:I --pid=$(pidof {TOTUM})")))
+                         lambda: asked_for_at(self.totum_wrote()))
         self.note(f"the receiver reached the phone at {found}")
         if found != self.address:
             raise Red(f"the receiver was given {found}, but other devices reach this phone at {self.address}")
@@ -492,6 +524,9 @@ class Bench:
             self.note(f"the first picture was second {seen[0][1]} at {clock[0]}, and second {first} came at {clock[-1]}, "
                       f"{seen[-1][0] - seen[0][0]:.1f} s later")
         return first
+
+    def loudness(self):
+        return loudness_in(shell("dumpsys media.audio_flinger"))
 
     # The journeys.
 
@@ -559,6 +594,56 @@ class Bench:
                   f"{self.hands.says(TOTUM, '^(Play|Pause)$')}")
         if not before - 3 <= now <= before + 12:
             raise Red(f"the receiver was at second {before} when it was let go, and the phone is at {now:.1f}")
+
+    def a_boost_is_heard_in_the_same_film(self):
+        """The boost that is pressed while the film plays there is heard at once, from the same place (ADR 351).
+
+        What is measured is all the sound that Android puts out, while only the receiver plays: not a loudspeaker."""
+        self.fresh()
+        self.open_file("Film with a quiet sound")
+        self.choose_receiver()
+        self.is_shown("video", "Film with a quiet sound")
+        self.film_runs()
+        self.sound_runs(f"the film has no sound running on {self.receiver.name}")
+        (self.out / "how-loud.txt").write_text(shell("dumpsys media.audio_flinger"))
+        quiet = wait_for("Android does not say how loud the film is", self.loudness, 10)
+        self.hands.press(TOTUM, "Film with a quiet sound", "the bar at the bottom, to open the player")
+        self.hands.press_further_down(TOTUM, "^(Volume boost$|Boost · )", "the boost button", lambda: None)
+        self.keep("the choices of the boost")
+        sent_before = times_sent_again(self.totum_wrote())
+        second, pressed = wait_for("the film shows no second", self.film_second), time.monotonic()
+        self.hands.press(TOTUM, "^🔊 Auto$", "the choice Auto")
+        loudest, said, heard_at = quiet, set(), None
+
+        def is_louder():
+            nonlocal loudest, heard_at
+            loudest = max(loudest, self.loudness() or quiet)
+            if loudest >= quiet + CLEARLY_LOUDER_DB:
+                heard_at = self.film_second()
+                return True
+            said.update(text for text in self.hands.texts(TOTUM) if "Boost · " in text)
+            return False
+        try:
+            wait_for(lambda: f"the film was at {quiet:.1f} dB before the boost and never louder than {loudest:.1f} dB "
+                     f"after it; the button said {sorted(said)}", is_louder, 40)
+        finally:
+            (self.out / "how-loud-after.txt").write_text(shell("dumpsys media.audio_flinger"))
+        took = time.monotonic() - pressed
+        self.note(f"{quiet:.1f} dB before the boost, {loudest:.1f} dB {took:.1f} s after it was pressed at second {second}, "
+                  f"and the film was at second {heard_at}; the button said {sorted(said)}")
+        if heard_at is None or heard_at > second + HEARD_WITHIN_S:
+            raise Red(f"the boost was pressed at second {second} of the film and only heard at second {heard_at}, "
+                      f"after what {self.receiver.name} had fetched before")
+        # A receiver with little in hand gets the new sound soon by itself, and that proves nothing. Android drops the
+        # oldest lines of a full log, so fewer than before is no sign of a new one either.
+        if times_sent_again(self.totum_wrote()) <= sent_before:
+            raise Red(f"the film got louder at second {heard_at}, but Totum did not send it again")
+        first = self.film_runs(max(second - 2, 0), int(second + took + 10))
+        self.note(f"the film went on at second {first}, at {self.loudness() or quiet:.1f} dB")
+        self.is_shown("video", "Film with a quiet sound")
+        self.sound_runs("the sound is gone after the boost")
+        wait_for(lambda: f"the button still says {self.hands.says(TOTUM, 'Boost · ')}",
+                 lambda: self.hands.says(TOTUM, "^Boost · 🔊 Auto$"), 15)
 
     def a_queue_of_two_goes_on_by_itself(self):
         if self.last_was_red:
@@ -663,7 +748,8 @@ class Bench:
 
     def run(self, rounds):
         only_where_counted = [self.a_slow_receiver_tapped_twice_gets_the_song_once]
-        journeys = [self.a_song_plays, self.a_film_plays_with_its_picture, self.pause_jump_and_leave_the_app,
+        journeys = [self.a_song_plays, self.a_boost_is_heard_in_the_same_film,
+                    self.a_film_plays_with_its_picture, self.pause_jump_and_leave_the_app,
                     self.let_go_of_the_receiver, self.a_queue_of_two_goes_on_by_itself,
                     *(only_where_counted if self.receiver.counts_what_it_is_given else []),
                     self.an_item_that_is_gone_is_passed_over, self.after_the_last_item_nothing_starts_again]
