@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Architecture decision records
@@ -350,3 +350,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 351 | [A new choice is heard on the TV at once](0351-a-new-choice-is-heard-on-the-tv-at-once.md) | Accepted |
 | 352 | [The kids' story grows with the child, for each kind of movement by itself](0352-the-kids-story-grows-with-the-child.md) | Accepted |
 | 353 | [A visited TV forgets the phone by itself](0353-a-visited-tv-forgets-the-phone-by-itself.md) | Accepted |
+| 359 | [A phone that is not at home asks before it wakes a device, and a wake can be taken back](0359-a-phone-that-is-not-at-home-asks-before-it-wakes-a-device.md) | Accepted |

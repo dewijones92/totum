@@ -25,6 +25,8 @@ internal enum class NoticeKind(val slug: String, val code: Int) {
     TIMER_ENDED("timer-ended", 7_900_014),
     TIMER_ACTION("timer-action", 7_900_015),
     CLOCK_PAGE("clock-page", 7_900_016),
+    WOKEN_DEVICE("woken-device", 7_900_017),
+    WOKEN_OFF("woken-off", 7_900_018),
 }
 
 internal data class NoticeKey(val kind: NoticeKind, val key: String) {

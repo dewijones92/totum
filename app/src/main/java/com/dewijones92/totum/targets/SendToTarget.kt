@@ -42,6 +42,7 @@ class SendToTarget(
                 "group=${plan.groupTitle}; the phone pauses and lets them go once the target has them",
         )
         scope.launch {
+            if (targets.leavesAsleep(targetId, plan.request(targets.requesterNow()))) return@launch
             operations.track("send:$targetId", OperationKind.SEND_TO_TARGET, label) {
                 val waiting = targets.places?.whereADeviceStarts(plan.startItemId)
                 val startAtMs = waiting ?: plan.startAtMs

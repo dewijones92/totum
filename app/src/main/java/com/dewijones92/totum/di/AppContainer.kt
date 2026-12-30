@@ -512,6 +512,11 @@ import com.dewijones92.totum.targets.phoneNow
 import com.dewijones92.totum.targets.queuePlayedOn
 import com.dewijones92.totum.targets.startOnADevice
 import com.dewijones92.totum.targets.tallestWhereItPlays
+import com.dewijones92.totum.targets.wake.ContextWakeWords
+import com.dewijones92.totum.targets.wake.WakeGate
+import com.dewijones92.totum.targets.wake.Wakes
+import com.dewijones92.totum.targets.wake.WayBack
+import com.dewijones92.totum.targets.wake.WorkManagerLaterLook
 import com.dewijones92.totum.targets.withPlayOn
 import com.dewijones92.totum.targets.withTargetColours
 import com.dewijones92.totum.tell.TakenBackAloud
@@ -1367,6 +1372,21 @@ class DefaultAppContainer(
         TrailNavigation(PlayTrail(PrefsTrailStore(context)), playbackQueue, applicationScope)
     }
 
+    private val homeWifi by lazy { HomeWifiPhoneFiles(controller = playbackController) }
+
+    private val wakes by lazy {
+        Wakes(
+            WakeGate(
+                onHomeLan = homeWifi::onHomeWifi,
+                childHasIt = { kidLock.locked.value },
+                words = ContextWakeWords(context),
+                tell = { teller.failed(it, "targets") },
+                nowMs = SystemClock::elapsedRealtime,
+            ),
+            WayBack(WorkManagerLaterLook(context), SystemClock::elapsedRealtime),
+        )
+    }
+
     override val targets: TargetsRepository by lazy {
         val client = appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
             TargetsClient(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.tokenAt(base) })
@@ -1384,7 +1404,8 @@ class DefaultAppContainer(
             unmetered = { !networkHealth.now().metered },
             resumePointMs = ::resumePointFor,
             handOver = resolveHandOver::offer,
-            phoneFiles = HomeWifiPhoneFiles(controller = playbackController),
+            phoneFiles = homeWifi,
+            nowMs = SystemClock::elapsedRealtime,
             playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
             playCursor = PrefsPlayCursor(context, appPreferences.settings.value.homeServerBase),
             known = KnownItems.inOrder(
@@ -1398,6 +1419,7 @@ class DefaultAppContainer(
             placesToSend = PlacesToSend(placesFromDevices, { randomStarts.peek(it) != null }) { playStatesNow.value },
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
             karaoke = KaraokeOnDevices(page = { karaoke.page() }, known = { karaoke.known(it) }),
+            wakes = wakes,
         )
     }
 
