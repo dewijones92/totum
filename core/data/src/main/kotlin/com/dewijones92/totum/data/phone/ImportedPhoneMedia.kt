@@ -1,6 +1,8 @@
 package com.dewijones92.totum.data.phone
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.keepAsideUnreadable
+import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.domain.PhoneMediaEntry
 import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PhoneMediaKind
@@ -106,14 +108,12 @@ public class ImportedPhoneMedia(private val dir: File) : PhoneMediaSource {
         if (index.isFile) json.decodeFromString<List<ImportedMedia>>(index.readText()) else emptyList()
     } catch (failure: Exception) {
         Diag.warn("phone-media", "the Google Photos library index could not be read; starting empty", failure)
+        index.keepAsideUnreadable("phone-media", "the Google Photos library index")
         emptyList()
     }
 
     private fun save() {
-        dir.mkdirs()
-        val partial = File(dir, "$INDEX.part")
-        partial.writeText(json.encodeToString(items))
-        check(partial.renameTo(index)) { "could not replace the Google Photos library index" }
+        index.writeTextReplacing(json.encodeToString(items))
     }
 
     public companion object {

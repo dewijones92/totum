@@ -1,6 +1,8 @@
 package com.dewijones92.totum.data.words
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.keepAsideUnreadable
+import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.radio.songKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -128,10 +130,7 @@ public class FileWordsChoices(private val file: File) : WordsChoices {
         val next = read() + (key to choice)
         all = next
         try {
-            file.absoluteFile.parentFile?.mkdirs()
-            val half = File(file.absoluteFile.parentFile, "${file.name}.half")
-            half.writeText(json.encodeToString(next))
-            if (!half.renameTo(file)) throw IOException("it could not be moved into place")
+            file.writeTextReplacing(json.encodeToString(next))
         } catch (e: IOException) {
             Diag.warn("words", "dewidebug the choice could not be kept", e)
         }
@@ -144,9 +143,11 @@ public class FileWordsChoices(private val file: File) : WordsChoices {
     } catch (e: SerializationException) {
         // Without its message, which quotes the file, and that has the names of songs in it.
         Diag.warn("words", "dewidebug the choices could not be read; they start again [${e::class.simpleName}]")
+        file.keepAsideUnreadable("words", "the choices could not be read")
         emptyMap()
     } catch (e: IOException) {
         Diag.warn("words", "dewidebug the choices could not be read", e)
+        file.keepAsideUnreadable("words", "the choices could not be read")
         emptyMap()
     }
 }

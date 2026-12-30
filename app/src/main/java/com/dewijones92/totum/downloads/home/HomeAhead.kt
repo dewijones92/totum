@@ -1,6 +1,7 @@
 package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.IdValueFile
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.MediaItemId
@@ -14,8 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 fun aheadFor(
@@ -44,7 +43,8 @@ class HomeAhead(
     private val io: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    private val mutableKeep = MutableStateFlow(load())
+    private val kept = IdValueFile(file, "home-ahead choices", TAG, valueOf = String::toIntOrNull)
+    private val mutableKeep = MutableStateFlow(kept.load())
     val keep: StateFlow<Map<String, Int>> = mutableKeep.asStateFlow()
     private val asked = mutableMapOf<MediaItemId, Long>()
     private val beenHome = mutableSetOf<MediaItemId>()
@@ -91,29 +91,8 @@ class HomeAhead(
         Diag.log(TAG, "keeping groups ahead at home waits for home's list of downloads")
     }
 
-    private fun load(): Map<String, Int> = runCatching {
-        if (file == null || !file.exists()) return@runCatching emptyMap()
-        file.readLines().mapNotNull { line ->
-            val (id, count) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null
-            count.toIntOrNull()?.let { id to it }
-        }.toMap()
-    }.getOrElse {
-        Diag.warn(TAG, "home-ahead choices unreadable, starting afresh: $it")
-        emptyMap()
-    }
-
-    private val writing = Mutex()
-
     private fun save() {
-        val file = file ?: return
-        scope.launch(io) {
-            writing.withLock {
-                runCatching {
-                    file.parentFile?.mkdirs()
-                    file.writeText(mutableKeep.value.entries.joinToString("") { (id, n) -> "$id\t$n\n" })
-                }.onFailure { Diag.warn(TAG, "home-ahead choices not saved: $it") }
-            }
-        }
+        if (file != null) scope.launch(io) { kept.save { mutableKeep.value } }
     }
 
     private companion object {

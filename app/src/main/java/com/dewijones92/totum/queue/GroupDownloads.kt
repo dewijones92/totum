@@ -1,6 +1,7 @@
 package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.IdValueFile
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.torrent.hasAudioOnlyFetch
@@ -13,8 +14,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 enum class GroupDownload { ASK, YES, NO }
@@ -33,7 +32,10 @@ class GroupDownloads(
     private val io: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val firstRun = file != null && !file.exists()
-    private val mutableChoices = MutableStateFlow(load())
+    private val kept = IdValueFile(file, "group download choices", "download", textOf = GroupDownload::name) { name ->
+        GroupDownload.entries.firstOrNull { it.name == name }
+    }
+    private val mutableChoices = MutableStateFlow(kept.load())
     val choices: StateFlow<Map<String, GroupDownload>> = mutableChoices.asStateFlow()
 
     fun start(queue: StateFlow<QueueSnapshot>, hydrated: StateFlow<Boolean>) {
@@ -93,31 +95,8 @@ class GroupDownloads(
             entry.group?.id?.let { choices[it] == GroupDownload.YES } != false
     }
 
-    private fun load(): Map<String, GroupDownload> = runCatching {
-        if (file == null || !file.exists()) return@runCatching emptyMap()
-        file.readLines().mapNotNull { line ->
-            val (id, choice) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null
-            GroupDownload.entries.firstOrNull { it.name == choice }?.let { id to it }
-        }.toMap()
-    }.getOrElse {
-        Diag.warn("download", "group download choices unreadable, starting afresh: $it")
-        emptyMap()
-    }
-
-    private val writing = Mutex()
-
     private fun save() {
-        val file = file ?: return
-        scope.launch(io) {
-            writing.withLock {
-                runCatching {
-                    file.parentFile?.mkdirs()
-                    file.writeText(
-                        mutableChoices.value.entries.joinToString("") { (id, choice) -> "$id\t${choice.name}\n" }
-                    )
-                }.onFailure { Diag.warn("download", "group download choices not saved: $it") }
-            }
-        }
+        if (file != null) scope.launch(io) { kept.save { mutableChoices.value } }
     }
 }
 

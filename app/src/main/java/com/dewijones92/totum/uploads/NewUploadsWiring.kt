@@ -1,6 +1,8 @@
 package com.dewijones92.totum.uploads
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.keepAsideUnreadable
+import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.channel.ChannelFeedParser
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
@@ -100,16 +102,16 @@ class FileUploadsStore(private val file: File) : UploadsStore {
 
     override suspend fun load(): UploadsState = withContext(Dispatchers.IO) {
         runCatching { if (file.exists()) json.decodeFromString(UploadsState.serializer(), file.readText()) else null }
-            .onFailure { Diag.warn(TAG, "uploads state unreadable; starting afresh", it) }
+            .onFailure {
+                Diag.warn(TAG, "uploads state unreadable; starting afresh", it)
+                file.keepAsideUnreadable(TAG, "uploads state")
+            }
             .getOrNull() ?: UploadsState()
     }
 
     override suspend fun save(state: UploadsState): Unit = withContext(Dispatchers.IO) {
-        runCatching {
-            val temp = File(file.parentFile, "${file.name}.tmp")
-            temp.writeText(json.encodeToString(UploadsState.serializer(), state))
-            if (!temp.renameTo(file)) Diag.warn(TAG, "uploads state could not be moved into place; kept the old one")
-        }.onFailure { Diag.warn(TAG, "uploads state could not be saved", it) }
+        runCatching { file.writeTextReplacing(json.encodeToString(UploadsState.serializer(), state)) }
+            .onFailure { Diag.warn(TAG, "uploads state could not be saved; kept the old one", it) }
         Unit
     }
 }

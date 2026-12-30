@@ -1,6 +1,8 @@
 package com.dewijones92.totum.music
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.keepAsideUnreadable
+import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.discover.DiscoverWalk
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
@@ -88,7 +90,7 @@ internal class RadioFile(private val file: File?) {
     fun save(station: RadioStation?) {
         val file = file ?: return
         runCatching {
-            if (station == null) file.delete() else file.writeText(linesOf(station).joinToString("\n"))
+            if (station == null) file.delete() else file.writeTextReplacing(linesOf(station).joinToString("\n"))
         }.onFailure { Diag.warn("radio", "radio not saved: $it") }
     }
 
@@ -97,12 +99,13 @@ internal class RadioFile(private val file: File?) {
     }
 
     fun read(): Saved? {
-        val lines = file?.takeIf { it.exists() }?.let { runCatching { it.readLines() }.getOrNull() } ?: return null
-        if (lines.size < Line.KIND.ordinal) {
-            Diag.warn("radio", "saved radio unreadable (${lines.size} lines); ignoring it")
-            return null
-        }
-        return Saved(lines)
+        val file = file?.takeIf { it.exists() } ?: return null
+        val lines = runCatching { file.readLines() }
+            .onFailure { Diag.warn("radio", "dewidebug the saved radio cannot be read", it) }
+            .getOrDefault(emptyList())
+        if (lines.size >= Line.KIND.ordinal) return Saved(lines)
+        file.keepAsideUnreadable("radio", "the saved radio is ignored, it has ${lines.size} readable lines")
+        return null
     }
 
     private fun linesOf(station: RadioStation): List<String> = listOf(

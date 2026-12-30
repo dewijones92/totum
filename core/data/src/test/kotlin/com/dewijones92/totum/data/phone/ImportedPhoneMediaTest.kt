@@ -51,6 +51,23 @@ class ImportedPhoneMediaTest {
     }
 
     @Test
+    fun `an index from before is read as it was, and a damaged one is kept aside before the next is written`() {
+        val dir = library().directory()
+        File(dir, "beach.jpg").writeText("beach")
+        val index = File(dir, "index.json")
+        index.writeText("""[{"key":"g1","kind":"photo","title":"beach","fileName":"beach.jpg","importedAtMs":5000}]""")
+        assertTrue(library().has("g1"))
+
+        val half = """[{"key":"g1","kind":"pho"""
+        index.writeText(half)
+        library().import("two", PhoneMediaKind.PHOTO, "hill.jpg", 1_000)
+
+        val aside = dir.listFiles().orEmpty().filter { it.name.startsWith("index.json.unreadable-") }
+        assertEquals(listOf(half), aside.map { it.readText() })
+        assertEquals(1, library().count())
+    }
+
+    @Test
     fun `an imported file is listed with its path in the key and is found again`() = runTest {
         val library = library()
         val item = library.import("one", PhoneMediaKind.PHOTO, "beach.jpg", 1_000)

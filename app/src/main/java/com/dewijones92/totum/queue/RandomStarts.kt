@@ -1,6 +1,7 @@
 package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.IdValueFile
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.playback.Chosen
@@ -10,8 +11,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
@@ -31,7 +30,8 @@ class RandomStarts(
     private val startsHere: (MediaItemId) -> Unit = {},
 ) : PlaybackProgressStore by inner {
 
-    private val pending = ConcurrentHashMap(load())
+    private val kept = IdValueFile(file, "random starts", "shuffle", valueOf = String::toLongOrNull)
+    private val pending = ConcurrentHashMap(kept.load().mapKeys { (id, _) -> MediaItemId(id) })
 
     fun assign(items: List<MediaItem>, why: String, atRandom: Boolean?) {
         if (atRandom == null) {
@@ -132,8 +132,6 @@ class RandomStarts(
         }
     }
 
-    private val writing = Mutex()
-
     companion object {
         fun saved(
             inner: PlaybackProgressStore,
@@ -144,27 +142,8 @@ class RandomStarts(
             RandomStarts(inner, File(context.filesDir, "random-starts.txt"), scope, startsHere = startsHere)
     }
 
-    private fun load(): Map<MediaItemId, Long> = runCatching {
-        val file = file?.takeIf { it.exists() } ?: return@runCatching emptyMap()
-        file.readLines().mapNotNull { line ->
-            val (id, ms) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null
-            ms.toLongOrNull()?.let { MediaItemId(id) to it }
-        }.toMap()
-    }.getOrElse {
-        Diag.warn("shuffle", "random starts unreadable, starting afresh: $it")
-        emptyMap()
-    }
-
     private fun save() {
-        val file = file ?: return
-        scope.launch(io) {
-            writing.withLock {
-                runCatching {
-                    file.parentFile?.mkdirs()
-                    file.writeText(pending.entries.joinToString("") { (id, ms) -> "${id.value}\t$ms\n" })
-                }.onFailure { Diag.warn("shuffle", "random starts not saved: $it") }
-            }
-        }
+        if (file != null) scope.launch(io) { kept.save { pending.mapKeys { (id, _) -> id.value } } }
     }
 }
 

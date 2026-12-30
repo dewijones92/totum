@@ -202,6 +202,22 @@ class SongWordsFinderTest {
         assertEquals(WordsShown.Nothing(), finder.find(song.copy(artist = "")))
     }
 
+    @Test
+    fun `choices from before are read as they were, and damaged ones are kept aside before the next is written`() {
+        file.writeText("""{"nobody made up song":{"id":3,"nudgeMs":250},"nobody other":{}}""")
+        val before = FileWordsChoices(file)
+        assertEquals(WordsChoice(3, 250), before.of("nobody made up song"))
+        assertEquals(WordsChoice(), before.of("nobody other"))
+
+        val half = """{"nobody made up song":{"id":3,"nud"""
+        file.writeText(half)
+        FileWordsChoices(file).put("nobody new", WordsChoice(4))
+
+        val aside = folder.root.listFiles().orEmpty().filter { it.name.startsWith("choices.json.unreadable-") }
+        assertEquals(listOf(half), aside.map { it.readText() })
+        assertEquals(WordsChoice(4), FileWordsChoices(file).of("nobody new"))
+    }
+
     private companion object {
         const val LONG_ENOUGH_MS = 300L
         const val NUMBER = 7_654_321L

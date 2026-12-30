@@ -1,6 +1,8 @@
 package com.dewijones92.totum.kept
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.keepAsideUnreadable
+import com.dewijones92.totum.common.writeTextReplacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,18 +25,18 @@ class KeptFacts(private val file: File, private val what: String, private val ta
         val all = loaded()
         all.putAll(entries)
         withContext(Dispatchers.IO) {
-            runCatching {
-                val temp = File(file.parentFile, "${file.name}.tmp")
-                temp.writeText(json.encodeToString(serializer, all))
-                check(temp.renameTo(file)) { "rename failed" }
-            }.onFailure { Diag.warn(tag, "$what could not be saved", it) }
+            runCatching { file.writeTextReplacing(json.encodeToString(serializer, all)) }
+                .onFailure { Diag.warn(tag, "$what could not be saved", it) }
         }
     }
 
     private suspend fun loaded(): MutableMap<String, String> = facts ?: withContext(Dispatchers.IO) {
         runCatching { json.decodeFromString(serializer, file.readText()).toMutableMap() }
             .getOrElse {
-                if (file.exists()) Diag.warn(tag, "$what unreadable; starting again", it)
+                if (file.exists()) {
+                    Diag.warn(tag, "$what unreadable; starting again", it)
+                    file.keepAsideUnreadable(tag, what)
+                }
                 mutableMapOf()
             }
     }.also { facts = it }
