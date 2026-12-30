@@ -29,6 +29,12 @@ public class TvCalls(
 
     public class PinAsked internal constructor(internal val offer: TvPairingOffer, internal val tvId: String)
 
+    public class HomeAsked internal constructor(
+        internal val phoneId: String,
+        internal val secret: String,
+        internal val once: String,
+    )
+
     public fun about(): TvAnswer<TvAbout> = ask(TvWire.ABOUT, TvAbout.serializer())
 
     public fun startPairing(phoneId: String, phoneName: String): TvAnswer<PinAsked> =
@@ -87,24 +93,25 @@ public class TvCalls(
         }
 
     /**
-     * Lets the TV play from home with no phone there. [key] is asked for once the TV has proved that it is the one of
-     * this pairing and that it knows what to do with it, so that none is made for nothing.
+     * The first half of letting the TV play from home with no phone there. It has proved that it is the one of this
+     * pairing and that it knows what to do with a key, so that none is made for nothing.
      */
-    public fun letPlayFromHome(
-        phoneId: String,
-        secret: String,
-        key: () -> TvAnswer<HomeKey>,
-    ): TvAnswer<Unit> =
+    public fun askForHome(phoneId: String, secret: String): TvAnswer<HomeAsked> =
         aboutOneWeUnderstand()
             .then { if (it.home) TvAnswer.Yes(it) else TvAnswer.No(TvRefusal.TV_TOO_OLD) }
             .then { provenBy(secret, phoneId) }
-            .then { given ->
-                key().then { made ->
-                    val sealed = TvSeal(secret, SealedTo.THE_TV, SealedFor.HOME_KEY).seal(given.once, made.written())
-                    val path = TvWire.path(TvWire.HOME, "phone" to phoneId, "once" to given.once, "sealed" to sealed)
-                    ask(path, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
-                }
-            }
+            .then { TvAnswer.Yes(HomeAsked(phoneId, secret, it.once)) }
+
+    public fun giveHome(asked: HomeAsked, key: HomeKey): TvAnswer<Unit> {
+        val seal = TvSeal(asked.secret, SealedTo.THE_TV, SealedFor.HOME_KEY)
+        val path = TvWire.path(
+            TvWire.HOME,
+            "phone" to asked.phoneId,
+            "once" to asked.once,
+            "sealed" to seal.seal(asked.once, key.written()),
+        )
+        return ask(path, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
+    }
 
     private fun StayChoice?.said(): List<Pair<String, String>> = listOfNotNull(this?.let { TvWire.STAY to it.word })
 

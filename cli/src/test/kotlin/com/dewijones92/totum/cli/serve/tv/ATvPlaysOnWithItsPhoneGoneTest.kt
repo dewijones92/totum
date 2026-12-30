@@ -58,10 +58,9 @@ internal class ATvPlaysOnWithItsPhoneGoneTest : WithTheRealGate() {
         val calls = TvCalls("127.0.0.1", receiver.start(0))
         val asked = (calls.startPairing(hand.id, hand.name) as TvAnswer.Yes).value
         val secret = (calls.finishPairing(asked, hand.id, PIN) as TvAnswer.Yes).value
-        val given = calls.letPlayFromHome(hand.id, secret) {
-            TvAnswer.Yes(HomeKey.of("http://localhost:${gate.port}", letIn(TV))!!)
-        }
-        assertEquals(TvAnswer.Yes(Unit), given)
+        val proved = (calls.askForHome(hand.id, secret) as TvAnswer.Yes).value
+        val key = HomeKey.of("http://localhost:${gate.port}", letIn(TV))!!
+        assertEquals(TvAnswer.Yes(Unit), calls.giveHome(proved, key))
         hand.gone()
         waitUntil("the TV is a target") { tvs.isHere(TV) && tvs.known().any { it.id == TV } }
     }

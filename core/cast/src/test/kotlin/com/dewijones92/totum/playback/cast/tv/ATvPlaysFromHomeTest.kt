@@ -25,7 +25,8 @@ class ATvPlaysFromHomeTest {
 
     private fun letIn(choice: StayChoice = StayChoice.MINE) {
         tv.pair(choice)
-        assertEquals(TvAnswer.Yes(Unit), calls.letPlayFromHome("phone-1", secret) { TvAnswer.Yes(home.key) })
+        val asked = (calls.askForHome("phone-1", secret) as TvAnswer.Yes).value
+        assertEquals(TvAnswer.Yes(Unit), calls.giveHome(asked, home.key))
         eventually("the TV calls home") { home.isHere }
     }
 
@@ -200,7 +201,7 @@ class ATvPlaysFromHomeTest {
     @Test
     fun `a TV that is too old for it is told apart before a token is made`() {
         val old = PretendOldTv()
-        val answer = TvCalls("127.0.0.1", old.port).letPlayFromHome("phone-1", "a secret") { error("no token is made") }
+        val answer = TvCalls("127.0.0.1", old.port).askForHome("phone-1", "a secret")
         old.close()
 
         assertEquals(TvAnswer.No(TvRefusal.TV_TOO_OLD), answer)
@@ -210,7 +211,7 @@ class ATvPlaysFromHomeTest {
     fun `no token is made for something that only says it is the TV`() {
         tv.pair()
 
-        val answer = calls.letPlayFromHome("phone-1", "another secret") { error("no token is made") }
+        val answer = calls.askForHome("phone-1", "another secret")
 
         assertTrue("$answer", answer is TvAnswer.Silent)
     }
