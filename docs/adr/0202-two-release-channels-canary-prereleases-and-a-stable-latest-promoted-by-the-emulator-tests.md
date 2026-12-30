@@ -2,7 +2,7 @@
 title: Two release channels, canary prereleases and a stable Latest promoted by the emulator tests
 kind: adr
 status: accepted
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # 202. Two release channels: canary prereleases and a stable Latest promoted by the emulator tests
@@ -137,3 +137,8 @@ promote job's shell against a stub `gh` (promote, red, cancelled, older, no Late
 `gh release list --json` and `releases/latest` answer as the workflow expects. Not verified until the first runs: that
 `gh release create --prerelease --latest=false` and the PATCH behave as documented on GitHub's side, and that the
 `promote` job is skipped, not run, when a push cancels its run.
+
+## Amendment, 30 Dec 2026: one more job before the release
+
+`whats-new` makes the list of what is new ([ADR 356](0356-what-is-new-is-told-in-plain-words-from-the-pull-requests.md)). `publish` and `promote` wait for it, and it cannot be
+red: each of its steps may fail. `promote-release.py` is as it was.

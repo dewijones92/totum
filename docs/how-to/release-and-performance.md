@@ -1,7 +1,7 @@
 ---
 title: Releases, tags, CI cancellation, signing keys and measured performance
 kind: reference
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # Releases and performance
@@ -81,6 +81,10 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   - **"Signed release" red:** nothing is published and Latest stays. If it says the APK "must not be published", it was signed
     with another key than every release so far, and no phone could install it as an update: find out which key the secrets
     hold, and never change the fingerprint in `tools/ci/release-signature.py` to get past it.
+  - **What is new in plain words** ([ADR 356](../adr/0356-what-is-new-is-told-in-plain-words-from-the-pull-requests.md)): the job `whats-new` makes `whats-new.json` and the text of the
+    release from the comments of the merged pull requests (`tools/ci/whats-new.py`). It is green also when it made nothing: look for its warning on
+    the run. A wrong text is written again with `review-pr <number> --explain`. A list keeps what it has, so releases that are out, and the lists after
+    them, keep the old words.
   - A new CI job must be added to `promote`'s `needs` (preflight check 11 fails otherwise), or it would not gate stable.
   - The in-app out-of-date banner reads Latest (stable): it warns the Pixel 7 about a newer stable build and never warns
     the Pixel 4a about a newer canary.

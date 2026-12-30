@@ -3,12 +3,11 @@ package com.dewijones92.totum.data.torrent
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SubtitleFormat
 import com.dewijones92.totum.common.SubtitleTrack
+import com.dewijones92.totum.data.SharedLookUps
 import com.dewijones92.totum.domain.MediaItem
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
@@ -78,7 +77,7 @@ public class TorrentSidecarSubtitles(
     private val scope: CoroutineScope? = null,
 ) {
     private val prepared = ConcurrentHashMap<String, PreparedTorrent>()
-    private val inFlight = ConcurrentHashMap<String, Deferred<PreparedTorrent?>>()
+    private val lookUps = SharedLookUps<String, PreparedTorrent?>()
     private val timedOutBefore = ConcurrentHashMap.newKeySet<String>()
 
     public fun remember(torrent: PreparedTorrent) {
@@ -97,10 +96,9 @@ public class TorrentSidecarSubtitles(
     private suspend fun fileListOf(hash: String): PreparedTorrent? {
         prepared[hash]?.let { return it }
         val callers = currentCoroutineContext()[ContinuationInterceptor]
-        val job = inFlight.computeIfAbsent(hash) {
-            val keepGoing = scope ?: CoroutineScope(SupervisorJob() + (callers ?: Dispatchers.Default))
-            keepGoing.async { server.prepare(TorrentLink.Magnet("magnet:?xt=urn:btih:$hash"))?.also(::remember) }
-                .also { started -> started.invokeOnCompletion { inFlight.remove(hash) } }
+        val keepGoing = scope ?: CoroutineScope(SupervisorJob() + (callers ?: Dispatchers.Default))
+        val job = lookUps.of(hash, keepGoing) {
+            server.prepare(TorrentLink.Magnet("magnet:?xt=urn:btih:$hash"))?.also(::remember)
         }
         val patience = if (hash in timedOutBefore) lateWaitMs else waitMs
         val got = withTimeoutOrNull(patience) { job.await() }

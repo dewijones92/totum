@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.SleepKind
 import com.dewijones92.totum.data.targets.SwitchOffTick
@@ -12,7 +13,9 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.switchOffTick
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -51,7 +54,7 @@ class TargetDeckPowerOffTest {
 
     private inner class PowerLink(
         override val canSwitchOff: Boolean = true,
-        var switchOffAnswer: String? = null,
+        var switchOffAnswer: OffAnswer = OffAnswer.Off,
         override val startsApp: Boolean = false,
         override var power: TargetPower? = null,
         override var powerNote: String? = null,
@@ -62,7 +65,7 @@ class TargetDeckPowerOffTest {
             events += "release"
         }
 
-        override suspend fun switchOff(): String? {
+        override suspend fun switchOff(): OffAnswer {
             events += "switch off"
             return switchOffAnswer
         }
@@ -112,7 +115,7 @@ class TargetDeckPowerOffTest {
 
     @Test
     fun `a switch off that fails says why, in words the phone shows as they are`() = runTest {
-        val deck = deck(PowerLink(switchOffAnswer = "it has not been paired: run totum webos-pair"))
+        val deck = deck(PowerLink(switchOffAnswer = OffAnswer.Failed("it has not been paired: run totum webos-pair")))
 
         val state = deck.control(switchOff)
 
@@ -120,6 +123,141 @@ class TargetDeckPowerOffTest {
         assertEquals(TroubleKind.WONT_WAKE, state.trouble?.kind)
         assertEquals(state.problem, state.trouble?.reason)
     }
+
+    @Test
+    fun `a TV that was asked and says nothing is not called off, and the line goes once it is known to sleep`() =
+        runTest {
+            val link = PowerLink(switchOffAnswer = OffAnswer.Asked, power = TargetPower.ON)
+            val deck = deck(link)
+
+            val asked = "⚠️ LG TV was asked to switch off, but it does not say whether it is off"
+            assertEquals(asked, deck.control(switchOff).problem)
+            assertEquals(asked, deck.state().problem)
+
+            link.power = TargetPower.ASLEEP
+            assertNull(deck.state().problem)
+        }
+
+    @Test
+    fun `a TV switched off while its wake is under way stays off, with nothing said to be wrong`() = runTest {
+        val awake = CompletableDeferred<Unit>()
+        val link = object : TargetLink {
+            override val canSwitchOff = true
+            override var power: TargetPower? = TargetPower.WAKING
+
+            override suspend fun connect(): String? {
+                awake.await()
+                events += "awake"
+                return null
+            }
+
+            override suspend fun release() = Unit
+
+            override suspend fun switchOff(): OffAnswer {
+                awake.await()
+                events += "switch off"
+                power = TargetPower.ASLEEP
+                return OffAnswer.Off
+            }
+        }
+        val deck = deck(link)
+
+        val wake = async { deck.control(TargetControl(TargetAction.WAKE)) }
+        runCurrent()
+        val off = async { deck.control(switchOff) }
+        runCurrent()
+        awake.complete(Unit)
+
+        assertNull(off.await().problem)
+        assertNull("the wake must not say it failed", wake.await().problem)
+        assertEquals("switch off", events.last())
+    }
+
+    private class Start(val name: String, val go: suspend TargetDeck.() -> Unit)
+
+    /** Comes on only when it is let. */
+    private inner class SlowLink(val offAnswer: OffAnswer) : TargetLink {
+        var awake: CompletableDeferred<Unit>? = null
+
+        override val canSwitchOff = true
+
+        override suspend fun connect(): String {
+            awake?.await()
+            return "tv"
+        }
+
+        override suspend fun release() = Unit
+
+        override suspend fun switchOff(): OffAnswer {
+            events += "switch off"
+            return offAnswer
+        }
+    }
+
+    @Test
+    fun `a TV switched off while it comes on for something does not play it after all`() = runTest {
+        val starts = listOf(
+            Start("a queue") { playing("c") },
+            Start("Play") { control(TargetControl(TargetAction.PLAY)) },
+            Start("Next") { control(TargetControl(TargetAction.NEXT)) },
+            Start("a tap on an item") { control(TargetControl(TargetAction.JUMP, itemId = "b")) },
+        )
+        listOf(OffAnswer.Off, OffAnswer.Asked).forEach { answer ->
+            starts.forEach { start ->
+                val name = start.name
+                val link = SlowLink(answer)
+                val deck = deck(link)
+                deck.playing("a", "b")
+                deck.control(TargetControl(TargetAction.STOP))
+                events.clear()
+                val awake = CompletableDeferred<Unit>().also { link.awake = it }
+
+                val started = async { start.go(deck) }
+                runCurrent()
+                val said = deck.control(switchOff)
+                assertFalse("$name: nothing is starting any more", said.starting)
+                awake.complete(Unit)
+                started.await()
+
+                assertEquals("$name, answered $answer", listOf("switch off"), events)
+                assertFalse(name, deck.state().playing)
+                assertEquals("$name: what came of the switch off stays told", said.problem, deck.state().problem)
+            }
+        }
+    }
+
+    @Test
+    fun `after a switch off the next play plays`() = runTest {
+        val deck = deck(SlowLink(OffAnswer.Asked))
+        deck.control(switchOff)
+
+        deck.playing("a")
+
+        assertTrue(deck.state().playing)
+    }
+
+    @Test
+    fun `a stick says what a start would wake only while it holds no link, and always whose screen it is on`() =
+        runTest {
+            val deck = deck(object : TargetLink {
+                override val alsoWakes = "LG TV"
+                override val shownOn = "lg-tv"
+
+                override suspend fun connect() = "x"
+
+                override suspend fun release() = Unit
+            })
+            assertEquals("LG TV", deck.state().alsoWakes)
+
+            deck.playing("a")
+            assertNull("the next item wakes nothing", deck.state().alsoWakes)
+            assertEquals("lg-tv", deck.state().shownOn)
+            deck.control(TargetControl(TargetAction.PAUSE))
+            assertNull(deck.state().alsoWakes)
+
+            deck.control(TargetControl(TargetAction.STOP))
+            assertEquals("LG TV", deck.state().alsoWakes)
+        }
 
     @Test
     fun `a target with no way to switch off refuses, touches nothing and says so`() = runTest {

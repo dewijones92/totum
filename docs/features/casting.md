@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Casting
@@ -695,6 +695,10 @@ Skip silences, and the way they are cut, do the same where only the sound is sen
 Captions, another language or off, are sent again too for DLNA and AirPlay, where they are part of what is sent. A line below the TV's strip
 says how far they are. A Chromecast and the PC page are told while they play.
 
+The captions that are on go with an item the first time it is sent, also when you listened before you pressed Watch, and with the next item of the
+queue ([ADR 361](../adr/0361-the-captions-go-with-the-item.md)). The captions button is lit only when the TV was given them. Otherwise it says why not. In a
+report: `captions en beside it, fetched`, `… in its pieces, not fetched`, or `CAPTIONS` with the reason among what the TV does not get.
+
 Some choices do nothing on some devices, and the control says so (you can still press it, for this phone): the speed over DLNA and AirPlay, and
 above 2x on a Chromecast; Skip silences with a picture; captions in the Totum app on a TV; the boost with an original file or a live stream.
 
@@ -706,6 +710,8 @@ The kinds of segments to skip (Settings) count at once for what plays from this 
 - In a report: `<id>: boost … while it plays there: …`, `<id>: sent again, because …`, `the first piece of its sound is asked for,
   made with …`, `the new choice is there …ms after it was sent` or `the new choice is still not there after …ms`.
 - Not tried on a real TV. In CI the real app sends to a stand-in for a DLNA TV, and the sound that it fetches after the tap is measured.
+- A DLNA TV is told to stop, and gets the new film once it says that it has stopped, 3 s later at most. A TV that was still letting go of the old
+  film played the sound of the new one and kept the last picture of the old one. In a report: `…ms after it was told to stop it says "STOPPED"`.
 
 ## The next way when a device refuses (2026-12-28, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md))
 
@@ -726,6 +732,8 @@ Kodi, a PC page and a Totum TV. An item that no way plays is never marked as pla
 - What worked and what was refused is remembered per device and kind of file, for 14 days or until the device lists something else. It
   changes the order only.
 - Any sound the phone plays can be converted, also DTS, TrueHD, 96 kHz and 24 bits.
+- A jump or a new boost stops one conversion and starts another. The old decoder goes in its own time, on a thread nobody interrupts (`DecodersGoing`,
+  [ADR 200](../adr/0200-software-ffmpeg-audio-decoder-for-dolby-and-dts.md)): freed too early it could end the app.
 - A live stream reaches a DLNA TV, AirPlay and Kodi as HLS, a few seconds behind.
 - **A picture the device does not play is converted by the phone** to plain H.264 while it is watched, at most 1080p, HDR made plain. The card
   says so. A phone that is too slow or too hot goes to 720p, then 480p, then the sound alone, from the same place. The Pi does not do this. Not for
@@ -733,7 +741,7 @@ Kodi, a PC page and a Totum TV. An item that no way plays is never marked as pla
 - **A photo** opened in Totum can go to the connected nearby device, from the same button as for a PC page: as the photo where the device takes
   one, otherwise as a film that stands still. What played there waits, paused at its place. Not to a Chromecast.
 - **Subtitles** go to a DLNA TV beside the original as a SubRip file when the TV says it reads them. When it does not and they are switched on,
-  the film goes in pieces, which carry them. Switching them on or off sends the film again from its place.
+  the film goes in pieces, which carry them, and so it does over AirPlay. Switching them on or off sends the film again from its place.
 - **Old films are converted too**: MPEG-2, as on a DVD, with the FFmpeg that is in the app, where the phone has no decoder of its own. Not yet: WMV,
   VC-1 and the file of a Video CD.
 - **H.264 in ten bits is converted before it is tried**, because many TVs show black for it and refuse nothing. Not for a Totum TV that lists ten bits.
@@ -770,7 +778,8 @@ them, with FFmpeg in place of the phone's codecs, and picture and sound have to 
 
 What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart is
 still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
-pieces do not have it, so they are the next step.
+pieces do not have it, so they are the next step. The start place is a jump too
+([todo](../todos/kodi-for-android-loses-a-film-in-pieces-at-its-start-place.md)).
 
 The matrix plays from the Pi's code. The installed phone app itself is tried too (`.github/workflows/real-apps.yml`,
 [ADR 301](../adr/0301-the-installed-app-plays-to-the-installed-tv-app-on-pull-requests.md)): its buttons are pressed on an emulator, and

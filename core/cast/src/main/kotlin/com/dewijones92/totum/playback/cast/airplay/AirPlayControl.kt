@@ -6,6 +6,7 @@ import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import com.dewijones92.totum.playback.cast.control.notReached
@@ -333,6 +334,9 @@ public class AirPlayControl(
     override val whyUnreachable: String? get() = unreachableReason
 
     override fun takes(file: FileKind): TakesFile = AirPlayFiles.takes(file)
+
+    /** It is told one address and no more, so subtitles only come in the pieces. */
+    override val readsSubtitlesBeside: Takes get() = Takes.NO
 
     private val sessionLock = Any()
     private val generation = AtomicInteger(0)

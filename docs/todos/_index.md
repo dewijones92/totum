@@ -20,15 +20,20 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | Item | Area | Priority | Status |
 |---|---|---|---|
 | [Skip silences does not say that it leaves the sound of a film alone](skip-silences-does-not-say-that-it-leaves-a-films-sound-alone.md) | casting | low | open 2026-12-29 |
-| [Captions chosen for a stream that is only passed on are not shown on a TV](captions-chosen-for-a-stream-that-is-passed-on-are-not-shown.md) | casting | low | open 2026-12-29 |
+| [Kodi for Android loses a film in pieces at its start place](kodi-for-android-loses-a-film-in-pieces-at-its-start-place.md) | casting | high | open 2026-12-30 (red the only night it was tried, so the nightly run stays red) |
+| [Kodi for Android loses the picture after a jump now and then](kodi-for-android-loses-the-picture-after-a-jump-now-and-then.md) | casting | low | open 2026-12-30 (seen once, on the emulator) |
+| [Captions in TTML do not reach a TV](captions-in-ttml-do-not-reach-a-tv.md) | casting | medium | open 2026-12-30 |
+| [The sound in pieces is always made anew](the-sound-in-pieces-is-always-made-anew.md) | casting | high | open 2026-12-30 |
+| [Captions chosen for a stream that is only passed on are not shown on a TV](captions-chosen-for-a-stream-that-is-passed-on-are-not-shown.md) | casting | low | done 2026-12-30 (ADR 361) |
 | [A jump back in an item that is over on a TV lands too early once silences were cut](a-jump-back-in-an-item-that-is-over-on-a-tv-lands-too-early.md) | casting | medium | open 2026-12-29 |
 | [A jump while a Chromecast opens an item is kept in the time of the TV](a-jump-while-a-tv-opens-an-item-is-kept-in-the-tvs-time.md) | casting | medium | open 2026-12-30 |
 | [When sending an item again for a new choice fails, it waits and is not tried once more](a-tv-that-lost-the-item-over-a-new-choice-is-not-tried-again.md) | casting | low | open 2026-12-29 |
 | [The Totum app on a TV shows no captions](the-tv-app-shows-no-captions.md) | casting | medium | open 2026-12-29 |
+| [An AirPlay device gets the next film before the last one is gone](an-airplay-device-gets-the-next-film-before-the-last-one-is-gone.md) | casting | medium | open 2026-12-30 (seen once, on the emulator) |
 | [Over AirPlay everything plays at normal speed](airplay-always-plays-at-normal-speed.md) | casting | low | open 2026-12-29 |
 | [The Pi does not skip the intro or outro that is set for a show](the-pi-does-not-skip-the-intro-set-for-a-show.md) | pi | medium | open 2026-12-29 |
 | [The PC page does not fade with the sleep timer](the-pc-page-does-not-fade-with-the-sleep-timer.md) | casting | low | open 2026-12-29 |
-| [🎥 The recorder's window is now and then lost as it opens](the-recorders-window-is-lost-as-it-opens.md) | recorder | high | open 2026-12-29 (a cure is written, not yet proven) |
+| [🎥 The recorder's window is now and then lost as it opens](the-recorders-window-is-lost-as-it-opens.md) | recorder | high | done 2026-12-30 (ADR 135 amended; not seen on a real phone) |
 | [Actions at the top of a long list scroll away](actions-at-the-top-of-a-long-list-scroll-away.md) | ui | medium | done 2026-12-28 (ADR 326; the queue was ADR 325) |
 | [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
 | [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | done 2026-12-28 (ADRs 201 and 303 amended; not seen on a real TV) |
@@ -189,7 +194,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [The queue tidies itself](queue-tidy-up.md) | queue | medium | built 2026-11-06, Batch A |
 | [The mini player shows every mode that is on](sticky-modes-row.md) | player | high | built 2026-11-06, Batch A (ADR 125); tests written in part 2026-11-14 (`activeModesFor`, the quiet-hours chip tap, the `PlaybackContext` bundle round trip and the notification on a device still owed) |
 | [Why is this playing?](why-is-this-playing.md) | player | medium | built 2026-11-06, Batch A (tests written 2026-11-07; emulator look owed) |
-| [What's new after an update](whats-new-card.md) | app | medium | built 2026-11-06, Batch A (ADR 130); first card needs a CI release carrying the notes; tests written in part 2026-11-14 (`WhatsNewTest`; the card itself still owed) |
+| [What's new after an update](whats-new-card.md) | app | medium | done: built 2026-11-06, Batch A (ADR 130); in plain words, with a page and tests of the card, 2026-12-30 (ADR 356) |
 | [Hold the top-right corner to send a report](corner-hold-report.md) | diagnostics | high | built 2026-11-27, Batch C; a phone run over live video to follow |
 | [A Quick Settings tile sends a Totum report](send-report-tile.md) | diagnostics | medium | built 2026-11-06, Batch A; no test on purpose (see the file); one tap on a phone owed |
 | [Search in Settings](settings-search.md) | settings | low | built 2026-11-06, Batch A; tests written 2026-11-14 and 2026-12-24 (`SettingsRegistryTest`, `ASettingsSearchPickLandsOnItsRowTest`) |
@@ -394,3 +399,4 @@ command).
 - [📺 Totum TV receives more from other apps](totum-tv-receives-more-from-other-apps.md) — open: other people's apps to try, photos, no gaps (ADR 315)
 - [📌 The clock's padlock can also keep Totum open](clock-lock-can-also-keep-the-app-open.md) — open (ADR 337)
 - [📺 The big timer on Totum TV](clock-on-totum-tv.md) — open (ADR 337)
+- [🗓️ What is new, summed up for each week](whats-new-by-the-week.md) — open (ADR 356)

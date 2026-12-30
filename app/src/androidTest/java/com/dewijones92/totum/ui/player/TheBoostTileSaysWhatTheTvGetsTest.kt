@@ -20,11 +20,15 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
+import com.dewijones92.totum.cast.EmptyNearbyScanner
+import com.dewijones92.totum.cast.nearbyDevicesOn
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.sending.Captions
 import com.dewijones92.totum.domain.sending.Comes
 import com.dewijones92.totum.domain.sending.Extra
+import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.NewChoice
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
@@ -32,13 +36,22 @@ import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Shape
+import com.dewijones92.totum.domain.sending.Step
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SubtitleChoice
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.cast.LocalNearbyDevices
+import com.dewijones92.totum.ui.mainThreadScope
+import kotlinx.coroutines.cancel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +62,11 @@ class TheBoostTileSaysWhatTheTvGetsTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private val scope = mainThreadScope()
+
+    @After
+    fun tearDown() = scope.cancel()
 
     private val tv = Receiver("Plain TV")
     private val original = Sending(to = tv, without = listOf(Without(Extra.BOOST, Why(Reason.THE_ORIGINAL_IS_SENT))))
@@ -65,6 +83,7 @@ class TheBoostTileSaysWhatTheTvGetsTest {
             speed = 1f,
             hasVideo = false,
             volumeBoost = VolumeBoost.EVEN_OUT,
+            subtitleChoices = listOf(SubtitleChoice("cy", "Cymraeg"), SubtitleChoice("en", "English")),
         ),
     )
 
@@ -165,7 +184,8 @@ class TheBoostTileSaysWhatTheTvGetsTest {
 
     @Test
     fun silencesAndCaptionsSayWhyTheyAreNotThere() {
-        val film = Sending(to = tv.copy(way = SendWay.TOTUM_TV), picture = Part.Sent(Shape("AVC")))
+        val ready = listOf(Step(StepKind.MADE_READY, StepState.Done()))
+        val film = Sending(to = tv.copy(way = SendWay.TOTUM_TV), picture = Part.Sent(Shape("AVC")), steps = ready)
         state = state.copy(castDeviceName = "Plain TV", skipSilence = true, subtitleLanguage = "cy", sending = film)
         val settings = VideoSettings(QualityControl.None, 1f, {}, listOf(SubtitleChoice("cy", "Cymraeg")), "cy")
         compose.setContent {
@@ -181,6 +201,56 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         state = state.copy(sending = Sending(to = tv))
         says(text(R.string.control_on))
         says("Cymraeg")
+
+        val without = listOf(Without(Extra.CAPTIONS, Why(Reason.THIS_WAY_CANNOT_CARRY_IT)))
+        state = state.copy(sending = film.copy(to = tv, without = without))
+        says(notThere(R.string.player_unavailable_captions, "Cymraeg"))
+        TestShots.take("captions-not-on-this-tv")
+        state = state.copy(sending = film.copy(to = tv, captions = Captions("en")))
+        says(notThere(R.string.player_unavailable_captions, "Cymraeg"))
+        val onItsWay = NewChoice(Comes.ON_ITS_WAY, captions = true)
+        state = state.copy(sending = film.copy(to = tv, captions = Captions("en"), newChoice = onItsWay))
+        says(text(R.string.choice_on_its_way, "Plain TV", "Cymraeg"))
+        val chosenOne = film.copy(to = tv, captions = Captions("cym"))
+        for (hasThem in listOf(chosenOne, film.copy(to = tv, hasAllCaptions = true))) {
+            state = state.copy(sending = hasThem)
+            says("Cymraeg")
+        }
+        val listening = Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR))
+        state = state.copy(sending = Sending(to = tv, picture = listening))
+        says(notThere(R.string.player_unavailable_only_sound, "Cymraeg"))
+    }
+
+    @Test
+    fun overAirPlayTheCaptionsSayThatNotEveryTvShowsThem() {
+        val settings = VideoSettings(QualityControl.None, 1f, {}, listOf(SubtitleChoice("cy", "Cymraeg")), "cy")
+        val given = Sending(to = tv.copy(way = SendWay.AIRPLAY), captions = Captions("cy"))
+        state = state.copy(castDeviceName = "Plain TV", subtitleLanguage = "cy", sending = given)
+        val overAirPlay = DiscoveredDevice("a", "Plain TV", "192.0.2.7", 7000, DiscoveredProtocol.AIRPLAY)
+        val overDlna = overAirPlay.copy(id = "d", name = "Plain TV (DLNA)", protocol = DiscoveredProtocol.DLNA)
+        val scanner = EmptyNearbyScanner(listOf(overAirPlay))
+        val nearby = nearbyDevicesOn(scanner, scope)
+        compose.setContent {
+            CompositionLocalProvider(LocalNearbyDevices provides nearby) {
+                WhereTheCaptionsAre(settings, state.captionsThere())
+            }
+        }
+        fun saysOfTheCaptions(words: String) =
+            compose.onNodeWithText("${text(R.string.subtitles)} · $words").assertIsDisplayed()
+
+        saysOfTheCaptions(text(R.string.captions_maybe_not_shown, "Plain TV", "Cymraeg"))
+
+        compose.runOnIdle { scanner.mutableDevices.value = listOf(overDlna.copy(alternatives = listOf(overAirPlay))) }
+        val orDlna = text(R.string.captions_maybe_not_shown_try_dlna, "Plain TV", "Cymraeg")
+        saysOfTheCaptions(orDlna)
+
+        val anew = Made.Converted(Shape("AC-3"), Why(Reason.NEARLY_EVERY_DEVICE_PLAYS_IT))
+        state = state.copy(sending = given.copy(sound = Part.Sent(Shape("AAC", channels = 2), anew)))
+        saysOfTheCaptions(text(R.string.captions_and_stereo_sound, orDlna))
+        TestShots.take("captions-over-airplay")
+
+        state = state.copy(sending = given.copy(captions = Captions("cy", fetched = true)))
+        compose.onNodeWithText("Cymraeg", substring = true).assertDoesNotExist()
     }
 
     @Test

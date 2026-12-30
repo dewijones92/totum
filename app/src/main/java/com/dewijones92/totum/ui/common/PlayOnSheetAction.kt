@@ -41,6 +41,7 @@ import com.dewijones92.totum.ui.queue.PLAY_ON_DOT_PREFIX
 import com.dewijones92.totum.ui.queue.PLAY_ON_OPTION_PREFIX
 import com.dewijones92.totum.ui.queue.PLAY_ON_UNREACHABLE_TAG
 import com.dewijones92.totum.ui.queue.PlayOnHintLine
+import com.dewijones92.totum.ui.queue.SWITCH_OFF_PREFIX
 import com.dewijones92.totum.ui.queue.asColour
 import com.dewijones92.totum.ui.queue.chipLabel
 
@@ -80,6 +81,10 @@ internal fun PlayOnSheetAction(item: MediaItem?, onDismiss: () -> Unit) {
             onDismiss()
             actions?.playOn(item, option)
         },
+        onSwitchOff = { id ->
+            onDismiss()
+            devices?.switchOffFromAList(id)
+        },
         onDismiss = onDismiss,
     )
 }
@@ -95,6 +100,7 @@ private fun PlayOnSheetExpandable(
     nearbyDevices: List<DiscoveredDevice>,
     vpnActive: Boolean,
     onPickHome: (PlayOnOption) -> Unit,
+    onSwitchOff: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var open by remember(item.id) { mutableStateOf(false) }
@@ -112,6 +118,7 @@ private fun PlayOnSheetExpandable(
         Column {
             homeOptions.forEach { option ->
                 PlayOnHomeSheetOption(option, colours) { onPickHome(option) }
+                if (option.offersSwitchOff) SwitchOffSheetOption(option) { onSwitchOff(option.id) }
             }
             address?.let { AddBrowserEntry({ adding = true }, Modifier.padding(start = 56.dp)) }
             if (nearby != null && nearbyDevices.isNotEmpty()) {
@@ -129,6 +136,19 @@ private fun PlayOnSheetExpandable(
         }
     }
     address?.takeIf { adding }?.let { AddBrowserDialog(it) { adding = false } }
+}
+
+@Composable
+private fun SwitchOffSheetOption(option: PlayOnOption, onClick: () -> Unit) {
+    Text(
+        stringResource(R.string.device_switch_off, option.target.label),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier
+            .testTag(SWITCH_OFF_PREFIX + option.id)
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = 96.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
+    )
 }
 
 @Composable

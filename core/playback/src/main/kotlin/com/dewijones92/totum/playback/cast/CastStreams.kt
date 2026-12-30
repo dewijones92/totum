@@ -22,6 +22,7 @@ import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.captionsChosen
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.SoundSent
@@ -156,7 +157,7 @@ internal class CastStreams(
         to: String? = NEARBY,
     ): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
-        val castItem = item.toCastItem(uri, held.captions)
+        val castItem = item.toCastItem(uri, held.captionsFor(item.requestMetadata.extras.captionsChosen()))
         val shows = { url: String -> showsAPicture(item, castItem, url) }
         var walk: SendingWalk? = null
         val routed = publicRoute.takeUnless { onlyFromThePhone }.routedStream(
@@ -252,7 +253,7 @@ private fun MediaItem.asCastItem(uri: String, subtitleLanguage: String?): CastIt
         subtitles = localConfiguration?.subtitleConfigurations.orEmpty()
             .filter { TvSubtitles.carries(it.mimeType) }
             .map { CastSubtitleSource(it.uri.toString(), it.language, it.label?.toString()) },
-        defaultSubtitleLanguage = subtitleLanguage,
+        defaultSubtitleLanguage = subtitleLanguage.takeUnless { listening },
         picture = extras.picture(),
     )
 }

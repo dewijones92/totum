@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.power.DevicePower
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.cli.serve.power.WakeOnLan
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.cli.serve.targets.TargetLink
@@ -108,10 +109,7 @@ internal class ChromecastPlayer(
             return
         }
         val chosen = wanted?.let { language ->
-            CaptionPick.indexOf(
-                tracks.map { CaptionPick.normal(it.language.orEmpty()) },
-                listOf(CaptionPick.normal(language)),
-            )?.let(tracks::get)
+            CaptionPick.shown(tracks.map { it.language.orEmpty() }, language)?.let(tracks::get)
         }
         val active = control.activeCaption
         val verdict = when {
@@ -444,10 +442,13 @@ internal class CastLink(
 
     override val powerNote: String? get() = wake?.note
 
+    override val alsoWakes: String? get() = wake?.alsoWakes
+
+    override val shownOn: String? get() = wake?.shownOn
+
     override val power: TargetPower? get() = wake?.power
 
-    override suspend fun switchOff(): String? =
-        if (wake == null) "Totum has no way to switch it off" else wake.switchOff()
+    override suspend fun switchOff(): OffAnswer = wake?.switchOff() ?: OffAnswer.NO_WAY
 
     @Volatile override var unreachable: TargetTrouble? = null
         private set

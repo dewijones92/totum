@@ -163,7 +163,7 @@ class PlaybackQueue(
      * so "get this ready" means one thing in the app rather than two that could drift apart.
      */
     private val refresh: suspend (PlayableItem) -> Unit = {},
-    private val refreshSkipsOnDisk: suspend (MediaItemId) -> List<SkipSegment>? = { null },
+    private val newerSkips: suspend (PlayableItem) -> List<SkipSegment>? = { null },
     /**
      * Whether playback should be audio-only right now — the resolved Listen mode.
      *
@@ -1316,7 +1316,7 @@ class PlaybackQueue(
             return false
         }
         armedAtChoice = choices
-        return QueueArming(controller, launcher).arm(
+        return QueueArming(controller, launcher, newerSkips).arm(
             queued,
             route,
             onDisk = decision.onDisk,
@@ -2040,8 +2040,8 @@ class PlaybackQueue(
         return rescueIntent.keeping(id, "hand over to the download") { play(item, positionMs, retry = true) }
     }
 
-    private fun refreshSkips(id: MediaItemId) {
-        scope.launch { refreshSkipsOnDisk(id)?.let { controller.updateSkipSegments(id, it) } }
+    private fun refreshSkips(item: PlayableItem) {
+        scope.launch { newerSkips(item)?.let { controller.updateSkipSegments(item.item.id, it) } }
     }
 
     private data class Decision(
@@ -2210,7 +2210,7 @@ class PlaybackQueue(
                     picture = queued.pictureForSwitching,
                     subtitles = onDisk?.captions.orEmpty(),
                 )
-                refreshSkips(route.playable.item.id)
+                refreshSkips(queued)
                 if (audioOnly && queued.pillar == MediaKind.VIDEO) scope.launch { readyThePicture(queued) }
                 true
             }
@@ -2225,6 +2225,7 @@ class PlaybackQueue(
                 )
             is PlayRoute.AudioStream -> {
                 launcher.playStream(route, queued, startPositionMs, listening = audioNow, request = request)
+                if (route.fromHome) refreshSkips(queued)
                 true
             }
             is PlayRoute.KaraokeStream -> {
