@@ -70,7 +70,7 @@ class StoredSponsorsReachThePlayingFileTest {
                 disk.refresh(id)
                 LocalCopy("/downloads/talk.m4a", audioOnly = true, skipSegments = beforeRefresh)
             },
-            refreshSkipsOnDisk = disk::refresh,
+            newerSkips = disk::again,
         )
 
         queue.peek(item)

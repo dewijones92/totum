@@ -73,7 +73,11 @@ class DiagnosticsContentTest {
     @Test
     fun aLogcatTailBiggerThanAPipeStillReachesTheReport() {
         // Enough of the app's own log to overflow a 64KiB pipe, within the 1500-line tail.
-        repeat(LOUD_LINES) { Log.i("dewidebug", "pipe-filler $it ${"x".repeat(LINE_PADDING)}") }
+        // In portions, for Gradle reads this log over adb too, and all at once it may cost adb the emulator (ADR 273).
+        (0 until LOUD_LINES).chunked(LINES_AT_ONCE).forEach { portion ->
+            portion.forEach { Log.i("dewidebug", "pipe-filler $it ${"x".repeat(LINE_PADDING)}") }
+            Thread.sleep(BETWEEN_PORTIONS_MS)
+        }
         val before = DiagnosticsStore.pending(context).toSet()
 
         container.sendDiagnostics("logcat size probe")
@@ -148,6 +152,8 @@ class DiagnosticsContentTest {
 
         /** Within `logcat -t 1500`, and together comfortably over a pipe. */
         const val LOUD_LINES = 900
+        const val LINES_AT_ONCE = 50
+        const val BETWEEN_PORTIONS_MS = 20L
         const val LINE_PADDING = 120
 
         val REQUIRED_STATE_KEYS = listOf(

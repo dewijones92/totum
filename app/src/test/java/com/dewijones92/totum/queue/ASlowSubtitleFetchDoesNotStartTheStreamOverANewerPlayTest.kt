@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.video.CaptionsBeside
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -45,10 +46,12 @@ class ASlowSubtitleFetchDoesNotStartTheStreamOverANewerPlayTest {
             controller,
             FakeYouTubeWatchHistory(),
             InMemoryPlayHistoryStore(),
-            sidecarSubtitles = {
-                delay(SUBTITLE_MS)
-                emptyList()
-            },
+            captionsBeside = CaptionsBeside(
+                inAFile = {
+                    delay(SUBTITLE_MS)
+                    emptyList()
+                },
+            ),
         ),
         scope = CoroutineScope(dispatcher),
         localCopy = { id -> if (id.value == "pod") LocalCopy(POD_PATH, audioOnly = true) else null },
