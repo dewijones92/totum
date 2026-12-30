@@ -154,6 +154,12 @@ class WhatsNewTest {
         whatsNew.load()
         assertNull(whatsNew.page.value.trouble)
 
+        val both = whatsNew(Seen("0.1.29"), installed = "0.1.31")
+        network = { FetchResult.Success(list(change("a bell", 31), version = 31)) }
+        both.openPage { both.load().let { NewsLookup.Unavailable("the page's own came too late", forGood = false) } }
+        assertEquals(listOf("✨ a bell"), both.page.value.changes?.map { it.title })
+        assertNull(both.page.value.trouble)
+
         whatsNew.openPage { fail("the list is here already").let { NewsLookup.Unavailable("", forGood = false) } }
         assertNull(whatsNew.page.value.trouble)
     }

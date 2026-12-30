@@ -65,6 +65,8 @@ class WhatsNew(
 
     @Volatile private var lastList = "none read yet"
 
+    @Volatile private var newestShown = false
+
     suspend fun load() {
         val installed = AppVersion.parse(installedName)
         val lastSeen = seen.value
@@ -103,7 +105,7 @@ class WhatsNew(
             trouble = STOPPED
             throw stopped
         } finally {
-            mutablePage.update { it.copy(asking = false, trouble = trouble) }
+            mutablePage.update { it.copy(asking = false, trouble = trouble.takeUnless { newestShown }) }
             trouble?.let { Diag.log(TAG, "page: no list for v$installed ($it)") }
         }
     }
@@ -158,8 +160,8 @@ class WhatsNew(
         val told = list.changes.count { it.words != null }
         lastList = "v${list.version}, $from: ${list.changes.size} changes, $told in plain words"
         Diag.log(TAG, "list of $lastList")
-        val newest = list.version == AppVersion.parse(installedName)
-        mutablePage.update { it.copy(changes = list.changes, trouble = if (newest) null else it.trouble) }
+        newestShown = list.version == AppVersion.parse(installedName)
+        mutablePage.update { it.copy(changes = list.changes, trouble = it.trouble.takeUnless { newestShown }) }
     }
 
     private companion object {
