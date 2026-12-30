@@ -77,4 +77,5 @@ public enum class TvRefusal {
     NOT_UNDERSTOOD,
     TV_TOO_OLD,
     PHONE_TOO_OLD,
+    CLOCK_BEHIND,
 }

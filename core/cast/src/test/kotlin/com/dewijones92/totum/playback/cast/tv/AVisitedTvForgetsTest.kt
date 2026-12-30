@@ -198,7 +198,9 @@ class AVisitedTvForgetsTest {
         val began = phone.visit!!.beganMs
         home.memory.keep(phone.with(TvVisit(began + 2 * TvVisit.CLOCK_MAY_BE_OFF_MS)))
 
-        assertFalse(runSuspend { home.control().reachable() })
+        val control = home.control()
+        assertFalse(runSuspend { control.reachable() })
+        assertTrue(control.whyUnreachable, "the date and time on the TV are wrong" in control.whyUnreachable.orEmpty())
         assertNotNull(home.paired.secretFor(TV_ID))
 
         home.memory.keep(phone)

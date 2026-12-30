@@ -109,8 +109,8 @@ class TvPortTest {
         memory.keep(PairedPhone("a", "Phone a", "secret-a", TvVisit(began)))
         now = began - TvVisit.CLOCK_MAY_BE_OFF_MS - 1
 
-        refused(TvWire.path(TvWire.ONCE, "phone" to "a"), why = "TOO_LATE")
-        refused(come(once), why = "TOO_LATE")
+        refused(TvWire.path(TvWire.ONCE, "phone" to "a"), why = "CLOCK_BEHIND")
+        refused(come(once), why = "CLOCK_BEHIND")
 
         now = began
         assertEquals("with the time it opens again", 200, ask(come()).first)
