@@ -125,6 +125,7 @@ class CaptionsAreOnTheTvFromTheStartTest {
             player.trackSelectionParameters =
                 player.trackSelectionParameters.buildUpon().setPreferredTextLanguage(null).build()
         }
+        assertSentOnceMore(tv, before = 1, words = null)
 
         play("a-film")
 
