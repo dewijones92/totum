@@ -72,6 +72,35 @@ class AVisitedTvForgetsTest {
     }
 
     @Test
+    fun `a phone that is only connected does not keep a visit from being quiet, and pressing something does`() {
+        home.pair(StayChoice.VISIT)
+        val control = plays()
+        home.hoursGoBy(5.0)
+        control.pause(true)
+        eventually("the TV pauses") { home.player.told.lastOrNull() == "pause" }
+        home.hoursGoBy(0.0)
+
+        home.hoursGoBy(5.9)
+        assertEquals("the pause was use", listOf("phone-1"), known)
+        home.hoursGoBy(0.2)
+        assertNothingIsLeft()
+    }
+
+    @Test
+    fun `the 6 quiet hours begin when the phone lets go, also after a few minutes of play`() {
+        home.pair(StayChoice.VISIT)
+        val control = plays()
+        home.hoursGoBy(0.15)
+        control.release()
+        waits()
+
+        home.hoursGoBy(5.95)
+        assertEquals(listOf("phone-1"), known)
+        home.hoursGoBy(0.1)
+        assertNothingIsLeft()
+    }
+
+    @Test
     fun `calling again keeps a visit from being quiet, and never makes it longer than 24 hours`() {
         home.pair(StayChoice.VISIT)
         repeat(4) {

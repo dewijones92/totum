@@ -63,7 +63,7 @@ internal class TvBesideAPhone : AutoCloseable {
     /** Hours go by at once on both clocks, and the TV looks at its visits. */
     fun hoursGoBy(hours: Double) {
         goneByMs += (hours * MS_PER_HOUR).toLong()
-        ticksAheadMs += TvReceiver.LOOKS_MS
+        ticksAheadMs += TvVisits.LOOKS_MS
         receiver.tick()
     }
 

@@ -54,8 +54,6 @@ public class TvReceiver(
 
     @Volatile private var lost: String? = null
 
-    private var lookedAtMs = 0L
-
     private val drawing = Any()
 
     public val others: OtherApps = OtherApps(senders, player, clock, ::unlessAPhoneIsHere, ::draw)
@@ -77,6 +75,8 @@ public class TvReceiver(
             draw()
         },
     )
+
+    private val visits = TvVisits(memory, clock, today, onOver = ::forget)
 
     private val port = TvPort(
         about = { facts().let { TvAbout(it.id, it.name, TvWire.VERSION, TvWire.OLDEST_UNDERSTOOD) } },
@@ -137,27 +137,14 @@ public class TvReceiver(
     }
 
     private fun endVisits() {
-        lookedAtMs = clock()
-        val now = today()
-        memory.phones().forEach { phone ->
-            val before = phone.visit ?: return@forEach
-            val visit = if (session?.phoneId == phone.id) before.usedAt(now) else before
-            when {
-                visit.isOver(now) -> {
-                    val began = (now - visit.beganMs) / MS_PER_MIN
-                    val quiet = (now - visit.usedMs) / MS_PER_MIN
-                    Diag.log(TAG, "dewidebug the visit of ${phone.inLogs} is over [min=$began, quiet=$quiet]")
-                    forget(phone.id)
-                }
-                visit.usedMs - before.usedMs >= NOTES_USE_MS -> memory.renew(phone.with(visit))
-            }
-        }
+        session?.let { visits.sees(it, player.now().playing) }
+        visits.look()
     }
 
     public fun tick() {
         pairing.tick()
         others.tick()
-        if (clock() - lookedAtMs >= LOOKS_MS) endVisits()
+        if (visits.isTimeToLook) endVisits()
         if (session == null && others.isPlaying) draw()
     }
 
@@ -180,6 +167,7 @@ public class TvReceiver(
     @Synchronized
     private fun invited(invitation: TvInvitation) {
         val before = session
+        before?.let { visits.ends(it, player.now().playing) }
         session = null
         before?.leave()
         others.aPhoneComes()
@@ -202,6 +190,7 @@ public class TvReceiver(
     @Synchronized
     private fun over(ended: TvSession, why: TvOver) {
         if (session !== ended) return
+        visits.ends(ended, player.now().playing)
         session = null
         lost = ended.phone.takeIf { why == TvOver.LOST }
         player.stop()
@@ -236,11 +225,8 @@ public class TvReceiver(
         return TvFace.Playing(current.phone, said?.title ?: loaded.title, said?.by, shown, current.coming)
     }
 
-    internal companion object {
-        private const val TAG = "tv-receiver"
-        private const val NANOS_PER_MS = 1_000_000L
-        private const val MS_PER_MIN = 60_000L
-        private const val NOTES_USE_MS = 10 * MS_PER_MIN
-        const val LOOKS_MS = MS_PER_MIN
+    private companion object {
+        const val TAG = "tv-receiver"
+        const val NANOS_PER_MS = 1_000_000L
     }
 }

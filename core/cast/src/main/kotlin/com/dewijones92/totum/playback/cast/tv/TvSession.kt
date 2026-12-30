@@ -83,6 +83,7 @@ internal class TvSession(
     @Volatile var refused: TvFailure? = null
         private set
 
+    private val asked = AtomicBoolean()
     private val over = AtomicBoolean()
     private val reportWaits = AtomicBoolean()
     private val desk = Executors.newSingleThreadScheduledExecutor { r ->
@@ -109,7 +110,11 @@ internal class TvSession(
         }
     }
 
+    /** Whether somebody did something since the last time this was read: on the phone, or with the remote. */
+    fun wasAsked(): Boolean = asked.getAndSet(false)
+
     fun ask(action: String, otherwise: () -> Unit) = onDesk {
+        asked.set(true)
         val answer = line.call("do", "action" to action)
         Diag.log(TAG, "dewidebug the remote asks ${line.inLogs} for $action: ${answer?.status ?: "no answer"}")
         if (answer?.status != Http.OK) otherwise()
@@ -170,6 +175,7 @@ internal class TvSession(
 
     private fun obey(numbered: TvNumbered) {
         if (over.get()) return
+        asked.set(true)
         after = numbered.n
         val command = numbered.command
         Diag.log(TAG, "dewidebug #${numbered.n} from ${line.inLogs}: ${command.what} [load=${command.load}]")
