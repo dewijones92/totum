@@ -260,8 +260,9 @@ public class SendingWalk internal constructor(
         val isOneOfTheTwo = !opened.inPart && rung != Rung.CONVERTED
         if (look !is Look.Whole || !canBeChosen || !isOneOfTheTwo) return
         val offer = if (opened.file != null) SoundOffer.CONVERT_IT else SoundOffer.SEND_THE_ORIGINAL
-        val wouldBeSilent = offer == SoundOffer.SEND_THE_ORIGINAL && hears == Takes.NO
-        if (!wouldBeSilent) ways.tell(item.mediaId) { copy(soundOffer = offer) }
+        val changesNothing = offer == SoundOffer.SEND_THE_ORIGINAL &&
+            (hears == Takes.NO || case.subtitlesOnlyInPieces && Rung.PIECES !in refusedBefore)
+        ways.tell(item.mediaId) { copy(soundOffer = offer.takeUnless { changesNothing }) }
     }
 
     private companion object {
