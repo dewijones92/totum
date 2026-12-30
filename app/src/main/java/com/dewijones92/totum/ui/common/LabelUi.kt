@@ -22,8 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.voices.VoicesNotes
+import com.dewijones92.totum.data.labels.voices.VoicesOutcome
 import com.dewijones92.totum.domain.Clip
 import com.dewijones92.totum.domain.ItemLabels
 import com.dewijones92.totum.domain.KnownLabels
@@ -39,6 +42,8 @@ internal val LocalItemLabels = compositionLocalOf<State<KnownLabels>> { mutableS
 
 internal val LocalLabelBook = staticCompositionLocalOf<LabelBook?> { null }
 
+internal val LocalVoicesNotes = staticCompositionLocalOf<VoicesNotes?> { null }
+
 @Composable
 internal fun labelsOf(item: MediaItem): ItemLabels = LocalItemLabels.current.value.of(item)
 
@@ -53,11 +58,30 @@ internal fun labelLine(item: MediaItem): String? {
 }
 
 @Composable
-internal fun whoTalks(told: Told<Voices>?): String = when (told?.answer) {
+internal fun whoTalks(told: Told<Voices>?, asked: VoicesOutcome? = null): String = when (told?.answer) {
     Voices.SEVERAL -> R.string.label_several
     Voices.ONE -> R.string.label_one
     null -> R.string.label_cannot_tell
-}.saidBy(told)
+}.saidBy(told) + asked?.takeIf { told == null }?.why()?.let { "\n" + stringResource(it) }.orEmpty()
+
+/** How asking the AI at home ended for [item], if it was asked. */
+@Composable
+internal fun askedAtHomeOf(item: MediaItem): VoicesOutcome? {
+    val notes = LocalVoicesNotes.current ?: return null
+    return notes.book.collectAsStateWithLifecycle().value.notes[item.id.value]?.outcome
+}
+
+private fun VoicesOutcome.why(): Int? = when (this) {
+    VoicesOutcome.SEVERAL -> null
+    VoicesOutcome.NOT_SAID -> R.string.label_why_not_sure
+    VoicesOutcome.NOT_ENGLISH -> R.string.label_why_not_english
+    VoicesOutcome.TOO_SHORT -> R.string.label_why_too_short
+    VoicesOutcome.NEARLY_ALL_SKIPPED -> R.string.label_why_all_adverts
+    VoicesOutcome.NO_TRANSCRIPT -> R.string.label_why_no_transcript
+    VoicesOutcome.NO_TRANSCRIPT_YET -> R.string.label_why_no_transcript_yet
+    VoicesOutcome.TRANSCRIPT_NOT_FETCHED -> R.string.label_why_transcript_later
+    VoicesOutcome.SECTIONS_NOT_FETCHED -> R.string.label_why_adverts_later
+}
 
 @Composable
 internal fun fromALonger(told: Told<Clip>?): String = when (told?.answer) {
@@ -72,6 +96,7 @@ private fun Int.saidBy(told: Told<*>?): String {
         LabelSource.YOU -> R.string.label_by_you
         LabelSource.SHOW -> R.string.label_by_show
         LabelSource.DESCRIPTION -> R.string.label_by_words
+        LabelSource.AI -> R.string.label_by_ai
         null -> return stringResource(this)
     }
     return stringResource(this) + "\n" + stringResource(who)

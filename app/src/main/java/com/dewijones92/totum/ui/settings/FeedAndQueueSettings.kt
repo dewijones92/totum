@@ -31,6 +31,14 @@ internal fun FeedAndQueueSettings(settings: AppPreferences.Settings, prefs: AppP
             onCheckedChange = prefs::setFeedHiddenUntilAsked,
         )
     }
+    AnchoredRow(SettingsRow.ASK_WHO_TALKS) {
+        SwitchRow(
+            label = stringResource(R.string.settings_ask_who_talks),
+            summary = stringResource(R.string.settings_ask_who_talks_summary),
+            checked = settings.askWhoTalks,
+            onCheckedChange = prefs::setAskWhoTalks,
+        )
+    }
     SectionTitle(stringResource(R.string.settings_queue_section))
     AnchoredRow(SettingsRow.REWIND) {
         SwitchRow(

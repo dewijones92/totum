@@ -11,6 +11,10 @@ public class BotBackOff(private val now: () -> Long = System::currentTimeMillis)
     private var refusals = 0
     private val pausedUntil = MutableStateFlow<Long?>(null)
     public val until: StateFlow<Long?> = pausedUntil.asStateFlow()
+    private val refusing = MutableStateFlow<Long?>(null)
+
+    /** When YouTube last checked for bots. It stays when YouTube serves again. */
+    public val refusedAt: StateFlow<Long?> = refusing.asStateFlow()
 
     public fun allows(what: String): Boolean {
         val until = pausedUntil.value ?: return true
@@ -29,6 +33,7 @@ public class BotBackOff(private val now: () -> Long = System::currentTimeMillis)
         var at = 0L
         val minutes = synchronized(lock) {
             at = now()
+            refusing.value = at
             previous = pausedUntil.value
             val current = previous?.takeIf { it > at }
             if (current != null) return@synchronized null

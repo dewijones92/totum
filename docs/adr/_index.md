@@ -349,3 +349,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 348 | [An update fetches only what is new in it, and the rest comes from the installed app](0348-an-update-fetches-only-what-is-new-in-it.md) | Accepted |
 | 351 | [A new choice is heard on the TV at once](0351-a-new-choice-is-heard-on-the-tv-at-once.md) | Accepted |
 | 352 | [The kids' story grows with the child, for each kind of movement by itself](0352-the-kids-story-grows-with-the-child.md) | Accepted |
+| 353 | [A visited TV forgets the phone by itself](0353-a-visited-tv-forgets-the-phone-by-itself.md) | Accepted |

@@ -64,6 +64,7 @@ private val SETTINGS = listOf(
         setShuffleRandomStarts(found.shuffleRandomStarts)
     },
     Setting("copyHomeOnWifi", { it.copyHomeOnWifi }) { _, found -> setCopyHomeOnWifi(found.copyHomeOnWifi) },
+    Setting("askWhoTalks", { it.askWhoTalks }) { _, found -> setAskWhoTalks(found.askWhoTalks) },
     Setting("sharePlaylists", { it.sharePlaylists }) { _, found -> setSharePlaylists(found.sharePlaylists) },
     Setting("mediaFilter", { it.mediaFilter }) { _, found -> setMediaFilter(found.mediaFilter) },
     Setting("skipCategories", { it.skipCategories }) { _, found -> setSkipCategories(found.skipCategories) },

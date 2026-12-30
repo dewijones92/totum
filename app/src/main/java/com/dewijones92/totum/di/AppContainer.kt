@@ -11,6 +11,7 @@ import com.dewijones92.totum.account.SharedPrefsTokenStore
 import com.dewijones92.totum.ai.AiFeatures
 import com.dewijones92.totum.ai.FOR_YOU_PLAYLIST
 import com.dewijones92.totum.ai.aiFeaturesOf
+import com.dewijones92.totum.ai.homeAiJobs
 import com.dewijones92.totum.audiobooks.BookPlayer
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.backup.asBackupSettings
@@ -111,6 +112,9 @@ import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.inbox.PhoneInboxClient
 import com.dewijones92.totum.data.inbox.PhoneInboxSync
 import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.voices.VoicesAsker
+import com.dewijones92.totum.data.labels.voices.VoicesNotes
+import com.dewijones92.totum.data.labels.voices.VoicesNotesOnDisk
 import com.dewijones92.totum.data.moments.FileMomentStore
 import com.dewijones92.totum.data.moments.Moments
 import com.dewijones92.totum.data.net.HttpTextFetcher
@@ -341,6 +345,10 @@ import com.dewijones92.totum.kidlock.withKidTv
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.kidsCornerFor
 import com.dewijones92.totum.kids.withKidsCorner
+import com.dewijones92.totum.labels.SpokenWords
+import com.dewijones92.totum.labels.WhoTalksAtHome
+import com.dewijones92.totum.labels.followQueue
+import com.dewijones92.totum.labels.noteRefusals
 import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.live.LiveNotifier
 import com.dewijones92.totum.live.LiveRefresher
@@ -949,6 +957,7 @@ interface AppContainer {
     val randomStarts: RandomStarts
     val albumYears: AlbumYears
     val labelBook: LabelBook
+    val voicesNotes: VoicesNotes
 }
 
 // The count is the app's whole integration surface — every start*/install* entry point the
@@ -996,6 +1005,21 @@ class DefaultAppContainer(
 
     override val labelBook: LabelBook by lazy {
         LabelBook(RoomItemLabelStore(database.itemLabelDao()), applicationScope)
+    }
+
+    override val voicesNotes: VoicesNotes by lazy {
+        VoicesNotes(VoicesNotesOnDisk(File(context.filesDir, "who-talks-asked.json")))
+    }
+
+    private val voicesAsker: VoicesAsker by lazy {
+        val sources = WhoTalksAtHome(
+            words = SpokenWords(transcripts, { videoResolver }, downloadedCaptions::tracksFor),
+            settings = { appPreferences.settings.value },
+            sponsorBlock = sponsorBlock::lookup,
+            jobs = { homeAiJobs(this, httpClient) },
+            link = networkHealth::now,
+        )
+        VoicesAsker(voicesNotes, labelBook, sources)
     }
 
     override val channelRepository: ChannelRepository by lazy {
@@ -2220,7 +2244,7 @@ class DefaultAppContainer(
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
-                labels = labelBook::summaryOf,
+                labels = { labelBook.summaryOf(it) + "; the AI at home: " + voicesAsker.summary() },
                 songTracksBytes = { songTracksDir(context).listFiles().orEmpty().sumOf { it.length() } },
                 features = {
                     featureDiagnostics(
@@ -2366,6 +2390,9 @@ class DefaultAppContainer(
             SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
         startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
+        voicesNotes.noteRefusals(polite.refusals, applicationScope)
+        val mayHaveChanged = combine(appPreferences.settings, networkHealth.changes()) { _, _ -> }
+        voicesAsker.followQueue(playbackQueue.state, mayHaveChanged, applicationScope)
         startQueueAutoDownloader(this)
         startHomeAhead(this)
         trail.start()
