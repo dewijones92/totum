@@ -615,6 +615,7 @@
     <string name="error_channel_refused">❌ YouTube did not take the subscription. Try again.</string>
     <string name="error_already_subscribed_channel">👍 You\'re already subscribed to this channel.</string>
     <string name="channel_subscribe">➕ Subscribe</string>
+    <string name="channel_subscribing">⏳ Subscribing once the page has loaded…</string>
     <string name="channel_tab_videos">Videos</string>
     <string name="channel_tab_shorts">Shorts</string>
     <string name="channel_tab_live">Live</string>

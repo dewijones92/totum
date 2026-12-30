@@ -190,6 +190,7 @@ internal fun ChannelContent(
             SourceHeader(
                 title = state.title,
                 subscribed = state.subscribed,
+                subscribing = state.subscribing,
                 onBack = onBack,
                 onToggleSubscribed = onToggleSubscribed,
                 onOpenGroups = onOpenGroups,

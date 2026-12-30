@@ -17,16 +17,16 @@ public class PodcastCaptionOffers(private val loader: TranscriptLoader) : Captio
 
     private data class Readable(val format: TranscriptFormat, val url: HttpUrl, val language: String)
 
-    override suspend fun offered(item: PlayableItem, audioOnly: Boolean): CaptionOffered {
+    override suspend fun offered(item: PlayableItem, heldOnly: Boolean): CaptionOffered {
         val feed = item.item.showKey()?.value?.let(HttpUrl::parse)
             ?: return CaptionOffered(emptyList(), "the episode names no feed")
         val listed = loader.listedFor(item.item.id.value, feed)
             ?: return CaptionOffered(
                 emptyList(),
-                "the feed ${feed.value} or the episode in it could not be read",
+                "the feed ${feed.value} could not be read",
                 CaptionAnswer.FAILED,
             )
-        val offers = listed.mapNotNull { it.readable() }
+        val offers = listed.transcripts.mapNotNull { it.readable() }
             .sortedBy { it.format.ordinal }
             .mapIndexed { index, found ->
                 CaptionOffer(
@@ -41,8 +41,9 @@ public class PodcastCaptionOffers(private val loader: TranscriptLoader) : Captio
             }
         val why = when {
             offers.isNotEmpty() -> "the feed lists ${offers.size} readable transcript(s)"
-            listed.isEmpty() -> "the feed lists no transcript for it"
-            else -> "none of the ${listed.size} transcript(s) it lists is in a readable format"
+            !listed.inTheFeed -> "the feed does not list the episode any more"
+            listed.transcripts.isEmpty() -> "the feed lists no transcript for it"
+            else -> "none of the ${listed.transcripts.size} transcript(s) it lists is in a readable format"
         }
         return CaptionOffered(offers, why)
     }
@@ -70,9 +71,9 @@ public class RoutedCaptionOffers(
     private val podcast: CaptionOffers,
 ) : CaptionOffers {
 
-    override suspend fun offered(item: PlayableItem, audioOnly: Boolean): CaptionOffered =
+    override suspend fun offered(item: PlayableItem, heldOnly: Boolean): CaptionOffered =
         when (item.handle.pillar) {
             MediaKind.VIDEO -> video
             MediaKind.PODCAST -> podcast
-        }.offered(item, audioOnly)
+        }.offered(item, heldOnly)
 }

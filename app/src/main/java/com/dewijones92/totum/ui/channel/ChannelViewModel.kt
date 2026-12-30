@@ -33,7 +33,6 @@ import com.dewijones92.totum.innertube.channel.ChannelPlaylists
 import com.dewijones92.totum.innertube.channel.ChannelVideos
 import com.dewijones92.totum.innertube.channel.YouTubeChannel
 import com.dewijones92.totum.innertube.playlists.Playlist
-import com.dewijones92.totum.innertube.subscriptions.SubscribedChannel
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.tell.AccountChange
 import com.dewijones92.totum.tell.TellsTakenBack
@@ -126,6 +125,8 @@ class ChannelViewModel(
         val resolving: String? = null,
         val artworkUrl: HttpUrl? = null,
         val channelId: String? = null,
+        /** A Subscribe waits for the page to say which channel this is. */
+        val subscribing: Boolean = false,
     ) {
         val tabs: List<Tab> get() = Tab.entries.filter { it != Tab.LIVE || live.items.isNotEmpty() }
     }
@@ -149,6 +150,7 @@ class ChannelViewModel(
          * along; it was simply discarded.
          */
         val resolvedChannelId: String? = null,
+        val subscribing: Boolean = false,
     )
 
     private val channelId: String? = source.youTubeChannelId
@@ -188,6 +190,7 @@ class ChannelViewModel(
             resolving = c.resolving,
             artworkUrl = source.artworkUrl ?: subs.artworkFor(c),
             channelId = channelId ?: c.resolvedChannelId,
+            subscribing = c.subscribing,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState(source.title))
 
@@ -597,9 +600,12 @@ class ChannelViewModel(
     }
 
     fun toggleSubscribed() {
+        if (content.value.subscribing) return
         val target = !uiState.value.subscribed
+        content.update { it.copy(subscribing = true) }
         viewModelScope.launch {
             val channel = withItsId()
+            content.update { it.copy(subscribing = false) }
             val taken = channel != null && accountSubscriptions.setSubscribed(channel, target)
             Diag.log("channel", "subscribed=$target for ${channel?.id?.value ?: "a channel with no id yet"}: $taken")
             if (!taken) refusals.takenBack(AccountChange.subscribing(target), source.title)
@@ -607,10 +613,10 @@ class ChannelViewModel(
     }
 
     /** YouTube takes a channel by its id only. A channel opened by its handle has one as soon as its page is read. */
-    private fun withItsId(): MediaSource.VideoChannel? {
+    private suspend fun withItsId(): MediaSource.VideoChannel? {
         if (channelId != null) return source
-        val url = knownId?.let(SubscribedChannel::channelUrlFor) ?: return null
-        return source.copy(id = SourceId(url.value), channelUrl = url)
+        val found = source.atChannelId(idOnceLookedUp("subscribe"))
+        return found.takeIf { it.youTubeChannelId != null }?.copy(id = SourceId(found.channelUrl.value))
     }
 
     fun deleteDownload(video: MediaItem) {

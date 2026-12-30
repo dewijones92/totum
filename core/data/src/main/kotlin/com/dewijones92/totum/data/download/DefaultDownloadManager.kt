@@ -214,6 +214,7 @@ public class DefaultDownloadManager(
     }
 
     private suspend fun finished(item: PlayableItem, target: File, state: DownloadState.Downloaded) {
+        captionFiles.keepSoon(item, state.audioOnly)
         // Whatever produced the finished file, no part-fetched copy of it may
         // survive: the next fetch of this id would resume from bytes belonging to
         // a download that has already finished.
@@ -223,7 +224,6 @@ public class DefaultDownloadManager(
         notes.restarts.forget(item.item.id)
         Diag.log("download", "done ${item.item.title} sponsorSegmentsCut=${state.sponsorSegmentsCut}")
         onDownloaded(item)
-        captionFiles.keepSoon(item, state.audioOnly)
     }
 
     private suspend fun DownloadState.measured(media: MediaItem): DownloadState {

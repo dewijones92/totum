@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.download
 import com.dewijones92.totum.common.Carries
 import com.dewijones92.totum.common.withSound
 import com.dewijones92.totum.domain.AskedBy
+import com.dewijones92.totum.domain.CopyCaptions
 import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadRoute
@@ -106,14 +107,17 @@ internal class DownloadFactsBook(
     fun ended(id: MediaItemId) {
         measured.remove(id)
         val at = clockMs()
-        change(id) { it?.copy(pace = null, endedAtMs = at, copyHeld = null) }
+        change(id) { known ->
+            val captions = known?.copyHeld?.captions ?: known?.captions ?: CopyCaptions.SETTLED
+            known?.copy(pace = null, endedAtMs = at, captions = captions, copyHeld = null)
+        }
     }
 
-    /** Whether the captions of the copy on the disk could not be fetched. */
+    /** What came of the captions of the copy on the disk. */
     @Synchronized
-    fun captions(id: MediaItemId, missing: Boolean) {
+    fun captions(id: MediaItemId, now: (CopyCaptions) -> CopyCaptions) {
         val at = clockMs()
-        change(id) { it.withCaptions(missing, at) }
+        change(id) { it.withCaptions(at, now) }
     }
 
     @Synchronized
@@ -205,10 +209,10 @@ private fun DownloadFacts.goingOnFrom(before: DownloadFacts?): DownloadFacts {
 }
 
 /** A copy that was sent in has no facts yet, and it has only just landed when its captions are asked for. */
-private fun DownloadFacts?.withCaptions(missing: Boolean, landedAtMs: Long): DownloadFacts? = when {
-    this == null -> DownloadFacts(endedAtMs = landedAtMs, captionsMissing = true).takeIf { missing }
-    endedAtMs != null -> copy(captionsMissing = missing)
-    else -> copy(copyHeld = copyHeld.withCaptions(missing, landedAtMs))
+private fun DownloadFacts?.withCaptions(landedAtMs: Long, now: (CopyCaptions) -> CopyCaptions): DownloadFacts? {
+    if (this != null && endedAtMs == null) return copy(copyHeld = copyHeld.withCaptions(landedAtMs, now))
+    val copy = this ?: DownloadFacts(endedAtMs = landedAtMs)
+    return copy.copy(captions = now(copy.captions)).takeIf { it != DownloadFacts(endedAtMs = copy.endedAtMs) }
 }
 
 private fun DownloadFacts.hearing(state: DownloadState.Downloading): DownloadFacts {

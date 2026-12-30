@@ -218,4 +218,25 @@ class WatchRatingTest {
             assertEquals(listOf<Pair<AccountChange, String?>>(AccountChange.SAVE_FOR_LATER to null), told)
             work.cancel()
         }
+
+    @Test
+    fun `two quick taps that are both refused go back to what the account holds`() = runTest(dispatcher) {
+        val (vm, work) = model()
+        actions.watchLater = mapOf("liked1" to false)
+        vm.bind("liked1")
+        vm.watchLaterSeen()
+        advanceUntilIdle()
+        actions.result = ActionResult.Failure("HTTP 500")
+
+        vm.toggleWatchLater()
+        vm.toggleWatchLater()
+        vm.toggleLike()
+        vm.toggleLike()
+        advanceUntilIdle()
+
+        assertEquals(WatchLaterMark.NOT_SAVED, vm.watchLater.value)
+        assertEquals(VideoRating.LIKE, vm.rating.value)
+        assertEquals("each is told", 4, told.size)
+        work.cancel()
+    }
 }

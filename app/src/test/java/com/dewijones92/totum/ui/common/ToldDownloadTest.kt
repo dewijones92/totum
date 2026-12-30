@@ -9,6 +9,7 @@ import com.dewijones92.totum.data.download.kept
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.AskedBy
+import com.dewijones92.totum.domain.CopyCaptions
 import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadRoute
@@ -191,7 +192,7 @@ class ToldDownloadTest {
 
     @Test
     fun `missing captions are told of a finished copy only`() {
-        val facts = DownloadFacts(endedAtMs = 9, captionsMissing = true)
+        val facts = DownloadFacts(endedAtMs = 9, captions = CopyCaptions.MISSING)
 
         val done = DownloadState.Downloaded("/made/up", audioOnly = false).told(MediaKind.VIDEO, facts)!!
         assertTrue(done.captionsMissing)

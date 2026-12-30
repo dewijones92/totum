@@ -34,21 +34,23 @@ public data class CaptionOffered(
     val answer: CaptionAnswer = CaptionAnswer.SAID,
 )
 
-/** [NOT_FETCHED]: at least one that was wanted is missing. [NOT_ASKED]: what was known before still stands. */
-public enum class CaptionsKept { KEPT, NONE_OFFERED, NOT_FETCHED, NOT_ASKED }
+/** [NOT_FETCHED]: at least one that was wanted is missing. [AS_BEFORE]: what was known before still stands. */
+public enum class CaptionsKept { KEPT, NONE_OFFERED, NOT_FETCHED, AS_BEFORE }
 
 public fun interface CaptionOffers {
-    public suspend fun offered(item: PlayableItem, audioOnly: Boolean): CaptionOffered
+    /** With [heldOnly] nobody is asked for what is not known here already. */
+    public suspend fun offered(item: PlayableItem, heldOnly: Boolean): CaptionOffered
 }
 
 public interface CaptionKeeper {
-    public suspend fun keep(item: PlayableItem, audioOnly: Boolean): CaptionsKept
+    public suspend fun keep(item: PlayableItem, audioOnly: Boolean, mayLookUp: Boolean): CaptionsKept
 
     public fun forget(id: MediaItemId)
 
     public companion object {
         public val NONE: CaptionKeeper = object : CaptionKeeper {
-            override suspend fun keep(item: PlayableItem, audioOnly: Boolean) = CaptionsKept.NONE_OFFERED
+            override suspend fun keep(item: PlayableItem, audioOnly: Boolean, mayLookUp: Boolean) =
+                CaptionsKept.NONE_OFFERED
 
             override fun forget(id: MediaItemId): Unit = Unit
         }
@@ -63,16 +65,17 @@ public class DownloadedCaptions(
     private val parsing: CoroutineDispatcher = Dispatchers.Default,
 ) : CaptionKeeper {
 
-    override suspend fun keep(item: PlayableItem, audioOnly: Boolean): CaptionsKept {
+    override suspend fun keep(item: PlayableItem, audioOnly: Boolean, mayLookUp: Boolean): CaptionsKept {
         val id = item.item.id
         val wanted = wish()
         return withContext(PoliteGate.background()) {
-            val offered = offers.offered(item, audioOnly)
+            val offered = offers.offered(item, heldOnly = !mayLookUp)
             val plan = CaptionKeepPlan.choose(offered.tracks, wanted)
             Diag.log(
                 TAG,
                 "dewidebug ${id.value} choosing the caption file(s) to keep with its download " +
-                    "[audioOnly=$audioOnly wanted=${wanted.language} second=${wanted.second ?: "off"} " +
+                    "[audioOnly=$audioOnly mayLookUp=$mayLookUp " +
+                    "wanted=${wanted.language} second=${wanted.second ?: "off"} " +
                     "offered=${offered.tracks.joinToString { it.describes }.ifEmpty { "none" }} " +
                     "why-none-offered=${offered.note}]: ${plan.summary}",
             )
@@ -80,8 +83,9 @@ public class DownloadedCaptions(
                 Vitals.add("captions.noneKept")
                 return@withContext when (offered.answer) {
                     CaptionAnswer.SAID -> CaptionsKept.NONE_OFFERED
-                    CaptionAnswer.FAILED -> CaptionsKept.NOT_FETCHED
-                    CaptionAnswer.NOT_ASKED -> CaptionsKept.NOT_ASKED
+                    CaptionAnswer.FAILED ->
+                        if (tracksFor(id).isEmpty()) CaptionsKept.NOT_FETCHED else CaptionsKept.AS_BEFORE
+                    CaptionAnswer.NOT_ASKED -> CaptionsKept.AS_BEFORE
                 }
             }
             if (save(id, plan.picks)) CaptionsKept.KEPT else CaptionsKept.NOT_FETCHED

@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Carries
 import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.common.OfferedFormats
 import com.dewijones92.totum.domain.AskedBy
+import com.dewijones92.totum.domain.CopyCaptions
 import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPace
 import com.dewijones92.totum.domain.DownloadRoute
@@ -41,7 +42,7 @@ public data class KeptFacts(
     val triesOf: Int? = null,
     val lastFault: String? = null,
     val mostHeight: Int? = null,
-    val captionsMissing: Boolean = false,
+    val captions: String? = null,
     val copyHeld: KeptFacts? = null,
 )
 
@@ -72,7 +73,7 @@ public fun DownloadFacts.kept(): KeptFacts {
         triesOf = tries?.of,
         lastFault = tries?.lastFault,
         mostHeight = mostHeight,
-        captionsMissing = captionsMissing,
+        captions = captions.takeUnless { it == CopyCaptions.SETTLED }?.name,
         copyHeld = copyHeld?.kept(),
     )
 }
@@ -86,7 +87,7 @@ public fun KeptFacts.asFacts(): DownloadFacts = DownloadFacts(
     pace = bytesPerSecond?.let { DownloadPace(it, secondsLeft) },
     tries = tries?.let { attempt -> triesOf?.let { TriesSoFar(attempt, it, lastFault.orEmpty()) } },
     mostHeight = mostHeight,
-    captionsMissing = captionsMissing,
+    captions = named<CopyCaptions>(captions) ?: CopyCaptions.SETTLED,
     copyHeld = copyHeld?.asFacts(),
 )
 

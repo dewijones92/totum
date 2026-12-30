@@ -19,6 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [A group's 🔔 and the automatic Watch Later do not say that they failed](two-more-places-that-do-not-say-what-came-of-it.md) | youtube | low | open 2026-12-30 |
 | [Skip silences does not say that it leaves the sound of a film alone](skip-silences-does-not-say-that-it-leaves-a-films-sound-alone.md) | casting | low | open 2026-12-29 |
 | [Captions chosen for a stream that is only passed on are not shown on a TV](captions-chosen-for-a-stream-that-is-passed-on-are-not-shown.md) | casting | low | open 2026-12-29 |
 | [A jump back in an item that is over on a TV lands too early once silences were cut](a-jump-back-in-an-item-that-is-over-on-a-tv-lands-too-early.md) | casting | medium | open 2026-12-29 |

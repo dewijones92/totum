@@ -546,5 +546,8 @@ for `recoverStranded()`.
   A video that has none, and a sound-only copy for which nobody asked, say nothing.
 - They are tried again when a new copy lands, and when the saved copy is played with a connection. The play that tries does not show them yet; the next
   one does. A language that was kept before stays when it cannot be fetched again.
-- `CaptionsOfDownloads` does it, and `DownloadFacts.captionsMissing` holds it, so it outlives a restart. A copy from before this change says nothing.
+- A sound-only copy asks for no lookup only for its captions, except then: it said that they are missing, so the play that tries looks them up.
+- They are written down as owed before they are fetched. When the app goes away half-way, the copy says nothing, and the next play fetches them.
+- An episode that its feed lists no longer has no captions; nothing has failed.
+- `CaptionsOfDownloads` does it, and `DownloadFacts.captions` holds it, so it outlives a restart. A copy from before this change says nothing.
 - Not tried on a phone. Tests: [the list](../tests/_index.md).

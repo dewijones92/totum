@@ -59,6 +59,8 @@ fun SourceHeader(
      */
     pillar: MediaKind = MediaKind.PODCAST,
     artworkUrl: HttpUrl? = null,
+    /** The tap on Subscribe is kept, and waits for the page to say which channel this is. */
+    subscribing: Boolean = false,
     actions: @Composable () -> Unit = {},
 ) {
     Column(
@@ -110,6 +112,9 @@ fun SourceHeader(
             .padding(top = 14.dp)
         when {
             onToggleSubscribed == null -> Unit
+            subscribing -> OutlinedButton(onClick = {}, enabled = false, modifier = buttonModifier) {
+                Text(stringResource(R.string.channel_subscribing))
+            }
             subscribed -> OutlinedButton(onClick = onToggleSubscribed, modifier = buttonModifier) {
                 Text(stringResource(R.string.channel_unsubscribe))
             }

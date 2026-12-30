@@ -22,6 +22,9 @@ public sealed interface TranscriptResult {
 
 public data class TranscriptAvailability(val available: Boolean, val why: String)
 
+/** What a feed that could be read says of one episode. [inTheFeed] is false for one that it lists no longer. */
+public data class ListedTranscripts(val inTheFeed: Boolean, val transcripts: List<ParsedTranscript>)
+
 public class TranscriptLoader(
     private val fetcher: HttpTextFetcher,
     private val now: () -> Long = System::currentTimeMillis,
@@ -51,8 +54,9 @@ public class TranscriptLoader(
     public suspend fun forSaved(itemId: String, tracks: List<SubtitleTrack>, language: String): TranscriptResult =
         forVideo(itemId, tracks.filter { it.isSavedOnThisDevice }, language)
 
-    public suspend fun listedFor(episodeId: String, feedUrl: HttpUrl): List<ParsedTranscript>? =
-        transcriptsOf(feedUrl)?.get(episodeId)
+    /** Null when the feed could not be read. */
+    public suspend fun listedFor(episodeId: String, feedUrl: HttpUrl): ListedTranscripts? =
+        transcriptsOf(feedUrl)?.let { ListedTranscripts(episodeId in it, it[episodeId].orEmpty()) }
 
     public suspend fun episodeAvailability(episodeId: String, feedUrl: HttpUrl): TranscriptAvailability {
         val links = transcriptsOf(feedUrl)

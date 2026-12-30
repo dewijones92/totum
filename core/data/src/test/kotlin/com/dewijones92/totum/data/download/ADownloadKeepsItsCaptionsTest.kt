@@ -13,6 +13,9 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -90,9 +93,11 @@ class ADownloadKeepsItsCaptionsTest {
         var answer: CaptionAnswer = CaptionAnswer.SAID,
     ) : CaptionOffers {
         val asked = mutableListOf<Pair<MediaItemId, Boolean>>()
+        var hangs = false
 
-        override suspend fun offered(item: PlayableItem, audioOnly: Boolean): CaptionOffered {
-            asked += item.item.id to audioOnly
+        override suspend fun offered(item: PlayableItem, heldOnly: Boolean): CaptionOffered {
+            asked += item.item.id to heldOnly
+            if (hangs) awaitCancellation()
             return CaptionOffered(offered, note, answer)
         }
     }
@@ -106,7 +111,12 @@ class ADownloadKeepsItsCaptionsTest {
         }
     }
 
-    private class Rig(val manager: DefaultDownloadManager, val captions: DownloadedCaptions, val offers: Offers)
+    private class Rig(
+        val manager: DefaultDownloadManager,
+        val captions: DownloadedCaptions,
+        val offers: Offers,
+        val scope: CoroutineScope,
+    )
 
     private fun kotlinx.coroutines.test.TestScope.rig(
         offers: Offers,
@@ -124,10 +134,10 @@ class ADownloadKeepsItsCaptionsTest {
             target.writeText("a copy")
             flowOf(DownloadState.Downloaded(target.absolutePath, audioOnly = audioOnly))
         }
-        val scope = kotlinx.coroutines.CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val manager =
             DefaultDownloadManager(tempFolder.root, store, strategy, scope, connectivity = network, captions = captions)
-        return Rig(manager, captions, offers)
+        return Rig(manager, captions, offers, scope)
     }
 
     private suspend fun Rig.downloaded(audioOnly: Boolean = false) {
@@ -335,5 +345,67 @@ class ADownloadKeepsItsCaptionsTest {
         rig.manager.noteOpened(item.id)
         advanceUntilIdle()
         assertTrue("still missing", rig.missing())
+    }
+
+    @Test
+    fun `a sound-only copy that says its captions are missing really asks for them when it is played`() = runTest {
+        val offers = Offers(listOf(offer("en")))
+        val fetcher = Fetcher(emptyMap())
+        val rig = rig(offers, fetcher)
+        rig.downloaded(audioOnly = true)
+        advanceUntilIdle()
+        assertTrue(rig.missing())
+
+        fetcher.bodies = mapOf("https://captions.example.com/en.vtt" to vtt)
+        rig.manager.noteOpened(item.id)
+        advanceUntilIdle()
+
+        assertEquals("first only what is held, then a real lookup", listOf(true, false), offers.asked.map { it.second })
+        assertFalse(rig.missing())
+    }
+
+    @Test
+    fun `a lookup that fails for a new copy leaves what was known of the captions that are here`() = runTest {
+        val en = "https://captions.example.com/en.vtt" to vtt
+        val offers = Offers(listOf(offer("en")))
+        val rig = rig(offers, Fetcher(mapOf(en)), CaptionWish("en", second = "es"))
+        rig.downloaded()
+        advanceUntilIdle()
+        assertFalse(rig.missing())
+
+        offers.offered = emptyList()
+        offers.answer = CaptionAnswer.FAILED
+        rig.manager.replace(item.asPlayable(), audioOnly = false)
+        advanceUntilIdle()
+        assertEquals("en", rig.captions.tracksFor(item.id).single().languageCode)
+        assertFalse("they are here", rig.missing())
+
+        offers.offered = listOf(offer("en"), offer("es"))
+        rig.manager.replace(item.asPlayable(), audioOnly = false)
+        advanceUntilIdle()
+        assertTrue("one of the two is not", rig.missing())
+        offers.offered = emptyList()
+        rig.manager.replace(item.asPlayable(), audioOnly = false)
+        advanceUntilIdle()
+        assertTrue("and that is still so", rig.missing())
+    }
+
+    @Test
+    fun `captions still being fetched when the app went away are fetched when the copy is played`() = runTest {
+        val before = rig(Offers(listOf(offer("en"))).apply { hangs = true }, Fetcher(emptyMap()))
+        before.downloaded()
+        advanceUntilIdle()
+        assertFalse("nothing has failed yet, so nothing is said", before.missing())
+        before.scope.cancel()
+
+        val after = rig(Offers(listOf(offer("en"))), Fetcher(mapOf("https://captions.example.com/en.vtt" to vtt)))
+        advanceUntilIdle()
+        after.manager.noteOpened(item.id)
+        advanceUntilIdle()
+
+        assertEquals("en", after.captions.tracksFor(item.id).single().languageCode)
+        after.manager.noteOpened(item.id)
+        advanceUntilIdle()
+        assertEquals("they are here, so nobody is asked again", 1, after.offers.asked.size)
     }
 }

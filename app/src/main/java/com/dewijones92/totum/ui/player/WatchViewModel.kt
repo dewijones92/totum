@@ -187,11 +187,11 @@ constructor(
     private val _signedIn = MutableStateFlow(false)
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
-    private val _rating = MutableStateFlow(VideoRating.NONE)
-    val rating: StateFlow<VideoRating> = _rating.asStateFlow()
+    private val ratingMark = AccountMark(VideoRating.NONE)
+    val rating: StateFlow<VideoRating> = ratingMark.shown
 
-    private val _watchLater = MutableStateFlow(WatchLaterMark.NOT_READ)
-    val watchLater: StateFlow<WatchLaterMark> = _watchLater.asStateFlow()
+    private val watchLaterMark = AccountMark(WatchLaterMark.NOT_READ)
+    val watchLater: StateFlow<WatchLaterMark> = watchLaterMark.shown
 
     private val _postState = MutableStateFlow(PostState.Idle)
     val postState: StateFlow<PostState> = _postState.asStateFlow()
@@ -208,8 +208,8 @@ constructor(
             this.videoId = videoId
             relatedFor = null
             commentsController.bind(videoId)
-            _rating.value = VideoRating.NONE
-            _watchLater.value = WatchLaterMark.NOT_READ
+            ratingMark.startAgain()
+            watchLaterMark.startAgain()
             _postState.value = PostState.Idle
             viewModelScope.launch { _signedIn.value = account.isSignedIn() }
             viewModelScope.launch { readRating(videoId) }
@@ -256,19 +256,18 @@ constructor(
     private suspend fun readRating(id: String) {
         val read = actions.rating(id)
         Diag.log("watch", "rating of $id on the account: ${read ?: "unknown (signed out or not said)"}")
-        if (read != null && this.videoId == id) _rating.value = read
+        if (read != null && this.videoId == id) ratingMark.says(read)
     }
 
     /** The Watch Later button is on the screen, so the account is asked what it should say. */
     fun watchLaterSeen() {
         val id = videoId ?: return
-        if (_watchLater.value != WatchLaterMark.NOT_READ && _watchLater.value != WatchLaterMark.UNKNOWN) return
-        _watchLater.value = WatchLaterMark.READING
+        if (watchLater.value != WatchLaterMark.NOT_READ && watchLater.value != WatchLaterMark.UNKNOWN) return
+        watchLaterMark.says(WatchLaterMark.READING)
         viewModelScope.launch {
             val read = WatchLaterMark.of(actions.savedToWatchLater(id))
-            val stillAsked = videoId == id && _watchLater.value == WatchLaterMark.READING
-            Diag.log("watch", "Watch Later of $id on the account: $read (shown=$stillAsked)")
-            if (stillAsked) _watchLater.value = read
+            if (videoId == id) watchLaterMark.says(read)
+            Diag.log("watch", "Watch Later of $id on the account: $read (shown=${watchLater.value})")
         }
     }
 
@@ -291,18 +290,18 @@ constructor(
 
     /** Toggles like on/off (YouTube clears any dislike when you like). */
     fun toggleLike() {
-        setRating(if (_rating.value == VideoRating.LIKE) VideoRating.NONE else VideoRating.LIKE)
+        setRating(if (rating.value == VideoRating.LIKE) VideoRating.NONE else VideoRating.LIKE)
     }
 
     /** Toggles dislike on/off (YouTube clears any like when you dislike). */
     fun toggleDislike() {
-        setRating(if (_rating.value == VideoRating.DISLIKE) VideoRating.NONE else VideoRating.DISLIKE)
+        setRating(if (rating.value == VideoRating.DISLIKE) VideoRating.NONE else VideoRating.DISLIKE)
     }
 
     private fun setRating(target: VideoRating) {
         val id = videoId ?: return
-        val previous = _rating.value
-        shownAtOnce(id, _rating, target, ratingChange(previous, target), { actions.setRating(id, target) }) {
+        val previous = rating.value
+        shownAtOnce(id, ratingMark, target, ratingChange(previous, target), { actions.setRating(id, target) }) {
             val playing = queue.nowPlaying.value?.takeIf { it.item.id.value == id }
             val starring = target == VideoRating.LIKE
             if (playing == null) {
@@ -320,10 +319,9 @@ constructor(
     /** Takes the video out of Watch Later when it is known to be there, and saves it otherwise. */
     fun toggleWatchLater() {
         val id = videoId ?: return
-        val save = _watchLater.value.saved != true
-        if (_watchLater.value == WatchLaterMark.READING) _watchLater.value = WatchLaterMark.UNKNOWN
+        val save = watchLater.value.saved != true
         val write = suspend { actions.setSavedToWatchLater(id, save) }
-        shownAtOnce(id, _watchLater, WatchLaterMark.of(save), AccountChange.saving(save), write)
+        shownAtOnce(id, watchLaterMark, WatchLaterMark.of(save), AccountChange.saving(save), write)
     }
 
     private fun ratingChange(from: VideoRating, to: VideoRating): AccountChange = when (to) {
@@ -332,26 +330,22 @@ constructor(
         VideoRating.NONE -> if (from == VideoRating.DISLIKE) AccountChange.UNDISLIKE else AccountChange.UNLIKE
     }
 
-    /**
-     * Shows [target] before YouTube has answered. When YouTube does not take it, the page says so, and shows what it
-     * showed before, unless that has changed since.
-     */
+    /** Shows [target] before YouTube has answered, and says so when YouTube does not take it. */
     private fun <T> shownAtOnce(
         id: String,
-        mark: MutableStateFlow<T>,
+        mark: AccountMark<T>,
         target: T,
         change: AccountChange,
         write: suspend () -> ActionResult,
         taken: suspend () -> Unit = {},
     ) {
         val name = queue.nowPlaying.value?.item?.takeIf { it.id.value == id }?.let { ItemShields.titleOf(it) }
-        val previous = mark.value
-        mark.value = target
+        val answered = mark.shows(target)
         viewModelScope.launch {
             val result = write()
+            answered(result is ActionResult.Success)
             if (result is ActionResult.Success) return@launch taken()
             Diag.warn("watch", "dewidebug $change of $id was not taken: $result")
-            if (videoId == id && mark.value == target) mark.value = previous
             refusals.takenBack(change, name)
         }
     }

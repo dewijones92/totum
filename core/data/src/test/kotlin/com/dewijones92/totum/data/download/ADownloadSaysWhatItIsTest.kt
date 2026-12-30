@@ -6,6 +6,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.OfferedFormats
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.domain.AskedBy
+import com.dewijones92.totum.domain.CopyCaptions
 import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPace
 import com.dewijones92.totum.domain.DownloadRoute
@@ -325,7 +326,7 @@ class ADownloadSaysWhatItIsTest {
             pace = DownloadPace(3, 4),
             tries = TriesSoFar(2, 5, "gone"),
             mostHeight = 1080,
-            captionsMissing = true,
+            captions = CopyCaptions.MISSING,
             copyHeld = DownloadFacts(AskedBy.THE_APP, 5, 6, soundOnly = true, came = theSound),
         )
 

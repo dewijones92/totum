@@ -15,6 +15,18 @@ public data class DownloadPace(public val bytesPerSecond: Long, public val secon
 /** The next try, of how many before the long wait, and what stopped the last one. */
 public data class TriesSoFar(public val attempt: Int, public val of: Int, public val lastFault: String)
 
+/** What came of the captions of a copy. */
+public enum class CopyCaptions {
+    /** They are here, or it has none, or nothing is known of them. */
+    SETTLED,
+
+    /** They are being fetched, or the app went away before they were. */
+    OWED,
+
+    /** It has captions, or may have, and they could not be fetched. */
+    MISSING,
+}
+
 /**
  * What is known about one download besides its state (ADR 346). It is the one source for every page, the notification
  * and the state dump. A fact nobody told is null and is not shown; it is never guessed.
@@ -32,12 +44,13 @@ public data class DownloadFacts(
     /** The largest height that was asked for, or null for the best there is. */
     public val mostHeight: Int? = null,
 
-    /** It has captions, or may have, and they could not be fetched. */
-    public val captionsMissing: Boolean = false,
+    public val captions: CopyCaptions = CopyCaptions.SETTLED,
 
     /** What is known of the older copy, which stays until this one has landed. */
     public val copyHeld: DownloadFacts? = null,
 ) {
+    public val captionsMissing: Boolean get() = captions == CopyCaptions.MISSING
+
     /** The facts of the copy that is on the disk, or null when nothing is known of it. */
     public fun ofTheCopy(): DownloadFacts? = if (endedAtMs != null) this else copyHeld
 }

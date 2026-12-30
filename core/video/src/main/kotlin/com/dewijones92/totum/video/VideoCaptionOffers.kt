@@ -12,10 +12,10 @@ import com.dewijones92.totum.domain.PlayableItem
 
 class VideoCaptionOffers(private val resolver: VideoResolver) : CaptionOffers {
 
-    override suspend fun offered(item: PlayableItem, audioOnly: Boolean): CaptionOffered {
+    override suspend fun offered(item: PlayableItem, heldOnly: Boolean): CaptionOffered {
         val handle = item.handle as? PlayHandle.Video
             ?: return CaptionOffered(emptyList(), "it has no YouTube watch address to look captions up from")
-        val resolved = if (audioOnly) {
+        val resolved = if (heldOnly) {
             resolver.heldLookup(handle.watchUrl, "download captions (held lookup only)")
                 ?: return CaptionOffered(
                     emptyList(),

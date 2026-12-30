@@ -57,7 +57,7 @@ class VideoCaptionOffersTest {
     fun `a video copy looks its captions up, and marks the -orig track as the original language`() = runTest {
         registerVideo()
 
-        val offered = offers.offered(item, audioOnly = false)
+        val offered = offers.offered(item, heldOnly = false)
 
         assertEquals(listOf("en", "ja-orig", "de"), offered.tracks.map { it.languageCode })
         assertEquals(listOf(false, true, false), offered.tracks.map { it.original })
@@ -66,14 +66,14 @@ class VideoCaptionOffersTest {
 
     @Test
     fun `a lookup that gets no answer is a failure, not a video without captions`() = runTest {
-        assertEquals(CaptionAnswer.FAILED, offers.offered(item, audioOnly = false).answer)
+        assertEquals(CaptionAnswer.FAILED, offers.offered(item, heldOnly = false).answer)
     }
 
     @Test
     fun `a sound-only copy asks for no new lookup, and says why it offers nothing`() = runTest {
         registerVideo()
 
-        val offered = offers.offered(item, audioOnly = true)
+        val offered = offers.offered(item, heldOnly = true)
 
         assertTrue(offered.tracks.isEmpty())
         assertTrue(offered.note, "none is held" in offered.note)
@@ -86,7 +86,7 @@ class VideoCaptionOffersTest {
         registerVideo()
         resolver.resolve(watch, item.item.sourceId)
 
-        val offered = offers.offered(item, audioOnly = true)
+        val offered = offers.offered(item, heldOnly = true)
 
         assertEquals(3, offered.tracks.size)
         assertEquals(1, engine.extractCalls)
@@ -94,7 +94,7 @@ class VideoCaptionOffersTest {
 
     @Test
     fun `an item with no watch address offers nothing and says so`() = runTest {
-        val offered = offers.offered(item.copy(handle = PlayHandle.Podcast()), audioOnly = false)
+        val offered = offers.offered(item.copy(handle = PlayHandle.Podcast()), heldOnly = false)
 
         assertTrue(offered.tracks.isEmpty())
         assertTrue(offered.note, "no YouTube watch address" in offered.note)

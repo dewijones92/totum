@@ -155,6 +155,19 @@ class ChannelAccountProgressTest {
     }
 
     @Test
+    fun `Subscribe before the page of a handle is read waits for its id, and a second tap adds nothing`() =
+        runTest(dispatcher) {
+            val model = viewModel(backgroundScope, handleOnly)
+
+            model.toggleSubscribed()
+            model.toggleSubscribed()
+            testScheduler.advanceUntilIdle()
+
+            assertTrue(actions.subscribeCalls.single().first.isYouTubeChannelId())
+            assertEquals(emptyList<Pair<AccountChange, String?>>(), told)
+        }
+
+    @Test
     fun `opening a channel asks the account what it has watched there`() = runTest(dispatcher) {
         viewModel(backgroundScope, channel)
         testScheduler.advanceUntilIdle()
