@@ -132,7 +132,8 @@ thread.
 **What is shown**: only "several". "One person" and "unsure" are noted as asked (`VoicesNotes`), and the item page says why there is no label: not
 sure, no transcript, too short, not English, nearly all adverts, or tried again later. What the asker itself logs, and its part of a report, are
 numbers only: how it ended, and whether the words were automatic captions, captions made by hand or the transcript of the show, so that a report
-can show how each does. The look-ups it uses log the id of the item, as they do for everybody.
+can show how each does. Why the home server gave no answer is logged as a length only, because its words can quote the piece. The look-ups it uses
+log the id of the item, as they do for everybody.
 
 ### How it was measured
 

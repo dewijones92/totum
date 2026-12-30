@@ -79,7 +79,8 @@ public class HttpAiJobs(
                 .getOrNull()
         }
         if (answer != null) return AskOutcome.Answered(answer, last.elapsedMs)
-        Diag.warn("ai-job", "$task job ${last.id} ${last.state}: ${last.error}")
+        // The error can quote what was asked or answered. The home server's own log says which kind it was.
+        Diag.warn("ai-job", "$task job ${last.id} ${last.state}: ${last.error?.length ?: 0} characters")
         return AskOutcome.Failed("❌ ${last.error ?: "No answer"}")
     }
 

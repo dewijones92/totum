@@ -185,11 +185,15 @@ public class VoicesAsker(
         }
     }
 
-    /** A home server from before this question is no fault, and it is asked again the next day. */
+    /**
+     * A home server from before this question is no fault, and it is asked again the next day. What it says went wrong
+     * can quote the words it was sent, so only the length of that is logged.
+     */
     private fun stopAfter(reason: String): Step {
         val tooOld = UNKNOWN_TASK in reason
         restUntil = now() + (if (tooOld) 1.days else REST).inWholeMilliseconds
-        return Step.Stop(if (tooOld) "the home server does not know this question yet" else "no answer ($reason)")
+        val why = "no answer (${reason.length} characters)"
+        return Step.Stop(if (tooOld) "the home server does not know this question yet" else why)
     }
 
     private suspend fun noted(
