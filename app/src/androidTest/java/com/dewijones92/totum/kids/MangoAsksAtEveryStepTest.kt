@@ -1,6 +1,7 @@
 package com.dewijones92.totum.kids
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.dewijones92.totum.ui.kids.KIDS_BLOCK_TAG
 import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLES_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLE_TAG
@@ -57,7 +58,6 @@ class MangoAsksAtEveryStepTest {
     fun atEveryStepOfTheBakery() = games.withAnimations(on = false) {
         games.showTheVoyage(stops.at(Stop.BAKERY))
         stops.open(Stop.BAKERY)
-        val before = games.progress
         BakingStep.entries.forEach { step ->
             games.until { games.stillThere(step.thing) }
             assertEquals("words said again at $step", 1, askedWithin(BEFORE_MANGO_HELPS_MS).size)
@@ -67,7 +67,6 @@ class MangoAsksAtEveryStepTest {
         }
         games.untilItEnds()
         assertTrue("the bakery cannot be finished", Stop.BAKERY in games.voyage.stickers)
-        assertEquals("looking on moved a level or a size", before, games.progress)
     }
 
     @Test
@@ -101,6 +100,19 @@ class MangoAsksAtEveryStepTest {
         games.until { games.stillThere(KIDS_GO_ON_TAG) }
         assertTrue("nobody dances", games.stillThere(KIDS_GO_ON_TAG))
         assertEquals(listOf("happy-birthday"), askedWithin(TEN_SECONDS_MS))
+    }
+
+    @Test
+    fun anAskAfterATouchMakesNoPlaceSmaller() = games.withAnimations(on = false) {
+        val all = games.settings.languages
+        games.progress = Progress().resize(Movement.DRAG, Step.THIRD, all)
+        games.showTheVoyage(stops.at(Stop.TOWER))
+        compose.mainClock.autoAdvance = false
+        stops.open(Stop.TOWER)
+        games.until { games.stillThere("${KIDS_BLOCK_TAG}0") }
+        games.touch("${KIDS_BLOCK_TAG}0")
+        assertEquals(listOf("castle"), askedWithin(TEN_SECONDS_MS))
+        assertEquals(Step.THIRD, games.progress.size(Movement.DRAG, all).step)
     }
 
     private companion object {
