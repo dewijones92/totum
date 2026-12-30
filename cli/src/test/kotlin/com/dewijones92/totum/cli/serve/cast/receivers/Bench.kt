@@ -15,7 +15,6 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.sending.Captions
-import com.dewijones92.totum.domain.sending.Receiver as Said
 import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
@@ -34,6 +33,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import javax.imageio.ImageIO
 import kotlin.math.abs
+import com.dewijones92.totum.domain.sending.Receiver as Said
 
 internal class Bench(private val receiver: Receiver, private val media: File, private val out: File) {
     private val host = wanted("TOTUM_RECEIVER_SEES_US_AT")

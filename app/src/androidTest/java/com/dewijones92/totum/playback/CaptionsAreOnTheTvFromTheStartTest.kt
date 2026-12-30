@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback
 
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
@@ -26,6 +28,8 @@ import org.junit.Test
 import java.io.File
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
+import androidx.media3.common.MediaItem as Media3Item
 
 /** Through the real service, with a TV that is given a film from this phone and reads what it was given. */
 class CaptionsAreOnTheTvFromTheStartTest {
@@ -57,6 +61,9 @@ class CaptionsAreOnTheTvFromTheStartTest {
     @After
     fun letGo() {
         controller.disconnectNearby()
+        eventually("the phone has it back, so that the next TV does not get it", SLOW_MS) {
+            controller.nearbyConnection.value == null
+        }
         instrumentation.runOnMainSync {
             controller.player?.stop()
             controller.player?.clearMediaItems()
@@ -160,12 +167,14 @@ class CaptionsAreOnTheTvFromTheStartTest {
         val tv = aTv(READS_SUBTITLES)
         play("a-film")
         assertSentOnceMore(tv, before = 0, words = "en")
-        controller.armNext(item("another-film"), localPath = film.absolutePath, subtitles = tracks())
-        eventually("the next one is made ready", SLOW_MS) { itemsInThePlayer() == 2 }
+        val ready = madeReady("another-film")
 
         controller.setSubtitleLanguage(null)
         assertSentOnceMore(tv, before = 1, words = null)
-        instrumentation.runOnMainSync { controller.player!!.seekToNextMediaItem() }
+        instrumentation.runOnMainSync {
+            controller.player!!.setMediaItem(ready)
+            controller.player!!.prepare()
+        }
 
         assertSentOnceMore(tv, before = 2, words = null)
     }
@@ -196,10 +205,20 @@ class CaptionsAreOnTheTvFromTheStartTest {
         assertTrue(sending, "captions en beside it" in sending)
     }
 
-    private fun itemsInThePlayer(): Int {
-        var count = 0
-        instrumentation.runOnMainSync { count = controller.player!!.mediaItemCount }
-        return count
+    /** As the app makes the next one. Its queue has no such item and takes it away again, so it is kept here. */
+    private fun madeReady(id: String): Media3Item {
+        val seen = AtomicReference<Media3Item>()
+        val looks = object : Player.Listener {
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                val player = controller.player ?: return
+                (0 until player.mediaItemCount).map(player::getMediaItemAt).find { it.mediaId == id }?.let(seen::set)
+            }
+        }
+        instrumentation.runOnMainSync { controller.player!!.addListener(looks) }
+        controller.armNext(item(id), localPath = film.absolutePath, subtitles = tracks())
+        eventually("the next one is made ready", SLOW_MS) { seen.get() != null }
+        instrumentation.runOnMainSync { controller.player!!.removeListener(looks) }
+        return seen.get()
     }
 
     /** Connected, with nothing playing there yet unless it plays on the phone. */
