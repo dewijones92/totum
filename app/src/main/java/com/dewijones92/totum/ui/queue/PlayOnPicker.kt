@@ -160,6 +160,10 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
     val currentId = current.id.takeIf { state.castingTo == null || state.selected != null }
     val vpnActive = state.nearby?.vpnActive?.collectAsStateWithLifecycle()?.value == true
     val searchGuard = rememberVpnSearchGuard("play-on-row", vpnActive) { open = true }
+    val close = {
+        open = false
+        searchGuard.onClosed()
+    }
     Box {
         TargetChip(
             label = stringResource(R.string.play_on_current, chipLabel),
@@ -172,10 +176,7 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
         )
         DropdownMenu(
             expanded = open,
-            onDismissRequest = {
-                open = false
-                searchGuard.onClosed()
-            },
+            onDismissRequest = close,
         ) {
             PlayOnMenuItems(
                 options = once.fromHome,
@@ -183,23 +184,17 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
                 currentId = currentId,
                 doing = doing,
             ) { option ->
-                open = false
-                searchGuard.onClosed()
+                close()
                 if (option.isPhone && state.nearbyConnected != null) state.nearby?.disconnect()
                 state.targets.choose(option)
             }
             state.address?.let {
                 AddBrowserEntry({
-                    open = false
-                    searchGuard.onClosed()
+                    close()
                     onAddBrowser()
                 })
             }
             val vpnBlocking = state.nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
-            val close = {
-                open = false
-                searchGuard.onClosed()
-            }
             NearbyDropdownItems(
                 rows = once.nearby,
                 connectedName = state.nearbyConnected,
