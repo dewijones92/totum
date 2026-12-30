@@ -175,7 +175,7 @@ Report 20261120T211551 and the Pi's logs of 20 to 26 November: a cast to the LG 
 
 ## A generic Chromecast, and a TV that goes quiet (2026-11-20, [ADR 179](../adr/0179-a-silent-cast-moves-to-the-next-codec-and-an-unmeasured-tv-gets-h264-first.md))
 
-Reports of 14 to 17 November (v0.1.927): Kitchen TV and Living Room TV (model string "Chromecast", not the Ultra) fetched the
+Reports of 14 to 17 November (v0.1.927): two TVs (model string "Chromecast", not the Ultra) fetched the
 manifest and the VP9 video's init and index and then nothing; audio-only casts worked.
 
 - **H.264 first for a model `CastScreen.of` does not recognise** (`CastScreen.order`; the LG, the Ultra and a PC screen keep VP9
@@ -270,14 +270,15 @@ not yet seen over the real relay.
 ## When a device goes away by itself (2026-12-29)
 
 The item waits on the phone, paused, at the last place that was really heard, and Totum says "⏸️ Paused here. Disconnected: …"
-([ADR 336](../adr/0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)). That is so for a page that is closed
+([ADR 336](../adr/0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md)). An item that was over there does
+not wait: nothing is said, and no place is saved. That is so for a page that is closed
 or silent, a laptop that sleeps, a TV or a Totum TV that is switched off, and a cast that is ended on the TV. Choosing the phone in Totum still plays on.
 A page that is only fetched again plays on, if it is back within 6 s; a silent page is given up after 30 s. Coming back, it offers
 "▶️ Watch here". "⏏️ Disconnect" on the page's bar does the same at once. Logs: `[cast] dewidebug … went away by itself: …; … waits here, paused, at …ms` and `[playback] saving … at …ms: … went away
 by itself`. Not yet seen with a real Chromecast.
 
 An item that is over on a nearby device and is asked for again (play, a jump, ⏮) is sent anew, from the place that was asked for, so the phone
-follows it again: its place, a pause on the device, its next end. Logs: `nearby: a jump to …ms sends the item anew`. A device that goes on
+follows it again: its place, a pause on the device, its next end. While it is paused, a jump only sets the place, and Play sends it. Logs: `nearby: a jump to …ms sends the item anew`. A device that goes on
 fetching and is not heard for 20 s is written down: `nearby: the device fetched … bytes more and nothing was heard from it`.
 
 ## On the home VPN (2026-10-31)
@@ -307,13 +308,13 @@ If the phone will not open its VPN settings from the card, the app says so in a 
 
 ## Surround sound and downloads (2026-10-24)
 
-A 5.1 film (The Apprentice, AAC 5.1) and a downloaded copy (Ali G Indahouse) both failed to cast: the first because
+A 5.1 film ("The Brass Kettle", a made-up name, AAC 5.1) and a downloaded copy of another one both failed to cast: the first because
 the TV's stereo stream was fed six channels, the second because the cast audio path could not open a local file.
 Both fixed in ADR 68's consequences; the sound is mixed to stereo for the TV.
 
 ## A downloaded film starts at once, and the strip says what casting is doing (2026-10-31)
 
-Report 20261031T070822-6de9304d (v0.1.778): casting the downloaded Matrix (2.4 GB HEVC MKV, 5.1) waited 31 s before
+Report 20261031T070822-6de9304d (v0.1.778): casting the downloaded "Brass Kettle" (2.4 GB HEVC MKV, 5.1) waited 31 s before
 the TV got its manifest, and Dewi asked for *"a pop-up saying what it's doing, if it's repackaging"*. A downloaded file
 was repackaged whole by ffmpeg (MKV to MP4, the picture untouched) before anything was served, after a WebM attempt
 HEVC can never pass, while a torrent stream of the same film was already cut on demand by `MkvVideo`. Now both go
@@ -332,7 +333,7 @@ video requests are now logged (sampled), so the next report shows whether the pi
 
 ## The film's own subtitles on the TV (2026-10-31; single-pass & Pi pre-extraction 2026-11-29)
 
-Report 20261031T100318-068abf73: the Matrix's English subtitles worked on the phone and not on the TV ("on the TV: none
+Report 20261031T100318-068abf73: the English subtitles of the same film worked on the phone and not on the TV ("on the TV: none
 of 0 offered"). They are a track inside the MKV, which the phone's player reads, while the cast server only offered
 sidecar subtitle files. `EmbeddedSubtitles` lists a downloaded file's subtitle tracks with the bundled ffprobe, copies
 each SRT and WebVTT track out with ffmpeg (stream copy: the phone's bundled build has no decoders or encoders) and
@@ -342,7 +343,7 @@ image and ASS tracks are named in the log as not converted. A cast of a download
 background so a cast does not wait. A file not prepared yet starts it at the cast (logged "saving them now in one pass
 for the next cast"). Checked on the stand-in: a test MKV with an English SRT track showed its cue.
 
-Report 20261129T015018-eb628f80: casting a 55-track MKV (`Possible Love (2026)`) on the LG TV from the Pi gave 0
+Report 20261129T015018-eb628f80: casting a 55-track MKV (`A Kettle in the Rain`, a made-up name) on the LG TV from the Pi gave 0
 caption tracks because `EmbeddedSubtitles.prepareNow` ran a separate `ffmpeg` process per track — reading the multi-GB
 MKV off the USB disk 55 times (`2,130,377ms`, 35.5 minutes) — and the Pi had not pre-extracted it after filing.
 `EmbeddedSubtitles` now extracts all supported text tracks (`subrip` and `webvtt`) in **one single-pass `ffmpeg` call**
@@ -485,7 +486,7 @@ playlist read. Tests: `CastStreamServerHlsRelayTest`, `ChromecastHlsOnlyTest`. F
 
 Pi `totum serve` v0.1.984 on the LG and Kodi, 28 November. All three are in `:core:cast` or the Pi's wiring of it, so the phone's cast gets what is shared.
 
-- **An MKV with its Tracks beyond the first 64 KB** (Spinal Tap II from Jellyfin, 5.5 GB, played sound only). The MKV reader now follows the
+- **An MKV with its Tracks beyond the first 64 KB** ("Kettle Band", a made-up name, from Jellyfin, 5.5 GB, played sound only). The MKV reader now follows the
   SeekHead and fetches `Tracks` (and `Info`) with a `Range` request when they are not in the head, for any source that answers ranges (Jellyfin
   through the Pi, TorrServer, a plain HTTP file). Still refused, with the reason, when there is no SeekHead to say where they are or the source
   will not give the range. Logs: `MKV SeekHead (segment data starts at …) names Info at …, Tracks at …, Cues at …; the head holds 0x…`,
@@ -493,7 +494,7 @@ Pi `totum serve` v0.1.984 on the LG and Kodi, 28 November. All three are in `:co
   refusal `the TV gets sound only — its video is in a format Totum cannot read for a TV (MKV Tracks are not in its first 65536 bytes and …)`.
   Closes the "track list at its end" gap for ranged sources (see the 7 to 11 November section: that toast/strip message now appears only for the
   two refusals above). Tests: `MkvTracksBeyondTheHeadTest`, `CastStreamServerMkvTracksTest`.
-- **Captions on the relayed YouTube HLS** (3Uavv96zDkM had eight resolved tracks and the TV was offered none). The rewritten master playlist now
+- **Captions on the relayed YouTube HLS** (one video had eight resolved tracks and the TV was offered none). The rewritten master playlist now
   carries them as an `EXT-X-MEDIA:TYPE=SUBTITLES` group, each track a one-segment WebVTT playlist served by the relay (`subtitles/N.m3u8`,
   `subtitles/N.vtt`); the phone's relayed cast takes the same path. Logs: `HLS master now carries N caption track(s) as an EXT-X-MEDIA
   TYPE=SUBTITLES group …`, `HLS subtitle playlist N …`, `subtitles <lang> for <id>: upstream 200`. On the real LG the Pi's log should then
@@ -674,12 +675,15 @@ asked for. The device sees one address of ours, good for that item only.
 - A Totum TV is given the original when it says what it can play. An older one gets our pieces as before.
 - What happens when the device refuses it, and which films are converted first, is in the next section.
 - The volume boost and Skip silences do not change a file that is sent as it is. The card says so, for whichever of them is switched on.
+- The boost button is not lit then. It says `🔇 Not on <TV>: it gets the original. On this phone: <the setting>`, also when it is switched on in
+  the middle of a film. It can still be pressed: that changes the setting of this phone, or of the player of the Pi that is shown. In a report:
+  `boost=… now; its sound goes as it is=…` and `boost …: <TV> gets the sound without it`.
 - In a report: `the original, <kind>, <bytes>` with who it was given to, and `not given as its original: <why>`.
 
 ## The next way when a device refuses (2026-12-28, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md))
 
 Totum tries the ways it has one after the other, each once, from the same place: the original, our own pieces with the sound as AAC, another
-version the source has, the sound alone. Only then it says that it does not play, and why. It is the same for a Chromecast, a DLNA TV, AirPlay,
+version the source has, the picture converted by the phone, the sound alone. Only then it says that it does not play, and why. It is the same for a Chromecast, a DLNA TV, AirPlay,
 Kodi, a PC page and a Totum TV. An item that no way plays is never marked as played.
 
 - A network that breaks, a device that is gone, a file that is gone and a source that does not answer are no refusals. They end it with that
@@ -696,10 +700,21 @@ Kodi, a PC page and a Totum TV. An item that no way plays is never marked as pla
   changes the order only.
 - Any sound the phone plays can be converted, also DTS, TrueHD, 96 kHz and 24 bits.
 - A live stream reaches a DLNA TV, AirPlay and Kodi as HLS, a few seconds behind.
-- **Not yet:** converting a picture, a converted file for a device that reads no HLS, more than two channels, and the choice about the sound for
+- **A picture the device does not play is converted by the phone** to plain H.264 while it is watched, at most 1080p, HDR made plain. The card
+  says so. A phone that is too slow or too hot goes to 720p, then 480p, then the sound alone, from the same place. The Pi does not do this. Not for
+  YouTube, live, or a film whose length nobody knows.
+- **A photo** opened in Totum can go to the connected nearby device, from the same button as for a PC page: as the photo where the device takes
+  one, otherwise as a film that stands still. What played there waits, paused at its place. Not to a Chromecast.
+- **Subtitles** go to a DLNA TV beside the original as a SubRip file when the TV says it reads them. When it does not and they are switched on,
+  the film goes in pieces, which carry them. Switching them on or off sends the film again from its place.
+- **Old films are converted too**: MPEG-2, as on a DVD, with the FFmpeg that is in the app, where the phone has no decoder of its own. Not yet: WMV,
+  VC-1 and the file of a Video CD.
+- **H.264 in ten bits is converted before it is tried**, because many TVs show black for it and refuse nothing. Not for a Totum TV that lists ten bits.
+- **Not yet:** a converted file for a device that reads no HLS, more than two channels, and the choice about the sound for
   a device the Pi plays to ([what is left](../todos/anything-plays-anywhere-what-is-left.md)).
 - In a report: `the ways to <device> are …` with every fact that decided, `refused by <device>; now …, then …`, `… is no refusal`,
-  `<way> plays on <device>`, and for the sound `is decoded by …` and `…Hz becomes …Hz`.
+  `<way> plays on <device>`, and for the sound `is decoded by …` and `…Hz becomes …Hz`. For a
+  picture: `… can become …`, `its first piece at … was made in …ms`, `a piece was made in …ms, …% of real time`, `decoded by …, encoded by …`.
 
 ## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
 
@@ -719,11 +734,12 @@ worse than on main.
 | a film in pieces, picture and sound in one file, with an index or without | ✅ | ✅ | ✅ | ✅ |
 | a YouTube video, a song that has a video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
 | a live stream | ✅ | ✅ | ✅ | ✅ |
-| a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
+| a photo | 🟡 not tried | 🟡 not tried | 🟡 not tried | 🟡 not tried |
 
 Beside them, five stand-ins that each take only what a device of their kind takes are played seventeen kinds of file, on the way a real one
 goes: a TV for H.264 and AAC only, one for pieces only, an old TV that reads no pieces, a speaker, and a box that plays everything. What
-they accept is decoded: the picture moves, the sound is heard, both are as long as the file.
+they accept is decoded: the picture moves, the sound is heard, both are as long as the file. Thirteen of those files are also sent the way a phone sends
+them, with FFmpeg in place of the phone's codecs, and picture and sound have to stay in step.
 
 What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart is
 still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS

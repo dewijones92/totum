@@ -5,9 +5,13 @@ import com.dewijones92.totum.cast.AfterTheMove.REPLAY
 import com.dewijones92.totum.cast.AfterTheMove.REPLAY_UNLESS_RIGHT
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.WentAway
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class AfterTheMoveTest {
@@ -39,6 +43,20 @@ class AfterTheMoveTest {
         assertEquals(listOf(NOTHING, NOTHING, NOTHING), answers(video.copy(hasEnded = true)))
         assertEquals(listOf(NOTHING, NOTHING, NOTHING), answers(sound.copy(hasEnded = true)))
         assertEquals(NOTHING, afterTheMove(video.copy(live = true), onTv = true, otherFile = false))
+    }
+
+    @Test
+    fun `a Chromecast's session that ends while another device plays moves nothing`() {
+        fun on(way: SendWay?) =
+            video.copy(onCastDevice = true, sending = way?.let { Sending("one", Receiver("A test TV", it)) })
+
+        val others = SendWay.entries - setOf(SendWay.CHROMECAST, SendWay.UNKNOWN)
+        assertEquals(others, SendWay.entries.filter { anotherDeviceHas(on(it)) })
+        assertFalse("not known, so it is waited for", anotherDeviceHas(on(null)))
+        assertFalse("the phone has it", anotherDeviceHas(on(SendWay.DLNA).copy(onCastDevice = false)))
+        assertFalse(anotherDeviceHas(null))
+
+        assertEquals("it never came to the phone", NOTHING, afterTheMove(on(null), onTv = false, otherFile = true))
     }
 
     @Test

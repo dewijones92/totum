@@ -58,10 +58,10 @@ class ATotumTvWalksTheLadderTest {
     }
 
     /** [sound] is as long as the name that it takes the place of. */
-    private fun filmWith(sound: String): File {
+    private fun filmWith(sound: String, name: String = sound): File {
         val made = checkNotNull(javaClass.getResourceAsStream("/cast/hevc-audio-first.mkv")).use { it.readBytes() }
         val bytes = String(made, Charsets.ISO_8859_1).replace("A_AAC", sound).toByteArray(Charsets.ISO_8859_1)
-        return File(dir, "$sound.mkv").apply { writeBytes(bytes) }
+        return File(dir, "$name.mkv").apply { writeBytes(bytes) }
     }
 
     /** The end of the first address that the TV is given for it. */
@@ -93,7 +93,7 @@ class ATotumTvWalksTheLadderTest {
     }
 
     @Test
-    fun `an original that it refuses is followed by the pieces, and the next time those go first`() {
+    fun `an original that it refuses is followed by the pieces, and those go first for every film of its kind`() {
         val tv = tvThatDecodes(Sounds.AAC, Sounds.AC3)
         val film = filmWith("A_AAC")
 
@@ -103,6 +103,7 @@ class ATotumTvWalksTheLadderTest {
         tv.playsOn()
 
         assertEquals("manifest.mpd", tv.isSent(film))
+        assertEquals("another film of that kind", "manifest.mpd", tv.isSent(filmWith("A_AAC", name = "Another film")))
         assertEquals("another kind of file is asked afresh", "original.mkv", tv.isSent(filmWith("A_AC3")))
         assertEquals(emptyList<Boolean>(), ended.toList())
     }

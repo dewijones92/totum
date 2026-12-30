@@ -83,7 +83,11 @@ class AFarTvPlaysThroughTheRealGateTest {
     }
     private val decks by lazy {
         val sounds = TargetSounds { item, _ ->
-            item.item.id.value.let { if (it == "live") live else tones[it]?.path }
+            when (val id = item.item.id.value) {
+                "live" -> live
+                "list", "list-at-the-end" -> "http://127.0.0.1:${site.port}/$id.m3u8"
+                else -> tones[id]?.path
+            }
         }
         TargetDecks(queues, scope, sounds, listOf(FarTvSource(tvs, streams)), clock = clock)
     }
@@ -209,6 +213,31 @@ class AFarTvPlaysThroughTheRealGateTest {
 
         tv.reports(second, atMs = 3_000, more = "ended=1")
         eventually("the queue is over") { !it.playing }
+    }
+
+    @Test
+    fun `an item it cannot fetch is passed over with its reason, and the queue goes on`(): Unit = runBlocking {
+        val tv = MadeUpTv()
+        tv.hello()
+        val items = listOf("one", "list", "two", "list-at-the-end").map(::podcastItem)
+        deck().accept(TargetQueueRequest(items, QueueMode.REPLACE))
+        decks.startInBackground(deck())
+        val first = tv.nextCommand("load")
+        tv.reports(first, atMs = 1_000)
+        eventually("the first plays") { it.playing && !it.starting }
+
+        tv.reports(first, atMs = 3_000, more = "ended=1")
+
+        val next = tv.nextCommand("load")
+        assertEquals("Blonk two", next.text("title"))
+        tv.reports(next, atMs = 500)
+        val state = eventually("the one after it plays") { it.playing && it.at == 2 && !it.starting }
+        assertEquals("list", state.trouble?.itemId)
+        assertEquals(FarTvControl.NOT_FROM_THE_PI, state.trouble?.reason)
+
+        tv.reports(next, atMs = 3_000, more = "ended=1")
+        val over = eventually("the queue is over") { !it.playing }
+        assertEquals("list-at-the-end", over.trouble?.itemId)
     }
 
     @Test

@@ -31,6 +31,9 @@ internal data class PlayRequest(
 
 internal class TargetStream(val url: String, val cast: CastItem? = null, val noCaptions: NoCaptions? = null)
 
+/** The device can be given no address for this item, so the queue passes over it. */
+internal class CannotBeSent(why: String) : IllegalStateException(why)
+
 internal interface TargetPlayer {
     fun play(request: PlayRequest)
     fun pause(paused: Boolean)

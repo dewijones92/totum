@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.update
 
 import com.dewijones92.totum.common.HttpUrl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -34,6 +35,20 @@ class UpdateFilesTest {
         put("totum-0.1.1324.apk.part", 80)
 
         assertEquals(listOf(HeldUpdate(release(1324), 80, whole = false)), files.held())
+    }
+
+    @Test
+    fun `what is put together so far is held too, and is noted with the checksum of its release`() {
+        val known = release(1324).let { it.copy(apk = it.apk!!.copy(sha256 = "ab12")) }
+        files.remember(known)
+        put("totum-0.1.1324.apk.pieces", 60)
+
+        val held = files.held().single()
+        assertEquals(HeldUpdate(known, 60, whole = false, fetched = 0), held)
+        assertFalse("mostly copied from the installed app, so a newer release goes first", held.halfHere)
+        assertEquals(0, files.missingRoomFor(known))
+        val huge = known.copy(apk = known.apk!!.copy(sizeBytes = Long.MAX_VALUE / 2))
+        assertTrue(files.missingRoomFor(huge) > 0)
     }
 
     @Test

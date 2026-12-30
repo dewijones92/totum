@@ -18,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.diagnostics.DiagnosticsStore
+import com.dewijones92.totum.support.KeyboardOnTheScreen
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import org.json.JSONObject
 import org.junit.After
@@ -30,6 +31,9 @@ import org.junit.Test
 class QuickReportOverlayTest {
     @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
     val leavesTheAppAsItFound = LeavesTheAppAsItFound()
+
+    @get:Rule(order = KeyboardOnTheScreen.BEFORE_THE_PAGE)
+    val keyboard = KeyboardOnTheScreen()
 
     @get:Rule
     val compose = createComposeRule()
@@ -79,6 +83,8 @@ class QuickReportOverlayTest {
 
     private fun typeAndSend(note: String) {
         compose.onNodeWithTag(QUICK_REPORT_NOTE_TAG).performTextInput(note)
+        // Send moves up with it. It once was tapped where it had just been, and no report went.
+        keyboard.waitUntilUp(compose)
         compose.onNodeWithTag(QUICK_REPORT_SEND_TAG).assertIsDisplayed().performClick()
     }
 
@@ -113,6 +119,7 @@ class QuickReportOverlayTest {
             typeAndSend("quick report ${round + 1}")
             compose.waitUntil(REPORT_MS) { DiagnosticsStore.pending(context).count { it !in before } > round }
             compose.waitUntil(SHEET_MS) { compose.onAllNodesWithTagCount(QUICK_REPORT_SHEET_TAG) == 0 }
+            keyboard.waitUntilGone(compose)
         }
 
         val notes = DiagnosticsStore.pending(context).filter { it !in before }
