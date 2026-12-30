@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,12 +21,16 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.parts.PartPlace
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.FILTER_FIELD_TAG
 import com.dewijones92.totum.ui.common.HOLD_TO_CONFIRM_TAG
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
 import com.dewijones92.totum.ui.library.LibraryHub
+import com.dewijones92.totum.ui.library.PartIcon
+import com.dewijones92.totum.ui.library.partTag
 import com.dewijones92.totum.ui.queue.CLEAR_ALL_TAG
 import com.dewijones92.totum.ui.queue.QueueScreen
 import com.dewijones92.totum.ui.videos.VideosContent
@@ -52,11 +57,6 @@ class ScreensKeepEveryControlTest {
         mediaUrl = HttpUrl.of("https://x.test/$id.mp3"),
     )
 
-    private fun tapTile(label: String) {
-        val named = hasText(label, substring = true) or hasContentDescription(label, substring = true)
-        composeTestRule.tapInLibrary(named and hasClickAction())
-    }
-
     private fun tap(label: String) {
         composeTestRule.onNode(
             (hasText(label, substring = true) or hasContentDescription(label, substring = true)) and hasClickAction(),
@@ -67,27 +67,16 @@ class ScreensKeepEveryControlTest {
 
     @Test
     fun `every library tile opens its page`() {
-        val opened = mutableListOf<String>()
+        val opened = mutableListOf<TotumPart>()
+        val inTheGrid = TotumPart.entries.filter { it.place == PartPlace.GRID }
         composeTestRule.setContent {
-            TotumTheme {
-                LibraryHub(
-                    onOpenPlaylists = { opened += "playlists" },
-                    onOpenHistory = { opened += "history" },
-                    onOpenSubscriptions = { opened += "subscriptions" },
-                    onOpenAccount = { opened += "account" },
-                    onOpenStats = { opened += "stats" },
-                    onOpenDownloads = { opened += "downloads" },
-                )
-            }
+            TotumTheme { LibraryHub(parts = inTheGrid.map { PartIcon(it) }, onOpenPart = { opened += it }) }
         }
 
-        tapTile(context.getString(R.string.playlists_title))
-        tapTile(context.getString(R.string.all_subscriptions_title))
-        tapTile(context.getString(R.string.history_title))
-        tapTile(context.getString(R.string.destination_account))
-        tapTile(context.getString(R.string.library_downloads))
+        composeTestRule.openDownloadsInLibrary()
+        inTheGrid.forEach { composeTestRule.tapInLibrary(hasTestTag(partTag(it))) }
 
-        assertEquals(listOf("playlists", "subscriptions", "history", "account", "downloads"), opened)
+        assertEquals(listOf(TotumPart.DOWNLOADS) + inTheGrid, opened)
     }
 
     @Test

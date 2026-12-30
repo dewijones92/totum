@@ -13,6 +13,7 @@ on:
       - "app/src/main/java/com/dewijones92/totum/di/AppContainer.kt"
       - "app/src/main/java/com/dewijones92/totum/TotumApplication.kt"
       - "app/src/main/res/values/exsurge_strings.xml"
+      - "app/src/main/res/drawable/*exsurge*"
       - "app/src/main/res/raw/exsurge_*"
       - "app/src/main/AndroidManifest.xml"
       - "app/src/debug/AndroidManifest.xml"

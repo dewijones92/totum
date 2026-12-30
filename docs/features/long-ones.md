@@ -3,7 +3,7 @@ title: Long ones: unwatched videos over 20 minutes from what you follow
 kind: feature
 area: library
 status: built 2026-11-20 (unit tests green; seen on totum-api35 with the real account, not yet on a phone)
-updated: 2026-12-22
+updated: 2026-12-29
 ---
 
 # 🧘 Long ones
@@ -14,8 +14,8 @@ Follow-ups: [todos/long-ones-follow-ups](../todos/long-ones-follow-ups.md).
 
 ## What a person sees
 
-- **Library → the 🧘 Long ones tile** (under Trip mode): "🧘 Unwatched videos over 20 minutes, from what you follow", and
-  "✅ N ready" once a list has been built since the app started. No badge, no pulse.
+- **Library → 🧰 Everything in Totum → 🧘 Long ones** ([ADR 342](../adr/0342-one-list-of-totums-parts-each-one-like-its-own-app.md)), with
+  "✅ N ready" under the icon once a list has been built since the app started. No badge, no pulse.
 - **The page** (🧘 Long ones, with the usual sort-and-filter and a 🔄): a one-line explanation, then up to **12** rows, newest
   first, **at most 2 from one channel or show**, each an ordinary row (thumbnail with its length, 🔴 tags, the spoiler shield,
   the item menu, Play on…). Tapping plays it. While lengths are still being looked up it says "⏳ N video lengths are still being

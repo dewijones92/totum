@@ -354,6 +354,13 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".parts.HomeIconActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
@@ -421,6 +428,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="totum" android:host="subscriptions" />
+            </intent-filter>
+            <!-- totum://part/<key> opens one of Totum's parts (TotumPart) and does nothing else. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="totum" android:host="part" />
             </intent-filter>
             <intent-filter>
                 <action android:name="com.dewijones92.totum.EXPORT_SUBSCRIPTIONS" />

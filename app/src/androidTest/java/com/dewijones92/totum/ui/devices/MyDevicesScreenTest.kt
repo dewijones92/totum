@@ -2,6 +2,10 @@ package com.dewijones92.totum.ui.devices
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
@@ -25,6 +29,7 @@ import com.dewijones92.totum.support.KeyboardOnTheScreen
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.account.AccountScreen
+import com.dewijones92.totum.ui.account.AccountSubPage
 import com.dewijones92.totum.ui.common.MESSAGE_TAG
 import com.dewijones92.totum.ui.common.MessagesHere
 import kotlinx.coroutines.CompletableDeferred
@@ -49,7 +54,10 @@ class MyDevicesScreenTest {
 
     private fun onTheAccountPage() {
         rule.setContent {
-            TotumTheme { MessagesHere(container.teller) { AccountScreen(container, onBack = {}) } }
+            var open by remember { mutableStateOf<AccountSubPage?>(null) }
+            TotumTheme {
+                MessagesHere(container.teller) { AccountScreen(container, open, onOpen = { open = it }, onBack = {}) }
+            }
         }
         rule.onNodeWithText(text(R.string.devices_title)).performClick()
     }

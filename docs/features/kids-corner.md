@@ -42,7 +42,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **Halfway is far enough**: a piece that is let go early goes on by itself when it is clearly on its way to one place. When it could be two, it rolls back and nothing is counted against the child.
 - **📖 The album** (on the map): a page for each world, twelve things of the birthday and eight of every other. A thing that was met moves and says its word; one not met yet is a pale shape. The cake is the one the child painted.
 - **🎵 Soft tunes**: one for each chapter, the map, the games and the dance. Always under the words, silent for an alarm, a call or another app, and with a switch on the grown-up's page.
-- **Library → 🧸 Kids' corner** (below Stats, Downloads and the other everyday tiles) opens the grown-up's page: **🚂 Start and lock the phone to the games**, who drives, and seven groups that open at a touch:
+- **Library → 🧸 Kids' corner** (a card below the icons of Totum's parts; a long press puts it on the home screen, also "locked as it opens") opens the grown-up's page: **🚂 Start and lock the phone to the games**, who drives, and seven groups that open at a touch:
   how it is going, the story and the music, games, languages with **Check the voices** (play each one, 🔇 leave out what sounds wrong), how long a visit lasts, start again, and whose voices and pictures they are.
 - **🌱 How it is going**: the level of each game in each language as pennants, − and + to change it, 📌 to hold it, when it was played last, and the words: found at the first try how many of the last five times,
   heard, or not met yet. A touch on a word says it; ⭐ makes it come more often, eight words for each language.

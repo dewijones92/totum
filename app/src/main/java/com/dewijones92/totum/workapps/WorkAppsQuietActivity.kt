@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.parts.PartOnScreen
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.theme.TotumTheme
 
 class WorkAppsQuietActivity : ComponentActivity() {
@@ -20,12 +22,14 @@ class WorkAppsQuietActivity : ComponentActivity() {
         Diag.log(WorkAppsQuiet.TAG, "dewidebug workapps page opened from ${intent?.getStringExtra(EXTRA_FROM)}")
         setContent {
             TotumTheme {
-                WorkAppsQuietScreen(
-                    container.workApps,
-                    onBack = ::finish,
-                    modifier = Modifier.safeDrawingPadding(),
-                    teller = container.teller,
-                )
+                PartOnScreen(TotumPart.WORK_APPS) {
+                    WorkAppsQuietScreen(
+                        container.workApps,
+                        onBack = ::finish,
+                        modifier = Modifier.safeDrawingPadding(),
+                        teller = container.teller,
+                    )
+                }
             }
         }
     }

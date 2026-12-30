@@ -38,6 +38,7 @@ import com.dewijones92.totum.clock.ClockInSettings
 import com.dewijones92.totum.dailyalarms.DailyAlarmsScreen
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.pictureHeightName
+import com.dewijones92.totum.parts.PartWay
 import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.BackHeader
@@ -45,6 +46,8 @@ import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.devices.MyDevicesScreen
 import com.dewijones92.totum.ui.importexport.ImportExportScreen
 import com.dewijones92.totum.ui.kidtv.KidTvScreen
+import com.dewijones92.totum.ui.library.partsHere
+import com.dewijones92.totum.ui.library.rememberPartOpener
 import com.dewijones92.totum.ui.report.ReportPlace
 import com.dewijones92.totum.ui.report.SendReportRow
 import com.dewijones92.totum.workapps.WorkAppsQuietScreen
@@ -78,6 +81,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifi
     var subPageName by rememberSaveable { mutableStateOf<String?>(null) }
     val subPage = subPageName?.let(SettingsSubPage::valueOf)
     val focus = remember { SettingsFocus() }
+    val parts = partsHere(container).filter { it in partsWithoutARow }
     val open: (SettingsSubPage?) -> Unit = { subPageName = it?.name }
     val close = { open(null) }
     ListThenDetail(subPage, listKey = "settings", onBack = close, list = {
@@ -87,7 +91,9 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifi
                 // SponsorBlock categories were added, and everything below was simply unreachable.
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     BackHeader(stringResource(R.string.settings), onBack, scrollsAway = false)
-                    SettingsSearchBox(focus, open) { MainSettings(container, settings, open) }
+                    SettingsSearchBox(focus, open, parts, rememberPartOpener(container, PartWay.SETTINGS_SEARCH)) {
+                        MainSettings(container, settings, open)
+                    }
                 }
             }
         }

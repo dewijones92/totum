@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.parts.PartOnScreenAction
 
 /**
  * Header for a screen reached from inside another one: back, title, and an optional
@@ -52,7 +53,10 @@ fun BackHeader(
             }
         },
         actions = { Row(verticalAlignment = Alignment.CenterVertically) { trailing() } },
-        standardActions = { CastingAction() },
+        standardActions = {
+            PartOnScreenAction()
+            CastingAction()
+        },
     )
 }
 
