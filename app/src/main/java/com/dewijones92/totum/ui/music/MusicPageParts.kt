@@ -130,11 +130,11 @@ internal fun pinButtons(pin: Pin): List<MusicButton> {
     val pinned = pins.isPinned(pin.key)
     return listOf(
         MusicButton(
-            if (pinned) R.string.pin_unpin else R.string.pin_pin,
+            if (pinned) R.string.pin_unpin_description else R.string.pin_pin_description,
             if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin
         ) {
             pins.toggle(pin)
         },
-        MusicButton(R.string.pin_home, Icons.Outlined.AddToHomeScreen) { pins.addToHomeScreen(pin) },
+        MusicButton(R.string.pin_home_button, Icons.Outlined.AddToHomeScreen) { pins.addToHomeScreen(pin) },
     )
 }

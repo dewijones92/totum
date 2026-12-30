@@ -861,6 +861,7 @@
     <string name="pin_pin_description">Pin</string>
     <string name="pin_unpin_description">Unpin</string>
     <string name="pin_home">📱 Add to home screen</string>
+    <string name="pin_home_button">Add to home screen</string>
     <string name="pin_home_locked">👶 Add to home screen, locked for a child</string>
     <string name="kid_lock">👶 Kid lock</string>
     <string name="kid_mode_badge">👶 Kid mode</string>
