@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
@@ -34,7 +33,7 @@ class ADecoderIsLetGoInPeaceTest {
         fun end() = decodes.join()
     }
 
-    private val going = DecodersGoing(most = 2, waitsMs = 300)
+    private val going = DecodersGoing(most = 2, patienceMs = 1_000)
 
     @Test
     fun `a decoder is freed after its last packet, also when its production was stopped by an interrupt before`() {
@@ -68,19 +67,41 @@ class ADecoderIsLetGoInPeaceTest {
 
     @Test
     fun `quick jumps never leave more than so many decoders behind`() {
-        val hangs = CountDownLatch(1)
-        val old = List(2) { thread { going.letGo("old $it") { hangs.await() } } }
-        val until = System.nanoTime() + 5_000_000_000
-        while (going.stillGoing < 2 && System.nanoTime() < until) Thread.sleep(5)
+        val old = twoThatGo(untilMs = 400)
+
+        assertTrue("one of the old ones is gone first", going.whenFewAreGoing { going.stillGoing } < 2)
+        old.forEach(Thread::join)
+    }
+
+    @Test
+    fun `decoders that hang hold nobody up for long, and the next one is made all the same`() {
+        val began = System.nanoTime()
+        val old = twoThatGo(untilMs = 4_000)
+
+        old.forEach(Thread::join)
+        assertEquals("they are left behind and counted", 2, going.stillGoing)
+        assertEquals("made", going.whenFewAreGoing { "made" })
+        val tookMs = (System.nanoTime() - began) / 1_000_000
+        assertTrue("$tookMs ms", tookMs in 1_900..3_500)
+    }
+
+    @Test
+    fun `a production that is stopped while it waits for room makes no decoder`() {
+        val old = twoThatGo(untilMs = 700)
         val made = AtomicInteger()
 
-        assertThrows(IllegalStateException::class.java) { going.whenFewAreGoing { made.incrementAndGet() } }
-        assertEquals("none was made", 0, made.get())
+        Thread.currentThread().interrupt()
+        assertThrows(InterruptedException::class.java) { going.whenFewAreGoing { made.incrementAndGet() } }
 
-        hangs.countDown()
+        assertEquals(0, made.get())
         old.forEach(Thread::join)
-        assertEquals(1, going.whenFewAreGoing { made.incrementAndGet() })
-        assertEquals(0, going.stillGoing)
+    }
+
+    private fun twoThatGo(untilMs: Long): List<Thread> {
+        val old = List(2) { thread { going.letGo("old $it") { Thread.sleep(untilMs) } } }
+        val limit = System.nanoTime() + 5_000_000_000
+        while (going.stillGoing < 2 && System.nanoTime() < limit) Thread.sleep(5)
+        return old
     }
 
     @Test

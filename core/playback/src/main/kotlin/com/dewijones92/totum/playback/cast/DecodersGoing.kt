@@ -8,26 +8,33 @@ import kotlin.concurrent.thread
  * the memory that thread works in. But an interrupt ends that wait, and an interrupt is how a production is stopped.
  * The memory was then freed too early, and the whole app ended. So a decoder goes on a thread that nobody interrupts.
  */
-internal class DecodersGoing(private val most: Int = MOST, private val waitsMs: Long = WAITS_MS) {
+internal class DecodersGoing(private val most: Int = MOST, private val patienceMs: Long = PATIENCE_MS) {
     private val lock = Object()
     private var going = 0
 
     val stillGoing: Int get() = synchronized(lock) { going }
 
-    /** Quick jumps leave no heap of old decoders behind: a new one is made once fewer than [most] are still going. */
+    /**
+     * Quick jumps leave no heap of old decoders behind: a new one waits until fewer than [most] are still going. When
+     * they do not go it is made all the same. A refusal would be taken for a sound or a film this phone cannot decode.
+     * An interrupt ends the wait, and with it the production, as it does everywhere else in one.
+     */
     fun <T> whenFewAreGoing(make: () -> T): T {
-        val until = System.nanoTime() + waitsMs * NANOS_IN_MS
-        synchronized(lock) {
-            while (going >= most) {
-                val leftMs = (until - System.nanoTime()) / NANOS_IN_MS
-                check(leftMs > 0) { "$going decoders are still being let go after ${waitsMs}ms" }
-                lock.wait(leftMs)
-            }
+        val began = System.nanoTime()
+        val left = synchronized(lock) {
+            while (going >= most && msSince(began) < patienceMs) lock.wait(leftOf(began))
+            going
+        }
+        if (left >= most) {
+            Diag.warn("cast", "dewidebug $left decoders are still going after ${patienceMs}ms, and one more is made")
         }
         return make()
     }
 
-    /** Comes back once the decoder is gone. An interrupt in the meantime is not lost: the caller has it afterwards. */
+    /**
+     * Comes back once the decoder is gone, or after [patienceMs]: the next picture waits for this one. A decoder that
+     * hangs is left behind, still counted. An interrupt in the meantime is not lost: the caller has it afterwards.
+     */
     fun letGo(name: String, release: () -> Unit) {
         val began = System.nanoTime()
         val now = synchronized(lock) { ++going }
@@ -38,33 +45,39 @@ internal class DecodersGoing(private val most: Int = MOST, private val waitsMs: 
                 lock.notifyAll()
             }
         }
-        val wasInterrupted = waitedToTheEnd(goes)
-        Diag.log(
-            "cast",
-            "dewidebug $name is let go after ${(System.nanoTime() - began) / NANOS_IN_MS}ms " +
-                "[going at once=$now of $most stopped by an interrupt=$wasInterrupted]",
-        )
+        val wasInterrupted = waitedFor(goes, began)
+        val how = "[going at once=$now of $most stopped by an interrupt=$wasInterrupted]"
+        if (goes.isAlive) {
+            Diag.warn("cast", "dewidebug $name is still not gone after ${msSince(began)}ms and is left behind $how")
+        } else {
+            Diag.log("cast", "dewidebug $name is let go after ${msSince(began)}ms $how")
+        }
         if (wasInterrupted) Thread.currentThread().interrupt()
     }
 
-    private fun waitedToTheEnd(goes: Thread): Boolean {
+    private fun waitedFor(goes: Thread, began: Long): Boolean {
         var wasInterrupted = false
-        while (true) {
+        while (goes.isAlive && msSince(began) < patienceMs) {
             try {
-                goes.join()
-                return wasInterrupted
+                goes.join(leftOf(began))
             } catch (_: InterruptedException) {
                 wasInterrupted = true
             }
         }
+        return wasInterrupted
     }
+
+    /** Never 0, which would be for ever. */
+    private fun leftOf(began: Long): Long = (patienceMs - msSince(began)).coerceAtLeast(1)
+
+    private fun msSince(nanos: Long): Long = (System.nanoTime() - nanos) / NANOS_IN_MS
 
     companion object {
         /** All of the app's, whatever they decode. */
         val ofTheApp = DecodersGoing()
 
         private const val MOST = 4
-        private const val WAITS_MS = 5_000L
+        private const val PATIENCE_MS = 3_000L
         private const val NANOS_IN_MS = 1_000_000L
     }
 }
