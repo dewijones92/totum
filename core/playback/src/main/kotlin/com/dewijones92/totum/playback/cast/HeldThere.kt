@@ -1,6 +1,8 @@
 package com.dewijones92.totum.playback.cast
 
+import android.os.SystemClock
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.CaptionsChosen
 import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.playback.SoundSettings
 import java.util.concurrent.ConcurrentHashMap
@@ -77,6 +79,7 @@ internal interface WhatIsHeld {
 internal class HeldThere(
     private val sent: WhatWasSent,
     private val silences: SilencesChosen,
+    private val now: () -> Long = SystemClock::elapsedRealtime,
     private val wanted: () -> MadeWith,
 ) : WhatIsHeld, FirstSound {
 
@@ -89,8 +92,7 @@ internal class HeldThere(
 
     /** For the devices that are not told of captions while they play. */
     @Volatile
-    var captions: String? = null
-        private set
+    private var captions = CaptionsChosen(null, Long.MIN_VALUE)
 
     /** Where no captions are seen, others are no reason to send anything. */
     @Volatile
@@ -99,9 +101,15 @@ internal class HeldThere(
     var onChosen: (why: String) -> Unit = {}
 
     fun chooseCaptions(language: String?) {
-        if (language == captions) return
-        captions = language
-        onChosen("captions are ${language ?: "off"} now")
+        val before = synchronized(this) { captions.also { captions = CaptionsChosen(language, now()) } }
+        if (language != before.language) onChosen("captions are ${language ?: "off"} now")
+    }
+
+    /** [itsOwn] is what an item brings. The newer word counts: an item can be made long before it is sent. */
+    @Synchronized
+    fun captionsFor(itsOwn: CaptionsChosen?): String? {
+        if (itsOwn != null && itsOwn.atMs > captions.atMs) captions = itsOwn
+        return captions.language.takeIf { captionsAreSeen }
     }
 
     override fun asked(mediaId: String) {
@@ -137,7 +145,11 @@ internal class HeldThere(
 
     override fun wantedNow(mediaId: String): MadeWith =
         wanted().withSilencesCut(sent.soundOf(mediaId)?.cuts?.let { silences.of(mediaId) ?: it })
-            .copy(caption = sent.captionsOf(mediaId)?.let { if (captionsAreSeen) it.shownFor(captions) else it.shown })
+            .copy(
+                caption = sent.captionsOf(mediaId)?.let { given ->
+                    if (captionsAreSeen) given.shownFor(captions.language) else given.shown
+                },
+            )
 
     /** Silences and captions are settled when the item is sent, and all the rest when a piece is made. */
     private fun asItWasSent(mediaId: String): MadeWith = wanted().withSilencesCut(sent.soundOf(mediaId)?.cuts)

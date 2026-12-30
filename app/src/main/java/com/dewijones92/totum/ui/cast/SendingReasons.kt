@@ -98,5 +98,6 @@ internal fun Extra.wording(): Int = when (this) {
     Extra.SILENCE_SKIPPING -> R.string.sending_extra_silence
     Extra.SPEED -> R.string.sending_extra_speed
     Extra.SEGMENT_SKIPS -> R.string.sending_extra_segments
+    Extra.CAPTIONS -> R.string.sending_extra_captions
     Extra.UNKNOWN -> R.string.sending_extra_unknown
 }
