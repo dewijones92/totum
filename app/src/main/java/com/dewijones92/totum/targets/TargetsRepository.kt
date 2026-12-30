@@ -63,6 +63,7 @@ import com.dewijones92.totum.targets.wake.WakeReason
 import com.dewijones92.totum.targets.wake.WakeVerdict
 import com.dewijones92.totum.targets.wake.Wakes
 import com.dewijones92.totum.targets.wake.leftAsleep
+import com.dewijones92.totum.targets.wake.onFor
 import com.dewijones92.totum.targets.wake.wakeReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -914,14 +915,7 @@ class TargetsRepository(
     /** Null when that cannot be asked now. */
     suspend fun whatItIsOnFor(id: String): OnFor? {
         if (!refresh("$id was woken from away")) return null
-        val state = heldOf(id)
-        val screen = state?.shownOn?.let(::heldOf) ?: state
-        return when {
-            state == null || state.power == TargetPower.ASLEEP || screen?.power == TargetPower.ASLEEP -> OnFor.NOT_ON
-            live.value.playingOnTheScreenOf(id).isNotEmpty() || state.starting -> OnFor.SOMETHING
-            state.wouldWake != null -> OnFor.NOT_ON
-            else -> OnFor.NOTHING
-        }
+        return live.value.onFor(id)
     }
 
     /** The tap may have waited for a network, and somebody may use the device by now. */
@@ -932,6 +926,7 @@ class TargetsRepository(
             onFor == OnFor.NOT_ON -> OffFromTheNotice.Off
             onFor == OnFor.SOMETHING -> OffFromTheNotice.InUse
             tappedMsAgo > A_TAP_COUNTS_FOR_MS -> OffFromTheNotice.AskAgain
+            onFor == null -> OffFromTheNotice.NotOff(trouble.value ?: NOT_SEEN)
             else -> switchOffNow(id)?.let(OffFromTheNotice::NotOff) ?: OffFromTheNotice.Off
         }
     }
@@ -1163,6 +1158,7 @@ class TargetsRepository(
         const val A_PICK_ASKS_WITHIN_MS = 10_000L
         const val POWER_KNOWN_FOR_MS = 10_000L
         const val SIGN_IN_AGAIN = "🔑 Sign in to the home server again"
+        const val NOT_SEEN = "📡 Your home server did not say how it is, so it was left as it is"
         val switchOffNotChangedPlainly: String
             get() = "⚠️ The switch off wasn't changed: ${DeviceWord.thisDevice} can't name the items the timer " +
                 "counts yet. The timer stands as it was"
