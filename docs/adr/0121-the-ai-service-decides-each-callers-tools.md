@@ -41,7 +41,7 @@ out. Found in the 2026-11-06 whole-batch review of Batch A; it has to land befor
 | `ask-state` | `Bash(jq:*)` | Reads the app's state file with jq only, no web tool of any kind: the state holds untrusted text |
 | `for-you` | none | Picks from Dewi's taste, whose titles are untrusted; the app's own searches find each pick |
 | `digest` | none | Summarises new video titles, which anyone can write |
-| `transcript` | none | The most injectable input of all (what people said in a video); the phone sends the cues |
+| `transcript` | none | The most injectable input of all (what people said in a video); the phone sends the cues. Also asks who talks ([ADR 343](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md)) |
 | `spoiler` | none | Rewrites titles; a web search would also be a spoiler source |
 
 The last four start with no tools on purpose: widening one is a one-line change here and an edit to this table, made

@@ -3,7 +3,7 @@ title: A polite YouTube client
 kind: feature
 status: built 2026-10-15; the Pi shares it since 2026-11-07 (unit-tested; not yet seen on the Pi or the phone)
 area: network/playback
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 
 # A polite YouTube client
@@ -25,6 +25,7 @@ bot-blocked the home IP. See [ADR 51](../adr/0051-a-polite-youtube-client.md).
   (`:lib:common`) knows both wordings. A download that meets it waits until the back-off is over and is not given up
   ([download management](download-management.md)). Signed in, playback goes through the account anyway (ADR 50).
 - **Look-ahead** (`ReadyAhead`) is skipped while YouTube asks us to slow down.
+- **Asking the AI at home who talks** ([ADR 343](../adr/0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md)) stops for a day after either.
 - **One visitor id per install** (`PrefsVisitorIdStore`) instead of a fresh one each launch.
 - **Banner** on every tab while either lasts: "🐢 YouTube says slow down" or "🤖 YouTube bot check", each
   with the time it ends. Since 2026-12-18 ([ADR 255](../adr/0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md))

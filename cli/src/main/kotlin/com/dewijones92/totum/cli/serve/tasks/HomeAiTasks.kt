@@ -10,6 +10,8 @@ import com.dewijones92.totum.data.digest.TranscriptAnswer
 import com.dewijones92.totum.data.digest.TranscriptAskRequest
 import com.dewijones92.totum.data.digest.TranscriptDigest
 import com.dewijones92.totum.data.digest.TranscriptDigestRequest
+import com.dewijones92.totum.data.labels.voices.VoicesAnswer
+import com.dewijones92.totum.data.labels.voices.VoicesRequest
 import com.dewijones92.totum.data.morning.ForYouAnswer
 import com.dewijones92.totum.data.morning.ForYouRequest
 import com.dewijones92.totum.data.morning.MorningDigestAnswer
@@ -42,7 +44,11 @@ internal class HomeAiTasks(private val runner: AiTaskRunner) {
             MorningDigestAnswer.serializer(),
             ::morningDigest,
         ),
+        AiTasks.VOICES to task(VoicesRequest.serializer(), VoicesAnswer.serializer(), ::voices),
     )
+
+    private suspend fun voices(request: VoicesRequest): VoicesAnswer =
+        VoicesPrompts.enforced(runner.run(VoicesPrompts.prompt(request), VoicesPrompts.Raw.serializer()))
 
     private suspend fun forYou(request: ForYouRequest): ForYouAnswer {
         val raw = runner.run(MorningPrompts.forYouPrompt(request), ForYouAnswer.serializer())
