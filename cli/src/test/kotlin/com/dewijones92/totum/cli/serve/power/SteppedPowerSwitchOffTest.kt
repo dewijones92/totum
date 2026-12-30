@@ -2,10 +2,12 @@ package com.dewijones92.totum.cli.serve.power
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.TargetPower
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Collections
@@ -112,6 +114,80 @@ class SteppedPowerSwitchOffTest {
 
             assertEquals("$said", TargetPower.ON, tv.power)
         }
+    }
+
+    @Test
+    fun `a TV that slept before it was woken unheard is not called off by a switch off that is not certain`() =
+        runBlocking {
+            listOf(OffAnswer.Asked, OffAnswer.Failed("no answer")).forEach { said ->
+                answer = said
+                var maybeOn = false
+                val tv = SteppedPower(
+                    label = "LG TV",
+                    wakeSteps = listOf(wol),
+                    answers = { false },
+                    wakeFailed = "did not wake",
+                    off = switchOff,
+                    unsure = { maybeOn },
+                    pause = { now += it },
+                    clock = { now },
+                )
+                tv.refresh()
+                tv.switchOff()
+                assertEquals("$said, and nothing answers", TargetPower.ASLEEP, tv.power)
+                maybeOn = true
+                assertTrue(tv.ensureAwake())
+
+                tv.switchOff()
+                assertEquals("$said", TargetPower.ON, tv.power)
+            }
+        }
+
+    private fun neverComesOn() = SteppedPower(
+        label = "LG TV",
+        wakeSteps = listOf(wol),
+        answers = { false },
+        wakeFailed = "did not wake",
+        off = switchOff,
+        timeoutMs = 45_000,
+        pause = {
+            now += it
+            yield()
+        },
+        clock = { now },
+    )
+
+    @Test
+    fun `a switch off that comes while a wake is waited for ends that wait`() = runBlocking {
+        val tv = neverComesOn()
+
+        val waking = async { tv.ensureAwake() }
+        val off = async { tv.switchOff() }
+
+        assertFalse(waking.await())
+        assertEquals(OffAnswer.Off, off.await())
+        assertEquals("only the wait for the wake to arrive", listOf(SteppedPower.WAKE_ARRIVES_MS), switchedOffAt)
+    }
+
+    @Test
+    fun `the switch off of a stick ends the wait for its TV too`() = runBlocking {
+        val tv = neverComesOn()
+        val stick = SteppedPower(
+            label = "Kodi",
+            wakeSteps = emptyList(),
+            answers = { true },
+            wakeFailed = "did not wake",
+            readySteps = listOf(ShownOnStep(tv, "LG TV", null, null)),
+            off = SwitchOffDisplay(tv, "LG TV"),
+            clock = { now },
+        )
+
+        val waking = async { stick.ensureAwake() }
+        val off = async { stick.switchOff() }
+        waking.await()
+        off.await()
+
+        assertEquals(listOf(SteppedPower.WAKE_ARRIVES_MS), switchedOffAt)
     }
 
     @Test

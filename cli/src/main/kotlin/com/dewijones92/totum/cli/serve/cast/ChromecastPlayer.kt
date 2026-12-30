@@ -447,6 +447,8 @@ internal class CastLink(
 
     override val alsoWakes: String? get() = wake?.alsoWakes
 
+    override val shownOn: String? get() = wake?.shownOn
+
     override val power: TargetPower? get() = wake?.power
 
     override suspend fun switchOff(): OffAnswer = wake?.switchOff() ?: OffAnswer.NO_WAY

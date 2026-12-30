@@ -21,6 +21,9 @@ internal interface PowerOff {
     val name: String
     val available: Boolean get() = true
 
+    /** See [DevicePower.offWaits]. */
+    fun offWaits(waits: Boolean) = Unit
+
     suspend fun run(): OffAnswer
 }
 

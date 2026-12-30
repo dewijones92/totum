@@ -264,7 +264,8 @@ internal class TargetDeck(
         sleep = sleep.state(),
         startsApp = link.startsApp,
         canSwitchOff = link.canSwitchOff,
-        alsoWakes = link.alsoWakes,
+        alsoWakes = link.alsoWakes.takeIf { destination == null },
+        shownOn = link.shownOn,
         powerNote = if ((link.power ?: player.power) == TargetPower.WAKING) link.powerNote else null,
         plays = player.plays,
         captions = captions.state(captionChoice),
@@ -649,6 +650,7 @@ internal class TargetDeck(
             "targets",
             "${target.id}: ${control.action} index=${control.index} at=${queue.currentIndex} playing=$playing"
         )
+        if (control.needsTheDeviceOn && offSinceTheLastConnect) return staysOff(control)
         if (control.action in PLAY_AGAIN_ACTIONS || control.edit?.startsAnItem == true) {
             playingAgain("${control.action} was asked")
         }
@@ -814,6 +816,13 @@ internal class TargetDeck(
         save()
     }
 
+    /** What is wrong with the switch off, if anything, stays told. */
+    private suspend fun staysOff(control: TargetControl): TargetState {
+        Diag.log("targets", "${target.id}: switched off while ${control.action} was linking, so nothing starts")
+        link.release()
+        return state()
+    }
+
     private suspend fun switchedOff() {
         if (!link.canSwitchOff) {
             Diag.warn("targets", "${target.id}: switch off asked, but Totum has no way to switch it off")
@@ -824,6 +833,8 @@ internal class TargetDeck(
             problem = null
             finish("it was switched off from the phone")
         }
+        cancelPending("it was switched off from the phone")
+        supersedeStart("it was switched off from the phone")
         powerOff()
     }
 
@@ -846,10 +857,11 @@ internal class TargetDeck(
     private suspend fun powerOff() {
         val answer = link.switchOff()
         problem = switchOffProblem(answer)
-        offSinceTheLastConnect = answer == OffAnswer.Off
+        offSinceTheLastConnect = true
         Diag.log("targets", "${target.id}: switch off answered $answer")
     }
 
+    /** Asked for, whatever came of it. A start that was already linking then does not go on. */
     @Volatile private var offSinceTheLastConnect = false
 
     /** Not shown any more once the device is known to be asleep. */
@@ -1242,11 +1254,6 @@ internal class TargetDeck(
     private suspend fun woken() {
         if (destination != null) {
             Diag.log("targets", "${target.id}: wake asked, but it is already linked")
-            return
-        }
-        if (offSinceTheLastConnect) {
-            Diag.log("targets", "${target.id}: it was switched off while this wake was under way, so it stays off")
-            link.release()
             return
         }
         val reached = reachedAhead
@@ -2135,6 +2142,7 @@ internal class TargetDeck(
                 canSwitchOff = false,
                 powerNote = null,
                 alsoWakes = null,
+                shownOn = null,
                 captions = TargetCaptions(captionChoice.on, captionChoice.language),
                 ranOut = ended,
                 skips = skips.saved(),

@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 internal interface DevicePower {
@@ -18,6 +19,9 @@ internal interface DevicePower {
     val startsApp: Boolean
     val canSwitchOff: Boolean
     val alsoWakes: String? get() = null
+
+    /** The id of the device whose screen this one is shown on. */
+    val shownOn: String? get() = null
 
     suspend fun refresh()
 
@@ -30,6 +34,9 @@ internal interface DevicePower {
     suspend fun ensureAwake(): Boolean
 
     suspend fun switchOff(): OffAnswer
+
+    /** Counts the switch offs that wait for a wake, which then waits no longer for the device to come on. */
+    fun offWaits(waits: Boolean) = Unit
 
     fun watch(everyMs: Long = WATCH_MS)
 
@@ -52,6 +59,63 @@ internal interface WakeStep {
     suspend fun run(): Boolean
 }
 
+/** Runs one step at a time. One that fails or throws ends nothing. */
+private class StepRunner(private val label: String, private val tell: (String) -> Unit) {
+    @Suppress("TooGenericExceptionCaught")
+    suspend fun run(step: WakeStep, why: String) {
+        step.note?.let(tell)
+        val ok = try {
+            step.run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.warn("cast-target", "$label: ${step.name} threw during $why", e)
+            false
+        }
+        if (!ok) Diag.warn("cast-target", "$label: ${step.name} did not succeed during $why")
+    }
+}
+
+/** The steps of one wake, each when its time has come, and again as often as it asks for. */
+private class WakeRound(
+    private val label: String,
+    private val steps: List<WakeStep>,
+    private val runner: StepRunner,
+    private val clock: () -> Long,
+    private val evidence: () -> String?,
+) {
+    val startedAt = clock()
+    private val lastRun = LongArray(steps.size) { startedAt }
+    private val begun = BooleanArray(steps.size) { steps[it].startsAfterMs <= 0 }
+
+    suspend fun begin() = steps.forEachIndexed { index, step -> if (begun[index]) runner.run(step, "the wake") }
+
+    suspend fun runWhatIsDue() = steps.forEachIndexed { index, step ->
+        if (!begun[index]) {
+            if (clock() - startedAt >= step.startsAfterMs) {
+                begun[index] = true
+                lastRun[index] = clock()
+                Diag.log(
+                    "cast-target",
+                    "$label: silent ${lastRun[index] - startedAt}ms after the wake, now trying ${step.name}" +
+                        evidence()?.let { " [$it]" }.orEmpty(),
+                )
+                runner.run(step, "the wake")
+            }
+            return@forEachIndexed
+        }
+        val every = step.repeatsEveryMs ?: return@forEachIndexed
+        if (clock() - lastRun[index] >= every) {
+            lastRun[index] = clock()
+            Diag.log(
+                "cast-target",
+                "$label: silent ${lastRun[index] - startedAt}ms after the wake, repeating ${step.name}",
+            )
+            runner.run(step, "a repeat")
+        }
+    }
+}
+
 internal class SteppedPower(
     private val label: String,
     private val wakeSteps: List<WakeStep>,
@@ -60,6 +124,7 @@ internal class SteppedPower(
     private val readySteps: List<WakeStep> = emptyList(),
     private val off: PowerOff? = null,
     override val startsApp: Boolean = false,
+    override val shownOn: String? = null,
     private val evidence: () -> String? = { null },
     private val signsOfLife: suspend () -> String? = { null },
     private val unsure: () -> Boolean = { false },
@@ -85,6 +150,7 @@ internal class SteppedPower(
     override val alsoWakes: String? get() = readySteps.firstNotNullOfOrNull { it.wakes }
 
     private val lock = Mutex()
+    private val runner = StepRunner(label) { note = it }
     private val watching = AtomicBoolean(false)
     private val pace = WatchPace(label, phones)
 
@@ -94,6 +160,8 @@ internal class SteppedPower(
 
     /** When a wake was sent that the device has not answered yet. */
     private var wakeSentAt: Long? = null
+
+    private val offsWaiting = AtomicInteger(0)
 
     override suspend fun refresh() {
         if (!lock.tryLock()) return
@@ -159,9 +227,8 @@ internal class SteppedPower(
         withoutWaiting()?.let { return@withLock it }
         power = TargetPower.WAKING
         failure = null
-        val startedAt = clock()
-        val lastRun = LongArray(wakeSteps.size) { startedAt }
-        val begun = BooleanArray(wakeSteps.size) { wakeSteps[it].startsAfterMs <= 0 }
+        val round = WakeRound(label, wakeSteps, runner, clock, evidence)
+        val startedAt = round.startedAt
         Diag.log(
             "cast-target",
             "$label: not answering, waking it (" + wakeSteps.joinToString {
@@ -170,9 +237,13 @@ internal class SteppedPower(
         )
         sentWake = true
         wakeSentAt = startedAt
-        wakeSteps.forEachIndexed { index, step -> if (begun[index]) runStep(step, "the wake") }
+        round.begin()
         while (clock() - startedAt < timeoutMs) {
             pause(POLL_MS)
+            if (offsWaiting.get() > 0) {
+                Diag.log("cast-target", "$label: a switch off came ${clock() - startedAt}ms after the wake")
+                return@withLock false
+            }
             if (answersAwake()) {
                 power = TargetPower.ON
                 note = null
@@ -184,30 +255,7 @@ internal class SteppedPower(
                 runReady()
                 return@withLock true
             }
-            wakeSteps.forEachIndexed { index, step ->
-                if (!begun[index]) {
-                    if (clock() - startedAt >= step.startsAfterMs) {
-                        begun[index] = true
-                        lastRun[index] = clock()
-                        Diag.log(
-                            "cast-target",
-                            "$label: silent ${lastRun[index] - startedAt}ms after the wake, now trying ${step.name}" +
-                                evidence()?.let { " [$it]" }.orEmpty(),
-                        )
-                        runStep(step, "the wake")
-                    }
-                    return@forEachIndexed
-                }
-                val every = step.repeatsEveryMs ?: return@forEachIndexed
-                if (clock() - lastRun[index] >= every) {
-                    lastRun[index] = clock()
-                    Diag.log(
-                        "cast-target",
-                        "$label: silent ${lastRun[index] - startedAt}ms after the wake, repeating ${step.name}",
-                    )
-                    runStep(step, "a repeat")
-                }
-            }
+            round.runWhatIsDue()
         }
         power = TargetPower.ASLEEP
         note = null
@@ -216,28 +264,32 @@ internal class SteppedPower(
         false
     }
 
-    override suspend fun switchOff(): OffAnswer = lock.withLock {
-        val way = off?.takeIf { it.available }
-        if (way == null) {
-            Diag.warn("cast-target", "$label: switch off asked, but Totum has no way to do it")
-            return@withLock OffAnswer.NO_WAY
-        }
-        letTheWakeArrive()
-        Diag.log("cast-target", "$label: switching it off (${way.name})")
-        val answer = way.run()
-        when (answer) {
-            OffAnswer.Off -> {
-                power = TargetPower.ASLEEP
-                offSettledUntil = clock() + OFF_SETTLE_MS
-                Diag.log("cast-target", "$label: off now (${way.name}); power is ASLEEP")
+    override fun offWaits(waits: Boolean) {
+        offsWaiting.addAndGet(if (waits) 1 else -1)
+        off?.offWaits(waits)
+    }
+
+    override suspend fun switchOff(): OffAnswer {
+        offWaits(true)
+        return try {
+            lock.withLock {
+                val way = off?.takeIf { it.available }
+                if (way != null) letTheWakeArrive()
+                Diag.log("cast-target", "$label: switching it off (${way?.name ?: "there is no way to do it"})")
+                val answer = way?.run() ?: OffAnswer.NO_WAY
+                if (answer == OffAnswer.Off) {
+                    power = TargetPower.ASLEEP
+                    offSettledUntil = clock() + OFF_SETTLE_MS
+                } else if (power != TargetPower.ON && way != null) {
+                    // It was read before the wake, and the device may have come on since.
+                    power = if (answers() || unsure()) TargetPower.ON else TargetPower.ASLEEP
+                }
+                Diag.log("cast-target", "$label: switch off answered $answer; power is ${power.name}")
+                answer
             }
-            OffAnswer.Asked -> Diag.warn(
-                "cast-target",
-                "$label: ${way.name} was asked, and nothing says whether it is off; power stays ${power.name}",
-            )
-            is OffAnswer.Failed -> Diag.warn("cast-target", "$label: ${way.name} failed: ${answer.why}")
+        } finally {
+            offWaits(false)
         }
-        answer
     }
 
     /** A TV that was sent a wake still says it is off for some seconds, and then comes on. */
@@ -280,29 +332,15 @@ internal class SteppedPower(
                 evidence()?.let { " [$it]" }.orEmpty() +
                 "; $sending (harmless to a device that is on) and connecting at once, without waiting for webOS",
         )
-        immediate.forEach { runStep(it, "the wake") }
+        immediate.forEach { runner.run(it, "the wake") }
         sentWake = immediate.isNotEmpty()
         if (sentWake) wakeSentAt = clock()
         return true
     }
 
     private suspend fun runReady() {
-        readySteps.forEach { step -> runStep(step, "getting it ready") }
+        readySteps.forEach { step -> runner.run(step, "getting it ready") }
         note = null
-    }
-
-    @Suppress("TooGenericExceptionCaught")
-    private suspend fun runStep(step: WakeStep, why: String) {
-        step.note?.let { note = it }
-        val ok = try {
-            step.run()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Diag.warn("cast-target", "$label: ${step.name} threw during $why", e)
-            false
-        }
-        if (!ok) Diag.warn("cast-target", "$label: ${step.name} did not succeed during $why")
     }
 
     internal companion object {

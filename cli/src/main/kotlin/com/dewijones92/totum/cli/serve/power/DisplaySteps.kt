@@ -45,5 +45,7 @@ internal class SwitchOffDisplay(
 
     override val available: Boolean get() = display.canSwitchOff
 
+    override fun offWaits(waits: Boolean) = display.offWaits(waits)
+
     override suspend fun run(): OffAnswer = display.switchOff()
 }

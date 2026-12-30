@@ -132,7 +132,8 @@ internal class WebOsSession(
 
 internal class WebOsInput(val id: String, val label: String, val connected: Boolean)
 
-internal class PanelReading(val on: Boolean?, val said: String)
+/** [off] is null too when it is on in some other way than [on] knows, such as with its screen saver. */
+internal class PanelReading(val on: Boolean?, val said: String, val off: Boolean? = null)
 
 internal class WebOsTv(
     private val label: String,
@@ -152,8 +153,16 @@ internal class WebOsTv(
 
     suspend fun panelOn(): Boolean? = panelReading().on
 
-    suspend fun panelReading(): PanelReading = when (val outcome = ask { panelState(it) == WebOsWire.ACTIVE }) {
-        is Outcome.Value -> PanelReading(outcome.value, "power state ${lastState ?: "unreadable"}")
+    suspend fun panelReading(): PanelReading = when (val outcome = ask { panelState(it) }) {
+        is Outcome.Value -> PanelReading(
+            on = outcome.value == WebOsWire.ACTIVE,
+            said = "power state ${lastState ?: "unreadable"}",
+            off = when (outcome.value) {
+                WebOsWire.ACTIVE -> false
+                in WebOsWire.OFF -> true
+                else -> null
+            },
+        )
         is Outcome.Unavailable -> PanelReading(null, "unavailable (${outcome.why})")
     }
 

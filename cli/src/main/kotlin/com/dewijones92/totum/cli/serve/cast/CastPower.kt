@@ -206,6 +206,7 @@ internal class DevicePowers(
             readySteps = ready,
             off = off,
             startsApp = startsApp,
+            shownOn = displayDevice?.id,
             evidence = { probe.evidence },
             signsOfLife = probe::signOfLife,
             unsure = { probe.unsure },
@@ -241,12 +242,8 @@ internal class DevicePowers(
     private fun withCecAfter(device: KnownDevice, first: PowerOff, probe: TvPowerProbe): PowerOff {
         val stick = sticksShownOn(device).firstOrNull() ?: return first
         val adb = Adb(config.adb.getValue(stick.id).address, config.shell, config.adbBinary)
-        val isOff: suspend () -> Boolean? = {
-            val on = probe.answers()
-            if (!on && probe.unsure) null else !on
-        }
         val timing = config.timing
-        return OffInTwoWays(device.name, first, CecStandby(stick.name, adb), isOff, timing.pause, timing.clock)
+        return OffInTwoWays(device.name, first, CecStandby(stick.name, adb), probe::isOff, timing.pause, timing.clock)
     }
 
     private fun cecStepsFor(device: KnownDevice, hasWol: Boolean, signOfLife: suspend () -> String?): List<WakeStep> =

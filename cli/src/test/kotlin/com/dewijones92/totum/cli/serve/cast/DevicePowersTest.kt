@@ -695,6 +695,8 @@ class DevicePowersTest {
 
         refreshedTo(lg, TargetPower.ASLEEP)
         assertEquals("LG TV", kodi.alsoWakes)
+        assertEquals("lg-tv", kodi.shownOn)
+        assertNull(lg.shownOn)
         tv.powerState = "Active"
         refreshedTo(lg, TargetPower.ON)
         assertNull(kodi.alsoWakes)

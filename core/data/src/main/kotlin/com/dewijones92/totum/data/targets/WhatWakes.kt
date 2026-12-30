@@ -17,4 +17,14 @@ public fun TargetQueueRequest.needsTheDeviceOn(state: TargetState): Boolean {
 
 /** What would come on if something started here now. Null when nothing sleeps, or it is switched on by hand. */
 public val TargetState.wouldWake: String?
-    get() = if (power == TargetPower.ASLEEP && !switchedOnByHand) target.label else alsoWakes
+    get() = when {
+        playing -> null
+        power == TargetPower.ASLEEP && !switchedOnByHand -> target.label
+        else -> alsoWakes
+    }
+
+/** What plays on the screen of device [id]: there itself, on a stick shown on it, or on the TV that shows it. */
+public fun List<TargetState>.playingOnTheScreenOf(id: String): List<TargetState> {
+    val screen = firstOrNull { it.target.id == id }?.shownOn ?: id
+    return filter { it.playing && (it.shownOn ?: it.target.id) == screen }
+}

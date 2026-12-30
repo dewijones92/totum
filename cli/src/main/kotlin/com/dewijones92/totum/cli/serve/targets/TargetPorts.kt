@@ -107,6 +107,9 @@ internal interface TargetLink {
     /** The sleeping TV that a start here would wake too. */
     val alsoWakes: String? get() = null
 
+    /** The id of the device whose screen this one is shown on. */
+    val shownOn: String? get() = null
+
     suspend fun switchOff(): OffAnswer = OffAnswer.NO_WAY
 
     suspend fun look() = Unit

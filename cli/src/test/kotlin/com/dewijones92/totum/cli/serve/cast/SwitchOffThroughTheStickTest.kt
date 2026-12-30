@@ -116,6 +116,20 @@ class SwitchOffThroughTheStickTest {
     }
 
     @Test
+    fun `a TV that shows its screen saver is not off, so the stick is asked when webOS refuses`() = runBlocking {
+        tv.powerState = "Screen Saver"
+        tv.turnOffAnswer = FakeSsapServer.TurnOff.REFUSE
+        adb.onSleepKey = {
+            events += "sleep"
+            tv.powerState = "Active Standby"
+        }
+
+        assertEquals(OffAnswer.Off, tvWhoseWebOsIs(tv.url).switchOff())
+
+        assertEquals(listOf("sleep"), events)
+    }
+
+    @Test
     fun `a TV that webOS switches off leaves the stick alone`() = runBlocking {
         adb.onSleepKey = { events += "sleep" }
 

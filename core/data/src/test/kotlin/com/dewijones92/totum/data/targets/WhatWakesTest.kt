@@ -60,4 +60,35 @@ class WhatWakesTest {
         assertNull(loaded.copy(power = TargetPower.WAKING).wouldWake)
         assertNull("switched on by hand", loaded.copy(power = TargetPower.ASLEEP, switchedOnByHand = true).wouldWake)
     }
+
+    @Test
+    fun `a device that plays is not woken by the next item, whatever its power was read as`() {
+        assertNull(loaded.copy(playing = true, alsoWakes = "The big TV").wouldWake)
+        assertNull(loaded.copy(playing = true, power = TargetPower.ASLEEP).wouldWake)
+    }
+
+    @Test
+    fun `a TV and the sticks on it are one screen, and a speaker is not on it`() {
+        val stick = TargetState(Target("stick", "The stick", TargetKind.TV), shownOn = "tv")
+        val speaker = TargetState(Target("bar", "The bar", TargetKind.SPEAKER), playing = true)
+        fun playing(id: String, vararg states: TargetState) =
+            (states.toList() + speaker).playingOnTheScreenOf(id).map { it.target.id }
+
+        assertEquals(emptyList<String>(), playing("tv", loaded, stick))
+        assertEquals(listOf("stick"), playing("tv", loaded, stick.copy(playing = true)))
+        assertEquals(listOf("tv"), playing("stick", loaded.copy(playing = true), stick))
+        val notSaid = stick.copy(playing = true, shownOn = null)
+        assertEquals("a Pi that does not say so", emptyList<String>(), playing("tv", loaded, notSaid))
+        assertEquals(listOf("bar"), playing("bar", loaded, stick))
+    }
+
+    @Test
+    fun `a device offers its switch off unless it is known to sleep, in a menu and beside its chip alike`() {
+        TargetPower.entries.forEach { power ->
+            val state = loaded.copy(power = power, canSwitchOff = true)
+            assertEquals("$power", power != TargetPower.ASLEEP, state.offersSwitchOff)
+            assertEquals("$power", state.offersSwitchOff, PlayOnOption(tv, power, canSwitchOff = true).offersSwitchOff)
+        }
+        assertFalse(loaded.offersSwitchOff)
+    }
 }
