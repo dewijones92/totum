@@ -1,0 +1,88 @@
+name: Kids' story look
+
+on:
+  push:
+    branches: [scratch/kids-story-look]
+
+concurrency:
+  group: kids-story-look
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+
+jobs:
+  pictures:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          script: |
+            tools/ci/emulator-ready.py
+            adb shell pm list packages | grep -iE 'talkback|marvin|accessib' || echo 'no TalkBack on this emulator'
+            adb shell pm list services -a android.accessibilityservice.AccessibilityService 2>/dev/null | head -5 || true
+            adb logcat -G 32M
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.dewijones92.totum.kids -Pandroid.testInstrumentationRunnerArguments.shots=no-heads-ups -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.part }} && ok=0 || ok=1; adb logcat -d -s SEEN > "$RUNNER_TEMP/seen.txt"; exit $ok
+      - name: Contact sheets
+        if: always()
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y imagemagick > /dev/null
+          mkdir -p sheets/wide sheets/high sheets/firstwide sheets/firsthigh; cp "$RUNNER_TEMP/seen.txt" sheets/ || true
+          find . -path '*connected_android_test_additional_output*' -name '*.png' | sort | while read -r shot; do
+            name=$(basename "$shot" .png)
+            case "$name" in
+              first-*-phone-*) convert "$shot" -resize 300x "sheets/firsthigh/$name.png" ;;
+              first-*-sideways-*) convert "$shot" -crop 1080x486+0+0 +repage -resize 620x "sheets/firstwide/$name.png" ;;
+              first-*) convert "$shot" -crop 1080x676+0+0 +repage -resize 620x "sheets/firstwide/$name.png" ;;
+              *tablet*|*sideways*|*800x360*|*-wide*) convert "$shot" -crop 1080x676+0+0 +repage -resize 760x "sheets/wide/$name.png" ;;
+              *) convert "$shot" -resize 340x "sheets/high/$name.png" ;;
+            esac
+          done
+          montage -label '%t' sheets/wide/*.png -tile 2x5 -geometry +6+6 sheets/sheet-wide-%02d.png || true
+          montage -label '%t' sheets/high/*.png -tile 5x2 -geometry +6+6 sheets/sheet-high-%02d.png || true
+          montage -label '%t' sheets/firsthigh/*.png -tile 6x2 -geometry +6+6 sheets/first-high-%02d.png || true
+          montage -label '%t' sheets/firstwide/*.png -tile 3x4 -geometry +6+6 sheets/first-wide-%02d.png || true
+          rm -r sheets/wide sheets/high sheets/firstwide sheets/firsthigh
+          ls sheets
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sheets-${{ matrix.part }}
+          path: sheets
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-${{ matrix.part }}
+          path: |
+            **/build/outputs/connected_android_test_additional_output/**
+            **/build/outputs/androidTest-results/**/*.xml
+
