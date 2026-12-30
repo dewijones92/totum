@@ -2,7 +2,7 @@
 title: Totum TV is a small app that follows the phone's screen link
 kind: adr
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 297. Totum TV is a small app that follows the phone's screen link
@@ -11,6 +11,7 @@ updated: 2026-12-28
 - Date: 2026-12-26
 - Extended by: [ADR 315](0315-totum-tv-plays-what-other-apps-send-over-dlna-once-somebody-allowed-it.md) (other apps over DLNA; the service also runs
   without a paired phone; "Always ready" and forgetting phones are on a settings page)
+- Extended by: [ADR 353](0353-a-visited-tv-forgets-the-phone-by-itself.md) (a pairing is for one's own TV or for a visit, which ends by itself)
 - Builds on: [ADR 68](0068-cast-a-stream-the-phone-serves.md) (the phone serves the stream),
   [ADR 119](0119-cast-and-sound-code-shared-with-the-pi.md) (the shared cast code) and the PC screen page's link
 - Source: Dewi, 26 Dec 2026: "make Totum also an Android TV app that is like a receiver ... don't repeat all the code, just have an

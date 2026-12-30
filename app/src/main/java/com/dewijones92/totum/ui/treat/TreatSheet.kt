@@ -34,6 +34,9 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.parts.PartOnScreen
+import com.dewijones92.totum.parts.PartOnScreenAction
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.treat.Treat
 import com.dewijones92.totum.treat.TreatChoice
@@ -64,7 +67,14 @@ internal fun TreatSheet(container: AppContainer, treat: Treat, onDismiss: () -> 
             Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.treat_sheet_title), style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.treat_sheet_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                PartOnScreen(TotumPart.TREAT) { PartOnScreenAction() }
+            }
             TvChoices(tvs, draft, change)
             WhatChoices(treatable, draft, change)
             MinutesChoice(draft, change)

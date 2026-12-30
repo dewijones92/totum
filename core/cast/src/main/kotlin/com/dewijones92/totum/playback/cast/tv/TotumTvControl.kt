@@ -111,12 +111,16 @@ public class TotumTvControl private constructor(
             is ScreenPort.None -> return given.why
         }
         val before = phone.link.screen(tvId)?.tab
-        val said = calls.invite(paired.phoneId, secret, port) {
+        val whose = paired.choiceFor(tvId)
+        val said = calls.invite(paired.phoneId, secret, port, whose) {
             key = it
             phone.guests.expect(tvId, it)
         }
         return when (said) {
-            is TvAnswer.Yes -> if (saysHello(before)) null else noHello
+            is TvAnswer.Yes -> {
+                paired.heard(tvId, whose)
+                if (saysHello(before)) null else noHello
+            }
             is TvAnswer.No -> {
                 if (said.why == TvRefusal.NOT_PAIRED) paired.forget(tvId)
                 wordsFor(said)
@@ -150,6 +154,8 @@ public class TotumTvControl private constructor(
 
         private val here get() = DeviceWord.thisDevice
         private val notPaired get() = "$here is not paired with it. Tap it again, and type the PIN it shows"
+        private val clockBehind get() =
+            "the date and time on the TV are wrong. Set them there, or forget $here in the settings of Totum TV"
         private val noHello get() = "it could not reach $here. Are both on the same Wi-Fi?"
 
         public fun wordsFor(no: TvAnswer.No): String = when (no.why) {
@@ -161,6 +167,7 @@ public class TotumTvControl private constructor(
             TvRefusal.NOT_ON_SCREEN -> "it shows a PIN only while Totum TV is open. Open it on the TV, and try again"
             TvRefusal.TV_TOO_OLD -> "Totum TV is too old there for $here. Update it on the TV, and try again"
             TvRefusal.PHONE_TOO_OLD -> "it needs a newer Totum on $here. Update Totum here, and try again"
+            TvRefusal.CLOCK_BEHIND -> clockBehind
             TvRefusal.NOT_UNDERSTOOD -> "it did not understand $here. Is Totum up to date on both?"
         }
 

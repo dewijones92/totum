@@ -3,7 +3,7 @@ title: Totum recorder
 kind: feature
 status: built 2026-11-06, Batch A (pure-rule tests written 2026-11-07; not yet run on a device)
 area: app
-updated: 2026-12-24
+updated: 2026-12-29
 ---
 
 # 🎥 Totum recorder
@@ -50,6 +50,7 @@ much room was used.
 
 ## Limits, honestly
 
+- **Known fault: its window is now and then lost as it opens**, and nothing is on the screen then ([todo](../todos/the-recorders-window-is-lost-as-it-opens.md)).
 - **Show taps in every app needs a one-off grant** from a computer: `adb shell pm grant com.dewijones92.totum
   android.permission.WRITE_SECURE_SETTINGS`. Without it, taps are drawn only while Totum is on screen.
 - **Totum's own sound is heard through the microphone**, not captured as its own track (ADR 135).

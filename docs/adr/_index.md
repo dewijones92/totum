@@ -341,6 +341,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 336 | [A device that goes away by itself leaves the item paused on the phone](0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md) | Accepted |
 | 337 | [A clock that can be read across a table](0337-a-clock-that-can-be-read-across-a-table.md) | Accepted |
 | 341 | [My devices: who is signed in, and a way to end it](0341-my-devices-who-is-signed-in-and-a-way-to-end-it.md) | Accepted |
+| 342 | [One list of Totum's parts, and each one opens like its own app](0342-one-list-of-totums-parts-each-one-like-its-own-app.md) | Accepted |
 | 343 | [A label says who talks and what is a clip, and who says so](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) | Accepted |
 | 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |
 | 346 | [A download says what it is, in the same words everywhere](0346-a-download-says-what-it-is.md) | Accepted |
@@ -348,4 +349,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 348 | [An update fetches only what is new in it, and the rest comes from the installed app](0348-an-update-fetches-only-what-is-new-in-it.md) | Accepted |
 | 351 | [A new choice is heard on the TV at once](0351-a-new-choice-is-heard-on-the-tv-at-once.md) | Accepted |
 | 352 | [The kids' story grows with the child, for each kind of movement by itself](0352-the-kids-story-grows-with-the-child.md) | Accepted |
+| 353 | [A visited TV forgets the phone by itself](0353-a-visited-tv-forgets-the-phone-by-itself.md) | Accepted |
 | 361 | [The captions go with the item, and the button says what was sent](0361-the-captions-go-with-the-item.md) | Accepted |

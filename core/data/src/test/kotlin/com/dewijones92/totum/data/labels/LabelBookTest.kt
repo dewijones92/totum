@@ -85,6 +85,20 @@ class LabelBookTest {
         }
 
     @Test
+    fun `the AI at home says it only where nobody else does, and its words are not read away`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val book = book()
+            book.saidByTheAi(item("a").id, several = true)
+            val wordless = MakersWords(item("a").id, "Tide tables", null, "The Lamp Room")
+            book.read(listOf(wordless), "a feed")
+            assertEquals(Told(Voices.SEVERAL, LabelSource.AI), book.known.value.of(item("a")).voices)
+            book.read(listOf(guest("a")), "a feed")
+            assertEquals(Told(Voices.SEVERAL, LabelSource.SHOW), book.known.value.of(item("a")).voices)
+            book.saidByTheAi(item("b").id, several = false)
+            assertNull("one person is never shown", book.known.value.of(item("b")).voices)
+        }
+
+    @Test
     fun `always for a show covers its other items but not one that was set by itself`() =
         runTest(UnconfinedTestDispatcher()) {
             val book = book()
@@ -196,7 +210,8 @@ class LabelBookTest {
         assertEquals(Clip.Of(), book.known.value.of(clip).clip?.answer)
         val told = book.summaryOf(listOf(song, clip))
         assertEquals(
-            "1 to judge: 0 know who talks, 1 clips; 0 by you, 0 by show, 1 by description; 0 channel(s) by hand",
+            "1 to judge: 0 know who talks, 1 clips; 0 by you, 0 by show, 1 by description, 0 by ai; " +
+                "0 channel(s) by hand",
             told,
         )
     }

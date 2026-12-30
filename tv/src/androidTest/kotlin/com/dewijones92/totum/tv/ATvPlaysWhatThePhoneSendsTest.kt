@@ -66,7 +66,7 @@ class ATvPlaysWhatThePhoneSendsTest {
         scenario = ActivityScenario.launch(TvActivity::class.java)
         eventually("the TV answers at its port", SLOW_MS) { calls.about() is TvAnswer.Yes }
         tvId = (calls.about() as TvAnswer.Yes).value.id
-        home.receiver.forgetPhones()
+        home.receiver.forgetEverything()
         eventually("it waits for a phone") { home.face is TvFace.Waiting }
     }
 

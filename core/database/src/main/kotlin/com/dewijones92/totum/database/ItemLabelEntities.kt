@@ -7,6 +7,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.dewijones92.totum.data.labels.ItemLabelStore
 import com.dewijones92.totum.data.labels.LabelJudge
+import com.dewijones92.totum.data.labels.voices.VoicesQuestion
 import com.dewijones92.totum.domain.Clip
 import com.dewijones92.totum.domain.ItemLabels
 import com.dewijones92.totum.domain.KnownLabels
@@ -79,7 +80,7 @@ public class RoomItemLabelStore(
             clip = said.clip?.let { if (cut != null) CLIP else NOT },
             fullId = cut?.fullId?.value,
             fullAtMs = cut?.atMs,
-            rules = LabelJudge.RULES,
+            rules = if (by == LabelSource.AI) VoicesQuestion.VERSION else LabelJudge.RULES,
             setAtEpochMs = now(),
         )
     }

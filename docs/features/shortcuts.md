@@ -13,6 +13,7 @@ row at the top of the Music tab's home and of Library, and as icons on the phone
 the pin straight away; a video opens the full player. Every pinned and recent tile says what it is under its
 title (📻 Radio, 💿 Album, 🎵 Every song, 🔀 Shuffle all, 🎤 Artist, 🎵 Song …), because one artist's radio, album and
 songs all carry the artist's name (report 0.1.824: *"isn't the lists a bit ambiguous what is what?"*). Decisions: [ADR 28](../adr/0028-pins-and-home-screen-shortcuts.md).
+The parts of Totum itself (the clock, Stats …) get their icons from the same `HomeScreenShortcuts`: [parts](parts.md).
 Un-pinning and "Remove from Recently" offer Undo on the shell's snackbar and put the tile back in its slot
 (2026-11-06, [ADR 128](../adr/0128-undo-already-queued-and-not-for-me-share-the-queue-entry-seam.md)).
 

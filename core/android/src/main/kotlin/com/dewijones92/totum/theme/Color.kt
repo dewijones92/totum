@@ -62,6 +62,14 @@ val ClockUnderHalf = Lemon80
 val ClockNearlyOver = Tangerine40
 val ClockSun = Lemon80
 
+val PartOrange = Tangerine40
+val PartBlue = Cyan40
+val PartGold = Laurel40
+val PartGreen = Color(0xFF2E7D4F)
+val PartPurple = Color(0xFF6A4FA3)
+val PartRed = Color(0xFFB3363E)
+val PartSand = Sand30
+
 val Red80 = Color(0xFFFFB4AB)
 val Red40 = Color(0xFFBA1A1A)
 val Red20 = Color(0xFF690005)

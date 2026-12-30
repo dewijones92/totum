@@ -124,7 +124,7 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   `SearchHit`s (Podcast | Video), implemented by `ItunesPodcastSearchSource`
   (iTunes directory API) and `YtDlpVideoSearchSource` (engine `ytsearch`).
   Also `SkipSegmentSource` (SponsorBlock-backed, fail-open: lookup failure =
-  no segments). Business logic lives here, testably, off Android.
+  no segments; it is asked by the start of the id's hash, never the id). Business logic lives here, testably, off Android.
 - Skip segments (`SkipSegment` + `skipTargetFor` in `:core:domain`) are
   enforced in exactly one place — `Media3PlaybackController`'s position
   ticker — so any pillar's playback skips them.

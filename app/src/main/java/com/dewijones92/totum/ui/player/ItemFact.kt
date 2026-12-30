@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.player
 
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
+import com.dewijones92.totum.data.labels.voices.VoicesOutcome
 import com.dewijones92.totum.domain.Clip
 import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadRoute
@@ -41,7 +42,7 @@ sealed interface ItemFact {
     data class Album(val title: String) : ItemFact
     data class Kind(val kind: MediaContentKind, val isVideo: Boolean) : ItemFact
     data object MembersOnly : ItemFact
-    data class WhoTalks(val told: Told<Voices>?) : ItemFact
+    data class WhoTalks(val told: Told<Voices>?, val asked: VoicesOutcome? = null) : ItemFact
     data class FromALonger(val told: Told<Clip>?) : ItemFact
     data class Chapters(val count: Int) : ItemFact
     data class Subtitles(val languages: List<String>) : ItemFact
@@ -73,11 +74,12 @@ fun itemFacts(
     reached: NotedPlace? = null,
     nothingHere: Boolean = offline !is DownloadState.Downloading,
     labels: ItemLabels? = null,
+    askedAtHome: VoicesOutcome? = null,
     download: DownloadFacts? = null,
 ): List<ItemFact> = listOfNotNull(device?.let(ItemFact::Device), reached?.fact(), elsewhere?.let(ItemFact::Elsewhere)) +
     whenAndHowLong(item, state, pagePublished) +
     whoAndWhat(item, state) +
-    labelFacts(item, labels) +
+    labelFacts(item, labels, askedAtHome) +
     whatPlaybackKnows(
         item,
         state,
@@ -131,9 +133,9 @@ private fun whoAndWhat(item: MediaItem?, state: PlaybackState): List<ItemFact> =
 }
 
 /** Said here also when nobody can tell, so that it is clear that a row says nothing on purpose. */
-private fun labelFacts(item: MediaItem?, labels: ItemLabels?): List<ItemFact> =
+private fun labelFacts(item: MediaItem?, labels: ItemLabels?, asked: VoicesOutcome?): List<ItemFact> =
     if (labels != null && item?.canHaveLabels == true) {
-        listOf(ItemFact.WhoTalks(labels.voices), ItemFact.FromALonger(labels.clip))
+        listOf(ItemFact.WhoTalks(labels.voices, asked), ItemFact.FromALonger(labels.clip))
     } else {
         emptyList()
     }
