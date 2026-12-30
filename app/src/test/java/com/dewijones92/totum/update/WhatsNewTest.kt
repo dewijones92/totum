@@ -117,7 +117,11 @@ class WhatsNewTest {
         network = { FetchResult.Failure("no network") }
         val seen = Seen("0.1.29")
         assertNull(whatsNew(seen).apply { load() }.card.value)
-        assertEquals("0.1.29", seen.value)
+        assertEquals("0.1.29" to 1, seen.value to asked.size)
+
+        network = { FetchResult.Success(list(change("A clock", 30))) }
+        assertEquals(listOf("✨ A clock"), whatsNew(seen).apply { load() }.titles())
+        assertEquals(2, asked.size)
     }
 
     @Test
