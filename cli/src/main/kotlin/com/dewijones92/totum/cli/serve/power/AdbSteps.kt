@@ -82,6 +82,28 @@ internal class CecNudge(
     }
 }
 
+/** A stick that goes to sleep tells its TV to go to standby. Whether the TV does is the TV's to say. */
+internal class CecStandby(private val stickLabel: String, private val adb: Adb) : PowerOff {
+    override val name: String = "HDMI-CEC standby through $stickLabel"
+
+    override suspend fun run(): OffAnswer {
+        if (!adb.connect()) return OffAnswer.Failed("$stickLabel could not be reached")
+        val power = adb.run(READ_WAKEFULNESS)?.trim() ?: return OffAnswer.Failed("$stickLabel does not answer")
+        if (isAsleep(power)) {
+            Diag.log("adb", "$stickLabel: asleep itself ($power), so a sleep key would tell the TV nothing")
+            return OffAnswer.Failed("$stickLabel is asleep, so it cannot tell the TV")
+        }
+        Diag.log("adb", "$stickLabel: awake ($power); sending KEYCODE_SLEEP so that the TV gets a CEC standby")
+        adb.run("input keyevent KEYCODE_SLEEP") ?: return OffAnswer.Failed("$stickLabel did not take the sleep key")
+        return OffAnswer.Asked
+    }
+}
+
+private const val READ_WAKEFULNESS = "dumpsys power | grep mWakefulness="
+
+private fun isAsleep(wakefulness: String): Boolean =
+    wakefulness.contains("Asleep", ignoreCase = true) || wakefulness.contains("Dozing", ignoreCase = true)
+
 internal class ShownTv(val label: String, private val display: DevicePower) {
     suspend fun needsNudge(): Boolean {
         val power = display.power
@@ -116,12 +138,12 @@ internal class AdbWakeStick(
 
     override suspend fun run(): Boolean {
         if (!adb.connect()) return false
-        val power = adb.run("dumpsys power | grep mWakefulness=")?.trim()
+        val power = adb.run(READ_WAKEFULNESS)?.trim()
         if (power == null) {
             Diag.warn("adb", "$label: could not read whether its Android device is awake")
             return false
         }
-        if (!power.contains(ASLEEP, ignoreCase = true) && !power.contains(DOZING, ignoreCase = true)) {
+        if (!isAsleep(power)) {
             if (nudge != null && shownOn != null && shownOn.needsNudge()) {
                 Diag.log(
                     "adb",
@@ -139,11 +161,6 @@ internal class AdbWakeStick(
         Diag.log("adb", "$label: its Android device is asleep ($power); sending KEYCODE_WAKEUP")
         adb.run("input keyevent KEYCODE_WAKEUP") ?: return false
         return true
-    }
-
-    private companion object {
-        const val ASLEEP = "Asleep"
-        const val DOZING = "Dozing"
     }
 }
 

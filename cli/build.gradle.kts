@@ -30,6 +30,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
     // The engine fake that ships with the library, so the CLI's tests need no engine of their own.
     testImplementation(project(":lib:ytdlp"))
     testImplementation(testFixtures(project(":lib:common")))
