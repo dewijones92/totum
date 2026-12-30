@@ -16,6 +16,7 @@ import com.dewijones92.totum.playback.cast.tv.TV_ID
 import com.dewijones92.totum.playback.cast.tv.TvAnswer
 import com.dewijones92.totum.playback.cast.tv.TvCalls
 import com.dewijones92.totum.playback.cast.tv.TvFacts
+import com.dewijones92.totum.playback.cast.tv.TvNote
 import com.dewijones92.totum.playback.cast.tv.TvReceiver
 import com.dewijones92.totum.playback.cast.tv.TvStay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -204,6 +205,51 @@ class TvFromHomeTest {
         assertTrue(failure, HomePiCall.NEEDS_UPDATING in failure)
         assertEquals(listOf("let in $TV_ID as a visit"), server.asked)
         assertNull(keyOnTheTv())
+    }
+
+    @Test
+    fun `a sign-out is owed from before the token is made until the TV holds it`() = runTest {
+        pair(StayChoice.MINE)
+        var owed = emptySet<String>()
+        server.beforeAnswering = { owed = tvs.notes.owed() }
+
+        saidYes(fromHome())
+
+        assertEquals("this app can be closed at any moment", setOf(TV_ID), owed)
+        assertEquals(TvNote.LET_IN, tvs.notes.standingOf(TV_ID))
+    }
+
+    @Test
+    fun `an answer that is no clear no can come after the token was made, so that is ended`() = runTest {
+        pair(StayChoice.VISIT)
+        val fromHome = fromHome()
+        listOf(HomeAnswer.No(HomePiCall.MADE_NO_SENSE), HomeAnswer.No("❌ HTTP 502", 502), OFF).forEach { unclear ->
+            server.refusing["let in"] = unclear
+            server.asked.clear()
+
+            saidYes(fromHome)
+
+            assertEquals(unclear.reason, listOf("let in $TV_ID as a visit", TV_ID), server.asked)
+            assertEquals(emptySet<String>(), tvs.notes.owed())
+        }
+    }
+
+    @Test
+    fun `a clear no leaves everything as it was`() = runTest {
+        pair(StayChoice.MINE)
+        val fromHome = fromHome()
+        server.refusing["let in"] = HomeAnswer.No("❌ HTTP 429", 429)
+        saidYes(fromHome)
+        assertNull(tvs.notes.standingOf(TV_ID))
+
+        tvs.notes.owe(TV_ID)
+        saidYes(fromHome)
+        assertEquals("what was owed is owed still", TvNote.OWED, tvs.notes.standingOf(TV_ID))
+
+        tvs.notes.wasLetIn(TV_ID)
+        saidYes(fromHome)
+        assertEquals("what was let in is in still", TvNote.LET_IN, tvs.notes.standingOf(TV_ID))
+        assertEquals(List(3) { "let in $TV_ID as mine" }, server.asked)
     }
 
     @Test

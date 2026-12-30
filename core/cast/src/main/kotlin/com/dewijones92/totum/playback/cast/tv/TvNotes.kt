@@ -42,6 +42,14 @@ public abstract class TvNotes {
         onOwed()
     }
 
+    /** What is known of a TV and the home server: let in, owed a sign-out, or neither. */
+    public fun standingOf(tvId: String): TvNote? =
+        listOf(TvNote.OWED, TvNote.LET_IN).firstOrNull { tvId in noted(it) }
+
+    /** Puts back what [standingOf] said before a try that changed nothing at the home server. */
+    public fun stands(tvId: String, standing: TvNote?): Unit =
+        listOf(TvNote.OWED, TvNote.LET_IN).forEach { what -> note(what, tvId, if (what == standing) SAID else null) }
+
     public fun wasSignedOut(tvId: String): Unit = listOf(TvNote.LET_IN, TvNote.OWED).forEach { note(it, tvId, null) }
 
     public fun owed(): Set<String> = noted(TvNote.OWED).keys

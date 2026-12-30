@@ -42,7 +42,8 @@ fun interface HomeForTvs {
 
 /**
  * Lets a Totum TV play its own queue from the home server, with this phone gone (ADR 332). A token is made only after
- * the TV has proved who it is, and is ended again when it could not be handed over.
+ * the TV has proved who it is, and is ended again when it could not be handed over. That is owed from before it is
+ * made, so that it is ended also when this app is closed in between.
  */
 class TvFromHome(
     private val tvs: PairedTvs,
@@ -106,6 +107,8 @@ class TvFromHome(
             is TvAnswer.Yes -> proved.value
             else -> return proved.whyNot(isHeard = true)
         }
+        val before = tvs.notes.standingOf(id)
+        tvs.notes.owe(id)
         var mayBeIn = true
         var isToldLater = false
         var why: String? = null
@@ -113,7 +116,8 @@ class TvFromHome(
             when (val made = server.letATvIn(id, device.name, visit = stayOf(device) != TvStay.Mine)) {
                 is HomeAnswer.No -> {
                     why = made.reason
-                    mayBeIn = made.unreachable
+                    mayBeIn = !made.isARefusal
+                    if (!mayBeIn) tvs.notes.stands(id, before)
                 }
                 is HomeAnswer.Ok -> {
                     why = give(calls, asked, HomeKey.of(address, made.value.token))
@@ -126,6 +130,10 @@ class TvFromHome(
         }
         return if (isToldLater) "$why\n${signedOutLater()}" else why
     }
+
+    /** Any other failure can come after the token was made. */
+    private val HomeAnswer.No.isARefusal: Boolean
+        get() = !unreachable && (piTooOld || httpCode in REFUSED)
 
     private suspend fun give(calls: TvCalls, asked: TvCalls.HomeAsked, key: HomeKey?): String? {
         if (key == null) return HomePiCall.MADE_NO_SENSE
@@ -176,6 +184,7 @@ class TvFromHome(
 
     private companion object {
         const val TAG = "tv-receiver"
+        val REFUSED = 400..499
         const val FIRST_PAUSE_MS = 30_000L
         const val LONGEST_PAUSE_MS = 3_600_000L
     }
