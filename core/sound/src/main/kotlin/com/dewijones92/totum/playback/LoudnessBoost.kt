@@ -59,6 +59,10 @@ public class LoudnessBoost(private val sampleRate: Int, private val channels: In
 
     private var logLoudness = Float.NaN
 
+    public var heldGain: Float? = null
+
+    private var atTheTop = true
+
     /** Recent peak: rises instantly, decays slowly. Sets the level below which audio is a pause. */
     private var recentPeak = 0f
 
@@ -145,6 +149,10 @@ public class LoudnessBoost(private val sampleRate: Int, private val channels: In
         // every stream forever, to change nothing, is worth skipping.
         if (level == VolumeBoost.OFF) {
             limiter.releaseAll(write)
+            if (heldGain != null && frames > 0) {
+                atTheTop = false
+                applied = MIN_GAIN
+            }
             input.copyInto(out, outputSamples, 0, frames * channels)
             outputSamples += frames * channels
             return out
@@ -166,6 +174,14 @@ public class LoudnessBoost(private val sampleRate: Int, private val channels: In
         var peak = 0
         for (channel in 0 until channels) peak = maxOf(peak, abs(input[at + channel].toInt()))
         val magnitude = peak / FULL_SCALE
+
+        val held = heldGain
+        if (held != null) {
+            applied = if (atTheTop) held else applied + (held - applied) * glideRise
+            atTheTop = false
+            limiter.push(input, at, allowedFor(magnitude), applied, write)
+            return
+        }
 
         // Track the recent peak, up at once and down slowly, so a pause is measured against the
         // speech either side of it rather than against a fixed number.
@@ -189,10 +205,11 @@ public class LoudnessBoost(private val sampleRate: Int, private val channels: In
         val wanted = if (loudness > EPSILON) (TARGET_LEVEL / loudness).coerceIn(floor, MAX_GAIN) else MIN_GAIN
 
         driftTowards(wanted)
-        val allowed = if (magnitude > EPSILON) minOf(applied, CEILING / magnitude) else applied
-
-        limiter.push(input, at, allowed, applied, write)
+        limiter.push(input, at, allowedFor(magnitude), applied, write)
     }
+
+    private fun allowedFor(magnitude: Float): Float =
+        if (magnitude > EPSILON) minOf(applied, CEILING / magnitude) else applied
 
     private fun driftTowards(wanted: Float) {
         if (!seeded && warmupSamples >= seedFrames) {

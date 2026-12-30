@@ -8,6 +8,9 @@ on:
       - "core/sound/src/main/kotlin/com/dewijones92/totum/playback/*Boost*.kt"
       - "core/sound/src/main/kotlin/com/dewijones92/totum/playback/Lookahead*.kt"
       - "core/sound/src/main/kotlin/com/dewijones92/totum/playback/Speech*.kt"
+      - "core/sound/src/main/kotlin/com/dewijones92/totum/playback/SongLevel.kt"
+      - "core/sound/src/main/kotlin/com/dewijones92/totum/playback/LoudnessMeter.kt"
+      - "core/sound/src/main/kotlin/com/dewijones92/totum/playback/KWeighting.kt"
       - "core/sound/src/main/kotlin/com/dewijones92/totum/playback/Vad*.kt"
       - "core/sound/src/main/resources/**"
       - "core/sound/src/test/kotlin/com/dewijones92/totum/playback/audioquality/**"
@@ -42,7 +45,13 @@ jobs:
         timeout-minutes: 6
         run: tools/ci/apt-install.sh ffmpeg
 
+      - name: Fetch public-domain music
+        timeout-minutes: 5
+        run: tools/ci/fetch-music.sh "$RUNNER_TEMP/music"
+
       - name: Run the audio-quality suite
+        env:
+          TOTUM_REAL_MUSIC: ${{ runner.temp }}/music
         run: ./gradlew :core:sound:test -Ptotum.audioQualityTests --no-daemon
 
       - name: Summarise
