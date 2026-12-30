@@ -18,9 +18,11 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import kotlin.math.ceil
 import kotlin.math.sin
 
@@ -60,7 +62,16 @@ internal fun Scenery(
     }
 }
 
-internal class Travel(private val reach: Float, val growsStill: Boolean = false, val by: () -> Float) {
+internal class Travel(
+    private val reach: Float,
+    val growsStill: Boolean = false,
+    private val farStandsAt: () -> Float? = { null },
+    val by: () -> Float,
+) {
+    val farStands: Boolean get() = farStandsAt() != null
+
+    fun at(share: Float): Float = share * ((if (share < 1f) farStandsAt() else null) ?: by())
+
     fun beyond(share: Float): Float = reach * share
 
     companion object {
@@ -70,12 +81,21 @@ internal class Travel(private val reach: Float, val growsStill: Boolean = false,
 }
 
 private fun Modifier.rolling(travel: Travel, share: Float): Modifier = graphicsLayer {
-    translationX = travel.by() * share * size.width
+    translationX = travel.at(share) * size.width
+}
+
+private fun Modifier.distant(travel: Travel, share: Float): Modifier {
+    val painted = if (travel.farStands) {
+        testTag(KIDS_FAR_STANDS_TAG).graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    } else {
+        this
+    }
+    return painted.rolling(travel, share)
 }
 
 @Composable
 private fun FarAway(land: Land, place: Place, volcano: ImageBitmap?, travel: Travel) = Spacer(
-    Modifier.fillMaxSize().rolling(travel, FAR).drawWithCache {
+    Modifier.fillMaxSize().distant(travel, FAR).drawWithCache {
         val ridge = if (place == Place.SEASIDE) SEA else HILLS[0]
         val hills = ridge.pieces(size, travel.beyond(FAR))
         val brush = Brush.verticalGradient(land.far, startY = ridge.top(size))
@@ -103,7 +123,7 @@ private fun Boat(boat: ImageBitmap?, clock: FloatState, travel: Travel) = Spacer
 
 @Composable
 private fun FurtherOff(land: Land, travel: Travel) = Spacer(
-    Modifier.fillMaxSize().rolling(travel, FURTHER).drawWithCache {
+    Modifier.fillMaxSize().distant(travel, FURTHER).drawWithCache {
         val mid = HILLS[1]
         val beyond = travel.beyond(FURTHER)
         val hills = mid.pieces(size, beyond)
@@ -190,7 +210,8 @@ private val HILLS = listOf(
     Ridge(level = 0.59f, swell = 0.035f, waves = 1.6f, phase = 2.1f),
 )
 internal val NEAR = Ridge(level = 0.74f, swell = 0.025f, waves = 1.9f, phase = 0.9f)
-private const val FAR = 0.15f
+internal const val KIDS_FAR_STANDS_TAG = "kids-far-stands"
+internal const val FAR = 0.15f
 private const val FURTHER = 0.45f
 private val SEA = Ridge(level = 0.47f, swell = 0f, waves = 1f, phase = 0f)
 private val TREES = listOf(0.1f to 0.24f, 0.27f to 0.18f, 0.9f to 0.27f, 0.74f to 0.18f)

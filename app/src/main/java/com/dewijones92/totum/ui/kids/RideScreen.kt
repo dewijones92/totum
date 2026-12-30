@@ -43,6 +43,7 @@ internal fun RideScreen(ride: Ride, travels: Travels, look: Look, night: Boolean
     Rolls(driving)
     TellsOfTheWay(driving, travels)
     Arrives(driving, travels)
+    DrawsLess(driving)
     OnABoard(
         Modifier.testTag(KIDS_RIDE_TAG).spokenButton(spoken) { driving.calledOn() },
     ) { board ->
@@ -124,6 +125,16 @@ private fun Arrives(driving: Driving, travels: Travels) {
         if (company.stays) return@LaunchedEffect travels.arrive(driving.ride.to, travels.language)
         Diag.log(KidsCorner.TAG, "the ride is over and so is the visit; the place waits for the next one")
         travels.toTheMap()
+    }
+}
+
+@Composable
+private fun DrawsLess(driving: Driving) {
+    val keepsUp = LocalKeepsUp.current
+    val rests = driving.rests
+    LaunchedEffect(driving, keepsUp, rests) {
+        if (keepsUp || !driving.holdsTheFar()) return@LaunchedEffect
+        Diag.log(KidsCorner.TAG, "the hills and trees far away stand still, for this device draws too slowly")
     }
 }
 

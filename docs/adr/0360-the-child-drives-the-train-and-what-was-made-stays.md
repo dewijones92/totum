@@ -71,7 +71,26 @@ One seam: `rememberWayOn` keeps, waits and leaves, `Toys` makes a made thing ans
 
 ## How smooth it is
 
-SMOOTH_TABLE
+On a ride the whole landscape moves for as long as it lasts, so it was measured on CI's emulator against the flight of the story, which
+moves as well. The limit was set before: the slowest tenth of the pictures may take 1.25 times what the flight takes, and at most 5 in 100 more may be late (over 34 ms).
+
+| | The flight | The rides | Within the limit |
+|---|---|---|---|
+| What the app's own thread draws for one picture, slowest tenth | 0.65 to 0.71 ms | 0.62 to 0.76 ms | yes |
+| Late pictures | 18 to 20 in 100 | 67 to 75 in 100 | **no** |
+
+The emulator has no graphics chip, so its processor paints every point of every layer. How many pictures are late on a real tablet is not known, and
+these numbers do not say. The first reports from real devices decide.
+
+So the picture makes itself simpler where it has to. `Pace` already decides whether a device is too slow for rain and snow ([ADR 289](0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md)): 40 late
+pictures in 100 over a stretch of 90. The same check now looks at a ride as well. There is one answer, `keepsUp`, for both, so a device that was too slow for
+the rain also gets the simpler ride, and the other way round.
+
+- **What is left out:** the far hills and the trees behind stand still, each painted once and kept as a picture. The near ground, the flowers, the
+  train and everything that is met still move.
+- **When:** only while the train stands, at the start of a ride or at a sleeper or a friend. The hills stay exactly where they are, so nothing jumps.
+- **For how long:** until the kids' corner is closed. It never switches back during a visit.
+- **What a report says:** `kids.pictures.ride` has the late share of the rides, and `kids.pictures.simpler` is there only when the picture was made simpler, with where that was.
 
 ## What was not chosen
 

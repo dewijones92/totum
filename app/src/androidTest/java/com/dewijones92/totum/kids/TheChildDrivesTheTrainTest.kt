@@ -6,11 +6,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_EVENING_TAG
+import com.dewijones92.totum.ui.kids.KIDS_FAR_STANDS_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HAND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_MET_TAG
 import com.dewijones92.totum.ui.kids.KIDS_RIDE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STRAIGHT_THERE_TAG
+import com.dewijones92.totum.ui.kids.Pace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -134,6 +136,20 @@ class TheChildDrivesTheTrainTest {
         compose.mainClock.advanceTimeBy(A_SECOND_MS)
         assertFalse(driving())
         assertTrue(games.stillThere(KIDS_HOME_TAG))
+    }
+
+    @Test
+    fun onASlowDeviceTheFarHillsStandStillAndOnAFastOneTheyMove() = games.withAnimations(on = false) {
+        setsOff(Stop.BAKERY)
+        compose.runOnUiThread { repeat(Pace.STRETCH) { games.pace.took(ms = 12) } }
+        compose.waitForIdle()
+        assertFalse("a fast device gets the simpler picture", games.stillThere(KIDS_FAR_STANDS_TAG))
+        compose.runOnUiThread { repeat(Pace.STRETCH) { games.pace.took(ms = 80) } }
+        compose.waitForIdle()
+        assertTrue("a slow device keeps the full picture", games.stillThere(KIDS_FAR_STANDS_TAG))
+        TestShots.take("kids-ride-simpler-tablet")
+        games.touch(KIDS_STRAIGHT_THERE_TAG)
+        assertFalse(games.stillThere(KIDS_FAR_STANDS_TAG))
     }
 
     @Test

@@ -6,6 +6,7 @@ import android.view.FrameMetrics
 import android.view.Window
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,7 +21,7 @@ import java.util.EnumMap
 internal enum class Showing { FIRST_SCREEN, JOURNEY, GAME, VOYAGE, RIDE, EVENING }
 
 internal class Pace {
-    var falls by mutableStateOf(true)
+    var keepsUp by mutableStateOf(true)
         private set
     private var showing = Showing.FIRST_SCREEN
     private var falling = false
@@ -44,7 +45,7 @@ internal class Pace {
         if (here.all % TOLD_EVERY == 0) {
             Vitals.set("$VITAL${showing.name.lowercase()}", "${share(here)}% late, the longest ${here.longestMs}ms")
         }
-        if (falling && falls) isItTooMuch(late)
+        if (keepsUp && (falling || showing == Showing.RIDE)) isItTooMuch(late)
     }
 
     private fun share(here: Drawn) = here.late * ALL / here.all
@@ -54,9 +55,10 @@ internal class Pace {
         if (late) lateInIt++
         if (stretch < STRETCH) return
         if (lateInIt * ALL >= STRETCH * TOO_MANY) {
-            falls = false
-            Vitals.set("${VITAL}stopped_falling", "$lateInIt of $STRETCH pictures were late")
-            Diag.log(KidsCorner.TAG, "$lateInIt of $STRETCH pictures took over ${LATE_OVER_MS}ms; it stops falling")
+            keepsUp = false
+            val why = "$lateInIt of $STRETCH pictures were late at the ${showing.name.lowercase()}"
+            Vitals.set("${VITAL}simpler", why)
+            Diag.log(KidsCorner.TAG, "$why, over ${LATE_OVER_MS}ms; it draws less from now on")
         }
         stretch = 0
         lateInIt = 0
@@ -71,6 +73,8 @@ internal class Pace {
         private const val ALL = 100
     }
 }
+
+internal val LocalKeepsUp = compositionLocalOf { true }
 
 @Composable
 internal fun rememberPace(): Pace {

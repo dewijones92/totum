@@ -22,6 +22,16 @@ internal class Driving(val ride: Ride, private val moves: Boolean) {
     val arrived by derivedStateOf { now.arrived }
     val leg by derivedStateOf { if (moves) 0 else now.met * 2 + if (now.at > 0f) 1 else 0 }
 
+    val rests by derivedStateOf { now.at == 0f || now.stands }
+    var farStandsAt: Float? by mutableStateOf(null)
+        private set
+
+    fun holdsTheFar(): Boolean {
+        if (!rests || farStandsAt != null) return false
+        farStandsAt = now.at
+        return true
+    }
+
     fun touched() {
         now = if (moves) now.touched() else now.leapt()
     }

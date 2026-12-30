@@ -24,26 +24,51 @@ class PaceTest {
             pictures(count = 80, ms = 12)
             pictures(count = 10, ms = 60)
         }
-        assertTrue(pace.falls)
+        assertTrue(pace.keepsUp)
     }
 
     @Test
     fun `on a phone that cannot keep up it stops falling, once and for the visit`() {
         pace.now(Showing.FIRST_SCREEN, falling = true)
         pictures(Pace.STRETCH - 1, ms = 80)
-        assertTrue("it gave up on too few pictures", pace.falls)
+        assertTrue("it gave up on too few pictures", pace.keepsUp)
         pictures(count = 1, ms = 80)
-        assertFalse(pace.falls)
+        assertFalse(pace.keepsUp)
         pictures(count = 500, ms = 5)
-        assertFalse("it began again", pace.falls)
-        assertEquals("90 of 90 pictures were late", Vitals.snapshot()["kids.pictures.stopped_falling"])
+        assertFalse("it began again", pace.keepsUp)
+        assertEquals("90 of 90 pictures were late at the first_screen", Vitals.snapshot()["kids.pictures.simpler"])
+    }
+
+    @Test
+    fun `a ride that is drawn too slowly gets the simpler picture, and the report says so`() {
+        pace.now(Showing.RIDE, falling = false)
+        pictures(count = 54, ms = 12)
+        pictures(count = 36, ms = 50)
+        assertFalse(pace.keepsUp)
+        val told = Vitals.snapshot()
+        assertEquals("36 of 90 pictures were late at the ride", told["kids.pictures.simpler"])
+        assertEquals("40% late, the longest 50ms", told["kids.pictures.ride"])
+        pace.now(Showing.RIDE, falling = false)
+        pictures(count = 500, ms = 5)
+        assertFalse("the next ride moves the hills again", pace.keepsUp)
+    }
+
+    @Test
+    fun `a ride that is drawn in time keeps the full picture`() {
+        pace.now(Showing.RIDE, falling = false)
+        repeat(20) {
+            pictures(count = 80, ms = 12)
+            pictures(count = 10, ms = 60)
+        }
+        assertTrue(pace.keepsUp)
+        assertEquals(null, Vitals.snapshot()["kids.pictures.simpler"])
     }
 
     @Test
     fun `without rain or snow there is nothing to leave out`() {
         pace.now(Showing.GAME, falling = false)
         pictures(count = 500, ms = 80)
-        assertTrue(pace.falls)
+        assertTrue(pace.keepsUp)
     }
 
     @Test

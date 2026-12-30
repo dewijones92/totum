@@ -181,7 +181,7 @@ internal fun KidsGames(
         night = MaterialTheme.colorScheme.background.luminance() < DARK,
         weather = weather,
         firstToPass = firstToPass.takeIf { now == null },
-        falls = pace.falls,
+        falls = pace.keepsUp,
     )
     SideEffect {
         visit.tells = mascot::feels
@@ -207,6 +207,7 @@ internal fun KidsGames(
         LocalClock provides clock,
         LocalCompany provides company,
         LocalVoice provides voice,
+        LocalKeepsUp provides pace.keepsUp,
     ) {
         val touched = Modifier.noticing(company, mascot::looksAt) {
             practice.touched()

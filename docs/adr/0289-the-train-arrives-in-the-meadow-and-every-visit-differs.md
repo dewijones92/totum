@@ -69,6 +69,7 @@ of a hundred pictures were late (over 34 ms), and the longest. They go into a re
 would tell how long a child played, and nothing here may (ADR 285).
 
 When 40 of 100 pictures were late over a stretch of 90 while it rained or snowed, it stops falling for the rest of that visit. The clouds and the white land stay.
+[ADR 360](0360-the-child-drives-the-train-and-what-was-made-stays.md) lets the same check make a ride simpler.
 
 Measured on CI's emulator, which has no graphics chip, so painting there says nothing about a phone. What the app's own thread needs for one picture can be
 compared (middle value, and what 90 of 100 stay under):

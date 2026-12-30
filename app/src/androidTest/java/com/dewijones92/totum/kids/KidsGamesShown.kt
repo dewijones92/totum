@@ -82,6 +82,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     var progress = Progress()
     var known = Guide.KNOWN
     var hurried = false
+    internal val pace = Pace()
     var owner: LifecycleOwner? = null
     var pressedInstead: ((String) -> Unit)? = null
     var whileItStays: () -> Unit = {}
@@ -197,6 +198,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
                     travels = travels,
                     endsInMs = { endsInMs },
                     practice = remember { practices() },
+                    pace = pace,
                 )
             }
             CompositionLocalProvider(LocalLifecycleOwner provides (owner ?: LocalLifecycleOwner.current)) {
