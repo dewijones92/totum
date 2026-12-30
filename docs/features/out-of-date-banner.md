@@ -3,7 +3,7 @@ title: Out-of-date banner
 kind: feature
 status: built — banner shipped 2026-10-12; in-app install and What's new built 2026-11-06 (ADR 130), not yet run on a device
 area: ui/diagnostics
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Out-of-date banner
@@ -32,7 +32,8 @@ seconds. This one does not: it is red and carries an install action, so it stays
 - `core/data/…/update/ApkCheck.kt`: `judgeApk` (package, signing key, version) and `Release.apkDownload()`, the item
   the existing podcast fetch downloads.
 - `core/data/…/update/WhatsNew.kt`: `whatsNewVerdict` (show, record only, nothing) and `whatsNewLines` (the CI
-  `## What's new` section as a readable list).
+  `## What's new` section as a readable list). `NewChange.kt`: a change, the list as it is read, what is new since a version, the order.
+  `WhatsNewLists.kt`: fetches the list of one version and keeps it.
 - `core/data/…/update/UpdateChoice.kt`: `chooseUpdate`, the one place that decides which release a tap fetches, and why.
 - `core/data/…/update/UpdateFiles.kt`: the files in `cacheDir/app-update/`: what is held, whole or part, and of which release.
 - `core/data/…/update/SmallerUpdate.kt`: puts the new APK together from the installed one and what is new
@@ -54,7 +55,8 @@ seconds. This one does not: it is red and carries an install action, so it stays
   yellow banners and the device row, in that order. The first one showing pads the status bar; with none showing, `ShellBanners` is
   still as tall as the status bar, so the tab under it starts below the clock (`TheShellStaysClearOfTheStatusBarTest`).
 - `app/…/ui/common/OutOfDateBanner.kt`: the banner itself;
-  `app/…/ui/common/WhatsNewCard.kt`: the card, hosted by `ShellBanners`.
+  `app/…/ui/common/WhatsNewCard.kt`: the card, hosted by `ShellBanners`; `ChangeRow.kt`: one change, on the card and on the page;
+  `app/…/ui/whatsnew/WhatsNewScreen.kt`: the page.
 - Started in `TotumApplication.onCreate`; built in `DefaultAppContainer.appUpdate`.
 
 ## Update from the banner
@@ -78,11 +80,16 @@ Manifest: `REQUEST_INSTALL_PACKAGES`, a `FileProvider` (`<applicationId>.updates
 
 ## What's new
 
-After an update, once, a dialog **🆕 What's new in 0.1.N** lists that release's changes. CI writes them: the release
-step lists each commit's first line since the previous release under `## What's new`, and `whatsNewLines` renders
-`feat(scope): text` as `✨ Scope: text`. Never on a fresh install (install time equals update time with nothing
-stored); a build older than this feature counts as an upgrade; a failed fetch retries next launch; a release with
-no list is marked seen. Shows the installed release's changes only, not every release skipped over.
+After an update, once, a card **🆕 What's new in 0.1.N** tells what changed since the version this phone had before
+([ADR 356](../adr/0356-what-is-new-is-told-in-plain-words-from-the-pull-requests.md)): the title of each change and how it is now, and a tap tells how
+it was, why, where to find it and what to try. The first 8 are on the card. **🗞️ All changes** opens the page with every change by day, which is also
+in 🧰 Everything in Totum and behind a tap on the version at the bottom of the Library. Changes that nobody notices are one line at the end.
+
+- The words come from `whats-new.json`, a file of the release of the installed version (`WhatsNewLists`); the last one is kept for offline.
+- A release without that file: its notes, as before. CI lists each commit's first line there, and `whatsNewLines` renders `feat(scope): text` as `✨ Scope: text`.
+- Never on a fresh install (install time equals update time with nothing stored). With neither a list nor notes the next launch tries again. An
+  update in which there is nothing to notice is marked seen. The card waits while the kid lock is on.
+- How the list is made: [release and performance](../how-to/release-and-performance.md).
 
 ## Logs and reports
 
@@ -99,10 +106,10 @@ no list is marked seen. Shows the installed release's changes only, not every re
   file=… installed=… expected=…` (the package, version and signer hashes compared), `install: …` (allow-installs
   opened, handed to Android), `tidy: …`, and `notice for v…`.
 - `[whatsnew] load: installed=… lastSeen=… freshInstall=… -> verdict`, then what happened (card shown with N changes,
-  recorded as seen and why, notes not fetched).
+  recorded as seen and why, nothing fetched); `list of v…, kept | fetched: N changes, M in plain words`; `page opened: …`, `page: no list for v… (<reason>)`.
 - Report state: `update.installed`, `update.status`, `update.checkedAtMs`, `update.answeredAtMs`, `update.glancedAtMs`, `update.lastProblem`,
   `update.install`, `update.lastTap`,
-  `whatsNew.lastSeen`, `whatsNew.outcome`.
+  `whatsNew.lastSeen`, `whatsNew.outcome`, `whatsNew.list`.
 
 ## Tests
 
@@ -121,4 +128,6 @@ no list is marked seen. Shows the installed release's changes only, not every re
   ends by refusing its version).
 - `PiVersionBannerTest` (JVM): the Pi moving to a newer build finds the update with one request and no yellow banner.
 - `ApkCheckTest` (each refusal of `judgeApk`), `WhatsNewTest` (when the card shows, its lines, `GitHubLatestRelease`) (JVM).
+- `NewChangeTest` (JVM): reading the list, damaged and too long texts, skipped versions, the order. `:app` `WhatsNewTest` (JVM): when the card shows, what the
+  page shows offline. `WhatsNewIsToldInPlainWordsTest` (instrumented): the card, the page, the kid lock, with pictures.
 - **Still to write**: an instrumented install of a re-signed APK, which must be refused.
