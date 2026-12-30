@@ -69,44 +69,57 @@ public class VoicesAsker(
     /** Reads what was asked before. A round does so as well, but the item page wants to know it earlier. */
     public suspend fun readNotes(): Unit = notes.read()
 
-    /** Goes through [items], the nearest first, until all are known or the day is used up. */
-    public suspend fun round(items: List<PlayableItem>) {
+    /**
+     * Goes through what [queued] says, the nearest first, until all are known or the day is used up. It is read again
+     * after each wait, because a round can last ten minutes and the queue can be another one by then.
+     */
+    public suspend fun round(queued: () -> List<PlayableItem>) {
         if (!running.tryLock()) return
         try {
-            val known = book.knownNow()
-            val due = items.filter {
-                it.item.canHaveLabels && known.of(it.item).voices == null && notes.isDue(it.item.id)
-            }
-            if (due.isNotEmpty()) goThrough(due)
+            goThrough(queued)
         } finally {
             running.unlock()
         }
     }
 
-    private suspend fun goThrough(due: List<PlayableItem>) {
+    private suspend fun goThrough(queued: () -> List<PlayableItem>) {
         val began = now()
         val ended = LinkedHashMap<String, Int>()
+        val tried = HashSet<MediaItemId>()
         var stopped = "all were looked at"
-        for (item in due) {
-            when (val step = whyRest()?.let(Step::Stop) ?: step(item)) {
-                is Step.Stop -> {
-                    stopped = step.why
-                    break
-                }
-                is Step.Noted -> {
-                    ended.merge(step.note.told, 1, Int::plus)
-                    delay(limits.betweenMs)
-                }
-                Step.Passed -> Unit
+        var due = dueOf(queued(), tried)
+        if (due.isEmpty()) return
+        while (due.isNotEmpty()) {
+            val item = due.first()
+            val step = whyRest()?.let(Step::Stop) ?: step(item)
+            if (step is Step.Stop) {
+                stopped = step.why
+                break
+            }
+            tried += item.item.id
+            due = if (step is Step.Noted) {
+                ended.merge(step.note.told, 1, Int::plus)
+                delay(limits.betweenMs)
+                dueOf(queued(), tried)
+            } else {
+                due.drop(1)
             }
         }
         val today = notes.today()
         Diag.log(
             TAG,
-            "dewidebug labels: asked who talks in ${ended.values.sum()} of ${due.size} item(s) not known yet, in " +
-                "${now() - began}ms: $ended; stopped: $stopped; today ${today.transcripts} of " +
+            "dewidebug labels: asked who talks in ${ended.values.sum()} of ${tried.size + due.size} item(s) not " +
+                "known yet, in ${now() - began}ms: $ended; stopped: $stopped; today ${today.transcripts} of " +
                 "${limits.transcriptsADay} transcript(s), ${today.pieces} of ${limits.piecesADay} piece(s)",
         )
+    }
+
+    private suspend fun dueOf(items: List<PlayableItem>, tried: Set<MediaItemId>): List<PlayableItem> {
+        val known = book.knownNow()
+        return items.filter {
+            it.item.id !in tried && it.item.canHaveLabels && known.of(it.item).voices == null &&
+                notes.isDue(it.item.id)
+        }
     }
 
     private suspend fun whyRest(): String? = when {

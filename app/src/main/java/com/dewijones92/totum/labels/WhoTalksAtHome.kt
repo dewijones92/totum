@@ -34,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -126,18 +127,18 @@ private fun PlayableItem.canHaveATranscript(): Boolean = !item.isTheOwnersOwn &&
  * it runs on [work] and not where [scope] does, which is the main thread: a transcript can be hours of talk.
  */
 fun VoicesAsker.followQueue(
-    queue: Flow<QueueSnapshot>,
+    queue: StateFlow<QueueSnapshot>,
     scope: CoroutineScope,
     work: CoroutineContext = Dispatchers.Default,
 ) {
     scope.launch(work) {
         readNotes()
-        queue.map { it.toAskWhoTalks() }
-            .distinctUntilChanged { a, b -> a.map { it.item.id } == b.map { it.item.id } }
+        queue.map { now -> now.toAskWhoTalks().map { it.item.id } }
+            .distinctUntilChanged()
             .conflate()
             .collect {
                 delay(SETTLE_MS)
-                round(it)
+                round { queue.value.toAskWhoTalks() }
             }
     }
 }

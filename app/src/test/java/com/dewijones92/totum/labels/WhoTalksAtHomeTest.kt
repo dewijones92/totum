@@ -37,7 +37,7 @@ import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -217,7 +217,7 @@ class WhoTalksAtHomeTest {
         val notes = VoicesNotes(InMemoryVoicesNotes(before), io = beside)
         val asker = VoicesAsker(notes, LabelBook(InMemoryItemLabelStore(), backgroundScope), sources)
 
-        asker.followQueue(flowOf(QueueSnapshot(listOf(QueueEntry(episode)))), backgroundScope, beside)
+        asker.followQueue(MutableStateFlow(QueueSnapshot(listOf(QueueEntry(episode)))), backgroundScope, beside)
         assertTrue(notes.book.value.notes.isEmpty())
         delay(1.seconds)
         assertEquals(setOf("made-up-old"), notes.book.value.notes.keys)

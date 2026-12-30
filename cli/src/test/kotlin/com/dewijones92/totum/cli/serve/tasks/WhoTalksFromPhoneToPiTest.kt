@@ -97,7 +97,7 @@ class WhoTalksFromPhoneToPiTest {
 
     @Test
     fun `several people in a transcript become a label, and the advert never leaves the phone`() = runBlocking {
-        asker.round(listOf(item))
+        asker.round { listOf(item) }
 
         assertEquals(Told(Voices.SEVERAL, LabelSource.AI), book.knownNow().of(item.item).voices)
         val sent = asked.single().message
@@ -108,7 +108,7 @@ class WhoTalksFromPhoneToPiTest {
     @Test
     fun `one person is noted as asked and is no label`() = runBlocking {
         answer = """{"answers":[{"n":1,"says":"one"}]}"""
-        asker.round(listOf(item))
+        asker.round { listOf(item) }
 
         assertEquals(null, book.knownNow().of(item.item).voices)
         assertEquals(VoicesOutcome.NOT_SAID, notes.today().notes[item.item.id.value]?.outcome)
