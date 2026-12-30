@@ -774,6 +774,7 @@ public class PlaybackService : MediaSessionService() {
         }
         Diag.log("cast", "player -> ${targetKind(target)}")
         if (target === player) pictureWatch.afterCast()
+        castSessions.handedOver(wasOnAChromecast = previous === castPlayer)
     }
 
     @UnstableApi

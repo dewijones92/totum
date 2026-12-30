@@ -16,6 +16,7 @@ internal class PictureFollowsTheDevice(
     private val scope: CoroutineScope,
 ) {
     private var wasOnAChromecast = false
+    private var wasOnAnother = false
 
     fun start() {
         scope.launch { playsOn.distinctUntilChanged().collect(::nowOn) }
@@ -23,13 +24,16 @@ internal class PictureFollowsTheDevice(
 
     private suspend fun nowOn(there: PlaysOn?) {
         queue.pictureRule.nowOn(there)
-        val chromecast = castMoves()
+        // The session of a Chromecast can outlast its turn: it is still there when another device has the item.
+        val another = anotherDeviceHas(there)
+        val chromecast = castMoves() && !another && !(there == null && wasOnAnother)
         val leaveIt = when {
-            chromecast || wasOnAChromecast -> "a Chromecast has its own way over"
+            chromecast || wasOnAChromecast && !another -> "a Chromecast has its own way over"
             itemOnItsWay() -> "a chosen item is on its way to it"
             else -> null
         }
         wasOnAChromecast = chromecast
+        wasOnAnother = another
         val where = there?.device ?: "this phone"
         if (leaveIt != null) {
             Diag.log("cast", "dewidebug it plays on $where now; the item is not loaded again: $leaveIt")

@@ -15,9 +15,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.SeaAndSky
@@ -33,7 +33,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun WhalesStop(travels: Travels, look: Look) {
-    var serving by remember { mutableStateOf(SeaAndSky.hungry(travels.step(Game.COUNT), Random)) }
+    var serving by remember { mutableStateOf(SeaAndSky.hungry(travels.size, Random)) }
     val asked = serving.asked?.let(FISH::asks) ?: listOf("whale")
     WholeStop(
         travels = travels,
@@ -55,7 +55,7 @@ private val FISH = ServeLook(
 
 @Composable
 internal fun TraceStop(travels: Travels, look: Look) {
-    var ways by remember { mutableStateOf(SeaAndSky.ways(travels.step(Game.FIND), travels.voyage.ride)) }
+    var ways by remember { mutableStateOf(SeaAndSky.ways(travels.size, travels.voyage.ride)) }
     val nth = ways.indexOfFirst { !it.done }
     val practice = LocalPractice.current
     fun now(to: (Tracing) -> Tracing) {
@@ -84,7 +84,9 @@ internal fun TraceStop(travels: Travels, look: Look) {
         if (nth < 0) return@WholeStop
         val from = board.dot(water.spot(way.now))
         val to = board.dot(water.spot(way.way[minOf(way.reached + A_STRETCH, way.way.lastIndex)]))
-        Helping(nth to way.reached / A_STRETCH, board, from, to, Act.TRACE) { now { it.onward(A_STRETCH) } }
+        val afloat = board.dot(water.spot(way.now) + Offset(0f, board.side * 0.06f))
+        val boat = Ringed(afloat, board.share(0.2f))
+        Helping(nth to way.reached / A_STRETCH, board, from, to, Act.TRACE, boat) { now { it.onward(A_STRETCH) } }
     }
 }
 
@@ -101,6 +103,7 @@ private fun Sailing(board: Board, water: WaterIn, way: Tracing, nth: Int, look: 
         BOATS[nth % BOATS.size],
         side,
         Modifier.standing(board, side) { board.dot(water.spot(way.now) + Offset(0f, board.side * 0.06f)) }
+            .testTag(KIDS_HERO_TAG)
             .graphicsLayer { rotationZ = sin(clock.floatValue * 2f) * 5f },
     )
 }

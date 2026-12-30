@@ -3,6 +3,7 @@ package com.dewijones92.totum.video
 import com.dewijones92.totum.common.Carries
 import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.withSound
 import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.WhatCame
 
@@ -25,4 +26,12 @@ internal fun soundBehind(url: HttpUrl): WhatCame {
             lengthSeconds = said["dur"]?.toDoubleOrNull()?.toLong()?.takeIf { it > 0 },
         ),
     )
+}
+
+/** The film that [quality] is, in one stream or as a picture that gets its sound from another. */
+internal fun filmBehind(quality: VideoQuality): WhatCame {
+    val film = soundBehind(quality.videoUrl).format
+        .copy(carries = Carries.FILM, videoCodec = quality.codec, height = quality.height)
+    val sound = quality.audioUrl?.let { soundBehind(it).format }
+    return WhatCame(DownloadRoute.SIGNED_IN, if (sound == null) film else film.withSound(sound))
 }

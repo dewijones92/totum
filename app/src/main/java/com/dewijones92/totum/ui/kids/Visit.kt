@@ -18,6 +18,7 @@ import com.dewijones92.totum.kids.Reward
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.RoundStreak
 import com.dewijones92.totum.kids.Rounds
+import com.dewijones92.totum.kids.asksAgain
 import com.dewijones92.totum.kids.mango.Happening
 
 internal class Visit(
@@ -121,6 +122,11 @@ internal class Visit(
         if (chosen != null) chosen = next.language
         said = now.words.firstOrNull { it.clip(now.language) == said }?.clip(next.language)
         sayOnly(listOfNotNull(next.question ?: said ?: rounds.greeting(next.language)))
+    }
+
+    fun askAgain() {
+        val now = round ?: return
+        sayOnly(listOfNotNull(now.asksAgain() ?: rounds.greeting(now.language)))
     }
 
     private fun sayOnly(clips: List<Clip>) = if (clips.isEmpty()) voice.stop() else voice.say(clips)

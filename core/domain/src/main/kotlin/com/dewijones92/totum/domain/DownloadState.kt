@@ -134,7 +134,10 @@ public val DownloadState.Failed.hadNoSoundOfItsOwn: Boolean
 
 public const val NO_SOUND_BY_ITSELF: String = "there is no sound by itself"
 
-public const val NOT_FETCHED_BY_ITSELF: String = "so it is not fetched by itself"
+public const val NOT_FETCHED_BY_ITSELF: String = "so the film was not fetched"
+
+/** The same in the words of ADR 345, which rows that failed before ADR 346 still have. */
+private const val NOT_FETCHED_BY_ITSELF_BEFORE = "so it is not fetched by itself"
 
 public const val NO_SMALLER_COPY: String = "there is no smaller copy of it"
 
@@ -178,7 +181,7 @@ public val DownloadState.Failed.cause: DownloadFailureCause
 
 private fun causeReadFrom(text: String): DownloadFailureCause = when {
     toldToWait(text) -> DownloadFailureCause.TOLD_TO_WAIT
-    NOT_FETCHED_BY_ITSELF in text -> DownloadFailureCause.TOO_BIG_FOR_SOUND
+    NOT_FETCHED_BY_ITSELF in text || NOT_FETCHED_BY_ITSELF_BEFORE in text -> DownloadFailureCause.TOO_BIG_FOR_SOUND
     NO_SOUND_BY_ITSELF in text -> DownloadFailureCause.NO_SOUND_BY_ITSELF
     PERMANENT_MARKERS.any { it in text } -> DownloadFailureCause.PERMANENT
     OUT_OF_SPACE_MARKERS.any { it in text } -> DownloadFailureCause.OUT_OF_SPACE

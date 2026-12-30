@@ -77,7 +77,7 @@ alone until they need more.
 | Audiobooks: free books (LibriVox, Internet Archive) and audiobook torrents, chapters in order with resume | search | shipped | [audiobooks.md](audiobooks.md) |
 | 📺 BBC programmes: follow a programme, see 🆕 episodes with when they leave iPlayer, tap to open in the iPlayer app (else the browser) | search | built 2026-11-20; iPlayer app route not seen on a device | [bbc-programmes.md](bbc-programmes.md) |
 | [⏱️ Clock](clock.md) — timers with a big shrinking disc, a stopwatch and a big clock; 💡 the screen stays on, 🔒 the player's padlock | side-quest | built 2026-12-29 (ADR 337; not tried on a real device) | — |
-| [Daily alarms](daily-alarms.md) — asked each weekday morning, rung full screen (pickup 17:30 first) | side-quest | built 2026-10-07, ships off | — |
+| [Daily alarms](daily-alarms.md) — asked each weekday morning, rung full screen (one at 17:30 first) | side-quest | built 2026-10-07, ships off | — |
 | 🔕 Work apps quiet hours: groups of apps (Work: Slack, Outlook, Teams; others) each snoozed outside their own hours, one status line on the alarm board, a notification at each change | side-quest | built 2026-11-06 (groups and change notifications too), ships off, tests written 2026-11-07 | [work-apps-quiet-hours.md](work-apps-quiet-hours.md) |
 | 🌙 Bedtime sleep timer: the sleep timer arms itself at night (stop after the current item), and every sleep timer fades out | player | built 2026-11-06, ships off, tests written 2026-11-07 (ADR 133) | [bedtime-sleep-timer.md](bedtime-sleep-timer.md) |
 | Downloads (video merge, sponsors skipped live from the latest list (ADR 16) / podcast enclosure) | downloads | shipped | — |

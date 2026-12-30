@@ -7,6 +7,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Game
+import com.dewijones92.totum.kids.InPlace
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.KidsVoice
@@ -23,16 +24,35 @@ import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.Word
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.during
+import com.dewijones92.totum.kids.entering
+import com.dewijones92.totum.kids.finished
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Treasure
 import com.dewijones92.totum.kids.settles
+import com.dewijones92.totum.kids.sizeIn
+
+internal class Grows(
+    val progress: () -> Progress = { Progress() },
+    private val languages: Set<Language> = emptySet(),
+    private val change: ((Progress) -> Progress) -> Unit = {},
+) {
+    fun enter(stop: Stop): Step {
+        change { it.entering(stop, languages) }
+        return progress().sizeIn(stop, languages)
+    }
+
+    fun during(stop: Stop, what: InPlace) = change { it.during(stop, what, languages) }
+
+    fun finish(stop: Stop) = change { it.finished(stop, languages) }
+}
 
 internal class Travels(
     first: Voyage,
     settings: KidsSettings,
     everything: KidsVoice,
     recorded: Set<Clip>,
-    private val progress: () -> Progress = { Progress() },
+    private val grows: Grows = Grows(),
     private val keep: (Voyage) -> Unit,
 ) {
     val voice: KidsVoice = OnlyWhatSounds(everything) { settings.sounds(it, recorded) }
@@ -41,6 +61,8 @@ internal class Travels(
     var stop: Stop? by mutableStateOf(null)
         private set
     var at: Stop? by mutableStateOf(first.train.previous)
+        private set
+    var size: Step = Step.FIRST
         private set
     var world: Chapter by mutableStateOf(first.train.chapter)
         private set
@@ -75,7 +97,12 @@ internal class Travels(
 
     val others: List<Language> get() = spoken.filter { it > language } + spoken.filter { it < language }
 
-    fun step(game: Game): Step = progress().step(game, language)
+    fun step(game: Game): Step = grows.progress().step(game, language)
+
+    fun happens(what: InPlace) {
+        val at = stop ?: return
+        if (aside == null) grows.during(at, what)
+    }
 
     fun turnTo(chapter: Chapter) {
         Diag.log(KidsCorner.TAG, "the map turns to ${chapter.name.lowercase()}")
@@ -95,6 +122,7 @@ internal class Travels(
         Diag.log(KidsCorner.TAG, "the journey stops at ${at.name.lowercase()} in ${language.englishName}")
         asked = emptyList()
         this.at = at
+        size = grows.enter(at)
         stop = at
         if (voyage.beginsAt(at)) lay(Aside.Opens(at.chapter))
     }
@@ -150,6 +178,7 @@ internal class Travels(
         val closes = at == voyage.train && at.endsItsChapter
         val was = voyage.coloured(at.chapter)
         voyage = voyage.finished(at, luggage).also(keep)
+        grows.finish(at)
         Diag.log(KidsCorner.TAG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
         stop = null
         if (closes) lay(Aside.Closes(at.chapter, was))

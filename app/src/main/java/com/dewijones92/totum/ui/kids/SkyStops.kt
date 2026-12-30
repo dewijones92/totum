@@ -28,10 +28,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.SeaAndSky
 import com.dewijones92.totum.kids.Words
@@ -48,7 +48,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun RingsStop(travels: Travels, look: Look) {
-    var rings by remember { mutableStateOf(SeaAndSky.rings(travels.step(Game.FIND), Random)) }
+    var rings by remember { mutableStateOf(SeaAndSky.rings(travels.size, Random)) }
     var height by remember { mutableFloatStateOf(0.5f) }
     var goesThrough by remember { mutableStateOf(false) }
     val practice = LocalPractice.current
@@ -79,9 +79,10 @@ internal fun RingsStop(travels: Travels, look: Look) {
         }
         val side = board.share(0.36f)
         Box(
-            Modifier.standing(board, side) { Dot(PLANE_AT, flown + 0.18f * board.side / board.high) }.graphicsLayer {
-                rotationZ = sin(look.clock.floatValue * 1.4f) * 3f
-            },
+            Modifier
+                .standing(board, side) { Dot(PLANE_AT, flown + 0.18f * board.side / board.high) }
+                .testTag(KIDS_HERO_TAG)
+                .graphicsLayer { rotationZ = sin(look.clock.floatValue * 1.4f) * 3f },
         ) { Drawn("plane", side) }
         rings.heights.indices.forEach { nth ->
             if (nth < rings.through) {
@@ -96,7 +97,8 @@ internal fun RingsStop(travels: Travels, look: Look) {
         }
         Followed(board, KIDS_HEIGHT_TAG, spoken, onTouch = ::help) { _, to -> fly(to.y / board.high) }
         val asked = rings.asked ?: return@WholeStop
-        Helping(rings.through, board, Dot(PLANE_AT, height), Dot(PLANE_AT, asked), Act.STEER) { help() }
+        val plane = Ringed(Dot(PLANE_AT, height), side, stands = false)
+        Helping(rings.through, board, Dot(PLANE_AT, height), Dot(PLANE_AT, asked), Act.STEER, plane) { help() }
     }
 }
 
@@ -123,10 +125,9 @@ private fun Ring(board: Board, high: Float, nth: Int, passed: Boolean) {
 
 @Composable
 internal fun StarsStop(travels: Travels, look: Look) {
-    val ride = travels.voyage.ride
-    var joining by remember { mutableStateOf(SeaAndSky.stars(travels.step(Game.COUNT), ride)) }
+    var joining by remember { mutableStateOf(SeaAndSky.stars(travels.size, travels.voyage.ride)) }
     val practice = LocalPractice.current
-    val shows = SHOWN[ride.mod(SHOWN.size)]
+    val shows = joining.shows
     fun touch(star: Int) {
         val next = joining.touch(star)
         if (next == joining) {
@@ -134,12 +135,12 @@ internal fun StarsStop(travels: Travels, look: Look) {
             practice.missed()
             return
         }
-        travels.say(listOfNotNull(numbered(star + 1), shows.second.takeIf { next.done }), after = Noise.CHIME)
+        travels.say(listOfNotNull(numbered(star + 1), shows.word.value.takeIf { next.done }), after = Noise.CHIME)
         travels.tells(Happening.InPlace)
         if (next.done) practice.done(Act.CONNECT)
         joining = next
     }
-    val asked = if (joining.done) shows.second else "star"
+    val asked = if (joining.done) shows.word.value else "star"
     WholeStop(
         travels = travels,
         look = look,
@@ -156,14 +157,15 @@ internal fun StarsStop(travels: Travels, look: Look) {
         )
         if (joining.done) {
             val side = board.share(0.5f)
-            Hopping(shows.first, side, now = true, look, Modifier.standing(board, side) { sky.middle(board) })
+            Hopping(shows.drawn, side, now = true, look, Modifier.standing(board, side) { sky.middle(board) })
         }
         joining.stars.forEachIndexed { nth, at ->
             key(nth) { Star(board, board.dot(sky.spot(at)), nth, lit = nth < joining.joined, look) { touch(nth) } }
         }
         val next = joining.asked ?: return@WholeStop
         val at = board.dot(sky.spot(joining.stars[next]))
-        Helping(next, board, at, at, Act.CONNECT) { touch(next) }
+        val star = Ringed(at, maxOf(board.share(0.2f), 64.dp), stands = false, thing = "$KIDS_STAR_TAG$next")
+        Helping(next, board, at, at, Act.CONNECT, star) { touch(next) }
     }
 }
 
@@ -202,7 +204,6 @@ private fun DrawScope.joined(stars: List<Offset>, whole: Boolean, side: Float) {
     }
 }
 
-private val SHOWN = listOf("🐟" to "fish", "⛵" to "boat", "❤️" to "heart")
 internal const val KIDS_HEIGHT_TAG = "kids-height"
 internal const val KIDS_STAR_TAG = "kids-star-"
 private const val PLANE_AT = 0.27f

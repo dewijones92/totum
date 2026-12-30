@@ -90,9 +90,13 @@ class KidsCorner(
         return next.level(skill).pennants > before.level(skill).pennants
     }
 
-    fun did(act: Act) {
-        val next = goes.value.did(act)
-        if (next != goes.value) keep(next)
+    fun follows(by: (Progress) -> Progress) {
+        val before = goes.value
+        val next = by(before)
+        if (next == before) return
+        val moves = next.sizes.any { (of, size) -> size.step != before.size(of, state.value.languages).step }
+        if (moves) Diag.log(TAG, "a size moved by itself")
+        keep(next)
     }
 
     fun byHand(what: String, by: (Progress) -> Progress) {
@@ -118,6 +122,7 @@ class KidsCorner(
 
     fun hear(clip: Clip) {
         if (lock.locked.value) return Diag.log(TAG, "locked for a child; the page plays nothing")
+        voice.stop()
         voice.say(listOf(clip))
     }
 
@@ -141,6 +146,8 @@ class KidsCorner(
         private const val NANOS_IN_A_MS = 1_000_000L
     }
 }
+
+internal fun KidsCorner.did(act: Act) = follows { it.did(act) }
 
 internal fun KidsCorner.hears(tune: Tune?) = inTheGames.plays(tune.takeIf { settings.value.music })
 
@@ -186,4 +193,13 @@ internal fun BackupService.BackupSettings.withKidsCorner(corner: KidsCorner): Ba
         what = "the kids' corner choices",
         read = { KidsSettings.encode(corner.settings.value) },
         apply = { text -> corner.change("restored from a backup") { KidsSettings.decode(text) } },
+    ).withExtra(
+        key = "kidsheld.v1",
+        tag = KidsCorner.TAG,
+        what = "what is held in the kids' corner",
+        read = { Held.encode(corner.progress.value.held()) },
+        apply = { text ->
+            val held = Held.decode(text)
+            corner.byHand("what is held came back from a backup") { it.holding(held, corner.settings.value.languages) }
+        },
     )
