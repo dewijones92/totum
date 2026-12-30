@@ -46,6 +46,8 @@ private val TYPE_EMOJI = mapOf(
     "style" to "🔧",
 )
 
+internal fun emojiOf(type: String): String = TYPE_EMOJI[type.lowercase()] ?: "•"
+
 internal fun readableSubject(subject: String): String {
     val match = SUBJECT.matchEntire(subject) ?: return "• $subject"
     val (type, scope, text) = match.destructured

@@ -37,12 +37,23 @@ public enum class ChangeKind { NEW, CURE, OTHER }
 /** What the card tells after an update: the first few, how many more there are, and how many nobody will notice. */
 public data class NewSince(val told: List<NewChange>, val more: Int, val unnoticed: Int)
 
-/** The changes of a `whats-new.json`, or null when it is not one this version can read. */
-public fun newChangesFrom(text: String): List<NewChange>? = runCatching {
+/** The list that the release of [version] carries. */
+public data class NewsList(val version: AppVersion?, val changes: List<NewChange>)
+
+/** A `whats-new.json`, or null when it is not one this version can read. */
+public fun newsListFrom(text: String): NewsList? = runCatching {
     val list = Json.parseToJsonElement(text).jsonObject
     if ((list["format"] as? JsonPrimitive)?.intOrNull != FORMAT) return null
-    list.getValue("changes").jsonArray.mapNotNull { (it as? JsonObject)?.let(::changeFrom) }
+    NewsList(
+        version = list.text("version")?.let(AppVersion::parse),
+        changes = list.getValue("changes").jsonArray.mapNotNull { (it as? JsonObject)?.let(::changeFrom) },
+    )
 }.getOrNull()
+
+/** For a release without a list: the lines of its notes, which know no day and no plain words. */
+public fun changesFromNotes(notes: String?, version: AppVersion): List<NewChange> = whatsNewLines(notes).map { line ->
+    NewChange(line, version, Instant.EPOCH, ChangeKind.OTHER, noticeable = true)
+}
 
 public fun List<NewChange>.newSince(
     lastSeen: AppVersion?,
@@ -72,11 +83,12 @@ private fun changeFrom(change: JsonObject): NewChange? {
     val version = change.text("in", MOST_IN_A_TITLE)?.let(AppVersion::parse) ?: return null
     val merged = runCatching { Instant.parse(change.text("merged", MOST_IN_A_TITLE)) }.getOrNull() ?: return null
     val words = wordsFrom(change)
+    val type = change.text("kind", MOST_IN_A_TITLE).orEmpty()
     return NewChange(
-        title = if (words == null) readableSubject(title) else title,
+        title = if (words == null) readableSubject(title) else "${emojiOf(type)} $title",
         version = version,
         merged = merged,
-        kind = when (change.text("kind", MOST_IN_A_TITLE)) {
+        kind = when (type) {
             "feat" -> ChangeKind.NEW
             "fix", "perf" -> ChangeKind.CURE
             else -> ChangeKind.OTHER

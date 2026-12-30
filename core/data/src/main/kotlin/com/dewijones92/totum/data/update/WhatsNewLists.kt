@@ -10,7 +10,7 @@ import java.io.File
 import java.io.IOException
 
 public sealed interface NewsLookup {
-    public data class Found(val changes: List<NewChange>) : NewsLookup
+    public data class Found(val list: NewsList) : NewsLookup
     public data class Unavailable(val detail: String) : NewsLookup
 }
 
@@ -26,23 +26,23 @@ public class WhatsNewLists(
         val url = HttpUrl.of("https://github.com/$repository/releases/download/v$version/$LIST_NAME")
         return when (val fetched = fetcher.fetch(url)) {
             is FetchResult.Failure -> NewsLookup.Unavailable(fetched.detail)
-            is FetchResult.Success -> {
-                val changes = newChangesFrom(fetched.body) ?: return NewsLookup.Unavailable("unreadable list")
+            is FetchResult.Success -> withContext(io) {
+                val list = newsListFrom(fetched.body) ?: return@withContext NewsLookup.Unavailable("unreadable list")
                 keep(fetched.body)
-                NewsLookup.Found(changes)
+                NewsLookup.Found(list)
             }
         }
     }
 
-    public suspend fun kept(): List<NewChange>? = withContext(io) {
+    public suspend fun kept(): NewsList? = withContext(io) {
         try {
-            if (file.exists()) newChangesFrom(file.readText()) else null
+            if (file.exists()) newsListFrom(file.readText()) else null
         } catch (_: IOException) {
             null
         }
     }
 
-    private suspend fun keep(text: String) = withContext(io) {
+    private fun keep(text: String) {
         val beside = File(file.path + ".new")
         try {
             file.parentFile?.mkdirs()

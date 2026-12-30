@@ -110,6 +110,7 @@ import com.dewijones92.totum.ui.playlist.rememberPlaylistAdder
 import com.dewijones92.totum.ui.stats.StatsScreen
 import com.dewijones92.totum.ui.subscriptions.AllSubscriptionsScreen
 import com.dewijones92.totum.ui.trip.TripScreen
+import com.dewijones92.totum.ui.whatsnew.WhatsNewScreen
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -285,6 +286,7 @@ private fun LibraryPageContent(
         LibraryPage.NEW_FROM_PHONES -> NewFromPhonesScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.STARRED ->
             LocalPlaylistDetailScreen(container, STARRED_PLAYLIST, onBack = onBack, modifier = modifier)
+        LibraryPage.WHATS_NEW -> WhatsNewScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.PHONE_USE -> PhoneUseScreen(container.phoneUse, onBack = onBack, modifier = modifier)
         LibraryPage.HOME -> Unit
     }

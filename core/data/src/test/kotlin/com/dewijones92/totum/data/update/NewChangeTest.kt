@@ -33,7 +33,7 @@ class NewChangeTest {
 
     private fun list(vararg changes: String) = """{"format":1,"changes":[${changes.joinToString(",")}]}"""
 
-    private fun read(vararg changes: String) = checkNotNull(newChangesFrom(list(*changes)))
+    private fun read(vararg changes: String) = checkNotNull(newsListFrom(list(*changes))).changes
 
     private fun titles(since: NewSince) = since.told.map { it.title }
 
@@ -43,7 +43,7 @@ class NewChangeTest {
     @Test
     fun `a change in plain words keeps them, and one without shows its title as before`() {
         val (clock, fault) = read(told("A clock"), change("fix(queue): a fault", kind = "fix"))
-        assertEquals("A clock", clock.title)
+        assertEquals("✨ A clock", clock.title)
         assertEquals(PlainWords("A big clock.", "No clock.", "To see it.", listOf("Open it."), "Set it."), clock.words)
         assertEquals("🐛 Queue: a fault", fault.title)
         assertNull(fault.words)
@@ -83,8 +83,8 @@ class NewChangeTest {
     @Test
     fun `text is plain, on one line, and cut when it is far too long`() {
         val (turned, long) = read(told("A\\n b\\u202e\\u0007 c 👨‍👩‍👧"), told("x".repeat(5_000)))
-        assertEquals("A b c 👨‍👩‍👧", turned.title)
-        assertEquals(201, long.title.length)
+        assertEquals("✨ A b c 👨‍👩‍👧", turned.title)
+        assertEquals(203, long.title.length)
         assertTrue(long.title.endsWith("…"))
     }
 
@@ -92,15 +92,30 @@ class NewChangeTest {
     fun `an entry that cannot be read is left out, and the rest stays`() {
         val broken = listOf("7", "null", "{}", change("x").replace("0.1.30", "next"), change("x", merged = "soon"))
         val later = told("A clock", ""","later":{"a":1}""")
-        assertEquals(listOf("A clock"), read(*broken.toTypedArray(), later).map { it.title })
+        assertEquals(listOf("✨ A clock"), read(*broken.toTypedArray(), later).map { it.title })
         assertFalse(read("""{"title":"x","in":"0.1.3","merged":"2026-12-30T10:00:00Z"}""").single().noticeable)
+    }
+
+    @Test
+    fun `a list says of which release it is, and one that does not is still read`() {
+        val named = list(change("feat: one")).replace("\"format\":1", "\"format\":1,\"version\":\"0.1.30\"")
+        assertEquals(installed, newsListFrom(named)?.version)
+        assertEquals(NewsList(null, emptyList()), newsListFrom(list()))
+    }
+
+    @Test
+    fun `the notes of a release without a list still say what changed, all of it new`() {
+        val notes = "Install it.\n\n## What's new\n- feat(clock): a clock\n- fix: a fault\n"
+        val since = changesFromNotes(notes, installed).since("0.1.20")
+        assertEquals(listOf("✨ Clock: a clock", "🐛 a fault"), titles(since))
+        assertEquals(emptyList<NewChange>(), changesFromNotes(null, installed))
     }
 
     @Test
     fun `something else than a list is no list`() {
         val others = listOf("""{"format":2,"changes":[]}""", """{"format":1}""", """{"changes":[]}""")
         for (text in others + listOf("", "<html>", "[]", "null")) {
-            assertNull(text, newChangesFrom(text))
+            assertNull(text, newsListFrom(text))
         }
     }
 
@@ -112,13 +127,13 @@ class NewChangeTest {
         val lists = WhatsNewLists(HttpTextFetcher { asked += it.value; answer }, file, "o/r")
         assertNull(lists.kept())
 
-        assertEquals("A clock", (lists.of(installed) as NewsLookup.Found).changes.single().title)
+        assertEquals("✨ A clock", (lists.of(installed) as NewsLookup.Found).list.changes.single().title)
         assertEquals(listOf("https://github.com/o/r/releases/download/v0.1.30/whats-new.json"), asked)
 
         for (bad in listOf(FetchResult.Failure("no network"), FetchResult.Success("<html>"))) {
             answer = bad
             assertTrue(lists.of(installed) is NewsLookup.Unavailable)
-            assertEquals("A clock", lists.kept()?.single()?.title)
+            assertEquals("✨ A clock", lists.kept()?.changes?.single()?.title)
         }
         assertEquals(listOf("whats-new.json"), file.parentFile.list()?.toList())
     }
