@@ -290,6 +290,7 @@ class VoicesAskerTest {
         asking.asker.round { items(5) }
         assertEquals(1, outside.sent.size)
         assertEquals(logged.toString(), 1, logged.count { "does not know this question yet" in it })
+        assertEquals("nothing is noted", emptyMap<String, VoicesNote>(), file.load().notes)
 
         later = 1.days.inWholeMilliseconds
         outside.says = answer(VoicesSaid.SEVERAL)
