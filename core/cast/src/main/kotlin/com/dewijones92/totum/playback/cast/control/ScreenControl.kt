@@ -21,6 +21,7 @@ public class ScreenControl(
     private val tag: String,
     private val clock: () -> Long = System::currentTimeMillis,
     private val wordsFor: (error: String) -> WhyItFailed? = { null },
+    private val heardWithinMs: Long = HEARD_WITHIN_MS,
 ) : CastControl {
 
     private val stale = StaleReports(clock)
@@ -143,8 +144,8 @@ public class ScreenControl(
     override fun reading(): CastReading? = latest
 
     override suspend fun reachable(): Boolean {
-        val heard = link.heardWithin(screenId, HEARD_WITHIN_MS)
-        if (!heard) Diag.warn(tag, "$screenId: not heard from in the last few seconds, so not reachable")
+        val heard = link.heardWithin(screenId, heardWithinMs)
+        if (!heard) Diag.warn(tag, "$screenId: not heard from for ${heardWithinMs / MS_PER_S}s, so not reachable")
         return heard
     }
 
@@ -215,5 +216,6 @@ public class ScreenControl(
         const val PERCENT = 100.0
         const val VOLUME_SETTLE_MS = 2_500L
         const val HEARD_WITHIN_MS = 10_000L
+        const val MS_PER_S = 1_000L
     }
 }
