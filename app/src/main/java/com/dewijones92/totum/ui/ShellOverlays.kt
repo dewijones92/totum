@@ -26,6 +26,7 @@ import com.dewijones92.totum.ui.inbox.PhoneSendAsk
 import com.dewijones92.totum.ui.library.AddedFilesAsk
 import com.dewijones92.totum.ui.playlist.PlaylistScreen
 import com.dewijones92.totum.ui.podcasts.PodcastFeedScreen
+import com.dewijones92.totum.ui.queue.PowerQuestions
 import com.dewijones92.totum.ui.queue.RefineOrderOverlay
 
 /**
@@ -43,6 +44,7 @@ internal fun ShellOverlays(
     DeletedDownloadsUndo(container.pendingDownloadDeletes)
     DownloadChoiceAsk(container.downloadChooser)
     PlacementChoiceAsk(container.placementChooser)
+    PowerQuestions(container.targets)
     PhoneSendAsk(container)
     AddedFilesAsk(container)
     val subscribedChannels by container.accountSubscriptions.channels.collectAsStateWithLifecycle()

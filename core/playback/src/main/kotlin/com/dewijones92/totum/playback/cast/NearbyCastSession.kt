@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.showsCaptions
 import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.control.CastControl
@@ -46,9 +47,6 @@ internal class NearbyCastSession(
     @Volatile
     private var activeDevice: DiscoveredDevice? = null
 
-    @Volatile
-    private var preferredSubtitleLanguage: String? = null
-
     private val attempts = ConnectAttempts(ioScope) { action -> main.post(action) }
 
     private val controlPlayer = CastControlPlayer(
@@ -61,7 +59,6 @@ internal class NearbyCastSession(
                 takes = control,
                 onlyFromThePhone = control.playsOnlyFromThePhone,
                 to = activeDevice?.id.takeUnless { control.isAnOlderTotumTv },
-                subtitleLanguage = preferredSubtitleLanguage,
             )
         },
         onLost = { reason -> handleConnectionLost(reason) },
@@ -70,8 +67,10 @@ internal class NearbyCastSession(
         onRefused = status::nearbyRefused,
         onStartMissed = { mediaId, wantedMs -> status.nearbyProblem(startMissed(mediaId, wantedMs)) },
         sendings = status::sendings,
+        leaveItsPieces = streams::leaveItsPieces,
+        startsAfresh = streams::startsAfresh,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
-        onSubtitleLanguageChanged = ::subtitlesChanged,
+        onSubtitleLanguageChanged = streams.held::chooseCaptions,
         onPhotoFailed = { status.nearbyProblem("🖼️ ${activeDevice?.name ?: "The TV"} did not show the photo.") },
     )
 
@@ -121,9 +120,10 @@ internal class NearbyCastSession(
             session.switchTo(session.phone)
         }
         activeDevice = device
+        streams.held.captionsAreSeen = control.way.showsCaptions
         controlPlayer.attach(control)
         val model = control.model ?: device.model
-        val vol = if (control.volumeRefusal() == null) control.volumePercent() else null
+        val vol = control.volumeNow()
         val screen = control.screen
         val tv = CastTv(device.name, screen ?: CastScreen.of(model), control.showsPictures)
         status.connected(tv, device.receiver(model, screen))
@@ -194,19 +194,16 @@ internal class NearbyCastSession(
         controlPlayer.sendAgain()
     }
 
-    private fun subtitlesChanged(language: String?) {
-        if (language == preferredSubtitleLanguage) return
-        preferredSubtitleLanguage = language
-        val now = player.currentMediaItem?.mediaId ?: return
-        val again = streams.hasSubtitlesBeside(now)
-        Diag.log(TAG, "dewidebug $now: subtitles ${language ?: "off"}; the film is sent again for it=$again")
-        if (again) controlPlayer.sendAgain()
-    }
-
     fun phoneFellBehind(mediaId: String) {
         val now = player.currentMediaItem?.mediaId
         Diag.log(TAG, "dewidebug $mediaId: this phone fell behind; sent again=${now == mediaId}")
         if (now == mediaId) controlPlayer.sendAgain()
+    }
+
+    fun sendForItsSound(mediaId: String, plays: Boolean?) {
+        val now = player.currentMediaItem?.mediaId
+        if (now == mediaId) return controlPlayer.sendAgain(plays)
+        Diag.log(TAG, "dewidebug $mediaId: not sent again for its sound, because ${now ?: "nothing"} plays now")
     }
 
     fun handleCommand(action: String, args: Bundle): Boolean = when (action) {

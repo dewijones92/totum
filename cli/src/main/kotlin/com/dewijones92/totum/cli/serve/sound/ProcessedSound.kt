@@ -3,8 +3,8 @@ package com.dewijones92.totum.cli.serve.sound
 import com.dewijones92.totum.cli.serve.relay.withoutRelayTokens
 import com.dewijones92.totum.cli.serve.targets.withoutApiKeys
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.PcmChain
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.SpeechWeights
 import java.io.InputStream
 import java.io.OutputStream
@@ -26,6 +26,8 @@ private const val MICROS = 1_000_000L
 internal class PcmPump(private val chain: PcmChain, private val channels: Int, private val rate: Int) {
 
     val skippedFrames: Long get() = chain.skippedFrames
+
+    fun skippedBefore(outputFrames: Long): Long = chain.skippedBefore(outputFrames)
 
     val skippedMs: Long get() = skippedFrames * MS_PER_S / rate
 
@@ -113,6 +115,8 @@ internal class Pipeline(
     val skippedMs: Long get() = pump.skippedMs
 
     val skippedFrames: Long get() = pump.skippedFrames
+
+    fun skippedBefore(outputFrames: Long): Long = pump.skippedBefore(outputFrames)
 
     val readMs: Long get() = pump.readMs
 

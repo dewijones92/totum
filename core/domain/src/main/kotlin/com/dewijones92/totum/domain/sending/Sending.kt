@@ -26,7 +26,31 @@ public data class Sending(
     val saidAtMs: Long = 0,
     /** What may be chosen for the sound of the film, for this device from now on. Null when there is no choice. */
     val soundOffer: SoundOffer? = null,
+    /** Chosen while it plays, and not heard on the device yet. */
+    val newChoice: NewChoice? = null,
 )
+
+/** Says of each choice whether it is among the changed ones. */
+@Serializable
+public data class NewChoice(
+    val comes: Comes = Comes.UNKNOWN,
+    val boost: Boolean = false,
+    val silences: Boolean = false,
+    val captions: Boolean = false,
+)
+
+@Serializable
+public enum class Comes {
+    ON_ITS_WAY,
+
+    /** Nothing is sent to a device that is paused. */
+    WHEN_IT_PLAYS_ON,
+    WITH_THE_NEXT_ITEM,
+
+    /** It was sent, and the device did not take it in time. */
+    NOT_TAKEN,
+    UNKNOWN,
+}
 
 @Serializable
 public enum class SoundOffer { SEND_THE_ORIGINAL, CONVERT_IT }

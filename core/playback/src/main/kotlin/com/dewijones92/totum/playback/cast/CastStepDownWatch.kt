@@ -20,6 +20,7 @@ internal class CastStepDownWatch(
     private val ticker: Ticker = HandlerTicker(),
     private val anotherWay: (id: String, then: (sent: String?) -> Unit) -> Unit = { _, then -> then(null) },
     private val lookAtTheSource: (id: String, now: () -> Wanted) -> Unit = { _, _ -> },
+    private val leaveItsPieces: (id: String) -> Unit = {},
 ) : Player.Listener {
 
     /** Where a person wants the item, and whether playing, by the time that it is asked. */
@@ -194,6 +195,14 @@ internal class CastStepDownWatch(
         if (isStillOn(id, player.currentMediaItem, "this phone fell behind")) resend(id, "less to convert")
     }
 
+    /** For its sound only. It has played, and so it is not that way that is wrong: refused now, it goes another way. */
+    fun sendOnceMore(id: String, plays: Boolean?) {
+        if (!isStillOn(id, player.currentMediaItem, "its sound was changed")) return
+        playedId = null
+        asked = Asked(id, player.currentPosition, plays ?: player.playWhenReady)
+        resend(id, "its new sound", plays)
+    }
+
     private fun isStillOn(id: String, held: MediaItem?, what: String): Boolean {
         val current = namedItemId(held, sentItem())
         if (current != id) {
@@ -263,20 +272,21 @@ internal class CastStepDownWatch(
         player.prepare()
     }
 
-    private fun resend(id: String, what: String) {
+    private fun resend(id: String, what: String, plays: Boolean? = null) {
         val index = player.currentMediaItemIndex
         val items = List(player.mediaItemCount) { at ->
             val held = player.getMediaItemAt(at)
             if (at == index && held.mediaId.isBlank()) sentItem() ?: held else held
         }
         val position = player.currentPosition
-        val playing = player.playWhenReady
+        val playing = plays ?: player.playWhenReady
         Diag.warn(
             "cast",
             "$id: sending $what; re-sending ${items.size} item(s) from " +
                 "index $index at ${position}ms (playWhenReady=$playing)",
         )
         judge.afterStepDown()
+        leaveItsPieces(id)
         player.setMediaItems(items, index, position)
         player.playWhenReady = playing
         player.prepare()

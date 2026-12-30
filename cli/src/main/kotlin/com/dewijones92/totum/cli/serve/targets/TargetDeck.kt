@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.cli.serve.KaraokeHidden
 import com.dewijones92.totum.cli.serve.LogOnChange
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.queue.PlayPlacement
@@ -15,7 +16,6 @@ import com.dewijones92.totum.data.targets.CaptionsAsk
 import com.dewijones92.totum.data.targets.KeepAwake
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.SleepKind
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.StillPictures
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
@@ -31,6 +31,7 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.keepsItsPlace
+import com.dewijones92.totum.data.targets.needsTheDeviceOn
 import com.dewijones92.totum.data.targets.nextAfterEnd
 import com.dewijones92.totum.data.targets.onATarget
 import com.dewijones92.totum.data.targets.toSnapshot
@@ -47,6 +48,7 @@ import com.dewijones92.totum.domain.isStill
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.skipsSilence
 import com.dewijones92.totum.playback.CaptionChoice
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.PictureStallJudge
 import com.dewijones92.totum.playback.cast.control.DeviceTries
 import com.dewijones92.totum.playback.cast.control.FreshAddressOnce
@@ -173,6 +175,7 @@ internal class TargetDeck(
 
     private fun shownProblem(): Problem? {
         val held = problem ?: return null
+        if (held === notSwitchedOff && link.power == TargetPower.ASLEEP) return null
         val itemId = held.trouble.itemId ?: return held
         if (queue.entries.any { it.itemId() == itemId }) return held
         hiddenLooks.log(
@@ -261,6 +264,8 @@ internal class TargetDeck(
         sleep = sleep.state(),
         startsApp = link.startsApp,
         canSwitchOff = link.canSwitchOff,
+        alsoWakes = link.alsoWakes.takeIf { destination == null },
+        shownOn = link.shownOn,
         powerNote = if ((link.power ?: player.power) == TargetPower.WAKING) link.powerNote else null,
         plays = player.plays,
         captions = captions.state(captionChoice),
@@ -612,8 +617,7 @@ internal class TargetDeck(
         if (control.action == TargetAction.VOLUME) {
             volumeChanged(control)
         } else {
-            val needsLink = control.action in STARTING_ACTIONS || control.edit?.startsAnItem == true
-            reachingFirst(needsLink, because = "${control.action}") {
+            reachingFirst(control.needsTheDeviceOn, because = "${control.action}") {
                 controlLocked(control)
             }
         }
@@ -646,6 +650,7 @@ internal class TargetDeck(
             "targets",
             "${target.id}: ${control.action} index=${control.index} at=${queue.currentIndex} playing=$playing"
         )
+        if (control.needsTheDeviceOn && offSinceTheLastConnect) return staysOff(control)
         if (control.action in PLAY_AGAIN_ACTIONS || control.edit?.startsAnItem == true) {
             playingAgain("${control.action} was asked")
         }
@@ -811,16 +816,25 @@ internal class TargetDeck(
         save()
     }
 
+    /** What is wrong with the switch off, if anything, stays told. */
+    private suspend fun staysOff(control: TargetControl): TargetState {
+        Diag.log("targets", "${target.id}: switched off while ${control.action} was linking, so nothing starts")
+        link.release()
+        return state()
+    }
+
     private suspend fun switchedOff() {
         if (!link.canSwitchOff) {
             Diag.warn("targets", "${target.id}: switch off asked, but Totum has no way to switch it off")
-            problem = switchOffProblem("Totum has no way to switch it off")
+            problem = switchOffProblem(OffAnswer.NO_WAY)
             return
         }
         if (playing || destination != null) {
             problem = null
             finish("it was switched off from the phone")
         }
+        cancelPending("it was switched off from the phone")
+        supersedeStart("it was switched off from the phone")
         powerOff()
     }
 
@@ -841,15 +855,29 @@ internal class TargetDeck(
     }
 
     private suspend fun powerOff() {
-        val why = link.switchOff()
-        problem = why?.let(::switchOffProblem)
-        Diag.log("targets", "${target.id}: switch off ${if (why == null) "done" else "failed: $why"}")
+        val answer = link.switchOff()
+        problem = switchOffProblem(answer)
+        offSinceTheLastConnect = true
+        Diag.log("targets", "${target.id}: switch off answered $answer")
     }
 
-    private fun switchOffProblem(why: String): Problem = TroubleWords.problem(
-        target.label,
-        TargetTrouble(TroubleKind.WONT_WAKE, reason = "❌ ${target.label} didn't switch off: $why"),
-    )
+    /** Asked for, whatever came of it. A start that was already linking then does not go on. */
+    @Volatile private var offSinceTheLastConnect = false
+
+    /** Not shown any more once the device is known to be asleep. */
+    private var notSwitchedOff: Problem? = null
+
+    private fun switchOffProblem(answer: OffAnswer): Problem? {
+        val words = when (answer) {
+            OffAnswer.Off -> null
+            OffAnswer.Asked -> "⚠️ ${target.label} was asked to switch off, but it does not say whether it is off"
+            is OffAnswer.Failed -> "❌ ${target.label} didn't switch off: ${answer.why}"
+        }
+        notSwitchedOff = words?.let {
+            TroubleWords.problem(target.label, TargetTrouble(TroubleKind.WONT_WAKE, reason = it))
+        }
+        return notSwitchedOff
+    }
 
     private suspend fun armSleep(ask: TargetSleepAsk) {
         if (ask.onlySwitchOff) {
@@ -1315,7 +1343,10 @@ internal class TargetDeck(
         val linked = held && !(needsLink && heldLinkIsGone(because))
         val began = clock()
         val connects = !linked && needsLink
-        if (connects) sending.connects()
+        if (connects) {
+            offSinceTheLastConnect = false
+            sending.connects()
+        }
         val ahead = if (connects) link.connect() else null
         if (connects) sending.connected(ahead != null)
         val connectedFor = clock() - began
@@ -2110,6 +2141,8 @@ internal class TargetDeck(
                 startsApp = false,
                 canSwitchOff = false,
                 powerNote = null,
+                alsoWakes = null,
+                shownOn = null,
                 captions = TargetCaptions(captionChoice.on, captionChoice.language),
                 ranOut = ended,
                 skips = skips.saved(),
@@ -2218,9 +2251,6 @@ private const val UNREACHABLE_BRAKE_AFTER = 3
 
 private val PLAY_AGAIN_ACTIONS =
     setOf(TargetAction.PLAY, TargetAction.NEXT, TargetAction.PREVIOUS, TargetAction.JUMP, TargetAction.STOP)
-
-private val STARTING_ACTIONS =
-    setOf(TargetAction.PLAY, TargetAction.NEXT, TargetAction.PREVIOUS, TargetAction.JUMP, TargetAction.WAKE)
 
 private fun TargetQueueRequest.playables(random: Random, targetId: String): List<PlayableItem> = items
     .mapNotNull { backup ->
