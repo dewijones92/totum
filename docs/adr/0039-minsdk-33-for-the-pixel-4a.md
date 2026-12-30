@@ -1,5 +1,6 @@
 ---
 title: The floor is Android 13 (minSdk 33), so Totum runs on a Pixel 4a
+in_short: Which Android versions Totum runs on, and why the oldest is Android 13 (minSdk 33)
 kind: adr
 status: accepted
 updated: 2026-10-14

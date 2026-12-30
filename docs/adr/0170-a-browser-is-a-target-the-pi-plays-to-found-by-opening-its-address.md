@@ -1,5 +1,6 @@
 ---
 title: A browser is a target the Pi plays to, found by opening the Pi's address; Play on… says how a device comes on
+in_short: How a browser becomes a device to play on, and what decides the colour of a device
 kind: adr
 status: accepted
 updated: 2026-12-24

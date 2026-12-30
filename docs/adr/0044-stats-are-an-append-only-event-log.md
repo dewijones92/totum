@@ -1,5 +1,6 @@
 ---
 title: Stats are an append-only event log, aggregated when the page opens
+in_short: Where the stats come from: a log that only grows, not the database
 kind: adr
 status: accepted
 updated: 2026-12-25

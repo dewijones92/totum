@@ -1,5 +1,6 @@
 ---
 title: A download asks sound or video, and which quality
+in_short: What a download asks (sound or video, which quality), what it remembers and how to be asked again
 kind: adr
 status: accepted
 updated: 2026-12-04

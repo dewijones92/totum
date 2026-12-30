@@ -1,5 +1,6 @@
 ---
 title: One sort and filter menu everywhere; a queue sort changes the play order
+in_short: What sorts and filters every list, and why sorting a queue changes the play order
 kind: adr
 status: accepted
 updated: 2026-12-28

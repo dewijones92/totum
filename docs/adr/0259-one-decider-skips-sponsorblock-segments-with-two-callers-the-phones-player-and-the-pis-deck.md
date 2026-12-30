@@ -1,5 +1,6 @@
 ---
 title: One decider skips SponsorBlock segments, with two callers, the phone's player and the Pi's deck
+in_short: What decides which SponsorBlock segments are skipped, on the phone and on a TV
 kind: adr
 status: accepted
 updated: 2026-12-24

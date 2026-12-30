@@ -1,5 +1,6 @@
 ---
 title: Exsurge et Disce is a side-quest module
+in_short: Where the alarm and its lessons live: a module of their own, apart from the rest of Totum
 kind: adr
 status: accepted
 updated: 2026-10-01

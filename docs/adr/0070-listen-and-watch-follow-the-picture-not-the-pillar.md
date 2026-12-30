@@ -1,5 +1,6 @@
 ---
 title: Listen and Watch follow whether the item has a picture, not which pillar it came from
+in_short: What decides whether Listen and Watch are offered: whether the item has a picture
 kind: adr
 status: accepted
 updated: 2026-11-07

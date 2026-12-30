@@ -1,5 +1,6 @@
 ---
 title: The actions of a whole list come back with a small scroll up
+in_short: What brings the actions of a whole list back when you are deep in it
 kind: adr
 status: accepted
 updated: 2026-12-28

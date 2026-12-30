@@ -1,5 +1,6 @@
 ---
 title: The player says everything about the item
+in_short: Where the facts about an item come from (About this), for every kind of item
 kind: adr
 status: accepted
 updated: 2026-12-04

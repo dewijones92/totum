@@ -1,5 +1,6 @@
 ---
 title: A target is anything the Pi plays to, and each has its own queue
+in_short: Which device plays what: a play goes to the chosen target (phone, TV or speaker), and each target has a queue of its own
 kind: adr
 status: accepted
 updated: 2026-11-28

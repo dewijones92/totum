@@ -1,5 +1,6 @@
 ---
 title: One queue page and one set of edits, for the phone and every device
+in_short: What changes a queue: one set of edits and one page, for the phone and every device
 kind: adr
 status: accepted
 updated: 2026-12-26

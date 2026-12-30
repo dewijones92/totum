@@ -1,5 +1,6 @@
 ---
 title: Every casting change is played to real receivers
+in_short: Which TV receivers every casting change is tested against, and where
 kind: adr
 status: accepted
 updated: 2026-12-28

@@ -1,5 +1,6 @@
 ---
 title: DLNA and AirPlay devices are two more controls behind the one cast player, fed one more route of the one stream server
+in_short: How a DLNA or an AirPlay device is played to, and how to add one more protocol
 kind: adr
 status: accepted
 updated: 2026-12-25

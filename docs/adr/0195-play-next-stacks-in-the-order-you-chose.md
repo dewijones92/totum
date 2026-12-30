@@ -1,5 +1,6 @@
 ---
 title: Play next stacks in the order you chose it, behind the last play next
+in_short: Where Play next puts an item when several were put next
 kind: adr
 status: accepted
 updated: 2026-12-12

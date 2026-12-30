@@ -300,6 +300,8 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the docs check compares with main
 
       # `tools` is a success only when every part of it was, so the gates below ask for it.
       - name: Set up the gate's tools

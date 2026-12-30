@@ -1,5 +1,6 @@
 ---
 title: Every row says whether you follow its channel or show, and the mark subscribes
+in_short: What decides the ✅, ➕ or ❔ beside a channel or a show, and what a tap on it does
 kind: adr
 status: accepted
 updated: 2026-11-07

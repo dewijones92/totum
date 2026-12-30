@@ -1,5 +1,6 @@
 ---
 title: A friend's Chromecast fetches home-only items from the home server, by a link scoped to one cast session
+in_short: How a Chromecast in a friend's house plays what only the home server has, and why that link may carry a key
 kind: adr
 status: accepted
 updated: 2026-11-28

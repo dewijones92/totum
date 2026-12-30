@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the docs check compares with main
 
       - name: Set up the gate's tools
         id: tools

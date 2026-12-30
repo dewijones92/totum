@@ -1,5 +1,6 @@
 ---
 title: A running Jellyfin app is a target the Pi drives by item id, and it takes only Jellyfin items
+in_short: How the Jellyfin app on a TV is played to: by the item's id, and only with Jellyfin items
 kind: adr
 status: accepted
 updated: 2026-11-20

@@ -1,5 +1,6 @@
 ---
 title: Extras fold to one line, and a title row keeps few actions beside one More menu
+in_short: What goes in a title row, in its More menu, and in an extra that folds to one line
 kind: adr
 status: accepted
 updated: 2026-12-28

@@ -1,5 +1,6 @@
 ---
 title: GPL-3.0, and reports go to the Pi only from a phone signed in to the home server
+in_short: Which licence Totum has, and which phones may send reports to the Pi
 kind: adr
 status: accepted
 updated: 2026-11-07

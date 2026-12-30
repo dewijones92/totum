@@ -1,5 +1,6 @@
 ---
 title: Switching to video is made fast by caching and readying, not by changing the extractor
+in_short: What makes the change from sound to video fast: what is kept, and what is looked up before the tap
 kind: adr
 status: accepted
 updated: 2026-10-06

@@ -1,5 +1,6 @@
 ---
 title: Exsurge's voice is an alarm, not media
+in_short: Why Exsurge speaks through its own MediaPlayer: its voice is an alarm and must sound when media is silent
 kind: adr
 status: accepted
 updated: 2026-10-01

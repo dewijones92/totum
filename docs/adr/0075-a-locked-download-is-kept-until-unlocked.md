@@ -1,5 +1,6 @@
 ---
 title: A locked download is kept until it is unlocked
+in_short: What stops a download from being deleted: its lock, in one place for every delete
 kind: adr
 status: accepted
 updated: 2026-10-22

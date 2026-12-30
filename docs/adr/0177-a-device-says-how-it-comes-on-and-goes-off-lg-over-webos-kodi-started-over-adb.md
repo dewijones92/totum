@@ -1,5 +1,6 @@
 ---
 title: A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb
+in_short: What switches a TV or a stick on and off, and which way each one needs
 kind: adr
 status: accepted
 updated: 2026-12-30

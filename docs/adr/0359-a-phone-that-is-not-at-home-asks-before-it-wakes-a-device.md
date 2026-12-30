@@ -1,5 +1,6 @@
 ---
 title: A phone that is not at home asks before it wakes a device, and a wake can be taken back
+in_short: When the phone asks before it wakes a TV, and how a wake is taken back
 kind: adr
 status: accepted
 updated: 2026-12-30

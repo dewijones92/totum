@@ -1,5 +1,6 @@
 ---
 title: The AI service decides each caller's tools
+in_short: What decides which tools an AI caller may use: one table in the AI service
 kind: adr
 status: accepted
 updated: 2026-11-06

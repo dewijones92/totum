@@ -1,5 +1,6 @@
 ---
 title: A page opened over a list keeps the list's place
+in_short: What keeps your place in a list when a page opens over it
 kind: adr
 status: accepted
 updated: 2026-12-29

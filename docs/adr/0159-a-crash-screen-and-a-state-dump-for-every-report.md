@@ -1,5 +1,6 @@
 ---
 title: A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report
+in_short: What a crash or a report sends, to whom, and what is cut out of it first
 kind: adr
 status: accepted
 updated: 2026-12-25

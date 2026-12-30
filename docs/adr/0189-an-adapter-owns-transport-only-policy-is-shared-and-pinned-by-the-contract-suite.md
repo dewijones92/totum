@@ -1,5 +1,6 @@
 ---
 title: An adapter owns transport only; policy is shared and pinned by the contract suite
+in_short: What belongs in an engine adapter and what in totum_ytdlp.py, and which test holds every engine to it
 kind: adr
 status: accepted
 updated: 2026-12-25

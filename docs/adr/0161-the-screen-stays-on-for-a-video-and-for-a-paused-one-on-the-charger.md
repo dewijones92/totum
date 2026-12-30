@@ -1,5 +1,6 @@
 ---
 title: The screen stays on for a video playing, and for a paused full-screen video only while charging
+in_short: When the screen stays on for a video
 kind: adr
 status: accepted
 updated: 2026-11-14

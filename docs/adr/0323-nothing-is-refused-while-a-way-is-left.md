@@ -1,5 +1,6 @@
 ---
 title: Nothing is refused while a way is left
+in_short: What decides in which form a film or a song is sent to a device, and what is tried next when it is refused
 kind: adr
 status: accepted
 updated: 2026-12-29

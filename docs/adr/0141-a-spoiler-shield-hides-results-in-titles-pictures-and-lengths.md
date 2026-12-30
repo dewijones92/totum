@@ -1,5 +1,6 @@
 ---
 title: A spoiler shield hides results in titles, pictures and lengths, through one title seam
+in_short: What hides a result in a title, a picture or a length: the spoiler shield, through one title seam
 kind: adr
 status: accepted
 updated: 2026-12-29

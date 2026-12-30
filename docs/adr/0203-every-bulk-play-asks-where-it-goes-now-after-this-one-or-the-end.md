@@ -1,5 +1,6 @@
 ---
 title: Every bulk play asks where it goes: now, after this one, or the end of the queue
+in_short: What asks where a whole list goes: now, after this one, or the end of the queue
 kind: adr
 status: accepted
 updated: 2026-12-12

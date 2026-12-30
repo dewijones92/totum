@@ -1,5 +1,6 @@
 ---
 title: One watch-page parse fills views, date and description everywhere
+in_short: Where the views, the date and the description of an item come from
 kind: adr
 status: accepted
 updated: 2026-12-24

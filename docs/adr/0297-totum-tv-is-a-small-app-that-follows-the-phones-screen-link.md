@@ -1,5 +1,6 @@
 ---
 title: Totum TV is a small app that follows the phone's screen link
+in_short: What Totum TV is, how it is paired and what it plays
 kind: adr
 status: accepted
 updated: 2026-12-29

@@ -1,5 +1,6 @@
 ---
 title: A message is told where every word of it can be read
+in_short: What decides how a message is shown (a page's bar or a toast), how long it stays and which one comes first
 kind: adr
 status: accepted
 updated: 2026-12-26

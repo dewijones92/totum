@@ -1,5 +1,6 @@
 ---
 title: The side quests look Roman and bold, with laurel gold that only they use
+in_short: How the side quests look, and why only they use the laurel gold
 kind: adr
 status: accepted
 updated: 2026-10-14

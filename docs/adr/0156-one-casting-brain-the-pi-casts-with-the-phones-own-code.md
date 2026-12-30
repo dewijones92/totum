@@ -1,5 +1,6 @@
 ---
 title: One casting brain, the Pi casts with the phone's own code
+in_short: What sends a stream to a TV or a speaker: one casting brain, the same code on the phone and the Pi
 kind: adr
 status: accepted
 updated: 2026-12-04

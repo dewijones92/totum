@@ -1,5 +1,6 @@
 ---
 title: Every state string starts with an emoji, and nothing spoken carries one
+in_short: Why every state string starts with an emoji, and where none may stand
 kind: adr
 status: accepted
 updated: 2026-12-04

@@ -1,5 +1,6 @@
 ---
 title: The cast and sound code lives in two JVM modules the Pi shares
+in_short: Why the phone and the Pi share the cast, video and sound code, and which modules hold it
 kind: adr
 status: accepted
 updated: 2026-11-06

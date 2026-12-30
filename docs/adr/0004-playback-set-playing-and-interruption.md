@@ -1,5 +1,6 @@
 ---
 title: Playback gets setPlaying and an interruption
+in_short: How an alarm or a reminder pauses what plays and lets it go on afterwards
 kind: adr
 status: accepted
 updated: 2026-10-06

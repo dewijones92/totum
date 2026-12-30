@@ -1,5 +1,6 @@
 ---
 title: An AI service on the Pi, and health the Pi judges
+in_short: What does every AI call: one service on the Pi, with Haiku only, that logs each call
 kind: adr
 status: accepted
 updated: 2026-12-29

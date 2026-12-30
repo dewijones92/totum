@@ -19,7 +19,7 @@
 
 ## Checklist
 
-- [ ] Docs, ADRs and `docs/decisions.md` updated in the same change
+- [ ] Docs and ADRs updated in the same change, each row in its own file (ADR 364)
 - [ ] Decisions log their reason (`dewidebug`); state strings start with an emoji (ADR 43)
 - [ ] Nothing secret or personal, and no file over 5 MB (hard stop 5)
 - [ ] `review-pr` reviewed the latest commit, and every finding was fixed or answered

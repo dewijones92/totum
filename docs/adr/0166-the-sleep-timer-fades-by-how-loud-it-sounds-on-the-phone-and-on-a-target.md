@@ -1,5 +1,6 @@
 ---
 title: The sleep timer fades by how loud it sounds, on the phone and on a Pi target
+in_short: How the sleep timer fades the sound, on the phone and on a TV or a speaker
 kind: adr
 status: accepted
 updated: 2026-11-14

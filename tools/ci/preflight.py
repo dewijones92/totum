@@ -53,7 +53,7 @@ Checks, cheapest first:
     `networkStatus::isMetered`, which is the same answer today and a second path tomorrow.
 13. `tools/emulator/small-screen-itest.sh` runs on the signed-in emulator, so it never installs, uninstalls,
     clears data or runs gradle (hard stop 1) and always resets the screen size and density on exit.
-14. A docs index row's test status (`docs/todos/_index.md`, `docs/features/_index.md`, and Aerarium's) agrees with the
+14. A docs index row's test status (`docs/features/_index.md`, and Aerarium's) agrees with the
     `status:` line of the one file it links to: "tests owed" against "tests written" is a stale claim in one of them.
     Sixteen rows had drifted that way by 2026-12-12.
 15. `docs/architecture.md` names every module `settings.gradle.kts` includes (`:lib:sabr` and `:lib:ytdlp-process` had not
@@ -94,9 +94,12 @@ Checks, cheapest first:
 24. An example written like the name of a download (a title, a year or a season, 1080p, a source or a codec) has a title
     from `EXAMPLE_TITLES`: made up, or in the public domain. This repo is public, and its examples name no real film or
     show. It reads such names only: a real title on its own is for the writer and the reviewer to see.
+25. An ADR, a decision, a todo and a file about tests carry their own row in their front matter, no ADR number is there
+    twice, and from 2027-01-03 the old shared tables get no new rows (ADR 364). `tools/docs/index.py` holds the rules.
 """
 import argparse
 import fnmatch
+import importlib.util
 import json
 import pathlib
 import re
@@ -214,6 +217,7 @@ PYTHON_TEST_GLOBS = [
     "**/src/test/python/*_test.py",
     "server/**/*_test.py",
     "tools/handoff/**/test_*.py",
+    "tools/docs/*_test.py",
     "tools/formats/*_test.py",
     "tools/pi/*_test.py",
     "tools/soak/*_test.py",
@@ -1330,7 +1334,7 @@ def check_session_getters_are_asked_on_the_main_thread() -> int:
     return len(problems)
 
 
-STATUS_INDEXES = ("docs/todos/_index.md", "docs/features/_index.md", "aerarium/docs/todos/_index.md", "aerarium/docs/features/_index.md")
+STATUS_INDEXES = ("docs/features/_index.md", "aerarium/docs/features/_index.md")
 MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 TESTS_PART = re.compile(r"tests?\s+written\s+in\s+part", re.I)
 TESTS_WRITTEN = re.compile(r"tests?\s+written", re.I)
@@ -1410,6 +1414,20 @@ def check_index_statuses_agree_with_their_files() -> int:
     if not problems:
         print("  ok: every docs index row agrees with its file about tests")
     return problems
+
+
+def check_docs_carry_their_own_rows() -> int:
+    spec = importlib.util.spec_from_file_location("docs_index", ROOT / "tools/docs/index.py")
+    index = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(index)
+    wrong, late = index.problems_here(ROOT)
+    for problem in wrong:
+        fail(problem)
+    for problem in late:
+        print(f"  ⚠️ {problem}. This is red from {index.NO_NEW_ROWS_FROM}")
+    if not wrong:
+        print("  ok: the docs carry their own rows")
+    return len(wrong)
 
 
 SETTINGS_GRADLE = ROOT / "settings.gradle.kts"
@@ -1764,6 +1782,7 @@ def main() -> int:
     problems += check_sound_never_ends_in_a_best_film()
     problems += check_small_screen_script_stays_safe()
     problems += check_index_statuses_agree_with_their_files()
+    problems += check_docs_carry_their_own_rows()
     problems += check_architecture_names_every_module()
     problems += check_no_file_that_must_not_be_pushed()
     problems += check_required_checks_always_report()

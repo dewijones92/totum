@@ -1,5 +1,6 @@
 ---
 title: Casting fixes from the diagnostics of 7 to 11 November
+in_short: How far back and forward skip on every player, and when a stalled cast steps down to a lower quality
 kind: adr
 status: accepted
 updated: 2026-12-08

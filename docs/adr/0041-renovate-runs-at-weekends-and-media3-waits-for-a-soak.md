@@ -1,5 +1,6 @@
 ---
 title: Renovate runs at weekends, merges only its own green PRs, and Media3 waits for a soak
+in_short: Who updates the dependencies, when, and which updates wait for a person
 kind: adr
 status: accepted
 updated: 2026-12-24

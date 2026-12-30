@@ -1,5 +1,6 @@
 ---
 title: Play on… is one choice that remembers the last device, offered everywhere, with home devices always listed
+in_short: What decides which device plays: Play on…, one choice that remembers the last device and holds for every play from any tab
 kind: adr
 status: accepted
 updated: 2026-12-30

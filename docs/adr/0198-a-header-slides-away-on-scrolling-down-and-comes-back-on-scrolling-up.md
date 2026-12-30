@@ -1,5 +1,6 @@
 ---
 title: A header slides away on scrolling down and comes back on scrolling up, from one place
+in_short: What makes a list's header slide away and come back
 kind: adr
 status: accepted
 updated: 2026-12-28

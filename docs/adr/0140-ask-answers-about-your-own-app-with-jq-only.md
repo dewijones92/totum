@@ -1,5 +1,6 @@
 ---
 title: Ask answers about your own app with jq only, and keeps the data away from the web
+in_short: What Ask may see of the app, and why that never reaches the web
 kind: adr
 status: accepted
 updated: 2026-12-29

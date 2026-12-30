@@ -1,5 +1,6 @@
 ---
 title: The UI does no work per playback tick
+in_short: Why nothing in the UI may work on every playback tick, and what to read in its place
 kind: adr
 status: accepted
 updated: 2026-12-25

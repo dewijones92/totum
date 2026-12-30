@@ -1,5 +1,6 @@
 ---
 title: Each device has its own home-server token, and no link carries one
+in_short: How the phone proves itself to the home server: one token for each device, only in a header, never in a link
 kind: adr
 status: accepted
 updated: 2026-12-29

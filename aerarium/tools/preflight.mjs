@@ -56,10 +56,11 @@ for (const f of docs) {
   }
 }
 
-const adrIndex = read('docs/adr/_index.md');
-for (const f of docs.filter((f) => /^docs\/adr\/\d{4}-.+\.md$/.test(f))) {
-  if (!adrIndex.includes(basename(f)))
-    fail('ADR index', `${f} is not linked from docs/adr/_index.md`);
+try {
+  const said = execFileSync('python3', ['../tools/docs/index.py', 'check'], { encoding: 'utf8' });
+  console.info(said.trim());
+} catch (e) {
+  fail('docs tables', e.stdout || e.message);
 }
 const featureIndex = read('docs/features/_index.md');
 for (const f of docs.filter((f) => f.startsWith('docs/features/') && !f.endsWith('_index.md'))) {
@@ -68,10 +69,9 @@ for (const f of docs.filter((f) => f.startsWith('docs/features/') && !f.endsWith
 }
 
 const specs = files.filter((f) => /^e2e\/[^/]+\.spec\.ts$/.test(f)).map((f) => basename(f));
-const testsIndex = read('docs/tests/_index.md');
+const testsDocs = docs.filter((f) => f.startsWith('docs/tests/')).map(read).join('\n');
 for (const spec of specs) {
-  if (!testsIndex.includes(spec))
-    fail('test map', `e2e/${spec} is not described in docs/tests/_index.md`);
+  if (!testsDocs.includes(spec)) fail('test map', `e2e/${spec} is not described in docs/tests/`);
 }
 
 const rootClaude = existsSync('../CLAUDE.md') ? read('../CLAUDE.md') : '';

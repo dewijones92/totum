@@ -1,5 +1,6 @@
 ---
 title: A reminder kit shared by the side quests
+in_short: What every reminder and alarm is built from: the one reminder kit
 kind: adr
 status: accepted
 updated: 2026-10-07

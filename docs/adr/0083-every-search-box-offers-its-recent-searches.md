@@ -1,5 +1,6 @@
 ---
 title: Every search box offers its recent searches
+in_short: What keeps the recent searches of every search box, and when a search is kept
 kind: adr
 status: accepted
 updated: 2026-12-24
