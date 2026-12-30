@@ -94,6 +94,7 @@ interface AppPreferences {
     fun setShuffleIncludeShorts(include: Boolean)
     fun setShuffleRandomStarts(randomStarts: Boolean)
     fun setCopyHomeOnWifi(enabled: Boolean)
+    fun setAskWhoTalks(enabled: Boolean)
 
     fun setSharePlaylists(enabled: Boolean)
     fun setPlaybackMode(mode: PlaybackMode)
@@ -180,6 +181,8 @@ interface AppPreferences {
         val shuffleIncludeShorts: Boolean = false,
         val shuffleRandomStarts: Boolean = false,
         val copyHomeOnWifi: Boolean = false,
+        /** The AI at home may read short pieces of transcripts, to tell whether several people talk (ADR 343). */
+        val askWhoTalks: Boolean = true,
         val sharePlaylists: Boolean = true,
         /**
          * Which items feeds show, by progress. Global rather than per-feed: "hide what I have
@@ -268,6 +271,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             shuffleIncludeShorts = prefs.getBoolean(KEY_SHUFFLE_INCLUDE_SHORTS, false),
             shuffleRandomStarts = prefs.getBoolean(KEY_SHUFFLE_RANDOM_STARTS, false),
             copyHomeOnWifi = prefs.getBoolean(KEY_COPY_HOME_ON_WIFI, false),
+            askWhoTalks = prefs.getBoolean(KEY_ASK_WHO_TALKS, true),
             sharePlaylists = prefs.getBoolean(KEY_SHARE_PLAYLISTS, true),
             playbackMode = prefs.getString(KEY_PLAYBACK_MODE, null)
                 ?.let { name -> runCatching { PlaybackMode.valueOf(name) }.getOrNull() }
@@ -405,6 +409,9 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         change("shuffleRandomStarts", randomStarts, { putBoolean(KEY_SHUFFLE_RANDOM_STARTS, randomStarts) }) {
             it.copy(shuffleRandomStarts = randomStarts)
         }
+
+    override fun setAskWhoTalks(enabled: Boolean): Unit =
+        change("askWhoTalks", enabled, { putBoolean(KEY_ASK_WHO_TALKS, enabled) }) { it.copy(askWhoTalks = enabled) }
 
     override fun setCopyHomeOnWifi(enabled: Boolean): Unit =
         change("copyHomeOnWifi", enabled, { putBoolean(KEY_COPY_HOME_ON_WIFI, enabled) }) {
@@ -575,6 +582,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         const val KEY_SHUFFLE_INCLUDE_SHORTS = "shuffle_include_shorts"
         const val KEY_SHUFFLE_RANDOM_STARTS = "shuffle_random_starts"
         const val KEY_COPY_HOME_ON_WIFI = "copy_home_on_wifi"
+        const val KEY_ASK_WHO_TALKS = "ask_who_talks"
         const val KEY_SHARE_PLAYLISTS = "share_playlists"
         const val KEY_MEDIA_FILTER = "media_filter"
         const val KEY_SKIP_CATEGORIES = "skip_categories"
@@ -631,6 +639,8 @@ class InMemoryAppPreferences : AppPreferences {
     override fun setShuffleRandomStarts(randomStarts: Boolean) =
         _settings.update { it.copy(shuffleRandomStarts = randomStarts) }
     override fun setCopyHomeOnWifi(enabled: Boolean) = _settings.update { it.copy(copyHomeOnWifi = enabled) }
+
+    override fun setAskWhoTalks(enabled: Boolean) = _settings.update { it.copy(askWhoTalks = enabled) }
 
     override fun setSharePlaylists(enabled: Boolean) = _settings.update { it.copy(sharePlaylists = enabled) }
     override fun setSkipCategories(categories: Set<SkipCategory>) =

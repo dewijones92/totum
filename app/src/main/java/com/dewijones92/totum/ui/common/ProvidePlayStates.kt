@@ -80,6 +80,7 @@ internal fun ProvidePlayStates(
         LocalAlbumYears provides container.albumYears,
         LocalItemLabels provides labels,
         LocalLabelBook provides container.labelBook,
+        LocalVoicesNotes provides container.voicesNotes,
         LocalLengthBackfill provides container.lengthBackfill,
     ) {
         ProvideSpoilerShield(container) {
