@@ -37,7 +37,12 @@ public class TvCalls(
             ask(path, TvPairingOffer.serializer()).then { TvAnswer.Yes(PinAsked(it, tv.id)) }
         }
 
-    public fun finishPairing(asked: PinAsked, phoneId: String, pin: String): TvAnswer<String> {
+    public fun finishPairing(
+        asked: PinAsked,
+        phoneId: String,
+        pin: String,
+        choice: StayChoice? = null,
+    ): TvAnswer<String> {
         val salt = TvWire.bytes(asked.offer.salt)
         val key = TvWire.bytes(asked.offer.key)
         if (salt == null || key == null) return TvAnswer.Silent(NONSENSE)
@@ -47,9 +52,11 @@ public class TvCalls(
         }
         val path = TvWire.path(
             TvWire.PAIR_FINISH,
-            "attempt" to asked.offer.attempt,
-            "key" to TvWire.hex(proof.clientPublicKey),
-            "proof" to TvWire.hex(proof.clientProof),
+            listOf(
+                "attempt" to asked.offer.attempt,
+                "key" to TvWire.hex(proof.clientPublicKey),
+                "proof" to TvWire.hex(proof.clientProof),
+            ) + choice.said(),
         )
         return ask(path, TvPairingProof.serializer()).then { theirs ->
             val said = TvWire.bytes(theirs.proof) ?: ByteArray(0)
@@ -62,18 +69,24 @@ public class TvCalls(
         }
     }
 
-    public fun invite(phoneId: String, secret: String, screenPort: Int, expect: (String) -> Unit): TvAnswer<Unit> =
+    public fun invite(
+        phoneId: String,
+        secret: String,
+        screenPort: Int,
+        choice: StayChoice? = null,
+        expect: (String) -> Unit,
+    ): TvAnswer<Unit> =
         aboutOneWeUnderstand().then { provenBy(secret, phoneId) }.then { given ->
             val path = TvWire.path(
                 TvWire.COME,
-                "phone" to phoneId,
-                "port" to screenPort.toString(),
-                "once" to given.once,
+                listOf("phone" to phoneId, "port" to screenPort.toString(), "once" to given.once) + choice.said(),
             )
             val signed = path + TvWire.SIGNATURE + TvKeys.sign(secret, "GET $path")
             expect(TvKeys.screenKey(secret, given.once))
             ask(signed, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
         }
+
+    private fun StayChoice?.said(): List<Pair<String, String>> = listOfNotNull(this?.let { TvWire.STAY to it.word })
 
     private fun provenBy(secret: String, phoneId: String): TvAnswer<TvOnce> {
         val dare = TvPairing.randomId()

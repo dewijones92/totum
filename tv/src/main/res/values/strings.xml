@@ -13,15 +13,15 @@
     <string name="waiting_not_allowed">🔒 Totum TV may not use the local network, so no phone can find it.</string>
     <string name="waiting_others">🏠 Other apps can also send to this TV, over DLNA</string>
     <string name="waiting_allow">🔓 Allow it</string>
-    <plurals name="waiting_forget">
-        <item quantity="one">🗑️ Forget the phone paired with this TV</item>
-        <item quantity="other">🗑️ Forget the %1$d phones paired with this TV</item>
-    </plurals>
-    <string name="waiting_forget_sure">⚠️ Press again to forget. They will need a new PIN.</string>
 
     <string name="settings_open">⚙️ Settings</string>
     <string name="settings_title">⚙️ Settings</string>
     <string name="settings_back">⬅️ Back</string>
+    <string name="forget_everything">👋 Forget everything here</string>
+    <string name="forget_everything_sure">⚠️ Press again. Every phone then needs a new PIN, and every other device has to be allowed again.</string>
+    <string name="phone_forget">🗑️ Forget %1$s</string>
+    <string name="phone_forget_visit">🗑️ Forget %1$s (👋 a visit, over by itself on %2$s at the latest)</string>
+    <string name="phone_forget_sure">⚠️ Press again to forget. It will need a new PIN.</string>
     <string name="others_on">✅ Other apps may send to this TV: on</string>
     <string name="others_off">⬜ Other apps may send to this TV: off</string>
     <string name="others_off_sure">⚠️ Press again to switch it off. Then only paired phones can play here.</string>

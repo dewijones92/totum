@@ -48,7 +48,8 @@ class TvActivity : ComponentActivity() {
                     ready = home.ready,
                     others = home.others,
                     onAllow = ::ask,
-                    onForgetPhones = home.receiver::forgetPhones,
+                    onForgetEverything = home.receiver::forgetEverything,
+                    onForgetPhone = home.receiver::forget,
                     onForget = home.receiver.others::forget,
                     onAnswer = home.receiver.others::answer,
                 )
