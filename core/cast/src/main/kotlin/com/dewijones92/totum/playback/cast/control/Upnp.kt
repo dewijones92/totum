@@ -16,6 +16,9 @@ public class UpnpAnswer(public val status: Int, public val body: String)
 public interface UpnpHttp {
     public fun get(url: String): UpnpAnswer
     public fun post(url: String, headers: Map<String, String>, body: String): UpnpAnswer
+
+    /** The same way out of the phone, for a question that may not take longer than this. */
+    public fun within(timeoutMs: Int): UpnpHttp = this
 }
 
 public class JdkUpnpHttp(
@@ -29,6 +32,9 @@ public class JdkUpnpHttp(
 
     override fun post(url: String, headers: Map<String, String>, body: String): UpnpAnswer =
         exchange(url, "POST", headers, body)
+
+    override fun within(timeoutMs: Int): UpnpHttp =
+        JdkUpnpHttp(timeoutMs, minOf(connectMs, timeoutMs), followsRedirects, openConnection)
 
     private fun exchange(url: String, method: String, headers: Map<String, String>, body: String?): UpnpAnswer {
         val connection = openConnection(URL(url))
