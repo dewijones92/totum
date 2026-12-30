@@ -33,6 +33,8 @@ LOOKS_BACK = 20
 CLEARLY_LOUDER_DB = 8
 # A receiver has two pieces of four seconds ahead, so what it gets without being sent the film again is heard later.
 HEARD_WITHIN_S = 8
+# Whether a film gets the screen can be a matter of milliseconds, so one new choice shows little.
+CHOICES_IN_A_ROW = ("⚪ Off", "🔊 Auto") * 3
 
 
 class Covered(Exception):
@@ -216,6 +218,11 @@ def asked_for_at(log):
 def times_sent_again(log):
     """How often Totum sent what plays there once more because of a new choice, by its own log."""
     return len(re.findall(r"\[cast\] dewidebug \S+: sent again, because ", log))
+
+
+def times_given(log):
+    """How often Totum gave a receiver something new over DLNA, by its own log."""
+    return len(re.findall(r"\[cast-target\] .*: DLNA load sent as ", log))
 
 
 def crash_in(log, mark):
@@ -645,6 +652,27 @@ class Bench:
         wait_for(lambda: f"the button still says {self.hands.says(TOTUM, 'Boost · ')}",
                  lambda: self.hands.says(TOTUM, "^Boost · 🔊 Auto$"), 15)
 
+    def every_new_choice_keeps_the_picture(self):
+        """A receiver that is sent the film again can play its sound and leave the last picture of the old one standing.
+        It says that it plays then, so only its screen shows it."""
+        stood = []
+        for number, choice in enumerate(CHOICES_IN_A_ROW, 1):
+            given = times_given(self.totum_wrote())
+            before = wait_for("the film shows no second", self.film_second)
+            self.hands.press_further_down(TOTUM, "^Boost · ", "the boost button", lambda: None)
+            self.hands.press(TOTUM, f"^{choice}$", f"the choice {choice}")
+            wait_for(f"Totum did not send the film again for choice {number}, {choice}",
+                     lambda: times_given(self.totum_wrote()) > given, 15)
+            try:
+                now = self.film_runs()
+                self.note(f"new choice {number}, {choice}: pressed at second {before}, the picture moves on from {now}")
+            except Red as why:
+                stood.append(number)
+                self.note(f"new choice {number}, {choice}: pressed at second {before}, and then {why}")
+                self.keep(f"no picture after new choice {number}")
+        if stood:
+            raise Red(f"{len(stood)} of {len(CHOICES_IN_A_ROW)} new choices left the picture standing: {stood}")
+
     def a_queue_of_two_goes_on_by_itself(self):
         if self.last_was_red:
             self.fresh()
@@ -749,11 +777,12 @@ class Bench:
     def run(self, rounds):
         only_where_counted = [self.a_slow_receiver_tapped_twice_gets_the_song_once]
         journeys = [self.a_song_plays, self.a_boost_is_heard_in_the_same_film,
-                    self.a_film_plays_with_its_picture, self.pause_jump_and_leave_the_app,
+                    self.every_new_choice_keeps_the_picture, self.a_film_plays_with_its_picture, self.pause_jump_and_leave_the_app,
                     self.let_go_of_the_receiver, self.a_queue_of_two_goes_on_by_itself,
                     *(only_where_counted if self.receiver.counts_what_it_is_given else []),
                     self.an_item_that_is_gone_is_passed_over, self.after_the_last_item_nothing_starts_again]
-        goes_on_from = {self.pause_jump_and_leave_the_app: self.a_film_plays_with_its_picture,
+        goes_on_from = {self.every_new_choice_keeps_the_picture: self.a_boost_is_heard_in_the_same_film,
+                        self.pause_jump_and_leave_the_app: self.a_film_plays_with_its_picture,
                         self.let_go_of_the_receiver: self.a_film_plays_with_its_picture,
                         self.after_the_last_item_nothing_starts_again: self.an_item_that_is_gone_is_passed_over}
         came_through = {}

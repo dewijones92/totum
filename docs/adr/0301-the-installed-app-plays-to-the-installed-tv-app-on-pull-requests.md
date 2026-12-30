@@ -33,7 +33,9 @@ screen. `tools/ci/real-apps/driver.py` plays these journeys, in the order a pers
 8. after the last item nothing starts again, on the receiver or on the phone, also when the receiver is let go;
 9. the volume boost, pressed while a quiet film plays there, makes that film louder, from the same place (played second,
    [ADR 351](0351-a-new-choice-is-heard-on-the-tv-at-once.md), 29 Dec 2026). Android's own notes of what it plays (`dumpsys media.audio_flinger`) say how
-   loud it is. The film has DTS sound, because Totum makes that sound itself; the boost cannot be in an original file.
+   loud it is. The film has DTS sound, because Totum makes that sound itself; the boost cannot be in an original file;
+10. six new choices one after the other in that film: after each the picture moves on (played third, 30 Dec 2026). A TV can say that it plays, play the
+   sound, and leave the last picture standing, so only its screen shows it. It is a matter of milliseconds, so one choice shows it seldom.
 
 - **What counts is what the receiver does.** The film has its own second painted in it, so a picture of the screen says that the film is there, where it is and
   that it moves. Android says which app's sound runs. Our log is kept to explain a red, and never asked whether it plays. It is asked one thing: whether
