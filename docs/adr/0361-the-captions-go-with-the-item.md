@@ -12,8 +12,8 @@ updated: 2026-12-30
 
 ## Context
 
-Dewi had listened to an item on a TV and then pressed Watch. The film came as its original, without captions, and the button said that they
-were on. Two things went wrong:
+You listen to an item on a TV and then press Watch. The film came as its original, without captions, and the button said that they were on. Two
+things went wrong:
 
 - **The TV was told too late.** An item is loaded the moment it is set, and the player is told the language of the captions just after that. While
   you listen, the text track of the player is switched off, because there is nothing to show words on. The part that sends to a TV read that as
