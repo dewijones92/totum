@@ -18,7 +18,7 @@ internal class TvVisits(
 
     /** Playing is use, and so is whatever somebody asks for. A phone that is only connected is not. */
     fun sees(session: TvSession, playing: Boolean) {
-        if (session.wasAsked() || playing) lastUse[session.phoneId] = today()
+        if (session.asked.getAndSet(false) || playing) lastUse[session.phoneId] = today()
     }
 
     /** The phone lets go, so what was seen since the last note is written down now. */

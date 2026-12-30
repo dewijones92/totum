@@ -83,7 +83,9 @@ internal class TvSession(
     @Volatile var refused: TvFailure? = null
         private set
 
-    private val asked = AtomicBoolean()
+    /** Somebody did something since this was last put back: on the phone, or with the remote. */
+    val asked = AtomicBoolean()
+
     private val over = AtomicBoolean()
     private val reportWaits = AtomicBoolean()
     private val desk = Executors.newSingleThreadScheduledExecutor { r ->
@@ -109,9 +111,6 @@ internal class TvSession(
             }
         }
     }
-
-    /** Whether somebody did something since the last time this was read: on the phone, or with the remote. */
-    fun wasAsked(): Boolean = asked.getAndSet(false)
 
     fun ask(action: String, otherwise: () -> Unit) = onDesk {
         asked.set(true)
