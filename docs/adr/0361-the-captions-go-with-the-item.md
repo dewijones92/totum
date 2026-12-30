@@ -53,7 +53,11 @@ without words, and 0.7 s later again with them. In the version before it, it wen
 
 ## Consequences
 
-- SCREENS-MEASURED
+- The receiver matrix has a film with captions, whose words come and go every four seconds, and looks for them on the screen: at the start, at a
+  kept place, after a seek, and when it follows its own sound. They were there on CastBay over DLNA (in the pieces, for it says that it reads no
+  files), on Kodi for Android and on Ubuntu's Kodi (the original, with a file beside it).
+- CastBay over AirPlay does not show them. It never asks for the captions in the list, and over DLNA it shows those of the same list. The matrix
+  has it as a known gap. The button is lit there, because they were sent, and a report says that they were not fetched.
 - With captions on, a film goes to AirPlay as pieces that the phone makes, and not as its original file.
 - Not seen: any real TV. A device that says that it reads subtitle files and does not show them is not found out: the button is lit.
 - The TV app still [shows no captions](../todos/the-tv-app-shows-no-captions.md), and the button says so.

@@ -53,7 +53,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     init {
         player.tellsWhatItSendsTo(
             SendingRecorder(Said(receiver.name)) { all ->
-                toldOfCaptions = all.lastOrNull { it.itemId != null }?.captions
+                toldOfCaptions = all.maxByOrNull { it.startedAtMs }?.captions
             },
         )
         control.onEnded = { ended += it }
@@ -123,8 +123,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
     private fun requestFor(kind: Kind, at: Long): PlayRequest = when (kind) {
         Kind.SONG -> request("song", "song.m4a", at)
-        Kind.SAVED_FILM -> request("saved", "video.mp4", at)
-        Kind.FILM_WITH_CAPTIONS -> request("captions", "video.mp4", at).copy(cast = withCaptions())
+        Kind.SAVED_FILM, Kind.FILM_WITH_CAPTIONS ->
+            request("saved", "video.mp4", at).copy(cast = withCaptions().takeIf { kind == Kind.FILM_WITH_CAPTIONS })
         Kind.KARAOKE -> request("karaoke", "", at).copy(url = web("video.mp4"))
         Kind.PHONE_VIDEO -> request("camera", "camera.mp4", at)
         Kind.UPRIGHT_VIDEO -> request("upright", "upright.mp4", at)

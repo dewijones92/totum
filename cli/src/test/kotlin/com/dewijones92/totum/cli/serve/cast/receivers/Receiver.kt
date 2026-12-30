@@ -106,7 +106,14 @@ internal class CastBay : Receiver {
 
 internal class CastBayOverAirPlay : Receiver {
     override val name = "CastBay over AirPlay"
-    override val gaps = listOf(Gap(setOf(Kind.PHOTO), Step.entries.toSet(), "Totum sends no photo over AirPlay yet"))
+    override val gaps = listOf(
+        Gap(setOf(Kind.PHOTO), Step.entries.toSet(), "Totum sends no photo over AirPlay yet"),
+        Gap(
+            setOf(Kind.FILM_WITH_CAPTIONS),
+            Step.entries.toSet(),
+            "CastBay never asks for the captions in a list over AirPlay; it shows those of the same list over DLNA",
+        ),
+    )
     override val decoder = EmulatorDecoder()
 
     override fun control() = AirPlayControl("127.0.0.1", name, wanted("TOTUM_AIRPLAY_PORT").toInt())

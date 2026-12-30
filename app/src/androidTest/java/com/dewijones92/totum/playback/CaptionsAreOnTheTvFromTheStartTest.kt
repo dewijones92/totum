@@ -46,6 +46,7 @@ class CaptionsAreOnTheTvFromTheStartTest {
     private val film = File(context.cacheDir, "a-film-with-captions.mp4")
     private val captions = listOf("en", "cy").associateWith { File(context.cacheDir, "a-film.$it.vtt") }
     private val tvs = mutableListOf<FakeRenderer>()
+    private val thisTest = "${System.nanoTime()}"
 
     @Before
     fun aFilmWithCaptionsInTwoLanguages() {
@@ -61,9 +62,7 @@ class CaptionsAreOnTheTvFromTheStartTest {
     @After
     fun letGo() {
         controller.disconnectNearby()
-        eventually("the phone has it back, so that the next TV does not get it", SLOW_MS) {
-            controller.nearbyConnection.value == null
-        }
+        eventually("the TV is let go", SLOW_MS) { controller.nearbyConnection.value == null }
         instrumentation.runOnMainSync {
             controller.player?.stop()
             controller.player?.clearMediaItems()
@@ -211,7 +210,8 @@ class CaptionsAreOnTheTvFromTheStartTest {
         val looks = object : Player.Listener {
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
                 val player = controller.player ?: return
-                (0 until player.mediaItemCount).map(player::getMediaItemAt).find { it.mediaId == id }?.let(seen::set)
+                val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+                items.find { it.mediaId == titleOf(id) }?.let(seen::set)
             }
         }
         instrumentation.runOnMainSync { controller.player!!.addListener(looks) }
@@ -258,21 +258,28 @@ class CaptionsAreOnTheTvFromTheStartTest {
     }
 
     private fun item(id: String) = MediaItem(
-        id = MediaItemId(id),
+        id = MediaItemId(titleOf(id)),
         sourceId = SourceId("test"),
-        title = "A film with captions",
+        title = titleOf(id),
         publishedAt = null,
         duration = null,
         mediaUrl = null,
     )
 
-    private fun FakeRenderer.sent(): Int = count(LOAD)
+    /** Totum gives a TV the last item again when it connects, so each test has titles of its own. */
+    private fun titleOf(id: String) = "$id-$thisTest"
+
+    private fun FakeRenderer.loads() = synchronized(calls) {
+        calls.filter { it.action == LOAD && thisTest in it.args["CurrentURIMetaData"].orEmpty() }
+    }
+
+    private fun FakeRenderer.sent(): Int = loads().size
 
     /** Once, for a second sending makes the film start, stop and start again. */
     private fun assertSentOnceMore(tv: FakeRenderer, before: Int, words: String?) {
         eventually("the TV is sent the film", SLOW_MS) { tv.sent() > before }
         Thread.sleep(LONGER_THAN_A_SECOND_SENDING_MS)
-        val sent = synchronized(tv.calls) { tv.calls.filter { it.action == LOAD } }.drop(before)
+        val sent = tv.loads().drop(before)
         val wanted = listOf(words?.let { "The words are $it." })
         assertEquals("the words it was given at each sending", wanted, sent.map { wordsIn(it.args) })
     }
