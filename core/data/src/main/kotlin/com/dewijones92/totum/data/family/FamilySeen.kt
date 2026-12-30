@@ -10,10 +10,11 @@ internal class FamilySeen(val secret: String, private val elapsed: () -> Long) {
     val turn = Mutex()
 
     /** What was told before this can be from before they agreed, in words of another secret. */
-    val sinceMs = elapsed()
+    private val sinceMs = elapsed()
 
     @Volatile
     var refusesUs = false
+        private set
 
     @Volatile
     var once = ""
@@ -30,6 +31,11 @@ internal class FamilySeen(val secret: String, private val elapsed: () -> Long) {
 
     @Volatile
     private var toldAtMs = 0L
+
+    /** Whether what the device told at [toldAtMs] could be opened. */
+    fun opened(opens: Boolean, toldAtMs: Long?) {
+        if (opens || toldAtMs != null && toldAtMs >= sinceMs) refusesUs = !opens
+    }
 
     /** The runs of the app there that ended. What comes from one of them is old, whatever it says. */
     private val runsBefore = ArrayDeque<String>()

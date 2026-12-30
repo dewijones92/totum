@@ -21,10 +21,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 
 /** What the phone did here, for whoever looks at this device. */
@@ -100,7 +102,11 @@ public class FamilyTablet(
         val teller = launch {
             combine(changes, device.asked, watched) { _, _, looks -> looks }.conflate().collect { looks ->
                 tell(onlyWhatMatters = !looks)
-                delay(if (looks) BETWEEN_TELLS_MS else BETWEEN_QUIET_TELLS_MS)
+                if (looks) {
+                    delay(BETWEEN_TELLS_MS)
+                } else {
+                    withTimeoutOrNull(BETWEEN_QUIET_TELLS_MS) { watched.first { it } }
+                }
             }
         }
         var failures = 0

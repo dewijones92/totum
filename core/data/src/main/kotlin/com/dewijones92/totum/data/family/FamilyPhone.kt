@@ -117,9 +117,8 @@ public class FamilyPhone(
         if (sight.once.isNotEmpty()) view.once = sight.once
         val seal = FamilySeal(device.secret)
         val told = sight.now ?: return
-        val toldSinceWeLook = sight.toldAgoMs?.let { at - it >= view.sinceMs } == true
-        val opens = withContext(working) { seal.open(FamilySeal.Of.STATE, told.once, told.parts) } != null
-        if (opens || toldSinceWeLook) view.refusesUs = !opens
+        val toldAt = sight.toldAgoMs?.let { at - it }
+        view.opened(withContext(working) { seal.open(FamilySeal.Of.STATE, told.once, told.parts) } != null, toldAt)
         val now = withContext(working) { seal.read(FamilySeal.Of.STATE, told, FamilyNow.serializer()) } ?: return
         if (view.isOld(now)) return
         val rows = sight.rows?.let {
@@ -127,7 +126,7 @@ public class FamilyPhone(
         }
         if (rows != null) view.rows = rows
         if (!now.tooLong && view.rows?.revision != now.state.revision) return
-        view.take(now, at - (sight.toldAgoMs ?: 0))
+        view.take(now, toldAt ?: at)
         if (now.over) {
             forget(device.id)
             Diag.log(TAG, "dewidebug this phone controls ${device.id} no more: ended there")
