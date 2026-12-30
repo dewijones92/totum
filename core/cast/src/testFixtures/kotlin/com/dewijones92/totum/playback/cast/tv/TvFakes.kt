@@ -13,7 +13,8 @@ public class FakeMemory : TvMemory {
         kept += phone
     }
 
-    override fun renew(phone: PairedPhone): Unit = kept.replaceAll { if (it.id == phone.id) phone else it }
+    override fun renew(phoneId: String, change: (PairedPhone) -> PairedPhone): Unit =
+        kept.replaceAll { if (it.id == phoneId) change(it) else it }
 
     override fun forget(phoneId: String) {
         kept.removeIf { it.id == phoneId }

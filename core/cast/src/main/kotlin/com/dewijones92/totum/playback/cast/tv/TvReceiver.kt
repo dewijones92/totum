@@ -12,6 +12,7 @@ public sealed interface TvFace {
         val name: String,
         val phones: List<KnownPhone> = emptyList(),
         val lost: String? = null,
+        val home: TvAtHome = TvAtHome.NOT_LET_IN,
     ) : TvFace
 
     public data class Pairing(val shown: TvPairingShown) : TvFace
@@ -21,7 +22,7 @@ public sealed interface TvFace {
     public data class Ready(
         val phone: String,
         val coming: Boolean = false,
-        val fromAnotherApp: Boolean = false,
+        val from: TvFrom = TvFrom.PHONE,
     ) : TvFace
 
     public data class Playing(
@@ -30,9 +31,14 @@ public sealed interface TvFace {
         val by: String?,
         val now: TvPlayerNow,
         val coming: Boolean = false,
-        val fromAnotherApp: Boolean = false,
+        val from: TvFrom = TvFrom.PHONE,
     ) : TvFace
 }
+
+public enum class TvFrom { PHONE, HOME, ANOTHER_APP }
+
+/** Whether this TV can be played on from home, with no phone there (ADR 332). */
+public enum class TvAtHome { NOT_LET_IN, IN_TOUCH, OUT_OF_TOUCH, NO_LONGER_LET_IN }
 
 public enum class TvKey { PLAY_PAUSE, PLAY, PAUSE, BACK, FORWARD, PREVIOUS, NEXT }
 
@@ -41,6 +47,7 @@ public class TvReceiver(
     private val facts: () -> TvFacts,
     private val player: TvPlayer,
     private val timings: TvTimings = TvTimings(),
+    private val homeTimings: TvTimings = TvTimings.HOME,
     private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MS },
     private val today: () -> Long = System::currentTimeMillis,
     newPin: () -> String = TvPairing::randomPin,
@@ -57,8 +64,29 @@ public class TvReceiver(
     private var lookedAtMs = 0L
 
     private val drawing = Any()
+    private val floor = TvFloor(player, lock = this)
+    private val home = TvHomeLine(
+        memory = memory,
+        facts = facts,
+        clock = clock,
+        floor = floor,
+        timings = homeTimings,
+        onPlays = {
+            synchronized(this) {
+                Diag.log(TAG, "dewidebug what plays comes from home now [a phone was here=${session != null}]")
+                others.aPhoneComes()
+                session?.leave()
+            }
+            draw()
+        },
+        onChange = ::draw,
+    )
 
-    public val others: OtherApps = OtherApps(senders, player, clock, ::unlessAPhoneIsHere, ::draw)
+    public val others: OtherApps = OtherApps(senders, floor.forOthers(), clock, ::unlessSomebodyIsHere, ::draw)
+
+    /** The one that a person at the TV sees and steers. */
+    private val inFront: TvSession?
+        get() = session?.takeIf { it.loaded != null } ?: home.inFront ?: session
 
     private val pairing = TvPairing(
         tvId = { facts().id },
@@ -66,7 +94,7 @@ public class TvReceiver(
         clock = clock,
         whyNotNow = {
             when {
-                session?.loaded != null || others.isPlaying -> TvRefusal.BUSY
+                session?.loaded != null || home.isPlaying || others.isPlaying -> TvRefusal.BUSY
                 !onScreen() -> TvRefusal.NOT_ON_SCREEN
                 else -> null
             }
@@ -79,11 +107,12 @@ public class TvReceiver(
     )
 
     private val port = TvPort(
-        about = { facts().let { TvAbout(it.id, it.name, TvWire.VERSION, TvWire.OLDEST_UNDERSTOOD) } },
+        about = { facts().let { TvAbout(it.id, it.name, TvWire.VERSION, TvWire.OLDEST_UNDERSTOOD, home = true) } },
         pairing = pairing,
         memory = memory,
         clock = clock,
         today = today,
+        onLetIn = home::letIn,
         onInvited = ::invited,
     )
 
@@ -92,10 +121,12 @@ public class TvReceiver(
     public fun start(preferredPort: Int = TvWire.PORT): Int {
         player.onChange = {
             session?.reportSoon()
+            home.reportSoon()
             others.onHeard()
             draw()
         }
         endVisits()
+        home.open()
         val bound = server.start(preferredPort)
         Diag.log(TAG, "dewidebug this TV waits for a phone on port $bound [paired phones=${memory.phones().size}]")
         draw()
@@ -106,12 +137,13 @@ public class TvReceiver(
         server.stop()
         pairing.cancel()
         session?.leave()
+        home.close()
         others.letGo()
     }
 
     public fun leave(): Boolean {
         if (pairing.cancel()) return true
-        val current = session ?: return others.leave()
+        val current = inFront ?: return others.leave()
         current.leave()
         return true
     }
@@ -131,6 +163,7 @@ public class TvReceiver(
         val phone = memory.phones().firstOrNull { it.id == phoneId } ?: return
         Diag.log(TAG, "dewidebug ${phone.inLogs} is forgotten")
         memory.forget(phoneId)
+        home.settle()
         session?.takeIf { it.phoneId == phoneId }?.leave()
         if (lost == phone.name) lost = null
         draw()
@@ -138,10 +171,12 @@ public class TvReceiver(
 
     private fun endVisits() {
         lookedAtMs = clock()
+        home.settle()
         val now = today()
         memory.phones().forEach { phone ->
             val before = phone.visit ?: return@forEach
-            val visit = if (session?.phoneId == phone.id) before.usedAt(now) else before
+            val inUse = session?.phoneId == phone.id || home.playsFor(phone.id)
+            val visit = if (inUse) before.usedAt(now) else before
             when {
                 visit.isOver(now) -> {
                     val began = (now - visit.beganMs) / MS_PER_MIN
@@ -149,7 +184,7 @@ public class TvReceiver(
                     Diag.log(TAG, "dewidebug the visit of ${phone.inLogs} is over [min=$began, quiet=$quiet]")
                     forget(phone.id)
                 }
-                visit.usedMs - before.usedMs >= NOTES_USE_MS -> memory.renew(phone.with(visit))
+                visit.usedMs - before.usedMs >= NOTES_USE_MS -> memory.renew(phone.id) { it.with(visit) }
             }
         }
     }
@@ -162,8 +197,9 @@ public class TvReceiver(
     }
 
     public fun press(key: TvKey): Boolean {
-        val current = session ?: return others.press(key)
+        val current = inFront ?: return others.press(key)
         if (current.loaded == null) return false
+        val player = current.player
         val playing = player.now().playing
         when (key) {
             TvKey.PLAY_PAUSE -> current.ask("playpause") { if (playing) player.pause() else player.play() }
@@ -183,12 +219,12 @@ public class TvReceiver(
         session = null
         before?.leave()
         others.aPhoneComes()
-        player.stop()
+        if (!home.holds) player.stop()
         lost = null
         pairing.cancel()
         val next = TvSession(
             line = TvLine(PhoneWay(invitation), facts(), player::canPlay),
-            player = player,
+            player = floor.seat(isHome = false, onTakes = home::reportSoon),
             timings = timings,
             clock = clock,
             onChange = ::draw,
@@ -204,13 +240,13 @@ public class TvReceiver(
         if (session !== ended) return
         session = null
         lost = ended.phone.takeIf { why == TvOver.LOST }
-        player.stop()
+        ended.player.stop()
         draw()
     }
 
     @Synchronized
-    private fun unlessAPhoneIsHere(work: () -> Unit): Boolean {
-        val free = session == null && pairingShown == null
+    private fun unlessSomebodyIsHere(work: () -> Unit): Boolean {
+        val free = session == null && pairingShown == null && !home.isPlaying
         if (free) work()
         return free
     }
@@ -218,12 +254,13 @@ public class TvReceiver(
     private fun draw(): Unit = synchronized(drawing) { onFace(face()) }
 
     private fun face(): TvFace {
-        val current = session
+        val current = inFront
         val shown = pairingShown
         val loaded = current?.loaded
         return when {
             shown != null -> TvFace.Pairing(shown)
-            current == null -> others.face ?: TvFace.Waiting(facts().name, memory.phones().map { it.known }, lost)
+            current == null ->
+                others.face ?: TvFace.Waiting(facts().name, memory.phones().map { it.known }, lost, home.standing)
             loaded == null -> TvFace.Ready(current.phone, current.coming)
             else -> playing(current, loaded)
         }
@@ -231,9 +268,10 @@ public class TvReceiver(
 
     private fun playing(current: TvSession, loaded: TvLoad): TvFace {
         val said = current.phoneNow?.takeIf { it.here && it.title.isNotBlank() }
-        val now = player.now()
+        val now = current.player.now()
         val shown = current.refused?.let { now.copy(playing = false, buffering = false, failure = it) } ?: now
-        return TvFace.Playing(current.phone, said?.title ?: loaded.title, said?.by, shown, current.coming)
+        val from = if (current.homeKey == null) TvFrom.PHONE else TvFrom.HOME
+        return TvFace.Playing(current.phone, said?.title ?: loaded.title, said?.by, shown, current.coming, from)
     }
 
     internal companion object {

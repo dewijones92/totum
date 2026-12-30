@@ -17,6 +17,7 @@ public class TvPort(
     private val memory: TvMemory,
     clock: () -> Long = System::currentTimeMillis,
     private val today: () -> Long = System::currentTimeMillis,
+    private val onLetIn: (PairedPhone, HomeKey) -> Unit = { _, _ -> },
     private val onInvited: (TvInvitation) -> Unit,
 ) {
     private val numbers = OneUseNumbers(clock)
@@ -31,6 +32,7 @@ public class TvPort(
             path == TvWire.PAIR_FINISH -> pairFinish(query)
             path == TvWire.ONCE -> once(request, query)
             path == TvWire.COME -> come(request, query)
+            path == TvWire.HOME -> home(request, query)
             else -> no(TvNo(TvRefusal.NOT_UNDERSTOOD.name))
         }
     }
@@ -96,13 +98,33 @@ public class TvPort(
         return yes("{}")
     }
 
+    private fun home(request: HttpRequest, query: Map<String, String>): HttpReply {
+        val phone = phoneOf(query) ?: return no(TvNo(TvRefusal.NOT_PAIRED.name))
+        val sealed = TvSeal(phone.secret, SealedTo.THE_TV, SealedFor.HOME_KEY)
+        val opened = sealed.open(query["once"].orEmpty(), query["sealed"].orEmpty(), numbers)
+        val key = (opened as? Unsealed.Yes)?.let { HomeKey.read(it.text) }
+        val refusal = when {
+            opened == Unsealed.No.NOT_FROM_THE_PAIRED_ONE -> TvRefusal.NOT_PAIRED
+            opened == Unsealed.No.USED_OR_TOO_OLD -> TvRefusal.TOO_LATE
+            key == null -> TvRefusal.NOT_UNDERSTOOD
+            else -> null
+        }
+        if (key == null || refusal != null) {
+            Diag.warn(TAG, "dewidebug ${request.from} would let this TV play from home, but: $refusal")
+            return no(TvNo((refusal ?: TvRefusal.NOT_UNDERSTOOD).name))
+        }
+        Diag.log(TAG, "dewidebug ${phone.inLogs} lets this TV play from home, with no phone there")
+        onLetIn(phone, key)
+        return yes("{}")
+    }
+
     private fun keepsWhatItSays(phone: PairedPhone, query: Map<String, String>): PairedPhone {
         val now = phone.called(StayChoice.of(query[TvWire.STAY]), today())
         if (now.visit == phone.visit) return phone
         if ((now.visit == null) != (phone.visit == null)) {
             Diag.log(TAG, "dewidebug \"${phone.name}\" says whose TV this is [visit=${now.visit != null}]")
         }
-        memory.renew(now)
+        memory.renew(phone.id) { it.with(now.visit) }
         return now
     }
 

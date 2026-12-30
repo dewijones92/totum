@@ -246,6 +246,7 @@ public object Http {
     internal const val NO_CONTENT: Int = 204
     public const val PARTIAL: Int = 206
     internal const val CLIENT_ERROR: Int = 400
+    internal const val UNAUTHORIZED: Int = 401
     public const val FORBIDDEN: Int = 403
     internal const val CONFLICT: Int = 409
     internal const val LENGTH_REQUIRED: Int = 411

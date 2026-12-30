@@ -6,6 +6,7 @@ import com.dewijones92.totum.playback.cast.tv.TV_ID
 import com.dewijones92.totum.playback.cast.tv.TvAnswer
 import com.dewijones92.totum.playback.cast.tv.TvCalls
 import com.dewijones92.totum.playback.cast.tv.TvFace
+import com.dewijones92.totum.playback.cast.tv.TvFrom
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvKey
 import com.dewijones92.totum.playback.cast.tv.TvRefusal
@@ -57,7 +58,7 @@ class OtherAppsPlayHereTest {
         assertTrue("nobody can convert it for this device", load.playWhatYouCan)
         val face = tv.face as TvFace.Playing
         assertEquals("A test film", face.title)
-        assertTrue(face.fromAnotherApp)
+        assertEquals(TvFrom.ANOTHER_APP, face.from)
         assertEquals("PLAYING", friend.state)
     }
 

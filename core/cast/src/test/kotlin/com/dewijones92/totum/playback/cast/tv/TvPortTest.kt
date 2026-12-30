@@ -12,12 +12,14 @@ class TvPortTest {
     private var now = 1_000_000L
     private val memory = FakeMemory().apply { keep(PairedPhone("a", "Phone a", "secret-a")) }
     private val invitations = mutableListOf<TvInvitation>()
+    private val letIn = mutableListOf<Pair<String, HomeKey>>()
     private val port = TvPort(
         about = { TvAbout(TV_ID, "A test TV") },
         pairing = TvPairing({ TV_ID }, memory, { now }) {},
         memory = memory,
         clock = { now },
         today = { now },
+        onLetIn = { phone, key -> letIn += phone.id to key },
         onInvited = invitations::add,
     )
 
@@ -117,6 +119,56 @@ class TvPortTest {
         refused(call, why = "TOO_LATE")
     }
 
+    private fun home(
+        once: String = once(),
+        secret: String = "secret-a",
+        phone: String = "a",
+        text: String = HomeKey.of("https://home.test", TOKEN)!!.written(),
+        to: SealedTo = SealedTo.THE_TV,
+    ): String {
+        val sealed = TvSeal(secret, to, SealedFor.HOME_KEY).seal(once, text)
+        return TvWire.path(TvWire.HOME, "phone" to phone, "once" to once, "sealed" to sealed)
+    }
+
+    private fun letsNobodyIn(path: String, why: String) {
+        refused(path, why = why)
+        assertTrue("$letIn", letIn.isEmpty())
+    }
+
+    @Test
+    fun `a paired phone hands over what opens home, sealed, and it counts once`() {
+        val call = home()
+        assertFalse(TOKEN in call || "home.test" in call)
+
+        assertEquals(200, ask(call).first)
+
+        val (phone, key) = letIn.single()
+        assertEquals(listOf("a", "https://home.test", TOKEN), listOf(phone, key.address, key.token))
+        letIn.clear()
+        letsNobodyIn(call, why = "TOO_LATE")
+    }
+
+    @Test
+    fun `what opens home is refused from anybody else, changed on the way, or too late`() {
+        letsNobodyIn(home(phone = "b"), why = "NOT_PAIRED")
+        letsNobodyIn(home(secret = "secret-b"), why = "NOT_PAIRED")
+        letsNobodyIn(home(to = SealedTo.THE_PHONE), why = "NOT_PAIRED")
+        letsNobodyIn(home().let { it.dropLast(1) + if (it.last() == '0') '1' else '0' }, why = "NOT_PAIRED")
+        letsNobodyIn(home().replace(Regex("once=[^&]*"), "once=${once()}"), why = "NOT_PAIRED")
+        letsNobodyIn(TvWire.path(TvWire.HOME, "phone" to "a"), why = "NOT_PAIRED")
+        letsNobodyIn(home(once = "a number it never gave"), why = "TOO_LATE")
+        val late = home()
+        now += OneUseNumbers.LASTS_MS
+        letsNobodyIn(late, why = "TOO_LATE")
+    }
+
+    @Test
+    fun `an address that is not safe is never called, though a paired phone sealed it`() {
+        val plain = """{"address":"http://home.test","token":"$TOKEN"}"""
+        letsNobodyIn(home(text = plain), why = "NOT_UNDERSTOOD")
+        letsNobodyIn(home(text = "nonsense"), why = "NOT_UNDERSTOOD")
+    }
+
     @Test
     fun `an unknown phone, a wrong secret and a changed call are all refused alike`() {
         assertEquals("the paired phone's own call is let in", 200, ask(come()).first)
@@ -166,5 +218,9 @@ class TvPortTest {
         assertFalse(door.enter(local))
         door.left()
         assertTrue(door.enter(local))
+    }
+
+    private companion object {
+        const val TOKEN = "a-token-made-for-this-test"
     }
 }

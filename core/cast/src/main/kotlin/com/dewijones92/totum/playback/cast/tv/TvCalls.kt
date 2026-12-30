@@ -86,6 +86,26 @@ public class TvCalls(
             ask(signed, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
         }
 
+    /**
+     * Lets the TV play from home with no phone there. [key] is asked for once the TV has proved that it is the one of
+     * this pairing and that it knows what to do with it, so that none is made for nothing.
+     */
+    public fun letPlayFromHome(
+        phoneId: String,
+        secret: String,
+        key: () -> TvAnswer<HomeKey>,
+    ): TvAnswer<Unit> =
+        aboutOneWeUnderstand()
+            .then { if (it.home) TvAnswer.Yes(it) else TvAnswer.No(TvRefusal.TV_TOO_OLD) }
+            .then { provenBy(secret, phoneId) }
+            .then { given ->
+                key().then { made ->
+                    val sealed = TvSeal(secret, SealedTo.THE_TV, SealedFor.HOME_KEY).seal(given.once, made.written())
+                    val path = TvWire.path(TvWire.HOME, "phone" to phoneId, "once" to given.once, "sealed" to sealed)
+                    ask(path, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
+                }
+            }
+
     private fun StayChoice?.said(): List<Pair<String, String>> = listOfNotNull(this?.let { TvWire.STAY to it.word })
 
     private fun provenBy(secret: String, phoneId: String): TvAnswer<TvOnce> {
