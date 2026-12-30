@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Backlog
@@ -26,6 +26,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A DLNA TV that says goodbye stays in the list for a while](a-tv-that-says-goodbye-stays-in-the-list-for-a-while.md) | casting | low | open 2026-12-28 (needs a socket that listens) |
 | [Ask can look at some of several equal rows](ask-looks-at-some-of-several-equal-rows.md) | ask | low | open 2026-12-29 |
 | [The labels of items long gone stay in the database](labels-of-items-long-gone-stay-in-the-database.md) | labels | low | open 2026-12-29 |
+| [The morning job's line in Settings keeps what the AI got wrong](the-morning-jobs-line-keeps-what-the-ai-got-wrong.md) | diagnostics | low | open 2026-12-30 |
 | [A karaoke song cannot be saved on the phone](a-karaoke-song-cannot-be-saved-on-the-phone.md) | karaoke/downloads | medium | open 2026-12-26 |
 | [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | ✅ done 2026-12-28 (ADR 305) |
 | [Karaoke on the Pi's devices](karaoke-on-the-pis-devices.md) | karaoke/pi | medium | done 2026-12-29 (ADR 330; not tried on the real Pi) |
