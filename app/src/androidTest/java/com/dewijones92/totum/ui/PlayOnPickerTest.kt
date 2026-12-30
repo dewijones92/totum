@@ -114,7 +114,7 @@ class PlayOnPickerTest {
 
         PhoneInHand.eventually { PhoneInHand.whereOnTheScreen("📱 This phone ▾") != null }
         compose.onNodeWithTag(PLAY_ON_OPTION_PREFIX + "bar").assertDoesNotExist()
-        val pressed = PhoneInHand.pressAsAScreenReader("📱 This phone ▾")
+        val pressed = PhoneInHand.eventually { PhoneInHand.pressAsAScreenReader("📱 This phone ▾") }
 
         assertTrue("the chip that opens the list is offered to a screen reader as something to press", pressed)
         compose.onNodeWithTag(PLAY_ON_OPTION_PREFIX + "bar").assertIsDisplayed()
