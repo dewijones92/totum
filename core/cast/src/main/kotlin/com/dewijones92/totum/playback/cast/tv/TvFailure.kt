@@ -36,6 +36,7 @@ public enum class TvTeller(internal val tv: String) {
     THE_TV("this TV"),
     THE_PHONE("the TV"),
     THE_TV_ABOUT_ANOTHER_APP("this TV"),
+    THE_HOME_SERVER("the TV"),
     ;
 
     internal val phone: String
@@ -43,13 +44,22 @@ public enum class TvTeller(internal val tv: String) {
             THE_TV -> "the phone"
             THE_PHONE -> DeviceWord.thisDevice
             THE_TV_ABOUT_ANOTHER_APP -> "the device that sent it"
+            THE_HOME_SERVER -> "your phone"
         }
 
-    internal val source: String get() = if (this == THE_TV_ABOUT_ANOTHER_APP) "the place it comes from" else phone
+    internal val source: String
+        get() = when (this) {
+            THE_TV_ABOUT_ANOTHER_APP -> "the place it comes from"
+            THE_HOME_SERVER -> "the home server"
+            THE_TV, THE_PHONE -> phone
+        }
+
+    internal val owner: String get() = if (this == THE_HOME_SERVER) source else phone
 
     internal val reaches: String
         get() = when (this) {
             THE_TV_ABOUT_ANOTHER_APP -> "Is this TV online, and is $phone on the same Wi-Fi?"
+            THE_HOME_SERVER -> "Is the TV online?"
             THE_TV, THE_PHONE -> "Are both on the same Wi-Fi, and is no VPN on $phone in the way?"
         }
 }
@@ -98,7 +108,7 @@ public fun TvFailure.words(by: TvTeller): TvFailureWords {
         )
         TvFailure.Kind.NOT_FROM_THE_PHONE -> TvFailureWords(
             "$tv did not open it",
-            "the file is not at an address of $phone",
+            "the file is not at an address of ${by.owner}",
             "Is Totum up to date on both?",
         )
         TvFailure.Kind.NOT_ON_SCREEN -> TvFailureWords(

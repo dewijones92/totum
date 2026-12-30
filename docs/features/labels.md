@@ -3,7 +3,7 @@ title: Who talks, and what is a clip
 kind: feature
 status: shipped
 area: both
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Who talks, and what is a clip
@@ -23,7 +23,7 @@ has the rules, their marks and why some of them are silent.
 - **From the AI at home**: Settings → "👥 Ask the AI at home who talks", on. When the phone is signed in to the home server, Haiku reads about
   1,000 characters from the middle of the transcript of what comes next in the queue, and says whether several people talk. It never gets the
   parts SponsorBlock marks, the title, or anything of your own files. At most 30 transcripts and 100 pieces a day, and not on mobile data.
-  Only "several" is shown.
+  It rests for a day after YouTube said "slow down", and for an hour when the home server gives no answer. Only "several" is shown.
 - **While it charges**: Settings → "🏷️ Work out labels while it charges", on. On the charger, on Wi-Fi and while nobody uses Totum, it reads the
   descriptions of up to 200 videos of the queue a night, the biggest channels first, and up to 100 transcripts. "#shorts" videos get their length, so
   that the short ones count as shorts. The switch says how far it is, why it waits, and what the last night brought.

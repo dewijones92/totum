@@ -117,14 +117,22 @@ transcript to the AI on the home server (Haiku at low effort, task `voices`, cal
 - SponsorBlock itself is asked by the first five letters of a hash ([ADR 16](0016-downloads-keep-sponsor-segments.md)).
 
 **When**: what comes next in the queue, one item after the other with 20 seconds between them, once an item. At most 30 transcripts are
-fetched and 100 pieces sent a day, never on mobile data. Captions already on the phone come first. YouTube's "slow down" or "not a bot" ends
-the day. The switch "👥 Ask the AI at home who talks" is on, and does nothing without a sign-in to the home server. A home server that does
-not know the question yet gets one line in the log and is asked again the next day. A piece that got no answer stays in memory, so that
-asking again fetches no captions again. All of it, the file with the notes too, runs beside the main thread.
+fetched and 100 pieces sent a day, never on mobile data or without internet. Captions already on the phone come first. The switch "👥 Ask the AI
+at home who talks" is on, and does nothing without a sign-in to the home server. All of it, the file with the notes too, runs beside the main
+thread.
+
+- **A round** starts a minute after the queue moved on, the connection became one that may be used, the switch went on or somebody signed in. One
+  runs at a time. It looks at the queue again before each item, so a queue that was replaced does not use up the day.
+- **YouTube's "slow down" or "not a bot"**, to whatever Totum asked, ends it for a day from that moment. The gate can wait a short pause out
+  within one call, so the moment is written down as it happens (`PoliteGate.refusedAt`, `BotBackOff.refusedAt`) and an app that starts again knows it.
+- **A home server that gives no answer** is left alone for an hour, and then a round starts by itself. The piece stays in memory, so that no
+  captions are fetched twice. A piece without an answer twice goes behind the others. One that does not know the question yet is asked the next day.
+- **An item without a transcript** is looked at again after 14 days, or after one when it came out in the last two: automatic captions can be late.
 
 **What is shown**: only "several". "One person" and "unsure" are noted as asked (`VoicesNotes`), and the item page says why there is no label: not
-sure, no transcript, too short, not English, nearly all adverts, or tried again later. The log and a report have numbers only: how it ended, and
-whether the words were automatic captions, captions made by hand or the transcript of the show, so that a report can show how each does.
+sure, no transcript, too short, not English, nearly all adverts, or tried again later. What the asker itself logs, and its part of a report, are
+numbers only: how it ended, and whether the words were automatic captions, captions made by hand or the transcript of the show, so that a report
+can show how each does. The look-ups it uses log the id of the item, as they do for everybody.
 
 ### How it was measured
 
@@ -209,10 +217,10 @@ of the queue. Transcripts go on as by day, with 100 instead of 30.
 **How much.** 200 questions a night for pages and lengths, one every 20 seconds, and 100 transcripts a day; the 100 pieces a day for the AI at home stay. A
 night goes from noon to noon, so midnight does not double it. What a night did not use is gone: after ten days without a charger there are 200 and not 2,000.
 
-**A refusal** ("slow down" or "not a bot") that is in force when Totum looks, before each question, ends it for 24 hours, for descriptions and
-transcripts, by night and by day, also when something else ran into it.
+**A refusal** ("slow down" or "not a bot") ends it for 24 hours from that moment, for descriptions and transcripts, by night and by day, also when
+something else ran into it. There is one such moment, in the notes of who was asked about (`VoicesNotes.restsFromYouTube`, above).
 
-**What is kept**: that time, the count of the night, and which pages were read, all in one file, so a new start of the app changes nothing. It has ids, times
+**What is kept**: the count of the night, and which pages were read, all in one file, so a new start of the app changes nothing. It has ids, times
 and counts, and no words, and is in neither the backup nor a state dump. It is written twice an item: the questions before they are asked, so that the limit
 holds when the app is killed, and how it ended.
 
@@ -233,7 +241,7 @@ and a notification every hour of the night would tell nobody anything that they 
 ## Consequences
 
 - A change of the question, its schema or the size of the piece needs a new measurement and raises `VoicesQuestion.VERSION`. What was
-  answered to an older one is then asked again, within the limits of a day.
+  answered to an older one is then asked again, within the limits of a day. A label stays in sight until the new answer is there.
 - A change of a rule raises `LabelJudge.RULES`, which is part of the feeds' `PARSE_GENERATION`: every feed is then read in full once.
 - A clip does not say of what, and "Play the full one" is not offered: the words do not say it well enough. Comparing the videos themselves could.
 - Each device reads for its own queue. Two devices with the same videos read them twice, because nothing that devices share today carries labels. A label set by

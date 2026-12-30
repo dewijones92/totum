@@ -51,7 +51,6 @@ public data class NightTally(
 public data class PagesNotebook(
     val notes: Map<String, PageNote> = emptyMap(),
     val lastNight: NightTally = NightTally(),
-    val refusedAt: Long = 0,
 ) {
     public fun isRead(id: MediaItemId): Boolean = notes[id.value].let { it != null && it.outcome != PageOutcome.FAILED }
 }
@@ -109,15 +108,6 @@ public class PagesNotes(
         val failures = if (outcome == PageOutcome.FAILED) (notes[id.value]?.failures ?: 0) + 1 else 0
         return copy(notes = notes.noted(id.value, PageNote(outcome, now(), lengthAsked, failures)) { it.at })
     }
-
-    /** YouTube says "slow down" or "not a bot": it is left alone for a day, also when the app starts again. */
-    public suspend fun refused(says: Boolean): Boolean {
-        if (says && !isRefusedIn(read())) notebook.change { it.copy(refusedAt = now()) }
-        return says || isRefusedIn(read())
-    }
-
-    public fun isRefusedIn(book: PagesNotebook): Boolean =
-        book.refusedAt > 0 && now() - book.refusedAt in 0 until 1.days.inWholeMilliseconds
 
     private fun night(): Long =
         Instant.ofEpochMilli(now()).atZone(zone()).minus(HALF_A_DAY).toLocalDate().toEpochDay()

@@ -25,6 +25,9 @@ public enum class VoicesOutcome(public val again: Duration? = null) {
     /** Nearly all of it is adverts, an intro and the like. */
     NEARLY_ALL_SKIPPED,
     NO_TRANSCRIPT(14.days),
+
+    /** The same for something new: automatic captions can come hours after the video. */
+    NO_TRANSCRIPT_YET(1.days),
     TRANSCRIPT_NOT_FETCHED(1.days),
 
     /** Not the same as "it has none": sending the adverts along could give a wrong answer. */
@@ -53,6 +56,7 @@ public data class VoicesNotebook(
     val day: Long = 0,
     val transcripts: Int = 0,
     val pieces: Int = 0,
+    val refusedAt: Long = 0,
 )
 
 public class VoicesNotes(
@@ -97,6 +101,21 @@ public class VoicesNotes(
     public suspend fun countTranscript(): Unit = change { it.copy(transcripts = it.transcripts + 1) }
 
     public suspend fun countPiece(): Unit = change { it.copy(pieces = it.pieces + 1) }
+
+    /** YouTube said "slow down" or "not a bot" at [at]. Written at once, so that an app that is killed keeps it. */
+    public suspend fun refused(at: Long) {
+        if (at > notebook.read().refusedAt) change { it.copy(refusedAt = at) }
+    }
+
+    /** YouTube is left alone for a day after it refused. A moment to come, of a clock set back since, becomes now. */
+    public suspend fun restsFromYouTube(): Boolean {
+        val book = notebook.read()
+        if (book.refusedAt > now()) change { it.copy(refusedAt = now()) }
+        return isRefusedIn(book)
+    }
+
+    public fun isRefusedIn(book: VoicesNotebook): Boolean =
+        book.refusedAt > 0 && now() - book.refusedAt < 1.days.inWholeMilliseconds
 
     private suspend fun change(how: (VoicesNotebook) -> VoicesNotebook) = notebook.change { how(it.on(day())) }
 

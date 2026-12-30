@@ -32,7 +32,8 @@ class VoicesNotesTest {
     }
 
     private val file = AFile()
-    private val now = { 20_000.days.inWholeMilliseconds }
+    private var clock = 20_000.days.inWholeMilliseconds
+    private val now = { clock }
 
     @Test
     fun `a note written before anything was read stands beside those in the file`() = runTest {
@@ -52,6 +53,20 @@ class VoicesNotesTest {
         assertTrue(notes.isDue(MediaItemId("made-up-new")))
         assertEquals(7, notes.today().pieces)
         assertEquals(1, file.reads)
+    }
+
+    @Test
+    fun `a refusal is in the file at once and holds for a day, also when the clock is set back`() = runTest {
+        val notes = VoicesNotes(file, now)
+        assertFalse(notes.restsFromYouTube())
+        notes.refused(clock)
+        assertEquals(clock, file.holds.refusedAt)
+        assertTrue(VoicesNotes(file, now).restsFromYouTube())
+
+        clock -= 300.days.inWholeMilliseconds
+        assertTrue(notes.restsFromYouTube())
+        clock += 1.days.inWholeMilliseconds
+        assertFalse("a day from when it was seen that the clock went back", notes.restsFromYouTube())
     }
 
     @Test

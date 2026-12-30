@@ -57,10 +57,9 @@ class WatchPageReaderTest {
         val pages = mutableListOf<String>()
         val lengths = mutableListOf<String>()
         val rows = mutableListOf<MediaItem>()
-        lateinit var notes: PagesNotes
 
         override fun whyNotNow() = why
-        override suspend fun youTubeRefuses() = notes.refused(refuses)
+        override suspend fun youTubeRefuses() = refuses
         override suspend fun page(item: MediaItem): MediaItem? {
             pages += item.id.value
             afterAPage()
@@ -93,7 +92,7 @@ class WatchPageReaderTest {
             now = { evening + scope.currentTime + later.inWholeMilliseconds },
             zone = { zone },
             io = EmptyCoroutineContext,
-        ).also { outside.notes = it }
+        )
         val reader = WatchPageReader(notes, book, outside, limits)
     }
 
@@ -258,17 +257,16 @@ class WatchPageReaderTest {
     }
 
     @Test
-    fun `a refusal ends it for a day, also when it is over at once and the app starts again`() = runTest {
+    fun `a refusal ends it at once, and nothing is asked as long as it holds`() = runTest {
         outside.answers = false
         outside.afterAPage = { outside.refuses = true }
         assertEquals("YouTube says to slow down", Reading(this).reader.round(videos(5)))
-        outside.refuses = false
-        outside.answers = true
-        outside.afterAPage = {}
-        later = 23.hours
         Reading(this).reader.round(videos(5))
         assertEquals(1, outside.pages.size)
 
+        outside.refuses = false
+        outside.answers = true
+        outside.afterAPage = {}
         later = 25.hours
         Reading(this).reader.round(videos(5))
         assertEquals(6, outside.pages.size)

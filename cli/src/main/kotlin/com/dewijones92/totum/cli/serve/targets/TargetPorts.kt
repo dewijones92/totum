@@ -31,6 +31,9 @@ internal data class PlayRequest(
 
 internal class TargetStream(val url: String, val cast: CastItem? = null, val noCaptions: NoCaptions? = null)
 
+/** The device can be given no address for this item, so the queue passes over it. */
+internal class CannotBeSent(why: String) : IllegalStateException(why)
+
 internal interface TargetPlayer {
     fun play(request: PlayRequest)
     fun pause(paused: Boolean)
@@ -58,6 +61,7 @@ internal interface TargetPlayer {
     val sourceUnreachable: Boolean get() = false
     val audioOutputFailed: Boolean get() = false
     val addressRanOut: Boolean get() = false
+    val outOfTouch: Boolean get() = false
     val soundCutShort: Boolean get() = false
     val notice: String? get() = null
     val live: Boolean get() = false
@@ -178,7 +182,8 @@ internal class TargetKit(
     val keeper: TargetKeeper? = null,
 )
 
-internal class FoundTarget(val target: Target, val kit: () -> TargetKit)
+/** [keptAs] is what its queue is held and saved under: the target itself, unless its queues end before it does. */
+internal class FoundTarget(val target: Target, val keptAs: String = target.id, val kit: () -> TargetKit)
 
 internal fun interface TargetSource {
     suspend fun find(fresh: Boolean): List<FoundTarget>

@@ -9,8 +9,10 @@ import com.dewijones92.totum.data.ai.HttpAiJobs
 import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.labels.voices.VoicesAnswer
 import com.dewijones92.totum.data.labels.voices.VoicesAsker
+import com.dewijones92.totum.data.labels.voices.VoicesNotes
 import com.dewijones92.totum.data.labels.voices.VoicesRequest
 import com.dewijones92.totum.data.labels.voices.VoicesSources
+import com.dewijones92.totum.data.network.LinkHealth
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.transcript.TranscriptLoader
@@ -33,6 +35,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -74,20 +78,19 @@ class WhoTalksAtHome(
     private val settings: () -> AppPreferences.Settings,
     private val sponsorBlock: suspend (videoId: String, kinds: Set<SkipCategory>) -> SegmentLookup,
     private val jobs: () -> HttpAiJobs?,
-    private val metered: () -> Boolean,
-    private val refused: suspend () -> Boolean,
+    private val link: () -> LinkHealth,
 ) : VoicesSources {
     override fun whyNotNow(): String? {
         val now = settings()
+        val connection = link()
         return when {
             !now.askWhoTalks -> "switched off"
             now.homeServerBase.isBlank() || now.homeServerToken.isBlank() -> "not signed in to a home server"
-            metered() -> "on mobile data"
+            !connection.online -> "no connection"
+            connection.metered -> "on mobile data"
             else -> null
         }
     }
-
-    override suspend fun youTubeRefuses(): Boolean = refused()
 
     override suspend fun saved(item: PlayableItem): TranscriptResult.Loaded? = words.saved(item)
 
@@ -124,24 +127,41 @@ private fun PlayableItem.canHaveATranscript(): Boolean = !item.isTheOwnersOwn &&
 }
 
 /**
- * Asks again when the queue moves on, a while after that, so that browsing and the start of the app come first. All of
- * it runs on [work] and not where [scope] does, which is the main thread: a transcript can be hours of talk.
+ * Asks again when the queue moves on, when [changes] of the settings or the connection make it possible, and when the
+ * home server had its rest. Always a while after that, so that browsing and the start of the app come first, and one
+ * round at a time, so a connection that comes and goes starts no more of them. All of it runs on [work] and not where
+ * [scope] does, which is the main thread: a transcript can be hours of talk.
  */
 fun VoicesAsker.followQueue(
-    queue: Flow<QueueSnapshot>,
+    queue: StateFlow<QueueSnapshot>,
+    changes: Flow<*>,
     scope: CoroutineScope,
     work: CoroutineContext = Dispatchers.Default,
 ) {
     scope.launch(work) {
         readNotes()
-        queue.map { it.toAskWhoTalks() }
-            .distinctUntilChanged { a, b -> a.map { it.item.id } == b.map { it.item.id } }
+        val next = queue.map { now -> now.toAskWhoTalks().map { it.item.id } }
+        combine(next, changes.map { mayAsk() }, ::Pair)
+            .distinctUntilChanged()
             .conflate()
             .collect {
-                delay(SETTLE_MS)
-                round(it)
+                do {
+                    delay(SETTLE_MS)
+                    round { queue.value.toAskWhoTalks() }
+                    val rest = restsFor()
+                    delay(rest)
+                } while (rest.isPositive())
             }
     }
+}
+
+/** Notes each refusal of YouTube as it happens: one can be over before the next item, and the app can be killed. */
+fun VoicesNotes.noteRefusals(
+    refusals: Flow<Long>,
+    scope: CoroutineScope,
+    work: CoroutineContext = Dispatchers.Default,
+) {
+    scope.launch(work) { refusals.collect { refused(it) } }
 }
 
 private const val SETTLE_MS = 60_000L

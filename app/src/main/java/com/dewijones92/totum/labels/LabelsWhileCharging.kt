@@ -90,7 +90,7 @@ class LabelsWhileCharging(
         val stopped = withTimeoutOrNull(longest) {
             withContext(work) {
                 coroutineScope {
-                    launch { voices.round(queue.value.toAskWhoTalks(), terms) }
+                    launch { voices.round(terms) { queue.value.toAskWhoTalks() } }
                     pages.round(queue.value.toReadPages())
                 }
             }
@@ -107,18 +107,26 @@ class LabelsWhileCharging(
     }
 
     /** For Settings, while they are open. */
-    fun progress(): Flow<LabelsProgress> = combine(queue, notes.book, book.known) { queued, read, known ->
+    fun progress(): Flow<LabelsProgress> = combine(
+        queue,
+        notes.book,
+        book.known,
+        voices.notes.book,
+    ) { queued, read, known, asked ->
         val videos = queued.toReadPages().filter { it.canHaveLabels }
         LabelsProgress(
             read = videos.count { read.isRead(it.id) || known.of(it).saidWithoutTheAi },
             of = videos.size,
             left = pages.dueOf(videos, known, read).size,
-            refused = notes.isRefusedIn(read),
+            refused = voices.notes.isRefusedIn(asked),
             enough = notes.tonightIn(read).asks >= PagesLimits().asksANight,
             metered = rules.metered(),
             lastNight = read.lastNight.takeIf { it.at > 0 },
         )
-    }.onStart { notes.read() }.flowOn(work)
+    }.onStart {
+        notes.read()
+        voices.readNotes()
+    }.flowOn(work)
 
     /** Numbers only, for a report. */
     fun summary(): String {
@@ -126,8 +134,7 @@ class LabelsWhileCharging(
         val night = read.lastNight
         return "${read.notes.size} watch page(s) noted ${read.notes.values.groupingBy { it.outcome }.eachCount()}; " +
             "last night ${night.night} at ${night.at}: ${night.asks} of ${PagesLimits().asksANight} asked, " +
-            "${night.descriptions} description(s), ${night.transcripts} transcript(s), ${night.labelled} new label(s)" +
-            if (notes.isRefusedIn(read)) "; YouTube refused at ${read.refusedAt}" else ""
+            "${night.descriptions} description(s), ${night.transcripts} transcript(s), ${night.labelled} new label(s)"
     }
 
     private companion object {

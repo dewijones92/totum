@@ -47,12 +47,11 @@ class LabelsWhileChargingTest {
     private var switchedOn = true
     private var inUse = false
     private var metered = false
-    private var refuses = false
     private val rules = ChargingRules({ switchedOn }, { inUse }, { metered })
 
     private val pagesAsked = mutableListOf<String>()
     private val lanes = mutableSetOf<Boolean>()
-    private var onAPage: () -> Unit = {}
+    private var onAPage: suspend () -> Unit = {}
     private val related = object : YouTubeRelated {
         override suspend fun relatedTo(videoId: String): RelatedResult {
             pagesAsked += videoId
@@ -64,15 +63,18 @@ class LabelsWhileChargingTest {
     private val transcriptsAsked = mutableListOf<String>()
     private val learned = mutableListOf<MediaItem>()
     private val file = NotebookInMemory(PagesNotebook())
+    private val askedFile = NotebookInMemory(VoicesNotebook())
 
     private inner class Phone(scope: TestScope, vararg rows: PlayableItem) {
         private val beside = StandardTestDispatcher(scope.testScheduler)
         private val now = { NOON + scope.currentTime }
         private val notes = PagesNotes(file, now, io = beside)
-        private suspend fun refused() = notes.refused(refuses)
+        private val asked = VoicesNotes(askedFile, now, beside)
+
+        suspend fun youTubeRefuses() = asked.refused(now())
+
         private val talk = object : VoicesSources {
             override fun whyNotNow(): String? = null
-            override suspend fun youTubeRefuses() = refused()
             override suspend fun saved(item: PlayableItem): TranscriptResult.Loaded? = null
             override suspend fun fetch(item: PlayableItem): TranscriptResult {
                 transcriptsAsked += item.item.id.value
@@ -84,9 +86,10 @@ class LabelsWhileChargingTest {
         }
         val book = LabelBook(InMemoryItemLabelStore(), scope.backgroundScope, beside)
         val queue = MutableStateFlow(QueueSnapshot(rows.map { QueueEntry(it) }, currentIndex = 0))
+        private val pages = WatchPages(related, { null }, rules, asked::restsFromYouTube) { learned += it }
         val labels = LabelsWhileCharging(
-            WatchPageReader(notes, book, WatchPages(related, { null }, rules, ::refused) { learned += it }),
-            VoicesAsker(VoicesNotes(NotebookInMemory(VoicesNotebook()), now, beside), book, talk, now = now),
+            WatchPageReader(notes, book, pages),
+            VoicesAsker(asked, book, talk, now = now),
             book,
             queue,
             rules,
@@ -155,11 +158,12 @@ class LabelsWhileChargingTest {
 
     @Test
     fun `a refusal ends the day for descriptions and for transcripts, also after a new start`() = runTest {
-        onAPage = { refuses = true }
-        Phone(this, *videos(9)).labels.run()
+        val phone = Phone(this, *videos(9))
+        onAPage = { phone.youTubeRefuses() }
+        phone.labels.run()
         val asked = pagesAsked.size to transcriptsAsked.size
         assertTrue("$asked", asked.first == 1 && asked.second <= 1)
-        refuses = false
+        assertTrue("Settings says so", phone.labels.progress().first().refused)
         onAPage = {}
         Phone(this, *videos(9)).labels.run()
         assertEquals("the app started again", asked, pagesAsked.size to transcriptsAsked.size)

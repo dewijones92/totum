@@ -171,6 +171,7 @@ import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.GitHubLatestRelease
 import com.dewijones92.totum.data.update.ReleaseSource
+import com.dewijones92.totum.data.update.leadsTo
 import com.dewijones92.totum.data.words.FileWordsChoices
 import com.dewijones92.totum.data.words.LrcLib
 import com.dewijones92.totum.data.words.SongWordsFinder
@@ -353,6 +354,7 @@ import com.dewijones92.totum.labels.SpokenWords
 import com.dewijones92.totum.labels.WatchPages
 import com.dewijones92.totum.labels.WhoTalksAtHome
 import com.dewijones92.totum.labels.followQueue
+import com.dewijones92.totum.labels.noteRefusals
 import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.live.LiveNotifier
 import com.dewijones92.totum.live.LiveRefresher
@@ -1021,8 +1023,7 @@ class DefaultAppContainer(
             settings = { appPreferences.settings.value },
             sponsorBlock = sponsorBlock::lookup,
             jobs = { homeAiJobs(this, httpClient) },
-            metered = { networkHealth.now().metered },
-            refused = ::youTubeRefuses,
+            link = networkHealth::now,
         )
         VoicesAsker(voicesNotes, labelBook, sources)
     }
@@ -1031,8 +1032,6 @@ class DefaultAppContainer(
         val file = File(context.filesDir, "watch-pages-read.json")
         PagesNotes(NotebookOnDisk(file, PagesNotebook.serializer(), PagesNotebook()))
     }
-
-    private suspend fun youTubeRefuses(): Boolean = pagesNotes.refused(polite.asksToWait)
 
     /** The words of one video that was looked up anyway, so that its page is not read a second time for them. */
     private suspend fun learnWords(item: MediaItem, via: String) {
@@ -1046,7 +1045,8 @@ class DefaultAppContainer(
             inUse = { screenShown.value || playbackController.state.value?.isPlaying == true },
             metered = { networkHealth.now().metered },
         )
-        val sources = WatchPages(youTubeRelated, lengthBackfill::lengthOf, rules, ::youTubeRefuses) { learned ->
+        val refused = voicesNotes::restsFromYouTube
+        val sources = WatchPages(youTubeRelated, lengthBackfill::lengthOf, rules, refused) { learned ->
             withContext(Dispatchers.Main) {
                 playbackQueue.adoptFacts(learned)
                 downloadManager.learnFacts(learned)
@@ -1124,7 +1124,9 @@ class DefaultAppContainer(
 
     internal val shufflePages by lazy { AppSourcePages(youTubeChannel, channelRepository, podcastRepository) }
 
-    private val releaseSource: ReleaseSource by lazy { GitHubLatestRelease(OkHttpTextFetcher(transferClient)) }
+    private val releaseSource: ReleaseSource by lazy {
+        GitHubLatestRelease(OkHttpTextFetcher(transferClient), leadsTo = leadsTo(transferClient))
+    }
 
     override val appUpdate: AppUpdateCheck by lazy { AppUpdateCheck(BuildConfig.VERSION_NAME, releaseSource) }
 
@@ -2414,7 +2416,9 @@ class DefaultAppContainer(
             SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
         startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
-        voicesAsker.followQueue(playbackQueue.state, applicationScope)
+        voicesNotes.noteRefusals(polite.refusals, applicationScope)
+        val mayHaveChanged = combine(appPreferences.settings, networkHealth.changes()) { _, _ -> }
+        voicesAsker.followQueue(playbackQueue.state, mayHaveChanged, applicationScope)
         startQueueAutoDownloader(this)
         startHomeAhead(this)
         trail.start()

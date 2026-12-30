@@ -139,11 +139,26 @@ internal class TargetDecks(
         lookedAt = 0L
     }
 
-    fun forget(id: String) {
-        val held = decks.remove(id) != null
-        val what = if (held) "deck dropped from memory (its saved queue stays on disk)" else "no deck is held for it"
-        Diag.log("targets", "$id: forgotten, $what")
+    /** [over] is why nothing of it may stay, when nothing may: what plays there stops, and its saved queue goes. */
+    fun forget(id: String, over: String? = null) {
+        val deck = decks.remove(id)
+        if (over != null) {
+            guarded.launch {
+                try {
+                    deck?.close(over)
+                } finally {
+                    DeckStore(savedQueueOf(id, dir)).erase(id, over)
+                }
+            }
+        }
+        val what = if (deck != null) "deck dropped from memory" else "no deck is held for it"
+        Diag.log("targets", "$id: forgotten, $what (its saved queue ${if (over == null) "stays on disk" else "goes"})")
     }
+
+    /** What queues are held or saved under, also those of targets that are not there now. */
+    val queues: Set<String>
+        get() = decks.keys + dir.list().orEmpty().filter { it.startsWith(SAVED) && it.endsWith(JSON) }
+            .map { it.removePrefix(SAVED).removeSuffix(JSON) }
 
     fun startInBackground(deck: TargetDeck): Job = scope.launch {
         runCatching { deck.startPending() }.onFailure { e ->
@@ -172,18 +187,18 @@ internal class TargetDecks(
 
     private suspend fun found(fresh: Boolean): List<FoundTarget> = lock.withLock {
         if (fresh || clock() - lookedAt > LOOK_EVERY_MS) {
+            lookedAt = clock()
             known = sources.flatMap { source ->
                 runCatching { source.find(fresh) }
                     .onFailure { Diag.warn("targets", "a target source failed", it) }
                     .getOrDefault(emptyList())
             }
-            lookedAt = clock()
         }
         known
     }
 
     private fun deckFor(found: FoundTarget): TargetDeck {
-        val deck = decks.computeIfAbsent(found.target.id) { newDeck(found) }
+        val deck = decks.computeIfAbsent(found.keptAs) { newDeck(found) }
         deck.relabel(found.target)
         return deck
     }
@@ -195,7 +210,7 @@ internal class TargetDecks(
             kit.player,
             kit.link,
             sounds,
-            File(dir, "target-${found.target.id}.json"),
+            savedQueueOf(found.keptAs, dir),
             lookAhead = { next ->
                 guarded.launch {
                     Diag.log("targets", "${found.target.id}: looking up ${next.item.id.value} ahead")
@@ -226,3 +241,8 @@ internal class TargetDecks(
         const val SHUTDOWN_SAVE_MS = 8_000L
     }
 }
+
+private const val SAVED = "target-"
+private const val JSON = ".json"
+
+private fun savedQueueOf(id: String, dir: File) = File(dir, "$SAVED$id$JSON")
