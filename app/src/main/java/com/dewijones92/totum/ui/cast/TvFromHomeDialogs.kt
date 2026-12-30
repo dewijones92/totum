@@ -82,7 +82,7 @@ internal fun SoundOnlyDialog(question: SoundOnlyQuestion, nearby: NearbyDeviceCo
         onFromThisPhone = here?.let { device ->
             {
                 question.answer(now, soundIsEnough = false)
-                nearby.goes(now.target.id, PlaysFrom.THIS_PHONE)
+                nearby.tvNotes.went(now.target.id, PlaysFrom.THIS_PHONE)
                 nearby.playItemOnNearby(now.item.item, device)
             }
         },

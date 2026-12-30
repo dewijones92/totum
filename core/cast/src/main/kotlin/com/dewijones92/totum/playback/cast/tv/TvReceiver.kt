@@ -65,7 +65,7 @@ public class TvReceiver(
 
     private val drawing = Any()
     private val floor = TvFloor(player, lock = this)
-    private val home = TvHomeLine(
+    private val home: TvHomeLine = TvHomeLine(
         memory = memory,
         facts = facts,
         clock = clock,
@@ -89,7 +89,7 @@ public class TvReceiver(
     private val inFront: TvSession?
         get() = session?.takeIf { it.loaded != null } ?: home.inFront ?: session
 
-    private val pairing = TvPairing(
+    private val pairing: TvPairing = TvPairing(
         tvId = { facts().id },
         memory = memory,
         clock = clock,

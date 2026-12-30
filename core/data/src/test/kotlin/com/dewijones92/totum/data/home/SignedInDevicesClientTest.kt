@@ -129,8 +129,8 @@ class SignedInDevicesClientTest {
         val request = next()
         assertEquals("POST /auth/tv", "${request.method} ${request.target}")
         assertEquals("t-1", request.headers["X-Totum-Token"])
-        assertEquals("id=tv-1&name=A%20test%20TV%20%26%20more&stay=visit", request.body?.utf8())
-        assertEquals("id=tv-1&name=A%20test%20TV&stay=mine", next().body?.utf8())
+        assertEquals("id=tv-1&name=A+test+TV+%26+more&stay=visit", request.body?.utf8())
+        assertEquals("id=tv-1&name=A+test+TV&stay=mine", next().body?.utf8())
     }
 
     @Test

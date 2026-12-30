@@ -105,7 +105,7 @@ class TvFromHome(
                 }
                 is HomeAnswer.Ok -> {
                     why = give(calls, asked, HomeKey.of(address, made.value.token))
-                    if (why == null) tvs.wasLetIn(id)
+                    if (why == null) tvs.notes.wasLetIn(id)
                     mayBeIn = why != null
                 }
             }
@@ -131,20 +131,20 @@ class TvFromHome(
     /** True when the home server knows it. Otherwise it is noted, and told at the next contact. */
     private suspend fun signOut(id: String): Boolean {
         val isDone = server.signOut(id) is HomeAnswer.Ok
-        if (isDone) tvs.wasSignedOut(id) else tvs.owe(id)
+        if (isDone) tvs.notes.wasSignedOut(id) else tvs.notes.owe(id)
         return isDone
     }
 
     /** For a TV that was to be signed out while the home server did not answer. */
     fun signOutLater(id: String): String {
-        tvs.owe(id)
+        tvs.notes.owe(id)
         return signedOutLater()
     }
 
     /** The home server answers. What it was still to be told, it is told now. */
     suspend fun homeAnswers() {
         oneAtATime.withLock {
-            tvs.owed().forEach { id ->
+            tvs.notes.owed().forEach { id ->
                 Diag.log(TAG, "dewidebug a sign-out that was owed for the TV $id: told=${signOut(id)}")
             }
         }

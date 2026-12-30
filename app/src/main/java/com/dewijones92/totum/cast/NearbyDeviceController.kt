@@ -1,15 +1,14 @@
 package com.dewijones92.totum.cast
 
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.tv.PairedTvs
-import com.dewijones92.totum.playback.cast.tv.PlaysFrom
 import com.dewijones92.totum.playback.cast.tv.StayChoice
+import com.dewijones92.totum.playback.cast.tv.TvNotes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,15 +63,12 @@ class NearbyDeviceController(
 
     val pairingState: StateFlow<NearbyPairingUiState?> = pins.state
 
+    val tvNotes: TvNotes get() = tvs.notes
+
     private val _protocolChoiceState = MutableStateFlow<NearbyProtocolChoice?>(null)
     val protocolChoiceState: StateFlow<NearbyProtocolChoice?> = _protocolChoiceState.asStateFlow()
 
     fun isPaired(device: DiscoveredDevice): Boolean = pins.isPaired(device)
-
-    fun eachDeviceOnce(options: List<PlayOnOption>, devices: List<DiscoveredDevice>): DevicesOnce =
-        eachDeviceOnce(options, devices, tvs::lastWay)
-
-    fun goes(tvId: String, way: PlaysFrom) = tvs.went(tvId, way)
 
     fun connect(device: DiscoveredDevice) {
         selectOrConnect(device, pendingItem = null)

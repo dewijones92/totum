@@ -52,16 +52,16 @@ class PrefsPairedTvsTest {
     @Test
     fun whatIsNotedOutlivesTheAppAndWhatIsOwedOutlivesTheTv() {
         openedAgain().keep("tv", "a secret", StayChoice.MINE)
-        openedAgain().went("tv", PlaysFrom.HOME)
-        openedAgain().wasLetIn("tv")
-        assertEquals(PlaysFrom.HOME, openedAgain().lastWay("tv"))
-        assertEquals(emptySet<String>(), openedAgain().owed())
+        openedAgain().notes.went("tv", PlaysFrom.HOME)
+        openedAgain().notes.wasLetIn("tv")
+        assertEquals(PlaysFrom.HOME, openedAgain().notes.lastWay("tv"))
+        assertEquals(emptySet<String>(), openedAgain().notes.owed())
 
         openedAgain().forget("tv")
 
-        assertEquals(null, openedAgain().lastWay("tv"))
-        assertEquals(setOf("tv"), openedAgain().owed())
-        openedAgain().wasSignedOut("tv")
+        assertEquals(null, openedAgain().notes.lastWay("tv"))
+        assertEquals(setOf("tv"), openedAgain().notes.owed())
+        openedAgain().notes.wasSignedOut("tv")
         assertEquals(emptySet<String>(), prefs.all.keys)
     }
 

@@ -110,7 +110,7 @@ class TvFromHomeTest {
         assertNotNull(keyOnTheTv())
         assertEquals(1, timesLetIn)
         assertTrue("${ends.last()}", ends.last().end is OperationEnd.Done)
-        assertEquals(emptySet<String>(), tvs.owed())
+        assertEquals(emptySet<String>(), tvs.notes.owed())
     }
 
     @Test
@@ -187,7 +187,7 @@ class TvFromHomeTest {
         saidYes(fromHome())
 
         assertEquals(listOf("let in $TV_ID as a visit", TV_ID), server.asked)
-        assertEquals(emptySet<String>(), tvs.owed())
+        assertEquals(emptySet<String>(), tvs.notes.owed())
         assertFalse(failure, LATER in failure)
         assertEquals(0, timesLetIn)
     }
@@ -201,13 +201,13 @@ class TvFromHomeTest {
 
         saidYes(fromHome)
         assertTrue(failure, LATER in failure)
-        assertEquals(setOf(TV_ID), tvs.owed())
+        assertEquals(setOf(TV_ID), tvs.notes.owed())
         fromHome.homeAnswers()
-        assertEquals("it still did not hear it", setOf(TV_ID), tvs.owed())
+        assertEquals("it still did not hear it", setOf(TV_ID), tvs.notes.owed())
         server.refusing.clear()
         fromHome.homeAnswers()
 
-        assertEquals(emptySet<String>(), tvs.owed())
+        assertEquals(emptySet<String>(), tvs.notes.owed())
         assertEquals(TV_ID, server.asked.last())
         val before = server.asked.size
         fromHome.homeAnswers()
@@ -224,7 +224,7 @@ class TvFromHomeTest {
         fromHome.homeAnswers()
 
         assertEquals(listOf("let in $TV_ID as mine", TV_ID), server.asked)
-        assertEquals(emptySet<String>(), tvs.owed())
+        assertEquals(emptySet<String>(), tvs.notes.owed())
     }
 
     @Test
