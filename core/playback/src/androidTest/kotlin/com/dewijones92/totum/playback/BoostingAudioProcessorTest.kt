@@ -1,6 +1,9 @@
 package com.dewijones92.totum.playback
 
+import android.os.Bundle
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Timeline
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -188,6 +191,107 @@ class BoostingAudioProcessorTest {
 
         assertTrue("audio from before the seek came out after it", (afterSeek + rest).all { it.toInt() == 0 })
         assertEquals("and nothing else was lost or invented", rate, afterSeek.size + rest.size)
+    }
+
+    private fun Timeline.at(index: Int) = AudioProcessor.StreamMetadata.Builder()
+        .setTimeline(this)
+        .setPeriodUid(getUidOfPeriod(index))
+        .build()
+
+    private fun BoostingAudioProcessor.starts(queue: Timeline, index: Int) {
+        configure(format())
+        flush(queue.at(index))
+    }
+
+    private fun BoostingAudioProcessor.plays(sound: ShortArray): ShortArray {
+        queueInput(sound.asBuffer())
+        val first = output.toShorts()
+        queueEndOfStream()
+        return first + output.toShorts()
+    }
+
+    @Test
+    fun `each song has its own level from its first sample and talk around it plays as ever`() {
+        val queue = QueueOf(null, -30.0, -24.0, null)
+        val sound = tone(SOFT)
+        val processor = BoostingAudioProcessor().apply { level = VolumeBoost.AUTO }
+
+        val heard = List(queue.windowCount) { index ->
+            processor.starts(queue, index)
+            processor.plays(sound)
+        }
+
+        val talk = run(sound, VolumeBoost.AUTO).toList()
+        assertEquals("talk before a song", talk, heard[0].toList())
+        for ((index, lufs) in listOf(1 to -30.0, 2 to -24.0)) {
+            val gain = SongLevel.gainFor(lufs)
+            assertEquals(sound.size, heard[index].size)
+            for (k in sound.indices) {
+                assertEquals("song $index sample $k", sound[k] * gain, heard[index][k].toFloat(), 2f)
+            }
+        }
+        assertEquals("talk after a song", talk, heard[3].toList())
+    }
+
+    @Test
+    fun `a jump inside a song keeps its level`() {
+        val queue = QueueOf(-30.0)
+        val sound = tone(SOFT)
+        val processor = BoostingAudioProcessor().apply { level = VolumeBoost.AUTO }
+        processor.starts(queue, 0)
+        processor.queueInput(sound.asBuffer())
+        processor.output
+
+        processor.flush(queue.at(0))
+
+        val gain = SongLevel.gainFor(-30.0)
+        val after = processor.plays(sound)
+        for (k in sound.indices) assertEquals("sample $k", sound[k] * gain, after[k].toFloat(), 2f)
+    }
+
+    @Test
+    fun `a new sound output clears the chain for the old item first and the new one still gets its own level`() {
+        val queue = QueueOf(-30.0, -24.0, null)
+        val sound = tone(SOFT)
+        val processor = BoostingAudioProcessor().apply { level = VolumeBoost.AUTO }
+        processor.starts(queue, 0)
+        processor.plays(sound)
+
+        processor.starts(queue, 0)
+        processor.flush(queue.at(1))
+        val second = processor.plays(sound)
+        processor.starts(queue, 1)
+        processor.flush(queue.at(2))
+        val talk = processor.plays(sound)
+
+        val gain = SongLevel.gainFor(-24.0)
+        for (k in sound.indices) assertEquals("sample $k", sound[k] * gain, second[k].toFloat(), 2f)
+        assertEquals(run(sound, VolumeBoost.AUTO).toList(), talk.toList())
+    }
+
+    private class QueueOf(vararg val lufs: Double?) : Timeline() {
+        override fun getWindowCount() = lufs.size
+
+        override fun getPeriodCount() = lufs.size
+
+        override fun getWindow(windowIndex: Int, window: Window, defaultPositionProjectionUs: Long): Window {
+            val extras = Bundle().apply { lufs[windowIndex]?.let { putDouble(EXTRA_SONG_LUFS, it) } }
+            val item = MediaItem.Builder()
+                .setMediaId("item-$windowIndex")
+                .setRequestMetadata(MediaItem.RequestMetadata.Builder().setExtras(extras).build())
+                .build()
+            return window.set(
+                windowIndex, item, null, C.TIME_UNSET, C.TIME_UNSET, C.TIME_UNSET, true, false, null,
+                0, C.MICROS_PER_SECOND, windowIndex, windowIndex, 0,
+            )
+        }
+
+        override fun getPeriod(periodIndex: Int, period: Period, setIds: Boolean): Period =
+            period.set(periodIndex, periodIndex, periodIndex, C.MICROS_PER_SECOND, 0)
+
+        override fun getIndexOfPeriod(uid: Any) = (uid as? Int)?.takeIf { it in lufs.indices } ?: C.INDEX_UNSET
+
+        override fun getUidOfPeriod(periodIndex: Int): Any = periodIndex
     }
 
     private companion object {

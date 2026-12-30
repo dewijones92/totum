@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.sending.leavesTheBoostOut
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.VolumeBoost
@@ -25,11 +26,23 @@ internal fun PlaybackState.boostNotHeardOn(): String? {
 }
 
 @Composable
+internal fun PlaybackState.boostOnThisSong(): String? {
+    val heardHere = LocalPlayerDestination.current == null && castDeviceName == null && !onCastDevice
+    if (volumeBoost == VolumeBoost.OFF || contentKind != MediaContentKind.MUSIC || !heardHere) return null
+    return if (songLufs != null) {
+        stringResource(R.string.boost_one_level_for_the_song)
+    } else {
+        stringResource(R.string.boost_song_as_for_talk, stringResource(volumeBoost.labelRes()))
+    }
+}
+
+@Composable
 internal fun BoostTile(
     boost: VolumeBoost,
     onSetBoost: (VolumeBoost) -> Unit,
     modifier: Modifier = Modifier,
     notHeardOn: String? = null,
+    onThisSong: String? = null,
 ) {
     LaunchedEffect(boost, notHeardOn) {
         if (notHeardOn != null) Diag.log("cast", "dewidebug boost ${boost.name}: $notHeardOn gets the sound without it")
@@ -44,6 +57,6 @@ internal fun BoostTile(
         onSelect = onSetBoost,
         active = boost != VolumeBoost.OFF && notHeardOn == null,
         modifier = modifier,
-        note = notHeardOn?.let { stringResource(notHeardThere(), it, stringResource(boost.labelRes())) },
+        note = notHeardOn?.let { stringResource(notHeardThere(), it, stringResource(boost.labelRes())) } ?: onThisSong,
     )
 }

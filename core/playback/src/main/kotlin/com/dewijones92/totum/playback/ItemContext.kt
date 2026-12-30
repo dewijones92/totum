@@ -37,6 +37,7 @@ internal data class ItemContext(
     val sourceId: SourceId?,
     val showKey: SourceId? = null,
     val contentKind: MediaContentKind = MediaContentKind.STANDARD,
+    val songLufs: Double? = null,
 ) {
     companion object {
         val NONE = ItemContext(
@@ -52,7 +53,13 @@ internal data class ItemContext(
             sourceId = null,
         )
 
-        fun of(item: MediaItem, kind: MediaKind, skipSegments: List<SkipSegment>, subtitles: List<SubtitleTrack>) =
+        fun of(
+            item: MediaItem,
+            kind: MediaKind,
+            skipSegments: List<SkipSegment>,
+            subtitles: List<SubtitleTrack>,
+            songLufs: Double? = null,
+        ) =
             ItemContext(
                 id = item.id.value,
                 kind = kind,
@@ -66,6 +73,7 @@ internal data class ItemContext(
                 sourceId = item.sourceId,
                 showKey = item.showKey(),
                 contentKind = item.contentKind,
+                songLufs = songLufs,
             )
     }
 }

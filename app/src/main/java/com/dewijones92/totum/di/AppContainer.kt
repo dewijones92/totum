@@ -110,6 +110,7 @@ import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.inbox.PhoneInboxClient
 import com.dewijones92.totum.data.inbox.PhoneInboxSync
 import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.loudness.KeptSongLoudness
 import com.dewijones92.totum.data.moments.FileMomentStore
 import com.dewijones92.totum.data.moments.Moments
 import com.dewijones92.totum.data.net.HttpTextFetcher
@@ -232,6 +233,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlayerSpot
 import com.dewijones92.totum.domain.ReconciledAccountProgress
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.SongLoudness
 import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.artworkById
@@ -944,6 +946,7 @@ interface AppContainer {
     val moments: Moments
     val itemNotificationActions: ItemNotificationActions
     val randomStarts: RandomStarts
+    val songLoudness: SongLoudness
     val albumYears: AlbumYears
     val labelBook: LabelBook
 }
@@ -1198,6 +1201,7 @@ class DefaultAppContainer(
     // Resumes and deliberate seeks are account-aware. `playState` deliberately delegates to the
     // raw store — it answers "what does THIS DEVICE know", which is the question the account
     // rule is built on rather than an answer it should already contain.
+    override val songLoudness: SongLoudness by lazy { KeptSongLoudness(File(context.filesDir, "song-loudness.txt")) }
     override val randomStarts: RandomStarts by lazy {
         RandomStarts.saved(
             accountProgressStore,
@@ -1757,6 +1761,7 @@ class DefaultAppContainer(
                     transferClient = transferClient,
                     sabr = AndroidSabrRoute,
                     codecs = phoneCodecs,
+                    songLoudness = songLoudness,
                 ),
                 tellLarger = { tellLargerThanAsked(context, it) },
                 deviceBestHeight = { tallestHere },
@@ -1839,6 +1844,7 @@ class DefaultAppContainer(
             awaitOnline = { timeoutMs ->
                 kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { networkStatus.awaitOnline() } != null
             },
+            songLoudness = songLoudness,
         )
     }
 

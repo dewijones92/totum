@@ -1,6 +1,8 @@
 package com.dewijones92.totum.playback
 
 import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.Timeline
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -38,6 +40,8 @@ internal class BoostingAudioProcessor : BaseAudioProcessor() {
     private var samplesPerReport = 0L
     private var samplesBeforeFirstReport = 0L
     private var rebuildOnFlush = false
+    private var song: SongBeingHeard? = null
+    private var heldFor: Double? = null
 
     @Volatile
     private var tail: SilentRun? = null
@@ -94,6 +98,7 @@ internal class BoostingAudioProcessor : BaseAudioProcessor() {
         val shorts = inputBuffer.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
         shorts.get(samples, 0, count)
         tail?.add(samples, count)
+        if (level != VolumeBoost.OFF) song?.heard(samples, count)
         // The input has been consumed; the sink checks this rather than taking it on trust.
         inputBuffer.position(inputBuffer.limit())
         write(active.process(samples, count), active.outputSamples)
@@ -106,13 +111,25 @@ internal class BoostingAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
-        if (rebuildOnFlush) {
+        val lufs = streamMetadata.songLufs()
+        if (rebuildOnFlush || lufs != heldFor) {
             rebuildOnFlush = false
             rebuild(inputAudioFormat)
+            holdFor(lufs)
         } else {
             boost?.flushDelay()
         }
         tail?.reset()
+    }
+
+    private fun holdFor(lufs: Double?) {
+        song?.sayWhatWasHeard()
+        song = null
+        heldFor = lufs
+        val active = boost
+        if (lufs == null || active == null) return
+        song = SongBeingHeard(lufs, LoudnessMeter(inputAudioFormat.sampleRate, inputAudioFormat.channelCount))
+        active.heldGain = SongLevel.gainFor(lufs)
     }
 
     private fun write(output: ShortArray, count: Int) {
@@ -149,7 +166,7 @@ internal class BoostingAudioProcessor : BaseAudioProcessor() {
         reportedGainDb = gainDb
         reportedClipped = clipped
 
-        val line = "auto gain ${"%.1f".format(gainDb)}dB " +
+        val line = "${if (active.heldGain == null) "auto" else "held"} gain ${"%.1f".format(gainDb)}dB " +
             "(level ${"%.4f".format(active.measuredLoudness)}) " +
             "limiter down to ${"%.1f".format(LoudnessBoost.decibels(active.deepestLimit))}dB clipped=$clipped"
         active.forgetDeepestLimit()
@@ -159,6 +176,7 @@ internal class BoostingAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onReset() {
+        holdFor(null)
         boost = null
         rebuildOnFlush = false
         samples = ShortArray(0)
@@ -179,4 +197,44 @@ internal class BoostingAudioProcessor : BaseAudioProcessor() {
         /** ...and how far it must have moved to be worth a line. Below this, nothing has changed. */
         const val REPORT_WHEN_DB_MOVES = 2f
     }
+}
+
+internal const val EXTRA_SONG_LUFS: String = "com.dewijones92.totum.SONG_LUFS"
+
+private class SongBeingHeard(private val stated: Double, private val meter: LoudnessMeter) {
+
+    private var started = false
+
+    fun heard(samples: ShortArray, count: Int) {
+        if (!started) {
+            started = true
+            Diag.log(
+                "boost",
+                "a song of ${"%.1f".format(stated)} LUFS: held at +${"%.1f".format(SongLevel.liftDb(stated))}dB " +
+                    "for the whole song",
+            )
+        }
+        meter.add(samples, count)
+    }
+
+    fun sayWhatWasHeard() {
+        val heard = meter.lufs()?.takeIf { meter.heardSeconds >= ENOUGH_SECONDS } ?: return
+        Diag.log(
+            "boost",
+            "that song was heard at ${"%.1f".format(heard)} LUFS over ${meter.heardSeconds}s; " +
+                "its level came from ${"%.1f".format(stated)} LUFS",
+        )
+    }
+
+    private companion object {
+        const val ENOUGH_SECONDS = 30
+    }
+}
+
+@UnstableApi
+private fun AudioProcessor.StreamMetadata.songLufs(): Double? {
+    val period = periodUid?.takeIf { timeline.getIndexOfPeriod(it) != C.INDEX_UNSET } ?: return null
+    val window = timeline.getPeriodByUid(period, Timeline.Period()).windowIndex
+    val extras = timeline.getWindow(window, Timeline.Window()).mediaItem.requestMetadata.extras
+    return extras?.takeIf { it.containsKey(EXTRA_SONG_LUFS) }?.getDouble(EXTRA_SONG_LUFS)
 }

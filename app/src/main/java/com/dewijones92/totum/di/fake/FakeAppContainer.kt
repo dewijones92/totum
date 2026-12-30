@@ -87,6 +87,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.NoReconciledAccountProgress
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.ReconciledAccountProgress
+import com.dewijones92.totum.domain.SongLoudness
 import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
@@ -626,6 +627,7 @@ class FakeAppContainer(
     override val stars: Stars by lazy {
         Stars(localPlaylistStore) { id, title, liked -> musicFavourites.setSongLiked(id, title, liked) }
     }
+    override val songLoudness: SongLoudness = SongLoudness.Unknown
     override val randomStarts: RandomStarts by lazy { RandomStarts(playbackProgressStore, null, applicationScope) }
     override val episodeDownloads: EpisodeDownloads by lazy { EpisodeDownloads(downloadManager, applicationScope) }
     override val audiobookSearchSource: SearchSource = SearchSource { _, _, _ -> SearchOutcome.Success(Page.empty()) }
