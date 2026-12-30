@@ -1,8 +1,12 @@
 package com.dewijones92.totum.ui.browser
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,8 +16,12 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.ReleaseApk
+import com.dewijones92.totum.parts.PartPlace
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.library.LibraryHub
+import com.dewijones92.totum.ui.library.PartIcon
 import com.dewijones92.totum.update.UpdateInstall
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -31,6 +39,7 @@ class TheBrowserIsOfferedInTheLibraryTest {
         publishedAt = null,
         apk = ReleaseApk(HttpUrl.of("https://example.org/totum-browser-arm64.apk"), 99_385_013),
     )
+    private val libraryParts = TotumPart.entries.filter { it.place == PartPlace.GRID }.map { PartIcon(it) }
     private var isInstalled by mutableStateOf(false)
     private var newer by mutableStateOf<Release?>(newest)
     private var install by mutableStateOf<UpdateInstall>(UpdateInstall.Idle)
@@ -38,7 +47,16 @@ class TheBrowserIsOfferedInTheLibraryTest {
 
     private fun show() = compose.setContent {
         TotumTheme {
-            BrowserTile(isInstalled, newer, install, onOpen = { taps += "open" }, onGet = { taps += "get" })
+            Surface(color = MaterialTheme.colorScheme.background) {
+                LibraryHub(
+                    parts = libraryParts,
+                    onOpenPart = {},
+                    modifier = Modifier.statusBarsPadding(),
+                    buttons = {
+                        BrowserTile(isInstalled, newer, install, onOpen = { taps += "open" }, onGet = { taps += "get" })
+                    },
+                )
+            }
         }
     }
 
