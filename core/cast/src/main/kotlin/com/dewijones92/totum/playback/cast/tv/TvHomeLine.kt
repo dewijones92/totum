@@ -39,7 +39,9 @@ internal class TvHomeLine(
             }
         }
 
-    fun playsFor(phoneId: String): Boolean = seat.isPlaying && session?.phoneId == phoneId
+    fun tellsUse(to: (session: TvSession, playing: Boolean) -> Unit) {
+        session?.let { to(it, seat.isPlaying) }
+    }
 
     fun reportSoon() {
         session?.takeIf { it.loaded != null }?.reportSoon()

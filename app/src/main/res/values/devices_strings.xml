@@ -78,6 +78,7 @@
     <string name="devices_signed_out_there">🔒 Your home server does not know this sign-in any more. It was ended from another device, was not used for a month, or is of the old kind. Sign in again to see the list.</string>
     <string name="devices_no_answer">📡 Your home server didn\'t answer. Look at the connection of this device, then try again.</string>
     <string name="devices_server_too_old">⚠️ Your home server is too old to say which devices are signed in. It needs updating.</string>
+    <string name="devices_stopped">✋ You stopped the question before your home server had answered.</string>
     <string name="devices_other_trouble">⚠️ There is no list this time. %1$s</string>
     <string name="devices_sign_in">Sign in</string>
     <string name="devices_try_again">Try again</string>

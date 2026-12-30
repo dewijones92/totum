@@ -59,5 +59,6 @@ class HomeSignInClientTest {
         val unreachable = HomeSignInClient(OkHttpClient()) { "http://127.0.0.1:1" }
 
         assertTrue((unreachable.swap(link) as HomeAnswer.No).unreachable)
+        unreachable.end("home.example", "t-1")
     }
 }

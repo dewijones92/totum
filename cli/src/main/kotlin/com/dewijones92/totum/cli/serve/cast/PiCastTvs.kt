@@ -19,10 +19,13 @@ internal class PiCastTv(
     /** What goes for the whole item, such as that only its sound is sent. */
     @Volatile var note: String? = null
 
-    /** What is wrong now. It is shown before the [note], which stands again when it is over. */
+    /** The item began at another place than it was to. That goes for it until the next jump. */
+    @Volatile var startMissed: String? = null
+
+    /** What is wrong now. It is shown before the others, which stand again when it is over. */
     @Volatile var trouble: String? = null
 
-    val notice: String? get() = trouble ?: note
+    val notice: String? get() = trouble ?: startMissed ?: note
 
     @Volatile var sendings: SendingRecorder? = null
 

@@ -133,8 +133,6 @@ internal class ChromecastPlayer(
 
     @Volatile private var lastSeek: Pair<Long, Long>? = null
 
-    @Volatile private var startMissed: String? = null
-
     init {
         wake?.usedWhile { lastRequest != null }
         control.onLost = { reason ->
@@ -143,7 +141,7 @@ internal class ChromecastPlayer(
         }
         control.onTracks = { applyCaptions("the receiver listed its tracks") }
         control.onStartMissed = { tvMs ->
-            startMissed = startedFromTheBeginning(label, sourceMs(tvMs)).also { tv.note = it }
+            tv.startMissed = startedFromTheBeginning(label, sourceMs(tvMs))
         }
         tv.onSourceUnreachable = ::sourceUnreachable
     }
@@ -355,7 +353,7 @@ internal class ChromecastPlayer(
             )
         }
         lastSeek = tvMs to positionMs
-        if (tv.note == startMissed) tv.note = null
+        tv.startMissed = null
         control.seek(tvMs)
     }
 
@@ -375,6 +373,7 @@ internal class ChromecastPlayer(
         mediaId = null
         lastRequest = null
         tv.note = null
+        tv.startMissed = null
     }
 
     override val positionMs: Long?

@@ -35,9 +35,8 @@ class PrefsPairedTvsTest {
     @Test
     fun anAnswerIsKeptAndAVisitIsForgottenWithItsPlaceWhenItIsOver() {
         openedAgain().keep("mine", "a secret", StayChoice.MINE)
-        openedAgain().keep("visited", "a secret")
+        openedAgain().keep("visited", "a secret", StayChoice.VISIT)
         openedAgain().remember(RememberedTv("visited", "A TV", "192.0.2.7", 8766))
-        openedAgain().answer("visited", StayChoice.VISIT)
         assertEquals(TvStay.Mine, openedAgain().stayOf("mine"))
         assertEquals(TvStay.Visit(now + DAY_MS), openedAgain().stayOf("visited"))
         assertEquals(1, openedAgain().remembered().size)
@@ -62,6 +61,20 @@ class PrefsPairedTvsTest {
         assertEquals(null, openedAgain().notes.lastWay("tv"))
         assertEquals(setOf("tv"), openedAgain().notes.owed())
         openedAgain().notes.wasSignedOut("tv")
+        assertEquals(emptySet<String>(), prefs.all.keys)
+    }
+
+    @Test
+    fun anAnswerTheTvHasNotHeardIsKeptAndEndsNothing() {
+        openedAgain().keep("off", "a secret")
+        openedAgain().answer("off", StayChoice.VISIT)
+
+        now += 2 * DAY_MS
+
+        assertEquals("a secret", openedAgain().secretFor("off"))
+        assertEquals(StayChoice.VISIT, openedAgain().choiceFor("off"))
+        assertEquals("no visit has begun, so none has an end", null, openedAgain().stayOf("off"))
+        openedAgain().forget("off")
         assertEquals(emptySet<String>(), prefs.all.keys)
     }
 

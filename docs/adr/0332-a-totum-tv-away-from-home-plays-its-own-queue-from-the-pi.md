@@ -167,7 +167,8 @@ TV's token travels in it. It is general, so that later messages between the two 
 ## Decision: a phone lets the TV in, in this order (written)
 
 1. **The person is asked, once, right after the PIN**: "🏡 Let … play from home?", with "Not now". For a visit it says in the same dialog when the link ends.
-   Afterwards the same question is a button in the TV's row. Nothing is asked and nothing is offered while the kid lock is on, or when the phone is not signed in.
+   Afterwards the same question is a button in the TV's row. Nothing is asked and nothing is offered while the kid lock is on, or when the phone is not signed in. A TV
+   that was paired before anybody was asked whose it is has to hear that first, with the next thing it is sent.
 2. **The TV proves who it is before a token is made** (`TvCalls.askForHome`). Something that only claims to be the TV, a TV that is off and a TV that is too old get no token,
    and none is left lying at home.
 3. **The home server makes the token**, for that TV's id only, as "mine" or as a visit, as the person said when it was paired.

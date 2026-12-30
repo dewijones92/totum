@@ -42,10 +42,11 @@ If it does not come by itself, open Totum TV on the TV and send it again. No rea
 Press **👋 Just visiting** when you type the PIN ([ADR 353](../adr/0353-a-visited-tv-forgets-the-phone-by-itself.md)).
 
 - **It ends by itself:** 24 hours after it began, or after 6 hours without use. What plays then stops, and waits on the phone at its place. The TV
-  has no name and no key of the phone any more, and the phone forgets the TV. After that it asks for a PIN again.
+  has no name and no key of the phone any more, and the phone forgets the TV. After that it asks for a PIN again. Playing and pressing something is use; a paused film is not.
+- **With "Always ready" off** on that TV, the phone's name goes only when Totum TV is next opened there. Its key opens nothing before that either.
 - **Leaving earlier:** on the TV, **⚙️ Settings**, **👋 Forget everything here**, twice.
 - **A TV paired before this was asked** is asked about when you next choose it: "Whose TV is it?" "Not now" plays as before. Until somebody answers, nothing
-  changes and nothing is forgotten.
+  changes and nothing is forgotten. Was the TV off when you answered? It hears the answer when you next send it something, and a visit begins then.
 - **Changing the answer:** forget the phone in the TV's settings, and pair again.
 
 ## Playing from home, with the phone off

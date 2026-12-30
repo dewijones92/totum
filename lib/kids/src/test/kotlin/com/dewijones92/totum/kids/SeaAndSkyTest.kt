@@ -45,7 +45,7 @@ class SeaAndSkyTest {
     @Test
     fun `every line fits its sheet and no two of a visit are the same`() {
         Step.entries.forEach { step ->
-            (0..4).forEach { ride ->
+            (0..7).forEach { ride ->
                 val ways = SeaAndSky.ways(step, ride).map(Tracing::way)
                 assertEquals(ways.size, ways.toSet().size)
                 ways.flatten().forEach { assertTrue("$it", it.x in 0f..1f && it.y in 0.05f..0.95f) }
@@ -62,6 +62,26 @@ class SeaAndSkyTest {
         assertEquals(rings, rings.fly(height + 0.2f))
         assertEquals(1, rings.fly(height + 0.05f).through)
         assertTrue(rings.heights.fold(rings, Rings::fly).done)
+    }
+
+    @Test
+    fun `eight rounds begin with eight different lines, and each can be followed to its end`() {
+        val ways = (0..7).map { SeaAndSky.ways(Step.FIRST, it).first() }
+        assertEquals(8, ways.toSet().size)
+        ways.forEach { way ->
+            assertTrue("$way", way.way.fold(way, Tracing::to).done)
+            way.way.zipWithNext().forEach { (one, next) -> assertTrue("$one $next", next.within(0.13f, one)) }
+        }
+    }
+
+    @Test
+    fun `six rounds show six pictures in the stars, each with a word`() {
+        val pictures = (0..5).map { SeaAndSky.stars(Step.SIXTH, it) }
+        assertEquals(6, pictures.map(Joining::shows).toSet().size)
+        pictures.forEach {
+            assertEquals(6, it.stars.toSet().size)
+            Words[it.shows.word]
+        }
     }
 
     @Test

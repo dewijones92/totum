@@ -59,7 +59,7 @@ internal class PinPairing(
                 askFor(device)
                 if (device.protocol == DiscoveredProtocol.TOTUM_TV) onNewTv(device)
             }
-            device.protocol == DiscoveredProtocol.TOTUM_TV && tvs.stayOf(device.deviceId.orEmpty()) == null ->
+            device.protocol == DiscoveredProtocol.TOTUM_TV && tvs.choiceFor(device.deviceId.orEmpty()) == null ->
                 askWhoseTv(device)
         }
         return if (device.protocol == DiscoveredProtocol.AIRPLAY) credentials.of(device) else null

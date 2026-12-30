@@ -55,9 +55,10 @@ class TvFromHome(
     /** One at a time: a sign-out that is still owed must never end the token that is being made. */
     private val oneAtATime = Mutex()
 
+    /** Only a TV that has heard whose it is: a visit that it does not know of would leave this phone there for good. */
     fun canLetIn(device: DiscoveredDevice): Boolean =
-        device.protocol == DiscoveredProtocol.TOTUM_TV && !device.remembered &&
-            tvs.secretFor(device.deviceId.orEmpty()) != null && home.address() != null
+        device.protocol == DiscoveredProtocol.TOTUM_TV && !device.remembered && stayOf(device) != null &&
+            home.address() != null
 
     fun ask(device: DiscoveredDevice, why: String) {
         val can = canLetIn(device)

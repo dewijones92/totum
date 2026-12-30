@@ -18,7 +18,7 @@ updated: 2026-12-27
 
 ## Context
 
-Small games for a young child, about three, to hear words in Mandarin, Welsh and English. The child cannot read. The phone is in the child's
+Small games for a young child to hear words in Mandarin, Welsh and English. The child cannot read. The phone is in the child's
 hands, so nothing on the screen may lead out of the games, and nothing may need the internet.
 
 ## Decision
@@ -113,7 +113,7 @@ in the copy used; both are named.
 - **The tile at the top of Library**: tried, and on a small phone it pushed Stats and Downloads off the first screen. It stands below the everyday
   tiles, because those are opened far more often.
 - **The phone's speech engine**: see above.
-- **All three languages for each word**: a child of three hears one word for one thing at a time; the other languages come in the next rounds.
+- **All three languages for each word**: a young child hears one word for one thing at a time; the other languages come in the next rounds.
 - **A home-screen shortcut straight into the games**: left out, because Library has a tile for them and a shortcut would be a second way in to
   keep right.
 - **A second lock for the games**: the kid lock has been tried on a phone; a second one would have its own mistakes.

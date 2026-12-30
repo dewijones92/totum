@@ -62,7 +62,7 @@ class TvFromHomeTest {
     @After
     fun stop() = receiver.stop()
 
-    private fun pair(choice: StayChoice) {
+    private fun pair(choice: StayChoice?) {
         val calls = TvCalls("127.0.0.1", port, TV_ID)
         val asked = (calls.startPairing(tvs.phoneId, tvs.phoneName) as TvAnswer.Yes).value
         tvs.keep(TV_ID, (calls.finishPairing(asked, tvs.phoneId, PIN, choice) as TvAnswer.Yes).value, choice)
@@ -145,6 +145,9 @@ class TvFromHomeTest {
     fun `it is not offered under the kid lock, signed out, for a stranger or for a TV that is not found`() = runTest {
         val fromHome = fromHome()
         assertFalse("not paired", fromHome.canLetIn(tv))
+        pair(null)
+        tvs.answer(TV_ID, StayChoice.VISIT)
+        assertFalse("the TV has not heard that it is visited", fromHome.canLetIn(tv))
         pair(StayChoice.VISIT)
         assertTrue(fromHome.canLetIn(tv))
         assertFalse("only remembered", fromHome.canLetIn(tv.copy(remembered = true)))

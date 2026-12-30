@@ -58,5 +58,16 @@ internal class LinkIsBack(
     }
 }
 
+/**
+ * The item goes straight from a Chromecast to another device. The session would stay, that Chromecast would count as
+ * chosen, and choosing it again would then change nothing. A way back to the phone is not one of these: that session is
+ * over already, or its link broke and can come back.
+ */
+internal class LeftForAnother(private val isElsewhere: () -> Boolean, private val endTheSession: () -> Unit) {
+    fun handedOver(wasOnAChromecast: Boolean) {
+        if (wasOnAChromecast && isElsewhere()) endTheSession()
+    }
+}
+
 /** What a TV has loaded when a link that broke is back. [atMs] is in the TV's own time. */
 internal data class OnTheTv(val itemId: String?, val atMs: Long, val isPlaying: Boolean)

@@ -61,7 +61,7 @@ internal fun FirstLesson(lesson: Lesson, travels: Travels, look: Look) = key(les
 private fun Taught(lesson: Lesson, travels: Travels, look: Look) {
     var steps by remember { mutableStateOf(FirstSteps(lesson)) }
     val practice = LocalPractice.current
-    val word = steps.asked?.takeIf { lesson == Lesson.WORD }?.let { FirstSteps.WORDS[it].word.value }
+    val word = steps.asked?.takeIf { lesson == Lesson.WORD }?.let(lesson::asksFor)
     LaunchedEffect(Unit) { word?.let { travels.say(it) } }
     LaunchedEffect(steps.finished) {
         if (!steps.finished) return@LaunchedEffect
@@ -78,7 +78,8 @@ private fun Taught(lesson: Lesson, travels: Travels, look: Look) {
         travels.tells(if (right) Happening.InPlace else Happening.SomethingElse)
     }
     Scenery(Place.MEADOW, Air(night = false), look.clock, Modifier.fillMaxSize())
-    StopScreen(travels, look, travels.voice, word) {
+    val asks = steps.asked?.let { next -> { travels.say(lesson.asksFor(next)) } }
+    StopScreen(travels, look, travels.voice, word, asks = asks) {
         OnABoard { board ->
             when (lesson) {
                 Lesson.FLOWERS -> Flowers(board, steps, look, ::touch)
@@ -91,13 +92,20 @@ private fun Taught(lesson: Lesson, travels: Travels, look: Look) {
     if (steps.finished) Petals()
 }
 
+private fun Lesson.asksFor(nth: Int): String = when (this) {
+    Lesson.FLOWERS -> VISITORS[nth].second
+    Lesson.CLOUDS -> "rainbow"
+    Lesson.COLOUR -> "red"
+    Lesson.WORD -> FirstSteps.WORDS[nth].word.value
+}
+
 private fun Travels.answers(lesson: Lesson, nth: Int, now: FirstSteps, right: Boolean) = when (lesson) {
-    Lesson.FLOWERS -> say(VISITORS[nth].second, after = Noise.CHIME)
+    Lesson.FLOWERS -> say(lesson.asksFor(nth), after = Noise.CHIME)
     Lesson.CLOUDS -> sounds(Noise.PUFF)
-    Lesson.COLOUR -> say("red", after = Noise.SPLASH)
+    Lesson.COLOUR -> say(lesson.asksFor(nth), after = Noise.SPLASH)
     Lesson.WORD -> {
-        val said = FirstSteps.WORDS[nth].word.value
-        val then = now.asked?.let { FirstSteps.WORDS[it].word.value }
+        val said = lesson.asksFor(nth)
+        val then = now.asked?.let(lesson::asksFor)
         val noise = if (!right) Noise.NUDGE else if (now.finished) Noise.TOOT else Noise.CHIME
         say(listOfNotNull(said, then), after = noise)
     }
@@ -113,6 +121,7 @@ private fun Flowers(board: Board, steps: FirstSteps, look: Look, onTouch: (Int) 
         Box(
             Modifier
                 .standing(board, side) { at }
+                .swelling("$KIDS_LESSON_TAG$nth")
                 .testTag("$KIDS_LESSON_TAG$nth")
                 .semantics { contentDescription = spoken }
                 .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
@@ -139,7 +148,8 @@ private fun Flowers(board: Board, steps: FirstSteps, look: Look, onTouch: (Int) 
     }
     val next = steps.asked ?: return
     val at = board.middleOf(flowerAt(next), 0.34f)
-    Helping(next, board, at, at, act = null, movement = Movement.TOUCH, soon = steps.mangoDoes) { onTouch(next) }
+    val around = Ringed(flowerAt(next), side, thing = "$KIDS_LESSON_TAG$next")
+    Helping(next, board, at, at, act = null, around, Movement.TOUCH, soon = steps.mangoDoes) { onTouch(next) }
 }
 
 private fun flowerAt(nth: Int) = Dot(0.2f + nth * 0.3f, 0.9f - 0.08f * (nth % 2))
@@ -207,7 +217,7 @@ private fun BoxScope.Clouds(board: Board, steps: FirstSteps, onTouch: (Int) -> U
         to = Dot(at.x + 0.1f, at.y),
         act = null,
         movement = Movement.WIPE,
-        glow = at,
+        around = Ringed(at, board.share(2 * round / board.side), stands = false),
         soon = steps.mangoDoes,
     ) { onTouch(next) }
 }
@@ -222,6 +232,8 @@ private fun BoxScope.Drops(board: Board, steps: FirstSteps, onTouch: (Int) -> Un
         },
     )
     val side = maxOf(board.share(0.24f), SIGN)
+    val sky = overTheSky(Size(board.wide, board.high))
+    val rainbow = board.dot(tipOf(sky, steps.done.size * A_DROP) + Offset(sky.width * 0.05f, 0f))
     repeat(Lesson.COLOUR.things) { nth ->
         if (nth in steps.done) return@repeat
         Carried(
@@ -230,19 +242,18 @@ private fun BoxScope.Drops(board: Board, steps: FirstSteps, onTouch: (Int) -> Un
             side = side,
             spoken = spoken,
             tag = "$KIDS_LESSON_TAG$nth",
-            onDrop = { there -> (there.y < 0.7f).also { if (it) onTouch(nth) } },
+            lands = above(0.7f, rainbow) { onTouch(nth) },
             onTap = { onTouch(nth) },
         ) { Spacer(Modifier.matchParentSize().drawBehind { drop(KidsRainbow.first()) }) }
     }
     val next = steps.asked ?: return
-    val sky = overTheSky(Size(board.wide, board.high))
-    val foot = tipOf(sky, steps.done.size * A_DROP)
     Helping(
         step = next,
         board = board,
         from = board.middleOf(dropAt(next), 0.24f),
-        to = board.dot(foot + Offset(sky.width * 0.05f, 0f)),
+        to = rainbow,
         act = null,
+        around = Ringed(dropAt(next), side, thing = "$KIDS_LESSON_TAG$next"),
         movement = Movement.DRAG,
         soon = steps.mangoDoes,
     ) { onTouch(next) }
@@ -280,7 +291,8 @@ private fun Which(board: Board, steps: FirstSteps, travels: Travels, look: Look,
     }
     val next = steps.asked ?: return
     val at = board.middleOf(whereIs(next), 0.42f)
-    Helping(next, board, at, at, act = null, movement = Movement.LISTEN, soon = steps.mangoDoes) { onTouch(next) }
+    val around = Ringed(whereIs(next), side, thing = "$KIDS_LESSON_TAG$next")
+    Helping(next, board, at, at, act = null, around, Movement.LISTEN, soon = steps.mangoDoes) { onTouch(next) }
 }
 
 private fun whereIs(nth: Int) = Dot(0.28f + 0.44f * nth, 0.84f)

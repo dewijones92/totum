@@ -59,17 +59,21 @@ public class TvPort(
     }
 
     private fun phoneOf(query: Map<String, String>): PairedPhone? =
-        memory.phones().firstOrNull { it.id == query["phone"] && it.visit?.isOpen(today()) != false }
+        memory.phones().firstOrNull { it.id == query["phone"] && it.visit?.isOver(today()) != true }
+
+    /** Its visit opens nothing yet, and the phone is not to take it for one that is over. */
+    private val PairedPhone.isTooEarly get() = visit?.isTooEarly(today()) == true
 
     private fun once(request: HttpRequest, query: Map<String, String>): HttpReply {
         val phone = phoneOf(query)
-        if (phone != null) {
-            val once = numbers.give()
-            val proof = TvKeys.prove(phone.secret, once, query["dare"].orEmpty())
-            return yes(TvWire.json.encodeToString(TvOnce(once, proof)))
+        if (phone == null || phone.isTooEarly) {
+            val why = if (phone == null) TvRefusal.NOT_PAIRED else TvRefusal.TOO_LATE
+            Diag.warn(TAG, "dewidebug ${request.from} asked for a one-use number, but: $why [clock=${today()}]")
+            return no(TvNo(why.name))
         }
-        Diag.warn(TAG, "dewidebug ${request.from} asked for a one-use number, but is not a paired phone")
-        return no(TvNo(TvRefusal.NOT_PAIRED.name))
+        val once = numbers.give()
+        val proof = TvKeys.prove(phone.secret, once, query["dare"].orEmpty())
+        return yes(TvWire.json.encodeToString(TvOnce(once, proof)))
     }
 
     private fun come(request: HttpRequest, query: Map<String, String>): HttpReply {
@@ -83,7 +87,7 @@ public class TvPort(
         val once = query["once"].orEmpty()
         val port = query["port"]?.toIntOrNull()?.takeIf { it in PORTS }
         val refusal = when {
-            !numbers.use(once) -> TvRefusal.TOO_LATE
+            !numbers.use(once) || phone.isTooEarly -> TvRefusal.TOO_LATE
             port == null -> TvRefusal.NOT_UNDERSTOOD
             else -> null
         }
@@ -105,7 +109,7 @@ public class TvPort(
         val key = (opened as? Unsealed.Yes)?.let { HomeKey.read(it.text) }
         val refusal = when {
             opened == Unsealed.No.NOT_FROM_THE_PAIRED_ONE -> TvRefusal.NOT_PAIRED
-            opened == Unsealed.No.USED_OR_TOO_OLD -> TvRefusal.TOO_LATE
+            opened == Unsealed.No.USED_OR_TOO_OLD || phone.isTooEarly -> TvRefusal.TOO_LATE
             key == null -> TvRefusal.NOT_UNDERSTOOD
             else -> null
         }
