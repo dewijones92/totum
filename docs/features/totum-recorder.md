@@ -3,7 +3,7 @@ title: Totum recorder
 kind: feature
 status: built 2026-11-06, Batch A (pure-rule tests written 2026-11-07; not yet run on a device)
 area: app
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 🎥 Totum recorder
@@ -27,7 +27,8 @@ the original brief, the tests written and the tests still owed: [the todo](../to
 
 ## Seam
 
-- `app/…/recorder/RecorderActivity.kt`: the dialog, permissions, consent, hand-over to the service.
+- `app/…/recorder/RecorderActivity.kt`: the dialog, permissions, consent, hand-over to the service. The dialog is drawn in the page's own
+  window by the shared `ui/common/TotumDialog.kt`, as for a report and for the clock's restart.
 - `RecorderService.kt`: the foreground service (`mediaProjection|microphone|camera`), the start plan, stop and save.
 - `ScreenRecording.kt`: `MediaProjection` callback, `MediaRecorder`, virtual display; `captureSize` is in `RecordingFile.kt`
   with the MediaStore row (`Movies/Totum`, pending until published).
@@ -50,7 +51,6 @@ much room was used.
 
 ## Limits, honestly
 
-- **Known fault: its window is now and then lost as it opens**, and nothing is on the screen then ([todo](../todos/the-recorders-window-is-lost-as-it-opens.md)).
 - **Show taps in every app needs a one-off grant** from a computer: `adb shell pm grant com.dewijones92.totum
   android.permission.WRITE_SECURE_SETTINGS`. Without it, taps are drawn only while Totum is on screen.
 - **Totum's own sound is heard through the microphone**, not captured as its own track (ADR 135).
@@ -70,7 +70,8 @@ never claims a face that is not there.
 `dewidebug` lines under the `recorder` tag: options opened and from where, permission answers, consent given or
 refused, the start plan (what was asked, what was usable, overlay and camera state, taps mode), encoder, size, dpi,
 bitrates, the face bubble's preview size, sensor orientation and rotation, system taps on and restored, stop reason
-and duration, the file's name and byte count, and why a file was discarded.
+and duration, the file's name and byte count, and why a file was discarded. Under `dialog-page`: when the options, a report or the
+clock's restart get the phone's focus and when they lose it.
 
 Reports carry `recorder.status`, `.choices`, `.systemTapsGranted`, `.systemTapsLeftOn`, `.lastResult` and
 `.lastCleanup`; the face loss and each start-up clean-up decision are `dewidebug [recorder]` lines.
