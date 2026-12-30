@@ -25,6 +25,7 @@ import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.iPlayerUrl
 import com.dewijones92.totum.jobs.BackgroundCheck
 import com.dewijones92.totum.jobs.JobOutcome
+import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.PeriodicJob
 import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.notifications.NoticeKey
@@ -131,5 +132,8 @@ class GroupNewsWorker(context: Context, params: WorkerParameters) : CoroutineWor
         fun schedule(context: Context) = JOB.schedule(context, GroupNewsWorker::class.java)
     }
 }
+
+internal fun LastRuns.groupsOnOpening(found: GroupNewsFound) =
+    lookedOnOpening(BackgroundCheck.GROUP_NEWS.job, found.inWords(), isNew = found.new.isNotEmpty())
 
 private const val TAG = "group"

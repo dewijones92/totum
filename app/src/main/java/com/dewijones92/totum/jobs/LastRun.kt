@@ -81,12 +81,12 @@ class LastRuns(
     fun failed(name: String, reason: String) = record(name, false, reason)
 
     /**
-     * What a look on opening the app found. Android can have started the app for the same check a moment ago: then this
-     * one finds nothing new, and would write that over what the check found.
+     * What a look on opening the app [found]. Android can have started the app for the same check a moment ago: then
+     * this one sees nothing new, and would write that over what the check found.
      */
-    fun lookedOnOpening(name: String, found: String) {
+    fun lookedOnOpening(name: String, found: String, isNew: Boolean) {
         val ago = get(name)?.takeIf { it.succeeded }?.let { now() - it.ranAtMs }
-        if (ago != null && ago in 0 until SAME_LOOK_MS) {
+        if (!isNew && ago != null && ago in 0 until SAME_LOOK_MS) {
             return Diag.log("jobs", "dewidebug $name on opening: $found; the look ${ago}ms before it stays")
         }
         succeeded(name, found)

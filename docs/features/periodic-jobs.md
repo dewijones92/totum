@@ -41,8 +41,8 @@ each, all made by `lastLookLine`: "last looked 2 hours ago: 3 new", "not looked 
 for the two that need it, while the phone is on mobile data. The labels say it in their own row, because they have a switch.
 
 The time is that of the last look, whoever asked for it. New uploads and group news also look when the app opens, and "Check for new content now" is the
-same check as the one every six hours, so these write their result down too (`LastRuns.note`). A look on opening that fails is only logged. When the check itself ran in the last ten minutes, the look
-on opening is only logged as well (`LastRuns.lookedOnOpening`): Android may have started the app for that very check, and "nothing new" would hide its "3 new".
+same check as the one every six hours, so these write their result down too (`LastRuns.note`). A look on opening that fails is only logged. When the check itself ran in the last ten minutes and the look
+on opening finds nothing new, it is only logged as well (`LastRuns.lookedOnOpening`): Android may have started the app for that very check, and "nothing new" would hide its "3 new".
 
 ## Diagnostics
 
@@ -66,7 +66,7 @@ Written (JVM, `app/src/test/.../jobs/`):
   keeps the previous success's time, through several failures in a row; a failure with no success before it has never
   succeeded; a success after failures moves it; jobs are independent; a new `LastRuns` over the same store reads back what the
   old one wrote; an undecodable stored value is ignored without hiding the others; `observe` gives the latest record; a look on opening does
-  not write over what the job found a moment ago, counts ten minutes later, and counts at once after a failure.
+  not write over what the job found a moment ago, counts ten minutes later, and counts at once when it finds something or after a failure.
 - `NewUploadsWorkerTest` (in `uploads/`): a run stopped while the channels are read, or while the long ones are chosen, is
   recorded as nothing at all (it used to say "ok"); an ordinary failure of either still ends as done.
 - `BackgroundCheckTest`: every check counts in the same words; each end of the check for new content has its own; a skipped check leaves

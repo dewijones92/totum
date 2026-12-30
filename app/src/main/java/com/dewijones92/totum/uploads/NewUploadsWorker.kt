@@ -8,6 +8,7 @@ import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.jobs.BackgroundCheck
 import com.dewijones92.totum.jobs.JobOutcome
+import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.PeriodicJob
 import com.dewijones92.totum.jobs.foundInWords
 import com.dewijones92.totum.longones.LongOnesRun
@@ -43,6 +44,9 @@ class NewUploadsWorker(context: Context, params: WorkerParameters) : CoroutineWo
 }
 
 internal fun UploadsReport.inWords(): String = foundInWords(added, unread = failed.size)
+
+internal fun LastRuns.uploadsOnOpening(report: UploadsReport) =
+    lookedOnOpening(BackgroundCheck.NEW_UPLOADS.job, report.inWords(), isNew = report.added > 0)
 
 internal suspend fun newUploadsRun(
     check: suspend () -> UploadsReport,

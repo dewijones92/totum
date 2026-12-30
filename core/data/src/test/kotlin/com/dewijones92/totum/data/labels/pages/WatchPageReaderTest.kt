@@ -154,20 +154,25 @@ class WatchPageReaderTest {
     }
 
     @Test
-    fun `two hundred dead pages in the biggest channel do not keep the others waiting`() = runTest {
-        val dead = (0 until 200).map { video("dead$it", 'a') }
-        val alive = (0 until 40).map { video("live$it", 'b') }
-        outside.gone = { it.id.value.startsWith("dead") }
-        val limits = PagesLimits(asksANight = 200, betweenMs = 0)
-        Reading(this, limits).reader.round(dead + alive)
-        assertEquals("the first night is all theirs", 200, askedFor().count { it.startsWith("dead") })
+    fun `a night has its limit, also over midnight and a new start, and pages that are gone keep nobody waiting`() =
+        runTest {
+            val dead = (0 until 200).map { video("dead$it", 'a') }
+            val alive = (0 until 40).map { video("live$it", 'b') }
+            outside.gone = { it.id.value.startsWith("dead") }
+            val limits = PagesLimits(asksANight = 200, betweenMs = 0)
+            assertEquals("enough asked for this night", Reading(this, limits).reader.round(dead + alive))
+            assertEquals("the first night is all theirs", 200, askedFor().count { it.startsWith("dead") })
 
-        outside.pages.clear()
-        later = 24.hours
-        Reading(this, limits).reader.round(dead + alive)
-        assertEquals(alive.map { it.id.value }, outside.pages.take(40))
-        assertEquals("what is left of the night is for another try", 200, outside.pages.size)
-    }
+            later = 9.hours
+            Reading(this, limits).reader.round(dead + alive)
+            assertEquals("07:00 is the same night", 200, outside.pages.size)
+
+            outside.pages.clear()
+            later = 24.hours
+            Reading(this, limits).reader.round(dead + alive)
+            assertEquals("the next night goes on with the others", alive.map { it.id.value }, outside.pages.take(40))
+            assertEquals("what is left of the night is for another try", 200, outside.pages.size)
+        }
 
     @Test
     fun `a page that fails again waits longer each time, and never less than a month from the third on`() = runTest {
@@ -219,19 +224,6 @@ class WatchPageReaderTest {
         reading.reader.round(listOf(video))
         val labels = reading.book.knownNow().of(video)
         assertEquals(LabelSource.AI to LabelSource.DESCRIPTION, labels.voices?.by to labels.clip?.by)
-    }
-
-    @Test
-    fun `a night has its limit, also over midnight and a new start, and the next night goes on`() = runTest {
-        val limits = PagesLimits(asksANight = 3, betweenMs = 0)
-        assertEquals("enough asked for this night", Reading(this, limits).reader.round(videos(20)))
-        later = 9.hours
-        Reading(this, limits).reader.round(videos(20))
-        assertEquals("07:00 is the same night", 3, outside.pages.size)
-
-        later = 24.hours
-        Reading(this, limits).reader.round(videos(20))
-        assertEquals(6, outside.pages.size)
     }
 
     @Test
