@@ -51,6 +51,14 @@ class WhereTheReceiverReachedThePhoneTest(unittest.TestCase):
             refused + stream + fetching + f"{HEAD}10.0.2.16 GET hls.m3u8 in 12ms\n"))
 
 
+class SentAgainForAChoiceTest(unittest.TestCase):
+    def test_only_what_a_choice_sent_again_is_counted(self):
+        sent = f"{HEAD}dewidebug an-item: sent again, because the boost is AUTO [WhatChanged(boost=true)]\n"
+        waits = f"{HEAD}dewidebug an-item: the new choice is not sent now: nothing to do [left=9000ms]\n"
+        self.assertEqual(0, driver.times_sent_again(gave("an-item") + waits))
+        self.assertEqual(2, driver.times_sent_again(sent + waits + sent))
+
+
 class HowLoudItIsTest(unittest.TestCase):
     OLD = "  Signal power history:\n 12-29 10:00:01.000: [  -12.0  -11.5  sum(-11.7)]\n  Standby: no\n"
     NOW = ("  Signal power history:\n 12-29 10:00:05.000: [  -44.1  -43.9\n                       -44.0  sum(-44.0)]\n"

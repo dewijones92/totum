@@ -91,6 +91,8 @@ and it too could be given pieces made before. The players of the Pi did it right
 - When it is heard, in the last two of those runs: pressed at second 15 of the film, heard at second 17 and at second 20. Without this change
   it was pressed at 17 and heard at 29, and pressed at 16 and heard at 30, after the pieces that CastBay had already fetched. CI wants 8 dB
   more within 8 seconds of the film.
+- How late it is without this change depends on how much CastBay has in hand. In a later run it had little: pressed at second 21, it was heard at
+  second 28 without the change too. So being heard soon is no proof by itself, and CI also wants Totum's own log to say that it sent the film again.
 - Those numbers are what Android writes down about all the sound it puts out, while only CastBay plays: not a measurement of a loudspeaker.
 - An original with captions beside it is not seen here to be fetched anew, so there "on its way" ends when the device plays again.
 - What the Pi plays gets other kinds of segments from the next item on, as before. The line in Settings says so.

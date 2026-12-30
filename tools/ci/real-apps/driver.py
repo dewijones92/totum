@@ -213,6 +213,11 @@ def asked_for_at(log):
     return reached
 
 
+def times_sent_again(log):
+    """How often Totum sent what plays there once more because of a new choice, by its own log."""
+    return len(re.findall(r"\[cast\] dewidebug \S+: sent again, because ", log))
+
+
 def crash_in(log, mark):
     """What a red journey's sentence must add of the emulator's own video decoder, which crashes now and then. While the
     journey's mark is still in Android's log, no line after it can have been lost."""
@@ -486,9 +491,12 @@ class Bench:
     def sound_runs(self, missing):
         wait_for(missing, lambda: sounding(self.receiver_uid))
 
+    def totum_wrote(self):
+        return shell(f"logcat -d -s dewidebug:I --pid=$(pidof {TOTUM})")
+
     def right_address(self):
         found = wait_for("Totum's log has no request from the receiver for what it was given last",
-                         lambda: asked_for_at(shell(f"logcat -d -s dewidebug:I --pid=$(pidof {TOTUM})")))
+                         lambda: asked_for_at(self.totum_wrote()))
         self.note(f"the receiver reached the phone at {found}")
         if found != self.address:
             raise Red(f"the receiver was given {found}, but other devices reach this phone at {self.address}")
@@ -602,6 +610,7 @@ class Bench:
         self.hands.press(TOTUM, "Film with a quiet sound", "the bar at the bottom, to open the player")
         self.hands.press_further_down(TOTUM, "^(Volume boost$|Boost · )", "the boost button", lambda: None)
         self.keep("the choices of the boost")
+        sent_before = times_sent_again(self.totum_wrote())
         second, pressed = wait_for("the film shows no second", self.film_second), time.monotonic()
         self.hands.press(TOTUM, "^🔊 Auto$", "the choice Auto")
         loudest, said, heard_at = quiet, set(), None
@@ -625,6 +634,9 @@ class Bench:
         if heard_at is None or heard_at > second + HEARD_WITHIN_S:
             raise Red(f"the boost was pressed at second {second} of the film and only heard at second {heard_at}, "
                       f"after what {self.receiver.name} had fetched before")
+        # A receiver with little in hand gets the new sound soon by itself, and that proves nothing.
+        if times_sent_again(self.totum_wrote()) == sent_before:
+            raise Red(f"the film got louder at second {heard_at}, but Totum did not send it again")
         first = self.film_runs(max(second - 2, 0), int(second + took + 10))
         self.note(f"the film went on at second {first}, at {self.loudness() or quiet:.1f} dB")
         self.is_shown("video", "Film with a quiet sound")
