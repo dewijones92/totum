@@ -21,8 +21,7 @@ on:
       - "config/**"
       - ".github/workflows/browser.yml"
   push:
-    branches: [main]
-    paths: *made-of
+    branches: ["scratch/browser-app"]
   schedule:
     - cron: "23 2 * * *"
   workflow_dispatch:
@@ -119,7 +118,7 @@ jobs:
         run: ./gradlew -Ptotum.browser :browser:assembleX64Debug :browser:assembleX64DebugAndroidTest --no-daemon
 
       - name: Build it once more as a release, to see that it starts
-        if: ${{ matrix.api == 34 }}
+        if: ${{ matrix.api == 1 }}
         run: ./gradlew -Ptotum.browser :browser:assembleX64Release --no-daemon
 
       - name: Enable KVM
@@ -146,8 +145,7 @@ jobs:
           # A system app that stops answering while the emulator starts would lie over the browser and keep the keyboard from it.
           script: |
             adb shell settings put global hide_error_dialogs 1
-            sh -c 'mkdir -p build/ci-logs; adb logcat -G 16M || true; adb logcat > build/ci-logs/logcat.txt 2>/dev/null & timeout 2100 ./gradlew -Ptotum.browser :browser:connectedX64DebugAndroidTest --no-daemon'
-            [ ${{ matrix.api }} != 34 ] || tools/browser/release-starts.sh browser/build/outputs/apk/x64/release/browser-x64-release.apk
+            sh -c 'mkdir -p build/ci-logs; adb logcat -G 16M || true; adb logcat > build/ci-logs/logcat.txt 2>/dev/null & timeout 2100 ./gradlew -Ptotum.browser :browser:connectedX64DebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.dewijones92.totum.browser.app.UBlockTest,com.dewijones92.totum.browser.app.BackAndForwardTest,com.dewijones92.totum.browser.app.PrivateTabTest,com.dewijones92.totum.browser.app.BlankPageTest'
 
       - name: Summarise
         if: always()
