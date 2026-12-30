@@ -570,6 +570,27 @@ class ChromecastPlayerTest {
     }
 
     @Test
+    fun `a missed start is said before only the sound, outlives a good fetch, and a jump removes no more than that`() {
+        val film = CastFixtures().film("reel.mp4", "libx264").path
+        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 60_000)
+        val p = player(streams)
+        control.format = CastFormat.HLS
+        control.showsPictures = false
+        p.sends(streams, film)
+
+        control.onStartMissed(300_000)
+        val missed = "⚠️ LG TV started this from the beginning, it did not go to 5:00"
+        assertEquals(missed, p.notice)
+        assertEquals(200, fetches(streams))
+        assertEquals("the device fetches on", missed, p.notice)
+        p.seek(300_000)
+        assertEquals(soundOnly, p.notice)
+        control.onStartMissed(300_000)
+        p.stop()
+        assertNull("nothing plays", p.notice)
+    }
+
+    @Test
     fun `the ended callback is the control's`() {
         val p = player()
         var failedSeen: Boolean? = null
