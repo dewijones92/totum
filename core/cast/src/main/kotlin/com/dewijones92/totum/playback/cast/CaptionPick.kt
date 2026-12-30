@@ -14,15 +14,16 @@ public object CaptionPick {
         return near.indices.maxByOrNull(near::get)?.takeIf { near[it] > OTHER_LANGUAGE }
     }
 
+    /** The steps of Media3's `getFormatLanguageScore`, which takes `fil` for a longer `fi` too. */
     private fun nearness(offered: String, wanted: String): Int {
         val (one, other) = whole(offered) to whole(wanted)
-        val language = one.substringBefore('-')
         return when {
             offered == wanted -> THE_SAME
-            language.isEmpty() || language != other.substringBefore('-') -> OTHER_LANGUAGE
+            one.isEmpty() || other.isEmpty() -> OTHER_LANGUAGE
             one == other -> WRITTEN_ANOTHER_WAY
             one.startsWith(other) || other.startsWith(one) -> ONE_GOES_FURTHER
-            else -> COUSIN
+            one.substringBefore('-') == other.substringBefore('-') -> COUSIN
+            else -> OTHER_LANGUAGE
         }
     }
 

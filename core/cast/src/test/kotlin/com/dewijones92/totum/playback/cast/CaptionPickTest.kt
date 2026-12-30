@@ -36,7 +36,7 @@ class CaptionPickTest {
         assertEquals(0, CaptionPick.shown(listOf("en-GB", "en-orig"), "en"))
         assertEquals(0, CaptionPick.shown(listOf("en-GB", "en-AU"), "en-US"))
         assertEquals(1, CaptionPick.shown(listOf("en-GB", "eng"), "en"))
-        assertNull("Filipino is not Finnish", CaptionPick.shown(listOf("fil"), "fi"))
+        assertEquals("another language, and yet the one on the screen", 0, CaptionPick.shown(listOf("fil"), "fi"))
     }
 
     @Test
