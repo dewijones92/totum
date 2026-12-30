@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.targets
 
+import com.dewijones92.totum.domain.sending.Captions
 import com.dewijones92.totum.domain.sending.ComesFrom
 import com.dewijones92.totum.domain.sending.Extra
 import com.dewijones92.totum.domain.sending.Made
@@ -12,6 +13,7 @@ import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -78,5 +80,14 @@ class WhatADeviceDoesNotGetTest {
         val without = SendWay.entries.filter { by(it).unavailable(PlayerFeature.CAPTIONS) != null }
 
         assertEquals(listOf(SendWay.TOTUM_TV), without)
+    }
+
+    @Test
+    fun `over AirPlay it is not sure that captions are shown, until the TV asks for their words`() {
+        val given = SendWay.entries.map { by(it).copy(captions = Captions("cy")) }
+
+        assertEquals(listOf(SendWay.AIRPLAY), given.filter { it.mayNotShowCaptions }.map { it.to.way })
+        assertFalse(by(SendWay.AIRPLAY).copy(captions = Captions("cy", fetched = true)).mayNotShowCaptions)
+        assertFalse("none were sent", by(SendWay.AIRPLAY).mayNotShowCaptions)
     }
 }

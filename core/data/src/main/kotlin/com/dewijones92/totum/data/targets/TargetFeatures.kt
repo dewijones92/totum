@@ -4,6 +4,7 @@ import com.dewijones92.totum.domain.sending.ComesFrom
 import com.dewijones92.totum.domain.sending.Extra
 import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.showsCaptions
 import com.dewijones92.totum.domain.sending.speeds
@@ -75,6 +76,10 @@ private fun Sending.captionsUnavailable(): Unavailable? = when {
     without.any { it.extra == Extra.CAPTIONS } -> Unavailable.CAPTIONS_ARE_NOT_SENT
     else -> null
 }
+
+/** Over AirPlay they can only lie in the list that the device gets, and not every one reads them there. */
+public val Sending.mayNotShowCaptions: Boolean
+    get() = to.way == SendWay.AIRPLAY && captions?.fetched == false
 
 public fun TargetState.unavailableFeatures(): Map<PlayerFeature, Unavailable> =
     PlayerFeature.entries.mapNotNull { feature -> unavailable(feature)?.let { feature to it } }.toMap()

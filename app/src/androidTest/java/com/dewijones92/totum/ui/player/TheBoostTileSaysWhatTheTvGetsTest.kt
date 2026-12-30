@@ -20,9 +20,12 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
+import com.dewijones92.totum.cast.EmptyNearbyScanner
+import com.dewijones92.totum.cast.nearbyDevicesOn
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.sending.Captions
 import com.dewijones92.totum.domain.sending.Comes
 import com.dewijones92.totum.domain.sending.Extra
 import com.dewijones92.totum.domain.sending.NewChoice
@@ -37,8 +40,14 @@ import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SubtitleChoice
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.cast.LocalNearbyDevices
+import com.dewijones92.totum.ui.mainThreadScope
+import kotlinx.coroutines.cancel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +58,11 @@ class TheBoostTileSaysWhatTheTvGetsTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private val scope = mainThreadScope()
+
+    @After
+    fun tearDown() = scope.cancel()
 
     private val tv = Receiver("Plain TV")
     private val original = Sending(to = tv, without = listOf(Without(Extra.BOOST, Why(Reason.THE_ORIGINAL_IS_SENT))))
@@ -189,6 +203,33 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         val listening = Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR))
         state = state.copy(sending = Sending(to = tv, picture = listening))
         says(notThere(R.string.player_unavailable_only_sound, "Cymraeg"))
+    }
+
+    @Test
+    fun overAirPlayTheCaptionsSayThatNotEveryTvShowsThem() {
+        val settings = VideoSettings(QualityControl.None, 1f, {}, listOf(SubtitleChoice("cy", "Cymraeg")), "cy")
+        val given = Sending(to = tv.copy(way = SendWay.AIRPLAY), captions = Captions("cy"))
+        state = state.copy(castDeviceName = "Plain TV", subtitleLanguage = "cy", sending = given)
+        val overAirPlay = DiscoveredDevice("a", "Plain TV", "192.0.2.7", 7000, DiscoveredProtocol.AIRPLAY)
+        val overDlna = overAirPlay.copy(id = "d", name = "Plain TV (DLNA)", protocol = DiscoveredProtocol.DLNA)
+        val scanner = EmptyNearbyScanner(listOf(overAirPlay))
+        val nearby = nearbyDevicesOn(scanner, scope)
+        compose.setContent {
+            CompositionLocalProvider(LocalNearbyDevices provides nearby) {
+                WhereTheCaptionsAre(settings, state.captionsThere())
+            }
+        }
+        fun saysOfTheCaptions(words: String) =
+            compose.onNodeWithText("${text(R.string.subtitles)} · $words").assertIsDisplayed()
+
+        saysOfTheCaptions(text(R.string.captions_maybe_not_shown, "Plain TV", "Cymraeg"))
+
+        compose.runOnIdle { scanner.mutableDevices.value = listOf(overDlna.copy(alternatives = listOf(overAirPlay))) }
+        saysOfTheCaptions(text(R.string.captions_maybe_not_shown_try_dlna, "Plain TV", "Cymraeg"))
+        TestShots.take("captions-over-airplay")
+
+        state = state.copy(sending = given.copy(captions = Captions("cy", fetched = true)))
+        compose.onNodeWithText("Cymraeg", substring = true).assertDoesNotExist()
     }
 
     @Test

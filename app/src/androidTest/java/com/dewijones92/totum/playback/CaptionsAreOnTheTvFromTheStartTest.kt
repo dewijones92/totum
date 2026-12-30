@@ -114,6 +114,23 @@ class CaptionsAreOnTheTvFromTheStartTest {
         assertSentOnceMore(tv, before = 0, words = "en")
     }
 
+    /** As after a restart: the player was not told the language yet, and only the item brings it. */
+    @Test
+    fun anItemBringsThemToAPlayerThatDoesNotKnowTheLanguage() {
+        val tv = aTv(READS_SUBTITLES)
+        play("a-talk")
+        assertSentOnceMore(tv, before = 0, words = "en")
+        instrumentation.runOnMainSync {
+            val player = controller.player!!
+            player.trackSelectionParameters =
+                player.trackSelectionParameters.buildUpon().setPreferredTextLanguage(null).build()
+        }
+
+        play("a-film")
+
+        assertSentOnceMore(tv, before = 0, words = "en", item = titleOf("a-film"))
+    }
+
     @Test
     fun theyMoveFromThePhoneToATvAndToAnotherOne() {
         play("a-film")
@@ -269,17 +286,17 @@ class CaptionsAreOnTheTvFromTheStartTest {
     /** Totum gives a TV the last item again when it connects, so each test has titles of its own. */
     private fun titleOf(id: String) = "$id-$thisTest"
 
-    private fun FakeRenderer.loads() = synchronized(calls) {
-        calls.filter { it.action == LOAD && thisTest in it.args["CurrentURIMetaData"].orEmpty() }
+    private fun FakeRenderer.loads(item: String = thisTest) = synchronized(calls) {
+        calls.filter { it.action == LOAD && item in it.args["CurrentURIMetaData"].orEmpty() }
     }
 
     private fun FakeRenderer.sent(): Int = loads().size
 
     /** Once, for a second sending makes the film start, stop and start again. */
-    private fun assertSentOnceMore(tv: FakeRenderer, before: Int, words: String?) {
-        eventually("the TV is sent the film", SLOW_MS) { tv.sent() > before }
+    private fun assertSentOnceMore(tv: FakeRenderer, before: Int, words: String?, item: String = thisTest) {
+        eventually("the TV is sent the film", SLOW_MS) { tv.loads(item).size > before }
         Thread.sleep(LONGER_THAN_A_SECOND_SENDING_MS)
-        val sent = tv.loads().drop(before)
+        val sent = tv.loads(item).drop(before)
         val wanted = listOf(words?.let { "The words are $it." })
         assertEquals("the words it was given at each sending", wanted, sent.map { wordsIn(it.args) })
     }

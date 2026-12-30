@@ -37,7 +37,8 @@ without words, and 0.7 s later again with them. In the version before it, it wen
   on the other side reads the new reason as unknown.
 - **A song, or an item you listen to, never leaves its original because captions are on.**
 - **AirPlay gets the film in pieces while captions are on.** It is told one address and nothing beside it, so an original had no captions there and
-  nobody said so.
+  nobody said so. Not every TV reads captions from the list. So the line about the captions says that until the TV has asked for their words, and
+  names DLNA when the same TV has that too. No receiver has a rule of its own.
 - **A stream that is only passed on carries the choice** where its list has a place for our captions, and is sent again for another language. Where it
   has none (a list of pieces only, or one with captions of its own), the button says that they are not sent. A live stream is not sent again for
   captions, because it would lose its place.
@@ -58,6 +59,9 @@ without words, and 0.7 s later again with them. In the version before it, it wen
   files), on Kodi for Android and on Ubuntu's Kodi (the original, with a file beside it).
 - CastBay over AirPlay does not show them. It never asks for the captions in the list, and over DLNA it shows those of the same list. The matrix
   has it as a known gap. The button is lit there, because they were sent, and a report says that they were not fetched.
-- With captions on, a film goes to AirPlay as pieces that the phone makes, and not as its original file.
+- With captions on, a film goes to AirPlay as pieces that the phone makes, and not as its original file. The picture is copied as it is. **The sound
+  is made anew**, as in all pieces: AAC in stereo at 160 kbit/s, so surround sound is lost while captions are on. It was already so for a
+  device that says over DLNA that it reads no subtitle files. The way out is
+  [a todo](../todos/the-sound-in-pieces-is-always-made-anew.md).
 - Not seen: any real TV. A device that says that it reads subtitle files and does not show them is not found out: the button is lit.
 - The TV app still [shows no captions](../todos/the-tv-app-shows-no-captions.md), and the button says so.
