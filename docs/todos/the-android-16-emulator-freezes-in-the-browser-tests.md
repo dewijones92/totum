@@ -47,3 +47,6 @@ shows that a real tablet does this.
 on Android 16 were alive to the last second. 67 of 71 had passed, none was red, and the 25 minutes were over. The limit was from the time of
 51 tests, and the same 67 tests took Android 16 about half as long again as Android 14. The limit is 35 minutes since 30 December.
 In that log "Killing GPU process" is not there, and tests end until the last minute.
+
+If Android 16 comes within 5 minutes of that limit, split the suite in two, or move the tests that need no engine to the JVM. The limit is
+not raised a third time.
