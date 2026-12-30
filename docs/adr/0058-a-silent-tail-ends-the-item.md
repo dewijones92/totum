@@ -2,7 +2,7 @@
 title: A silent tail ends the item, and end cards are skipped by default
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # 58. A silent tail ends the item, and end cards are skipped by default
@@ -42,7 +42,8 @@ that SponsorBlock's Endcards/Credits category should be on by default too.
   tail. Logged:
   the scanned span, how long it took, where speech ends and how much it would skip, and the ending itself.
 - The app tells the service per item, as it does skip-silence (`ACTION_SILENT_TAIL`): on when Settings → End on a
-  silent tail is on (default) and the item is talk (`ItemTuning.silentTailEnds`: not music, not live).
+  silent tail is on (default) and the item is talk (`ItemTuning.silentTailEnds`: not music, not live). Since 30 Dec 2026
+  it tells the service at once as well when the setting changes, so the switch counts for the item that plays.
 - The meter sits after the silence cutter: with skip-silence on, a silent tail is already cut to almost nothing,
   so the watch rarely needs to act.
 - **End cards**: `SkipCategory.OUTRO` joins `DEFAULT_CATEGORIES`, and a phone that had already chosen its categories
@@ -61,7 +62,7 @@ that SponsorBlock's Endcards/Credits category should be on by default too.
 - Logs: `<id> is in its last Nms: listening for a silent tail`, `<id> went silent for Nms at …: ending it`, and the
   per-item switch; reports carry `settings.silentTailEnds`.
 - The watch acts once per item, and again only if the item leaves the tail and comes back (a seek back).
-- Tests: `TailSourceTest` (JVM, red first: which source is scanned, and when), `TheTailIsScannedForSpeechTest` (instrumented: the same audio over HTTP from a local range server ends at the same last words as the file; a 240 KB fixture is fetched whole, so "reads only the tail" rests on the emulator measurement above), `SilentTailTest`, `MusicPlaysPlainTest`, `OneTimeDefaultsTest`, `PreferenceBackupTest`. Not yet seen on a
+- Tests: `ASilentTailSettingCountsAtOnceTest` (instrumented), `TailSourceTest` (JVM, red first: which source is scanned, and when), `TheTailIsScannedForSpeechTest` (instrumented: the same audio over HTTP from a local range server ends at the same last words as the file; a 240 KB fixture is fetched whole, so "reads only the tail" rests on the emulator measurement above), `SilentTailTest`, `MusicPlaysPlainTest`, `OneTimeDefaultsTest`, `PreferenceBackupTest`. Not yet seen on a
   device: a real silent tail ending an item (the seek to the end is the same one an outro skip uses).
 - **A skip that lands past the end (2026-11-27, [ADR 193](0193-totums-played-state-is-pushed-to-and-repaired-on-the-account.md)).**
   A SponsorBlock end card ended at 333.341 s on a 333.333 s item (report 20261121T182817): the skip seeked past the end,

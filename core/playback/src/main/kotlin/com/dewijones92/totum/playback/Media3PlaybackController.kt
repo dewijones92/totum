@@ -74,6 +74,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -359,6 +360,7 @@ public class Media3PlaybackController(
                     )
                 }
                 scope.launch { silenceMode.collect { mode -> applySilenceMode(connected, mode) } }
+                scope.launch { silentTailEnds.drop(1).collect { sendSilentTail(connected) } }
                 // Observation is a separate listener from state mapping, so a logging
                 // change can never affect what the UI sees.
                 connected.addListener(PlaybackDiagnostics(player = { controller }))
@@ -676,11 +678,7 @@ public class Media3PlaybackController(
         tuning = tuned
         applyUserSpeed(controller, tuned.speed)
         sendSkipSilence(controller, tuned.skipSilence, itemId)
-        val tailEnds = silentTailEnds.value && tuned.silentTailEnds
-        controller.sendCustomCommand(
-            SessionCommand(ACTION_SILENT_TAIL, Bundle.EMPTY),
-            bundleOf(EXTRA_SKIP_SILENCE_ENABLED to tailEnds),
-        )
+        sendSilentTail(controller)
         applySilenceMode(controller, silenceMode.value)
         applySubtitleLanguage(controller, audioOnly, itemId)
         if (boost != volumeBoost) setVolumeBoost(boost) else sendBoost(controller)
@@ -1467,6 +1465,13 @@ public class Media3PlaybackController(
             sendSkipSilence(it, enabled, itemContext.id)
             _state.value = it.currentPlaybackState()
         }
+    }
+
+    private fun sendSilentTail(controller: MediaController) {
+        controller.sendCustomCommand(
+            SessionCommand(ACTION_SILENT_TAIL, Bundle.EMPTY),
+            bundleOf(EXTRA_SKIP_SILENCE_ENABLED to (silentTailEnds.value && tuning.silentTailEnds)),
+        )
     }
 
     private fun sendSkipSilence(controller: MediaController, enabled: Boolean, itemId: String?) {
