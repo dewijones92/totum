@@ -3,7 +3,7 @@ title: Who talks, and what is a clip
 kind: feature
 status: shipped
 area: both
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Who talks, and what is a clip
@@ -23,7 +23,7 @@ has the rules, their marks and why some of them are silent.
 - **From the AI at home**: Settings → "👥 Ask the AI at home who talks", on. When the phone is signed in to the home server, Haiku reads about
   1,000 characters from the middle of the transcript of what comes next in the queue, and says whether several people talk. It never gets the
   parts SponsorBlock marks, the title, or anything of your own files. At most 30 transcripts and 100 pieces a day, and not on mobile data.
-  Only "several" is shown.
+  It rests for a day after YouTube said "slow down", and for an hour when the home server gives no answer. Only "several" is shown.
 - **In a report**: `queue.labels`, numbers only. The log says what a hand set, but not on which item or show, and the state dump that
   follows a report leaves the labels of the backup out.
 - **In a backup**: what a hand set. A restore adds it, and what the phone it goes to already says itself stays.
