@@ -1,11 +1,14 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.NO_SOUND_BY_ITSELF
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SongLoudness
 import com.dewijones92.totum.domain.WhatCame
 import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.ytdlp.DownloadEvent
@@ -50,6 +53,7 @@ public class EngineDownloadStrategy(
     private val bestHeight: () -> Int? = { null },
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val soundIn: SoundIn = SoundIn.ITS_OWN_STREAM,
+    private val songLoudness: SongLoudness = SongLoudness.Unknown,
 ) : DownloadStrategy {
 
     override fun download(item: PlayableItem, target: File, audioOnly: Boolean): Flow<DownloadState> =
@@ -99,6 +103,7 @@ public class EngineDownloadStrategy(
                         came = WhatCame(DownloadRoute.YT_DLP, event.format, event.offered)
                     is DownloadEvent.Progress -> emit(progress(event, came))
                     is DownloadEvent.Completed -> {
+                        noteLoudness(url, event)
                         val failed = putInPlace(item, event.file, target)
                         keep = failed != null && failed.cause !in CAUSES_THAT_KEEP_NOTHING
                         // Stamp the variant so a later request for the full video isn't
@@ -132,6 +137,10 @@ public class EngineDownloadStrategy(
             if (!keep) work.deleteRecursively()
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun noteLoudness(url: HttpUrl, done: DownloadEvent.Completed) {
+        url.youTubeVideoId()?.let { songLoudness.learned(it, done.loudness, "yt-dlp's download") }
+    }
 
     /** A part of one film is never gone on with as another: they can have the same name. */
     private fun File.roomFor(audioOnly: Boolean): File =

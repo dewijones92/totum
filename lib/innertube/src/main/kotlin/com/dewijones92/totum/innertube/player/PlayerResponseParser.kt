@@ -2,14 +2,17 @@ package com.dewijones92.totum.innertube.player
 
 import com.dewijones92.totum.common.FeedDates
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.StatedLoudness
 import com.dewijones92.totum.common.SubtitleFormat
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.formatViewCount
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import java.net.URLDecoder
@@ -80,7 +83,23 @@ public object PlayerResponseParser {
             details = root.details(describedBy),
             subtitles = root.captionTracks(),
             accountStartMs = root.accountStartMs(),
+            loudness = root.loudness(streaming),
         )
+    }
+
+    private fun JsonObject.loudness(streaming: JsonObject): List<StatedLoudness> {
+        val perTrack = (streaming["adaptiveFormats"] as? JsonArray).orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .filter { it.stringAt("mimeType")?.startsWith("audio/") == true }
+            .mapNotNull { it.statedLoudness() }
+        val ofTheVideo = (this["playerConfig"] as? JsonObject)?.get("audioConfig") as? JsonObject
+        return perTrack.ifEmpty { listOfNotNull(ofTheVideo?.statedLoudness()) }
+    }
+
+    private fun JsonObject.statedLoudness(): StatedLoudness? {
+        val absolute = (this["trackAbsoluteLoudnessLkfs"] as? JsonPrimitive)?.doubleOrNull
+        val relative = (this["loudnessDb"] as? JsonPrimitive)?.doubleOrNull
+        return if (absolute == null && relative == null) null else StatedLoudness(absolute, relative)
     }
 
     private fun JsonObject.upcomingLive(status: JsonObject, state: String): UpcomingLive? {

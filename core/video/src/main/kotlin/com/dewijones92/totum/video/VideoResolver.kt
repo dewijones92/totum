@@ -17,6 +17,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PublishedAge
 import com.dewijones92.totum.domain.SkipSegment
+import com.dewijones92.totum.domain.SongLoudness
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.titleIsKnown
 import com.dewijones92.totum.innertube.player.LiveCheck
@@ -95,6 +96,7 @@ class VideoResolver(
     linkKbps: () -> Int? = { null },
     online: () -> Boolean = { true },
     awaitOnline: suspend (timeoutMs: Long) -> Boolean = { true },
+    private val songLoudness: SongLoudness = SongLoudness.Unknown,
 ) {
     private val network = ResolveNetwork(online, awaitOnline, now)
 
@@ -395,6 +397,7 @@ class VideoResolver(
                 extractionSaidNetwork = (extraction as? ExtractionResult.Failure.Network)?.detail,
             )
         }
+        songLoudness.learned(metadata.id, metadata.loudness, "yt-dlp")
         val wanted = wantedAudio(chosen = null)
         val knownSegments = segmentsAhead?.takeIf { it.first == metadata.id }?.second?.await()
         val resolved = pickStreams(metadata, sourceId, wanted, chosen = null, knownSegments = knownSegments)
@@ -658,6 +661,7 @@ class VideoResolver(
             )
             return null
         }
+        songLoudness.learned(request.id, response.loudness, "YouTube's player response")
         val details = response.details
         // NOT through betterQualities: that exists to ask YouTube whether it can beat a degraded
         // yt-dlp ladder, and this ladder IS YouTube's answer. Routing it through anyway fetched
@@ -810,6 +814,7 @@ class VideoResolver(
         val wanted = wantedAudio(chosen = null)
         val prepared = SabrResolve.prepare(id, response.streaming, response.details, wanted, response.client)
             ?: return null
+        songLoudness.learned(id, response.loudness, "YouTube's player response")
         val qualities = response.streaming.videoQualities(wanted, codecSupport)
         Vitals.add("resolve.sabrSuccesses")
         Diag.log(

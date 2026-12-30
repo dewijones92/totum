@@ -2,6 +2,7 @@ package com.dewijones92.totum.ytdlp
 
 import com.dewijones92.totum.common.AudioTrackTag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.StatedLoudness
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.audioLanguagePreference
 import java.time.Instant
@@ -67,6 +68,7 @@ public data class MediaMetadata(
     val subtitles: List<SubtitleTrack> = emptyList(),
     /** How many have watched it, from yt-dlp's `view_count`; null when the extractor did not say. */
     val viewCount: Long? = null,
+    val loudness: List<StatedLoudness> = emptyList(),
 ) {
     init {
         require(id.isNotBlank()) { "id must not be blank" }

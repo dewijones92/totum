@@ -1,5 +1,6 @@
 package com.dewijones92.totum.innertube.player
 
+import com.dewijones92.totum.common.StatedLoudness
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -102,5 +103,37 @@ class PlayerResponseParserTest {
     fun `rubbish in is a failure value`() {
         assertTrue(PlayerResponseParser.parse("not json") is PlayerResult.Failure)
         assertTrue(PlayerResponseParser.parse("""{"playabilityStatus":{"status":"OK"}}""") is PlayerResult.Failure)
+    }
+
+    private fun loudnessOf(formats: String, config: String = "{}") =
+        (
+            PlayerResponseParser.parse(
+                """{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[$formats]},""" +
+                    """"playerConfig":$config}""",
+            ) as PlayerResult.Success
+            ).loudness
+
+    @Test
+    fun `every sound track says how loud it is, and a picture is not asked`() {
+        val formats = """
+            {"itag":137,"mimeType":"video/mp4","loudnessDb":1.0},
+            {"itag":140,"mimeType":"audio/mp4","loudnessDb":-4.55,"trackAbsoluteLoudnessLkfs":-18.55},
+            {"itag":251,"mimeType":"audio/webm","loudnessDb":-4.5}
+        """
+        assertEquals(
+            listOf(StatedLoudness(-18.55, -4.55), StatedLoudness(null, -4.5)),
+            loudnessOf(formats, """{"audioConfig":{"loudnessDb":9.0}}"""),
+        )
+    }
+
+    @Test
+    fun `with nothing said for a track, the number of the whole video counts`() {
+        val silent = """{"itag":140,"mimeType":"audio/mp4"}"""
+        assertEquals(
+            listOf(StatedLoudness(null, -8.2)),
+            loudnessOf(silent, """{"audioConfig":{"loudnessDb":-8.2}}"""),
+        )
+        assertTrue(loudnessOf(silent).isEmpty())
+        assertTrue(loudnessOf(silent, """{"audioConfig":{"loudnessDb":null}}""").isEmpty())
     }
 }

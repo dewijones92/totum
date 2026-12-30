@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ytdlp.bridge
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.StatedLoudness
 import com.dewijones92.totum.ytdlp.ChannelResult
 import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.ExtractionResult
@@ -212,5 +213,16 @@ class BridgeJsonTest {
             is DownloadEvent.Failed,
         )
         assertTrue(parseDownloadCompletion(url, """{"ok": true}""", ::File) is DownloadEvent.Failed)
+    }
+
+    @Test
+    fun `an extraction and a download both carry how loud the tracks are`() {
+        val loudness = """"loudness": [{"absolute": -18.5, "relative": -4.5}, {"absolute": null, "relative": -4.5}]"""
+        val expected = listOf(StatedLoudness(-18.5, -4.5), StatedLoudness(null, -4.5))
+
+        val extracted = parseExtraction(url, """{"ok": true, "info": {"id": "abc", $loudness}}""")
+        assertEquals(expected, (extracted as ExtractionResult.Success).metadata.loudness)
+        val downloaded = parseDownloadCompletion(url, """{"ok": true, "filepath": "/x.m4a", $loudness}""", ::File)
+        assertEquals(expected, (downloaded as DownloadEvent.Completed).loudness)
     }
 }

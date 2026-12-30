@@ -3,6 +3,7 @@ package com.dewijones92.totum.ytdlp
 import com.dewijones92.totum.common.FetchedFormat
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.OfferedFormats
+import com.dewijones92.totum.common.StatedLoudness
 import java.io.File
 
 /** What to download and where to put it. */
@@ -54,7 +55,10 @@ public sealed interface DownloadEvent {
             get() = totalBytes?.takeIf { it > 0 }?.let { bytesDownloaded.toDouble() / it }
     }
 
-    public data class Completed(val file: File) : DownloadEvent
+    public data class Completed(
+        val file: File,
+        val loudness: List<StatedLoudness> = emptyList(),
+    ) : DownloadEvent
 
     public data class Failed(
         val reason: ExtractionResult.Failure,

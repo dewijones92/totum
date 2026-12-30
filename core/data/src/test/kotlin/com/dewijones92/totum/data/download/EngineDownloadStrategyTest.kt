@@ -1,6 +1,8 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.StatedLoudness
+import com.dewijones92.totum.data.loudness.KeptSongLoudness
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -17,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -60,6 +63,23 @@ class EngineDownloadStrategyTest {
         assertTrue(target.exists())
         // The temp work directory is cleaned up.
         assertFalse(temp.root.resolve("out.part").exists())
+    }
+
+    @Test
+    fun `a finished download leaves behind how loud it is`() = runTest {
+        val url = HttpUrl.of("https://www.youtube.com/watch?v=aaaaaaaaaaa")
+        val loudEngine = object : YtDlpEngine by engine {
+            override fun download(request: DownloadRequest): Flow<DownloadEvent> = engine.download(request).map {
+                if (it is DownloadEvent.Completed) it.copy(loudness = listOf(StatedLoudness(-20.0, -6.0))) else it
+            }
+        }
+        engine.registerMedia(url, FakeYtDlpEngine.sampleMetadata(id = "aaaaaaaaaaa"))
+        val loudness = KeptSongLoudness(temp.newFile("loudness.txt"))
+
+        EngineDownloadStrategy(loudEngine, songLoudness = loudness)
+            .download(videoItem(url), temp.newFile("loud.media"), audioOnly = true).toList()
+
+        assertEquals(-20.0, loudness.of(MediaItemId("aaaaaaaaaaa"))!!, 0.0)
     }
 
     @Test

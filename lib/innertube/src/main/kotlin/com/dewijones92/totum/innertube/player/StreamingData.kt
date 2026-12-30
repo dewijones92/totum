@@ -2,6 +2,7 @@ package com.dewijones92.totum.innertube.player
 
 import com.dewijones92.totum.common.AudioTrackTag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.StatedLoudness
 import com.dewijones92.totum.common.SubtitleTrack
 
 /**
@@ -136,6 +137,7 @@ public sealed interface PlayerResult {
         /** The client this was asked as — see [PlayerClient]; the default is the anonymous streams client. */
         val client: PlayerClient = PlayerClient.ANDROID,
         val accountStartMs: Long? = null,
+        val loudness: List<StatedLoudness> = emptyList(),
     ) : PlayerResult
 
     /**

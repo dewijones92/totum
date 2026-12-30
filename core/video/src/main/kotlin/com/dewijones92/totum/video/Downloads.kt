@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.download.HttpDownloadStrategy
 import com.dewijones92.totum.data.download.RoutedDownloadStrategy
 import com.dewijones92.totum.data.download.SoundIn
 import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.SongLoudness
 import com.dewijones92.totum.domain.deservesAnotherRoute
 import com.dewijones92.totum.domain.hadNoSoundOfItsOwn
 import com.dewijones92.totum.ytdlp.YtDlpEngine
@@ -20,6 +21,7 @@ fun videoAndPodcastDownloads(
     sabr: SabrRoute,
     codecs: VideoCodecSupport = resolver.codecSupport,
     capToDeviceReach: Boolean = true,
+    songLoudness: SongLoudness = SongLoudness.Unknown,
 ): DownloadStrategy {
     fun ytDlp(soundIn: SoundIn) = EngineDownloadStrategy(
         engine = engine,
@@ -30,6 +32,7 @@ fun videoAndPodcastDownloads(
         videoCodecsToAvoid = codecs::codecsToAvoid,
         bestHeight = { if (capToDeviceReach) codecs.bestHeight() else null },
         soundIn = soundIn,
+        songLoudness = songLoudness,
     )
     return RoutedDownloadStrategy(
         // yt-dlp first, because it handles everything. Its one blind spot is anything YouTube

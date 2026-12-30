@@ -4,6 +4,7 @@ Contract: every function returns a JSON string; expected failures are values
 ({"ok": false, "kind": ...}), never exceptions. Keeping the boundary
 string-typed avoids leaking PyObject lifetimes into Kotlin.
 """
+import collections
 import functools
 import json
 import os
@@ -419,6 +420,7 @@ def extract(url, po_token=None):
                 raise
             route = f"clients web_embedded failed ({str(first)[:80]}), retried with every client"
             info = _extract_with(url, po_token, None, logger)
+        info["loudness"] = _loudness_of(info.get("id"))
         steps = (route + "; " + _solver_cache_state() + f" {logger.cache_before} -> {logger.cache_after}; "
                  + _network_state() + "; " + logger.captions + "; " + logger.timeline())
         return json.dumps({"ok": True, "info": info, "notes": logger.notes(), "steps": steps})
@@ -464,6 +466,36 @@ def _prune_translation_languages(player_responses, wanted):
     return dropped
 
 
+_LOUDNESS = collections.OrderedDict()
+_LOUDNESS_KEPT = 64
+
+
+def _stated_loudness(said):
+    stated = {"absolute": said.get("trackAbsoluteLoudnessLkfs"), "relative": said.get("loudnessDb")}
+    return stated if any(isinstance(value, (int, float)) for value in stated.values()) else None
+
+
+def _note_loudness(player_responses):
+    for response in player_responses or []:
+        video = ((response or {}).get("videoDetails") or {}).get("videoId")
+        if not video:
+            continue
+        formats = (response.get("streamingData") or {}).get("adaptiveFormats") or []
+        tracks = [_stated_loudness(f) for f in formats if str(f.get("mimeType", "")).startswith("audio/")]
+        if not any(tracks):
+            tracks = [_stated_loudness((response.get("playerConfig") or {}).get("audioConfig") or {})]
+        known = _LOUDNESS.setdefault(video, [])
+        for track in tracks:
+            if track and track not in known:
+                known.append(track)
+    while len(_LOUDNESS) > _LOUDNESS_KEPT:
+        _LOUDNESS.popitem(last=False)
+
+
+def _loudness_of(video):
+    return _LOUDNESS.pop(video, [])
+
+
 def _limited(extract_player_responses):
     def limited_translations(self, *args, **kwargs):
         result = extract_player_responses(self, *args, **kwargs)
@@ -472,6 +504,10 @@ def _limited(extract_player_responses):
                 _prune_translation_languages(result[0], _CAPTION_LANGUAGES)
             except Exception:  # noqa: BLE001
                 pass
+        try:
+            _note_loudness(result[0])
+        except Exception:  # noqa: BLE001
+            pass
         return result
 
     return limited_translations
@@ -1363,7 +1399,12 @@ def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock
             info = ydl.sanitize_info(ydl.extract_info(url, download=True))
             requested = info.get("requested_downloads") or [{}]
             path = requested[0].get("filepath")
-            return json.dumps({"ok": True, "filepath": path, "notes": logger.notes()})
+            return json.dumps({
+                "ok": True,
+                "filepath": path,
+                "notes": logger.notes(),
+                "loudness": _loudness_of(info.get("id")),
+            })
     except yt_dlp.utils.DownloadCancelled as e:
         return json.dumps({"ok": False, "kind": "stopped", "detail": str(e), "notes": logger.notes()})
     except yt_dlp.utils.DownloadError as e:

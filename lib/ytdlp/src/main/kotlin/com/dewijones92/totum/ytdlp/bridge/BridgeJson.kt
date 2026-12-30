@@ -4,6 +4,7 @@ package com.dewijones92.totum.ytdlp.bridge
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.StatedLoudness
 import com.dewijones92.totum.ytdlp.ChannelResult
 import com.dewijones92.totum.ytdlp.ChapterInfo
 import com.dewijones92.totum.ytdlp.DownloadEvent
@@ -135,7 +136,7 @@ public fun parseDownloadCompletion(url: HttpUrl, text: String, fileOf: (String) 
     if (!obj.isOk()) return DownloadEvent.Failed(obj.toFailure(url), noneFitted = obj.offeredAt("none_fitted"))
     val path = obj.stringOrNull("filepath")
         ?: return DownloadEvent.Failed(ExtractionResult.Failure.Extractor("yt-dlp reported no output file"))
-    return DownloadEvent.Completed(fileOf(path))
+    return DownloadEvent.Completed(fileOf(path), obj.statedLoudness())
 }
 
 private fun JsonObject.isOk(): Boolean = this["ok"]?.jsonPrimitive?.booleanOrNull == true
@@ -164,7 +165,17 @@ private fun JsonObject.toMediaMetadata(url: HttpUrl): MediaMetadata = MediaMetad
     subtitles = subtitleTracks(),
     publishedAt = publishedAt(),
     viewCount = this["view_count"]?.jsonPrimitive?.doubleOrNull?.toLong()?.takeIf { it >= 0 },
+    loudness = statedLoudness(),
 )
+
+private fun JsonObject.statedLoudness(): List<StatedLoudness> = arrayAt("loudness").mapNotNull { entry ->
+    (entry as? JsonObject)?.let { track ->
+        StatedLoudness(
+            absoluteLkfs = track["absolute"]?.jsonPrimitive?.doubleOrNull,
+            relativeDb = track["relative"]?.jsonPrimitive?.doubleOrNull,
+        )
+    }
+}
 
 private fun JsonObject.toChapterOrNull(): ChapterInfo? {
     val start = this["start_time"]?.jsonPrimitive?.doubleOrNull ?: return null
