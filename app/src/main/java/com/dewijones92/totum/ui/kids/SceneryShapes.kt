@@ -51,14 +51,17 @@ internal class Ridge(private val level: Float, private val swell: Float, waves: 
     fun heightAt(x: Float): Float =
         level + swell * (sin(x * turn + phase) + 0.3f * sin(x * turn * 2.3f + phase * 2f))
 
-    fun path(size: Size, beyond: Float = 0f): Path = Path().apply {
-        val steps = ceil(STEPS * (1f + 2f * beyond)).toInt()
-        moveTo(-beyond * size.width, size.height)
-        for (step in 0..steps) {
-            val x = -beyond + (1f + 2f * beyond) * step / steps
+    fun pieces(size: Size, beyond: Float = 0f): List<Path> =
+        ceil(beyond).toInt().let { more -> (-more..more).map { piece(size, from = it.toFloat()) } }
+
+    private fun piece(size: Size, from: Float) = Path().apply {
+        val to = from + 1f + SEAM
+        moveTo(from * size.width, size.height)
+        for (step in 0..STEPS) {
+            val x = from + (to - from) * step / STEPS
             lineTo(x * size.width, heightAt(x) * size.height)
         }
-        lineTo((1f + beyond) * size.width, size.height)
+        lineTo(to * size.width, size.height)
         close()
     }
 
@@ -66,6 +69,7 @@ internal class Ridge(private val level: Float, private val swell: Float, waves: 
 
     private companion object {
         const val STEPS = 48
+        const val SEAM = 0.004f
     }
 }
 

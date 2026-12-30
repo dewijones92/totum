@@ -83,15 +83,15 @@ internal class ServeLook(
     val goods: List<Passenger.Ours>,
     val guests: List<String>,
     val noise: Noise,
-    private val looksLeft: Boolean = false,
+    val looksLeft: Boolean = false,
 ) {
-    fun turned(bench: Bench): Modifier =
-        if (looksLeft && bench.aside) Modifier.graphicsLayer { scaleX = -1f } else Modifier
-
     fun word(order: Order): String = goods[order.kind ?: 0].word.value
 
     fun asks(order: Order): List<String> = listOf(numbered(order.count), word(order))
 }
+
+private fun Modifier.turned(look: ServeLook, bench: Bench): Modifier =
+    if (look.looksLeft && bench.aside) graphicsLayer { scaleX = -1f } else this
 
 internal fun numbered(count: Int): String = Words.numbers[count - 1].id.value
 
@@ -123,13 +123,13 @@ internal fun Serves(
     }
     repeat(minOf(serving.nth, serving.orders.lastIndex)) { nth ->
         val side = board.share(room.share * 0.5f)
-        val place = Modifier.standing(board, side) { room.served(nth) }.then(look.turned(bench))
+        val place = Modifier.standing(board, side) { room.served(nth) }.turned(look, bench)
         key(nth) { Hopping(look.guests[nth], side, now = true, scene, place, noise = look.noise) }
     }
     val here = minOf(serving.nth, serving.orders.lastIndex)
     val side = board.share(room.share)
     key(here) {
-        val place = Modifier.standing(board, side) { room.guest }.then(look.turned(bench))
+        val place = Modifier.standing(board, side) { room.guest }.turned(look, bench)
         Hopping(look.guests[here], side, now = true, scene, place, noise = look.noise)
         Wants(room.bubble, look, serving.orders[here], given = if (serving.done) Int.MAX_VALUE else serving.given)
     }

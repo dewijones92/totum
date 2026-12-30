@@ -23,8 +23,6 @@ import com.dewijones92.totum.kids.OnTheWay
 import com.dewijones92.totum.theme.KidsTrunk
 import kotlin.math.roundToInt
 
-internal class OnTrack(val track: Track, val travels: Travels, val look: Look, val land: Land)
-
 @Composable
 internal fun TheWay(track: Track, travels: Travels, look: Look, night: Boolean) {
     val driving = track.driving
@@ -33,7 +31,7 @@ internal fun TheWay(track: Track, travels: Travels, look: Look, night: Boolean) 
     val there = chapter.look.land
     val air = airOfTheRide(night || there.night)
     val land = remember(there, air) { landOf(there.place, air) }
-    val travel = remember(driving) { Travel(ride.long) { driving.now.at } }
+    val travel = remember(driving) { Travel(ride.long, growsStill = true) { driving.now.at } }
     val on = remember(track, look, land) { OnTrack(track, travels, look, land) }
     Scenery(there.place, air, look.clock, Modifier.fillMaxSize(), travel)
     Wayside(track, chapter)

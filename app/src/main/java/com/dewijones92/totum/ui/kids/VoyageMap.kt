@@ -49,6 +49,7 @@ import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.theme.KidsLight
@@ -79,14 +80,9 @@ private fun TheMap(board: Board, world: Chapter, travels: Travels, visit: Visit,
     val scope = rememberCoroutineScope()
     val wobbles = rememberLively()
     val practice = LocalPractice.current
-    fun enter(stop: Stop?, straight: Boolean = false) = when (stop) {
-        null -> travels.play()
-        travels.voyage.train -> if (straight) travels.arrive(stop, visit.chosen) else travels.setOff(visit.chosen)
-        else -> travels.arrive(stop, visit.chosen)
-    }
     fun go(stop: Stop?) {
         if (stop != null && !travels.voyage.open(stop)) return wobbles.touch()
-        if (going) return enter(stop, straight = true)
+        if (going) return travels.enters(stop, visit.chosen, straight = true)
         practice.followed(stop, travels.voyage.train)
         going = true
         travels.sounds(Noise.TOOT)
@@ -94,7 +90,7 @@ private fun TheMap(board: Board, world: Chapter, travels: Travels, visit: Visit,
             val sets = stop == travels.voyage.train && !map.flies(stop)
             rolls.animateTo(map.parked(stop), tween(if (sets) SETS_OFF_MS else ROLLS_MS))
             if (map.flies(stop)) flies.animateTo(1f, tween(FLIES_MS))
-            enter(stop)
+            travels.enters(stop, visit.chosen)
         }
     }
     Ground(map, night, travels.voyage, look.clock)
@@ -107,6 +103,12 @@ private fun TheMap(board: Board, world: Chapter, travels: Travels, visit: Visit,
     AroundTheMap(travels, world, look, board, onCall = { sign = it }) { if (!going) travels.turnTo(it) }
     FlagsOnTheMap(visit, look, upright)
     if (!going) ShowsWhereToGo(travels.voyage.train, map, board, sign)
+}
+
+private fun Travels.enters(stop: Stop?, chosen: Language?, straight: Boolean = false) = when {
+    stop == null -> play()
+    stop == voyage.train && !straight -> setOff(chosen)
+    else -> arrive(stop, chosen)
 }
 
 @Composable

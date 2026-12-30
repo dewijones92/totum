@@ -25,7 +25,7 @@ private class Bore(track: Track) {
     val at = Offset(-long, track.rail - unit * 1.95f)
     val size = Size(long, unit * 2.1f)
     val round = CornerRadius(unit * 0.95f)
-    private val rail = track.rail
+    val rail = track.rail
     val lights = listOf(0.2f, 0.5f, 0.8f).map { Offset(-long * it, rail - unit * 1.2f) }
 }
 
@@ -37,8 +37,8 @@ internal fun TunnelBehind(on: OnTrack, nth: Int) {
     Spacer(
         Modifier.fillMaxSize().passing { track.across(met) }.drawWithCache {
             val bore = Bore(track)
-            val hill = hillOver(bore, size)
-            val slope = Brush.verticalGradient(on.land.mid, startY = bore.at.y - bore.unit, endY = size.height)
+            val hill = hillOver(bore)
+            val slope = Brush.verticalGradient(on.land.mid, startY = bore.at.y - bore.unit, endY = bore.rail)
             val stone = Brush.verticalGradient(KidsStone, startY = bore.at.y, endY = track.rail)
             val rim = Offset(bore.unit, bore.unit) * 0.13f
             onDrawBehind {
@@ -87,13 +87,13 @@ private fun DrawScope.glowing(at: Offset, unit: Float, near: Float) {
     drawCircle(Brush.radialGradient(shades, middle, round), round, middle)
 }
 
-private fun hillOver(bore: Bore, size: Size) = Path().apply {
+private fun hillOver(bore: Bore) = Path().apply {
     val left = -bore.long
     val top = bore.at.y - bore.unit * 0.55f
     val out = bore.unit * 1.5f
-    moveTo(left - out, size.height)
+    moveTo(left - out, bore.rail)
     cubicTo(left - out * 0.6f, bore.at.y, left - out * 0.2f, top, left * 0.8f, top)
     cubicTo(left * 0.6f, top - bore.unit * 0.25f, left * 0.4f, top - bore.unit * 0.25f, left * 0.2f, top)
-    cubicTo(out * 0.2f, top, out * 0.6f, bore.at.y, out, size.height)
+    cubicTo(out * 0.2f, top, out * 0.6f, bore.at.y, out, bore.rail)
     close()
 }

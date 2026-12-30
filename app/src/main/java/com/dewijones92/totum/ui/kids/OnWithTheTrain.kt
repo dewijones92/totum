@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package com.dewijones92.totum.ui.kids
 
 import androidx.compose.foundation.background
@@ -38,8 +40,6 @@ import com.dewijones92.totum.kids.isQuiet
 import com.dewijones92.totum.theme.KidsPaints
 import kotlinx.coroutines.delay
 import kotlin.math.sin
-
-internal class WayOn(val go: () -> Unit, val leaves: (() -> Unit)? = null)
 
 @Composable
 internal fun rememberWayOn(

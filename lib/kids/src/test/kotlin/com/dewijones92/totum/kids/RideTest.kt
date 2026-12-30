@@ -64,14 +64,11 @@ class RideTest {
 
     @Test
     fun `whoever is met can be drawn and named in all three languages`() {
-        for (to in placesByRail) {
-            for (rides in 0..40) {
-                ride(to, rides).meets.forEach { met ->
-                    val word = Words[met.who.word]
-                    assertTrue(met.who.drawn in word.pictures)
-                    Language.entries.forEach { assertTrue(word.writtenIn(it).isNotBlank()) }
-                }
-            }
+        val everybody = placesByRail.flatMap { to -> List(size = 41) { ride(to, it).meets }.flatten() }.map(Met::who)
+        everybody.toSet().forEach { who ->
+            val word = Words[who.word]
+            assertTrue(who.drawn in word.pictures)
+            Language.entries.forEach { assertTrue(word.writtenIn(it).isNotBlank()) }
         }
     }
 

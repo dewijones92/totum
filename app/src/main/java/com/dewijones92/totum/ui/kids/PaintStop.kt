@@ -69,18 +69,7 @@ internal fun PaintsStop(travels: Travels, look: Look) {
     WholeStop(travels, look, asked, mixing.done, ground = { MarketNight() }) { board ->
         val bench = remember(board) { Bench(board, Paint.entries.size) }
         val table = remember(board) { TableIn(board, bench.room) }
-        mixing.wanted.forEachIndexed { nth, mixed ->
-            val side = board.share(table.lantern)
-            val colour = MIXED[mixed.ordinal].takeIf { nth <= mixing.nth }
-            key(nth) {
-                Box(Modifier.standing(board, side) { table.hangs(nth) }, Alignment.Center) {
-                    if (nth == mixing.nth) Spacer(Modifier.fillMaxSize().drawBehind { drawCircle(KidsLight) })
-                    Hops(now = nth < mixing.nth, look, word = mixed.word.value, noise = Noise.CHIME) {
-                        Lantern(colour, side * if (nth < mixing.nth) 1f else 0.8f)
-                    }
-                }
-            }
-        }
+        WhatIsMixed(board, table, mixing, look)
         val wide = board.share(table.share)
         val bowl = Modifier.standing(board, wide) { table.foot }
         val now = mixing
@@ -102,6 +91,22 @@ internal fun PaintsStop(travels: Travels, look: Look) {
         val offers = OfferLook(Act.MIX, KIDS_POT_TAG, ::word)
         Offering(board, bench, Paint.entries.size, asks, offers, travels, ::pour) { nth, _ ->
             Spacer(Modifier.fillMaxSize().drawBehind { pot(Paint.entries[nth].colour) })
+        }
+    }
+}
+
+@Composable
+private fun WhatIsMixed(board: Board, table: TableIn, mixing: Mixing, look: Look) {
+    val side = board.share(table.lantern)
+    mixing.wanted.forEachIndexed { nth, mixed ->
+        val colour = MIXED[mixed.ordinal].takeIf { nth <= mixing.nth }
+        key(nth) {
+            Box(Modifier.standing(board, side) { table.hangs(nth) }, Alignment.Center) {
+                if (nth == mixing.nth) Spacer(Modifier.fillMaxSize().drawBehind { drawCircle(KidsLight) })
+                Hops(now = nth < mixing.nth, look, word = mixed.word.value, noise = Noise.CHIME) {
+                    Lantern(colour, side * if (nth < mixing.nth) 1f else 0.8f)
+                }
+            }
         }
     }
 }

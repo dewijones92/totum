@@ -52,13 +52,15 @@ internal fun Scenery(
         NearBy(land, travel)
         when {
             land.snow != null -> Snowmen(land.snow, travel)
-            !sand -> Flowers(land, clock, travel)
+            sand -> Unit
+            travel.growsStill -> FlowersAlongTheWay(land, travel)
+            else -> Flowers(land, clock, travel)
         }
         Falling(air, clock)
     }
 }
 
-internal class Travel(private val reach: Float, val by: () -> Float) {
+internal class Travel(private val reach: Float, val growsStill: Boolean = false, val by: () -> Float) {
     fun beyond(share: Float): Float = reach * share
 
     companion object {
@@ -75,11 +77,11 @@ private fun Modifier.rolling(travel: Travel, share: Float): Modifier = graphicsL
 private fun FarAway(land: Land, place: Place, volcano: ImageBitmap?, travel: Travel) = Spacer(
     Modifier.fillMaxSize().rolling(travel, FAR).drawWithCache {
         val ridge = if (place == Place.SEASIDE) SEA else HILLS[0]
-        val path = ridge.path(size, travel.beyond(FAR))
+        val hills = ridge.pieces(size, travel.beyond(FAR))
         val brush = Brush.verticalGradient(land.far, startY = ridge.top(size))
         val unit = unitOf(size)
         onDrawBehind {
-            drawPath(path, brush)
+            hills.forEach { drawPath(it, brush) }
             volcano?.let {
                 val foot = ridge.heightAt(0.22f) * size.height
                 picture(it, Offset(size.width * 0.22f, foot + unit * 0.05f), unit * 0.42f)
@@ -104,14 +106,14 @@ private fun FurtherOff(land: Land, travel: Travel) = Spacer(
     Modifier.fillMaxSize().rolling(travel, FURTHER).drawWithCache {
         val mid = HILLS[1]
         val beyond = travel.beyond(FURTHER)
-        val path = mid.path(size, beyond)
+        val hills = mid.pieces(size, beyond)
         val brush = Brush.verticalGradient(land.mid, startY = mid.top(size))
         val unit = unitOf(size)
         val more = ceil(beyond).toInt() + 1
         val trees = (-more..more).flatMap { away -> TREES.map { (x, tall) -> x + away to tall } }
             .filter { (x, _) -> x > -beyond - 0.1f && x < 1.1f + beyond }
         onDrawBehind {
-            drawPath(path, brush)
+            hills.forEach { drawPath(it, brush) }
             trees.forEach { (x, tall) ->
                 val foot = Offset(x * size.width, mid.heightAt(x) * size.height + unit * 0.01f)
                 tree(foot, tall * unit, land.leaf, land.snow)
@@ -123,9 +125,9 @@ private fun FurtherOff(land: Land, travel: Travel) = Spacer(
 @Composable
 private fun NearBy(land: Land, travel: Travel) = Spacer(
     Modifier.fillMaxSize().rolling(travel, 1f).drawWithCache {
-        val path = NEAR.path(size, travel.beyond(1f))
+        val hills = NEAR.pieces(size, travel.beyond(1f))
         val brush = Brush.verticalGradient(land.near, startY = NEAR.top(size))
-        onDrawBehind { drawPath(path, brush) }
+        onDrawBehind { hills.forEach { drawPath(it, brush) } }
     },
 )
 
@@ -161,6 +163,24 @@ private fun Flowers(land: Land, clock: FloatState, travel: Travel) = Spacer(
                 petal = land.petals[nth % land.petals.size],
                 sway = sin(seconds * 1.4f + nth) * 7f,
             )
+        }
+    },
+)
+
+@Composable
+private fun FlowersAlongTheWay(land: Land, travel: Travel) = Spacer(
+    Modifier.fillMaxSize().rolling(travel, 1f).drawBehind {
+        for (screen in 0..ceil(travel.beyond(1f)).toInt()) {
+            repeat(FLOWERS) { nth ->
+                val grows = (nth * 37 % 100) / 100f - screen * (1f + 2 * MARGIN)
+                val foot = NEAR.heightAt(grows) + 0.03f + 0.035f * (nth % 3)
+                flower(
+                    at = Offset(grows * size.width, foot * size.height),
+                    tall = unitOf(size) * 0.026f,
+                    petal = land.petals[nth % land.petals.size],
+                    sway = 7f * sin(nth.toFloat()),
+                )
+            }
         }
     },
 )
