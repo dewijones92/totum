@@ -4,6 +4,8 @@ import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.labels.voices.VoicesOutcome
 import com.dewijones92.totum.domain.Clip
+import com.dewijones92.totum.domain.DownloadFacts
+import com.dewijones92.totum.domain.DownloadRoute
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.ItemLabels
 import com.dewijones92.totum.domain.KeptWhere
@@ -25,7 +27,10 @@ import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.NotedPlace
 import com.dewijones92.totum.targets.OtherPlace
 import com.dewijones92.totum.ui.common.CopyLine
+import com.dewijones92.totum.ui.common.FactLine
 import com.dewijones92.totum.ui.common.copyLines
+import com.dewijones92.totum.ui.common.fileLine
+import com.dewijones92.totum.ui.common.told
 import java.time.Instant
 
 sealed interface ItemFact {
@@ -45,6 +50,9 @@ sealed interface ItemFact {
     data class Copy(val line: CopyLine) : ItemFact
     data class NoCopy(val kept: KeptWhere) : ItemFact
     data class Downloading(val transfer: Transfer) : ItemFact
+
+    /** Which file the copy on the phone is, and by which route it came (ADR 346). */
+    data class TheFile(val file: FactLine.File, val route: DownloadRoute) : ItemFact
     data class Source(val host: String) : ItemFact
     data class Device(val mark: DeviceMark) : ItemFact
     data class ReachedThere(val positionMs: Long, val device: String) : ItemFact
@@ -67,6 +75,7 @@ fun itemFacts(
     nothingHere: Boolean = offline !is DownloadState.Downloading,
     labels: ItemLabels? = null,
     askedAtHome: VoicesOutcome? = null,
+    download: DownloadFacts? = null,
 ): List<ItemFact> = listOfNotNull(device?.let(ItemFact::Device), reached?.fact(), elsewhere?.let(ItemFact::Elsewhere)) +
     whenAndHowLong(item, state, pagePublished) +
     whoAndWhat(item, state) +
@@ -78,8 +87,13 @@ fun itemFacts(
             keptFacts(
                 keptWhere(state.itemId, offline, bytes, pi, opensElsewhere = item?.opensExternally == true),
                 nothingHere,
-            ),
+            ) + listOfNotNull(theFile(state, offline, download)),
     )
+
+private fun theFile(state: PlaybackState, offline: DownloadState, download: DownloadFacts?): ItemFact? {
+    val told = (offline as? DownloadState.Downloaded)?.told(state.kind, download) ?: return null
+    return told.fileLine()?.let { file -> told.facts.came?.let { ItemFact.TheFile(file, it.route) } }
+}
 
 private fun NotedPlace.fact(): ItemFact? =
     from?.let { device -> positionMs?.let { ItemFact.ReachedThere(it, device) } }
