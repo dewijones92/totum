@@ -43,6 +43,13 @@ internal class TvPowerProbe(
         }
     }
 
+    /** Null when nothing says so for certain. */
+    suspend fun isOff(): Boolean? {
+        val seen = look()
+        val reading = seen.webos?.takeIf { seen.decidedByWebOs && it.on != null }
+        return if (reading != null) reading.off else true.takeIf { seen.open.isEmpty() }
+    }
+
     suspend fun answers(): Boolean {
         val seen = look()
         val portSaid = seen.portSaid + if (seen.open.isEmpty()) " silent" else " answers"

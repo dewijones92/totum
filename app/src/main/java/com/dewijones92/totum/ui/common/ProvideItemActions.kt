@@ -168,7 +168,7 @@ private class ContainerItemActions(
             return
         }
         Diag.log("targets", "play on ${option.target.label} asked from the item menu for \"${item.title}\"")
-        container.targets.choose(option)
+        container.targets.chooseToPlay(option)
         scope.launch { container.playbackQueue.playNow(playable) }
     }
 

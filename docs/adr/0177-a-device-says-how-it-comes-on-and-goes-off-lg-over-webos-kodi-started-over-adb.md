@@ -2,7 +2,7 @@
 title: A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # 177. A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb
@@ -347,3 +347,8 @@ switch it back **on**; that is from memory and was not tried on the real TV. Sen
 - **Any other state, or none, is as before:** `turnOff` is sent. A TV that does not answer the question costs up to 8 s more.
 - **It covers every device that can be switched off**: a Kodi shown on that TV switches the same `DevicePower` off.
 - **Tests:** `WebOsTvTest` against the fake SSAP server. Not yet seen on a real TV.
+
+## Amended 2026-12-30
+
+A switch off waits up to 10 s for a webOS TV, is tried twice, and then goes through a stick shown on that TV; an answer can now also be "asked, not known".
+See [ADR 359](0359-a-phone-that-is-not-at-home-asks-before-it-wakes-a-device.md).

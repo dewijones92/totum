@@ -16,6 +16,7 @@ import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
@@ -34,6 +35,10 @@ import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.ReachedOn
 import com.dewijones92.totum.queue.SentTo
+import com.dewijones92.totum.targets.wake.WakeAnswer
+import com.dewijones92.totum.targets.wake.WakeGate
+import com.dewijones92.totum.targets.wake.WakeReason
+import com.dewijones92.totum.targets.wake.Wakes
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -85,6 +90,7 @@ class SendToTargetTest {
         keep = { book = it },
         clock = { now },
     )
+    private var atHome = true
     private val targets = TargetsRepository(
         pi,
         { Requester("me", "My phone") },
@@ -93,6 +99,7 @@ class SendToTargetTest {
         operations,
         places = fromDevices,
         placesToSend = PlacesToSend(fromDevices, { false }) { emptyMap() },
+        wakes = Wakes(WakeGate({ atHome })),
     )
     private val queue = PlaybackQueue(
         controller = controller,
@@ -133,6 +140,43 @@ class SendToTargetTest {
         advanceUntilIdle()
 
         assertTrue(pi.queued.isEmpty())
+    }
+
+    private suspend fun TestScope.sentToASleepingTvAndAnswered(answer: WakeAnswer) {
+        atHome = false
+        val asleep = TargetState(Target("lg-tv", "LG TV", TargetKind.TV), power = TargetPower.ASLEEP)
+        pi.reads += listOf(asleep, asleep)
+        targets.refresh("test")
+        backgroundScope.launch { targets.wakes.gate.question.collect {} }
+        queue.playAll(listOf(episode("a"), episode("b")))
+        runCurrent()
+
+        send.send("lg-tv")
+        runCurrent()
+        val asked = checkNotNull(targets.wakes.gate.question.value)
+        assertEquals(WakeReason.Plays("Episode a"), asked.reason)
+        assertTrue("no strip says it is being sent", operations.running.value.isEmpty())
+        targets.wakes.gate.answer(asked, answer)
+        runCurrent()
+
+        assertTrue(pi.queued.isEmpty())
+        assertEquals(listOf("a", "b"), queued())
+        assertTrue("it plays on here", controller.state.value?.wantsToPlay == true)
+    }
+
+    @Test
+    fun `a device that sleeps is asked about before anything leaves the phone, and a no keeps all of it here`() =
+        runTest(dispatcher) {
+            sentToASleepingTvAndAnswered(WakeAnswer.CANCEL)
+
+            assertNull(targets.selected.value)
+        }
+
+    @Test
+    fun `only its queue opens the queue of the device, and everything stays and plays here`() = runTest(dispatcher) {
+        sentToASleepingTvAndAnswered(WakeAnswer.ONLY_OPEN)
+
+        assertEquals("lg-tv", targets.selected.value)
     }
 
     @Test

@@ -148,6 +148,9 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
   only caller). Play, Add, Play next and Shuffle go to the remembered device through `PlaybackQueue.destination` (ADRs 152,
   169); Play next is placed by `placingNext` (ADR 195). A bulk play asks through `PlacementChooser` and lands through
   `PlaybackQueue.placeAll`, never `playAll` directly (ADR 203).
+- **Waking a home device**: only through `TargetsRepository.queue` and `control`, which ask `WakeGate` first (`setUpBefore`
+  is only for what somebody arranged to happen by itself); what wakes one is `needsTheDeviceOn` in `:core:data`, on the phone and the
+  Pi alike (ADR 359).
 - **A change to a queue** is a `QueueEdit` applied by `QueueSnapshot.applying`, on the phone and on a device alike, and the one
   `QueuePage` shows both (ADR 260).
 - **What an item is**: `MediaItem.pillar` / `PlayHandle.pillar`; where its bytes come from: `PlayableItem.fetchUrl`.

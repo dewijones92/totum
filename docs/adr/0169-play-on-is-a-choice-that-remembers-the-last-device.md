@@ -2,7 +2,7 @@
 title: Play on… is one choice that remembers the last device, offered everywhere, with home devices always listed
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-30
 ---
 
 # 169. Play on… is one choice that remembers the last device, offered everywhere, with home devices always listed
@@ -122,3 +122,8 @@ same choice drawn twice and cost about 40 dp of a screen whose list had one row 
   wake, as before; a play to a sleeping device wakes it first.
 - Tests: `TargetChipsTest.pickingASleepingDeviceFromMoreWakesItAndOneSwitchedOnByHandIsNotWoken` (hint lines red on the
   old menu) and `theAddressToTypeIntoABrowserIsUnderMoreEvenWithNoDeviceListed`.
+
+## Amended 2026-12-30
+
+Picking a sleeping device wakes it at once only when the phone is surely at home; else it asks first.
+See [ADR 359](0359-a-phone-that-is-not-at-home-asks-before-it-wakes-a-device.md).
