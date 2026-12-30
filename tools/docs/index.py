@@ -244,16 +244,18 @@ def new_rows(root: pathlib.Path, was) -> list:
 
 
 def problems_here(root: pathlib.Path, today: datetime.date = None, was=None) -> tuple:
-    """What is wrong, and what is only a warning until NO_NEW_ROWS_FROM."""
+    """What is wrong, and what is only a warning: a new row in an old table until NO_NEW_ROWS_FROM, and always on main,
+    where it is too late to say no and a red gate would only hold up a release."""
     mine = {f"{app}/adr/{path.name}" for app in APPS for path in files(root, app, "adr")}
     wrong = incomplete(root) + same_number({"here": mine})
-    was = was or before(root)
+    was, event = was or before(root), os.environ.get("GITHUB_EVENT_NAME")
     if was is None:
         late = ["nobody can tell whether the old tables got new rows: this checkout has no commit before its own (fetch-depth: 2)"]
-        late = late if os.environ.get("GITHUB_EVENT_NAME") == "pull_request" else []
+        late = late if event == "pull_request" else []
     else:
         late = new_rows(root, was)
-    return (wrong + late, []) if (today or datetime.date.today()) >= NO_NEW_ROWS_FROM else (wrong, late)
+    binding = (today or datetime.date.today()) >= NO_NEW_ROWS_FROM and event != "push"
+    return (wrong + late, []) if binding else (wrong, late)
 
 
 def adrs_of(root: pathlib.Path, ref: str) -> set:
@@ -309,7 +311,7 @@ def main(arguments: list) -> int:
         for problem in wrong:
             print(f"❌ {problem}")
         for problem in late:
-            print(f"⚠️ {problem}. This is red from {NO_NEW_ROWS_FROM}")
+            print(f"⚠️ {problem}. A pull request is red for this from {NO_NEW_ROWS_FROM}")
         print("" if wrong else "ok: the docs tables")
         return 1 if wrong else 0
     print(__doc__)

@@ -29,6 +29,10 @@ def adr(title: str, body: str = "", **more) -> str:
 class DocsTest(unittest.TestCase):
 
     def setUp(self):
+        no_event = mock.patch.dict(os.environ)
+        no_event.start()
+        self.addCleanup(no_event.stop)
+        os.environ.pop("GITHUB_EVENT_NAME", None)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = pathlib.Path(folder.name)
@@ -169,6 +173,10 @@ class GitTest(DocsTest):
             self.commit()
 
             self.assertIn("docs/todos/_index.md: 1 new row(s)", index.problems_here(self.root, FROM)[0][0])
+
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_EVENT_NAME": "push"}):
+            wrong, late = index.problems_here(self.root, FROM)
+            self.assertEqual((0, 1), (len(wrong), len(late)), "a merge that was green before the date turns main red")
 
     def test_the_next_number_is_free_on_every_pushed_branch(self):
         self.git("init", "-q")

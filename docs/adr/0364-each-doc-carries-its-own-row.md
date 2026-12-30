@@ -32,7 +32,7 @@ requests that were open.
 - **The old tables stay**, with their rows, and are searched as before. They get no new rows. Correcting one is fine.
 - **Preflight check 25** holds this: complete front matter for a file without an old row, no ADR number twice, and no more rows
   in an old table than the commit before had. The last one only warns until 2027-01-03, so that the pull requests that were open
-  on the day of this ADR can land. Aerarium has the same script and the same rule.
+  on the day of this ADR can land, and it always only warns on main, where red would hold up a release. Aerarium has the same script and the same rule.
 - **`docs/features/_index.md` keeps its table.** It got a row in 27 of the last 156 merges, against 136 for the tests.
 - **Old files are not filled in.** Only the ADRs of the seams that `CLAUDE.md` names got an `in_short`.
 

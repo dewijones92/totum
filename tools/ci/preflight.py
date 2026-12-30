@@ -95,7 +95,7 @@ Checks, cheapest first:
     from `EXAMPLE_TITLES`: made up, or in the public domain. This repo is public, and its examples name no real film or
     show. It reads such names only: a real title on its own is for the writer and the reviewer to see.
 25. An ADR, a decision, a todo and a file about tests carry their own row in their front matter, no ADR number is there
-    twice, and from 2027-01-03 the old shared tables get no new rows (ADR 364). `tools/docs/index.py` holds the rules.
+    twice, and from 2027-01-03 a pull request adds no rows to the old shared tables (ADR 364). `tools/docs/index.py` holds the rules.
 """
 import argparse
 import fnmatch
@@ -1424,7 +1424,7 @@ def check_docs_carry_their_own_rows() -> int:
     for problem in wrong:
         fail(problem)
     for problem in late:
-        print(f"  ⚠️ {problem}. This is red from {index.NO_NEW_ROWS_FROM}")
+        print(f"  ⚠️ {problem}. A pull request is red for this from {index.NO_NEW_ROWS_FROM}")
     if not wrong:
         print("  ok: the docs carry their own rows")
     return len(wrong)
