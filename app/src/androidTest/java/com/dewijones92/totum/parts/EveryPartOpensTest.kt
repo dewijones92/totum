@@ -329,7 +329,7 @@ class EveryPartOpensTest {
         const val LOADS_IN_MS = 10_000L
         const val LARGEST = 2f
         val PHONE = DpSize(411.dp, 880.dp)
-        val SO_TALL_THAT_ALL_OF_IT_IS_SHOWN = DpSize(411.dp, 2400.dp)
+        val SO_TALL_THAT_ALL_OF_IT_IS_SHOWN = DpSize(411.dp, 2600.dp)
         val SMALLEST = DpSize(320.dp, 640.dp)
         val TABLET_SIDEWAYS = DpSize(1280.dp, 800.dp)
     }
