@@ -47,15 +47,21 @@ private fun RenderSoundSpeedControl(
     onCloseSheet: () -> Unit,
 ) {
     when (control) {
-        SoundSpeedControl.SPEED -> SpeedTile(controls.state.speed, controls.onSetSpeed, modifier)
+        SoundSpeedControl.SPEED ->
+            SpeedTile(controls.state.speed, controls.onSetSpeed, modifier, there = controls.state.speedThere())
         SoundSpeedControl.SKIP_SILENCE ->
-            SkipSilenceTile(controls.state.skipSilence, controls.toggles.onSetSkipSilence, modifier)
+            SkipSilenceTile(
+                controls.state.skipSilence,
+                controls.toggles.onSetSkipSilence,
+                modifier,
+                there = controls.state.silencesThere(),
+            )
         SoundSpeedControl.VOLUME_BOOST ->
             BoostTile(
                 controls.state.volumeBoost,
                 controls.toggles.onSetVolumeBoost,
                 modifier,
-                notHeardOn = controls.state.boostNotHeardOn(),
+                there = controls.state.boostThere(),
             )
         SoundSpeedControl.AUDIO_TRACK -> AudioTrackTile(controls.quality, modifier)
         SoundSpeedControl.LISTEN_WATCH -> {
@@ -89,7 +95,8 @@ private fun RenderPictureCaptionControl(
 ) {
     when (control) {
         PictureCaptionControl.QUALITY -> QualityTile(controls.quality, modifier)
-        PictureCaptionControl.SUBTITLES -> SubtitleTile(controls.settings, modifier)
+        PictureCaptionControl.SUBTITLES ->
+            SubtitleTile(controls.settings, modifier, there = controls.state.captionsThere())
     }
 }
 
@@ -219,17 +226,18 @@ internal fun AudioTrackTile(quality: QualityControl, modifier: Modifier = Modifi
 }
 
 @Composable
-internal fun SubtitleTile(settings: VideoSettings, modifier: Modifier = Modifier) {
+internal fun SubtitleTile(settings: VideoSettings, modifier: Modifier = Modifier, there: ChoiceThere? = null) {
     if (settings.subtitles.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    val current = settings.subtitles.firstOrNull { it.languageCode == settings.subtitleLanguage }
-    val active = current != null
+    val active = settings.subtitles.any { it.languageCode == settings.subtitleLanguage }
+    val chosen = settings.chosenCaptions()
+    LogWhatItSays("captions", chosen, there)
     Box(modifier) {
         ControlTile(
             icon = if (active) Icons.Filled.ClosedCaption else Icons.Outlined.ClosedCaptionOff,
             label = stringResource(R.string.subtitles),
-            value = current?.label ?: stringResource(R.string.subtitles_off),
-            active = active,
+            value = there?.words(chosen) ?: chosen,
+            active = active && there.counts,
             onClick = { open = true },
             iconDescription = stringResource(R.string.subtitles),
             modifier = if (LocalCompactTiles.current) Modifier else Modifier.fillMaxSize(),

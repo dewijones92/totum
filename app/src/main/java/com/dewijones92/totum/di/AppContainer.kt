@@ -401,6 +401,7 @@ import com.dewijones92.totum.playback.ExploreMode
 import com.dewijones92.totum.playback.HandPlayedProgressStore
 import com.dewijones92.totum.playback.MeteredAudioSwitch
 import com.dewijones92.totum.playback.NextUpPrefetcher
+import com.dewijones92.totum.playback.OtherKindsOfSegmentsAtOnce
 import com.dewijones92.totum.playback.PhoneFolders
 import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
@@ -2044,6 +2045,14 @@ class DefaultAppContainer(
 
     private fun startAutoAdvance() {
         autoAdvancer.start()
+        applicationScope.launch {
+            OtherKindsOfSegmentsAtOnce(
+                kinds = appPreferences.settings.map { it.skipCategories },
+                nowPlaying = playbackQueue.nowPlaying,
+                controller = playbackController,
+                lookUp = skipSegmentsOnDisk::again,
+            ).watch()
+        }
         TvRefusals(
             events = playbackController.events,
             queue = playbackQueue,

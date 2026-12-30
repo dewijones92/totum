@@ -1,10 +1,13 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.data.sponsorblock.FreshSkipSegments
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipSegment
 import kotlinx.coroutines.flow.first
 
@@ -15,6 +18,19 @@ public class SkipSegmentsOnDisk(
     public suspend fun toSkip(id: MediaItemId): List<SkipSegment> = copyOf(id)?.segmentsToSkip.orEmpty()
 
     public suspend fun refresh(id: MediaItemId): List<SkipSegment>? = copyOf(id)?.let { refresh(it) }
+
+    /** For the copy when there is one, and for the stream otherwise. Null when nothing new is known. */
+    public suspend fun again(item: PlayableItem): List<SkipSegment>? {
+        copyOf(item.item.id)?.let { return refresh(it) }
+        val videoId = item.fetchUrl?.youTubeVideoId()?.takeIf { item.handle.pillar == MediaKind.VIDEO } ?: return null
+        return when (val answer = lookup.lookup(videoId)) {
+            is SegmentLookup.Answered -> answer.segments
+            is SegmentLookup.Unavailable -> {
+                Diag.log(TAG, "${item.item.id.value}: lookup failed (${answer.reason}); keeping what it has")
+                null
+            }
+        }
+    }
 
     private suspend fun copyOf(id: MediaItemId): DownloadedMedia? =
         store.observeDownloaded().first().firstOrNull { it.item.id == id }

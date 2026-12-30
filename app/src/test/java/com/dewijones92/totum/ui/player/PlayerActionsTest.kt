@@ -2,7 +2,6 @@ package com.dewijones92.totum.ui.player
 
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.targets.CaptionsAsk
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.SwitchOffTick
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
@@ -15,6 +14,7 @@ import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.playback.SkipDirection
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.targets.TargetDeck

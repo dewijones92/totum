@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import importlib.util
+import itertools
 import pathlib
+import tempfile
 import unittest
 from unittest import mock
 
@@ -49,6 +51,61 @@ class WhereTheReceiverReachedThePhoneTest(unittest.TestCase):
         self.assertIsNone(driver.asked_for_at(refused + stream))
         self.assertEqual("10.0.2.16", driver.asked_for_at(
             refused + stream + fetching + f"{HEAD}10.0.2.16 GET hls.m3u8 in 12ms\n"))
+
+
+class SentAgainForAChoiceTest(unittest.TestCase):
+    def test_only_what_a_choice_sent_again_is_counted(self):
+        sent = f"{HEAD}dewidebug an-item: sent again, because the boost is AUTO [WhatChanged(boost=true)]\n"
+        waits = f"{HEAD}dewidebug an-item: the new choice is not sent now: nothing to do [left=9000ms]\n"
+        self.assertEqual(0, driver.times_sent_again(gave("an-item") + waits))
+        self.assertEqual(2, driver.times_sent_again(sent + waits + sent))
+
+
+class ABoostThatIsHeardSoonTest(unittest.TestCase):
+    """The whole journey, on a receiver that gets louder after 7 s of the film: soon enough, whatever the reason is."""
+    SENT = f"{HEAD}dewidebug a-film: sent again, because the boost is AUTO [WhatChanged(boost=true)]\n"
+
+    def boosted(self, before, after):
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(driver, "shell", return_value=""):
+            bench = mock.MagicMock(out=pathlib.Path(out))
+            bench.receiver.name = "the receiver"
+            bench.loudness.side_effect = itertools.chain([-86.5], itertools.repeat(-56.7))
+            bench.film_second.side_effect = [21, 28]
+            bench.film_runs.return_value = 28
+            bench.totum_wrote.side_effect = [before, after]
+            driver.Bench.a_boost_is_heard_in_the_same_film(bench)
+
+    def test_it_is_right_when_totum_sent_the_film_again(self):
+        self.boosted("", self.SENT)
+        self.boosted(self.SENT, self.SENT * 2)
+
+    def test_it_is_red_when_totum_did_not(self):
+        for before, after in (("", gave("a-film")), (self.SENT, self.SENT), (self.SENT * 2, self.SENT)):
+            with self.subTest(before=before, after=after):
+                with self.assertRaisesRegex(driver.Red, "but Totum did not send it again"):
+                    self.boosted(before, after)
+
+
+class HowLoudItIsTest(unittest.TestCase):
+    OLD = "  Signal power history:\n 12-29 10:00:01.000: [  -12.0  -11.5  sum(-11.7)]\n  Standby: no\n"
+    NOW = ("  Signal power history:\n 12-29 10:00:05.000: [  -44.1  -43.9\n                       -44.0  sum(-44.0)]\n"
+           "  Local log:\n 12-29 10:00:09.000 a line with -1.0 in it\n")
+
+    def test_the_newest_of_several_is_taken_without_times_and_sums(self):
+        self.assertEqual(-44.0, driver.loudness_in(self.OLD + self.NOW))
+        self.assertEqual(-44.0, driver.loudness_in(self.NOW + self.OLD))
+
+    def test_only_the_last_ones_count(self):
+        many = " ".join(["-10.0"] + ["-50.0"] * driver.LOOKS_BACK)
+        self.assertEqual(-50.0, driver.loudness_in(f"Signal power history:\n 12-29 10:00:05.000: [ {many} ]\n"))
+
+    def test_the_click_of_a_tap_is_not_the_film(self):
+        after_a_tap = " ".join(["-86.5"] * 12 + ["-50.3", "-50.3", "-83.7"] + ["-86.5"] * 5)
+        self.assertEqual(-86.5, driver.loudness_in(f"Signal power history:\n 12-29 10:00:05.000: [ {after_a_tap} ]\n"))
+
+    def test_nothing_noted_is_nothing_known(self):
+        self.assertIsNone(driver.loudness_in("Output thread 0x7f, name AudioOut_D\n"))
+        self.assertIsNone(driver.loudness_in("Signal power history:\n  Standby: no -3.0 dB of it\n"))
 
 
 class ThePhone:
