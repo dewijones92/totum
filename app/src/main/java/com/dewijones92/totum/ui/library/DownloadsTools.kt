@@ -62,10 +62,17 @@ internal fun <T> DownloadsTools.applyTo(
     item: (T) -> MediaItem,
     size: (T) -> Long = { 0L },
     added: ((T) -> Long?)? = null,
-): List<T> = filter.filter(current.sortedBy(items, item, size, added), fields = { item(it).searchableText })
+): List<T> = filter.filter(
+    current.sortedBy(items, item, size, added),
+    fields = { item(it).searchableText },
+    sizeBytes = { size(it).takeIf { bytes -> bytes > 0L } },
+)
 
 internal fun <T> DownloadsTools.alsoApply(items: List<T>, item: (T) -> MediaItem, size: (T) -> Long = { 0L }): List<T> =
-    current.sortedBy(items, item, size).fuzzyFiltered(filter.query) { item(it).searchableText }
+    current.sortedBy(items, item, size).fuzzyFiltered(
+        filter.query,
+        sizeBytes = { size(it).takeIf { bytes -> bytes > 0L } },
+    ) { item(it).searchableText }
 
 internal fun <T> List<T>.addedKnown(time: (T) -> Any?): Boolean = isEmpty() || any { time(it) != null }
 
@@ -74,7 +81,11 @@ internal fun DownloadSort.sortedHomeJobs(jobs: List<HomeJob>): List<HomeJob> =
 
 @Composable
 internal fun DownloadsTools.applyToHomeJobs(jobs: List<HomeJob>): List<HomeJob> =
-    filter.filter(current.sortedHomeJobs(jobs), fields = { it.mediaItem().searchableText })
+    filter.filter(
+        current.sortedHomeJobs(jobs),
+        fields = { it.mediaItem().searchableText },
+        sizeBytes = { (it.totalBytes ?: it.bytes).takeIf { bytes -> bytes > 0L } },
+    )
 
 internal fun failedSorts(): List<DownloadSort> = DownloadSort.offered(
     addedKnown = false

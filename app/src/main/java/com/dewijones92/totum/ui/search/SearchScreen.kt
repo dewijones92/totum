@@ -66,6 +66,8 @@ import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.RecentChips
 import com.dewijones92.totum.ui.common.ScreenHeader
 import com.dewijones92.totum.ui.common.SearchPill
+import com.dewijones92.totum.ui.common.SearchTipsButton
+import com.dewijones92.totum.ui.common.SearchTipsSheet
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.VideoChannelSaver
@@ -312,27 +314,32 @@ internal fun SearchContent(
 
 @Composable
 private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSubmit: () -> Unit, hint: String? = null) {
+    var tipsOpen by rememberSaveable { mutableStateOf(false) }
     SearchPill(
         query = query,
         onQueryChange = onQueryChange,
         hint = hint ?: stringResource(R.string.search_hint),
         onSearchKey = onSubmit,
         trailingIcon = {
-            FilledIconButton(
-                onClick = onSubmit,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                modifier = Modifier.padding(end = 4.dp),
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = stringResource(R.string.search_action)
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SearchTipsButton(onClick = { tipsOpen = true })
+                FilledIconButton(
+                    onClick = onSubmit,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    modifier = Modifier.padding(end = 4.dp),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = stringResource(R.string.search_action),
+                    )
+                }
             }
         },
     )
+    if (tipsOpen) SearchTipsSheet(onDismiss = { tipsOpen = false })
 }
 
 /** Idle state: recent searches if any, otherwise the empty-state prompt. */

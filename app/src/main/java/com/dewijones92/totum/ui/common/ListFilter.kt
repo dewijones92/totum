@@ -110,8 +110,11 @@ fun <T> ListFilter.filter(
     fields: (T) -> List<String?>,
     pausesPaging: Boolean = false,
     part: String? = null,
+    sizeBytes: ((T) -> Long?)? = null,
 ): List<T> {
-    val prepared = remember(items) { lazy { items.map { FuzzyMatch.text(fields(it)) } } }
+    val prepared = remember(items) {
+        lazy { items.map { FuzzyMatch.text(fields(it), sizeBytes?.invoke(it)) } }
+    }
     val parsed = remember(query) { FuzzyMatch.query(query) }
     val shown = remember(items, parsed) {
         if (!parsed.hasTerms) items else items.filterIndexed { i, _ -> FuzzyMatch.matches(parsed, prepared.value[i]) }
@@ -124,7 +127,8 @@ fun <T> ListFilter.filter(
         if (!active) return@LaunchedEffect
         delay(SETTLE_MS)
         val paging = if (pausesPaging) ", paging paused until cleared" else ""
-        Diag.log("filter", "$name \"$query\" shows $shownNow of $totalNow$paging")
+        val ops = if (parsed.hasOperators) " [${parsed.describeShape()}]" else ""
+        Diag.log("filter", "$name (${query.length} chars)$ops shows $shownNow of $totalNow$paging")
     }
     var wasActive by remember(name) { mutableStateOf(false) }
     LaunchedEffect(name, active) {
@@ -180,6 +184,7 @@ private fun FilterTextField(filter: ListFilter, shown: Int, total: Int, modifier
             filter.query = ""
             filter.open = false
         },
+        showTips = true,
     )
 }
 

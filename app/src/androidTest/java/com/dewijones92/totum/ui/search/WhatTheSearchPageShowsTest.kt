@@ -34,6 +34,8 @@ import com.dewijones92.totum.innertube.music.MusicReleaseKind
 import com.dewijones92.totum.innertube.music.MusicSong
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.common.SEARCH_TIPS_BUTTON_TAG
+import com.dewijones92.totum.ui.common.SEARCH_TIPS_SHEET_TAG
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
 import com.dewijones92.totum.ui.search.SearchViewModel.Results
 import com.dewijones92.totum.ui.search.SearchViewModel.UiState
@@ -221,5 +223,35 @@ class WhatTheSearchPageShowsTest {
         val two = context.resources.getQuantityString(R.plurals.selected_count, 2, 2)
         composeTestRule.onNodeWithText(two).assertIsDisplayed()
         TestShots.take("search-select-all-is-this-tab")
+    }
+
+    @Test
+    fun searchTipsButtonOpensAndDismissesTheTipsSheet() {
+        show(Results.Idle)
+
+        composeTestRule.onNodeWithTag(SEARCH_TIPS_BUTTON_TAG).performClick()
+
+        composeTestRule.onNodeWithTag(SEARCH_TIPS_SHEET_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.search_tips_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.search_tips_or_syntax)).assertIsDisplayed()
+        TestShots.take("search-tips-sheet", withoutToasts = true)
+
+        composeTestRule.onNodeWithText(context.getString(R.string.search_tips_done)).performScrollTo().performClick()
+
+        composeTestRule.onNodeWithTag(SEARCH_TIPS_SHEET_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTabEmptiedByExtraOperatorsShowsTheFilterNote() {
+        val note = "🔍 4 result(s) arrived, but none matched your extra filter"
+        show(
+            nothingFound.copy(
+                query = "amber flux 2024 hevc OR 265",
+                torrents = SearchSection.Found(emptyList(), notes = listOf(note)),
+            ),
+        )
+        composeTestRule.onNodeWithTag("${SEARCH_TAB_TAG}TORRENTS").performClick()
+
+        composeTestRule.onNodeWithText(note).assertIsDisplayed()
     }
 }

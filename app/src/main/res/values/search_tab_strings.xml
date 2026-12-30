@@ -15,4 +15,20 @@
     <string name="search_tab_empty_yours">📭 Nothing of yours matches “%1$s”</string>
     <string name="yours_series_opens">📂 Series: opens its seasons</string>
     <string name="search_section_yours">📥 Already yours</string>
+    <string name="search_tips_action">Search tips</string>
+    <string name="search_tips_title">💡 Search tips</string>
+    <string name="search_tips_subtitle">These work in Search and in every list filter.</string>
+    <string name="search_tips_or_syntax">OR  |</string>
+    <string name="search_tips_or_detail">Match either word, e.g. amber flux 2024 hevc OR 265 or hevc|265. Lowercase “or” stays a normal word.</string>
+    <string name="search_tips_exclude_syntax">-word</string>
+    <string name="search_tips_exclude_detail">Hide matches, e.g. amber flux -cam or -(cam OR ts). Hyphens inside words like sci-fi still match normally.</string>
+    <string name="search_tips_phrase_syntax">\"exact phrase\"</string>
+    <string name="search_tips_phrase_detail">Words must appear together in order, e.g. \"amber flux\".</string>
+    <string name="search_tips_group_syntax">(a OR b)</string>
+    <string name="search_tips_group_detail">Group branches, e.g. (red boat OR blue train) -cam or (\"amber flux\" OR \"slow otters\") 2024.</string>
+    <string name="search_tips_synonyms_syntax">hevc · avc · 4k · 1080p</string>
+    <string name="search_tips_synonyms_detail">Codecs and resolutions match their twins: hevc ↔ x265 ↔ H.265, avc ↔ x264, 4k ↔ 2160p ↔ UHD, 1080p ↔ FHD.</string>
+    <string name="search_tips_size_syntax">&lt;5gb · &gt;500mb</string>
+    <string name="search_tips_size_detail">Filter torrents and downloads by size using &lt;, &lt;=, &gt; or &gt;= with KB, MB or GB.</string>
+    <string name="search_tips_done">Got it</string>
 </resources>

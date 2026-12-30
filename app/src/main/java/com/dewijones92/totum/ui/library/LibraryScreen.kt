@@ -407,7 +407,11 @@ internal fun DownloadsContent(
     var reviewing by rememberSaveable { mutableStateOf<CleanupGroup?>(null) }
     val listFilter = rememberListFilter("downloads")
     val itemFilters = rememberItemFilters("downloads")
-    val shown = listFilter.filter(downloaded.filteredByItems(itemFilters.value) { it.item }, { it.item.searchableText })
+    val shown = listFilter.filter(
+        downloaded.filteredByItems(itemFilters.value) { it.item },
+        { it.item.searchableText },
+        sizeBytes = { it.sizeBytes.takeIf { bytes -> bytes > 0L } },
+    )
     val lists = activeLists(active, retryRows, stoppedAll, home, groups)
     val slides = headersSlide()
     val actions: @Composable () -> Unit = {
