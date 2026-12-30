@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.download
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.TriesSoFar
 import com.dewijones92.totum.domain.isPaused
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,11 +16,15 @@ internal class DownloadPhases(private val clockMs: () -> Long) {
 
     private val plansByItem = MutableStateFlow<Map<MediaItemId, RetryPlan>>(emptyMap())
 
+    private val triesByItem = MutableStateFlow<Map<MediaItemId, TriesSoFar>>(emptyMap())
+
     private val waitingForSlot = LinkedHashMap<MediaItemId, Long>()
 
     val byItem: StateFlow<Map<MediaItemId, DownloadPhase>> = phasesByItem.asStateFlow()
 
     val plans: StateFlow<Map<MediaItemId, RetryPlan>> = plansByItem.asStateFlow()
+
+    val tries: StateFlow<Map<MediaItemId, TriesSoFar>> = triesByItem.asStateFlow()
 
     fun isPaused(id: MediaItemId): Boolean = phasesByItem.value[id]?.isPaused == true
 
@@ -39,7 +44,15 @@ internal class DownloadPhases(private val clockMs: () -> Long) {
         if (id in phasesByItem.value) phasesByItem.update { it - id }
     }
 
-    fun plan(id: MediaItemId, plan: RetryPlan) = plansByItem.update { it + (id to plan) }
+    /** The tries are still told while the next one runs; the plan is only for the wait before it. */
+    fun plan(id: MediaItemId, plan: RetryPlan, lastFault: String) {
+        plansByItem.update { it + (id to plan) }
+        triesByItem.update { it + (id to TriesSoFar(plan.attempt, plan.of, lastFault)) }
+    }
+
+    fun forgetTries(id: MediaItemId) {
+        if (id in triesByItem.value) triesByItem.update { it - id }
+    }
 
     fun dropPlan(id: MediaItemId) {
         if (id in plansByItem.value) plansByItem.update { it - id }

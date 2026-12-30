@@ -120,8 +120,17 @@ internal fun DetailsSection(item: MediaItem) {
                 MaterialTheme.typography.bodyMedium,
                 saysOffline = true,
             )
+            DownloadDetailsOf(item)
         }
     }
+}
+
+/** What is known of the download, on the phone or else on the Pi; nothing where there is none. */
+@Composable
+private fun DownloadDetailsOf(item: MediaItem) {
+    val onPhone = downloadStateOf(item.id).told(item.toldPillar, downloadFactsOf(item.id))
+    val told = onPhone ?: homeJobOf(item.id)?.told(item.toldPillar) ?: return
+    DownloadFactLines(told, Modifier.padding(vertical = 4.dp))
 }
 
 private const val LINK_PREFIX = "🔗 "

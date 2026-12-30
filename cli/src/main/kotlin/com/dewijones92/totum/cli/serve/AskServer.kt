@@ -42,6 +42,10 @@ import com.dewijones92.totum.cli.serve.targets.YouTubeProgress
 import com.dewijones92.totum.cli.serve.targets.withGuardedWork
 import com.dewijones92.totum.cli.serve.tasks.aiCompleterFromEnv
 import com.dewijones92.totum.cli.serve.tasks.aiTaskRoutesFrom
+import com.dewijones92.totum.cli.serve.tv.FarTvSource
+import com.dewijones92.totum.cli.serve.tv.FarTvs
+import com.dewijones92.totum.cli.serve.tv.TvDoor
+import com.dewijones92.totum.cli.serve.tv.farTvRoutes
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskAnswer
 import com.dewijones92.totum.data.ask.AskJob
@@ -51,7 +55,6 @@ import com.dewijones92.totum.data.ask.JobState
 import com.dewijones92.totum.data.ask.VetAnswer
 import com.dewijones92.totum.data.ask.VetRequest
 import com.dewijones92.totum.data.home.HomeProblem
-import com.dewijones92.totum.data.torrent.Cinemeta
 import com.dewijones92.totum.polite.Politeness
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -227,7 +230,7 @@ internal class AskServer(
         const val BAD_REQUEST = 400
         const val NOT_FOUND = 404
         const val UNAVAILABLE = 503
-        const val THREADS = 16
+        const val THREADS = 16 + TvDoor.MOST_THREADS
         const val LOOPBACK_THREADS = 4
     }
 }
@@ -260,29 +263,9 @@ private fun CoroutineScope.sweepEvery(states: AskStates) = launch {
 internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politeness): Int = withGuardedWork("serve") {
     val brain = brainFromEnv()
     val jellyfin = jellyfinFromEnv()
-    val downloadDir = File(System.getenv("TOTUM_DOWNLOADS") ?: "${System.getProperty("user.home")}/totum-downloads")
     val dataDir = File(System.getenv("TOTUM_DATA") ?: "${System.getProperty("user.home")}/.totum")
-    val health = HomeHealth(
-        HomeHealth.Probes(
-            freeBytes = { downloadDir.apply { mkdirs() }.usableSpace },
-            ai = aiStateProbe(),
-            jellyfin = jellyfin?.let { j -> { withContext(Dispatchers.IO) { j.reachable() } } },
-            youTube = polite,
-            wentBack = PiWentBack(File(dataDir, PiWentBack.NOTE), BuildInfo.VERSION)::current,
-        ),
-    )
     val mediaTools = piMediaTools(File(dataDir, "cast"))
-    val home = HomeDownloads(
-        dataDir = dataDir,
-        downloadDir = downloadDir,
-        scope = this,
-        rewrites = rewritesFrom(System.getenv("TOTUM_REWRITE")),
-        filer = filerFromEnv(brain, jellyfin, problems = health.filing),
-        health = health,
-        polite = polite,
-        posterFor = Cinemeta(OkHttpClient())::posterFor,
-        mediaTools = mediaTools,
-    ).also { it.warmUp() }
+    val home = homeDownloadsFromEnv(dataDir, brain, jellyfin, polite, mediaTools).also { it.warmUp() }
     val targetsDir = File(home.dataDir, "targets")
     val phones = PhoneLooks()
     val audioCacheDir = System.getenv("TOTUM_AUDIO_CACHE_DIR")?.let(::File) ?: File(dataDir, "audio-cache")
@@ -290,6 +273,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     val keepAwake = keepAwakeFromEnv()
     val browsers = BrowserScreens()
     val browserPage = streams.serveScreens(browsers.link)
+    val farTvs = FarTvs(File(targetsDir, "far-tvs.json"))
     val karaoke = KaraokeSongs(OkHttpClient())
     val targets = TargetDecks(
         targetsDir,
@@ -299,6 +283,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
             speakersFromEnv(targetsDir, streams::forSpeaker, streams::doneWith, keepAwake),
             castDevicesFromEnv(streams, targetsDir, File(home.dataDir, "airplay"), phones),
             BrowserSource(browsers, streams),
+            FarTvSource(farTvs, streams),
             jellyfinClientsFrom(jellyfin),
         ),
         YouTubeProgress(home.watchHistory, home::signedInToYouTube),
@@ -320,6 +305,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     val routes = listOfNotNull(
         phones.hearing(targetRoutes),
         overnightDigestsFrom(home, completer),
+        farTvRoutes(farTvs, targets, streams),
         PhoneInboxRoutes(PhoneInboxStore(File(home.dataDir, "phone-inbox/inbox.json"))),
         PlaylistRoutes(sharedPlaylists),
         DeviceRoutes(DeviceBookFile(File(home.dataDir, "devices/known.json"))),

@@ -40,6 +40,8 @@ internal class ChromecastPlayer(
     private val streams: PiStreams,
     private val wake: DevicePower? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** What tells its streams from those of every other device. Two devices can have one [label]. */
+    private val receiver: String = label,
     private val watch: (check: () -> Boolean) -> Unit = ::watchWhileTrue,
 ) : TargetPlayer, TellsWhatItSends {
 
@@ -79,6 +81,8 @@ internal class ChromecastPlayer(
     override val sourceUnreachable: Boolean get() = unreachableWhy != null
 
     override val addressRanOut: Boolean get() = control.whyFailed?.reason == Reason.ADDRESS_RAN_OUT
+
+    override val outOfTouch: Boolean get() = control.outOfTouch
 
     override val live: Boolean get() = liveNow
 
@@ -224,7 +228,7 @@ internal class ChromecastPlayer(
         val wanted = request.cast ?: CastItem(request.title, request.url, listening = !request.picture)
         liveNow = LocalManifests.isLive(wanted.uri)
         val named = wanted.copy(
-            mediaId = "$label|${wanted.mediaId}",
+            mediaId = "$receiver|${wanted.mediaId}",
             skipsSilence = request.sound.skipSilence,
             defaultSubtitleLanguage = wantedCaptions,
         )
@@ -244,7 +248,7 @@ internal class ChromecastPlayer(
         val format = control.format
         val wanted = WantedThere(
             item,
-            receiver = label,
+            receiver,
             format,
             takes = control,
             showsAPicture = { url -> sendsPicture(request, url, format) },
@@ -295,7 +299,7 @@ internal class ChromecastPlayer(
 
     private fun soundOnlyNote(request: PlayRequest) {
         if (control.showsPictures || !request.picture || !hasAPicture(request)) return
-        tv.notice = "🔈 $label plays the sound of this; it lists no video format it takes"
+        tv.notice = control.whySoundOnly ?: "🔈 $label plays the sound of this; it lists no video format it takes"
         mediaId?.let { id ->
             tv.sendings?.about(id) { copy(picture = Part.LeftOut(Why(Reason.PLAYS_SOUND_ONLY))) }
         }

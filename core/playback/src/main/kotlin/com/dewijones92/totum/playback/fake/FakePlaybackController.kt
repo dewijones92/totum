@@ -269,6 +269,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         mayMoveOn: Boolean,
         fileIsGone: Boolean = false,
         wantsANewAddress: Boolean = false,
+        isPaused: Boolean = false,
     ) {
         val current = checkNotNull(_state.value) { "refuseThere() while nothing is playing" }
         _state.update { it?.copy(isPlaying = false, isBuffering = false, wantsToPlay = false) }
@@ -281,6 +282,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
                 mayMoveOn,
                 fileIsGone,
                 wantsANewAddress,
+                isPaused,
             ),
         )
     }

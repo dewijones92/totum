@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="part_orange">#FFE85D04</color>
+    <color name="part_blue">#FF0089B0</color>
+    <color name="part_gold">#FF8C6A00</color>
+    <color name="part_green">#FF2E7D4F</color>
+    <color name="part_purple">#FF6A4FA3</color>
+    <color name="part_red">#FFB3363E</color>
+    <color name="part_sand">#FF52453B</color>
+</resources>

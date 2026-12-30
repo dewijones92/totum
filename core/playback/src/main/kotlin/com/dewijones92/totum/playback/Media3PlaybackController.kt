@@ -45,6 +45,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.SourceSkips
 import com.dewijones92.totum.domain.describe
 import com.dewijones92.totum.domain.inWords
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.showKey
 import com.dewijones92.totum.domain.skipTargetFor
 import com.dewijones92.totum.playback.cast.CastLadderLines
@@ -1203,7 +1204,12 @@ public class Media3PlaybackController(
         castDeviceName = extras.getString(CastStatus.EXTRA_CAST_DEVICE)
         _castDevice.value = castDeviceName
         _playsOn.value = castDeviceName?.let {
-            PlaysOn(it, extras.getBoolean(CastStatus.EXTRA_CAST_SHOWS_PICTURES, true))
+            val way = extras.getString(CastStatus.EXTRA_CAST_WAY)
+            PlaysOn(
+                it,
+                extras.getBoolean(CastStatus.EXTRA_CAST_SHOWS_PICTURES, true),
+                SendWay.entries.firstOrNull { one -> one.name == way } ?: SendWay.UNKNOWN,
+            )
         }
         val refused = extras.getBundle(CastStatus.EXTRA_CAST_REFUSED)
         castRefused = refused?.keySet()?.associateWith { refused.getString(it).orEmpty() }.orEmpty()

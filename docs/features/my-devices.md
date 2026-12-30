@@ -21,16 +21,18 @@ Home server.
 - **✏️ Change its name** for this device. The server learns a name only from a sign-in, so it opens the sign-in page once more.
 - **▶️ YouTube is separate**: what this page cannot see or end, and a button to Google's page that can.
 - **Touch a device** for its own page: everything it told of itself, and a **label, an emoji and a note** that you give it. They stay on
-  this device and in its backup. They find a device that signs in anew by the four letters at the end of its name, so one that had none
-  stays with the old sign-in. The row shows the main facts: 🟢 now, 🟡 today or ⚪ long ago, phone,
-  tablet or TV, battery, network, how many items wait, what it plays on, and Totum's version, with ⬆️ when it is out of date.
+  this device and in its backup. A device that signs in anew gets them back by the four letters at the end of its name. One that signed in
+  without them (a TV, or a Totum from before this page) keeps its label only as long as that sign-in. The row shows the main facts: 🟢 now, 🟡
+  today or ⚪ long ago, phone, tablet or TV, battery, network, how many items wait, what it plays on, and Totum's version, with ⬆️ when it is
+  out of date.
 - **🆕** marks a sign-in that was not there when this device last looked, until the page is left.
-- With no home server, no sign-in, no answer or an old server there is a line for each, with the button that helps.
+- With no home server, no sign-in, no answer or an old server there is a line for each, with the button that helps. The same goes for Cancel
+  in the progress strip: the page says at once that it was stopped, also when the server never answers.
 
-This device signs itself out where it always did: Settings, Home server. Another address there takes the sign-in off this device only: the
-old server keeps it on its list until it is signed out there, or has not been used for a month. Close Totum and open it again after another
-address: until then what was opened with the old one (torrent search, ✨ Ask, the Pi's devices, Jellyfin, the downloads at home) still asks
-the old server, and sends it the token of the new one after a sign-in there.
+This device signs itself out where it always did: Settings, Home server. The server gets three seconds to forget the device and three to end the
+sign-in; then the token goes from here in any case. **Another address there ends the sign-in at the old server too.** If that one cannot be
+reached, this device stays on its list until it has not been used for a month. A backup that brings another address drops the token and
+ends nothing.
 
 ## How it is built
 
@@ -38,6 +40,7 @@ the old server, and sends it the token of the new one after a sign-in there.
   reads the fields it knows and keeps an entry that has others, so TVs can join the list with `"tv": true`.
 - `MyDevicesViewModel` and `MyDevicesScreen` (`ui/devices`). A sign-out runs on when the page is left, and shows in the progress strip.
 - `SignInName` (`homeserver`) is what this device is called there. `HomeServerSignIn` ends the old sign-in when there is a new one.
+  `signOutRequest` (`data/torrent`) is the one request that carries a token of its own, and only to the server that gave it.
 - No device name is written to the log or shown in the strip, because both can be part of a report.
 
 - `DeviceBook` (`:core:data`, `data/home`) has the rules for what is kept about a device. `totum serve` keeps it (`DeviceRoutes`: `POST /devices`,
@@ -50,6 +53,9 @@ the old server, and sends it the token of the new one after a sign-in there.
 
 ## Not done
 
+- **After another address, close Totum and open it once.** Searching for torrents, ✨ Ask, the AI's jobs, what plays on the Pi's devices, Jellyfin
+  and the downloads at home keep the address they started with. They are given no token until then (`Settings.tokenAt`), so the old server
+  never sees the new one.
 - No address on the internet, no town, and not what was played last: see the ADR for what each waits for.
 
 - Not tried against the real home server. That nginx lets `/auth/devices` through to the sign-in service follows from ADR 90, and is

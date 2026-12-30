@@ -42,7 +42,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun DigStop(travels: Travels, look: Look) {
-    val many = remember { Valley.digging(travels.step(Game.COUNT)) }
+    val many = remember { Valley.digging(travels.size) }
     var digging by remember { mutableStateOf(Rubbing(many, RUBBED_ENOUGH)) }
     val spoken = Words.written(travels.clip("bone"))
     WholeStop(travels, look, "bone", digging.done, ground = { GroundAt(Place.VALLEY, look) }) { board ->
@@ -83,7 +83,7 @@ private fun DrawScope.heap(left: Float) {
 
 @Composable
 internal fun BonesStop(travels: Travels, look: Look) {
-    var bones by remember { mutableStateOf(Valley.bones(travels.step(Game.PAIRS), Random)) }
+    var bones by remember { mutableStateOf(Valley.bones(travels.size, Random)) }
     val word = if (bones.done) "dinosaur" else "bone"
     WholeStop(travels, look, word, bones.done, ground = { GroundAt(Place.VALLEY, look) }) { board ->
         val bench = remember(board) { Bench(board, bones.pieces.size) }
@@ -140,8 +140,8 @@ private class BodyIn(private val board: Board, room: Rect) {
 
 @Composable
 internal fun FeedStop(travels: Travels, look: Look) {
-    val step = remember { travels.step(Game.FIND) }
-    var meal by remember { mutableStateOf(Valley.meal(step, Random)) }
+    val shows = remember { Valley.foodIsShown(travels.step(Game.FIND)) }
+    var meal by remember { mutableStateOf(Valley.meal(travels.size, Random)) }
     fun food(nth: Int) = Valley.FOOD[meal.pieces[nth].kind]
     val asked = meal.asked?.let { food(it).word.value } ?: "dinosaur"
     WholeStop(travels, look, asked, meal.done, ground = { GroundAt(Place.VALLEY, look) }) { board ->
@@ -156,7 +156,7 @@ internal fun FeedStop(travels: Travels, look: Look) {
         val waits = meal.asked
         if (waits != null) {
             val side = board.share(0.24f)
-            val shown = if (Valley.foodIsShown(step)) food(waits).drawn else "👂"
+            val shown = if (shows) food(waits).drawn else "👂"
             Box(
                 Modifier.standing(board, side) { eaters.over(waits) }.drawBehind { thinks() },
                 Alignment.Center,

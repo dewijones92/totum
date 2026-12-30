@@ -3,7 +3,7 @@ title: Totum Browser
 kind: feature
 area: browser
 status: in progress 2026-12-29 (ADR 334); the tablet part is written, hidden things and the TV come next
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Totum Browser
@@ -14,7 +14,8 @@ A web browser with the real uBlock Origin in it, as an app of its own beside Tot
 ## What a person sees
 
 - **In Totum**: 🌐 Browser in the Library. The first tap fetches it (with the size, the progress and what went wrong), the next installs it, and from then
-  on it opens. When a newer one is out, the tile says so. The kid lock shuts it like the rest of the Library.
+  on it opens. When a newer one is out, the card says so. It is one of [the parts of Totum](parts.md), so a long press puts it on the home
+  screen, the settings search finds it, and the kid lock shuts it.
 - **The bar**: back, forward, load again, one field for an address or some words, how much uBlock blocked on this page, the tabs, and a menu.
   A page that is not encrypted has 🔓 and the words "Not encrypted".
 - **Tabs**: ordinary and 🕶️ private ones, 60 at most. Ordinary tabs come back after a restart, and load when they are opened.

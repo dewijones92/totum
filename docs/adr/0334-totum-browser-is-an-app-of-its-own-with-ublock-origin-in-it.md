@@ -24,6 +24,8 @@ hides, brings back and survives its own update inside an app of ours, and that t
 
 - **An app of its own because of the size.** The engine is about 100 MB for one kind of chip. Inside Totum it would make every one of Totum's
   releases three times as big. Android also keeps the data of two apps apart, so no page can reach what Totum keeps.
+- **In Totum it is one of the parts** ([ADR 342](0342-one-list-of-totums-parts-each-one-like-its-own-app.md)), and a card, not a round icon, because it
+  shows the size, the progress and what went wrong. Its icon and its link open it, or show that card. Only a tap on the card fetches it.
 - **In the build only with `-Ptotum.browser`.** Totum's build and Totum's releases never wait for the engine's server. The price is that **Totum's
   own gate does not look at `browser/`**. The browser's workflow does, with the same detekt, copy, lint and coverage rules: on every pull request
   that touches something `:browser` is built from (preflight compares that list with the modules it depends on), and every night.

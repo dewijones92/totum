@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.parts.PartOnScreen
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.theme.TotumTheme
 
 class BedtimeActivity : ComponentActivity() {
@@ -20,7 +22,9 @@ class BedtimeActivity : ComponentActivity() {
         Diag.log(Bedtime.TAG, "dewidebug bedtime page opened from ${intent?.getStringExtra(EXTRA_FROM)}")
         setContent {
             TotumTheme {
-                BedtimeScreen(bedtime, onBack = ::finish, modifier = Modifier.safeDrawingPadding())
+                PartOnScreen(TotumPart.BEDTIME) {
+                    BedtimeScreen(bedtime, onBack = ::finish, modifier = Modifier.safeDrawingPadding())
+                }
             }
         }
     }

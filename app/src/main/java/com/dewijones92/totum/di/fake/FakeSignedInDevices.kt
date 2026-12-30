@@ -13,7 +13,13 @@ class FakeSignedInDevices(var devices: List<SignedInDevice> = emptyList()) : Sig
     /** Runs before each answer to a sign-out, for a look at what is shown while it is waited for. */
     var beforeAnswering: suspend (id: String) -> Unit = {}
 
-    override suspend fun list(): HomeAnswer<List<SignedInDevice>> = instead ?: HomeAnswer.Ok(devices)
+    /** Runs before each list is given, so that one can be waited for. */
+    var beforeListing: suspend () -> Unit = {}
+
+    override suspend fun list(): HomeAnswer<List<SignedInDevice>> {
+        beforeListing()
+        return instead ?: HomeAnswer.Ok(devices)
+    }
 
     override suspend fun signOut(id: String): HomeAnswer<Unit> {
         asked += id

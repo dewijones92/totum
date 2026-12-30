@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.browser
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -23,11 +25,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.browser.BrowserApp
 import com.dewijones92.totum.data.update.Release
+import com.dewijones92.totum.parts.TotumPart
+import com.dewijones92.totum.ui.library.PartMenu
 import com.dewijones92.totum.update.UpdateInstall
 import com.dewijones92.totum.update.isFor
 
 @Composable
-internal fun BrowserTile(browser: BrowserApp?) {
+internal fun BrowserTile(browser: BrowserApp?, onOpen: () -> Unit) {
     if (browser == null) return
     val context = LocalContext.current
     val status by browser.check.status.collectAsStateWithLifecycle()
@@ -45,7 +49,7 @@ internal fun BrowserTile(browser: BrowserApp?) {
         isInstalled = isInstalled,
         newer = newer,
         install = install.takeUnless { it is UpdateInstall.Ready && !it.isFor(newer) } ?: UpdateInstall.Idle,
-        onOpen = { browser.open(context) },
+        onOpen = onOpen,
         onGet = { browser.get(context, newer) },
     )
 }
@@ -59,19 +63,28 @@ internal fun BrowserTile(
     onGet: () -> Unit,
 ) {
     val getting = gettingSays(install)
-    Surface(
-        onClick = if (isInstalled) onOpen else onGet,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shape = MaterialTheme.shapes.large,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().testTag(BROWSER_TILE_TAG),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.browser_tile), style = MaterialTheme.typography.titleMedium)
-            Line(if (isInstalled) stringResource(R.string.browser_tile_open) else getting ?: offerSays(newer))
-            if (isInstalled && newer != null) {
-                Line(getting ?: stringResource(R.string.browser_tile_update))
-                Button(onClick = onGet, modifier = Modifier.padding(top = 8.dp)) {
-                    Text(stringResource(R.string.browser_tile_update_button, newer.version.toString()))
+    PartMenu(TotumPart.BROWSER, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { showMenu ->
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .combinedClickable(
+                    onClick = if (isInstalled) onOpen else onGet,
+                    onLongClickLabel = stringResource(R.string.part_home),
+                    onLongClick = showMenu,
+                )
+                .testTag(BROWSER_TILE_TAG),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.browser_tile), style = MaterialTheme.typography.titleMedium)
+                Line(if (isInstalled) stringResource(R.string.browser_tile_open) else getting ?: offerSays(newer))
+                if (isInstalled && newer != null) {
+                    Line(getting ?: stringResource(R.string.browser_tile_update))
+                    Button(onClick = onGet, modifier = Modifier.padding(top = 8.dp)) {
+                        Text(stringResource(R.string.browser_tile_update_button, newer.version.toString()))
+                    }
                 }
             }
         }

@@ -62,6 +62,22 @@ class EveryWordIsHeardToItsEndTest {
     }
 
     @Test
+    fun aChildThatDoesNotWaitCutsNoWordOff() {
+        val voice = aVoiceThatTakesItsTime()
+        games.hurried = true
+        show(Voyage(lesson = null), fromTheVeryStart = true)
+        Stop.entries.forEach { stop ->
+            stops.open(stop)
+            untilTheSceneIsOver()
+            stops.play(stop)
+            assertTrue("$stop is not done", stop in games.voyage.stickers)
+            untilTheSceneIsOver()
+            val words = voice.cut.filterNot { it.startsWith("a sound of") }
+            assertEquals("a word was cut off at $stop", emptyList<String>(), words)
+        }
+    }
+
+    @Test
     fun everyWordOfTheFirstStepsIsHeard() {
         val voice = aVoiceThatTakesItsTime()
         show(Voyage(), fromTheVeryStart = true)

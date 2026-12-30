@@ -1,8 +1,9 @@
 package com.dewijones92.totum.ui.library
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -35,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,11 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
-import com.dewijones92.totum.clock.libraryClock
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.dailyalarms.DailyAlarmNotifications
-import com.dewijones92.totum.dailyalarms.DailyAlarmsActivity
-import com.dewijones92.totum.dailyalarms.dayPhrase
 import com.dewijones92.totum.data.download.Folded
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.di.AppContainer
@@ -64,27 +60,42 @@ import com.dewijones92.totum.domain.isPaused
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.downloads.AnswerDownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
+import com.dewijones92.totum.parts.AnswerPartRequests
+import com.dewijones92.totum.parts.PartOnScreen
+import com.dewijones92.totum.parts.PartWay
+import com.dewijones92.totum.parts.TotumPart
+import com.dewijones92.totum.parts.rememberWayOut
+import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountScreen
+import com.dewijones92.totum.ui.browser.BrowserTile
 import com.dewijones92.totum.ui.common.BackHeader
+import com.dewijones92.totum.ui.common.CountRecompositions
+import com.dewijones92.totum.ui.common.DownloadDetailsButton
+import com.dewijones92.totum.ui.common.DownloadDetailsIcon
+import com.dewijones92.totum.ui.common.DownloadFactsLine
 import com.dewijones92.totum.ui.common.ListPlace
 import com.dewijones92.totum.ui.common.ListThenDetail
+import com.dewijones92.totum.ui.common.LocalOpensDetails
 import com.dewijones92.totum.ui.common.LocalPlayStates
 import com.dewijones92.totum.ui.common.MediaItemRow
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.TrackPlace
+import com.dewijones92.totum.ui.common.downloadFactsOf
+import com.dewijones92.totum.ui.common.fileLineOf
 import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filterOutcome
 import com.dewijones92.totum.ui.common.filteredByItems
 import com.dewijones92.totum.ui.common.headersSlide
-import com.dewijones92.totum.ui.common.homeJobOf
 import com.dewijones92.totum.ui.common.isDownloadLocked
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rowCard
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.common.scrollsAway
+import com.dewijones92.totum.ui.common.told
 import com.dewijones92.totum.ui.common.transferText
 import com.dewijones92.totum.ui.group.GroupScreen
 import com.dewijones92.totum.ui.history.PlayHistoryScreen
@@ -101,11 +112,7 @@ import com.dewijones92.totum.ui.stats.StatsScreen
 import com.dewijones92.totum.ui.subscriptions.AllSubscriptionsScreen
 import com.dewijones92.totum.ui.trip.TripScreen
 import kotlinx.coroutines.launch
-
-private enum class LibraryPage {
-    HOME, PLAYLISTS, HISTORY, SUBSCRIPTIONS, ACCOUNT, STATS, DOWNLOADS, JELLYFIN, KID_TV, TRIP, PHONE_MEDIA, LONG_ONES,
-    NEW_FROM_PHONES, KIDS_CORNER, KARAOKE,
-}
+import java.time.LocalDate
 
 @Composable
 fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
@@ -116,11 +123,11 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
     var openPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     val playlist = openPlaylistId?.let(::PlaylistId)
     var openGroupId by rememberSaveable { mutableStateOf<String?>(null) }
-    var downloadsSection by rememberSaveable { mutableStateOf<String?>(null) }
+    val inside = rememberInsideThePages()
     AnswerDownloadsRequests(consume = true) { asked ->
         openGroupId = null
         openPlaylistId = null
-        downloadsSection = asked.name
+        inside.downloads = asked
         pageName = LibraryPage.DOWNLOADS.name
     }
     AnswerPlaylistRequests(consume = true) { asked ->
@@ -128,9 +135,16 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
         pageName = LibraryPage.PLAYLISTS.name
         openPlaylistId = asked.value
     }
+    AnswerPartRequests(consume = true) { asked ->
+        openGroupId = null
+        openPlaylistId = null
+        inside.account = null
+        go(asked)
+    }
     TrackPlace("library") { "page=${page.name.lowercase()} playlist=$openPlaylistId group=$openGroupId" }
 
-    BackHandler(enabled = openGroupId != null || playlist != null || page != LibraryPage.HOME) {
+    val home = rememberWayOut(TotumPart.of(page)) { go(LibraryPage.HOME) }
+    PageBackHandler(enabled = openGroupId != null || playlist != null || page != LibraryPage.HOME) {
         val from = if (openGroupId != null) "group" else if (playlist != null) "playlist" else page.name.lowercase()
         Diag.log("nav", "back from library $from")
         if (openGroupId != null) {
@@ -138,43 +152,28 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
         } else if (playlist != null) {
             openPlaylistId = null
         } else {
-            go(LibraryPage.HOME)
+            home()
         }
     }
-    val home = { go(LibraryPage.HOME) }
     ListThenDetail(openGroupId, listKey = "library groups", list = {
         ListThenDetail(playlist, listKey = "library ${page.name.lowercase()}", list = {
             ListThenDetail(page.takeIf { it != LibraryPage.HOME }, listKey = "library home", list = {
                 LibraryHome(
                     container,
-                    onOpenPlaylists = { go(LibraryPage.PLAYLISTS) },
-                    onOpenHistory = { go(LibraryPage.HISTORY) },
-                    onOpenSubscriptions = { go(LibraryPage.SUBSCRIPTIONS) },
-                    onOpenAccount = { go(LibraryPage.ACCOUNT) },
-                    onOpenStats = { go(LibraryPage.STATS) },
-                    onOpenDownloads = { go(LibraryPage.DOWNLOADS) },
-                    onOpenKidTv = { go(LibraryPage.KID_TV) },
-                    onOpenTrip = { go(LibraryPage.TRIP) },
-                    onOpenPhoneMedia = { go(LibraryPage.PHONE_MEDIA) },
-                    onOpenLongOnes = { go(LibraryPage.LONG_ONES) },
-                    onOpenNewFromPhones = { go(LibraryPage.NEW_FROM_PHONES) },
-                    onOpenKidsCorner = { go(LibraryPage.KIDS_CORNER) },
-                    onOpenKaraoke = { go(LibraryPage.KARAOKE) },
-                    onOpenStarred = { openPlaylistId = STARRED_PLAYLIST.value },
                     onOpenGroup = { openGroupId = it },
-                    onOpenJellyfin = { go(LibraryPage.JELLYFIN) }.takeIf { container.jellyfin != null },
                     modifier = modifier,
                 )
             }) { open ->
-                LibraryPageContent(
-                    container,
-                    open,
-                    onBack = home,
-                    downloadsSection = downloadsSection,
-                    onDownloadsSection = { downloadsSection = it.name },
-                    onOpenPlaylist = { openPlaylistId = it },
-                    modifier = modifier,
-                )
+                PartOnScreen(TotumPart.of(open)) {
+                    LibraryPageContent(
+                        container,
+                        open,
+                        inside,
+                        onBack = home,
+                        onOpenPlaylist = { openPlaylistId = it },
+                        modifier = modifier,
+                    )
+                }
             }
         }) { open ->
             LocalPlaylistDetailScreen(container, open, onBack = { openPlaylistId = null }, modifier = modifier)
@@ -185,22 +184,7 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
 @Composable
 private fun LibraryHome(
     container: AppContainer,
-    onOpenPlaylists: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenSubscriptions: () -> Unit,
-    onOpenAccount: () -> Unit,
-    onOpenStats: () -> Unit,
-    onOpenDownloads: () -> Unit,
-    onOpenStarred: () -> Unit,
     onOpenGroup: (String) -> Unit,
-    onOpenJellyfin: (() -> Unit)?,
-    onOpenKidTv: () -> Unit,
-    onOpenTrip: () -> Unit,
-    onOpenPhoneMedia: () -> Unit,
-    onOpenLongOnes: () -> Unit,
-    onOpenNewFromPhones: () -> Unit,
-    onOpenKidsCorner: () -> Unit,
-    onOpenKaraoke: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val groupList by container.sourceGroupStore.observeGroups().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -212,7 +196,6 @@ private fun LibraryHome(
     val failed by viewModel.failed.collectAsStateWithLifecycle()
     val homeView by container.homeDownloads.view.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
-    val alarmsView by container.dailyAlarms.view.collectAsStateWithLifecycle()
     val carryOnModel: CarryOnViewModel = viewModel(factory = CarryOnViewModel.factory(container))
     val played by carryOnModel.history.collectAsStateWithLifecycle()
     val playStates = LocalPlayStates.current
@@ -226,43 +209,21 @@ private fun LibraryHome(
                 carryOnItems.joinToString { "${it.playable.item.id.value}@${it.progress.positionMs}ms" },
         )
     }
-    val context = LocalContext.current
-    val nextAlarm = remember(alarmsView) { container.dailyAlarms.board().nextToRing }
-    val resources = LocalResources.current
-    val alarmsDetail = nextAlarm?.let {
-        val day = resources.dayPhrase(it.date, container.dailyAlarms.localNow().toLocalDate())
-        stringResource(R.string.alarms_tile_next, DailyAlarmNotifications.hhmm(it.time), "$day · ${it.label}")
-    } ?: stringResource(R.string.alarms_tile_none)
+    val openPart = rememberPartOpener(container, PartWay.LIBRARY)
     LibraryHub(
-        onOpenPlaylists = onOpenPlaylists,
-        onOpenHistory = onOpenHistory,
-        onOpenSubscriptions = onOpenSubscriptions,
-        onOpenAccount = onOpenAccount,
-        onOpenStats = onOpenStats,
-        onOpenDownloads = onOpenDownloads,
-        onOpenStarred = onOpenStarred,
+        partIcons(container),
+        openPart,
         modifier = modifier,
-        jellyfin = LibraryJellyfin(onOpenJellyfin),
         report = { ReportOnTop(container) },
-        kidTv = {
-            LibraryTiles(
-                container,
-                onOpenKidTv,
-                onOpenPhoneMedia,
-                onOpenTrip,
-                onOpenLongOnes,
-                onOpenNewFromPhones,
-            )
+        buttons = {
+            KidTvTile(container, onSetUp = { openPart(TotumPart.KID_TV) })
+            TreatTile(container)
+            BrowserTile(container.browser, onOpen = { openPart(TotumPart.BROWSER) })
         },
-        kidsCorner = { SingAndPlayTiles(container, onOpenKaraoke, onOpenKidsCorner) },
+        kidsCorner = { KidsCornerTile(container.kidsCorner, onOpen = { openPart(TotumPart.KIDS_CORNER) }) },
         downloads = downloadsSummary(downloaded.size, inProgress, failed, homeView.liveJobs),
         carryOn = LibraryCarryOn(carryOnItems, carryOnModel::play),
         phoneAlbums = PhoneAlbums(albums, { askWhereToPlay(container, viewModel, it) }, viewModel::deleteAlbum),
-        alarms = LibraryAlarms(alarmsDetail) {
-            Diag.log("library", "dewidebug alarms tile opened the alarms page")
-            context.startActivity(DailyAlarmsActivity.intent(context))
-        },
-        clock = libraryClock(container.clock),
         groups = LibraryGroups(
             groups = groupList.map {
                 LibraryGroup(it.id.value, it.name, it.members.size, news[it.id.value]?.fresh?.size ?: 0)
@@ -287,9 +248,8 @@ private fun LibraryHome(
 private fun LibraryPageContent(
     container: AppContainer,
     open: LibraryPage,
+    inside: InsideThePages,
     onBack: () -> Unit,
-    downloadsSection: String?,
-    onDownloadsSection: (DownloadsSection) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -302,13 +262,19 @@ private fun LibraryPageContent(
         )
         LibraryPage.HISTORY -> PlayHistoryScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.SUBSCRIPTIONS -> AllSubscriptionsScreen(container, onBack = onBack, modifier = modifier)
-        LibraryPage.ACCOUNT -> AccountScreen(container, modifier = modifier, onBack = onBack)
+        LibraryPage.ACCOUNT -> AccountScreen(
+            container,
+            open = inside.account,
+            onOpen = { inside.account = it },
+            modifier = modifier,
+            onBack = onBack,
+        )
         LibraryPage.STATS -> StatsScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.DOWNLOADS -> DownloadsScreen(
             container,
             onBack = onBack,
-            section = downloadsSection?.let { name -> DownloadsSection.entries.firstOrNull { it.name == name } },
-            onSection = onDownloadsSection,
+            section = inside.downloads,
+            onSection = { inside.downloads = it },
             modifier = modifier,
         )
         LibraryPage.JELLYFIN -> JellyfinScreen(container, onBack = onBack, modifier = modifier)
@@ -319,6 +285,9 @@ private fun LibraryPageContent(
         LibraryPage.PHONE_MEDIA -> PhoneMediaScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.LONG_ONES -> LongOnesScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.NEW_FROM_PHONES -> NewFromPhonesScreen(container, onBack = onBack, modifier = modifier)
+        LibraryPage.STARRED ->
+            LocalPlaylistDetailScreen(container, STARRED_PLAYLIST, onBack = onBack, modifier = modifier)
+        LibraryPage.PHONE_USE -> PhoneUseScreen(container.phoneUse, onBack = onBack, modifier = modifier)
         LibraryPage.HOME -> Unit
     }
 }
@@ -342,6 +311,7 @@ private fun DownloadsScreen(
     val homeView by container.homeDownloads.view.collectAsStateWithLifecycle()
     val waiting by container.homeDownloads.waiting.collectAsStateWithLifecycle()
     val homeStorage by container.homeDownloads.storage.collectAsStateWithLifecycle()
+    val mobileData by container.mobileData.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { container.homeDownloads.refresh("the Downloads page opened") }
 
     val scope = rememberCoroutineScope()
@@ -387,6 +357,7 @@ private fun DownloadsScreen(
             storage = homeStorage,
             onPlay = viewModel::playFromHome,
         ),
+        mobileBytesToday = mobileData.takeIf { it.day == LocalDate.now() && it.bytes > 0 }?.bytes,
     )
 }
 
@@ -412,7 +383,9 @@ internal fun DownloadsContent(
     sections: Sections = Sections(),
     home: HomeSection = HomeSection(),
     onCancelMany: (Collection<MediaItemId>) -> Unit = { ids -> ids.forEach(onCancel) },
+    mobileBytesToday: Long? = null,
 ) {
+    CountRecompositions(DOWNLOADS_PAGE)
     val stoppedAll = failed.filter { it.retry == null }
     val stopped = stoppedAll.size
     val running = remember(inProgress, failed, home.live) { runningDownloads(inProgress, failed, home.live) }
@@ -455,33 +428,39 @@ internal fun DownloadsContent(
             sections.onSection(it)
         }
     }
-    Column(modifier = modifier.fillMaxSize()) {
-        SelectableMediaList("downloads", downloaded, shown, { it.item }, Modifier.weight(1f)) {
-            Column(Modifier.fillMaxSize()) {
-                BackHeader(stringResource(R.string.library_downloads), onBack)
-                if (slides) Column(Modifier.scrollsAway().fillMaxWidth()) { actions() }
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = listState) {
-                    if (!slides) item(key = "actions") { Column(Modifier.fillMaxWidth()) { actions() } }
-                    activeBody(
-                        current,
-                        lists,
-                        sections,
-                        Handlers(onCancel, onCancelAll, onRetry, onDismiss, onCancelMany),
-                    )
-                    if (current != DownloadsSection.ON_THE_PHONE) {
-                        Unit
-                    } else if (downloaded.isEmpty()) {
-                        item { DownloadsEmpty() }
-                    } else {
-                        item { StorageSummary(storage) }
-                        cleanupSection(cleanup) { reviewing = it }
-                        filterOutcome(listFilter, shown.size, downloaded.size)
-                        finishedRows(shown, groups) { FinishedRow(it, onPlay, onDelete, onAddToPlaylist) }
+    val sum = sumNow(running, stoppedAll, home.live, storage.freeBytes, mobileBytesToday)
+    val opened = rememberOpenedDetails()
+    CompositionLocalProvider(LocalOpensDetails provides opened.open) {
+        Column(modifier = modifier.fillMaxSize()) {
+            SelectableMediaList("downloads", downloaded, shown, { it.item }, Modifier.weight(1f)) {
+                Column(Modifier.fillMaxSize()) {
+                    BackHeader(stringResource(R.string.library_downloads), onBack)
+                    if (slides) Column(Modifier.scrollsAway().fillMaxWidth()) { actions() }
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = listState) {
+                        if (!slides) item(key = "actions") { Column(Modifier.fillMaxWidth()) { actions() } }
+                        downloadsSum(sum)
+                        activeBody(
+                            current,
+                            lists,
+                            sections,
+                            Handlers(onCancel, onCancelAll, onRetry, onDismiss, onCancelMany),
+                        )
+                        if (current != DownloadsSection.ON_THE_PHONE) {
+                            Unit
+                        } else if (downloaded.isEmpty()) {
+                            item { DownloadsEmpty() }
+                        } else {
+                            item { StorageSummary(storage) }
+                            cleanupSection(cleanup) { reviewing = it }
+                            filterOutcome(listFilter, shown.size, downloaded.size)
+                            finishedRows(shown, groups) { FinishedRow(it, onPlay, onDelete, onAddToPlaylist) }
+                        }
                     }
                 }
             }
         }
     }
+    OpenedDetailsSheet(opened, EveryDownload(running, stoppedAll, downloaded, home, onRetry))
     CleanupReviewOf(cleanup, reviewing, downloaded) { reviewing = null }
 }
 
@@ -510,6 +489,7 @@ private fun FinishedRow(
         item = entry.item,
         subtitleLines = rowFacts(entry.item, entry.media.pillar) +
             listOfNotNull(
+                fileLineOf(entry.media.state.told(entry.media.pillar, downloadFactsOf(entry.item.id))),
                 stringResource(R.string.download_locked_row)
                     .takeIf { isDownloadLocked(entry.item.id) },
             ),
@@ -622,11 +602,14 @@ private fun FailedRow(
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(top = 2.dp),
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val told = entry.told(downloadFactsOf(entry.id))
+        DownloadFactsLine(entry.id, told)
+        FlowRow {
             val again =
                 if (entry.fetchesAnyway) R.string.downloads_fetch_anyway else R.string.downloads_retry
             TextButton(onClick = onRetry) { Text(stringResource(again)) }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.downloads_remove_failed)) }
+            DownloadDetailsButton(entry.item, told)
         }
         if (onHandOff != null) {
             TextButton(onClick = onHandOff) { Text(stringResource(R.string.downloads_hand_off_home)) }
@@ -645,12 +628,12 @@ private fun FailedRow(
 @Composable
 private fun DownloadingRow(active: ActiveDownload, onCancel: () -> Unit, onRetryNow: () -> Unit) {
     val fraction = active.fraction
-    val fromPi = homeJobOf(active.id)?.state == HomeJobState.DONE
+    val fromPi = comesFromPi(active.id)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .rowCard(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
-            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 14.dp),
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
     ) {
         DownloadCardHeader(active.item, status = transferText(active.transferWords(fromPi))) {
             IconButton(onClick = onCancel) {
@@ -667,6 +650,11 @@ private fun DownloadingRow(active: ActiveDownload, onCancel: () -> Unit, onRetry
             )
         } else {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        }
+        val told = active.told(downloadFactsOf(active.id), fromPi)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { DownloadFactsLine(active.id, told) }
+            DownloadDetailsIcon(active.item, told)
         }
         if (active is ActiveDownload.OnPhone && active.entry.state.phase.isPaused) {
             TextButton(onClick = onRetryNow) { Text(stringResource(R.string.downloads_retry_now)) }
