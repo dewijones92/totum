@@ -33,5 +33,7 @@ Reports and the clock's restart, which were made the same way, too. Counted side
 [run](https://github.com/dewijones92/totum/actions/runs/52641939945), 872 openings each way, half of them beside busy processors: the second window was lost
 6 times, the own window never. Straight after the HOME key it was 2 of 233 and 0 of 300.
 
-**Still not known:** why Android loses the window, and whether a real phone does. A report from a phone would say so in two lines, one after
-the other: `Focus entering … RecorderActivity`, then `reason=NO_WINDOW`.
+**Still not known:** why Android loses the window, and whether a real phone does. Totum now logs it itself (`dialog-page`), so a report from a
+phone shows it: `RecorderActivity has the focus: true` is missing after `options opened from`, or a `false` follows at once and no `true`
+comes after it. Android's own two lines (`Focus entering`, then `reason=NO_WINDOW`) are in no report, because an app reads only its own log;
+they are in `adb logcat -b all`.

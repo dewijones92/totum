@@ -2937,4 +2937,4 @@ chain, from the download manager down, over a site that has only films.
 
 | What | Kind | Where |
 |---|---|---|
-| The recorder's options, a report and the clock's restart are a dialog with a title in the page's own window; a tap beside it and Back close it, a tap on it does not; what was typed stays over a turn; the buttons of a report can be reached above the keyboard with the largest letters; pictures `one-window-*` | instrumented | `:app` `ADialogActivityHasOneWindowTest` (5; 4 red with a second window put back) |
+| The recorder's options, a report and the clock's restart are a dialog with a title in the page's own window; a tap beside it and Back close it, a tap on it does not; what was typed stays over a turn; the buttons of a report can be reached above the keyboard with the largest letters; the log says when the page has the focus; pictures `one-window-*` | instrumented | `:app` `ADialogActivityHasOneWindowTest` (6; 4 red with a second window put back) |

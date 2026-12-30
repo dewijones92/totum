@@ -22,6 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.diagnostics.SendReportActivity
 import com.dewijones92.totum.exsurge.RestartClockActivity
 import com.dewijones92.totum.recorder.RecorderActivity
@@ -33,6 +34,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class ADialogActivityHasOneWindowTest {
     @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
@@ -60,6 +62,24 @@ class ADialogActivityHasOneWindowTest {
     fun theRecordersOptions() {
         ActivityScenario.launch<RecorderActivity>(recorder).use { screen ->
             screen.hasOneWindow(R.string.recorder_dialog_title, "one-window-recorder")
+        }
+    }
+
+    @Test
+    fun aReportCanTellWhetherTheOptionsHadTheFocus() {
+        val before = Diag.sink
+        val said = CopyOnWriteArrayList<String>()
+        Diag.sink = Diag.Sink { level, tag, message, error ->
+            before.write(level, tag, message, error)
+            if (tag == "dialog-page") said += message
+        }
+        try {
+            ActivityScenario.launch<RecorderActivity>(recorder).use {
+                val line = "dewidebug RecorderActivity has the focus: true"
+                assertTrue("the log says $said", PhoneInHand.eventually { said.lastOrNull() == line })
+            }
+        } finally {
+            Diag.sink = before
         }
     }
 

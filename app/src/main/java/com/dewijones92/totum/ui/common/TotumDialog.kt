@@ -22,17 +22,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.dialog
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.dewijones92.totum.common.Diag
 
 private val LocalDialogIsThePage = staticCompositionLocalOf { false }
 private const val DIM = 0.6f
@@ -46,7 +49,17 @@ internal fun ComponentActivity.setDialogContent(content: @Composable () -> Unit)
     window.setSoftInputMode(LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     window.addFlags(LayoutParams.FLAG_DIM_BEHIND)
     window.setDimAmount(DIM)
-    setContent { CompositionLocalProvider(LocalDialogIsThePage provides true, content) }
+    val page = javaClass.simpleName
+    setContent {
+        LogsTheFocusOf(page)
+        CompositionLocalProvider(LocalDialogIsThePage provides true, content)
+    }
+}
+
+@Composable
+private fun LogsTheFocusOf(page: String) {
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(page, focused) { Diag.log("dialog-page", "dewidebug $page has the focus: $focused") }
 }
 
 @Composable

@@ -70,7 +70,8 @@ never claims a face that is not there.
 `dewidebug` lines under the `recorder` tag: options opened and from where, permission answers, consent given or
 refused, the start plan (what was asked, what was usable, overlay and camera state, taps mode), encoder, size, dpi,
 bitrates, the face bubble's preview size, sensor orientation and rotation, system taps on and restored, stop reason
-and duration, the file's name and byte count, and why a file was discarded.
+and duration, the file's name and byte count, and why a file was discarded. Under `dialog-page`: when the options, a report or the
+clock's restart get the phone's focus and when they lose it.
 
 Reports carry `recorder.status`, `.choices`, `.systemTapsGranted`, `.systemTapsLeftOn`, `.lastResult` and
 `.lastCleanup`; the face loss and each start-up clean-up decision are `dewidebug [recorder]` lines.
