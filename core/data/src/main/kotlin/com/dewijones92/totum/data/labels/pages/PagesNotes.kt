@@ -24,14 +24,16 @@ public enum class PageOutcome {
     FAILED,
 }
 
+/** How one question ended the last time, and how often it failed in a row. */
 @Serializable
-public data class PageNote(
-    val outcome: PageOutcome,
-    val at: Long,
-    val lengthAsked: Boolean = false,
-    /** How often it failed in a row. */
-    val failures: Int = 0,
-)
+public data class PageAnswer(val outcome: PageOutcome, val at: Long, val failures: Int = 0)
+
+/** The two questions about a video, each with its own waits. Null: never asked. */
+@Serializable
+public data class PageNote(val page: PageAnswer? = null, val length: PageAnswer? = null) {
+    internal val at: Long get() = maxOf(page?.at ?: 0, length?.at ?: 0)
+    internal val failed: Boolean get() = listOf(page, length).any { it?.outcome == PageOutcome.FAILED }
+}
 
 /** What was done in one night, from noon to noon, so that a night on the charger is one and not two. */
 @Serializable
@@ -52,7 +54,8 @@ public data class PagesNotebook(
     val notes: Map<String, PageNote> = emptyMap(),
     val lastNight: NightTally = NightTally(),
 ) {
-    public fun isRead(id: MediaItemId): Boolean = notes[id.value].let { it != null && it.outcome != PageOutcome.FAILED }
+    public fun isRead(id: MediaItemId): Boolean =
+        notes[id.value]?.page.let { it != null && it.outcome != PageOutcome.FAILED }
 }
 
 public class PagesNotes(
@@ -73,26 +76,29 @@ public class PagesNotes(
 
     /** The watch page of [id] was read for another reason, so it is not asked for again. */
     public suspend fun readAnyway(id: MediaItemId) {
-        if (!read().isRead(id)) notebook.change { it.with(id, PageOutcome.READ, lengthAsked = false) }
+        if (!read().isRead(id)) notebook.change { it.with(id, page = PageOutcome.READ, length = null) }
     }
 
-    /** Whether the page was never asked for, or failed so long ago that it is worth another try. */
-    public fun isDueIn(book: PagesNotebook, id: MediaItemId): Boolean {
-        val note = book.notes[id.value] ?: return true
-        val wait = WAITS[(note.failures - 1).coerceIn(WAITS.indices)]
-        return note.outcome == PageOutcome.FAILED && now() - note.at >= wait.inWholeMilliseconds
+    /** Whether it was never asked, or failed so long ago that it is worth another try. */
+    public fun isDue(answer: PageAnswer?): Boolean {
+        if (answer == null) return true
+        val wait = WAITS[(answer.failures - 1).coerceIn(WAITS.indices)]
+        return answer.outcome == PageOutcome.FAILED && now() - answer.at >= wait.inWholeMilliseconds
     }
 
     /** Written before the questions, so that the limit of a night holds when the app is killed during one. */
     public suspend fun asking(questions: Int): Unit = count { it.copy(asks = it.asks + questions) }
 
-    /** How an item ended, in one write with what it adds to the night: the file can be some 350 KB. */
+    /**
+     * How an item ended, in one write with what it adds to the night: the file can be some 350 KB. Null: not asked, so
+     * what is known of it stays.
+     */
     public suspend fun ended(
         id: MediaItemId,
-        outcome: PageOutcome,
-        lengthAsked: Boolean,
+        page: PageOutcome?,
+        length: PageOutcome?,
         adds: (NightTally) -> NightTally,
-    ): Unit = notebook.change { it.with(id, outcome, lengthAsked).adding(adds) }
+    ): Unit = notebook.change { it.with(id, page, length).adding(adds) }
 
     public suspend fun tonight(): NightTally = tonightIn(read())
 
@@ -104,9 +110,16 @@ public class PagesNotes(
     private fun PagesNotebook.adding(how: (NightTally) -> NightTally): PagesNotebook =
         copy(lastNight = how(tonightIn(this)).copy(at = now()))
 
-    private fun PagesNotebook.with(id: MediaItemId, outcome: PageOutcome, lengthAsked: Boolean): PagesNotebook {
-        val failures = if (outcome == PageOutcome.FAILED) (notes[id.value]?.failures ?: 0) + 1 else 0
-        return copy(notes = notes.noted(id.value, PageNote(outcome, now(), lengthAsked, failures)) { it.at })
+    private fun PagesNotebook.with(id: MediaItemId, page: PageOutcome?, length: PageOutcome?): PagesNotebook {
+        val old = notes[id.value]
+        val note = PageNote(old?.page.then(page), old?.length.then(length))
+        return copy(notes = notes.noted(id.value, note) { it.at })
+    }
+
+    private fun PageAnswer?.then(outcome: PageOutcome?): PageAnswer? = when (outcome) {
+        null -> this
+        PageOutcome.FAILED -> PageAnswer(outcome, now(), failures = (this?.failures ?: 0) + 1)
+        PageOutcome.READ, PageOutcome.NO_WORDS -> PageAnswer(outcome, now())
     }
 
     private fun night(): Long =

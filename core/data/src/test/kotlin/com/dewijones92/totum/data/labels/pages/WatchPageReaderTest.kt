@@ -145,7 +145,8 @@ class WatchPageReaderTest {
         Reading(this).reader.round(videos(2))
         Reading(this).reader.round(videos(2))
         assertEquals(listOf("v0", "v1"), askedFor())
-        assertEquals(listOf(PageOutcome.NO_WORDS, PageOutcome.FAILED), file.load().notes.values.map { it.outcome })
+        val outcomes = file.load().notes.values.map { it.page?.outcome }
+        assertEquals(listOf(PageOutcome.NO_WORDS, PageOutcome.FAILED), outcomes)
 
         later = 25.hours
         Reading(this).reader.round(videos(2))
@@ -273,6 +274,24 @@ class WatchPageReaderTest {
     }
 
     @Test
+    fun `a refusal and an opened Totum also keep the length of that video for a later run`() = runTest {
+        val stops = listOf({ outside.refuses = true }, { outside.why = "somebody uses Totum" })
+        stops.forEachIndexed { n, stop ->
+            outside.afterAPage = stop
+            Reading(this).reader.round(listOf(video("tagged$n", title = "A lamp in a minute #shorts")))
+            assertEquals("asked for the length", emptyList<String>(), outside.lengths)
+            outside.refuses = false
+            outside.why = null
+        }
+        assertEquals("only the pages count", 2, file.load().lastNight.asks)
+        assertEquals(listOf(null, null), file.load().notes.values.map { it.length })
+
+        outside.afterAPage = {}
+        Reading(this).reader.round(listOf(video("tagged0", title = "A lamp in a minute #shorts")))
+        assertEquals(2 to 1, outside.pages.size to outside.lengths.size)
+    }
+
+    @Test
     fun `it stops before the next page when somebody begins to use Totum`() = runTest {
         outside.afterAPage = { if (outside.pages.size == 2) outside.why = "somebody uses Totum" }
         assertEquals("somebody uses Totum", Reading(this).reader.round(videos(5)))
@@ -290,6 +309,46 @@ class WatchPageReaderTest {
 
         reading.reader.round(listOf(tagged))
         assertEquals(1, outside.lengths.size)
+    }
+
+    @Test
+    fun `a length that did not come is asked for again a day later, and its page is left alone`() = runTest {
+        val tagged = video("tagged", title = "A lamp in a minute #shorts")
+        outside.length = null
+        Reading(this).reader.round(listOf(tagged))
+        Reading(this).reader.round(listOf(tagged))
+        assertEquals(1, outside.lengths.size)
+        val first = file.load().notes.getValue(tagged.id.value)
+        assertEquals(PageOutcome.READ to PageOutcome.FAILED, first.page?.outcome to first.length?.outcome)
+
+        later = 25.hours
+        outside.length = 40.seconds
+        Reading(this).reader.round(listOf(tagged))
+        assertEquals(1 to 2, outside.pages.size to outside.lengths.size)
+        assertEquals(MediaContentKind.SHORT, outside.rows.last().contentKind)
+        val then = file.load().notes.getValue(tagged.id.value)
+        assertEquals("the page was not asked for", first.page, then.page)
+        assertEquals(PageOutcome.READ, then.length?.outcome)
+    }
+
+    @Test
+    fun `a length alone says nothing of the page, neither that it was read nor that it failed again`() = runTest {
+        val tagged = video("tagged", title = "A lamp in a minute #shorts")
+        outside.answers = false
+        Reading(this, PagesLimits(asksANight = 1, betweenMs = 0)).reader.round(listOf(tagged))
+        val failed = file.load().notes.getValue(tagged.id.value)
+        later = 15.hours
+        Reading(this).reader.round(listOf(tagged))
+        assertEquals("the next night, before the day is over", 1 to 1, outside.pages.size to outside.lengths.size)
+        assertEquals(failed.page, file.load().notes.getValue(tagged.id.value).page)
+
+        val reading = Reading(this)
+        val set = video("set", title = "A lamp in a minute #shorts")
+        reading.book.setByHand(set) { Said(voices = Voices.ONE) }
+        testScheduler.runCurrent()
+        reading.reader.round(listOf(set))
+        assertEquals(listOf(tagged.id.value, set.id.value), outside.lengths)
+        assertFalse(file.load().isRead(set.id))
     }
 
     @Test

@@ -132,7 +132,9 @@ class LabelsWhileCharging(
     fun summary(): String {
         val read = notes.ifRead() ?: return "its notes are not read yet"
         val night = read.lastNight
-        return "${read.notes.size} watch page(s) noted ${read.notes.values.groupingBy { it.outcome }.eachCount()}; " +
+        val pages = read.notes.values.mapNotNull { it.page?.outcome }.groupingBy { it }.eachCount()
+        val lengths = read.notes.values.mapNotNull { it.length?.outcome }.groupingBy { it }.eachCount()
+        return "watch pages noted $pages, lengths $lengths; " +
             "last night ${night.night} at ${night.at}: ${night.asks} of ${PagesLimits().asksANight} asked, " +
             "${night.descriptions} description(s), ${night.transcripts} transcript(s), ${night.labelled} new label(s)"
     }

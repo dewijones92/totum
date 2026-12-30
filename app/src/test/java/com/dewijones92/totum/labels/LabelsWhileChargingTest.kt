@@ -1,11 +1,13 @@
 package com.dewijones92.totum.labels
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.labels.LabelBook
 import com.dewijones92.totum.data.labels.NotebookInMemory
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
+import com.dewijones92.totum.data.labels.pages.PageOutcome
 import com.dewijones92.totum.data.labels.pages.PagesNotebook
 import com.dewijones92.totum.data.labels.pages.PagesNotes
 import com.dewijones92.totum.data.labels.pages.WatchPageReader
@@ -31,6 +33,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.related.RelatedResult
 import com.dewijones92.totum.innertube.related.YouTubeRelated
 import com.dewijones92.totum.jobs.JobOutcome
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -38,6 +41,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Duration.Companion.hours
@@ -52,12 +56,14 @@ class LabelsWhileChargingTest {
     private val pagesAsked = mutableListOf<String>()
     private val lanes = mutableSetOf<Boolean>()
     private var onAPage: suspend () -> Unit = {}
+    private var saysOfAVideo: RelatedResult =
+        RelatedResult.Success(emptyList(), description = "A clip from Tuesday.", viewsText = "24K views")
     private val related = object : YouTubeRelated {
         override suspend fun relatedTo(videoId: String): RelatedResult {
             pagesAsked += videoId
             lanes += PoliteGate.onBackgroundLane()
             onAPage()
-            return RelatedResult.Success(emptyList(), description = "A clip from Tuesday.", viewsText = "24K views")
+            return saysOfAVideo
         }
     }
     private val transcriptsAsked = mutableListOf<String>()
@@ -134,27 +140,26 @@ class LabelsWhileChargingTest {
     }
 
     @Test
-    fun `nothing is asked when it is switched off, somebody uses Totum, or on mobile data`() = runTest {
-        val phone = Phone(this, *videos(2))
-        inUse = true
-        assertEquals(JobOutcome.Skipped("somebody uses Totum"), phone.labels.run())
-        inUse = false
-        metered = true
-        assertEquals(JobOutcome.Skipped("on mobile data"), phone.labels.run())
-        metered = false
-        switchedOn = false
-        assertEquals(JobOutcome.Skipped("switched off"), phone.labels.run())
-        assertEquals(0, pagesAsked.size + transcriptsAsked.size)
-    }
+    fun `nothing is asked when it is off, on mobile data or while Totum is used, and both stop when that begins`() =
+        runTest {
+            val phone = Phone(this, *videos(9))
+            inUse = true
+            assertEquals(JobOutcome.Skipped("somebody uses Totum"), phone.labels.run())
+            inUse = false
+            metered = true
+            assertEquals(JobOutcome.Skipped("on mobile data"), phone.labels.run())
+            metered = false
+            switchedOn = false
+            assertEquals(JobOutcome.Skipped("switched off"), phone.labels.run())
+            assertEquals(0, pagesAsked.size + transcriptsAsked.size)
 
-    @Test
-    fun `both stop when somebody begins to use Totum in the middle`() = runTest {
-        onAPage = { inUse = true }
-        val done = Phone(this, *videos(9)).labels.run() as JobOutcome.Done
-        assertTrue(done.detail, "somebody uses Totum" in done.detail)
-        assertEquals(1, pagesAsked.size)
-        assertTrue("$transcriptsAsked", transcriptsAsked.size <= 1)
-    }
+            switchedOn = true
+            onAPage = { inUse = true }
+            val done = phone.labels.run() as JobOutcome.Done
+            assertTrue(done.detail, "somebody uses Totum" in done.detail)
+            assertEquals(1, pagesAsked.size)
+            assertTrue("$transcriptsAsked", transcriptsAsked.size <= 1)
+        }
 
     @Test
     fun `a refusal ends the day for descriptions and for transcripts, also after a new start`() = runTest {
@@ -170,14 +175,44 @@ class LabelsWhileChargingTest {
     }
 
     @Test
-    fun `only videos from the place on are read, and nothing that is only the owner's own`() {
-        val own = listOf("torrent:abc:1", "jellyfin:9", "karaoke:made-up-song", "phone:video:42").map {
-            video("made-up-200").run { copy(item = item.copy(id = MediaItemId(it))) }
+    fun `only videos from the place on are read, nothing of the owner's own, and no word, title or id is logged`() =
+        runTest {
+            val own = listOf("torrent:abc:1", "jellyfin:9", "karaoke:made-up-song", "phone:video:42").map {
+                video("made-up-200").run { copy(item = item.copy(id = MediaItemId(it))) }
+            }
+            val episode = video("made-up-300").copy(handle = PlayHandle.Podcast())
+            val rows = listOf(video("made-up-100"), video("made-up-101")) + own + episode + video("made-up-102")
+            val phone = Phone(this)
+            phone.queue.value = QueueSnapshot(rows.map { QueueEntry(it) }, currentIndex = 1)
+
+            val logged = mutableListOf<String>()
+            val before = Diag.sink
+            Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
+            val done = try {
+                phone.labels.run() as JobOutcome.Done
+            } finally {
+                Diag.sink = before
+            }
+            assertEquals(listOf("made-up-101", "made-up-102"), pagesAsked)
+            assertEquals("transcripts", listOf("made-up-101", "made-up-102"), transcriptsAsked)
+            assertTrue(logged.isNotEmpty())
+            (logged + done.detail).forEach { line ->
+                listOf("made-up", "Tide tables", "Tuesday", "lamp keeper").forEach {
+                    assertFalse("\"$it\" in: $line", it in line)
+                }
+            }
         }
-        val episode = video("made-up-300").copy(handle = PlayHandle.Podcast())
-        val rows = listOf(video("made-up-100"), video("made-up-101")) + own + episode + video("made-up-102")
-        val queue = QueueSnapshot(rows.map { QueueEntry(it) }, currentIndex = 1)
-        assertEquals(listOf("made-up-101", "made-up-102"), queue.toReadPages().map { it.id.value })
+
+    @Test
+    fun `an answer without the video in it is no description, and is asked again a day later`() = runTest {
+        saysOfAVideo = RelatedResult.Success(emptyList())
+        Phone(this, *videos(1)).labels.run()
+        assertEquals(PageOutcome.FAILED, file.load().notes.values.single().page?.outcome)
+        assertEquals(0, Phone(this, *videos(1)).labels.progress().first().read)
+
+        delay(25.hours)
+        Phone(this, *videos(1)).labels.run()
+        assertEquals(2, pagesAsked.size)
     }
 
     @Test

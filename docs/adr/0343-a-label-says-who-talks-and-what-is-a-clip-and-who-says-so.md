@@ -2,7 +2,7 @@
 title: A label says who talks and what is a clip, and who says so
 kind: adr
 status: accepted
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 343. A label says who talks and what is a clip, and who says so
@@ -213,9 +213,11 @@ question that is under way. All its calls are on the background lane of the one 
 
 **What.** The watch page of each video from the place in the queue on, once: for its description, and for a date and views that the row lacks. The channel
 with the most left to read goes first, and in it what comes next. A page that was read for another reason counts. One that failed is asked again after 1
-day, then 7, then every 30, and always behind all that was never tried: 200 pages that are gone must not keep the others waiting. A video with "#shorts"
-in its title and no length gets its length asked for, because only that can tell ([the rule](../features/shorts-in-the-feed.md)). Nothing is ever taken out
-of the queue. Transcripts go on as by day, with 100 instead of 30.
+day, then 7, then every 30, and always behind all that was never tried: 200 pages that are gone must not keep the others waiting. An answer without the video in
+it (no date, no views, no description) is such a failure, not a page without a description. A video with "#shorts" in its title and no length gets its length asked
+for, because only that can tell ([the rule](../features/shorts-in-the-feed.md)). A length that does not come has the same waits, counted apart from its page.
+After a page that YouTube refused, or during which Totum was opened, the length waits for a later run. Nothing is ever taken out of the queue. Transcripts
+go on as by day, with 100 instead of 30.
 
 **How much.** 200 questions a night for pages and lengths, one every 20 seconds, and 100 transcripts a day; the 100 pieces a day for the AI at home stay. A
 night goes from noon to noon, so midnight does not double it. What a night did not use is gone: after ten days without a charger there are 200 and not 2,000.

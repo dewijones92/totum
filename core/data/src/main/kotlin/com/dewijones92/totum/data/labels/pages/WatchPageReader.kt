@@ -20,9 +20,13 @@ public interface PagesSources {
     /** YouTube says "slow down" or "not a bot", now or in the last day. */
     public suspend fun youTubeRefuses(): Boolean
 
-    /** [item] with what its watch page says: its description, and a date and views that it lacked. Null: no answer. */
+    /**
+     * [item] with what its watch page says: its description, and a date and views that it lacked. Null: no answer, or
+     * one that says nothing of the video, as when it is gone.
+     */
     public suspend fun page(item: MediaItem): MediaItem?
 
+    /** Null: it did not come, now. It is asked again another day. */
     public suspend fun length(item: MediaItem): Duration?
 
     /** The row knows more now. The description is not in it, a row does not keep that. */
@@ -61,7 +65,7 @@ public class WatchPageReader(
     /** Those of [items] that have something to ask now. What failed before waits behind all that was never tried. */
     public fun dueOf(items: List<MediaItem>, known: KnownLabels, book: PagesNotebook): List<MediaItem> {
         val due = items.filter { it.canHaveLabels && (needsItsPage(it, known, book) || needsItsLength(it, book)) }
-        val (again, fresh) = due.partition { book.notes[it.id.value]?.outcome == PageOutcome.FAILED }
+        val (again, fresh) = due.partition { book.notes[it.id.value]?.failed == true }
         return fresh.byChannel() + again.byChannel()
     }
 
@@ -69,10 +73,10 @@ public class WatchPageReader(
         groupBy { it.labelledMaker ?: it.id.value }.values.sortedByDescending { it.size }.flatten()
 
     private fun needsItsPage(item: MediaItem, known: KnownLabels, book: PagesNotebook): Boolean =
-        !known.of(item).saidWithoutTheAi && notes.isDueIn(book, item.id)
+        !known.of(item).saidWithoutTheAi && notes.isDue(book.notes[item.id.value]?.page)
 
     private fun needsItsLength(item: MediaItem, book: PagesNotebook): Boolean =
-        item.isAShortIfShortEnough && book.notes[item.id.value]?.lengthAsked != true
+        item.isAShortIfShortEnough && notes.isDue(book.notes[item.id.value]?.length)
 
     private suspend fun whyRest(): String? = when {
         sources.youTubeRefuses() -> "YouTube says to slow down"
@@ -80,41 +84,57 @@ public class WatchPageReader(
         else -> sources.whyNotNow()
     }
 
+    private class Questions(val page: Boolean, val length: Boolean) {
+        val count = listOf(page, length).count { it }
+    }
+
+    private suspend fun questionsFor(item: MediaItem, known: KnownLabels): Questions {
+        val before = notes.read()
+        val left = limits.asksANight - notes.tonight().asks
+        val page = needsItsPage(item, known, before)
+        return Questions(page, length = needsItsLength(item, before) && left > (if (page) 1 else 0))
+    }
+
     /** Two writes of the notes an item: the questions before they are asked, and how it ended. */
     private suspend fun step(item: MediaItem) {
         val known = book.knownNow()
-        val before = notes.read()
-        val old = before.notes[item.id.value]
-        val left = limits.asksANight - notes.tonight().asks
-        val asksPage = needsItsPage(item, known, before)
-        val asksLength = needsItsLength(item, before) && left > (if (asksPage) 1 else 0)
-        notes.asking(listOf(asksPage, asksLength).count { it })
+        val asks = questionsFor(item, known)
+        if (asks.count == 0) return
+        notes.asking(asks.count)
 
-        val page = if (asksPage) readPage(item) else null
+        val page = if (asks.page) readPage(item) else null
         val read = page?.row ?: item
-        val row = if (asksLength) read.withLength(sources.length(read)) else read
+        val length = if (asks.length && goesOnAfter(page)) askLength(read) else null
+        val row = length?.row ?: read
         if (row != item) sources.learned(row)
 
         val gotALabel = page != null && !known.of(item).saidWithoutTheAi && book.knownNow().of(item).saidWithoutTheAi
-        notes.ended(
-            item.id,
-            page?.outcome ?: old?.outcome ?: PageOutcome.READ,
-            lengthAsked = asksLength || old?.lengthAsked == true,
-        ) {
+        val notAsked = asks.count - listOfNotNull(page, length).size
+        notes.ended(item.id, page?.outcome, length?.outcome) {
             it.copy(
+                asks = it.asks - notAsked,
                 descriptions = it.descriptions + if (page?.outcome == PageOutcome.READ) 1 else 0,
                 labelled = it.labelled + if (gotALabel) 1 else 0,
             )
         }
     }
 
-    private class Page(val outcome: PageOutcome, val row: MediaItem)
+    /** YouTube can have refused the page, and somebody can have opened Totum while it came. */
+    private suspend fun goesOnAfter(page: Answer?): Boolean =
+        page == null || (!sources.youTubeRefuses() && sources.whyNotNow() == null)
 
-    private suspend fun readPage(item: MediaItem): Page {
-        val page = sources.page(item) ?: return Page(PageOutcome.FAILED, item)
-        if (page.description.isNullOrBlank()) return Page(PageOutcome.NO_WORDS, page)
+    private class Answer(val outcome: PageOutcome, val row: MediaItem)
+
+    private suspend fun readPage(item: MediaItem): Answer {
+        val page = sources.page(item) ?: return Answer(PageOutcome.FAILED, item)
+        if (page.description.isNullOrBlank()) return Answer(PageOutcome.NO_WORDS, page)
         book.read(page, "a watch page, while charging")
-        return Page(PageOutcome.READ, page.copy(description = item.description))
+        return Answer(PageOutcome.READ, page.copy(description = item.description))
+    }
+
+    private suspend fun askLength(item: MediaItem): Answer {
+        val length = sources.length(item) ?: return Answer(PageOutcome.FAILED, item)
+        return Answer(PageOutcome.READ, item.withLength(length))
     }
 
     public companion object {
