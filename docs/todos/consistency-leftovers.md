@@ -36,7 +36,7 @@ Effort: S under an hour, M a few hours, L a day or a schema change.
 
 ## Spinners that stay where they are (audit 32, 2026-12-24)
 
-- **`AddChannelDialog`, `AddPodcastDialog`**: the strip is behind the dialog, so the dialog has to say it itself.
+- **`AddByAddressDialog`** (a podcast or a channel): the strip is behind the dialog, so the dialog has to say it itself.
 - **A search result's own spinner** (`SearchScreen`, `YoursSection`): it says which row is being opened.
 - **Search's bars** (`Results.Searching`, `SectionSearching`): they stand where the results will be and say which section
   is still coming; a strip line for every search would jump the page down and up again.

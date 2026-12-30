@@ -2,7 +2,7 @@
 title: An unreadable saved file is kept aside and never overwritten, saves are atomic, and a throwing player callback cannot take the Pi server down
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-30
 ---
 
 # 213. An unreadable saved file is kept aside and never overwritten, saves are atomic, and a throwing player callback cannot take the Pi server down
@@ -166,3 +166,12 @@ the TV at the start, about 45 s).
 
 **Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** the guard now covers the whole server, not only the decks. A write the download store
 rethrows (section above: it must not pretend to have saved) is handled by the job that made it.
+
+**Amended 2026-12-30 (the choices are Claude's):** nine more small files of the app follow this rule. Five were written straight over the old
+one, so a crash half way left half a file; four took a damaged file for an empty one and saved that over it.
+
+- `IdValueFile` (`:lib:common`) is the one store for a file of "id, tab, value": random starts, group downloads, what is kept ahead at
+  home, and the years of albums. A line it cannot read costs that line alone, and the file is kept aside.
+- The radio station, uploads already seen, known video facts, imported photos and the words chosen for a song use `writeTextReplacing` and
+  `keepAsideUnreadable` directly. All nine read what earlier versions wrote.
+- `ExsurgeStore` keeps its own way of putting a bad file aside, and stays apart like the rest of Exsurge (ADRs 2-4).

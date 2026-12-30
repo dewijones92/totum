@@ -28,6 +28,11 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [Over AirPlay everything plays at normal speed](airplay-always-plays-at-normal-speed.md) | casting | low | open 2026-12-29 |
 | [The Pi does not skip the intro or outro that is set for a show](the-pi-does-not-skip-the-intro-set-for-a-show.md) | pi | medium | open 2026-12-29 |
 | [The PC page does not fade with the sleep timer](the-pc-page-does-not-fade-with-the-sleep-timer.md) | casting | low | open 2026-12-29 |
+| [Two tables say what kind of file an address is](two-tables-of-content-types.md) | casting | medium | open 2026-12-30 (read in the code; every receiver has to be looked at) |
+| [A length such as 12:34 is written in eight places](a-length-is-written-in-eight-places.md) | ui | low | open 2026-12-30 (waits for two open branches) |
+| [The screen is kept on in three places](the-screen-is-kept-on-in-three-places.md) | ui | low | open 2026-12-30 (waits for an open branch) |
+| [A second finger may get through where touches are held back](a-second-finger-may-get-through.md) | ui | low | open 2026-12-30 (read in the code, not tried) |
+| [The time of day follows the phone everywhere](the-time-of-day-follows-the-phone.md) | ui | low | open 2026-12-30 (decided, not built) |
 | [Filing reads no 1x03](filing-reads-no-1x03.md) | filing | low | open 2026-12-30 (it decides where files go; the real names have to be looked at first) |
 | [🎥 The recorder's window is now and then lost as it opens](the-recorders-window-is-lost-as-it-opens.md) | recorder | high | open 2026-12-29 (a cure is written, not yet proven) |
 | [Actions at the top of a long list scroll away](actions-at-the-top-of-a-long-list-scroll-away.md) | ui | medium | done 2026-12-28 (ADR 326; the queue was ADR 325) |

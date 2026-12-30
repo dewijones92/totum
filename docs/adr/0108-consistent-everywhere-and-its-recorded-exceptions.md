@@ -2,7 +2,7 @@
 title: Consistent everywhere, with its exceptions recorded
 kind: adr
 status: accepted
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 108. Consistent everywhere, with its exceptions recorded
@@ -282,3 +282,24 @@ Everything you can play says where it is kept, 2026-12-24 ([ADR 278](0278-everyt
 - **Home-screen icons and the Kid TV and Treat tiles**: Android draws the icons and allows a name only; the tiles are controls that show a name and whether they are on, with no room for a second line.
 - **The queue page on a PC** is a remote control for the phone's queue; the queue on the phone says it.
 - **Not for me and the statistics** are records of what you did, not places to play from: the lists hold names.
+
+What was written twice, 2026-12-30 (the choices are Claude's). A search of the code found 17 things written more than once, and in 12 the
+copies had come to differ, often because only one was repaired. These have one home now:
+
+- **Running an outside program:** `OutsideProgram`. What it says goes to files that are deleted afterwards, so its time limit works even when
+  it never closes its output. A program that is stopped takes with it the ones it started. `VideoRemux` stays apart, because it reads
+  ffmpeg's progress while it waits. The programs of a program are found by reflection: Android's public API does not have `ProcessHandle`.
+- **Season and episode in a name:** `EpisodeCode.kt` knows `S01E02`, `S01 E02` and `1x03`. Names that begin with a title are read with more care:
+  `10x10` alone, or with a year after it, may be a film. **The filing on the Pi keeps its own reader**, because it moves files
+  ([filing-reads-no-1x03](../todos/filing-reads-no-1x03.md)).
+- **Signs written as names, in XML and subtitles:** `MarkupText`.
+- **This phone's address at home:** `WifiLanNetwork`, which passes over a tunnel by its name too.
+- **A short sound:** `ShortSound`, which lets go of a player that could not start. Who gives way to whom stays apart on purpose.
+- **"Slow down" from YouTube, said through yt-dlp:** `heedRefusal`, which reads all that yt-dlp said and not only its end.
+- **Reading a length:** `ClockText`. **A part of a file:** `LocalRanges`, also for the files the Pi keeps; an empty one is still refused there,
+  or the phone would keep it as a finished download. **YouTube's stream addresses:** `isYouTubes`.
+- **Adding a podcast or a channel by its address:** `AddByAddressDialog`, with a keyboard for addresses and a Done key.
+
+Still written more than once: [content types](../todos/two-tables-of-content-types.md), [lengths](../todos/a-length-is-written-in-eight-places.md),
+[the screen kept on](../todos/the-screen-is-kept-on-in-three-places.md), [touches held back](../todos/a-second-finger-may-get-through.md) and
+[the time of day](../todos/the-time-of-day-follows-the-phone.md).

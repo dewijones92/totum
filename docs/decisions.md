@@ -1,7 +1,7 @@
 ---
 title: Decisions table
 kind: reference
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Decisions
@@ -373,3 +373,4 @@ is not significant.
 | The AI at home is asked who talks (29 Dec 2026) | 1,000 characters from the middle of an English transcript, after every section to skip is cut out, go to Haiku on the home server; only "several" is shown, as the weakest source. On, once an item, at most 30 transcripts and 100 pieces a day. Never anything of a torrent, a file on the phone, Jellyfin or karaoke. The question changes only with a new measurement. | [343](adr/0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) |
 | SponsorBlock is not told which video it is (29 Dec 2026; the choices are Claude's) | `SponsorBlockSegmentSource`, the one seam for playing, downloads and the Pi's targets, sends the first five letters of the id's hash and picks the video with exactly that id out of the answer. The categories are the same as before | The whole id told SponsorBlock what was played. 19 public videos asked both ways gave the same segments every time; [ADR 16](adr/0016-downloads-keep-sponsor-segments.md) |
 | The speech-aware settings go, and Even out stays as it is (29 Dec 2026; Dewi said yes to taking them out) | Settings loses 🗣️ Speech-aware boost. Auto stored with Measure or Lift speech only becomes Even out once, logged, also from an older backup; Off stays Off. The detector stays for Skip silences. A boost that looks ahead was built and measured, failed the limits set before (the pauses), and is not in the app | Nothing to tune, and Even out does what they were for; the tables, for whoever tries again: [ADR 335](adr/0335-the-speech-aware-settings-go-and-even-out-stays.md) |
+| What was written twice has one home (30 Dec 2026; the choices are Claude's) | `OutsideProgram` runs every outside program, with a time limit that works and that also ends what the program started; `EpisodeCode.kt` reads season and episode for lists, torrent search, release names and posters, and **not** for the filing on the Pi, which moves files; `MarkupText`, `ShortSound`, `heedRefusal`, `ClockText`, `LocalRanges`, `isYouTubes`, `WifiLanNetwork` and `AddByAddressDialog` each took over a second copy; nine more small files are replaced whole, four of them through `IdValueFile` | Of 17 things written more than once, 12 had come to differ, often because only one copy was repaired; [ADR 213](adr/0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md), [ADR 108](adr/0108-consistent-everywhere-and-its-recorded-exceptions.md) |

@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Testing
@@ -2951,3 +2951,11 @@ chain, from the download manager down, over a site that has only films.
 | With no page of Totum open: Stats and the clock from their icons, a page from a link, and every part with a screen of its own from a link, which offers its icon there (the recorder's small dialog does not); back is the home screen each time; the icon's door is shut to others; the kids' corner's locked icon starts the games locked; a link with an unknown key opens Totum, and it says so, with nothing of Totum open too. The recorder can be red here because of a [known fault](../todos/the-recorders-window-is-lost-as-it-opens.md) | instrumented | `:app` `APartOpensLikeItsOwnAppTest` |
 | The clock's icon names a running, paused or ended timer; all icons drawn, in colour and themed; picture `parts-home-icons` | instrumented | `:app` `WhatThePartIconsLookLikeTest` |
 | A part is found in the settings search by its name and opens | instrumented | `:app` `ASettingsSearchPickLandsOnItsRowTest` |
+
+## What was written twice is written once (30 Dec 2026, ADRs 108 and 213)
+
+| What | Test |
+|---|---|
+| A program that never answers, never stops talking or leaves a child behind; the questions asked of ffprobe; the same with the ffmpeg in the app | `:lib:common` `OutsideProgramTest`; `:cli` `AStuckProgramHoldsNothingUpTest`; `:core:cast` `VideoHeightProbeTest`; instrumented `:app` `TheBundledFfmpegRunsTest` |
+| Each small file as an earlier version wrote it, and damaged; one table of names for every reader of season and episode | `:lib:common` `IdValueFileTest`; `:app` `SmallFilesAreKeptSafelyTest`; `:core:data` `EveryReaderFindsTheSameEpisodeTest` |
+| Signs written as names; a player that cannot start; the address on My devices; adding a podcast or a channel by its address (pictures `add-podcast-dialog`, `add-channel-dialog-says-why`) | `:lib:common` `MarkupTextTest`; instrumented `:app` `ShortSoundTest`, `ThisDevicesAddressTest`, `AddByAddressDialogTest` |

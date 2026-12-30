@@ -3,7 +3,7 @@ title: Torrents (public-domain film & TV)
 kind: feature
 status: shipped
 area: torrent
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 
 # Torrents (public-domain film & TV)
@@ -32,6 +32,7 @@ read afterwards and the whole path was there. **A status nobody re-checks is wor
 | Add a magnet, wait for metadata | `prepare` — polls for the file list, because asking once returns nothing |
 | A pack's long-press menu | `TorrentMenuSheet`: play next / add to queue, playlist, choose episodes to download, mark played, Share list, **⭐ Star every file** and **🙅 Not for me** (the pack by its show title: its queued files leave the queue, Undo puts them back); no Copy link, a pack has no address ([ADR 108](../adr/0108-consistent-everywhere-and-its-recorded-exceptions.md)) |
 | Season packs as episodes | `TorrentEpisodes` + `TorrentPlayables.queueItems` — one queue item per playable file |
+| An episode in a search or a name | `S01E02`, `S01 E02` and `1x03` are the same to the search, to "you've played this" and to the poster (`EpisodeCode.kt`); `10x10` alone or before a year is taken for a film's name |
 | Playback | **no new playback code**: a TorrServer stream is an ordinary ranged HTTP URL, so `MediaItem.mediaUrl` and the one `PlaybackController` take it unchanged |
 | Listen mode | the server's remuxed audio (HLS), 2.1 MB/min against 15.2 measured |
 | Offline | the same `routeNow` decision as every other pillar; a downloaded copy wins over the stream |
