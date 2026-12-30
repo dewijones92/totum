@@ -220,7 +220,8 @@
     <string name="more_item_on">On</string>
     <string name="more_item_off">Off</string>
     <string name="sort_label">Sort</string>
-    <string name="sort_and_filter">Sort and filter</string>
+    <string name="sort_and_filter">↕️ Sort and filter</string>
+    <string name="sort_and_filter_description">Sort and filter</string>
     <string name="sort_by">🔃 Sort by</string>
     <string name="filter_show_only">🔍 Show only</string>
     <string name="filters_clear">Clear filters</string>
@@ -1300,7 +1301,10 @@
     <string name="settings_rewind_summary">Talk picks up a few seconds back when you resume: 2 s after a short pause, up to 20 s after an hour or more. Never for music.</string>
     <string name="explore_on">🧭 Explore on: related videos play next, your queue waits</string>
     <string name="explore_off">📋 Explore off: back to your queue</string>
-    <string name="explore_toggle">Explore: play related videos next</string>
+    <string name="explore_toggle">🧭 Explore: play related videos next</string>
+    <string name="explore_toggle_description">Explore: play related videos next</string>
+    <string name="switch_to_music">🎵 Switch to music</string>
+    <string name="switch_to_talk">🎙️ Switch to talk</string>
     <string name="mode_repeat_one">🔂 Repeating this one</string>
     <string name="mode_repeat_group">🔁 Repeating the group</string>
     <string name="mode_repeat_queue">🔁 Repeating the queue</string>
@@ -1761,7 +1765,8 @@
         <item quantity="other">✅ %1$d picks ready to confirm: %2$s</item>
     </plurals>
     <string name="ask_title">✨ Ask</string>
-    <string name="ask_action">Ask for anything to play or download</string>
+    <string name="ask_action">✨ Ask for anything to play or download</string>
+    <string name="ask_action_description">Ask for anything to play or download</string>
     <string name="ask_hint">What would you like? A happy funk radio, my latest vlogs, a funny old film… or ask about your own app</string>
     <string name="ask_refine_hint">Reply: more 70s, something newer, shorter…</string>
     <string name="ask_speak">Speak</string>

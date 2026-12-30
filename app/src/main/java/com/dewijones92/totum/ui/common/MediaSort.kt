@@ -165,6 +165,7 @@ fun <T> rememberSortItem(
         icon = Icons.AutoMirrored.Filled.Sort,
         tag = SORT_AND_FILTER_TAG,
         count = filters?.activeCount ?: 0,
+        description = stringResource(R.string.sort_and_filter_description),
     ) { open = true }
 }
 

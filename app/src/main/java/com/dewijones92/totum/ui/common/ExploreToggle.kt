@@ -35,7 +35,7 @@ fun ExploreToggle(from: String, modifier: Modifier = Modifier) {
     ) {
         Icon(
             imageVector = item.icon,
-            contentDescription = item.label,
+            contentDescription = item.description,
             tint = if (on) MaterialTheme.colorScheme.primary else LocalContentColor.current,
         )
     }
@@ -54,6 +54,7 @@ internal fun exploreItem(from: String): MoreItem? {
         tag = "$EXPLORE_TOGGLE_TAG:$from",
         on = on,
         whyNot = unavailableReason(PlayerFeature.EXPLORE),
+        description = stringResource(R.string.explore_toggle_description),
     ) {
         explore.set(!on, from)
         telling.wentWell(if (on) saidOff else saidOn, "explore")

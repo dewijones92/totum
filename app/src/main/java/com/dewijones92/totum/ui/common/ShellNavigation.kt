@@ -37,7 +37,13 @@ fun SearchAction() {
 @Composable
 internal fun askItem(): MoreItem? {
     val open = LocalOpenAsk.current ?: return null
-    return MoreItem(stringResource(R.string.ask_action), Icons.Outlined.AutoAwesome, ASK_ACTION_TAG, onClick = open)
+    return MoreItem(
+        label = stringResource(R.string.ask_action),
+        icon = Icons.Outlined.AutoAwesome,
+        tag = ASK_ACTION_TAG,
+        description = stringResource(R.string.ask_action_description),
+        onClick = open,
+    )
 }
 
 @Composable
