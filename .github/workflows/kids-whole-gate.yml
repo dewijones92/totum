@@ -1,0 +1,50 @@
+name: Kids whole gate
+
+on:
+  push:
+    branches: [scratch/kids-compile]
+
+concurrency:
+  group: kids-compile
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - id: tools
+        timeout-minutes: 10
+        uses: ./.github/actions/gate-tools
+      - name: Preflight
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: git fetch -q --depth=1 origin main && python3 tools/ci/preflight.py
+      - name: detekt
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew detekt --no-daemon --continue
+      - name: cpdCheck
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew cpdCheck --no-daemon
+      - name: Android Lint
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew lint --no-daemon --continue
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew testDebugUnitTest test --no-daemon --continue
+      - name: koverVerify
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew koverVerify --no-daemon --continue
+      - name: Compile instrumented tests
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew assembleDebugAndroidTest --no-daemon --continue
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports
+          path: |
+            **/build/reports/lint-results-debug.txt
+            **/build/reports/detekt/
