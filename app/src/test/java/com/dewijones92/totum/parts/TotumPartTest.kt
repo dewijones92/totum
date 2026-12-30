@@ -20,7 +20,7 @@ class TotumPartTest {
         val keys = listOf(
             "clock", "alarms", "recorder", "ask", "on-this-phone", "karaoke", "jellyfin", "trip", "long-ones",
             "new-from-my-devices", "playlists", "subscriptions", "starred", "history", "stats", "phone-use",
-            "work-apps", "bedtime", "exsurge", "account", "downloads", "kid-tv", "treat", "browser",
+            "work-apps", "bedtime", "exsurge", "account", "whats-new", "downloads", "kid-tv", "treat", "browser",
             "kids-corner",
         )
         assertEquals(keys, TotumPart.entries.map { it.key })

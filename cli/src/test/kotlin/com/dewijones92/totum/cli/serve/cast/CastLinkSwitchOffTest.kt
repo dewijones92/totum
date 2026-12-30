@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.cast
 
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.cli.serve.power.PowerOff
 import com.dewijones92.totum.cli.serve.power.SteppedPower
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
@@ -24,7 +25,7 @@ class CastLinkSwitchOffTest {
     private val control = FakeCastControl()
     private val ran = mutableListOf<String>()
 
-    private fun power(answer: String?, available: Boolean = true) = SteppedPower(
+    private fun power(answer: OffAnswer, available: Boolean = true) = SteppedPower(
         label = "LG TV",
         wakeSteps = emptyList(),
         answers = { true },
@@ -33,7 +34,7 @@ class CastLinkSwitchOffTest {
             override val name = "webOS system/turnOff"
             override val available = available
 
-            override suspend fun run(): String? {
+            override suspend fun run(): OffAnswer {
                 ran += name
                 return answer
             }
@@ -53,32 +54,32 @@ class CastLinkSwitchOffTest {
 
     @Test
     fun `a switch off that worked is reported as nothing wrong, not as no way to do it`() = runBlocking {
-        val link = CastLink("tv.local", control, power(answer = null))
+        val link = CastLink("tv.local", control, power(OffAnswer.Off))
 
-        assertNull(link.switchOff())
+        assertEquals(OffAnswer.Off, link.switchOff())
         assertEquals(listOf("webOS system/turnOff"), ran)
     }
 
     @Test
     fun `a switch off that failed says why`() = runBlocking {
-        val link = CastLink("tv.local", control, power(answer = "the TV closed the connection (1008)"))
+        val link = CastLink("tv.local", control, power(OffAnswer.Failed("the TV closed the connection (1008)")))
 
-        assertEquals("the TV closed the connection (1008)", link.switchOff())
+        assertEquals(OffAnswer.Failed("the TV closed the connection (1008)"), link.switchOff())
     }
 
     @Test
     fun `a link with no way to switch off says so`() = runBlocking {
-        assertEquals("Totum has no way to switch it off", CastLink("tv.local", control).switchOff())
+        assertEquals(OffAnswer.NO_WAY, CastLink("tv.local", control).switchOff())
         assertEquals(
-            "Totum has no way to switch it off",
-            CastLink("tv.local", control, power(answer = null, available = false)).switchOff(),
+            OffAnswer.NO_WAY,
+            CastLink("tv.local", control, power(OffAnswer.Off, available = false)).switchOff(),
         )
     }
 
     @Test
     fun `the state the phone reads after a switch off that worked has no problem and the TV is asleep`() =
         runBlocking {
-            val tv = power(answer = null)
+            val tv = power(OffAnswer.Off)
             val deck = deck(tv)
 
             val state = deck.control(TargetControl(TargetAction.SWITCH_OFF))

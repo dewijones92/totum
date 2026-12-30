@@ -25,9 +25,14 @@ import com.dewijones92.totum.domain.saysNoSmallerCopy
 import com.dewijones92.totum.downloads.home.fetchSmallerCopy
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.operations.OperationKind
+import com.dewijones92.totum.parts.PartWay
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.queue.DownloadRoom
+import com.dewijones92.totum.ui.library.rememberPartOpener
 import com.dewijones92.totum.ui.queue.PlayOnRow
+import com.dewijones92.totum.ui.queue.WokenRows
+import com.dewijones92.totum.ui.queue.wokenToOffer
 import com.dewijones92.totum.video.PlatformVideoCodecSupport
 import com.dewijones92.totum.video.reach
 import kotlinx.coroutines.delay
@@ -191,7 +196,8 @@ fun ShellBanners(
     TellRefusedTaps(container.playbackQueue, signedIn, ways, container.teller)
     TellQueueNotices(container.playbackQueue, container.teller, rememberGoingBack(container))
     TellOperationResults(container.operations, container.teller)
-    WhatsNewCardHost(container.whatsNew)
+    val openPart = rememberPartOpener(container, PartWay.WHATS_NEW_CARD)
+    WhatsNewCardHost(container.whatsNew, container.kidLock) { openPart(TotumPart.WHATS_NEW) }
     CheckForAnUpdateAtTheFront(container)
     Column(Modifier.heightIn(min = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())) {
         // The strip below shows the update coming in, with its Cancel: one place says it, never two (ADR 312).
@@ -214,8 +220,11 @@ fun ShellBanners(
         )
         val aboveIsEmpty = running.isEmpty() && !politeIsUp && !roomIsUp
         StatusBanner(homeContent, HOME_PROBLEMS_BANNER_TAG, padStatusBar = first && aboveIsEmpty, banners = banners)
+        val woken = wokenToOffer(container.targets)
+        val nothingAbove = first && aboveIsEmpty && !homeIsUp
+        WokenRows(container.targets, woken, padStatusBar = nothingAbove)
         if (!selected.hasItsOwnDevicePicker) {
-            PlayOnRow(container.targets, padStatusBar = first && aboveIsEmpty && !homeIsUp)
+            PlayOnRow(container.targets, padStatusBar = nothingAbove && woken.isEmpty())
         }
     }
 }
@@ -235,7 +244,7 @@ private fun refusalWaysOf(container: AppContainer): RefusalWays {
         heldAtHome = { item -> container.homeDownloads.atHome(item) != null },
         reach = { codec -> codecs.reach(codec) },
         playOn = { item, option ->
-            container.targets.choose(option)
+            container.targets.chooseToPlay(option)
             container.applicationScope.launch { container.playbackQueue.playNow(item) }
         },
         fetchCopy = { item, maxHeight ->

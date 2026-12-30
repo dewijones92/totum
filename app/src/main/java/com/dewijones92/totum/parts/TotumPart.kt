@@ -211,6 +211,14 @@ enum class TotumPart(
         PartOpens.Page(LibraryPage.ACCOUNT),
         "sign in settings",
     ),
+    WHATS_NEW(
+        "whats-new",
+        R.string.whats_new_page,
+        R.string.whats_new_line,
+        PartLook(R.drawable.ic_part_whats_new, R.drawable.home_whats_new, PartRed),
+        PartOpens.Page(LibraryPage.WHATS_NEW),
+        "news changes update version",
+    ),
     DOWNLOADS(
         "downloads",
         R.string.library_downloads,

@@ -60,7 +60,7 @@ internal fun LibraryHub(
             item { kidsCorner() }
             phoneAlbumsSection(phoneAlbums)
         }
-        BuildInfoFooter()
+        BuildInfoFooter(onOpen = { onOpenPart(TotumPart.WHATS_NEW) })
     }
 }
 

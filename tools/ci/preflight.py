@@ -49,6 +49,8 @@ Checks, cheapest first:
     directly), set `permissions: {}` and run in `environment: totum-pi`. This is a tripwire, not the control (the
     `totum-pi` environment's main-only branch policy is): it follows no expression, matrix, computed secret name,
     called workflow or other workflow file.
+    The job that makes the list of what is new (`NEWS_SCRIPT`, ADR 356) may end without one and never holds back a release:
+    each of its steps has `continue-on-error: true` and a time limit, so the job is green all the same. Its token only reads.
 12. `AppContainer` reads metered only through the `NetworkHealth` seam (ADR 227). Four consumers had kept
     `networkStatus::isMetered`, which is the same answer today and a second path tomorrow.
 13. `tools/emulator/small-screen-itest.sh` runs on the signed-in emulator, so it never installs, uninstalls,
@@ -745,8 +747,35 @@ def release_channel_problems(workflow: dict) -> list[str]:
     return problems
 
 
+NEWS_SCRIPT = "tools/ci/whats-new.py"
+
+
+def news_job_problems(workflow: dict) -> list[str]:
+    problems = []
+    jobs = workflow.get("jobs") or {}
+    for name, job in jobs.items():
+        job_steps = job.get("steps") or []
+        if not any(NEWS_SCRIPT in (step.get("run") or "") for step in job_steps):
+            continue
+        for step in job_steps:
+            missing = [] if step.get("continue-on-error") is True else ["continue-on-error: true"]
+            missing += [] if "timeout-minutes" in step else ["timeout-minutes"]
+            problems += [
+                f"{name}'s step {str(step.get('name'))!r} needs {part}, or a list that fails holds back the release"
+                for part in missing
+            ]
+        rights = job.get("permissions")
+        if not isinstance(rights, dict) or any(right != "read" for right in rights.values()):
+            problems.append(f"{name} runs code of another repository, so its permissions: may only be read")
+        problems += [
+            f"{other} must not ask in its if: how {name} ended"
+            for other, needing in jobs.items() if f"needs.{name}." in str(needing.get("if", ""))
+        ]
+    return problems
+
+
 def check_release_channels(workflow: dict) -> int:
-    problems = release_channel_problems(workflow)
+    problems = release_channel_problems(workflow) + news_job_problems(workflow)
     for message in problems:
         fail(message)
     if not problems:

@@ -15,6 +15,7 @@ import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
+import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetPower
@@ -29,14 +30,17 @@ import com.dewijones92.totum.targets.InMemoryPlayOn
 import com.dewijones92.totum.targets.InMemoryTargetColours
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.mainThreadScope
 import com.dewijones92.totum.ui.queue.PLAY_ON_OPTION_PREFIX
+import com.dewijones92.totum.ui.queue.SWITCH_OFF_PREFIX
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class PlayOnItemMenuTest {
 
@@ -50,20 +54,21 @@ class PlayOnItemMenuTest {
     fun stop() = scope.cancel()
 
     private val pi = object : TargetsApi {
-        override suspend fun targets() = HomeAnswer.Ok(
-            TargetsAnswer(
-                listOf(
-                    TargetState(Target("lg-tv", "LG TV", TargetKind.TV), power = TargetPower.ASLEEP),
-                    TargetState(Target("bar", "Soundbar", TargetKind.SPEAKER)),
-                ),
-            ),
+        var targets = listOf(
+            TargetState(Target("lg-tv", "LG TV", TargetKind.TV), power = TargetPower.ASLEEP),
+            TargetState(Target("bar", "Soundbar", TargetKind.SPEAKER)),
         )
+        val controlled = CopyOnWriteArrayList<Pair<String, TargetAction>>()
+
+        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(targets))
 
         override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
             HomeAnswer.No("unused")
 
-        override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> =
-            HomeAnswer.No("unused")
+        override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {
+            controlled += id to control.action
+            return HomeAnswer.No("unused")
+        }
     }
 
     private val repo = TargetsRepository(
@@ -120,6 +125,32 @@ class PlayOnItemMenuTest {
         compose.onNodeWithTag(PLAY_ON_OPTION_PREFIX + "bar").performClick()
 
         assertEquals(listOf("ep1" to "bar"), picked)
+    }
+
+    @Test
+    fun aDeviceThatIsOnCanBeSwitchedOffFromTheItemMenuAndASleepingOneIsNotOffered() {
+        pi.targets = listOf(
+            TargetState(Target("lg-tv", "LG TV", TargetKind.TV), canSwitchOff = true),
+            TargetState(Target("bar", "Soundbar"), power = TargetPower.ASLEEP, canSwitchOff = true),
+        )
+        compose.setContent {
+            TotumTheme {
+                CompositionLocalProvider(LocalItemActions provides actions) {
+                    MediaItemRow(item = item, subtitleLines = emptyList(), pillar = MediaKind.PODCAST, onPlay = {})
+                }
+            }
+        }
+        runBlocking { repo.refresh("test") }
+        compose.waitUntil(WAIT_MS) { repo.options.value.size > 1 }
+        compose.onNodeWithContentDescription(context.getString(R.string.queue_menu)).performClick()
+        compose.onNodeWithTag(PLAY_ON_SHEET_TAG).performClick()
+        compose.onNodeWithTag(SWITCH_OFF_PREFIX + "bar").assertDoesNotExist()
+        TestShots.take("item-menu-switch-off")
+        compose.onNodeWithTag(SWITCH_OFF_PREFIX + "lg-tv").performClick()
+
+        compose.waitUntil(WAIT_MS) { pi.controlled.isNotEmpty() }
+        assertEquals(listOf("lg-tv" to TargetAction.SWITCH_OFF), pi.controlled)
+        assertEquals("nothing plays there for it", emptyList<Pair<String, String>>(), picked)
     }
 
     @Test

@@ -6,13 +6,15 @@ import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.decoder.VideoDecoderOutputBuffer
+import com.dewijones92.totum.playback.cast.DecodersGoing
 
 /** The door to the library's picture decoder, as [BundledSoundDecoder] is to its sound. It paints 8 bits. */
 @UnstableApi
 internal class BundledFilmDecoder(format: Format, largestPacket: Int) {
 
-    private val decoder = FfmpegVideoDecoder(BUFFERS, BUFFERS, largestPacket, threads(), format)
-        .apply { setOutputMode(C.VIDEO_OUTPUT_MODE_SURFACE_YUV) }
+    private val decoder = DecodersGoing.ofTheApp.whenFewAreGoing {
+        FfmpegVideoDecoder(BUFFERS, BUFFERS, largestPacket, threads(), format)
+    }.apply { setOutputMode(C.VIDEO_OUTPUT_MODE_SURFACE_YUV) }
 
     val name: String get() = decoder.name
 
@@ -24,7 +26,7 @@ internal class BundledFilmDecoder(format: Format, largestPacket: Int) {
 
     fun paint(picture: VideoDecoderOutputBuffer, on: Surface) = decoder.renderToSurface(picture, on)
 
-    fun release() = decoder.release()
+    fun release() = DecodersGoing.ofTheApp.letGo(decoder.name, decoder::release)
 
     private companion object {
         const val BUFFERS = 4
