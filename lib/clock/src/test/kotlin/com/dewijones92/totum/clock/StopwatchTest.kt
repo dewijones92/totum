@@ -2,6 +2,7 @@ package com.dewijones92.totum.clock
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,5 +50,42 @@ class StopwatchTest {
         clock.tell(ClockEvent.Look, afterARestart(clock.now.wallMs + MINUTE, upForMs = 1_000))
         assertEquals(2 * MINUTE, watch.ranMs(clock.now))
         assertTrue(watch.overARestart)
+    }
+
+    private fun laps(vararg seconds: Int) {
+        ask(StopwatchAsk.START)
+        seconds.forEach {
+            clock.wait(it * 1_000L)
+            ask(StopwatchAsk.LAP)
+        }
+    }
+
+    @Test
+    fun `from three laps the quickest and the slowest are marked, and the average is told from two`() {
+        laps(10)
+        assertNull(watch.lapFacts)
+        laps(20)
+        assertEquals(LapFacts(15_000, null, null), watch.lapFacts)
+        laps(6)
+        assertEquals(listOf(3, 2), listOf(watch.lapFacts?.quickest?.number, watch.lapFacts?.slowest?.number))
+        assertEquals(12_000L, watch.lapFacts?.averageMs)
+    }
+
+    @Test
+    fun `laps that took the same are not marked`() {
+        laps(10, 10, 10)
+        assertEquals(LapFacts(10_000, null, null), watch.lapFacts)
+    }
+
+    @Test
+    fun `the last lap can be taken back, and its time goes to the next one`() {
+        laps(10, 20)
+        ask(StopwatchAsk.TAKE_LAP_BACK)
+        clock.wait(5_000)
+        ask(StopwatchAsk.LAP)
+        assertEquals(listOf(10_000L, 25_000L), watch.laps.map { it.lengthMs })
+        repeat(3) { ask(StopwatchAsk.TAKE_LAP_BACK) }
+        assertTrue(watch.laps.isEmpty())
+        assertTrue(watch.running)
     }
 }

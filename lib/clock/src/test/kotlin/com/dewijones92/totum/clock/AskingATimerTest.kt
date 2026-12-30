@@ -37,7 +37,8 @@ class AskingATimerTest {
         assertEquals(0.2f, clock.timer("tea").fraction(clock.now), 0.001f)
         clock.ask("tea", TimerAsk.Pause)
         clock.ask("tea", TimerAsk.SetTo(25 * MINUTE))
-        assertEquals(TimerState.Paused(25 * MINUTE, 25 * MINUTE), clock.timer("tea").state)
+        assertEquals(25 * MINUTE, clock.left("tea"))
+        assertEquals(1f, clock.timer("tea").fraction(clock.now), 0f)
     }
 
     @Test

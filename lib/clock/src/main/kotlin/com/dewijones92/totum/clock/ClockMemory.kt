@@ -29,6 +29,7 @@ public data class ClockMemory(
     val ready: List<ReadyTimer> = listOf(ReadyTimer.MEAL),
     val recentLengthsMs: List<Long> = emptyList(),
     val choices: ClockChoices = ClockChoices(),
+    val past: List<PastRun> = emptyList(),
 ) {
     public fun timer(id: String): ClockTimer? = timers.firstOrNull { it.id == id }
 
@@ -38,7 +39,14 @@ public data class ClockMemory(
 
     public fun soonest(now: Reading): ClockTimer? = timers.filter { it.running }.minByOrNull { it.leftMs(now) }
 
-    public fun wantsALookInMs(now: Reading): Long? = soonest(now)?.leftMs(now)
+    public fun wantsALookInMs(now: Reading): Long? = timers.mapNotNull { it.wantsALookInMs(now) }.minOrNull()
+
+    public val mayPauseAll: Boolean get() = severalUp && timers.any { it.running }
+
+    public val mayGoOnAll: Boolean
+        get() = severalUp && timers.any { (it.state as? TimerState.Paused)?.withAll == true }
+
+    private val severalUp: Boolean get() = timers.count { !it.ended } >= SEVERAL
 }
 
 @Serializable
@@ -65,3 +73,5 @@ public object ClockCodec {
 
     public fun decodeKept(text: String): ClockKept = json.decodeFromString(ClockKept.serializer(), text)
 }
+
+private const val SEVERAL = 2

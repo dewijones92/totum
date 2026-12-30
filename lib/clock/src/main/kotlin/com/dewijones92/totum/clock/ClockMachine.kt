@@ -7,15 +7,23 @@ public sealed interface ClockEvent {
         val lengthMs: Long,
         val readyId: String? = null,
         val askedBy: String? = null,
+        val untilATime: Boolean = false,
     ) : ClockEvent
 
     public data class Timer(val id: String, val ask: TimerAsk) : ClockEvent
     public data class Remove(val id: String) : ClockEvent
     public data class PutBack(val timer: ClockTimer) : ClockEvent
     public data class Quiet(val id: String) : ClockEvent
-    public data object Look : ClockEvent
+    public sealed interface OnAll : ClockEvent
+    public data object Look : OnAll
+    public data object PauseAll : OnAll
+    public data object GoOnAll : OnAll
     public data class OnStopwatch(val ask: StopwatchAsk) : ClockEvent
     public data class PutBackStopwatch(val stopwatch: Stopwatch) : ClockEvent
+    public sealed interface OnPast : ClockEvent
+    public data object KeepStopwatch : OnPast
+    public data object EmptyPast : OnPast
+    public data class PutBackPast(val past: List<PastRun>) : OnPast
     public sealed interface OnReady : ClockEvent
     public data class KeepReady(val ready: ReadyTimer, val place: Int? = null) : OnReady
     public data class MoveReady(val id: String, val toPlaceOf: String) : OnReady
@@ -27,6 +35,7 @@ public sealed interface ClockEvent {
 public sealed interface ClockEffect {
     public data class Sound(val timerId: String) : ClockEffect
     public data class Hush(val timerId: String) : ClockEffect
+    public data class SoftSign(val timerId: String) : ClockEffect
 }
 
 public data class ClockStep(
@@ -39,15 +48,20 @@ public data class ClockStep(
 public object ClockMachine {
     public const val MOST_TIMERS: Int = 20
     public const val MOST_READY: Int = 50
-    private const val ENDED_KEPT_MS = 24 * TimerLengths.HOUR_MS
+    public const val MOST_PAST: Int = 50
 
-    public fun apply(memory: ClockMemory, event: ClockEvent, now: Reading): ClockStep = when (event) {
+    public fun apply(memory: ClockMemory, event: ClockEvent, now: Reading): ClockStep {
+        val step = stepFor(memory, event, now)
+        return step.copy(memory = step.memory.rememberingEndsSince(memory).withoutThoseLongOver(now))
+    }
+
+    private fun stepFor(memory: ClockMemory, event: ClockEvent, now: Reading): ClockStep = when (event) {
         is ClockEvent.StartNew -> start(memory, event, now)
         is ClockEvent.Timer -> onTimer(memory, event, now)
         is ClockEvent.Remove -> remove(memory, event.id)
         is ClockEvent.PutBack -> putBack(memory, event.timer, now)
         is ClockEvent.Quiet -> ClockStep(memory, "quiet ${event.id}", listOf(ClockEffect.Hush(event.id)))
-        ClockEvent.Look -> look(memory, now)
+        is ClockEvent.OnAll -> onAll(memory, event, now)
         is ClockEvent.OnStopwatch -> ClockStep(
             memory.copy(stopwatch = memory.stopwatch.after(event.ask, now)),
             "stopwatch ${event.ask} at ${memory.stopwatch.ranMs(now)}ms",
@@ -56,6 +70,7 @@ public object ClockMachine {
             memory.copy(stopwatch = event.stopwatch.after(StopwatchAsk.LOOK, now)),
             "stopwatch put back",
         )
+        is ClockEvent.OnPast -> onPast(memory, event, now)
         is ClockEvent.OnReady -> onReady(memory, event)
         is ClockEvent.Choose -> event.choices.withinBounds().let { ClockStep(memory.copy(choices = it), "chose $it") }
         is ClockEvent.Restore -> restore(memory, event.kept)
@@ -72,11 +87,13 @@ public object ClockMachine {
             TimerState.Running(now, event.lengthMs, event.lengthMs),
             event.readyId,
             event.askedBy,
+            Tally(),
         )
+        val recent = memory.recentLengthsMs
         return ClockStep(
             memory.copy(
                 timers = memory.timers + timer,
-                recentLengthsMs = TimerLengths.used(memory.recentLengthsMs, event.lengthMs),
+                recentLengthsMs = if (event.untilATime) recent else TimerLengths.used(recent, event.lengthMs),
             ),
             "started ${event.id} for ${event.lengthMs}ms",
         )
@@ -85,11 +102,7 @@ public object ClockMachine {
     private fun onTimer(memory: ClockMemory, event: ClockEvent.Timer, now: Reading): ClockStep {
         val before = memory.timer(event.id) ?: return refuse(memory, "no timer ${event.id}")
         val step = TimerMachine.apply(before, event.ask, now)
-        val effect = when {
-            step.sounds && step.timer.ended -> ClockEffect.Sound(event.id)
-            before.ended && !step.timer.ended -> ClockEffect.Hush(event.id)
-            else -> null
-        }
+        val effect = step.effect ?: ClockEffect.Hush(event.id).takeIf { before.ended && !step.timer.ended }
         return ClockStep(memory.with(step.timer), "${event.id} ${step.note}", listOfNotNull(effect))
     }
 
@@ -106,18 +119,6 @@ public object ClockMachine {
             ClockEvent.Timer(timer.id, TimerAsk.Look),
             now,
         ).let { it.copy(note = "put back: ${it.note}") }
-    }
-
-    private fun look(memory: ClockMemory, now: Reading): ClockStep {
-        val steps = memory.timers.map { it to TimerMachine.apply(it, TimerAsk.Look, now) }
-        val kept = steps.map { it.second.timer }
-            .filterNot { (it.state as? TimerState.Ended)?.let { end -> end.sinceMs(now) > ENDED_KEPT_MS } == true }
-        val changed = steps.filter { (before, step) -> before != step.timer }
-        return ClockStep(
-            memory.copy(timers = kept, stopwatch = memory.stopwatch.after(StopwatchAsk.LOOK, now)),
-            changed.joinToString("; ") { (_, step) -> "${step.timer.id} ${step.note}" }.ifEmpty { "nothing changed" },
-            steps.filter { it.second.sounds }.map { ClockEffect.Sound(it.second.timer.id) },
-        )
     }
 
     private fun onReady(memory: ClockMemory, event: ClockEvent.OnReady): ClockStep = when (event) {
@@ -140,25 +141,72 @@ public object ClockMachine {
             }
         }
     }
+}
 
-    private fun restore(memory: ClockMemory, kept: ClockKept): ClockStep {
-        val phone = memory.ready.map { mine ->
-            if (mine == ReadyTimer.MEAL) kept.ready.firstOrNull { it.id == mine.id } ?: mine else mine
+private fun onAll(memory: ClockMemory, event: ClockEvent.OnAll, now: Reading): ClockStep {
+    val steps = memory.timers.map { timer ->
+        timer to when (event) {
+            ClockEvent.Look -> TimerMachine.apply(timer, TimerAsk.Look, now)
+            ClockEvent.PauseAll -> TimerMachine.pauseWithAll(timer, now)
+            ClockEvent.GoOnAll -> TimerMachine.goOnWithAll(timer, now)
         }
-        val added = kept.ready.filter { saved ->
-            phone.none { it.id == saved.id } && TimerLengths.allowed(saved.lengthMs)
+    }
+    val changed = steps.filter { (before, step) -> before != step.timer }
+    return ClockStep(
+        memory.copy(
+            timers = steps.map { it.second.timer },
+            stopwatch = memory.stopwatch.after(StopwatchAsk.LOOK, now),
+        ),
+        changed.joinToString("; ") { (_, step) -> "${step.timer.id} ${step.note}" }.ifEmpty { "nothing changed" },
+        steps.mapNotNull { (_, step) -> step.effect },
+    )
+}
+
+private fun onPast(memory: ClockMemory, event: ClockEvent.OnPast, now: Reading): ClockStep = when (event) {
+    ClockEvent.KeepStopwatch -> {
+        val run = memory.stopwatch.asPastRun(now)
+        when {
+            run == null -> refuse(memory, "the stopwatch has not run")
+            memory.past.any { run.isTheSameRunAs(it) } -> refuse(memory, "this run is kept already")
+            else -> ClockStep(memory.copy(past = memory.past.with(run)), "kept ${run.key} of ${run.ranMs}ms")
         }
-        return ClockStep(
-            memory.copy(
-                ready = (phone + added).take(MOST_READY),
-                recentLengthsMs = memory.recentLengthsMs.ifEmpty { kept.recentLengthsMs.filter(TimerLengths::allowed) },
-                choices = if (memory.choices == ClockChoices()) kept.choices.withinBounds() else memory.choices,
-            ),
-            "restored ${added.size} ready-made timer(s)",
-        )
+    }
+    ClockEvent.EmptyPast -> ClockStep(memory.copy(past = emptyList()), "forgot ${memory.past.size} past run(s)")
+    is ClockEvent.PutBackPast -> ClockStep(
+        memory.copy(past = (memory.past + event.past).distinctBy { it.key }.take(ClockMachine.MOST_PAST)),
+        "put back ${event.past.size} past run(s)",
+    )
+}
+
+private fun restore(memory: ClockMemory, kept: ClockKept): ClockStep {
+    val phone = memory.ready.map { mine ->
+        if (mine == ReadyTimer.MEAL) kept.ready.firstOrNull { it.id == mine.id } ?: mine else mine
+    }
+    val added = kept.ready.filter { saved ->
+        phone.none { it.id == saved.id } && TimerLengths.allowed(saved.lengthMs)
+    }
+    return ClockStep(
+        memory.copy(
+            ready = (phone + added).take(ClockMachine.MOST_READY),
+            recentLengthsMs = memory.recentLengthsMs.ifEmpty { kept.recentLengthsMs.filter(TimerLengths::allowed) },
+            choices = if (memory.choices == ClockChoices()) kept.choices.withinBounds() else memory.choices,
+        ),
+        "restored ${added.size} ready-made timer(s)",
+    )
+}
+
+private fun refuse(memory: ClockMemory, why: String) = ClockStep(memory, "refused: $why", refused = true)
+
+private val TimerStep.effect: ClockEffect?
+    get() = when {
+        sounds && timer.ended -> ClockEffect.Sound(timer.id)
+        wentOnByItself -> ClockEffect.SoftSign(timer.id)
+        else -> null
     }
 
-    private fun refuse(memory: ClockMemory, why: String) = ClockStep(memory, "refused: $why", refused = true)
+private fun ClockMemory.withoutThoseLongOver(now: Reading): ClockMemory {
+    val kept = timers.filterNot { timer -> timer.endedAgoMs(now)?.let { it > ENDED_KEPT_MS } == true }
+    return if (kept.size == timers.size) this else copy(timers = kept)
 }
 
 private fun ClockMemory.with(timer: ClockTimer): ClockMemory =
@@ -173,3 +221,5 @@ private fun List<ReadyTimer>.moved(id: String, toPlaceOf: String): List<ReadyTim
     if (from < 0 || to < 0 || from == to) return this
     return toMutableList().apply { add(to, removeAt(from)) }
 }
+
+private const val ENDED_KEPT_MS = 24 * TimerLengths.HOUR_MS

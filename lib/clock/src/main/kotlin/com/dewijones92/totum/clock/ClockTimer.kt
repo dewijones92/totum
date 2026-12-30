@@ -28,7 +28,10 @@ public data class ReadyTimer(val id: String, val face: Face, val lengthMs: Long)
     }
 }
 
-public enum class EndedHow { ON_TIME, LATE, PHONE_WAS_OFF }
+public enum class EndedHow { ON_TIME, LATE, PHONE_WAS_OFF, EARLY }
+
+@Serializable
+public data class Tally(val ranMs: Long = 0, val pausedMs: Long = 0)
 
 @Serializable
 public sealed interface TimerState {
@@ -39,11 +42,22 @@ public sealed interface TimerState {
 
     @Serializable
     @SerialName("paused")
-    public data class Paused(val leftMs: Long, val fullMs: Long) : TimerState
+    public data class Paused(
+        val leftMs: Long,
+        val fullMs: Long,
+        val since: Reading? = null,
+        val goOnAfterMs: Long? = null,
+        val withAll: Boolean = false,
+    ) : TimerState
 
     @Serializable
     @SerialName("ended")
-    public data class Ended(val noticed: Reading, val lateMs: Long, val how: EndedHow) : TimerState {
+    public data class Ended(
+        val noticed: Reading,
+        val lateMs: Long,
+        val how: EndedHow,
+        val spareMs: Long = 0,
+    ) : TimerState {
         public val dueWallMs: Long get() = noticed.wallMs - lateMs
 
         public fun sinceMs(now: Reading): Long = now.since(noticed) + lateMs
@@ -58,6 +72,8 @@ public data class ClockTimer(
     val state: TimerState,
     val readyId: String? = null,
     val askedBy: String? = null,
+    val tally: Tally? = null,
+    val run: Int = 0,
 ) {
     public val running: Boolean get() = state is TimerState.Running
 
@@ -67,6 +83,26 @@ public data class ClockTimer(
         is TimerState.Running -> (state.leftMs - now.since(state.mark)).coerceAtLeast(0)
         is TimerState.Paused -> state.leftMs
         is TimerState.Ended -> 0
+    }
+
+    public fun endedAgoMs(now: Reading): Long? = (state as? TimerState.Ended)?.sinceMs(now)
+
+    public fun pausedForMs(now: Reading): Long? = (state as? TimerState.Paused)?.since?.let(now::since)
+
+    public fun goesOnInMs(now: Reading): Long? {
+        val after = (state as? TimerState.Paused)?.goOnAfterMs ?: return null
+        return (after - (pausedForMs(now) ?: 0)).coerceAtLeast(0)
+    }
+
+    public fun wantsALookInMs(now: Reading): Long? = if (running) leftMs(now) else goesOnInMs(now)
+
+    public fun talliedAt(now: Reading): Tally? = tally?.let {
+        when (state) {
+            is TimerState.Running ->
+                it.copy(ranMs = it.ranMs + now.since(state.mark).coerceAtMost(state.leftMs))
+            is TimerState.Paused -> it.copy(pausedMs = it.pausedMs + (pausedForMs(now) ?: 0))
+            is TimerState.Ended -> it
+        }
     }
 
     public fun fraction(now: Reading): Float = when (state) {

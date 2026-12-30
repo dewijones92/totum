@@ -11,10 +11,16 @@ class ClockCodecTest {
         clock.start("runs", 20)
         clock.start("stands", 10)
         clock.ask("stands", TimerAsk.Pause)
+        clock.start("later", 10)
+        clock.ask("later", TimerAsk.PauseFor(4 * MINUTE))
+        clock.start("early", 10)
+        clock.ask("early", TimerAsk.Finish)
         clock.start("over", 1)
         clock.wait(MINUTE)
         clock.tell(ClockEvent.OnStopwatch(StopwatchAsk.START))
+        clock.tell(ClockEvent.KeepStopwatch)
         clock.tell(ClockEvent.Choose(ClockChoices(keepScreenOn = false, dim = true)))
+        assertEquals(3, clock.memory.past.size)
         assertEquals(clock.memory, ClockCodec.decode(ClockCodec.encode(clock.memory)))
     }
 

@@ -13,6 +13,8 @@ public data class Reading(val boot: Int, val elapsedMs: Long, val wallMs: Long) 
     public fun since(mark: Reading): Long =
         (if (sameBoot(mark)) elapsedMs - mark.elapsedMs else wallMs - mark.wallMs).coerceAtLeast(0)
 
+    public fun later(ms: Long): Reading = copy(elapsedMs = elapsedMs + ms, wallMs = wallMs + ms)
+
     public fun wallMovedSince(mark: Reading): Long {
         val moved = wallMs - mark.wallMs - (elapsedMs - mark.elapsedMs)
         return if (sameBoot(mark) && abs(moved) > WALL_NOISE_MS) moved else 0
