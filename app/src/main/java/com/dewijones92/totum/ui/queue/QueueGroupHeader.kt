@@ -323,7 +323,7 @@ internal fun QueueShuffleButton(onShuffleUpNext: () -> Unit, onShuffleGroups: ((
         onShuffleGroups?.let { shuffleGroups ->
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 val close = { open = false }
-                MenuItem(R.string.queue_shuffle_up_next, close, onShuffleUpNext)
+                MenuItem(R.string.queue_shuffle_up_next_menu, close, onShuffleUpNext)
                 MenuItem(R.string.queue_shuffle_groups, close, shuffleGroups)
             }
         }

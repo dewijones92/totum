@@ -326,7 +326,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
         show()
         compose.onNodeWithContentDescription(text(R.string.queue_shuffle_up_next)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(text(R.string.queue_shuffle_up_next)).performClick()
+        compose.onNodeWithText(text(R.string.queue_shuffle_up_next_menu)).performClick()
         compose.waitForIdle()
         compose.onAllNodesWithTag(RANDOM_STARTS_TAG).assertCountEquals(if (onADevice) 0 else 1)
         compose.onNodeWithTag(SHUFFLE_ASK_GO_TAG).performClick()

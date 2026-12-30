@@ -2,7 +2,7 @@
 title: Every state string starts with an emoji, and nothing spoken carries one
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-30
 ---
 
 # 43. Every state string starts with an emoji, and nothing spoken carries one
@@ -65,3 +65,16 @@ states, and 52 notification texts; 20 already had an emoji and 35 were spoken or
   is the one place that decides; `LeadingEmojiTest` and the instrumented `RetryClockScreensTest` cover it. Other strings that
   wrap a free-text reason (`recorder_failed_text`, `nearby_pin_failed`) are the same shape and use it when a reason of theirs
   is found to carry an emoji.
+
+## Amended 2026-12-30: visible menu and action labels carry a leading emoji; descriptions stay plain
+
+- Menu and action-sheet items whose siblings already carried leading emoji (starting with the Queue group menu items Dewi
+  flagged on 28 Dec: `⏭️ Play next`, `⬆️ Move to top`, `⬇️ Move to bottom`, `🔀 Shuffle this group`, `↕️ Sort this group…`,
+  `⏹️ Stop downloading this group`, `🗑️ Remove these`, plus the queue shuffle dropdown, item action sheet, pin tile menu,
+  notification queue actions, and playlist/group dropdowns) now all carry leading emoji in `res/values/*.xml`.
+- Where a string had served as both a visible menu item and an icon `contentDescription` (`queue_shuffle_up_next`,
+  `queue_remove`, `pin_pin`, `pin_unpin`), the `contentDescription` stays on a plain string (`queue_shuffle_up_next`,
+  `queue_remove_description`, `pin_pin_description`, `pin_unpin_description`) so nothing spoken or used as an accessibility
+  description carries an emoji.
+- `startsWithEmoji()` (`ui/common/LeadingEmoji.kt`) also recognises emoji formed with the `U+FE0F` presentation selector
+  (such as `ℹ️`). `MenuEmojiStringsTest` and `LeadingEmojiTest` pin the menu prefixes and plain accessibility counterparts.

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="queue_playing_after_this">Put what\'s playing after this one</string>
+    <string name="queue_playing_after_this">⏭️ Put what\'s playing after this one</string>
     <string name="queue_playing_after_done">⏭️ What\'s playing now comes straight after “%1$s”</string>
     <string name="queue_playing_after_refused">ℹ️ Nothing moved: what\'s playing is already straight after that one, or the queue changed</string>
     <string name="notice_moved_next">⏭️ “%1$s” moved up to play next (was #%2$d, now #%3$d)</string>
