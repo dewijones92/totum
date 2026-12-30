@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.playback.CastProblem
+import com.dewijones92.totum.playback.cast.CastReach
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -60,6 +61,36 @@ class PiCastTvsTest {
         tvs.videos(emptyMap(), mapOf("LG TV|a" to QualityLabel.of(1080, "avc1")))
 
         assertNull(lg.notice)
+    }
+
+    @Test
+    fun `what goes for the whole item stands again when a trouble is over`() {
+        tvs.expect("LG TV|a", lg)
+        lg.note = "🔈 LG TV plays the sound of this"
+
+        tvs.problem(null)
+        assertEquals("nothing was wrong", "🔈 LG TV plays the sound of this", lg.notice)
+        tvs.problem(CastProblem.TV_NOT_FETCHING)
+        assertEquals("⚠️ The TV is not fetching from the Pi", lg.notice)
+        tvs.problem(null)
+        assertEquals("🔈 LG TV plays the sound of this", lg.notice)
+        tvs.failed("LG TV|a", "it could not be read")
+        assertEquals("❌ The TV couldn't start it: it could not be read", lg.notice)
+        tvs.failed("LG TV|a", null)
+        assertEquals("🔈 LG TV plays the sound of this", lg.notice)
+    }
+
+    @Test
+    fun `the first fetch of all, and the first after everything was let go, take no words away`() {
+        tvs.expect("LG TV|a", lg)
+        lg.note = "🔈 LG TV plays the sound of this"
+        val reach = CastReach(tvs, later = { _, _ -> })
+
+        reach.reached("LG TV|a", "the TV")
+        assertEquals("🔈 LG TV plays the sound of this", lg.notice)
+        reach.clear()
+        reach.reached("LG TV|a", "the TV")
+        assertEquals("🔈 LG TV plays the sound of this", lg.notice)
     }
 
     @Test

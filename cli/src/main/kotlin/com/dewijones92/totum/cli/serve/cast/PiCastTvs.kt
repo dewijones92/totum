@@ -16,7 +16,13 @@ internal class PiCastTv(
     private val screen: () -> CastScreen? = { null },
     private val model: () -> String?,
 ) {
-    @Volatile var notice: String? = null
+    /** What goes for the whole item, such as that only its sound is sent. */
+    @Volatile var note: String? = null
+
+    /** What is wrong now. It is shown before the [note], which stands again when it is over. */
+    @Volatile var trouble: String? = null
+
+    val notice: String? get() = trouble ?: note
 
     @Volatile var sendings: SendingRecorder? = null
 
@@ -52,10 +58,10 @@ internal class PiCastTvs : CastTvPort {
         byMedia.forEach { (mediaId, tv) ->
             val what = refused[mediaId]
             if (what != null) {
-                tv.notice = "📺 ${tv.label} can't show this video ($what), so it plays the sound only"
-                Diag.warn("cast-target", "${tv.label}: ${tv.notice}")
-            } else if (mediaId in sent && tv.notice?.startsWith("📺") == true) {
-                tv.notice = null
+                tv.note = "📺 ${tv.label} can't show this video ($what), so it plays the sound only"
+                Diag.warn("cast-target", "${tv.label}: ${tv.note}")
+            } else if (mediaId in sent && tv.note?.startsWith("📺") == true) {
+                tv.note = null
             }
             sent[mediaId]?.let { Diag.log("cast-target", "${tv.label}: sending ${it.text}") }
         }
@@ -63,13 +69,13 @@ internal class PiCastTvs : CastTvPort {
 
     override fun problem(now: CastProblem?) {
         val tv = lastMedia?.let(byMedia::get) ?: return
-        tv.notice = now?.let(::textOf)
-        Diag.log("cast-target", "${tv.label}: cast problem now ${now ?: "none"}")
+        tv.trouble = now?.let(::textOf)
+        Diag.log("cast-target", "${tv.label}: cast problem now ${now ?: "none"}, shown is ${tv.notice ?: "nothing"}")
     }
 
     override fun failed(mediaId: String, reason: String?) {
         val tv = byMedia[mediaId] ?: return
-        tv.notice = reason?.let { "❌ The TV couldn't start it: $it" }
+        tv.trouble = reason?.let { "❌ The TV couldn't start it: $it" }
         Diag.log("cast-target", "${tv.label}: failure notice ${reason ?: "cleared"}")
     }
 
@@ -79,7 +85,7 @@ internal class PiCastTvs : CastTvPort {
             Diag.log("cast-target", "$mediaId: source unreachable ($reason), but no TV is expecting this item")
             return
         }
-        tv.notice = "❌ ${tv.label} could not play it: $reason"
+        tv.trouble = "❌ ${tv.label} could not play it: $reason"
         Diag.warn("cast-target", "${tv.label}: source unreachable for $mediaId, ending the item as failed: $reason")
         tv.onSourceUnreachable(mediaId, reason)
     }

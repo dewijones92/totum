@@ -2044,7 +2044,7 @@ Written with ADR 258 and ADR 139's amendment. The clips are synthetic, made by `
 | The same on a real player: an MKV with WMA sound, and one with WMA then AAC | `ASoundWithNoDecoderIsToldTest` (instrumented) |
 | The words, no Listen offered, the way out only when silent, the strip | `:app` `AnUnplayableVideoSaysWhyWordsTest` and `NoSoundStripTest` (instrumented), `AnUnplayableVideoSaysWhyTest`, `WayOutTest` |
 | A video in TS, M2TS, FLV, MPEG-PS, WMV or AVI is refused by its container's name; audio-only TS, WMA and MP3 refuse nothing | `:core:cast` `CastStreamServerVideoTest` (2 new) |
-| The Pi's notice says it in the phone strip's words | `:cli` `PiCastTvsTest` |
+| The Pi's notice says it in the phone strip's words, and what goes for the whole item stands again after a trouble | `:cli` `PiCastTvsTest`, `ChromecastPlayerTest` |
 
 Not covered: a real broadcast recording, a real TV's strip, and a phone whose own decoder list differs from the emulator's.
 

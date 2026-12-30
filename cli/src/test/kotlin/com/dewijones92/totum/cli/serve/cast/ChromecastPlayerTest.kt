@@ -318,6 +318,63 @@ class ChromecastPlayerTest {
         assertTrue(control.loads.single().url.endsWith("hls.m3u8"))
     }
 
+    private val soundOnly = "🔈 LG TV plays the sound of this; it lists no video format it takes"
+
+    /** The device fetches the list of what it was sent, or a [part] of it. */
+    private fun fetches(streams: PiStreams, part: String? = null): Int {
+        val list = "http://127.0.0.1:${streams.start()}/c/" + control.loads.last().url.substringAfter("/c/")
+        return fetch(part?.let { "${list.substringBeforeLast('/')}/$it" } ?: list).status
+    }
+
+    private fun ChromecastPlayer.sends(streams: PiStreams, url: String, picture: Boolean = true): Int {
+        play(request(url = url, picture = picture).copy(cast = CastItem(url, url, durationMs = 4_000)))
+        val before = notice
+        return fetches(streams).also { assertEquals("fetching changes nothing in what is said", before, notice) }
+    }
+
+    @Test
+    fun `that only the sound plays is said for as long as that is so`() {
+        val fixtures = CastFixtures()
+        val film = fixtures.film("reel.mp4", "libx264").path
+        val song = fixtures.tone("song.wav", 8).path
+        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 60_000)
+        val p = player(streams)
+        control.format = CastFormat.HLS
+        control.showsPictures = false
+
+        assertEquals(200, p.sends(streams, film))
+        assertEquals("the device fetches it", soundOnly, p.notice)
+        assertEquals(200, p.sends(streams, film, picture = false))
+        assertNull("the sound alone was asked for", p.notice)
+        p.sends(streams, film)
+        assertEquals(200, p.sends(streams, song))
+        assertNull("another item", p.notice)
+        p.sends(streams, film)
+        p.stop()
+        assertNull("nothing plays", p.notice)
+    }
+
+    @Test
+    fun `a trouble that is over does not bring back what was said of the item before`() {
+        val song = CastFixtures().tone("song.wav", 8).path
+        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 60_000)
+        val p = player(streams)
+        val ended = CopyOnWriteArrayList<Boolean>()
+        p.onEnded = { ended += it }
+        control.showsPictures = false
+        val gone = "http://127.0.0.1:${TestPorts.free()}/reel.mp4"
+
+        assertEquals(200, p.sends(streams, gone))
+        assertEquals(soundOnly, p.notice)
+        assertEquals(502, fetches(streams, "audio/0.m4s"))
+        waitUntil("the player to end the item as failed") { ended.isNotEmpty() }
+        assertTrue(p.notice.orEmpty(), p.notice.orEmpty().startsWith("❌ LG TV could not play it:"))
+        assertEquals(200, p.sends(streams, song))
+
+        assertNull(p.notice)
+        p.stop()
+    }
+
     @Test
     fun `a device that takes pictures, over HLS or DASH, is told nothing and is offered the picture`() {
         control.format = CastFormat.HLS
