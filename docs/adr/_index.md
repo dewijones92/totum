@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Architecture decision records
@@ -348,3 +348,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 347 | [Extras come when they are wanted, and their list is signed with the key of the app](0347-extras-come-when-they-are-wanted-and-their-list-is-signed.md) | Accepted, not built yet |
 | 348 | [An update fetches only what is new in it, and the rest comes from the installed app](0348-an-update-fetches-only-what-is-new-in-it.md) | Accepted |
 | 352 | [The kids' story grows with the child, for each kind of movement by itself](0352-the-kids-story-grows-with-the-child.md) | Accepted |
+| 354 | [A song is lifted by one level for its whole length](0354-a-song-is-lifted-by-one-level-for-its-whole-length.md) | Accepted |
