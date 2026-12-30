@@ -26,6 +26,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 class TheScreensFitTest {
@@ -35,12 +37,17 @@ class TheScreensFitTest {
         .firstOrNull { it.isVisibleToUser && it.text?.contains(words) == true }
         ?.let { node -> Rect().also(node::getBoundsInScreen) }
 
+    private fun isWhole(words: String): Boolean {
+        val screen = instrumentation.targetContext.resources.displayMetrics.heightPixels
+        return whereIs(words)?.let { it.top > 0 && it.bottom < screen } == true
+    }
+
     private fun theRemoteMoves(name: String, buttons: List<String>) {
         if (buttons.isEmpty()) return assertEquals("nothing to choose on $name", emptyList<String>(), chosen())
         eventually("only \"${buttons.first()}\" is chosen at the start of $name") { isChosen(buttons.first()) }
         buttons.drop(1).forEach { next ->
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-            eventually("then only \"$next\" is chosen on $name") { isChosen(next) }
+            eventually("then only \"$next\" is chosen, and whole, on $name") { isChosen(next) && isWhole(next) }
             shot("$name-next-button")
         }
     }
@@ -56,11 +63,9 @@ class TheScreensFitTest {
             activity.setContent { TotumTheme(darkTheme = true) { key(name) { content(home) } } }
         }
         shot(name)
-        val screen = instrumentation.targetContext.resources.displayMetrics.heightPixels
         words.forEach {
             eventually("\"$it\" is on the screen of $name") { whereIs(it) != null }
-            val at = whereIs(it)!!
-            assertTrue("\"$it\" at $at fits in $screen on $name", at.top > 0 && at.bottom < screen)
+            assertTrue("\"$it\" at ${whereIs(it)} is whole on $name", isWhole(it))
         }
         theRemoteMoves(name, buttons)
     }
@@ -96,7 +101,8 @@ class TheScreensFitTest {
         try {
             senders.forEach(others::allow)
             val switches = listOf("Always ready", "Other apps may send")
-            val phones = listOf("Forget A phone", "a visit, over by itself on")
+            val over = SimpleDateFormat("EEE h:mm", Locale.US).format(VISIT_IS_OVER_MS)
+            val phones = listOf("Forget A phone", "a visit, over by itself on $over")
             val buttons = switches + "Forget everything here" + phones + listOf("A laptop", "10.0.0.6", "Back")
             shows(name, switches + SETTINGS, buttons) {
                 Settings(PHONES, it.ready, it.others, {}, {}, {}, {})
@@ -196,9 +202,10 @@ class TheScreensFitTest {
         const val SETTINGS = "Settings"
         const val LONG = "The big television in the living room upstairs, beside the window"
         const val LONG_PHONE = "The telephone with the longest name of all"
+        const val VISIT_IS_OVER_MS = 1_798_592_700_000L
         val PHONES = listOf(
             KnownPhone("a", "A phone", TvStay.Mine),
-            KnownPhone("b", LONG_PHONE, TvStay.Visit(untilMs = 1_798_592_700_000L)),
+            KnownPhone("b", LONG_PHONE, TvStay.Visit(VISIT_IS_OVER_MS)),
         )
         const val CHINESE = "樓上客廳窗戶旁邊那台最大的電視機樓上客廳窗戶旁邊那台最大的電視機"
     }
