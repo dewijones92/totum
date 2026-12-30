@@ -16,7 +16,12 @@ import com.dewijones92.totum.browser.StandingOnTheDoorstep
 import com.dewijones92.totum.browser.TabId
 import org.mozilla.geckoview.GeckoSession
 
-internal class Page(val tab: TabId, val session: GeckoSession, val isWindow: Boolean = false) {
+internal class Page(
+    val tab: TabId,
+    val session: GeckoSession,
+    val isWindow: Boolean = false,
+    val mayLoad: () -> Boolean,
+) {
     var address by mutableStateOf<PageAddress?>(null)
     var progress by mutableIntStateOf(0)
     var isLoading by mutableStateOf(false)
@@ -48,7 +53,11 @@ internal class Page(val tab: TabId, val session: GeckoSession, val isWindow: Boo
 
     val isToBeAskedAgain: Boolean get() = trouble != null || address == null || standing.isThere
 
-    val mayGoBack: Boolean get() = canGoBack || isStuck && !standing.isThere
+    val hidesThePageBefore: Boolean get() = isStuck && !standing.isThere
+
+    val mayGoBack: Boolean get() = canGoBack || hidesThePageBefore
+
+    val isReadyToGoOn: Boolean get() = next != null && next == standing.standsFor
 
     fun open(address: PageAddress, doorstep: Doorstep) {
         isTrusted = address == typed || address.isHome
@@ -73,7 +82,7 @@ internal class Page(val tab: TabId, val session: GeckoSession, val isWindow: Boo
     }
 
     fun goesOn(): Boolean {
-        val address = next?.takeIf { it == standing.standsFor } ?: return false
+        val address = next.takeIf { isReadyToGoOn && mayLoad() } ?: return false
         next = null
         BrowserLog.happened(Happened.DOORSTEP_PASSED_AFTER_MS, SystemClock.elapsedRealtime() - openedAt)
         goesOnTo(address)
@@ -82,6 +91,7 @@ internal class Page(val tab: TabId, val session: GeckoSession, val isWindow: Boo
 
     fun isBackOnTheDoorstep(): PageAddress? {
         val stoodFor = standing.standsFor
+        next = null
         typed = null
         address = stoodFor
         lastAsked = stoodFor
@@ -116,26 +126,7 @@ internal class Page(val tab: TabId, val session: GeckoSession, val isWindow: Boo
         note = R.string.note_blocker_stopped
     }
 
-    fun back() {
-        leavesWhatWasAsked()
-        if (isStuck) {
-            trouble = null
-            lastAsked = address
-            if (standing.isThere) session.goBack()
-        } else {
-            isTrusted = true
-            session.goBack()
-        }
-    }
-
-    fun forward() {
-        leavesWhatWasAsked()
-        trouble = null
-        isTrusted = true
-        session.goForward()
-    }
-
-    private fun leavesWhatWasAsked() {
+    fun leavesWhatWasAsked() {
         sentOn.goesElsewhere()
         note = null
         next = null

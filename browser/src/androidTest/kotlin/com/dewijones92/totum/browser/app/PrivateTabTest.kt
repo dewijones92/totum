@@ -80,6 +80,7 @@ internal class PrivateTabTest(private val withUBlock: Boolean) : BrowserTest(wit
         onMain {
             browser.clearEverything()
             browser.openInNewTab(checkNotNull(PageAddress.read(news.at("/me/later"))))
+            browser.guard.ublock.openSettings()
         }
         assertEquals(0, onMain { browser.shelf.tabs.all.size })
         until("everything is cleared") { browser.clearing == BrowserHome.Clearing.DONE }

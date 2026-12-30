@@ -106,7 +106,7 @@ internal class TabShelf(
             .suspendMediaWhenInactive(true)
             .userAgentMode(if (isTablet) USER_AGENT_MODE_DESKTOP else USER_AGENT_MODE_MOBILE)
             .build()
-        val page = Page(id, GeckoSession(settings), isWindow)
+        val page = Page(id, GeckoSession(settings), isWindow, mayLoad = guard::mayOpen)
         val shows = PageShows(
             page = page,
             onTitle = { if (!page.standing.isThere) note(page, it) },

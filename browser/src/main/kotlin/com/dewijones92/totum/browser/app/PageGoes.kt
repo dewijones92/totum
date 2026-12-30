@@ -57,7 +57,7 @@ internal class PageGoes(
         val from = PageAddress.read(request.triggerUri) ?: page.lastAsked
         if (!mayGo(Asked(request.uri, from, request.isDirectNavigation))) return GeckoResult.deny()
         val to = PageAddress.read(request.uri)
-        if (to != null && !request.isDirectNavigation && !guard.mayOpen) {
+        if (to != null && !request.isDirectNavigation && !page.mayLoad()) {
             page.refuse(to)
             return GeckoResult.deny()
         }
@@ -108,7 +108,7 @@ internal class PageGoes(
 
     override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
         if (uri.isNotEmpty() && !mayGo(Asked(uri, page.address, byThePerson = false))) return null
-        if (!guard.mayOpen) {
+        if (!page.mayLoad()) {
             page.note = R.string.note_blocker_stopped
             return null
         }

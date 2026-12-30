@@ -47,7 +47,7 @@ internal class PageShows(
     override fun onPageStop(session: GeckoSession, success: Boolean) {
         page.isLoading = false
         if (page.goesOn()) return
-        if (page.standing.isBack) return onBackOnTheDoorstep()
+        if (page.standing.isBack || page.isReadyToGoOn) return onBackOnTheDoorstep()
         if (page.address != null) page.sentOn.ends()
         val wantedTheHome = page.note == R.string.note_home || page.note == R.string.note_this_device
         if ((page.standing.isThere || !page.hasPage) && wantedTheHome) page.isStoppedAtTheHome()

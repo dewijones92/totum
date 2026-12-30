@@ -22,7 +22,7 @@ A web browser with the real uBlock Origin in it, as an app of its own beside Tot
 - **On a tablet** it asks sites for their page for a computer, on a phone for the one for a phone.
 - **Menu**: uBlock Origin on this page, uBlock Origin's settings, 🧹 Clear everything, and About, with both versions and the age of the engine.
 - **When something is stopped**, a line says what and why: home network, another app, camera, microphone, place, notifications, a file, or uBlock
-  Origin that stopped.
+  Origin that stopped. While it is stopped no way of opening a page gets past it, ⬅️ from a page that failed included.
 - **When a page could not be opened**, back returns to the page before it.
 
 ## Where it lives

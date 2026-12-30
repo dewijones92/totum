@@ -35,8 +35,11 @@ hides, brings back and survives its own update inside an app of ours, and that t
 - **No page before uBlock.** At a start the first page waits until uBlock says it is ready. When it does not start, the browser says so and the
   person chooses: try again, or go on without it, and then a sign stays above the page. Only a page that fills the screen has no sign: it would lie
   over a film. It is back when the full screen ends.
-- **The same when uBlock stops later.** Links, 🔄, back, forward and new windows then open nothing, and a sentence says so. The browser does not
-  repeat such a step by itself, because it cannot tell a link from a form and would send the form empty. 🔄 opens the page that was stopped.
+- **The same when uBlock stops later.** There is one gate for every way in. An address that is asked for (typed, from another app, a tab from
+  last time, "Try again") waits there and opens when uBlock runs again. A step of the page that is shown (a link, 🔄, back, forward, a new
+  window) opens nothing, and a sentence says so. The browser does not repeat such a step by itself, because it cannot tell a link from a form
+  and would send the form empty. 🔄 asks for the page that was stopped. Two things the gate does not see, because the engine does not ask
+  us about them: what a page that is open already fetches, and a step back in its own history that a page's script takes.
 - **Compiled against Android 37.2, all modules**, because GeckoView asks for it.
 
 ### The walls

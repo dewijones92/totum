@@ -66,24 +66,17 @@ internal class BrowserHome(app: Application) {
     fun again() {
         val page = shelf.current ?: return
         val next = page.refused ?: page.lastAsked.takeIf { page.isToBeAskedAgain }
-        when {
-            next != null -> {
-                page.goesTo(next)
-                shelf.go(page, next)
-            }
-            guard.mayOpen -> page.session.reload()
-            else -> page.note = R.string.note_blocker_stopped
-        }
+        if (next == null) return page.loadsAgain()
+        page.goesTo(next)
+        shelf.go(page, next)
     }
 
     fun back() {
-        val page = shelf.current ?: return
-        if (page.isStuck || guard.mayOpen) page.back() else page.note = R.string.note_blocker_stopped
+        shelf.current?.back()
     }
 
     fun forward() {
-        val page = shelf.current ?: return
-        if (guard.mayOpen) page.forward() else page.note = R.string.note_blocker_stopped
+        shelf.current?.forward()
     }
 
     fun isSeen(seen: Boolean) {
@@ -119,7 +112,7 @@ internal class BrowserHome(app: Application) {
         shelf.awake.firstOrNull { it.session === session }?.let { shelf.close(it.tab) }
     }
 
-    private fun newWindow(): GeckoSession? = shelf.newWindow(TabKind.ORDINARY)
+    private fun newWindow(): GeckoSession? = if (clearing == Clearing.BUSY) null else shelf.newWindow(TabKind.ORDINARY)
 
     private companion object {
         const val TABLET_DP = 600
