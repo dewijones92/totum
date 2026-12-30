@@ -2,13 +2,13 @@
 title: The Android 16 emulator freezes now and then in the browser's tests
 kind: todo
 status: open 2026-12-29 (seen twice, in two tests; the cause is a guess)
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # The Android 16 emulator freezes now and then in the browser's tests
 
 In the job "The browser on Android 16" the emulator stopped answering twice on 29 December 2026. No test was red. The test that
-ran did not end, and Gradle was stopped at its limit of 25 minutes (exit code 124), so the job has no test results, only the device's log.
+ran did not end, and Gradle was stopped at its limit, 25 minutes then (exit code 124), so the job has no test results, only the device's log.
 
 | | First | Second |
 |---|---|---|
@@ -40,5 +40,10 @@ shows that a real tablet does this.
 ## When it happens again
 
 - Look for "Killing GPU process" in `build/ci-logs/logcat.txt` of the job's reports, and add the run and the test to the table.
-- Run that one job again. The time limit stays as it is: a frozen emulator does not come back.
+- Run that one job again. A longer time limit is no cure: a frozen emulator does not come back.
 - The same test a third time would point at the test and not at the emulator: then look at what it does to the picture.
+
+**Not a freeze, though it ends the same way:** in [run 52695850567](https://github.com/dewijones92/totum/actions/runs/52695850567) the tests
+on Android 16 were alive to the last second. 67 of 71 had passed, none was red, and the 25 minutes were over. The limit was from the time of
+51 tests, and the same 67 tests took Android 16 about half as long again as Android 14. The limit is 35 minutes since 30 December.
+In that log "Killing GPU process" is not there, and tests end until the last minute.
