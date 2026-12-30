@@ -160,6 +160,20 @@ class AVisitedTvForgetsTest {
     }
 
     @Test
+    fun `a TV that does not know the time yet is not forgotten by the phone`() {
+        home.pair(StayChoice.VISIT)
+        val phone = home.memory.phones().single()
+        val began = phone.visit!!.beganMs
+        home.memory.keep(phone.with(TvVisit(began + 2 * TvVisit.CLOCK_MAY_BE_OFF_MS)))
+
+        assertFalse(runSuspend { home.control().reachable() })
+        assertNotNull(home.paired.secretFor(TV_ID))
+
+        home.memory.keep(phone)
+        comes()
+    }
+
+    @Test
     fun `forgetting everything stops what plays and leaves no phone`() {
         home.pair(StayChoice.MINE)
         plays()

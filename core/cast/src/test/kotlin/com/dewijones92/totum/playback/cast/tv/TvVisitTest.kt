@@ -8,18 +8,18 @@ class TvVisitTest {
 
     @Test
     fun `it is open until 6 quiet hours or 24 hours in all, whichever comes first`() {
-        assertEquals(true, visit.isOpen(NOW + 6 * HOUR - 1))
+        assertEquals(false, visit.isOver(NOW + 6 * HOUR - 1))
         assertEquals(true, visit.isOver(NOW + 6 * HOUR))
         val used = visit.usedAt(NOW + 23 * HOUR)
-        assertEquals(true, used.isOpen(NOW + 24 * HOUR - 1))
+        assertEquals(false, used.isOver(NOW + 24 * HOUR - 1))
         assertEquals(true, used.isOver(NOW + 24 * HOUR))
         assertEquals(TvStay.Visit(NOW + 24 * HOUR), used.stay)
     }
 
     @Test
     fun `a clock that went back opens nothing and forgets nothing`() {
-        assertEquals("a small difference is no matter", true, visit.isOpen(NOW - 2 * HOUR))
-        assertEquals(false, visit.isOpen(NOW - 2 * HOUR - 1))
+        assertEquals("a small difference is no matter", false, visit.isTooEarly(NOW - 2 * HOUR))
+        assertEquals(true, visit.isTooEarly(NOW - 2 * HOUR - 1))
         assertEquals(false, visit.isOver(NOW - 1_000 * HOUR))
         assertEquals("nor does it count as used earlier", visit, visit.usedAt(NOW - HOUR))
     }

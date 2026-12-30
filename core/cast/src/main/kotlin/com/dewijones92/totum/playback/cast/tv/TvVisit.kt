@@ -29,8 +29,8 @@ public data class TvVisit(val beganMs: Long, val usedMs: Long = beganMs) {
 
     internal fun isOver(nowMs: Long): Boolean = nowMs >= minOf(beganMs + LONGEST_MS, usedMs + QUIET_MS)
 
-    /** Not while the TV's clock is before the visit: a TV that was just switched on may not know the time yet. */
-    internal fun isOpen(nowMs: Long): Boolean = nowMs >= beganMs - CLOCK_MAY_BE_OFF_MS && !isOver(nowMs)
+    /** The TV's clock is before the visit: one that was just switched on may not know the time yet. */
+    internal fun isTooEarly(nowMs: Long): Boolean = nowMs < beganMs - CLOCK_MAY_BE_OFF_MS
 
     internal fun usedAt(nowMs: Long): TvVisit = copy(usedMs = maxOf(usedMs, nowMs))
 

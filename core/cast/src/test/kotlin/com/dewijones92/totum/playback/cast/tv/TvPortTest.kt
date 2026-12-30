@@ -101,6 +101,20 @@ class TvPortTest {
     }
 
     @Test
+    fun `a TV that does not know the time yet opens nothing, and does not say that the visit is over`() {
+        val once = once()
+        val began = now
+        memory.keep(PairedPhone("a", "Phone a", "secret-a", TvVisit(began)))
+        now = began - TvVisit.CLOCK_MAY_BE_OFF_MS - 1
+
+        refused(TvWire.path(TvWire.ONCE, "phone" to "a"), why = "TOO_LATE")
+        refused(come(once), why = "TOO_LATE")
+
+        now = began
+        assertEquals("with the time it opens again", 200, ask(come()).first)
+    }
+
+    @Test
     fun `a call heard on the network and said again is refused`() {
         val call = come()
         ask(call)
