@@ -45,6 +45,9 @@ val LocalDestinationStrip = staticCompositionLocalOf<(@Composable (Modifier, @Co
 internal fun Unavailable.wording(): Int = when (this) {
     Unavailable.NOT_OFFERED_BY_DEVICE -> R.string.player_unavailable_not_offered
     Unavailable.PLAYS_THE_PICTURE -> R.string.player_unavailable_picture
+    Unavailable.GETS_THE_ORIGINAL -> R.string.player_unavailable_original
+    Unavailable.MADE_AT_HOME -> R.string.player_unavailable_made_at_home
+    Unavailable.NOT_THAT_SPEED -> R.string.player_unavailable_that_speed
     Unavailable.PHONE_ONLY_SETTING -> R.string.player_unavailable_phone_setting
     Unavailable.LOADS_ON_THIS_PHONE_ONLY -> R.string.player_unavailable_phone_loaded
 }

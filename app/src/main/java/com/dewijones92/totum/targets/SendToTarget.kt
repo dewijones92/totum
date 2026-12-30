@@ -50,6 +50,7 @@ class SendToTarget(
 
     private fun sendTo(targetId: String, label: String, plan: SendPlan, snapshot: QueueSnapshot) {
         scope.launch {
+            if (targets.leavesAsleep(targetId, plan.request(targets.requesterNow()))) return@launch
             operations.track("send:$targetId", OperationKind.SEND_TO_TARGET, label) {
                 val waiting = targets.places?.whereADeviceStarts(plan.startItemId)
                 val startAtMs = waiting ?: plan.startAtMs

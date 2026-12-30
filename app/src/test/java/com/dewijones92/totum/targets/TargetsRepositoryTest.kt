@@ -14,7 +14,6 @@ import com.dewijones92.totum.data.targets.PhoneFiles
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.SleepKind
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.SwitchOffTick
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
@@ -46,6 +45,7 @@ import com.dewijones92.totum.operations.Ended
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.playback.SoundSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch

@@ -191,6 +191,7 @@ private fun titleOf(operation: Operation): String = when (operation.kind) {
         transferTitled(LocalResources.current, sendingToPi(TransferPlace.PHONE), operation.subject)
     OperationKind.SEND_TO_TARGET -> stringResource(R.string.ops_send_to_target, operation.subject)
     OperationKind.WAKE_TARGET -> stringResource(R.string.ops_wake_target, operation.subject)
+    OperationKind.SWITCH_OFF_TARGET -> stringResource(R.string.ops_switch_off_target, operation.subject)
     OperationKind.IMPORT_PHOTOS -> stringResource(R.string.ops_import_photos, operation.subject)
     OperationKind.START_TARGET_APP -> stringResource(R.string.ops_start_target_app, operation.subject)
     OperationKind.TREAT -> stringResource(R.string.ops_treat, operation.subject)

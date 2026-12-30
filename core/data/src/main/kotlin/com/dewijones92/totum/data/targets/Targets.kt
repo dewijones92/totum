@@ -17,7 +17,7 @@ import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.SendingText
 import com.dewijones92.totum.playback.DEFAULT_CAPTION_LANGUAGE
 import com.dewijones92.totum.playback.SleepFade
-import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.SoundSettings
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -58,17 +58,6 @@ public data class Target(
 
 @Serializable
 public data class Requester(val id: String, val label: String)
-
-@OptIn(ExperimentalSerializationApi::class)
-@Serializable
-public data class SoundSettings(
-    val skipSilence: Boolean = false,
-    val boost: VolumeBoost = VolumeBoost.OFF,
-    @EncodeDefault(EncodeDefault.Mode.NEVER)
-    val audioOnly: Boolean = false,
-) {
-    val changesSound: Boolean get() = skipSilence || boost != VolumeBoost.OFF
-}
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -219,6 +208,10 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val lastStart: TargetStartTimes? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val startsAt: Map<String, Long> = emptyMap(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val carriedOn: CarriedOn? = null,
+    /** The TV this device is shown on, when that one sleeps and a start here would wake it. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val alsoWakes: String? = null,
+    /** The id of the device whose screen this one is shown on, as a stick is on its TV. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val shownOn: String? = null,
     /** As [SendingText] writes it, so a word that only a newer Pi knows never costs a phone the rest of the state. */
     @SerialName("sending") @EncodeDefault(EncodeDefault.Mode.NEVER) val sendingText: String? = null,
 ) {

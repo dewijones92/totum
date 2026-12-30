@@ -30,6 +30,9 @@ internal interface WebOsLine : AutoCloseable {
 
 internal fun interface WebOsDial {
     fun open(pinnedCert: String?): WebOsLine
+
+    /** For what somebody asked for and waits for. A look at the power has no such time. */
+    fun openPatiently(pinnedCert: String?): WebOsLine = open(pinnedCert)
 }
 
 internal class WebOsClosedByTv(val code: Int, message: String) : IOException(message)
@@ -62,15 +65,20 @@ internal class OkWebOsDial(
     private val urls: List<String>,
     private val connectMs: Long = CONNECT_MS,
     private val base: OkHttpClient = SHARED,
+    private val patientMs: Long = PATIENT_MS,
 ) : WebOsDial {
 
-    override fun open(pinnedCert: String?): WebOsLine {
+    override fun open(pinnedCert: String?): WebOsLine = open(pinnedCert, connectMs)
+
+    override fun openPatiently(pinnedCert: String?): WebOsLine = open(pinnedCert, patientMs)
+
+    private fun open(pinnedCert: String?, withinMs: Long): WebOsLine {
         val candidates = if (pinnedCert != null) urls.filter { it.startsWith("wss://") } else urls
         if (candidates.isEmpty()) throw IOException("no secure address for the TV, and its certificate is pinned")
         val failures = mutableListOf<String>()
         for (url in candidates) {
             try {
-                return connect(url, pinnedCert)
+                return connect(url, pinnedCert, withinMs)
             } catch (e: IOException) {
                 failures += "${schemeOf(url)}: ${e.message}"
             }
@@ -78,7 +86,7 @@ internal class OkWebOsDial(
         throw IOException("could not connect (${failures.joinToString("; ")})")
     }
 
-    private fun connect(url: String, pinnedCert: String?): WebOsLine {
+    private fun connect(url: String, pinnedCert: String?, withinMs: Long): WebOsLine {
         val trust = PinnedTrust(pinnedCert)
         val client = base.newBuilder().apply {
             if (url.startsWith("wss://")) {
@@ -86,7 +94,7 @@ internal class OkWebOsDial(
                 sslSocketFactory(context.socketFactory, trust)
                 hostnameVerifier { _, _ -> true }
             }
-            connectTimeout(connectMs, TimeUnit.MILLISECONDS)
+            connectTimeout(withinMs, TimeUnit.MILLISECONDS)
         }.build()
         val inbox = LinkedBlockingQueue<Any>()
         val opened = CountDownLatch(1)
@@ -124,11 +132,17 @@ internal class OkWebOsDial(
                 }
             },
         )
-        if (!opened.await(connectMs, TimeUnit.MILLISECONDS) || failure.get() != null) {
+        if (!opened.await(withinMs, TimeUnit.MILLISECONDS) || failure.get() != null) {
             socket.cancel()
-            throw IOException(failure.get() ?: "no answer within ${connectMs}ms")
+            throw IOException(failure.get() ?: ("no answer within ${withinMs}ms" + howFar(url, trust)))
         }
         return OkLine(socket, inbox, trust)
+    }
+
+    private fun howFar(url: String, trust: PinnedTrust): String = when {
+        !url.startsWith("wss://") -> ""
+        trust.seen == null -> ", not even its certificate came"
+        else -> ", its certificate came and nothing after it"
     }
 
     private fun schemeOf(url: String): String =
@@ -168,6 +182,7 @@ internal class OkWebOsDial(
 
     private companion object {
         const val CONNECT_MS = 5_000L
+        const val PATIENT_MS = 10_000L
         const val NORMAL_CLOSE = 1000
         val SHARED = OkHttpClient()
     }

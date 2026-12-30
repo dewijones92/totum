@@ -46,7 +46,21 @@ fun resultText(context: Context, ended: Ended): String = when (val end = ended.e
         if (ended.kind == OperationKind.DISCOVER) R.string.ops_discover_nothing else R.string.ops_nothing,
         ended.subject,
     )
-    is OperationEnd.NothingBecause -> context.getString(
+    is OperationEnd.NothingBecause -> if (ended.kind == OperationKind.SWITCH_OFF_TARGET) {
+        end.why
+    } else {
+        nothingBecause(context, ended, end)
+    }
+    is OperationEnd.Failed -> context.getString(R.string.ops_failed, ended.subject, end.why)
+    OperationEnd.Replaced -> context.getString(R.string.ops_replaced, ended.subject)
+    is OperationEnd.Cancelled -> context.getString(
+        stoppedText(ended.kind, end.playing),
+        ended.subject,
+    )
+}
+
+private fun nothingBecause(context: Context, ended: Ended, end: OperationEnd.NothingBecause): String =
+    context.getString(
         when (ended.kind) {
             OperationKind.DISCOVER -> R.string.ops_discover_nothing_because
             OperationKind.TUNE_RADIO -> R.string.ops_tune_radio_nothing_because
@@ -55,13 +69,6 @@ fun resultText(context: Context, ended: Ended): String = when (val end = ended.e
         ended.subject,
         end.why,
     )
-    is OperationEnd.Failed -> context.getString(R.string.ops_failed, ended.subject, end.why)
-    OperationEnd.Replaced -> context.getString(R.string.ops_replaced, ended.subject)
-    is OperationEnd.Cancelled -> context.getString(
-        stoppedText(ended.kind, end.playing),
-        ended.subject,
-    )
-}
 
 private fun stoppedText(kind: OperationKind, playing: Boolean): Int = when (kind) {
     OperationKind.TREAT -> R.string.ops_treat_stopped
@@ -83,6 +90,7 @@ private fun doneText(kind: OperationKind, partial: Boolean): Int = when (kind) {
     OperationKind.HOME_DOWNLOAD, OperationKind.HOME_UPLOAD -> R.plurals.ops_home_done
     OperationKind.SEND_TO_TARGET -> R.plurals.ops_send_done
     OperationKind.WAKE_TARGET -> R.plurals.ops_wake_done
+    OperationKind.SWITCH_OFF_TARGET -> R.plurals.ops_switch_off_done
     OperationKind.IMPORT_PHOTOS -> R.plurals.ops_import_photos_done
     OperationKind.START_TARGET_APP -> R.plurals.ops_start_app_done
     OperationKind.TREAT -> R.plurals.ops_treat_done

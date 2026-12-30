@@ -52,13 +52,13 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.Target
-import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetConnection
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.connection
 import com.dewijones92.totum.data.targets.markLabel
+import com.dewijones92.totum.data.targets.offersSwitchOff
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbyDropdownItems
@@ -136,7 +136,7 @@ private fun InUseTargetChips(
     val power = states.associate { it.target.id to it.power }
     val connection = states.associate { it.target.id to it.connection }
     val chipStates = stateLines(states)
-    val switchable = states.filter { it.canSwitchOff && it.power != TargetPower.ASLEEP }.map { it.target.id }.toSet()
+    val switchable = states.filter { it.offersSwitchOff }.map { it.target.id }.toSet()
     inUse.forEach { target ->
         ColouredChip(
             targets = targets,
@@ -148,13 +148,18 @@ private fun InUseTargetChips(
             doing = chipStates[target.id],
             onClick = { targets.select(target.id) },
         )
-        if (selected == target.id && target.id in switchable) {
+        if (target.id in switchable) {
+            val chosen = selected == target.id
             TargetChip(
-                label = stringResource(R.string.target_switch_off),
+                label = if (chosen) {
+                    stringResource(R.string.target_switch_off)
+                } else {
+                    stringResource(R.string.device_switch_off, target.label)
+                },
                 colour = Color.Gray,
                 selected = false,
                 role = Role.Button,
-                onClick = { targets.command(target.id, TargetAction.SWITCH_OFF) },
+                onClick = { if (chosen) targets.switchOff(target.id) else targets.switchOffFromAList(target.id) },
                 modifier = Modifier.heightIn(min = CHIP_ROW_HEIGHT),
             )
         }
@@ -200,7 +205,16 @@ private fun MoreDevices(
             picking = false
             searchGuard.onClosed()
         }
-        PlayOnMenuItems(once.fromHome.filter { it.id in idleIds }, colours, selected, doing) {
+        PlayOnMenuItems(
+            once.fromHome.filter { it.id in idleIds },
+            colours,
+            selected,
+            doing,
+            onSwitchOff = {
+                close()
+                targets.switchOffFromAList(it)
+            },
+        ) {
             close()
             targets.choose(it)
         }

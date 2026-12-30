@@ -1,9 +1,9 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.targets.KeepAwake
 import com.dewijones92.totum.data.targets.NoCaptions
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
@@ -14,6 +14,7 @@ import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.VolumeMode
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.SendingRecorder
 
@@ -103,7 +104,13 @@ internal interface TargetLink {
     val canSwitchOff: Boolean get() = false
     val powerNote: String? get() = null
 
-    suspend fun switchOff(): String? = "Totum has no way to switch it off"
+    /** The sleeping TV that a start here would wake too. */
+    val alsoWakes: String? get() = null
+
+    /** The id of the device whose screen this one is shown on. */
+    val shownOn: String? get() = null
+
+    suspend fun switchOff(): OffAnswer = OffAnswer.NO_WAY
 
     suspend fun look() = Unit
 

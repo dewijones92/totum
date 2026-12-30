@@ -49,6 +49,7 @@ internal class PiecesOnDemand(
     private var produced = -1
     private var wantedUpTo = 0
     private var closed = false
+    private var renewals = 0
     private var failure: Throwable? = null
     private var lastAsked = -1
     private var lastAskedAt = System.nanoTime()
@@ -73,6 +74,24 @@ internal class PiecesOnDemand(
         bytes
     }
 
+    /** No piece that was made before this is given out after it, and whoever waits for one gets a new one. */
+    fun renew() {
+        synchronized(lock) {
+            if (closed) return
+            Diag.log("cast", "dewidebug $name: ${store.keptCount} kept and up to $produced made; all made anew")
+            renewals++
+            generation = null
+            producer?.interrupt()
+            producer = null
+            producingFrom = -1
+            produced = -1
+            lastReal = Int.MAX_VALUE
+            failure = null
+            store.forgetAll()
+            lock.notifyAll()
+        }
+    }
+
     fun close() {
         synchronized(lock) {
             closed = true
@@ -84,7 +103,7 @@ internal class PiecesOnDemand(
 
     fun release() = store.release()
 
-    private fun awaited(n: Int): ByteArray {
+    private fun startUnlessItComes(n: Int) {
         val running = producer?.isAlive == true
         if (!running || n !in producingFrom..produced + RESTART_GAP || n <= produced) {
             Diag.log(
@@ -94,15 +113,24 @@ internal class PiecesOnDemand(
             )
             start(n)
         }
+    }
+
+    private fun awaited(n: Int): ByteArray {
+        startUnlessItComes(n)
         lock.notifyAll()
         val deadline = System.currentTimeMillis() + waitMs
         var found = store.get(n)
+        var made = renewals
         while (found == null) {
             failure?.let { throw IllegalStateException("$name failed: ${it.message}", it) }
             if (n > lastReal) return making.pastTheEnd(n, lastReal)
             val left = deadline - System.currentTimeMillis()
             check(left > 0) { "$name segment $n not ready in ${waitMs}ms (produced=$produced)" }
             lock.wait(left)
+            if (made != renewals) {
+                made = renewals
+                startUnlessItComes(n)
+            }
             found = store.get(n)
         }
         return found

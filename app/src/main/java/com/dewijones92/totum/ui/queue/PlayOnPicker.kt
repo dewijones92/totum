@@ -183,6 +183,11 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
                 colours = state.colours,
                 currentId = currentId,
                 doing = doing,
+                onSwitchOff = {
+                    open = false
+                    searchGuard.onClosed()
+                    state.targets.switchOffFromAList(it)
+                },
             ) { option ->
                 close()
                 if (option.isPhone && state.nearbyConnected != null) state.nearby?.disconnect()
@@ -224,6 +229,7 @@ internal fun PlayOnMenuItems(
     colours: Map<String, Long>,
     currentId: String?,
     doing: Map<String, String> = emptyMap(),
+    onSwitchOff: (String) -> Unit,
     onPick: (PlayOnOption) -> Unit,
 ) {
     options.forEach { option ->
@@ -253,6 +259,18 @@ internal fun PlayOnMenuItems(
             onClick = { onPick(option) },
             modifier = Modifier.testTag(PLAY_ON_OPTION_PREFIX + option.id),
         )
+        if (option.offersSwitchOff) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(R.string.device_switch_off, option.target.label),
+                        Modifier.padding(start = SWITCH_OFF_INDENT),
+                    )
+                },
+                onClick = { onSwitchOff(option.id) },
+                modifier = Modifier.testTag(SWITCH_OFF_PREFIX + option.id),
+            )
+        }
     }
 }
 
@@ -309,6 +327,8 @@ const val PLAY_ON_ROW_TAG = "play-on-row"
 const val PLAY_ON_OPTION_PREFIX = "play-on-option-"
 const val PLAY_ON_DOT_PREFIX = "play-on-dot-"
 const val PLAY_ON_DOING_PREFIX = "play-on-doing-"
+const val SWITCH_OFF_PREFIX = "switch-off-"
 private const val IDLE_WATCH_MS = 10_000L
 private const val DRIVING_WATCH_MS = 3_000L
 private val DOT = 12.dp
+private val SWITCH_OFF_INDENT = 36.dp
