@@ -20,7 +20,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | Item | Area | Priority | Status |
 |---|---|---|---|
 | [Skip silences does not say that it leaves the sound of a film alone](skip-silences-does-not-say-that-it-leaves-a-films-sound-alone.md) | casting | low | open 2026-12-29 |
-| [Captions chosen for a stream that is only passed on are not shown on a TV](captions-chosen-for-a-stream-that-is-passed-on-are-not-shown.md) | casting | low | open 2026-12-29 |
+| [Captions chosen for a stream that is only passed on are not shown on a TV](captions-chosen-for-a-stream-that-is-passed-on-are-not-shown.md) | casting | low | done 2026-12-30 (ADR 361) |
 | [A jump back in an item that is over on a TV lands too early once silences were cut](a-jump-back-in-an-item-that-is-over-on-a-tv-lands-too-early.md) | casting | medium | open 2026-12-29 |
 | [A jump while a Chromecast opens an item is kept in the time of the TV](a-jump-while-a-tv-opens-an-item-is-kept-in-the-tvs-time.md) | casting | medium | open 2026-12-30 |
 | [When sending an item again for a new choice fails, it waits and is not tried once more](a-tv-that-lost-the-item-over-a-new-choice-is-not-tried-again.md) | casting | low | open 2026-12-29 |
