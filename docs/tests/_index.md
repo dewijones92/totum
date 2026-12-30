@@ -2993,12 +2993,8 @@ chain, from the download manager down, over a site that has only films.
 |---|---|---|
 | The keys in a table that never changes; a page of the Library belongs to one part; own icon, colour and themed layer; the settings search finds each once; what opens under the kid lock; an unknown key, none, and a part that is not set up are refused; how many icons stand beside each other | JVM unit | `:app` `TotumPartTest` |
 | With every part set up (karaoke, Jellyfin, a trip, Kid TV and the rest): every page, and Ask, opens from its key and offers its icon, the kids' corner a locked one too; every part is in the Library exactly once, cards and grid counted together; one that is not set up is not there; a long press; back inside Totum; the kid lock; a link never locks; pictures `parts-*` | instrumented | `:app` `EveryPartOpensTest` |
-<<<<<<< HEAD
-| With no page of Totum open: Stats and the clock from their icons, a page from a link, and every part with a screen of its own from a link, which offers its icon there (the recorder's small dialog does not); back is the home screen each time; the icon's door is shut to others; the kids' corner's locked icon starts the games locked; a link with an unknown key opens Totum, and it says so, with nothing of Totum open too. The recorder can be red here because of a [known fault](../todos/the-recorders-window-is-lost-as-it-opens.md) | instrumented | `:app` `APartOpensLikeItsOwnAppTest` |
-| The browser opens in front of Totum by every way; where it is not installed, its icon shows the Library, says so and fetches nothing; the kid lock; picture `parts-browser-long-press` | instrumented | `:app` `TheBrowserIsAPartOfTotumTest` |
-=======
 | With no page of Totum open: Stats and the clock from their icons, a page from a link, and every part with a screen of its own from a link, which offers its icon there (the recorder's small dialog does not); back is the home screen each time; the icon's door is shut to others; the kids' corner's locked icon starts the games locked; a link with an unknown key opens Totum, and it says so, with nothing of Totum open too. | instrumented | `:app` `APartOpensLikeItsOwnAppTest` |
->>>>>>> origin/main
+| The browser opens in front of Totum by every way; where it is not installed, its icon shows the Library, says so and fetches nothing; the kid lock; picture `parts-browser-long-press` | instrumented | `:app` `TheBrowserIsAPartOfTotumTest` |
 | The clock's icon names a running, paused or ended timer; all icons drawn, in colour and themed; picture `parts-home-icons` | instrumented | `:app` `WhatThePartIconsLookLikeTest` |
 | A part is found in the settings search by its name and opens | instrumented | `:app` `ASettingsSearchPickLandsOnItsRowTest` |
 
