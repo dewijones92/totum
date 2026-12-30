@@ -428,7 +428,7 @@ class CastStreamServerOriginalTest {
         assertEquals("1\n00:00:01,000 --> 00:00:02,500\nHelo\n", String(get(beside.url).second))
         assertEquals(beside.url, asked(load.url, "HEAD", "getCaptionInfo.sec" to "1").getHeaderField("CaptionInfo.sec"))
         assertNull(asked(load.url, "HEAD").getHeaderField("CaptionInfo.sec"))
-        assertTrue(server.hasSubtitlesBeside("a"))
+        assertEquals(0, server.captionsOf("a")?.shown)
     }
 
     @Test
@@ -437,7 +437,10 @@ class CastStreamServerOriginalTest {
 
         assertNotNull(load.file)
         assertNull(load.subtitles)
-        assertTrue(server.hasSubtitlesBeside("a"))
+        val captions = checkNotNull(server.captionsOf("a"))
+        assertNull(captions.shown)
+        assertEquals(0, captions.shownFor("cy"))
+        assertNull("a language it does not have", captions.shownFor("fr"))
     }
 
     @Test

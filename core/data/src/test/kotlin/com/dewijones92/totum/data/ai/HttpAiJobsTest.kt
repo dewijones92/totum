@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.ai
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.ask.JOB_LOST_MESSAGE
@@ -14,9 +15,11 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class HttpAiJobsTest {
 
@@ -63,6 +66,21 @@ class HttpAiJobsTest {
         server.enqueue(status("running"))
         server.enqueue(status("failed", ""","error":"claude said no""""))
         assertEquals(AskOutcome.Failed("❌ claude said no"), run())
+    }
+
+    @Test
+    fun `why a job failed is not in the log, because it can quote what was asked`() = runTest {
+        val before = Diag.sink
+        val logged = CopyOnWriteArrayList<String>()
+        Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
+        try {
+            server.enqueue(status("failed", ""","error":"no structured answer: Alcobar beats Sollner""""))
+            run()
+        } finally {
+            Diag.sink = before
+        }
+        assertTrue(logged.toString(), logged.any { "FAILED: 43 characters" in it })
+        assertFalse(logged.toString(), logged.any { "Alcobar" in it })
     }
 
     @Test

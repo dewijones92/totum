@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Backlog
@@ -19,6 +19,15 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [Skip silences does not say that it leaves the sound of a film alone](skip-silences-does-not-say-that-it-leaves-a-films-sound-alone.md) | casting | low | open 2026-12-29 |
+| [Captions chosen for a stream that is only passed on are not shown on a TV](captions-chosen-for-a-stream-that-is-passed-on-are-not-shown.md) | casting | low | open 2026-12-29 |
+| [A jump back in an item that is over on a TV lands too early once silences were cut](a-jump-back-in-an-item-that-is-over-on-a-tv-lands-too-early.md) | casting | medium | open 2026-12-29 |
+| [A jump while a Chromecast opens an item is kept in the time of the TV](a-jump-while-a-tv-opens-an-item-is-kept-in-the-tvs-time.md) | casting | medium | open 2026-12-30 |
+| [When sending an item again for a new choice fails, it waits and is not tried once more](a-tv-that-lost-the-item-over-a-new-choice-is-not-tried-again.md) | casting | low | open 2026-12-29 |
+| [The Totum app on a TV shows no captions](the-tv-app-shows-no-captions.md) | casting | medium | open 2026-12-29 |
+| [Over AirPlay everything plays at normal speed](airplay-always-plays-at-normal-speed.md) | casting | low | open 2026-12-29 |
+| [The Pi does not skip the intro or outro that is set for a show](the-pi-does-not-skip-the-intro-set-for-a-show.md) | pi | medium | open 2026-12-29 |
+| [The PC page does not fade with the sleep timer](the-pc-page-does-not-fade-with-the-sleep-timer.md) | casting | low | open 2026-12-29 |
 | [🎥 The recorder's window is now and then lost as it opens](the-recorders-window-is-lost-as-it-opens.md) | recorder | high | done 2026-12-30 (ADR 135 amended; not seen on a real phone) |
 | [Actions at the top of a long list scroll away](actions-at-the-top-of-a-long-list-scroll-away.md) | ui | medium | done 2026-12-28 (ADR 326; the queue was ADR 325) |
 | [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
@@ -380,7 +389,7 @@ command).
 - [✨ Ask about anything, as a chat that knows your taste](ask-everything.md) — done 2026-11-01 (ADR 109; chats kept across restarts the same day)
 - [📺 Totum TV is found, and opens, while something else is on the TV](totum-tv-found-while-something-else-is-open.md) — done 2026-12-26, not tried on a real TV yet (ADR 297)
 - [🖼️ Photos on every nearby device, Totum TV first, and the album picture with a song](totum-tv-photos-and-album-pictures.md) — open, the first pull request after Totum TV (ADR 297)
-- [📺 A far Totum TV plays its own queue from the Pi](a-far-totum-tv-plays-from-the-pi.md) — open: the gate is written, nothing is deployed (ADR 332)
+- [📺 A far Totum TV plays its own queue from the Pi](a-far-totum-tv-plays-from-the-pi.md) — open: the gate and the Pi's part run, no phone can let a TV in yet (ADR 332)
 - [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open: written, to try on a real TV (ADR 324)
 - [📺 Totum TV receives more from other apps](totum-tv-receives-more-from-other-apps.md) — open: other people's apps to try, photos, no gaps (ADR 315)
 - [📌 The clock's padlock can also keep Totum open](clock-lock-can-also-keep-the-app-open.md) — open (ADR 337)

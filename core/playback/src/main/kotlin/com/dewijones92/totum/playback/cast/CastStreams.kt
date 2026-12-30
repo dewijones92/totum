@@ -19,6 +19,8 @@ import com.dewijones92.totum.playback.EXTRA_VIDEO_LADDER
 import com.dewijones92.totum.playback.PhoneFolders
 import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
+import com.dewijones92.totum.playback.SilenceMode
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
@@ -36,6 +38,8 @@ internal class CastStreams(
     boost: () -> VolumeBoost,
     skipSilence: () -> Boolean,
     newCutter: () -> SilenceCuttingAudioProcessor,
+    silenceMode: () -> SilenceMode = { SilenceMode.DEFAULT },
+    private val silences: SilencesChosen = SilencesChosen(),
     host: CastHost,
     tvs: CastTvPort,
     refusals: CodecRefusals = CodecRefusals(),
@@ -75,6 +79,10 @@ internal class CastStreams(
         pictures = PhonePictureEngines(context),
     )
 
+    val held: HeldThere =
+        HeldThere(server, silences) { MadeWith(SoundSettings(boost = boostNow()), silenceMode()) }
+            .also { server.firstSound = it }
+
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?
         get() = server.onTvNotStarting
         set(value) {
@@ -101,11 +109,20 @@ internal class CastStreams(
 
     fun timelineFor(mediaId: String): CastTimeline? = server.timelineFor(mediaId)
 
+    fun leaveItsPieces(mediaId: String, tvMs: Long): Long = server.leaveItsPieces(mediaId, tvMs)
+
+    /** What a device was sent of it at another time says nothing about what it is sent now. */
+    fun startsAfresh(mediaId: String) {
+        server.leaveItsPieces(mediaId, tvMs = 0)
+        held.startsAfresh(mediaId)
+    }
+
     fun stepDown(mediaId: String): CastStep? = server.stepDown(mediaId)
 
     fun urlFor(item: MediaItem): String? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
-        return server.urlFor(item.toCastItem(uri))
+        held.madeHere(item.mediaId)
+        return server.urlFor(item.toCastItem(uri)).also { held.opened(item.mediaId) }
     }
 
     fun urlForChromecast(item: MediaItem): String? {
@@ -137,10 +154,9 @@ internal class CastStreams(
         takes: TakesFiles = TakesFiles { TakesFile.As(it.type) },
         onlyFromThePhone: Boolean = false,
         to: String? = NEARBY,
-        subtitleLanguage: String? = null,
     ): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
-        val castItem = item.toCastItem(uri, subtitleLanguage)
+        val castItem = item.toCastItem(uri, held.captions)
         val shows = { url: String -> showsAPicture(item, castItem, url) }
         var walk: SendingWalk? = null
         val routed = publicRoute.takeUnless { onlyFromThePhone }.routedStream(
@@ -151,12 +167,14 @@ internal class CastStreams(
             onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
             format = format,
         ) {
+            held.madeHere(item.mediaId)
             if (to == null) {
                 server.urlFor(castItem, format)
             } else {
                 server.walk(WantedThere(castItem, to, format, takes, shows)).also { walk = it }.url
             }
         } ?: return null
+        held.opened(item.mediaId)
         val there = walk ?: return NearbyStream(routed.url, routed.direct, shows(routed.url))
         return NearbyStream(routed.url, routed.direct, there.picture) { title, startAtMs ->
             checkNotNull(there.load(title, startAtMs)) { "a way that has an address can be loaded" }
@@ -172,8 +190,6 @@ internal class CastStreams(
     fun chooseSound(receiver: String, choice: SoundSent) = server.chooseSound(receiver, choice)
 
     fun boostSwitched(mediaId: String): Unit = server.boostSwitched(mediaId)
-
-    fun hasSubtitlesBeside(mediaId: String): Boolean = server.hasSubtitlesBeside(mediaId)
 
     fun refusedThere(mediaId: String): String? = server.refusedThere(mediaId)
 
@@ -196,6 +212,8 @@ internal class CastStreams(
                 "serving of it (and its silence timeline) is released",
         )
         server.release(mediaId)
+        held.madeAtHome(mediaId)
+        held.opened(mediaId)
         tvPort.sendings(mediaId)?.apply {
             begin(mediaId)
             about(mediaId) { copy(from = ComesFrom.PI) }
@@ -206,8 +224,13 @@ internal class CastStreams(
 
     fun stopAll() {
         server.stopAll()
+        held.forgetAll()
         publicRoute?.endAll()
     }
+
+    /** The item has the choice for silences of the moment it was made. What was switched since then counts more. */
+    private fun MediaItem.toCastItem(uri: String, subtitleLanguage: String? = null): CastItem =
+        asCastItem(uri, subtitleLanguage).let { it.copy(skipsSilence = silences.of(mediaId) ?: it.skipsSilence) }
 
     companion object {
         const val PORT: Int = CastStreamServer.DEFAULT_PORT
@@ -215,7 +238,7 @@ internal class CastStreams(
     }
 }
 
-private fun MediaItem.toCastItem(uri: String, subtitleLanguage: String? = null): CastItem {
+private fun MediaItem.asCastItem(uri: String, subtitleLanguage: String?): CastItem {
     val extras = requestMetadata.extras
     val listening = extras?.getBoolean(EXTRA_AUDIO_ONLY) == true
     return CastItem(

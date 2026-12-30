@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -23,10 +24,12 @@ class EverySoundReachesTheTvAsAacTest {
 
     private class Collect : TranscodeSink {
         val segments = sortedMapOf<Int, ByteArray>()
+        val sourceEndsUs = ArrayList<Long>()
         override fun waitWhileAhead(segment: Int) = Unit
         override fun stale(): Boolean = false
         override fun publish(segment: Int, bytes: ByteArray, tvEndUs: Long, sourceEndUs: Long) {
             segments[segment] = bytes
+            sourceEndsUs += sourceEndUs
         }
         override fun ended(tvEndUs: Long) = Unit
     }
@@ -69,6 +72,18 @@ class EverySoundReachesTheTvAsAacTest {
         assertAsLongAndNotSilent(heard)
     }
 
+    @Test(timeout = 120_000)
+    fun aPauseIsCountedWhereItIsAndNothingIsMissingAtTheEnd() {
+        val file = tone("tone-pause.wav", rate = 48_000, bits = 16, seconds = 12, silentMs = 4_200..8_200)
+        val cutter = { SilenceCuttingAudioProcessor() }
+        val sink = Collect()
+
+        transcode(MediaCodecAudioEngine(context, uriOf(file), file.name, { VolumeBoost.AUTO }, cutter), file, sink)
+
+        assertEquals("the first piece ends before the pause", FRAMES * 1_024 / 48.0, sink.sourceEndsUs[0] / 1e3, 60.0)
+        assertEquals("the last piece ends with the item", 12_000.0, sink.sourceEndsUs.last() / 1e3, 200.0)
+    }
+
     private fun assertHeard(asset: String) {
         val file = File(context.cacheDir, "sent-$asset")
         instrumentation.context.assets.open(asset).use { input -> file.outputStream().use { input.copyTo(it) } }
@@ -82,12 +97,9 @@ class EverySoundReachesTheTvAsAacTest {
     }
 
     private fun sent(file: File): Heard {
-        val engine = MediaCodecAudioEngine(context, Uri.fromFile(file).toString(), file.name, { VolumeBoost.OFF }, null)
-        val probed = engine.probe()
-        val format = AacFormat(probed.sampleRate, probed.channels, aacLc(probed.sampleRate, probed.channels))
+        val engine = MediaCodecAudioEngine(context, uriOf(file), file.name, { VolumeBoost.OFF }, null)
         val sink = Collect()
-        engine.transcode(TranscodePlan(format, FRAMES, 0, file.name, 0, probed.durationUs), sink)
-        engine.close()
+        val (format, probed) = transcode(engine, file, sink)
         val made = File(context.cacheDir, "${file.name}.mp4")
         made.outputStream().use { out ->
             out.write(Fmp4Aac.init(format))
@@ -95,6 +107,16 @@ class EverySoundReachesTheTvAsAacTest {
         }
         return Heard(firstChannelOf(made), probed.sampleRate, probed.durationUs)
     }
+
+    private fun transcode(engine: AudioEngine, file: File, sink: TranscodeSink): Pair<AacFormat, AudioProbe> {
+        val probed = engine.probe()
+        val format = AacFormat(probed.sampleRate, probed.channels, aacLc(probed.sampleRate, probed.channels))
+        engine.transcode(TranscodePlan(format, FRAMES, 0, file.name, 0, probed.durationUs), sink)
+        engine.close()
+        return format to probed
+    }
+
+    private fun uriOf(file: File) = Uri.fromFile(file).toString()
 
     private fun firstChannelOf(file: File): List<Short> {
         val extractor = castExtractor(context, Uri.fromFile(file))
@@ -120,8 +142,14 @@ class EverySoundReachesTheTvAsAacTest {
         return heard
     }
 
-    private fun tone(name: String, rate: Int, bits: Int): File {
-        val frames = rate * TONE_SECONDS
+    private fun tone(
+        name: String,
+        rate: Int,
+        bits: Int,
+        seconds: Int = TONE_SECONDS,
+        silentMs: IntRange = IntRange.EMPTY,
+    ): File {
+        val frames = rate * seconds
         val frameBytes = bits / 8 * 2
         val bytes = ByteBuffer.allocate(WAV_HEADER + frames * frameBytes).order(ByteOrder.LITTLE_ENDIAN)
         bytes.put("RIFF".toByteArray()).putInt(WAV_HEADER - 8 + frames * frameBytes).put("WAVEfmt ".toByteArray())
@@ -129,7 +157,8 @@ class EverySoundReachesTheTvAsAacTest {
         bytes.putShort(frameBytes.toShort()).putShort(bits.toShort())
         bytes.put("data".toByteArray()).putInt(frames * frameBytes)
         repeat(frames) { n ->
-            val value = (sin(2 * PI * TONE_HZ * n / rate) * HALF_LOUD).toInt()
+            val loud = if ((n * 1_000L / rate).toInt() in silentMs) 0 else HALF_LOUD
+            val value = (sin(2 * PI * TONE_HZ * n / rate) * loud).toInt()
             repeat(2) {
                 if (bits == 24) bytes.put(0)
                 bytes.putShort(value.toShort())

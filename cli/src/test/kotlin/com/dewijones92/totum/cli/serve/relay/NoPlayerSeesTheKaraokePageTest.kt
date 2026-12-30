@@ -16,7 +16,7 @@ import com.dewijones92.totum.cli.serve.speakers.MpvPlayer
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.testing.TestPorts
-import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.PatientUpstream
