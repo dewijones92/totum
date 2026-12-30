@@ -780,6 +780,9 @@
     <string name="settings_youtube_alerts_summary">The \"YouTube subscriptions · N new\" notification. Groups have their own 🔔 on each group\'s page</string>
     <string name="settings_podcast_alerts">New-episode notifications</string>
     <string name="settings_podcast_alerts_summary">A notification when a podcast you follow has a new episode</string>
+    <string name="alerts_refused_all">🔕 Android lets Totum show no notifications, so neither of these comes.</string>
+    <string name="alerts_refused_kind">🔕 These are switched off in Android\'s own settings, so neither comes. There they are called: %1$s</string>
+    <string name="alerts_refused_allow">Allow them</string>
     <string name="settings_import_export">Import / export subscriptions</string>
     <string name="import_export_title">Import / export</string>
     <string name="import_export_import_section">Import subscriptions</string>

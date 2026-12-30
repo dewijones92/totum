@@ -122,7 +122,7 @@ public class NewContentNotifier(
 
     internal companion object {
         const val SUMMARY_ID = 1
-        private const val CHANNEL_ID = "new_content"
+        const val CHANNEL_ID = "new_content"
         private const val GROUP_KEY = "com.dewijones92.totum.NEW_CONTENT"
 
         fun keyOf(source: MediaSource) = NoticeKey(NoticeKind.NEW_CONTENT, source.id.value)
