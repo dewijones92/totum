@@ -78,6 +78,7 @@ internal class HomeWay(
     override fun sentAway(answer: UpnpAnswer): Boolean = answer.status == Http.UNAUTHORIZED
 
     /** What went wrong is told without the reason in words, for those name the address. */
+    @Suppress("SwallowedException")
     private fun UpnpHttp.say(name: String, says: List<Pair<String, String>>): UpnpAnswer = try {
         post(
             "$base/screen/$name",

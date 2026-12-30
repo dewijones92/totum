@@ -58,8 +58,10 @@ internal class PretendHome : AutoCloseable {
 
     fun send(command: String) = link.send(TV_ID, command)
 
-    fun plays(number: Long, positionMs: Long = 0L, title: String = "A song from home") =
-        send(loadCommand(ScreenLoad(number, RoutedStream("/c/home/$number.mpd"), positionMs, true, 1f, title, null)))
+    fun plays(number: Long, positionMs: Long = 0L, title: String = "A song from home") {
+        val stream = RoutedStream("/c/home/$number.mpd", direct = false)
+        send(loadCommand(ScreenLoad(number, stream, positionMs, true, 1f, title, null)))
+    }
 
     override fun close() = server.stop()
 

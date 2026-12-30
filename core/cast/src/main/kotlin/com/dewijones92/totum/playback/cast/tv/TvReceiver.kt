@@ -75,6 +75,7 @@ public class TvReceiver(
             synchronized(this) {
                 Diag.log(TAG, "dewidebug what plays comes from home now [a phone was here=${session != null}]")
                 others.aPhoneComes()
+                pairing.cancel()
                 session?.leave()
             }
             draw()
