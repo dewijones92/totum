@@ -269,7 +269,7 @@ internal class BackAndForwardTest(withUBlock: Boolean) : BrowserTest(withUBlock)
         private const val SETTLES_MS = 1_500L
 
         @JvmStatic
-        @Parameterized.Parameters(name = "with uBlock {0}")
-        fun ways() = listOf(true, false)
+        @Parameterized.Parameters(name = "with uBlock {0}, {index}")
+        fun ways() = List(5) { listOf(true, false) }.flatten()
     }
 }
