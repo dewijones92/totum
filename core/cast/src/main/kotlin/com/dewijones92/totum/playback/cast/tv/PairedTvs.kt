@@ -5,9 +5,16 @@ import java.util.concurrent.ConcurrentHashMap
 
 public data class RememberedTv(val id: String, val name: String, val host: String, val port: Int)
 
-/** A TV this phone is paired with. Without a [stay] nobody has said yet whose TV it is, and it stays. */
-public class PairedTv(public val secret: String, public val stay: TvStay?) {
-    override fun toString(): String = "PairedTv($stay)"
+/**
+ * A TV this phone is paired with. The [stay] is what the TV has heard. Without one it stays. What a person [said] about
+ * it since is on its way, and goes with every call until the TV answers one: before that no visit has begun.
+ */
+public class PairedTv(
+    public val secret: String,
+    public val stay: TvStay?,
+    public val said: StayChoice? = null,
+) {
+    override fun toString(): String = "PairedTv($stay, said=$said)"
 }
 
 /** The TVs this phone is paired with. One whose visit is over is forgotten when it is next looked at. */
@@ -28,7 +35,11 @@ public abstract class PairedTvs(private val clock: () -> Long) {
 
     public fun secretFor(tvId: String): String? = known(tvId)?.secret
 
+    /** As the TV knows it. */
     public fun stayOf(tvId: String): TvStay? = known(tvId)?.stay
+
+    /** As a person said it last, whether the TV has heard it or not. Null when nobody was asked or answered. */
+    public fun choiceFor(tvId: String): StayChoice? = known(tvId)?.let { it.said ?: it.stay?.choice }
 
     public fun remembered(): List<RememberedTv> = places().filter { known(it.id) != null }
 
@@ -38,9 +49,17 @@ public abstract class PairedTvs(private val clock: () -> Long) {
     }
 
     public fun answer(tvId: String, choice: StayChoice) {
-        val secret = secretFor(tvId) ?: return
-        write(tvId, PairedTv(secret, choice.from(clock())))
-        Diag.log(TAG, "dewidebug whose TV $tvId is: $choice")
+        val tv = known(tvId) ?: return
+        write(tvId, PairedTv(tv.secret, tv.stay, said = choice))
+        Diag.log(TAG, "dewidebug whose TV $tvId is: $choice; the TV hears it with the next call")
+    }
+
+    /** The TV answered a call that told it [choice]. A visit begins there and then, so here too. */
+    internal fun heard(tvId: String, choice: StayChoice?) {
+        val tv = known(tvId)?.takeIf { choice != null && it.said == choice } ?: return
+        val stay = tv.stay?.takeIf { it.choice == choice } ?: choice?.from(clock())
+        write(tvId, PairedTv(tv.secret, stay))
+        Diag.log(TAG, "dewidebug the TV $tvId has heard whose it is: $choice")
     }
 
     private fun known(tvId: String): PairedTv? {

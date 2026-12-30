@@ -67,8 +67,9 @@ internal class TvBesideAPhone : AutoCloseable {
         receiver.tick()
     }
 
-    fun isOffFor(hours: Double) {
+    fun isOffFor(hours: Double, meanwhile: () -> Unit = {}) {
         receiver.stop()
+        meanwhile()
         goneByMs += (hours * MS_PER_HOUR).toLong()
         startsAgain()
     }

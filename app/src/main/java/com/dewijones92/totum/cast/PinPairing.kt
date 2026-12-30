@@ -55,7 +55,7 @@ internal class PinPairing(
     suspend fun paired(device: DiscoveredDevice): HapCredentials? {
         when {
             !isPaired(device) -> askFor(device)
-            device.protocol == DiscoveredProtocol.TOTUM_TV && tvs.stayOf(device.deviceId.orEmpty()) == null ->
+            device.protocol == DiscoveredProtocol.TOTUM_TV && tvs.choiceFor(device.deviceId.orEmpty()) == null ->
                 askWhoseTv(device)
         }
         return if (device.protocol == DiscoveredProtocol.AIRPLAY) credentials.of(device) else null

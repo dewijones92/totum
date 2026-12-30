@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -116,11 +117,32 @@ class AVisitedTvForgetsTest {
     }
 
     @Test
-    fun `a visit becomes one's own TV when the phone says so`() {
-        home.pair(StayChoice.VISIT)
-        home.paired.answer(TV_ID, StayChoice.MINE)
+    fun `just visiting, said while the TV is off, waits for the TV and only then begins`() {
+        home.pair()
+        home.paired.answer(TV_ID, StayChoice.VISIT)
+        home.isOffFor(hours = 25.0) { assertFalse(runSuspend { home.control().reachable() }) }
+
+        assertNotNull("the phone can still tell it", home.paired.secretFor(TV_ID))
+        assertNull("no visit has begun, so no end is named", home.paired.stayOf(TV_ID))
+        assertNull(home.memory.phones().single().visit)
         comes().release()
         waits()
+
+        assertNotNull(home.memory.phones().single().visit)
+        assertTrue(home.paired.stayOf(TV_ID) is TvStay.Visit)
+        home.hoursGoBy(6.1)
+        assertNothingIsLeft()
+    }
+
+    @Test
+    fun `my TV, said while a visited TV is off, is heard with the next call`() {
+        home.pair(StayChoice.VISIT)
+        home.paired.answer(TV_ID, StayChoice.MINE)
+        home.isOffFor(hours = 5.0)
+        assertTrue("the TV still takes it for a visit", home.paired.stayOf(TV_ID) is TvStay.Visit)
+        comes().release()
+        waits()
+        assertEquals(TvStay.Mine, home.paired.stayOf(TV_ID))
 
         home.hoursGoBy(HOURS_OF_A_YEAR)
 

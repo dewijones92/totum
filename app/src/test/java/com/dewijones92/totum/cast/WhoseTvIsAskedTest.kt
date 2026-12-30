@@ -4,7 +4,6 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.cast.tv.StayChoice
-import com.dewijones92.totum.playback.cast.tv.TvStay
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,7 +67,8 @@ class WhoseTvIsAskedTest {
         advanceUntilIdle()
 
         assertNull("not asked again", controller.pairingState.value)
-        assertEquals(TvStay.Mine, tvs.stayOf("tv-1"))
+        assertEquals(StayChoice.MINE, tvs.choiceFor("tv-1"))
+        assertNull("the TV has not heard it yet", tvs.stayOf("tv-1"))
         assertEquals(2, playback.nearbyConnects.size)
     }
 
@@ -83,7 +83,7 @@ class WhoseTvIsAskedTest {
         advanceUntilIdle()
 
         assertEquals(listOf(totumTv), playback.nearbyConnects.map { it.first })
-        assertNull(tvs.stayOf("tv-1"))
+        assertNull(tvs.choiceFor("tv-1"))
         assertEquals("a secret", tvs.secretFor("tv-1"))
         controller.connect(totumTv)
         advanceUntilIdle()

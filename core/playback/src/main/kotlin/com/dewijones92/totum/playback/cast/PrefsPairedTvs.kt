@@ -8,6 +8,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.tv.PairedTv
 import com.dewijones92.totum.playback.cast.tv.PairedTvs
 import com.dewijones92.totum.playback.cast.tv.RememberedTv
+import com.dewijones92.totum.playback.cast.tv.StayChoice
 import com.dewijones92.totum.playback.cast.tv.TvStay
 import java.util.UUID
 
@@ -30,8 +31,10 @@ public class PrefsPairedTvs(
 
     override fun read(tvId: String): PairedTv? {
         val secret = prefs.getString(TV + tvId, null) ?: return null
-        val said = prefs.getString(STAY + tvId, null) ?: return PairedTv(secret, stay = null)
-        return PairedTv(secret, if (said == MINE) TvStay.Mine else TvStay.Visit(said.toLongOrNull() ?: 0L))
+        val stay = prefs.getString(STAY + tvId, null)
+            ?.let { if (it == MINE) TvStay.Mine else TvStay.Visit(it.toLongOrNull() ?: 0L) }
+        val said = prefs.getString(SAID + tvId, null)
+        return PairedTv(secret, stay, StayChoice.entries.firstOrNull { it.name == said })
     }
 
     override fun write(tvId: String, tv: PairedTv): Unit = prefs.edit {
@@ -41,6 +44,7 @@ public class PrefsPairedTvs(
             TvStay.Mine -> putString(STAY + tvId, MINE)
             is TvStay.Visit -> putString(STAY + tvId, stay.untilMs.toString())
         }
+        putString(SAID + tvId, tv.said?.name)
     }
 
     override fun forget(tvId: String) {
@@ -48,6 +52,7 @@ public class PrefsPairedTvs(
             remove(TV + tvId)
             remove(PLACE + tvId)
             remove(STAY + tvId)
+            remove(SAID + tvId)
         }
         Diag.log(TAG, "dewidebug this phone forgot the TV $tvId")
     }
@@ -71,6 +76,7 @@ public class PrefsPairedTvs(
         const val TV = "tv_"
         const val PLACE = "place_"
         const val STAY = "stay_"
+        const val SAID = "said_"
         const val MINE = "mine"
         const val PLACE_PARTS = 3
         const val TAG = "tv-receiver"

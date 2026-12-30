@@ -111,12 +111,16 @@ public class TotumTvControl private constructor(
             is ScreenPort.None -> return given.why
         }
         val before = phone.link.screen(tvId)?.tab
-        val said = calls.invite(paired.phoneId, secret, port, paired.stayOf(tvId)?.choice) {
+        val whose = paired.choiceFor(tvId)
+        val said = calls.invite(paired.phoneId, secret, port, whose) {
             key = it
             phone.guests.expect(tvId, it)
         }
         return when (said) {
-            is TvAnswer.Yes -> if (saysHello(before)) null else noHello
+            is TvAnswer.Yes -> {
+                paired.heard(tvId, whose)
+                if (saysHello(before)) null else noHello
+            }
             is TvAnswer.No -> {
                 if (said.why == TvRefusal.NOT_PAIRED) paired.forget(tvId)
                 wordsFor(said)
