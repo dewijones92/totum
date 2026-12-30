@@ -920,6 +920,7 @@ class TargetsRepository(
 
     /** The tap may have waited for a network, and somebody may use the device by now. */
     suspend fun switchOffFromItsNotice(id: String, tappedMsAgo: Long): OffFromTheNotice {
+        if (pi == null) return OffFromTheNotice.NotOff("❌ No home server set")
         val onFor = whatItIsOnFor(id)
         Diag.log("targets", "$id: switch off tapped on its notice ${tappedMsAgo}ms ago; on for ${onFor ?: "not known"}")
         return when {
