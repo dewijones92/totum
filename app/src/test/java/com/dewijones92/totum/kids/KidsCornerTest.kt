@@ -286,6 +286,51 @@ class KidsCornerTest {
     }
 
     @Test
+    fun `a size of the story outlives the app, and the log says neither which nor which way`() {
+        val about = corner.diagnostics
+        val one = setOf(Language.ENGLISH)
+        fun plays(vararg what: InPlace): List<String> {
+            corner.byHand("test") { it.resize(Movement.DRAG, Step.THIRD, one) }
+            Breadcrumbs.clear()
+            repeat(2) {
+                corner.follows { it.entering(Stop.TOWER, one) }
+                what.forEach { how -> corner.follows { it.during(Stop.TOWER, how, one) } }
+                corner.follows { it.finished(Stop.TOWER, one) }
+            }
+            return Breadcrumbs.snapshot().filter { it.tag == KidsCorner.TAG }.map { it.message }.distinct()
+        }
+        fun opened() = KidsCorner(store, lock, SilentKidsVoice()).progress.value.size(Movement.DRAG, one).step
+        val up = plays(InPlace.TOUCH)
+        assertEquals(Step.FOURTH, opened())
+        val down = plays(InPlace.TOUCH, InPlace.HELP)
+        assertEquals(Step.FIRST, opened())
+        assertEquals(listOf("a size moved by itself"), up)
+        assertEquals(up, down)
+        assertEquals(about, corner.diagnostics)
+    }
+
+    @Test
+    fun `the first time alone moves nothing where the games stand higher, and the log says nothing`() {
+        val every = Language.entries.toSet()
+        corner.byHand("test") { goes ->
+            every.fold(goes) { so, language -> so.set(Skill.of(Game.FIND, language), Step.THIRD) }
+        }
+        fun log() = Breadcrumbs.snapshot().count { it.message == "a size moved by itself" }
+        fun plays(what: InPlace) {
+            corner.follows { it.entering(Stop.TOWER, every) }
+            listOf(InPlace.TOUCH, what).forEach { how -> corner.follows { it.during(Stop.TOWER, how, every) } }
+            corner.follows { it.finished(Stop.TOWER, every) }
+        }
+        Breadcrumbs.clear()
+        plays(InPlace.TOUCH)
+        assertEquals(Size(Step.THIRD, alone = 1), corner.progress.value.sizes[Movement.DRAG])
+        assertEquals("nothing moved", 0, log())
+        plays(InPlace.HELP)
+        assertEquals(Step.SECOND, corner.progress.value.sizes[Movement.DRAG]?.step)
+        assertEquals("it moved", 1, log())
+    }
+
+    @Test
     fun `a visit is over after the minutes that were chosen, and starting again begins a new one`() {
         var now = 0L
         val page = KidsCorner(store, lock, SilentKidsVoice(), now = { now })

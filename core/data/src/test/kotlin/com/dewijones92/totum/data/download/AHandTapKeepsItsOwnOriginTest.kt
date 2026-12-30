@@ -68,7 +68,7 @@ class AHandTapKeepsItsOwnOriginTest {
         store.answer.complete(Unit)
         runCurrent()
 
-        assertEquals(DownloadOrigin.HAND, DownloadNotes(File(temp.root, "download-notes.txt")).originOf(id))
+        assertEquals(DownloadOrigin.HAND, notesIn(temp.root).originOf(id))
         scope.cancel()
     }
 
@@ -86,7 +86,7 @@ class AHandTapKeepsItsOwnOriginTest {
         store.answer.complete(Unit)
         runCurrent()
 
-        assertEquals(DownloadOrigin.WIFI_ONLY, DownloadNotes(File(temp.root, "download-notes.txt")).originOf(id))
+        assertEquals(DownloadOrigin.WIFI_ONLY, notesIn(temp.root).originOf(id))
         scope.cancel()
     }
 }

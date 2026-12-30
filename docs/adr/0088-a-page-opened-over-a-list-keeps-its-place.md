@@ -2,7 +2,7 @@
 title: A page opened over a list keeps the list's place
 kind: adr
 status: accepted
-updated: 2026-10-24
+updated: 2026-12-29
 ---
 
 # 88. A page opened over a list keeps the list's place
@@ -29,6 +29,11 @@ place (July, a `SaveableStateHolder` per tab), and the Videos feed had its own h
   stack keeps one per page, with its holder outside `key(page)`.
 - Search and Settings had no system back for their pages (back closed the whole search, or jumped to the Library
   home); they now pass `onBack`.
+- **A page that is covered does not hear Back** (2026-12-29). Every page in a tab, and every page the shell opens over the
+  tabs, uses `PageBackHandler` (`ui/common`): it is off while the player, the Shorts reel or a page of the shell is over
+  it. Android asks the handler that was registered last, and the tabs are laid out after what covers them, so after
+  picture-in-picture, or when Android had restored the app, Back closed the hidden page and left the player open.
+  "Covered" is what can be seen: a player that was asked for with nothing playing covers nothing.
 - Logged: `[place] <list> kept while a page is open over it`, `[nav] back closes the page over <list>`.
 
 ## Consequences
@@ -40,3 +45,5 @@ place (July, a `SaveableStateHolder` per tab), and the Videos feed had its own h
 - Test: `ListThenDetailTest` (instrumented) — scrolled to row 40, a page opened and closed, back at row 40 (row 0
   before); system back closes the page and keeps the place. Checked on the emulator: search, scroll to the videos,
   go to a channel, back: the same rows on screen.
+- Test: `BackClosesWhatIsInFrontTest` (instrumented) for Back with a page under the player; `BackHandlerArchitectureTest`
+  (JVM) names the only files that may ask Android for Back themselves, which are those that are always in front.

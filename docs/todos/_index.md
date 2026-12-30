@@ -19,6 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [🎥 The recorder's window is now and then lost as it opens](the-recorders-window-is-lost-as-it-opens.md) | recorder | high | done 2026-12-30 (ADR 135 amended; not seen on a real phone) |
 | [Actions at the top of a long list scroll away](actions-at-the-top-of-a-long-list-scroll-away.md) | ui | medium | done 2026-12-28 (ADR 326; the queue was ADR 325) |
 | [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
 | [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | done 2026-12-28 (ADRs 201 and 303 amended; not seen on a real TV) |
@@ -52,6 +53,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [🎙️ Save the recorded words to a file](save-the-recorded-words-to-a-file.md) | kids | low | open |
 | [🔓 A hold on the padlock in the kids' games is not shown to leave the game as it is](a-hold-on-the-games-padlock-changes-nothing-else.md) | kids | medium | done 2026-12-26 |
 | [🔍 Find and count in the landscape, not on cards](the-kids-games-in-the-landscape.md) | kids | low | open |
+| [👆 The hand shows 🚂 when a cake is only looked at](the-hand-shows-the-way-on-at-a-free-step.md) | kids | low | open |
 | [🗺️ The flags on the kids' map beside a camera cut-out](the-flags-on-the-map-beside-a-camera.md) | kids | low | open |
 | [🦕 Feed the dinosaur](feed-the-dinosaur.md) | kids | low | done 2026-12-28 (ADR 317) |
 | [📌 An alarm that rings while another app is pinned cannot be stopped on the screen](an-alarm-under-another-pinned-app-cannot-be-stopped-on-screen.md) | side-quest | medium | open 2026-12-25, waits for Dewi (it changes how an alarm ends) |

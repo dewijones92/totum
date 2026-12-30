@@ -26,6 +26,15 @@ class StirringTest {
     }
 
     @Test
+    fun `it can be enough sooner, and it tells how far it is`() {
+        val once = Stirring(enough = 1f)
+        assertFalse(once.round(0.9).done)
+        assertTrue(once.round(1.1).done)
+        assertEquals(0.5f, Stirring(enough = 2f).round(1.0).share, 0.01f)
+        assertEquals(1f, once.round(2.0).share, 0f)
+    }
+
+    @Test
     fun `a finger that is lifted and put down elsewhere has not stirred`() {
         val stirred = Stirring().round(1.0)
         val again = stirred.lifted().to(spoon(0.5), middle)

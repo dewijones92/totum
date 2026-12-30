@@ -37,7 +37,7 @@ which the first download makes; it now asks the app's own folder on the same dis
 **Never a film by itself (2026-12-29, [ADR 345](../adr/0345-a-sound-only-download-never-fetches-a-film-by-itself.md)).** The queue asks for sound only.
 When yt-dlp has none by itself, the app's own signed-in route is asked, and only when that has none either the smallest film with sound is taken. A file
 far too big to be the sound of that length is stopped in its first bytes. When there is nothing smaller, nothing is fetched and the row under Failed says
-`🎬 Only a film of 1.05 GB was to be had …`, with **🎬 Fetch it anyway**. A podcast's own file is fetched however big it is.
+`🎬 There was only the whole film, 1.05 GB …`, with **🎬 Fetch it anyway**. A podcast's own file is fetched however big it is.
 
 **One fetch per item (2026-11-20, [ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md)).**
 The playing item is not fetched beside its own stream. A YouTube audio stream playing through the playback cache is its own

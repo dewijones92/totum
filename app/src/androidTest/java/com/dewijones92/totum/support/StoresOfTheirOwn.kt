@@ -9,6 +9,8 @@ import androidx.test.core.app.ApplicationProvider
 class StoresOfTheirOwn : ContextWrapper(ApplicationProvider.getApplicationContext()) {
     private val used = mutableSetOf<String>()
 
+    override fun getApplicationContext(): Context = this
+
     override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
         val own = "test-only-$name"
         used += own

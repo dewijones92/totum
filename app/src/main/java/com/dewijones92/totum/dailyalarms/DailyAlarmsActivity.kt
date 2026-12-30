@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.parts.PartOnScreen
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.theme.TotumTheme
 
 class DailyAlarmsActivity : ComponentActivity() {
@@ -33,14 +35,16 @@ class DailyAlarmsActivity : ComponentActivity() {
         )
         setContent {
             TotumTheme {
-                DailyAlarmsScreen(
-                    container.dailyAlarms,
-                    onBack = ::finish,
-                    modifier = Modifier.safeDrawingPadding(),
-                    startWithNewAlarm = startWithNewAlarm,
-                    newAlarmAsks = newAlarmAsks.intValue,
-                    teller = container.teller,
-                )
+                PartOnScreen(TotumPart.ALARMS) {
+                    DailyAlarmsScreen(
+                        container.dailyAlarms,
+                        onBack = ::finish,
+                        modifier = Modifier.safeDrawingPadding(),
+                        startWithNewAlarm = startWithNewAlarm,
+                        newAlarmAsks = newAlarmAsks.intValue,
+                        teller = container.teller,
+                    )
+                }
             }
         }
     }

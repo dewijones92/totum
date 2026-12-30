@@ -2,6 +2,7 @@ package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
@@ -20,6 +21,7 @@ import com.dewijones92.totum.innertube.auth.RefreshToken
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.queue.QueueAutoDownloader
 import com.dewijones92.totum.settings.DownloadChoice
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,10 +70,10 @@ class CancelMemoryAcrossQueueAndHomeTest {
     private fun job(id: MediaItemId, state: HomeJobState) =
         HomeJob(id.value, playable(id).toBackup(), state, audioOnly = false, bytes = 5, totalBytes = 10)
 
-    private fun home(scope: CoroutineScope) = HomeDownloads(
+    private fun home(scope: CoroutineScope, phone: DownloadManager = local) = HomeDownloads(
         api,
         PhoneSide({ tokens }, { listOf(PhoneDecoder("avc", 1080, true)) }, { true }, copyOnWifi = { true }),
-        local,
+        phone,
         Operations(),
         Notices(),
         scope,
@@ -158,6 +160,82 @@ class CancelMemoryAcrossQueueAndHomeTest {
             advanceUntilIdle()
             assertTrue("a send by hand is a fresh ask", local.cancelledByUser.value.isEmpty())
         }
+
+    @Test
+    fun `the Pi is asked to stop only when the cancel is on the disk, though it is known at once`() =
+        runTest(dispatcher) {
+            val disk = CompletableDeferred<Unit>()
+            val phone = object : DownloadManager by local {
+                override suspend fun cancelsWritten() = disk.await()
+            }
+            val home = home(backgroundScope, phone)
+            api.listed = listOf(job(film, HomeJobState.DOWNLOADING))
+            home.refresh("running")
+
+            home.cancelRunning(listOf(film), "a test")
+            runCurrent()
+
+            assertEquals(setOf(film), local.cancelledByUser.value)
+            assertEquals(emptyList<String>(), api.cancelled)
+            disk.complete(Unit)
+            runCurrent()
+            assertEquals(listOf(film.value), api.cancelled)
+        }
+
+    @Test
+    fun `one that is asked for again while its cancel is being written is not stopped`() = runTest(dispatcher) {
+        val disk = CompletableDeferred<Unit>()
+        val phone = object : DownloadManager by local {
+            override suspend fun cancelsWritten() = disk.await()
+        }
+        val home = home(backgroundScope, phone)
+        api.listed = listOf(job(film, HomeJobState.DOWNLOADING), job(control, HomeJobState.DOWNLOADING))
+        home.refresh("running")
+
+        home.cancelRunning(listOf(film, control), "a test")
+        runCurrent()
+        home.start(playable(film), DownloadChoice.Sound)
+        runCurrent()
+        disk.complete(Unit)
+        runCurrent()
+
+        assertEquals("only the other one", listOf(control.value), api.cancelled)
+    }
+
+    @Test
+    fun `one whose cancel the queue forgets, as it left the queue, is stopped all the same`() = runTest(dispatcher) {
+        val disk = CompletableDeferred<Unit>()
+        val phone = object : DownloadManager by local {
+            override suspend fun cancelsWritten() = disk.await()
+        }
+        val home = home(backgroundScope, phone)
+        api.listed = listOf(job(film, HomeJobState.DOWNLOADING))
+        home.refresh("running")
+        home.start(playable(film), DownloadChoice.Sound)
+        runCurrent()
+
+        home.cancelRunning(listOf(film), "a test")
+        runCurrent()
+        phone.forgetCancelled(listOf(film))
+        disk.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf(film.value), api.cancelled)
+    }
+
+    @Test
+    fun `a cancel right after a new wish is newer than it, though the wish is not sent yet`() = runTest(dispatcher) {
+        val home = home(backgroundScope)
+        api.listed = listOf(job(film, HomeJobState.DOWNLOADING))
+        home.refresh("running")
+
+        home.start(playable(film), DownloadChoice.Sound)
+        home.cancelRunning(listOf(film), "a test")
+        runCurrent()
+
+        assertEquals(listOf(film.value), api.cancelled)
+        assertEquals("and it is remembered", setOf(film), local.cancelledByUser.value)
+    }
 
     @Test
     fun `cancelling a running home download from the strip is remembered like any other cancel`() =
