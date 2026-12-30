@@ -3,7 +3,7 @@ title: Search in Settings
 kind: feature
 status: built 2026-11-06
 area: settings
-updated: 2026-12-24
+updated: 2026-12-29
 ---
 
 # Search in Settings
@@ -19,6 +19,9 @@ sections give way to the matching rows, each with its section and summary under 
 - on the main page, clears the query, scrolls to the row and tints it for two seconds;
 - for a row that is a page (Exsurge, Daily alarms, Import / export, View diagnostics, and the cards inside Exsurge's
   page), opens that page.
+
+The parts of Totum that have no row in Settings (On this phone, Stats, Ask …) are found too, by name, by their line and by
+other words for them, and open ([ADR 342](../adr/0342-one-list-of-totums-parts-each-one-like-its-own-app.md)).
 
 A pick is also kept as a recent search.
 
