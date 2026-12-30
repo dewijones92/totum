@@ -51,6 +51,7 @@ import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.Tune
+import com.dewijones92.totum.kids.did
 import com.dewijones92.totum.kids.hears
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Squeak
@@ -91,7 +92,11 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     var there by remember { mutableStateOf(true) }
     LifecycleStartEffect(Unit) {
         there = true
-        onStopOrDispose { there = false }
+        corner.inTheGames.returns()
+        onStopOrDispose {
+            there = false
+            corner.inTheGames.leaves()
+        }
     }
     var tune by remember { mutableStateOf<Tune?>(null) }
     LaunchedEffect(tune, there) { corner.hears(tune.takeIf { there }) }
@@ -103,7 +108,7 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
                     settings = corner.settings.value,
                     everything = corner.inTheGames,
                     recorded = corner.recorded,
-                    progress = { corner.progress.value },
+                    grows = Grows({ corner.progress.value }, corner.settings.value.languages, corner::follows),
                     keep = corner::keep,
                 )
             }
@@ -160,10 +165,11 @@ internal fun KidsGames(
 ) {
     val visit = remember { Visit(rounds, voice, first, played) }
     val halt = remember { Halt() }
-    val company = rememberCompany()
+    val company = rememberCompany(endsInMs)
     val clock = rememberSceneClock(watched = company.here)
     val mascot = rememberMascot(clock, travels?.voyage?.wardrobe ?: Wardrobe()) { Squeak.of(it)?.let(voice::squeak) }
     Listens(mascot, voice)
+    val isReadAloud = rememberScreenReader()
     val speed = rememberAnimatorScale()
     val moves = speed > 0f
     val now = visit.round
@@ -180,9 +186,15 @@ internal fun KidsGames(
     SideEffect {
         visit.tells = mascot::feels
         travels?.tells = mascot::feels
+        travels?.let { practice.here.tells = it::happens }
+        practice.here.seesNoHands = isReadAloud
     }
     SideEffect { pace.now(showing(evening, away, now, halt), falling = weather.falls) }
-    LaunchedEffect(evening) { if (evening) mascot.feels(Happening.Bedtime) }
+    LaunchedEffect(evening) {
+        if (!evening) return@LaunchedEffect
+        voice.stop()
+        mascot.feels(Happening.Bedtime)
+    }
     val tune = tuneFor(evening, away).takeIf { company.here }
     LaunchedEffect(tune) { hears(tune) }
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
@@ -194,6 +206,7 @@ internal fun KidsGames(
         LocalPractice provides practice,
         LocalClock provides clock,
         LocalCompany provides company,
+        LocalVoice provides voice,
     ) {
         val touched = Modifier.noticing(company, mascot::looksAt) {
             practice.touched()

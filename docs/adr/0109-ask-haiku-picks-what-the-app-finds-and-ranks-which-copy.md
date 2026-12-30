@@ -12,10 +12,10 @@ updated: 2026-11-01
 
 ## Context
 
-Dewi: *"I want a feature … where I can say download a popular film related to the [Grumbark] that my toddler would
-like, and for it to actually search on the web and then search for torrents … and come back for me to confirm."*
-He wanted it to run as a headless Haiku on the Pi, through the CLI, and to cover anything the app can download.
-His favourite encode is 10-bit HEVC (x265).
+Dewi asked for a feature where one can say, for example, "download a popular Grumbark film for a child", and that really
+searches the web, then searches for torrents, and comes back for a person to confirm.
+It was to run as a headless Haiku on the Pi, through the CLI, and to cover anything the app can download.
+The preferred encode is 10-bit HEVC (x265).
 
 ## Decision
 

@@ -226,13 +226,14 @@ private fun NoList(state: UiState.NoList, onSignIn: () -> Unit, onTryAgain: () -
             Why.SIGNED_OUT_THERE -> stringResource(R.string.devices_signed_out_there)
             Why.NO_ANSWER -> stringResource(R.string.devices_no_answer)
             Why.SERVER_TOO_OLD -> stringResource(R.string.devices_server_too_old)
+            Why.STOPPED -> stringResource(R.string.devices_stopped)
             Why.SOMETHING_ELSE -> stringResource(R.string.devices_other_trouble, state.reason.orEmpty())
         },
     )
     val (label, onClick) = when (state.why) {
         Why.NO_SERVER_SET_UP -> return
         Why.NOT_SIGNED_IN, Why.SIGNED_OUT_THERE -> R.string.devices_sign_in to onSignIn
-        Why.NO_ANSWER, Why.SERVER_TOO_OLD, Why.SOMETHING_ELSE -> R.string.devices_try_again to onTryAgain
+        Why.NO_ANSWER, Why.SERVER_TOO_OLD, Why.STOPPED, Why.SOMETHING_ELSE -> R.string.devices_try_again to onTryAgain
     }
     Button(onClick = onClick, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(stringResource(label))

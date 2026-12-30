@@ -1,22 +1,22 @@
 ---
-title: Daily alarms — Totum asks each morning, then rings (starting with toddler pickup)
+title: Daily alarms — Totum asks each morning, then rings
 kind: todo
 status: built 2026-10-07 — stage A (kit) and B (daily alarms, off by default) shipped; see features/daily-alarms.md
 area: side-quest
 priority: high
 requested: 2026-10-07
-updated: 2026-10-07
+updated: 2026-12-29
 ---
 
 # Daily alarms
 
-Dewi, 2026-10-07: *"an alarm clock that asks me every day: do I want a half-five alarm to pick up my
-toddler?"* A side quest beside Exsurge, separate from the media pillars.
+Dewi, 2026-10-07: an alarm clock that asks every day whether it should ring, for example an alarm at half past five.
+A side quest beside Exsurge, separate from the media pillars.
 
 ## Agreed (Dewi's answers, 2026-10-07)
 
 - **General feature, shipping with one alarm**: "Pick up time", 17:30. A list of daily alarms, each with
-  its own label, days, times and question schedule. **Several alarms a day** allowed (e.g. drop-off too).
+  its own label, days, times and question schedule. **Several alarms a day** allowed (e.g. a morning one too).
 - **Totum rings it itself** (not the Clock app): full screen over the lock screen, ringing and vibrating
   **until dismissed**, with Snooze 5 min; pauses Totum's playback while ringing.
 - **Sound:** the phone's alarm tone **plus a spoken line**, on the alarm channel (rings on silent).
