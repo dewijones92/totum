@@ -77,15 +77,25 @@ class ADecoderIsLetGoInPeaceTest {
     @Test
     fun `decoders that hang hold nobody up for long, and the next one is made all the same`() {
         val opens = CountDownLatch(1)
-        val began = System.nanoTime()
         val old = twoThatGo { opens.await() }
 
+        val firstMs = msToMakeOne()
+        assertTrue("$firstMs ms while they are waited for", firstMs < 5_000)
         old.forEach(Thread::join)
         assertEquals("they are left behind and counted", 2, going.stillGoing)
-        assertEquals("made", going.whenFewAreGoing { "made" })
-        val tookMs = (System.nanoTime() - began) / 1_000_000
-        assertTrue("$tookMs ms", tookMs in 1_900..10_000)
+        val nextMs = msToMakeOne()
+        assertTrue("$nextMs ms, and nobody waits for them again", nextMs < 500)
+
         opens.countDown()
+        val limit = System.nanoTime() + 5_000_000_000
+        while (going.stillGoing > 0 && System.nanoTime() < limit) Thread.sleep(5)
+        assertEquals("they went after all", 0, going.stillGoing)
+    }
+
+    private fun msToMakeOne(): Long {
+        val began = System.nanoTime()
+        assertEquals("made", going.whenFewAreGoing { "made" })
+        return (System.nanoTime() - began) / 1_000_000
     }
 
     @Test

@@ -106,9 +106,9 @@ audio decoding at runtime.
   a production with an interrupt, so a jump, a new boost or the end of casting could end the app.
 - **Decision:** the two doors to the library, `BundledSoundDecoder` and `BundledFilmDecoder`, let a decoder go only through `DecodersGoing`:
   on a thread that nobody interrupts, and the interrupt is handed back afterwards. When 4 are still going, a new one waits for room.
-- **A decoder that hangs holds nobody up for more than 3 s.** The next picture waits until the last one gave its decoder back, so the one that
-  hangs is left behind, counted and logged. A new decoder is made all the same after 3 s. A refusal there would be taken for "this phone cannot
-  decode it" and remembered for the device.
+- **A decoder that hangs is waited for once, 3 s at most.** The next picture waits until the last one gave its decoder back, so the one that
+  hangs is left behind and logged, and no later one waits for it. A wait for room ends after 3 s too, and the new decoder is made all the
+  same. A refusal there would be taken for "this phone cannot decode it" and remembered for the device.
 - The player on the phone and Totum TV release theirs on ExoPlayer's own thread, which Totum never interrupts. The Pi uses the `ffmpeg` program.
 - Tests: `ADecoderIsLetGoInPeaceTest` (JVM) and `ADecoderIsLetGoWhileItWorksTest` (4,000 sounds and 200 pictures stopped while they are decoded).
-- In a report: `… is let go after …ms [going at once=… of 4 stopped by an interrupt=…]`.
+- In a report: `… is let go after …ms [going at once=… of 4 left behind=… stopped by an interrupt=…]`.
