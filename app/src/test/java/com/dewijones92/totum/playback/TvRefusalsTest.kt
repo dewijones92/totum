@@ -124,6 +124,18 @@ class TvRefusalsTest {
         }
 
     @Test
+    fun `paused while its source was looked at, it gets its new address and stays paused`() = runTest(dispatcher) {
+        playing()
+        controller.played.clear()
+
+        controller.refuseThere("Living room", "it ran out", mayMoveOn = false, wantsANewAddress = true, isPaused = true)
+        runCurrent()
+
+        assertEquals("it was asked for again", 1, controller.played.size)
+        assertEquals(false, controller.state.value?.wantsToPlay)
+    }
+
+    @Test
     fun `it waits when it is the TV and not the item`() = runTest(dispatcher) {
         playing()
 

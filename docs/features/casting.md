@@ -544,6 +544,10 @@ A DLNA or AirPlay device that answers after another was chosen, or after a disco
 report: `nearby connect to "<name>" given up before it finished: <why>`, then `nearby "<name>" answered too late`. Tests:
 `ConnectAttemptsTest`, `NearbyDeviceControllerTest`.
 
+**A Chromecast whose item goes straight to another device is let go** (29 Dec 2026, [ADR 302](../adr/0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md)):
+its session is ended and it stops, so choosing it again plays there. In a report: `the item went from the Chromecast to another device, so its
+session is ended`. Not yet seen with a real Chromecast.
+
 **An item chosen for a TV waits as long as the TV takes to connect** (26 Dec 2026). It waited 6 s, and a TV that wakes up can take
 longer: it then connected and got nothing, without a word. Now the wait ends when the TV is there, when the attempt fails, or when
 something newer is chosen: another item or device, "This phone", a home device, a play on the phone, a Chromecast from the system's

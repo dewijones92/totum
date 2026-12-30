@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -24,6 +23,7 @@ import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.ui.ask.AskScreen
 import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.MusicPage
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.ui.music.MusicPageScreen
 import com.dewijones92.totum.ui.search.SearchRequests
 import com.dewijones92.totum.ui.search.SearchScreen
@@ -36,6 +36,9 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
         private set
     val pages = mutableStateListOf<MusicPage>()
     var onSearchOpened: () -> Unit = {}
+
+    /** Whether any page lies over the tab. A new kind of page is added here, and everything that asks knows of it. */
+    val anyPageOpen: Boolean get() = showSearch || showAsk || pages.isNotEmpty()
 
     /**
      * An external search request (deep link / ACTION_SEARCH) waiting for the
@@ -109,7 +112,7 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
     }
 
     fun tabChosen() {
-        if (showSearch || showAsk || pages.isNotEmpty()) {
+        if (anyPageOpen) {
             Diag.log("nav", "tab chosen: closing search=$showSearch ask=$showAsk and ${pages.size} music page(s)")
         }
         showSearch = false
@@ -159,7 +162,7 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
     }
     // Keyed, so that each is the newest once it opens: Back goes to it before it goes to anything in the tab under it.
     key(tabs.showAsk) {
-        BackHandler(enabled = tabs.showAsk && !tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeAsk() }
+        PageBackHandler(enabled = tabs.showAsk && !tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeAsk() }
     }
     if (tabs.showAsk) {
         Surface(Modifier.fillMaxSize()) {
@@ -167,7 +170,7 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
         }
     }
     key(tabs.showSearch) {
-        BackHandler(enabled = tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeSearch() }
+        PageBackHandler(enabled = tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeSearch() }
     }
     if (tabs.showSearch) {
         Surface(Modifier.fillMaxSize()) {
@@ -181,7 +184,7 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
             }
         }
     }
-    key(tabs.pages.isNotEmpty()) { BackHandler(enabled = tabs.pages.isNotEmpty()) { tabs.back() } }
+    key(tabs.pages.isNotEmpty()) { PageBackHandler(enabled = tabs.pages.isNotEmpty()) { tabs.back() } }
     val pageStates = rememberSaveableStateHolder()
     tabs.pages.lastOrNull()?.let { page ->
         key(page) {
