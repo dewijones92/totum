@@ -19,11 +19,16 @@ import com.dewijones92.totum.playback.cast.tv.TvFacts
 import com.dewijones92.totum.playback.cast.tv.TvReceiver
 import com.dewijones92.totum.playback.cast.tv.TvStay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -87,6 +92,25 @@ class TvFromHomeTest {
         fromHome.ask(tv, "a test")
         fromHome.answer(yes = true)
         advanceUntilIdle()
+    }
+
+    private fun TestScope.homeAnswers(fromHome: TvFromHome) {
+        val telling = launch { fromHome.tellWhatIsOwed(flowOf(true)) }
+        runCurrent()
+        telling.cancel()
+        runCurrent()
+    }
+
+    private val timesToldAt = mutableListOf<Long>()
+
+    /** A TV is let in, and the home server goes on answering or not, as [answers] says. */
+    private fun TestScope.letInWhile(answers: Flow<Boolean>) {
+        pair(StayChoice.MINE)
+        val fromHome = fromHome()
+        saidYes(fromHome)
+        server.beforeAnswering = { timesToldAt += testScheduler.currentTime }
+        backgroundScope.launch { fromHome.tellWhatIsOwed(answers) }
+        runCurrent()
     }
 
     private val failure: String get() = (ends.last().end as OperationEnd.Failed).why
@@ -205,15 +229,15 @@ class TvFromHomeTest {
         saidYes(fromHome)
         assertTrue(failure, LATER in failure)
         assertEquals(setOf(TV_ID), tvs.notes.owed())
-        fromHome.homeAnswers()
+        homeAnswers(fromHome)
         assertEquals("it still did not hear it", setOf(TV_ID), tvs.notes.owed())
         server.refusing.clear()
-        fromHome.homeAnswers()
+        homeAnswers(fromHome)
 
         assertEquals(emptySet<String>(), tvs.notes.owed())
         assertEquals(TV_ID, server.asked.last())
         val before = server.asked.size
-        fromHome.homeAnswers()
+        homeAnswers(fromHome)
         assertEquals("it is told once", before, server.asked.size)
     }
 
@@ -224,9 +248,59 @@ class TvFromHomeTest {
         saidYes(fromHome)
 
         tvs.forget(TV_ID)
-        fromHome.homeAnswers()
+        homeAnswers(fromHome)
 
         assertEquals(listOf("let in $TV_ID as mine", TV_ID), server.asked)
+        assertEquals(emptySet<String>(), tvs.notes.owed())
+    }
+
+    @Test
+    fun `a TV forgotten while the home server answers all along is signed out at once, and once`() = runTest {
+        letInWhile(answers = MutableStateFlow(true))
+        assertEquals(emptyList<Long>(), timesToldAt)
+
+        tvs.forget(TV_ID)
+        runCurrent()
+
+        assertEquals(TV_ID, server.asked.last())
+        assertEquals(emptySet<String>(), tvs.notes.owed())
+        advanceTimeBy(A_DAY_MS)
+        assertEquals(1, timesToldAt.size)
+    }
+
+    @Test
+    fun `a sign-out that fails is tried again after pauses that grow, until it is told`() = runTest {
+        letInWhile(answers = MutableStateFlow(true))
+        server.refusing[TV_ID] = HomeAnswer.No("❌ HTTP 502")
+
+        tvs.forget(TV_ID)
+        advanceTimeBy(A_DAY_MS)
+
+        val pauses = timesToldAt.zipWithNext { before, next -> (next - before) / A_MINUTE_MS.toDouble() }
+        assertEquals(listOf(0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 60.0, 60.0), pauses.take(9))
+        assertEquals("never more often than once an hour", 60.0, pauses.drop(7).min(), 0.0)
+        assertEquals(setOf(TV_ID), tvs.notes.owed())
+
+        server.refusing.clear()
+        advanceTimeBy(A_DAY_MS)
+        assertEquals(emptySet<String>(), tvs.notes.owed())
+        val told = timesToldAt.size
+        advanceTimeBy(A_DAY_MS)
+        assertEquals("then there is rest", told, timesToldAt.size)
+    }
+
+    @Test
+    fun `nothing is tried while the home server does not answer, and at once when it does`() = runTest {
+        val answers = MutableStateFlow(false)
+        letInWhile(answers)
+
+        tvs.forget(TV_ID)
+        advanceTimeBy(A_DAY_MS)
+        assertEquals(emptyList<Long>(), timesToldAt)
+
+        answers.value = true
+        runCurrent()
+        assertEquals(1, timesToldAt.size)
         assertEquals(emptySet<String>(), tvs.notes.owed())
     }
 
@@ -237,13 +311,15 @@ class TvFromHomeTest {
         assertEquals(LATER, fromHome.signOutLater(TV_ID))
         saidYes(fromHome)
 
-        fromHome.homeAnswers()
+        homeAnswers(fromHome)
 
         assertEquals(listOf("let in $TV_ID as mine"), server.asked)
     }
 
     private companion object {
         const val PIN = "246810"
+        const val A_MINUTE_MS = 60_000L
+        const val A_DAY_MS = 24 * 60 * A_MINUTE_MS
         const val LATER = "it is told later"
         val OFF = HomeAnswer.No(HomePiCall.DID_NOT_ANSWER, unreachable = true)
     }

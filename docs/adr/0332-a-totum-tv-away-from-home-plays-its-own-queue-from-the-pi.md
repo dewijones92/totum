@@ -174,7 +174,8 @@ TV's token travels in it. It is general, so that later messages between the two 
 3. **The home server makes the token**, for that TV's id only, as "mine" or as a visit, as the person said when it was paired.
 4. **It goes to the TV sealed** (`giveHome`): address and token together, with the number that the TV has just given. The TV accepts an address only when it is plain `https`.
 5. **When it could not be handed over, the token is ended again.** When the home server cannot be reached for that, the phone notes that it owes a sign-out, says so to
-   the person, and tells it at the next contact. The same goes for a TV that is forgotten on the phone: forgetting it signs it out.
+   the person, and tells it as soon as the home server answers. When it answers all along, that is at once. What it refuses is told again after half a minute, then after
+   pauses that double, up to an hour. The same goes for a TV that is forgotten on the phone: forgetting it signs it out.
 
 **Where the key is.** On the TV in Totum TV's own settings, which are in no backup. On the phone nowhere: it keeps only that this TV was let in. No log line, message or report has the
 token or the address; what goes wrong on a call home is logged by its kind alone, since the reason in words names the address.
@@ -241,6 +242,9 @@ for secrets refuses every `.pem`.
   ([todo](../todos/let-a-tv-in-by-a-code-typed-on-it.md)).
 - **One line home for each TV.** When a second phone lets it in, the first phone's key is replaced.
 - A sign-out that a phone still owes ends the TV's token whoever made it, so it can also end one that another phone has made since.
+- **Another device on the network can make the phone sign a TV out.** "This phone is not paired with me" needs no proof, because a TV that has lost the pairing has nothing to
+  prove it with. A device that takes the TV's address and says its id can say that, and the phone then forgets the TV and ends its key at home, though the TV still used it. It gets no key by
+  that. The TV says that it is no longer let in, and is paired and let in again. A TV that really was reset, or forgot the phone, has lost its key too, so there the sign-out is right.
 - When the home server starts anew, what the TV plays goes on to the end of that item.
 - Android's own log on the TV can name the home server when a stream breaks. Totum TV's log does not, and nothing sends either anywhere.
 

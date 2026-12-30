@@ -11,6 +11,10 @@ public enum class TvNote { LET_IN, OWED, LAST_WAY }
 
 /** What this phone knows about a TV and the home server (ADR 332): let in or not, and the way taken last. */
 public abstract class TvNotes {
+    /** Something is owed that was not owed before. */
+    @Volatile
+    public var onOwed: () -> Unit = {}
+
     protected abstract fun note(what: TvNote, tvId: String, said: String?)
 
     /** What was noted, for each TV it was noted about. */
@@ -30,9 +34,12 @@ public abstract class TvNotes {
 
     /** The home server must still be told that this TV is signed out. */
     public fun owe(tvId: String) {
+        val isNew = tvId !in owed()
         note(TvNote.LET_IN, tvId, null)
         note(TvNote.OWED, tvId, SAID)
+        if (!isNew) return
         Diag.log(TAG, "dewidebug the home server is still to be told that the TV $tvId is signed out")
+        onOwed()
     }
 
     public fun wasSignedOut(tvId: String): Unit = listOf(TvNote.LET_IN, TvNote.OWED).forEach { note(it, tvId, null) }

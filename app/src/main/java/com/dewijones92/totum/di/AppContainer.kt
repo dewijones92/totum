@@ -2373,7 +2373,10 @@ class DefaultAppContainer(
         startHomeAhead(this)
         trail.start()
         KidMode(kidLock, playbackController, applicationScope).start()
-        applicationScope.launch { targets.homeAnswers.collect { if (it) tvFromHome.homeAnswers() } }
+        applicationScope.launch {
+            targets.homeAnswers.first { it }
+            tvFromHome.tellWhatIsOwed(targets.homeAnswers)
+        }
         bedtime.start()
         tripMode.start()
         startActiveModes(this)

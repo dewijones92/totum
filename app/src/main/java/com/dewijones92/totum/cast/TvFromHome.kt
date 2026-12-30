@@ -19,9 +19,14 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -54,6 +59,12 @@ class TvFromHome(
 
     /** One at a time: a sign-out that is still owed must never end the token that is being made. */
     private val oneAtATime = Mutex()
+
+    private val debts = MutableStateFlow(0)
+
+    init {
+        tvs.notes.onOwed = { debts.update { it + 1 } }
+    }
 
     /** Only a TV that has heard whose it is: a visit that it does not know of would leave this phone there for good. */
     fun canLetIn(device: DiscoveredDevice): Boolean =
@@ -142,16 +153,30 @@ class TvFromHome(
         return signedOutLater()
     }
 
-    /** The home server answers. What it was still to be told, it is told now. */
-    suspend fun homeAnswers() {
-        oneAtATime.withLock {
-            tvs.notes.owed().forEach { id ->
-                Diag.log(TAG, "dewidebug a sign-out that was owed for the TV $id: told=${signOut(id)}")
+    /**
+     * Tells the home server what it is owed for as long as it [answers]: at once, also what comes to be owed meanwhile,
+     * and what it refused again after a pause that grows.
+     */
+    suspend fun tellWhatIsOwed(answers: Flow<Boolean>) {
+        combine(answers, debts) { isAnswering, _ -> isAnswering }.collectLatest { isAnswering ->
+            var pauseMs = FIRST_PAUSE_MS
+            while (isAnswering && !isAllTold()) {
+                delay(pauseMs)
+                pauseMs = (pauseMs * 2).coerceAtMost(LONGEST_PAUSE_MS)
             }
         }
     }
 
+    private suspend fun isAllTold(): Boolean = oneAtATime.withLock {
+        tvs.notes.owed().forEach { id ->
+            Diag.log(TAG, "dewidebug a sign-out that was owed for the TV $id: told=${signOut(id)}")
+        }
+        tvs.notes.owed().isEmpty()
+    }
+
     private companion object {
         const val TAG = "tv-receiver"
+        const val FIRST_PAUSE_MS = 30_000L
+        const val LONGEST_PAUSE_MS = 3_600_000L
     }
 }
