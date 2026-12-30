@@ -98,7 +98,7 @@ class WhatIsNewTest(unittest.TestCase):
             "merge_commit_sha": self.git("rev-parse", "HEAD"),
             "user": {"login": login, "type": kind},
         })
-        if words:
+        if words is not None:
             self.github.words[number] = {**WORDS, **words}
 
     def release(self, number, stable=True, listed=None):
