@@ -14,9 +14,13 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.picture
+import com.dewijones92.totum.domain.sending.Captions
+import com.dewijones92.totum.domain.sending.Receiver as Said
 import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
+import com.dewijones92.totum.playback.cast.CastSubtitleSource
+import com.dewijones92.totum.playback.cast.SendingRecorder
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
@@ -39,10 +43,19 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private val control = OriginalFirst(receiver.name, sent)
     private val player = ChromecastPlayer(receiver.name, control, streams)
     private val ended = CopyOnWriteArrayList<Boolean>()
+
+    @Volatile
+    private var toldOfCaptions: Captions? = null
+
     private var loads = 0
     private var title = ""
 
     init {
+        player.tellsWhatItSendsTo(
+            SendingRecorder(Said(receiver.name)) { all ->
+                toldOfCaptions = all.lastOrNull { it.itemId != null }?.captions
+            },
+        )
         control.onEnded = { ended += it }
         check(runBlocking { control.reachable() }) { "${receiver.name} does not answer: ${control.whyUnreachable}" }
         FileWeb(media).start()
@@ -75,7 +88,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     /** What the receiver was given last, so that a row that works also says whether it was the original. */
     fun wayThatPlays(): String {
         val load = sent.last ?: return "nothing"
-        return load.file?.let { "the original, ${it.kind}" } ?: "pieces, ${load.contentType}"
+        val way = load.file?.let { "the original, ${it.kind}" } ?: "pieces, ${load.contentType}"
+        return way + toldOfCaptions?.let { ", with $it" }.orEmpty()
     }
 
     fun stop() {
@@ -86,7 +100,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private fun soundThenPicture(kind: Kind): String? {
         val soundPlaysMs = if (kind == Kind.SAVED_FILM) 0L else SOUND_PLAYS_MS
         val film = requestFor(kind, KEPT_MS + soundPlaysMs)
-        load(request("song", "song.m4a", KEPT_MS).copy(title = film.title))
+        load(request("song", "song.m4a", KEPT_MS).copy(title = film.title), captions = kind == Kind.FILM_WITH_CAPTIONS)
         Thread.sleep(soundPlaysMs)
         player.play(film)
         val wrong = arrives(kind, film.startAtMs..film.startAtMs + ARRIVES_MS, Step.SOUND_FIRST)
@@ -95,13 +109,14 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
     private fun from(kind: Kind, startAtMs: Long, place: LongRange): String? {
         if (kind == Kind.PHOTO && !control.showsStills) return "it is not offered one"
-        load(requestFor(kind, startAtMs))
+        load(requestFor(kind, startAtMs), captions = kind == Kind.FILM_WITH_CAPTIONS)
         val step = if (startAtMs == 0L) Step.START else Step.KEPT_PLACE
         return arrives(kind, if (kind == Kind.LIVE) 0L..Long.MAX_VALUE else place, step)
     }
 
-    private fun load(request: PlayRequest) {
+    private fun load(request: PlayRequest, captions: Boolean = false) {
         ended.clear()
+        player.showCaptions(LANGUAGE.takeIf { captions })
         title = request.title
         player.play(request)
     }
@@ -109,6 +124,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private fun requestFor(kind: Kind, at: Long): PlayRequest = when (kind) {
         Kind.SONG -> request("song", "song.m4a", at)
         Kind.SAVED_FILM -> request("saved", "video.mp4", at)
+        Kind.FILM_WITH_CAPTIONS -> request("captions", "video.mp4", at).copy(cast = withCaptions())
         Kind.KARAOKE -> request("karaoke", "", at).copy(url = web("video.mp4"))
         Kind.PHONE_VIDEO -> request("camera", "camera.mp4", at)
         Kind.UPRIGHT_VIDEO -> request("upright", "upright.mp4", at)
@@ -137,6 +153,13 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         at,
         picture = true,
         title = "$name ${++loads}",
+    )
+
+    private fun withCaptions() = CastItem(
+        "captions",
+        File(media, "video.mp4").path,
+        subtitles = listOf(CastSubtitleSource(File(media, "words.vtt").path, LANGUAGE, "English")),
+        durationMs = 120_000,
     )
 
     private fun asYouTube() = CastItem(
@@ -186,6 +209,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
             stands != null -> stands
             kind == Kind.UPRIGHT_VIDEO -> noPicture(shot, TOP_OF_AN_UPRIGHT_ONE, BOTTOM_OF_AN_UPRIGHT_ONE)
             kind.shows == Shows.FILM -> noPicture(shot, LEFT_HALF, RIGHT_HALF)
+                ?: if (kind == Kind.FILM_WITH_CAPTIONS) noWords(shot) else null
             ended.isNotEmpty() -> "it was called ended while it played"
             else -> null
         }
@@ -207,6 +231,23 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
             changed < CHANGED_SHARE -> "the picture stands still"
             else -> null
         }
+    }
+
+    /** They come and go every four seconds, so what a player writes over a film by itself does not count. */
+    private fun noWords(shot: File): String? {
+        val looked = File(shot.path.replace(".png", "-words.png"))
+        val from = System.currentTimeMillis()
+        val turns = mutableListOf<Boolean>()
+        while (turns.size <= WORDS_COME_AND_GO) {
+            if (System.currentTimeMillis() - from > LIMIT_MS * 2) {
+                return "the words did not come and go on the screen (there: $turns); given were $toldOfCaptions"
+            }
+            receiver.screenshot(shot)
+            val areThere = Shot(shot).whiteIn(WHERE_WORDS_ARE) > WORDS_SHARE
+            if (areThere) shot.copyTo(looked, overwrite = true)
+            if (areThere != turns.lastOrNull()) turns += areThere
+        }
+        return null
     }
 
     private fun pausedAndOn(kind: Kind): String? {
@@ -250,6 +291,9 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         const val GREEN_SHARE = 0.6
         const val CHANGED_SHARE = 0.02
         const val PERCENT = 100
+        const val LANGUAGE = "en"
+        const val WORDS_COME_AND_GO = 3
+        const val WORDS_SHARE = 0.005
     }
 }
 
@@ -270,6 +314,7 @@ private data class Part(val left: Double, val right: Double, val top: Double, va
 
 private val LEFT_HALF = Part(left = 0.0, right = 0.5, top = 0.0, bottom = 1.0)
 private val RIGHT_HALF = Part(left = 0.5, right = 1.0, top = 0.0, bottom = 1.0)
+private val WHERE_WORDS_ARE = Part(left = 0.1, right = 0.48, top = 0.6, bottom = 1.0)
 private val TOP_OF_AN_UPRIGHT_ONE = Part(left = 0.42, right = 0.58, top = 0.0, bottom = 0.5)
 private val BOTTOM_OF_AN_UPRIGHT_ONE = Part(left = 0.42, right = 0.58, top = 0.5, bottom = 1.0)
 
@@ -290,6 +335,12 @@ private class Shot(file: File) {
         green > BRIGHT && red < DARK && blue < DARK
     }
 
+    /** Or yellow, as some players write them. */
+    fun whiteIn(part: Part): Double = share(part) { x, y ->
+        val (red, green, _) = colours(x, y)
+        red > WHITE && green > WHITE
+    }
+
     fun changedIn(part: Part, later: Shot): Double = share(part) { x, y ->
         colours(x, y).zip(later.colours(x, y)).any { (before, after) -> abs(before - after) > DIFFERENT }
     }
@@ -298,6 +349,7 @@ private class Shot(file: File) {
         const val EVERY = 4
         const val BRIGHT = 90
         const val DARK = 80
+        const val WHITE = 190
         const val DIFFERENT = 40
     }
 }

@@ -10,6 +10,7 @@ internal enum class Shows { FILM, SONG, PHOTO, NOTHING }
 internal enum class Kind(val label: String, val shows: Shows) {
     SONG("a song", Shows.SONG),
     SAVED_FILM("a film saved on the phone (H.264)", Shows.FILM),
+    FILM_WITH_CAPTIONS("the same film with captions switched on, that are read on the screen", Shows.FILM),
     KARAOKE("a karaoke film from its page", Shows.FILM),
     PHONE_VIDEO("a video from the phone's camera (HEVC)", Shows.FILM),
     UPRIGHT_VIDEO("the same, filmed upright", Shows.FILM),
@@ -39,6 +40,7 @@ internal enum class Step(val label: String) {
         Kind.LIVE -> this == START || this == NEXT || this == END
         Kind.SONG -> this != SOUND_FIRST
         Kind.SAVED_FILM -> true
+        Kind.FILM_WITH_CAPTIONS -> this == START || this == KEPT_PLACE || this == SEEK || this == SOUND_FIRST
         Kind.YOUTUBE, Kind.SONG_WITH_A_VIDEO -> this != QUEUE
         else -> this != QUEUE && this != SOUND_FIRST
     }
