@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.SocketTimeoutException
+import kotlin.concurrent.thread
 
 class DlnaControlTest {
 
@@ -70,6 +71,28 @@ class DlnaControlTest {
             c.load("http://phone/c/$n/hls.m3u8", "application/vnd.apple.mpegurl", "Film $n", 0, picture = true)
             assertTrue("film $n", renderer.hasTheScreen)
         }
+    }
+
+    @Test
+    fun `a look at the TV while the old film goes is not the end of the new one`() {
+        val c = ready()
+        fun load() = c.load("http://phone/c/a/hls.m3u8", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
+        load()
+        c.poll()
+        assertEquals(true, c.reading()?.playsNow)
+        renderer.letsGoMs = 1_500
+
+        val loading = thread { load() }
+        var looks = 0
+        while (loading.isAlive) {
+            c.poll()
+            looks++
+            Thread.sleep(20)
+        }
+
+        assertTrue("$looks looks", looks > 10)
+        assertEquals(emptyList<Boolean>(), ended)
+        assertTrue(renderer.hasTheScreen)
     }
 
     @Test
