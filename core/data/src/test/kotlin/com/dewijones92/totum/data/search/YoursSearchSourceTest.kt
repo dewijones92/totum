@@ -410,19 +410,19 @@ class YoursSearchSourceTest {
     @Test
     fun `operator query sends clean base to Jellyfin and filters phone, home sizes and Jellyfin locally`() = runTest {
         val jelly = answering(
-            film("j1", "Amber Flux 2024 HEVC", 2024),
-            film("j2", "Amber Flux 2024 CAM", 2024),
+            film("j1", "Amber Flux Gamma 2024 HEVC", 2024),
+            film("j2", "Amber Flux Gamma 2024 CAM", 2024),
         )
         val answer = source(
             phone = listOf(
-                download("p1", "Amber Flux 2024 x265"),
-                download("p2", "Amber Flux 2024 x264"),
+                download("p1", "Amber Flux Alpha 2024 x265"),
+                download("p2", "Amber Flux Alpha 2024 x264"),
             ),
             home = {
                 HomeHoldings.Read(
                     listOf(
-                        job("h1", "Amber Flux 2024 H.265").copy(totalBytes = 2_000_000_000L),
-                        job("h2", "Amber Flux 2024 4K HEVC").copy(totalBytes = 9_000_000_000L),
+                        job("h1", "Amber Flux Beta 2024 H.265").copy(totalBytes = 2_000_000_000L),
+                        job("h2", "Amber Flux Beta 2024 4K HEVC").copy(totalBytes = 9_000_000_000L),
                     ),
                 )
             },
@@ -431,7 +431,7 @@ class YoursSearchSourceTest {
 
         assertEquals(listOf("amber flux 2024"), jelly.asked)
         assertEquals(
-            setOf("Amber Flux 2024 x265", "Amber Flux 2024 H.265", "Amber Flux 2024 HEVC"),
+            setOf("Amber Flux Alpha 2024 x265", "Amber Flux Beta 2024 H.265", "Amber Flux Gamma 2024 HEVC"),
             answer.rows().map { it.title }.toSet(),
         )
     }
