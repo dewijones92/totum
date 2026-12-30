@@ -180,6 +180,23 @@ class VoicesAskerTest {
     }
 
     @Test
+    fun `a label from an older question stays in sight until the new answer is there`() = runTest {
+        val asking = Asking(this)
+        outside.says = answer(VoicesSaid.SEVERAL, VoicesQuestion.VERSION - 1)
+        asking.asker.round { items(1) }
+        later = 1.days.inWholeMilliseconds
+        outside.says = AskOutcome.Failed("made up")
+        asking.asker.round { items(1) }
+        assertEquals(2, outside.sent.size)
+        assertEquals(Told(Voices.SEVERAL, LabelSource.AI), asking.labelOf("made-up-1"))
+
+        later += 3_600_000
+        outside.says = answer(VoicesSaid.UNSURE)
+        asking.asker.round { items(1) }
+        assertNull(asking.labelOf("made-up-1"))
+    }
+
+    @Test
     fun `a day has its limits, what is on the phone does not count as fetched, and the next day goes on`() = runTest {
         val asking = Asking(this, VoicesLimits(transcriptsADay = 2, piecesADay = 3, betweenMs = 0))
         asking.asker.round { items(6) }

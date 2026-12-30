@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.labels.LabelBook
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.transcript.TranscriptResult
+import com.dewijones92.totum.domain.LabelSource
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayableItem
@@ -128,7 +129,8 @@ public class VoicesAsker(
     private suspend fun dueOf(items: List<PlayableItem>, tried: Set<MediaItemId>): List<PlayableItem> {
         val known = book.knownNow()
         return items.filter {
-            it.item.id !in tried && it.item.canHaveLabels && known.of(it.item).voices == null &&
+            val saidBy = known.of(it.item).voices?.by
+            it.item.id !in tried && it.item.canHaveLabels && (saidBy == null || saidBy == LabelSource.AI) &&
                 notes.isDue(it.item.id)
         }.sortedBy { item -> unanswered[item.item.id]?.failures?.takeIf { it >= ENOUGH_FAILURES } ?: 0 }
     }
