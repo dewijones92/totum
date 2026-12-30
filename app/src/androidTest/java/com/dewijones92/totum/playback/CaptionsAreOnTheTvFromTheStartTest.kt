@@ -1,0 +1,254 @@
+package com.dewijones92.totum.playback
+
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.MainActivity
+import com.dewijones92.totum.TotumApplication
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.SubtitleFormat
+import com.dewijones92.totum.common.SubtitleTrack
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.playback.cast.control.FakeRenderer
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.cast.tv.eventually
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.net.URL
+
+/** Through the real service, with a TV that is given a film from this phone and reads what it was given. */
+class CaptionsAreOnTheTvFromTheStartTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
+
+    @get:Rule
+    val activity = ActivityScenarioRule(MainActivity::class.java)
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val container = (context.applicationContext as TotumApplication).container
+    private val controller = container.playbackController
+    private val film = File(context.cacheDir, "a-film-with-captions.mp4")
+    private val captions = listOf("en", "cy").associateWith { File(context.cacheDir, "a-film.$it.vtt") }
+    private val tvs = mutableListOf<FakeRenderer>()
+
+    @Before
+    fun aFilmWithCaptionsInTwoLanguages() {
+        instrumentation.context.assets.open("clip.mp4").use { from -> film.outputStream().use(from::copyTo) }
+        captions.forEach { (language, file) ->
+            file.writeText("WEBVTT\n\n00:00:01.000 --> 00:01:20.000\nThe words are $language.\n")
+        }
+        eventually("the player is there", SLOW_MS) { controller.player != null }
+        controller.setSubtitleLanguage("en")
+        controller.setSpeed(1f)
+    }
+
+    @After
+    fun letGo() {
+        controller.disconnectNearby()
+        instrumentation.runOnMainSync {
+            controller.player?.stop()
+            controller.player?.clearMediaItems()
+            container.playbackQueue.clear()
+        }
+        tvs.forEach(FakeRenderer::close)
+        (captions.values + film).forEach(File::delete)
+    }
+
+    @Test
+    fun aTvThatSaysNothingAboutSubtitlesGetsThemWhenTheItemGoesFromListenToWatch() = fromListenToWatch(SAYS_NOTHING)
+
+    @Test
+    fun aTvThatReadsSubtitlesGetsThemWhenTheItemGoesFromListenToWatch() = fromListenToWatch(READS_SUBTITLES)
+
+    @Test
+    fun aTvThatReadsNoneGetsThemInThePiecesWhenTheItemGoesFromListenToWatch() = fromListenToWatch(READS_NONE)
+
+    private fun fromListenToWatch(sink: String) {
+        val tv = aTv(sink)
+        play("a-talk", listening = true)
+        eventually("the TV is sent its sound", SLOW_MS) { tv.sent() == 1 }
+
+        play("a-talk")
+
+        assertSentOnceMore(tv, before = 1, words = "en")
+    }
+
+    @Test
+    fun theItemAfterOneThatWasListenedToHasItsCaptions() {
+        val tv = aTv(READS_SUBTITLES)
+        play("a-talk", listening = true)
+        eventually("the TV is sent its sound", SLOW_MS) { tv.sent() == 1 }
+
+        play("a-film")
+
+        assertSentOnceMore(tv, before = 1, words = "en")
+    }
+
+    @Test
+    fun theFirstItemOnATvHasItsCaptions() {
+        val tv = aTv(READS_SUBTITLES)
+
+        play("a-film")
+
+        assertSentOnceMore(tv, before = 0, words = "en")
+    }
+
+    @Test
+    fun theyMoveFromThePhoneToATvAndToAnotherOne() {
+        play("a-film")
+        eventually("it plays on the phone", SLOW_MS) { controller.state.value?.isPlaying == true }
+
+        assertSentOnceMore(aTv(READS_SUBTITLES), before = 0, words = "en")
+        assertSentOnceMore(aTv(SAYS_NOTHING), before = 0, words = "en")
+    }
+
+    @Test
+    fun aFilmThatIsListenedToOnThePhoneHasThemOnATvOnceItIsWatched() {
+        play("a-talk", listening = true)
+        eventually("it plays on the phone", SLOW_MS) { controller.state.value?.isPlaying == true }
+        val tv = aTv(READS_SUBTITLES)
+        eventually("the TV is sent its sound", SLOW_MS) { tv.sent() == 1 }
+
+        play("a-talk")
+
+        assertSentOnceMore(tv, before = 1, words = "en")
+    }
+
+    @Test
+    fun offAndOnAgainAndAnotherLanguageWhileItPlaysThere() {
+        val tv = aTv(READS_SUBTITLES)
+        play("a-film")
+        assertSentOnceMore(tv, before = 0, words = "en")
+
+        controller.setSubtitleLanguage(null)
+        assertSentOnceMore(tv, before = 1, words = null)
+        controller.setSubtitleLanguage("en")
+        assertSentOnceMore(tv, before = 2, words = "en")
+        controller.setSubtitleLanguage("cy")
+        assertSentOnceMore(tv, before = 3, words = "cy")
+    }
+
+    @Test
+    fun theyStayOffWhenTheyWereSwitchedOff() {
+        controller.setSubtitleLanguage(null)
+        val tv = aTv(READS_SUBTITLES)
+        play("a-talk", listening = true)
+        eventually("the TV is sent its sound", SLOW_MS) { tv.sent() == 1 }
+
+        play("a-talk")
+
+        assertSentOnceMore(tv, before = 1, words = null)
+    }
+
+    @Test
+    fun anItemThatWasMadeReadyBeforeTheyWereSwitchedOffDoesNotBringThemBack() {
+        val tv = aTv(READS_SUBTITLES)
+        play("a-film")
+        assertSentOnceMore(tv, before = 0, words = "en")
+        controller.armNext(item("another-film"), localPath = film.absolutePath, subtitles = tracks())
+        eventually("the next one is made ready", SLOW_MS) { itemsInThePlayer() == 2 }
+
+        controller.setSubtitleLanguage(null)
+        assertSentOnceMore(tv, before = 1, words = null)
+        instrumentation.runOnMainSync { controller.player!!.seekToNextMediaItem() }
+
+        assertSentOnceMore(tv, before = 2, words = null)
+    }
+
+    private fun itemsInThePlayer(): Int {
+        var count = 0
+        instrumentation.runOnMainSync { count = controller.player!!.mediaItemCount }
+        return count
+    }
+
+    /** Connected, with nothing playing there yet unless it plays on the phone. */
+    private fun aTv(sink: String): FakeRenderer {
+        val tv = FakeRenderer(sink).also(tvs::add)
+        val id = "uuid:a-test-tv-${tvs.size}"
+        controller.connectNearby(
+            DiscoveredDevice(
+                id = id,
+                name = "A test TV",
+                host = "127.0.0.1",
+                port = tv.port,
+                protocol = DiscoveredProtocol.DLNA,
+                descriptionUrl = tv.descriptionUrl,
+            ),
+        )
+        eventually("the TV is connected", SLOW_MS) { controller.nearbyConnection.value?.deviceId == id }
+        return tv
+    }
+
+    private fun play(id: String, listening: Boolean = false) = controller.play(
+        item = item(id),
+        localPath = film.absolutePath,
+        subtitles = tracks(),
+        audioOnly = listening,
+    )
+
+    private fun tracks() = captions.map { (language, file) ->
+        SubtitleTrack(
+            languageCode = language,
+            label = language,
+            url = HttpUrl.of("https://example.com/$language.vtt"),
+            autoGenerated = false,
+            format = SubtitleFormat.VTT,
+            savedPath = file.absolutePath,
+        )
+    }
+
+    private fun item(id: String) = MediaItem(
+        id = MediaItemId(id),
+        sourceId = SourceId("test"),
+        title = "A film with captions",
+        publishedAt = null,
+        duration = null,
+        mediaUrl = null,
+    )
+
+    private fun FakeRenderer.sent(): Int = count(LOAD)
+
+    /** Once, for a second sending makes the film start, stop and start again. */
+    private fun assertSentOnceMore(tv: FakeRenderer, before: Int, words: String?) {
+        eventually("the TV is sent the film", SLOW_MS) { tv.sent() > before }
+        Thread.sleep(LONGER_THAN_A_SECOND_SENDING_MS)
+        val sent = synchronized(tv.calls) { tv.calls.filter { it.action == LOAD } }.drop(before)
+        val wanted = listOf(words?.let { "The words are $it." })
+        assertEquals("the words it was given at each sending", wanted, sent.map { wordsIn(it.args) })
+    }
+
+    /** What a TV would show that reads all it was given: the file beside the film, or the captions in the list. */
+    private fun wordsIn(load: Map<String, String>): String? {
+        val url = load.getValue("CurrentURI")
+        val beside = Regex("http[^\"<]*/subtitles\\.srt").find(load["CurrentURIMetaData"].orEmpty())?.value
+        val text = when {
+            beside != null -> textAt(beside)
+            url.endsWith(".m3u8") -> textAt(url).lines()
+                .firstOrNull { "TYPE=SUBTITLES" in it && "DEFAULT=YES" in it }
+                ?.let { textAt("${url.substringBeforeLast('/')}/subtitles/${firstNumberIn(it)}.vtt") }
+            else -> null
+        }
+        return text?.let { Regex("The words are \\w+\\.").find(it)?.value }
+    }
+
+    private fun firstNumberIn(line: String) = Regex("URI=\"subtitles/(\\d+)").find(line)!!.groupValues[1]
+
+    private fun textAt(url: String) = URL(url).openStream().use { it.readBytes() }.toString(Charsets.UTF_8)
+
+    private companion object {
+        const val LOAD = "SetAVTransportURI"
+        const val SAYS_NOTHING = ""
+        const val READS_SUBTITLES = "http-get:*:video/mp4:*,http-get:*:text/srt:*"
+        const val READS_NONE = "http-get:*:video/mp4:*,http-get:*:application/x-mpegURL:*"
+        const val SLOW_MS = 30_000L
+        const val LONGER_THAN_A_SECOND_SENDING_MS = 3_000L
+    }
+}
