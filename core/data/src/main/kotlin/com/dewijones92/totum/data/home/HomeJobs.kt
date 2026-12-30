@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.home
 
 import com.dewijones92.totum.data.backup.BackupItem
+import com.dewijones92.totum.data.download.KeptFacts
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPlace
@@ -52,6 +53,8 @@ public data class HomeJob(
     val finishedAtEpochMs: Long? = null,
     val fileKey: String? = null,
     val height: Int? = null,
+    /** Left out by a home server of before ADR 346, and passed over by a phone of before it. */
+    val facts: KeptFacts? = null,
 )
 
 public val HomeJob.addedAtEpochMs: Long? get() = finishedAtEpochMs ?: queuedAtEpochMs

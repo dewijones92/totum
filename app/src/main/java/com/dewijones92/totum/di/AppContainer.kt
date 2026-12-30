@@ -1769,6 +1769,8 @@ class DefaultAppContainer(
             health = networkHealth,
             captions = downloadedCaptions,
             tellTooBig = { tellBigForItsSound(context, it) },
+            disk = Dispatchers.IO,
+            ruleChanges = appPreferences.settings.map { it.autoDownloadWifiOnly }.distinctUntilChanged(),
         )
     }
 
@@ -3066,6 +3068,7 @@ class DefaultAppContainer(
                 names = { (karaoke.settings.value.names + myDevices.words.all).toList() },
                 hosts = { knownHomeHosts(appPreferences.settings.value.homeServerBase) },
                 titleFor = { id, title, author -> aiFeatures.spoilerShield.titleOf(MediaItemId(id), title, author) },
+                downloadFacts = { downloadManager.facts().first() },
             ),
         )
     }
