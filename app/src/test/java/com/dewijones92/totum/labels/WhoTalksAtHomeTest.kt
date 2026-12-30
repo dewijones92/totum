@@ -17,6 +17,8 @@ import com.dewijones92.totum.data.labels.voices.VoicesRequest
 import com.dewijones92.totum.data.labels.voices.VoicesSources
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
+import com.dewijones92.totum.data.network.LinkHealth
+import com.dewijones92.totum.data.network.LinkQuality
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
@@ -66,7 +68,7 @@ class WhoTalksAtHomeTest {
     private val fetched = mutableListOf<String>()
     private val tracks = mutableListOf<SubtitleTrack>()
     private var found: SegmentLookup = SegmentLookup.Answered(emptyList())
-    private var metered = false
+    private var link = LinkHealth(LinkQuality.GOOD, metered = false)
 
     private val fetcher = HttpTextFetcher { url ->
         fetched += url.value
@@ -87,7 +89,7 @@ class WhoTalksAtHomeTest {
         settings = { prefs.settings.value },
         sponsorBlock = { id, kinds -> found.also { asked += id to kinds } },
         jobs = { null },
-        metered = { metered },
+        link = { link },
     )
 
     private fun video(id: String, kind: MediaContentKind = MediaContentKind.STANDARD) = PlayableItem(
@@ -171,11 +173,13 @@ class WhoTalksAtHomeTest {
     }
 
     @Test
-    fun `nothing is asked when it is switched off, on mobile data or without a home server`() {
+    fun `nothing is asked when it is switched off, on mobile data, offline or without a home server`() {
         assertNull(atHome.whyNotNow())
-        metered = true
+        link = LinkHealth(LinkQuality.GOOD, metered = true)
         assertEquals("on mobile data", atHome.whyNotNow())
-        metered = false
+        link = LinkHealth(LinkQuality.NONE, metered = false)
+        assertEquals("Wi-Fi without internet", "no connection", atHome.whyNotNow())
+        link = LinkHealth(LinkQuality.GOOD, metered = false)
         prefs.setAskWhoTalks(false)
         assertEquals("switched off", atHome.whyNotNow())
         prefs.setAskWhoTalks(true)

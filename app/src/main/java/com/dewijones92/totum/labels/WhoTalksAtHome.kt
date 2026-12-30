@@ -12,6 +12,7 @@ import com.dewijones92.totum.data.labels.voices.VoicesAsker
 import com.dewijones92.totum.data.labels.voices.VoicesNotes
 import com.dewijones92.totum.data.labels.voices.VoicesRequest
 import com.dewijones92.totum.data.labels.voices.VoicesSources
+import com.dewijones92.totum.data.network.LinkHealth
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.transcript.TranscriptLoader
@@ -76,14 +77,16 @@ class WhoTalksAtHome(
     private val settings: () -> AppPreferences.Settings,
     private val sponsorBlock: suspend (videoId: String, kinds: Set<SkipCategory>) -> SegmentLookup,
     private val jobs: () -> HttpAiJobs?,
-    private val metered: () -> Boolean,
+    private val link: () -> LinkHealth,
 ) : VoicesSources {
     override fun whyNotNow(): String? {
         val now = settings()
+        val link = link()
         return when {
             !now.askWhoTalks -> "switched off"
             now.homeServerBase.isBlank() || now.homeServerToken.isBlank() -> "not signed in to a home server"
-            metered() -> "on mobile data"
+            !link.online -> "no connection"
+            link.metered -> "on mobile data"
             else -> null
         }
     }

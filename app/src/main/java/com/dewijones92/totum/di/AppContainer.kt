@@ -1014,7 +1014,7 @@ class DefaultAppContainer(
             settings = { appPreferences.settings.value },
             sponsorBlock = sponsorBlock::lookup,
             jobs = { homeAiJobs(this, httpClient) },
-            metered = { networkHealth.now().metered },
+            link = networkHealth::now,
         )
         VoicesAsker(voicesNotes, labelBook, sources)
     }
