@@ -14,7 +14,6 @@ internal class FamilySeen(val secret: String, private val elapsed: () -> Long) {
 
     @Volatile
     var refusesUs = false
-        private set
 
     @Volatile
     var once = ""
