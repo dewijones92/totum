@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import importlib.util
+import itertools
 import pathlib
+import tempfile
 import unittest
 from unittest import mock
 
@@ -57,6 +59,31 @@ class SentAgainForAChoiceTest(unittest.TestCase):
         waits = f"{HEAD}dewidebug an-item: the new choice is not sent now: nothing to do [left=9000ms]\n"
         self.assertEqual(0, driver.times_sent_again(gave("an-item") + waits))
         self.assertEqual(2, driver.times_sent_again(sent + waits + sent))
+
+
+class ABoostThatIsHeardSoonTest(unittest.TestCase):
+    """The whole journey, on a receiver that gets louder after 7 s of the film: soon enough, whatever the reason is."""
+    SENT = f"{HEAD}dewidebug a-film: sent again, because the boost is AUTO [WhatChanged(boost=true)]\n"
+
+    def boosted(self, before, after):
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(driver, "shell", return_value=""):
+            bench = mock.MagicMock(out=pathlib.Path(out))
+            bench.receiver.name = "the receiver"
+            bench.loudness.side_effect = itertools.chain([-86.5], itertools.repeat(-56.7))
+            bench.film_second.side_effect = [21, 28]
+            bench.film_runs.return_value = 28
+            bench.totum_wrote.side_effect = [before, after]
+            driver.Bench.a_boost_is_heard_in_the_same_film(bench)
+
+    def test_it_is_right_when_totum_sent_the_film_again(self):
+        self.boosted("", self.SENT)
+        self.boosted(self.SENT, self.SENT * 2)
+
+    def test_it_is_red_when_totum_did_not(self):
+        for before, after in (("", gave("a-film")), (self.SENT, self.SENT), (self.SENT * 2, self.SENT)):
+            with self.subTest(before=before, after=after):
+                with self.assertRaisesRegex(driver.Red, "but Totum did not send it again"):
+                    self.boosted(before, after)
 
 
 class HowLoudItIsTest(unittest.TestCase):
