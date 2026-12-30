@@ -175,7 +175,7 @@ private fun ShowsHowToDrive(track: Track, moves: Boolean) {
     val board = track.board
     val met = driving.ride.meets.getOrNull(driving.met)
     if (driving.waits && met != null) {
-        val at = track.whereItWaits(met)
+        val at = board.dot(track.whereItWaits(met))
         val side = board.share(track.unit * 0.9f / board.side)
         val middle = board.middleOf(at, track.unit * 0.8f / board.side)
         Helping(met, board, middle, middle, Act.TOOT, Ringed(at, side)) { driving.calledOn() }
