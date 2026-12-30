@@ -274,6 +274,7 @@
     <string name="label_why_no_transcript">📭 There is no transcript to read</string>
     <string name="label_why_no_transcript_yet">⏳ There is no transcript yet; looked for again another day</string>
     <string name="label_why_transcript_later">🔁 The transcript could not be fetched; tried again another day</string>
+    <string name="label_why_no_answer">🔁 The AI at home gave no answer; tried again another day</string>
     <string name="label_why_adverts_later">🔁 Where its adverts are could not be asked; tried again another day</string>
     <string name="label_set">🏷️ Set the label…</string>
     <string name="label_let_totum">🤖 Let Totum decide</string>

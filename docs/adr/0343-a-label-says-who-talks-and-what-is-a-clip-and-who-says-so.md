@@ -126,7 +126,9 @@ thread.
 - **YouTube's "slow down" or "not a bot"**, to whatever Totum asked, ends it for a day from that moment. The gate can wait a short pause out
   within one call, so the moment is written down as it happens (`PoliteGate.refusedAt`, `BotBackOff.refusedAt`) and an app that starts again knows it.
 - **A home server that gives no answer** is left alone for an hour, and then a round starts by itself. The piece stays in memory, so that no
-  captions are fetched twice. A piece without an answer twice goes behind the others. One that does not know the question yet is asked the next day.
+  captions are fetched twice. A piece without an answer twice goes behind the others. After three times, when the server did answer others, it is
+  given up for a day, then for three, then for seven, and the item page says so. The count is in the file, so a new start of the app keeps it.
+  A home server that does not know the question yet is asked the next day.
 - **An item without a transcript** is looked at again after 14 days, or after one when it came out in the last two: automatic captions can be late.
 
 **What is shown**: only "several". "One person" and "unsure" are noted as asked (`VoicesNotes`), and the item page says why there is no label: not

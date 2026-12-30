@@ -68,7 +68,7 @@ public class VoicesAsker(
     /** Pieces the home server did not answer for, so that asking again fetches no captions again. Never on disk. */
     private val unanswered = HashMap<MediaItemId, Piece>()
 
-    private class Piece(val text: String, val from: WordsFrom, var failures: Int = 0)
+    private class Piece(val text: String, val from: WordsFrom)
 
     private sealed interface Step {
         data class Noted(val note: VoicesNote) : Step
@@ -140,11 +140,12 @@ public class VoicesAsker(
     /** The nearest first. A piece without an answer twice goes behind the others: the server may be well. */
     private suspend fun dueOf(items: List<PlayableItem>, tried: Set<MediaItemId>): List<PlayableItem> {
         val known = book.knownNow()
+        val failed = notes.today().unanswered.filterValues { it.failures >= ENOUGH_FAILURES }
         return items.filter {
             val saidBy = known.of(it.item).voices?.by
             it.item.id !in tried && it.item.canHaveLabels && (saidBy == null || saidBy == LabelSource.AI) &&
                 notes.isDue(it.item.id)
-        }.sortedBy { item -> unanswered[item.item.id]?.failures?.takeIf { it >= ENOUGH_FAILURES } ?: 0 }
+        }.sortedBy { failed[it.item.id.value]?.failures ?: 0 }
     }
 
     private suspend fun whyRest(): String? = when {
@@ -184,8 +185,10 @@ public class VoicesAsker(
         unanswered[item.item.id] = piece
         return when (val answered = sources.ask(VoicesRequest(piece.text))) {
             is AskOutcome.Failed -> {
-                piece.failures++
-                stopAfter(answered.reason)
+                val givesUp = UNKNOWN_TASK !in answered.reason && notes.failed(item.item.id)
+                if (!givesUp) return stopAfter(answered.reason)
+                unanswered.remove(item.item.id)
+                noted(item, VoicesOutcome.NO_ANSWER, piece.from)
             }
             is AskOutcome.Answered -> {
                 unanswered.remove(item.item.id)
