@@ -76,7 +76,8 @@ tab reads it too; deleting the download deletes it (ADR 75's `LockingDownloadMan
 the polite gate. A sound-only copy of a video keeps captions only when a lookup is already held (no extra extraction).
 
 **A video that the home server keeps** has captions too (30 Dec 2026): this phone keeps them in its cache at the first play,
-which waits for them for three seconds at most, and later plays ask nobody (`CaptionsOfHomeCopies`, ADR 232's update). What
+which waits for them for three seconds at most, and once they are kept no play asks YouTube. A video without them is looked up once
+an hour at most, without waiting (`CaptionsOfHomeCopies`, ADR 232's update). What
 follows without a gap brings its captions along, from home or from a file beside a film.
 
 **The button says what is shown** (30 Dec 2026). The wish for a language goes along to every item, so tile, icon and menu ask

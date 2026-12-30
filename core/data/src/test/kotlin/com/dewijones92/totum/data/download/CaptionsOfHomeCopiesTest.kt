@@ -70,7 +70,7 @@ class CaptionsOfHomeCopiesTest {
             wish = { CaptionWish("en") },
             parsing = atOnce,
         )
-        return CaptionsOfHomeCopies(kept, backgroundScope, atOnce)
+        return CaptionsOfHomeCopies(kept, backgroundScope, { testScheduler.currentTime }, atOnce)
     }
 
     @Test
@@ -103,22 +103,36 @@ class CaptionsOfHomeCopiesTest {
     }
 
     @Test
-    fun `a video without captions is not waited for twice`() = runTest {
+    fun `a video without captions is looked up once an hour at most, and only waited for the first time`() = runTest {
         offered = emptyList()
         val captions = captions()
-
         assertTrue(captions.of(talk).isEmpty())
-        val before = currentTime
-        assertTrue(captions.of(talk).isEmpty())
+        assertEquals(takesMs, currentTime)
 
-        assertEquals(before, currentTime)
+        delay(HOUR_MS - 1)
+        val withinTheHour = currentTime
+        assertTrue(captions.of(talk).isEmpty())
+        assertEquals("it does not wait", withinTheHour, currentTime)
+        delay(1)
+        assertEquals("and asks nobody", 1, lookUps)
+
+        val afterTheHour = currentTime
+        assertTrue(captions.of(talk).isEmpty())
+        assertEquals("it does not wait then either", afterTheHour, currentTime)
+        delay(takesMs)
+        assertEquals("but it asks again", 2, lookUps)
+        assertTrue(captions.of(talk).isEmpty())
+        assertEquals(2, lookUps)
     }
 
     @Test
     fun `a look-up that breaks leaves the play alone`() = runTest {
         breaks = true
+        val captions = captions()
 
-        assertTrue(captions().of(talk).isEmpty())
+        assertTrue(captions.of(talk).isEmpty())
+        assertTrue(captions.of(talk).isEmpty())
+        assertEquals("nor is it tried again at once", 1, lookUps)
     }
 
     @Test
@@ -130,5 +144,9 @@ class CaptionsOfHomeCopiesTest {
 
         assertEquals(one.await(), other.await())
         assertEquals(1, lookUps)
+    }
+
+    private companion object {
+        const val HOUR_MS = 3_600_000L
     }
 }

@@ -100,7 +100,9 @@ from the phone has both. Its file has none in it, and only a torrent brought its
   the cache folder, asked through `CaptionsBeside` for a play from home and for one that waits in line. In the cache, because
   the copy is at home and can go without this phone being told; Android tidies up there.
 - **The first play waits for them, three seconds at most**, as a torrent waits for its list of files. A copy at home has to play
-  when YouTube does not answer, so the look-up goes on by itself and the next play has the captions. What had none is not waited
-  for again. After that no play asks YouTube.
+  when YouTube does not answer, so the look-up goes on by itself and the next play has the captions. Once they are kept, no
+  play asks YouTube.
+- **An item without them is looked up once an hour at most**, whether it has none or the look-up failed, and is not waited for
+  again. Putting an item in line several times asks no more than that. The hour is not remembered when the app is started again.
 - **Sound only asks for none.** Nobody reads them without a picture.
 - *Not done:* captions that come too late for this play are not added to it. To add them the item has to start again at its place.

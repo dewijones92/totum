@@ -1594,7 +1594,8 @@ class DefaultAppContainer(
 
     /** In the cache, where Android tidies up: the copy itself is at home, and can go without this phone being told. */
     private val captionsOfHomeCopies by lazy {
-        CaptionsOfHomeCopies(captionsKeptIn(File(context.cacheDir, "home-captions")), applicationScope)
+        val kept = captionsKeptIn(File(context.cacheDir, "home-captions"))
+        CaptionsOfHomeCopies(kept, applicationScope, SystemClock::elapsedRealtime)
     }
 
     private fun captionsKeptIn(folder: File) = DownloadedCaptions(
