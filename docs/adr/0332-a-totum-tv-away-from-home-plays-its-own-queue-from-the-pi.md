@@ -8,7 +8,7 @@ updated: 2026-12-30
 # 332. A Totum TV away from home plays its own queue, straight from the Pi
 
 - Status: Accepted. Being built in steps; each section says whether its part is written. The gate and the Pi's part
-  run since 30 Dec 2026; no phone can let a TV in yet.
+  run since 30 Dec 2026; letting a TV in from the phone is written, and no real TV has been tried.
 - Date: 2026-12-29
 - Extends: [ADR 90](0090-a-token-per-device-and-none-in-links.md) (tokens),
   [ADR 170](0170-a-browser-is-a-target-the-pi-plays-to-found-by-opening-its-address.md) (a screen that plays from the Pi),
@@ -97,8 +97,7 @@ other TVs, the person's lists, settings, downloads and deletions. A TV is never 
 the TV's network sees that it talks to the home server, and how much, but not what: it is https.
 
 The question on the phone, the TV that clears itself and "👋 Forget everything here" came with [ADR 353](0353-a-visited-tv-forgets-the-phone-by-itself.md), for the
-pairing without the Pi. Still to come: letting a TV in from the phone; the rows in "My devices" with "Stay longer" and "Sign out"; one reminder when
-the phone has left while a visit is open.
+pairing without the Pi. Still to come: "Stay longer" in "My devices", and one reminder when the phone has left while a visit is open.
 
 ## Decision: the Pi plays to it as to any other device (written)
 
@@ -159,11 +158,61 @@ queue, the next look finds the queue that nobody owns and asks the gate about it
 running calls are ended, a stream that nobody reads too; taken back or over, the TV also leaves the list and its saved queue goes. When the gate does not
 say for 45 s, running calls are ended and the TV stays known.
 
-## Decision: what a phone and a TV seal for each other (written, not used yet)
+## Decision: what a phone and a TV seal for each other (written)
 
 `TvSeal` in `:core:cast` seals a text with AES-GCM and a key made from the pairing's secret. It is bound to a purpose, to a direction and to
 a number that counts once and for 30 seconds, so a sealed text cannot be changed, repeated, sent back or used for something else. The
-TV's token will travel in it. It is general, so that later messages between the two do not each bring their own.
+TV's token travels in it. It is general, so that later messages between the two do not each bring their own.
+
+## Decision: a phone lets the TV in, in this order (written)
+
+1. **The person is asked, once, right after the PIN**: "🏡 Let … play from home?", with "Not now". For a visit it says in the same dialog when the link ends.
+   Afterwards the same question is a button in the TV's row. Nothing is asked and nothing is offered while the kid lock is on, or when the phone is not signed in.
+2. **The TV proves who it is before a token is made** (`TvCalls.askForHome`). Something that only claims to be the TV, a TV that is off and a TV that is too old get no token,
+   and none is left lying at home.
+3. **The home server makes the token**, for that TV's id only, as "mine" or as a visit, as the person said when it was paired.
+4. **It goes to the TV sealed** (`giveHome`): address and token together, with the number that the TV has just given. The TV accepts an address only when it is plain `https`.
+5. **When it could not be handed over, the token is ended again.** When the home server cannot be reached for that, the phone notes that it owes a sign-out, says so to
+   the person, and tells it at the next contact. The same goes for a TV that is forgotten on the phone: forgetting it signs it out.
+
+**Where the key is.** On the TV in Totum TV's own settings, which are in no backup. On the phone nowhere: it keeps only that this TV was let in. No log line, message or report has the
+token or the address; what goes wrong on a call home is logged by its kind alone, since the reason in words names the address.
+
+**It goes with the phone that brought it.** When the TV forgets that phone, by hand or because its visit is over, the key goes as well. When the gate answers 401, the
+TV deletes the key and says so. Any other answer can pass, so the TV keeps the key and goes on trying, up to a minute apart.
+
+## Decision: a TV has a line home beside the phone's, and one player (written)
+
+**Both lines are open at once, and what was started last plays** (`TvFloor`). What it took the place of rests at its place and starts there when it is told to play again. So a phone in the
+room can take the TV over, and the queue at home is neither lost nor moved on. It does not start again by itself.
+
+**Home stays in charge.** The remote asks the home server, as it asks a phone, so there is still one queue. Leaving on the TV pauses the queue at home at its place.
+
+**A silence at home stops nothing.** The TV plays what it has, says "The home server doesn't answer", and goes on trying. It says hello again when it is back.
+
+## Decision: on the phone it is one row (written)
+
+**One TV, one row**, though the phone may find it on the Wi-Fi and the home server lists it as well (`eachDeviceOnce`). Both ways to play stand in it as buttons: "📱 From this phone"
+and "🏡 From home". A tap on the row takes the way used last on this TV, and the row says which one that is. The first time there is no last way, so the buttons
+are the choice. Away from the TV only "From home" is there, and it says why.
+
+**Only the sound is said before it is sent, never after.** For a film the phone asks first: "🔈 Only the sound for now", with "📱 Send it from this phone" beside it when the TV is near. It does not ask
+for a song, or where Listen was chosen for that TV. The home server tells the phone which TV this goes for (`fromAnywhere` and `soundOnly` on a target), so the phone never guesses.
+
+**A Wi-Fi that keeps devices apart is named only when that is what was seen:** the phone hears the TV announce itself, and no connection comes about.
+
+## Decision: Totum TV brings two root certificates of its own (written)
+
+Android before 7.1.1 does not know the issuer that many home servers have their certificate from, and Totum TV runs from Android 7. So it brings that issuer's two roots
+(`tv/src/main/res/raw`), **beside** the system's own and never in place of them. Checking is never switched off.
+
+| Root | SHA-256 | Ends |
+|---|---|---|
+| ISRG Root X1 | `96:BC:EC:06:26:49:76:F3:74:60:77:9A:CF:28:C5:A7:CF:E8:A3:C0:AA:E1:1A:8F:FC:EE:05:C0:BD:DF:08:C6` | 4 Jun 2035 |
+| ISRG Root X2 | `69:72:9B:8E:15:A8:6E:FC:17:7A:57:AF:B7:17:1D:FC:64:AD:D2:8C:2F:CA:8C:F1:50:7E:34:45:3C:CB:14:70` | 17 Sep 2040 |
+
+They were fetched from the issuer's own site on 30 Dec 2026 and compared with those in Debian's list of roots: the same. They are public, and named `.crt` because the check
+for secrets refuses every `.pem`.
 
 ## Old and new together
 
@@ -185,7 +234,13 @@ TV's token will travel in it. It is general, so that later messages between the 
 - Photos do not go to a far TV: the gate does not open `/p/`, where they would come from.
 - **Any signed-in device may let a TV in, make it "mine", give a visit more time and sign a TV out**, also a tablet with the kid lock on:
   the Pi cannot tell which signed-in device is the main one. [ADR 341](0341-my-devices-who-is-signed-in-and-a-way-to-end-it.md) has the
-  same limit for phones, and proposes a main device. The app is to hide these while the kid lock is on (not built yet).
+  same limit for phones, and proposes a main device. The app does not offer letting a TV in while the kid lock is on.
+- **Letting a TV in needs phone and TV on one network that lets them talk.** Many guest networks do not. A code typed on the TV would do without
+  ([todo](../todos/let-a-tv-in-by-a-code-typed-on-it.md)).
+- **One line home for each TV.** When a second phone lets it in, the first phone's key is replaced.
+- A sign-out that a phone still owes ends the TV's token whoever made it, so it can also end one that another phone has made since.
+- When the home server starts anew, what the TV plays goes on to the end of that item.
+- Android's own log on the TV can name the home server when a stream breaks. Totum TV's log does not, and nothing sends either anywhere.
 
 ## Not proven
 
@@ -193,3 +248,4 @@ TV's token will travel in it. It is general, so that later messages between the 
   and `Range`, does not buffer and waits 120 s for an answer (the TV's poll is held for 20 s); `/check` and `/standing` cannot be reached from
   outside. On 30 Dec 2026 a made-up TV's key was tried on the Pi: its own door opened and nothing else. No TV has played that way yet.
 - A line that is slow rather than gone: only the drops were tested.
+- That the two certificates open the home server from Android 7. No test ran on so old a system.

@@ -1,7 +1,7 @@
 ---
 title: A far Totum TV plays its own queue from the Pi
 kind: todo
-status: open — step 1 is being built; the gate and the Pi's part run, and no phone can let a TV in yet
+status: open — step 1 is written, but for more sound kept in hand, Stay longer and the reminder; no real TV tried
 area: casting/pi
 priority: high
 requested: 2026-12-29
@@ -19,10 +19,12 @@ The decisions are in [ADR 332](../adr/0332-a-totum-tv-away-from-home-plays-its-o
    - ✅ Mine or a visit, on the gate and the Pi: a visit ends by itself after 24 hours, or 6 quiet ones.
    - ✅ The same for today's pairing without the Pi, on the phone and on the TV: the question with two answers, the end, the TV that clears
      itself, and "👋 Forget everything here" on the TV ([ADR 353](../adr/0353-a-visited-tv-forgets-the-phone-by-itself.md)).
-   - ⏳ Totum TV: the home line beside the phone's session, and more sound kept in hand.
-   - ⏳ Handing address and token from the phone to the TV, sealed.
-   - ⏳ The phone: one row for the TV, also away from home; the TVs that were let in as rows of "📱 My devices" (ADR 341), with "Stay longer" and
-     "Sign out"; one reminder when the phone has left and a visit is still open. "My TV" and letting a TV in are hidden while the kid lock is on.
+   - ✅ Totum TV: the home line beside the phone's session.
+   - ✅ Handing address and token from the phone to the TV, sealed.
+   - ✅ The phone: the question after the PIN and the button in the row, one row for the TV with both ways to play, also away from home, and
+     "only the sound" said before a film is sent. Letting a TV in is hidden while the kid lock is on.
+   - ⏳ More sound kept in hand on the TV.
+   - ⏳ "Stay longer" for a visit in "📱 My devices" (ADR 341), and one reminder when the phone has left and a visit is still open.
 2. ⏳ The next song handed over early, so a line that drops between two songs is not heard.
 3. Films straight from home, with a limit measured on the line. Until then the phone sends them, and with no phone there the TV plays
    the film's sound and says why.

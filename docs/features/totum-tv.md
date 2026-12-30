@@ -3,7 +3,7 @@ title: Totum TV
 kind: feature
 area: cast
 status: in progress — both halves and receiving from other apps are written; no real TV has been tried
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Totum TV
@@ -48,6 +48,20 @@ Press **👋 Just visiting** when you type the PIN ([ADR 353](../adr/0353-a-visi
   changes and nothing is forgotten.
 - **Changing the answer:** forget the phone in the TV's settings, and pair again.
 
+## Playing from home, with the phone off
+
+The home server keeps this TV's queue, and the TV fetches from it by itself ([ADR 332](../adr/0332-a-totum-tv-away-from-home-plays-its-own-queue-from-the-pi.md)).
+
+1. 📱 Right after the PIN the phone asks "🏡 Let … play from home?" Later it is a button in the TV's row. The phone has to be signed in to the home server.
+2. 🏡 In the TV's row, choose **From home** or **From this phone**. A tap on the row takes the way used last, and says which that is.
+3. 😴 Now the phone can go away or be switched off: the TV goes on with its queue.
+
+- **Only the sound for now.** Before a film is sent the phone says so, and offers to send it from the phone.
+- **The remote** works as always, and Back twice pauses the queue at home.
+- **A phone that sends something** takes over. What came from home waits at its place.
+- **It ends** for a visit by itself, as above, and for your own TV with "Sign out" in 📱 My devices, or by forgetting the phone on the TV.
+- **No connection between phone and TV:** some guest networks keep devices apart. The phone says so when it sees that. A TV can then not be let in.
+
 ## Sending from another app
 
 1. 📺 Open Totum TV once after installing it. From then on it is ready by itself.
@@ -75,7 +89,7 @@ Press **👋 Just visiting** when you type the PIN ([ADR 353](../adr/0353-a-visi
 
 ## On the TV
 
-- **Waiting:** the TV's name and three steps, and that other apps can send too. It also says when there is no network, when Android does not let it use the local network,
+- **Waiting:** the TV's name and three steps, that other apps can send too, and whether it plays from home as well. It also says when there is no network, when Android does not let it use the local network,
   when it cannot announce itself after three tries (it goes on trying), and, in place of the steps, when the phone was lost. One button
   opens the settings.
 - **Settings:** "Always ready", "Other apps may send to this TV", "👋 Forget everything here", and forgetting each paired phone (with when its visit ends) and each allowed device. What takes
