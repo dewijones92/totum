@@ -69,12 +69,12 @@ public class TvReceiver(
         clock = clock,
         floor = floor,
         timings = homeTimings,
-        onPlays = {
+        onPlays = { isTaken ->
             synchronized(this) {
-                Diag.log(TAG, "dewidebug what plays comes from home now [a phone was here=${session != null}]")
+                Diag.log(TAG, "dewidebug home plays [taken=$isTaken, a phone was here=${session != null}]")
                 others.aPhoneComes()
                 pairing.cancel()
-                session?.leave()
+                if (isTaken) session?.leave()
             }
             draw()
         },
@@ -85,7 +85,11 @@ public class TvReceiver(
 
     /** The one that a person at the TV sees and steers. */
     private val inFront: TvSession?
-        get() = session?.takeIf { it.loaded != null } ?: home.inFront ?: session
+        get() = if (isAsked) null else session?.takeIf { it.loaded != null } ?: home.inFront ?: session
+
+    /** What another app asks comes before what waits here paused. */
+    private val isAsked: Boolean
+        get() = session == null && !home.isPlaying && others.face is TvFace.Asking
 
     private val pairing: TvPairing = TvPairing(
         tvId = { facts().id },
@@ -182,23 +186,13 @@ public class TvReceiver(
         pairing.tick()
         others.tick()
         if (visits.isTimeToLook) endVisits()
-        if (session == null && others.isPlaying) draw()
+        if (home.isPlaying || session == null && others.isPlaying) draw()
     }
 
     public fun press(key: TvKey): Boolean {
         val current = inFront ?: return others.press(key)
         if (current.loaded == null) return false
-        val player = current.player
-        val playing = player.now().playing
-        when (key) {
-            TvKey.PLAY_PAUSE -> current.ask("playpause") { if (playing) player.pause() else player.play() }
-            TvKey.PLAY -> if (!playing) current.ask("playpause") { player.play() }
-            TvKey.PAUSE -> if (playing) current.ask("playpause") { player.pause() }
-            TvKey.BACK -> current.ask("back") {}
-            TvKey.FORWARD -> current.ask("forward") {}
-            TvKey.PREVIOUS -> current.ask("previous") {}
-            TvKey.NEXT -> current.ask("next") {}
-        }
+        current.press(key)
         return true
     }
 
@@ -214,7 +208,7 @@ public class TvReceiver(
         pairing.cancel()
         val next = TvSession(
             line = TvLine(PhoneWay(invitation), facts(), player::canPlay),
-            player = floor.seat(isHome = false, onTakes = home::reportSoon),
+            player = floor.seat(isHome = false, onTakes = { home.reportSoon() }),
             timings = timings,
             clock = clock,
             onChange = ::draw,

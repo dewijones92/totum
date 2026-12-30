@@ -10,7 +10,8 @@ import com.dewijones92.totum.common.Diag
 internal class TvFloor(private val player: TvPlayer, val lock: Any) {
     @Volatile private var holder: Seat? = null
 
-    fun seat(isHome: Boolean, onTakes: () -> Unit) = Seat(isHome, onTakes)
+    /** [onTakes] hears of each load, and whether the player was taken for it or was this seat's already. */
+    fun seat(isHome: Boolean, onTakes: (isTaken: Boolean) -> Unit) = Seat(isHome, onTakes)
 
     /** The player for those without a seat here. What they load takes the place of what plays, too. */
     fun forOthers(): TvPlayer = object : TvPlayer by player {
@@ -21,7 +22,7 @@ internal class TvFloor(private val player: TvPlayer, val lock: Any) {
         }
     }
 
-    inner class Seat(private val isHome: Boolean, private val onTakes: () -> Unit) : TvPlayer {
+    inner class Seat(private val isHome: Boolean, private val onTakes: (isTaken: Boolean) -> Unit) : TvPlayer {
         @Volatile private var asked: TvLoad? = null
 
         @Volatile private var rests: TvPlayerNow? = null
@@ -89,14 +90,16 @@ internal class TvFloor(private val player: TvPlayer, val lock: Any) {
         }
 
         private fun take(load: TvLoad) {
-            synchronized(lock) {
+            val isTaken = synchronized(lock) {
+                val had = holds
                 holder?.takeIf { it !== this }?.rest()
                 asked = load
                 rests = null
                 holder = this
                 player.load(load.copy(load = own(load.load)))
+                !had
             }
-            onTakes()
+            onTakes(isTaken)
         }
 
         private fun own(load: Long) = if (isHome) -load else load

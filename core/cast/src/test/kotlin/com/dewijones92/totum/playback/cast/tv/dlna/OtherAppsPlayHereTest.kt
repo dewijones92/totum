@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast.tv.dlna
 
 import com.dewijones92.totum.playback.cast.control.UpnpFault
+import com.dewijones92.totum.playback.cast.tv.PretendHome
 import com.dewijones92.totum.playback.cast.tv.PretendPhone
 import com.dewijones92.totum.playback.cast.tv.TV_ID
 import com.dewijones92.totum.playback.cast.tv.TvAnswer
@@ -82,6 +83,44 @@ class OtherAppsPlayHereTest {
         assertEquals("A test film", face.title)
         assertEquals(TvFrom.ANOTHER_APP, face.from)
         assertEquals("PLAYING", friend.state)
+    }
+
+    private fun aPausedSongFromHome(home: PretendHome) {
+        aPhoneIsPaired()
+        val calls = TvCalls("127.0.0.1", tv.ownPort)
+        val proved = (calls.askForHome(phone.id, tv.pairedSecret()) as TvAnswer.Yes).value
+        assertEquals(TvAnswer.Yes(Unit), calls.giveHome(proved, home.key))
+        eventually("the TV calls home") { home.isHere }
+        home.plays(1)
+        eventually("it plays") { fromHome?.now?.playing == true }
+        home.send("""{"do":"pause"}""")
+        eventually("it is paused") { fromHome?.now?.playing == false }
+    }
+
+    private val fromHome get() = (tv.face as? TvFace.Playing)?.takeIf { it.from == TvFrom.HOME }
+
+    @Test
+    fun `a stranger is asked about over a paused song from home, and the song is back after a no`() {
+        PretendHome().use { home ->
+            aPausedSongFromHome(home)
+
+            stranger.plays()
+            assertEquals(TvFace.Asking(asked), tv.face)
+            assertTrue(tv.receiver.leave())
+
+            assertEquals(false, fromHome?.now?.playing)
+            assertTrue("nobody left home", home.isHere)
+        }
+    }
+
+    @Test
+    fun `a stranger that gets a yes over a paused song from home plays`() = PretendHome().use { home ->
+        aPausedSongFromHome(home)
+
+        stranger.plays()
+        answer(yes = true)
+
+        assertEquals(TvFrom.ANOTHER_APP, (tv.face as? TvFace.Playing)?.from)
     }
 
     @Test

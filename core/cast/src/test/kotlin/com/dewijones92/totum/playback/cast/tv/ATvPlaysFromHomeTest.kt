@@ -36,6 +36,15 @@ class ATvPlaysFromHomeTest {
         eventually("it calls home again by itself") { home.tab != before && home.isHere }
     }
 
+    private val asksOfTheRemote get() = home.asked.count { it.path.endsWith("/do") }
+    private val greetings get() = home.asked.count { it.path.endsWith("/hello") }
+
+    private fun homeIsSilent() {
+        val before = greetings
+        home.answersNothing = true
+        eventually("the TV knows that home is silent") { greetings > before }
+    }
+
     private fun phoneComes() = PretendPhone("phone-1", "A phone", { TV_ID }).also {
         phones += it
         it.connect(calls, secret)
@@ -79,10 +88,74 @@ class ATvPlaysFromHomeTest {
         homePlays()
         tv.player.told.clear()
 
-        tv.receiver.press(TvKey.PLAY_PAUSE)
-        eventually("home is asked") { home.asked.any { it.path.endsWith("/do") } }
-
+        tv.receiver.press(TvKey.NEXT)
+        eventually("home is asked") { asksOfTheRemote == 1 }
         assertEquals(emptyList<String>(), tv.player.told.toList())
+
+        home.send("""{"do":"pause"}""")
+        eventually("home pauses it") { home.last?.playing == false }
+        tv.receiver.press(TvKey.PLAY)
+        eventually("home is asked to play it on") { asksOfTheRemote == 2 }
+        assertEquals(listOf("pause"), tv.player.told.toList())
+    }
+
+    @Test
+    fun `the remote pauses at once and plays on, also while home is silent, and home hears of it`() {
+        letIn()
+        homePlays()
+        val before = asksOfTheRemote
+
+        tv.receiver.press(TvKey.PAUSE)
+        assertEquals("pause", tv.player.told.last())
+        eventually("home hears that it is paused") { home.last?.playing == false }
+        tv.receiver.press(TvKey.PLAY)
+        assertEquals("play", tv.player.told.last())
+        eventually("home hears that it plays on") { home.last?.playing == true }
+        assertEquals("home is not told to turn round what it may not know yet", before, asksOfTheRemote)
+
+        homeIsSilent()
+        tv.receiver.press(TvKey.PLAY_PAUSE)
+        assertEquals("pause", tv.player.told.last())
+        tv.receiver.press(TvKey.PLAY_PAUSE)
+        assertEquals("play", tv.player.told.last())
+    }
+
+    @Test
+    fun `what home paused is played on by the remote at once when home does not answer`() {
+        letIn()
+        homePlays()
+        home.send("""{"do":"pause"}""")
+        eventually("home pauses it") { home.last?.playing == false }
+        homeIsSilent()
+
+        tv.receiver.press(TvKey.PLAY)
+
+        assertEquals("play", tv.player.told.last())
+    }
+
+    @Test
+    fun `the place goes on being shown while home is silent`() {
+        letIn()
+        homePlays()
+        homeIsSilent()
+
+        tv.player.state = tv.player.state.copy(positionMs = 77_000)
+        tv.receiver.tick()
+
+        assertEquals(77_000L, playing?.now?.positionMs)
+    }
+
+    @Test
+    fun `a phone that came stays while home goes on to its next song, and can play then`() {
+        letIn()
+        homePlays(number = 1)
+        val phone = phoneComes()
+
+        homePlays(number = 2)
+        assertEquals("nobody said goodbye to the phone", 0L, phone.link.screen(TV_ID)!!.byeAtMs)
+
+        phone.load(1, "/c/token/manifest.mpd")
+        eventually("the phone plays") { playing?.from == TvFrom.PHONE && phone.last?.playing == true }
     }
 
     @Test

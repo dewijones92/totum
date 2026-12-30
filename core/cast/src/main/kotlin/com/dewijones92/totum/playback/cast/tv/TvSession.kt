@@ -103,6 +103,9 @@ internal class TvSession(
     /** Somebody did something since this was last put back: on the phone, or with the remote. */
     val asked = AtomicBoolean()
 
+    /** The remote paused it here, and nobody else has said play or pause since: so the remote may play it on here. */
+    @Volatile var isPausedHere: Boolean = false
+
     private val over = AtomicBoolean()
     private val reportWaits = AtomicBoolean()
     private val desk = Executors.newSingleThreadScheduledExecutor { r ->
@@ -203,6 +206,7 @@ internal class TvSession(
         after = numbered.n
         val command = numbered.command
         Diag.log(TAG, "dewidebug #${numbered.n} from ${line.inLogs}: ${command.what} [load=${command.load}]")
+        if (command.what in PLAYS_OR_NOT) isPausedHere = false
         when (command.what) {
             "load" -> load(command)
             "play" -> player.play()
@@ -291,6 +295,7 @@ internal class TvSession(
 
     private companion object {
         const val TAG = "tv-receiver"
+        val PLAYS_OR_NOT = setOf("load", "play", "pause", "stop")
         const val PERCENT = 100
         const val MOST_DOUBLED = 10
         const val GOODBYE_MS = 30_000L

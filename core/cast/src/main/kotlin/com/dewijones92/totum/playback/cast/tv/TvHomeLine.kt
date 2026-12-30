@@ -10,7 +10,7 @@ internal class TvHomeLine(
     private val clock: () -> Long,
     private val floor: TvFloor,
     private val timings: TvTimings = TvTimings.HOME,
-    onPlays: () -> Unit,
+    onPlays: (isTaken: Boolean) -> Unit,
     private val onChange: () -> Unit,
 ) {
     private val seat = floor.seat(isHome = true, onTakes = onPlays)
