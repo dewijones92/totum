@@ -10,6 +10,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.askAgainWhenAScreenShows
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.titleOf
@@ -18,7 +19,6 @@ import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
@@ -41,8 +41,10 @@ internal class DownloadNotifier(
 ) {
 
     private val manager = NotificationManagerCompat.from(context)
-    private val children by lazy { RunningDownloadNotifications(context, manager, fromHome) { base() } }
-    private val tracker = DownloadNoticeTracker()
+    private val children by lazy { RunningDownloadNotifications(context, manager, fromHome, { facts[it] }) { base() } }
+
+    @Volatile
+    private var facts: Map<MediaItemId, DownloadFacts> = emptyMap()
 
     fun start(screenShown: StateFlow<Boolean>) {
         scope.launch {
@@ -55,9 +57,10 @@ internal class DownloadNotifier(
             )
         }
         scope.launch {
-            downloads.events()
-                .onEach { event -> render(tracker.onEvent(event)) }
-                .collect {}
+            shades(downloads.events(), downloads.facts()).collect { shade ->
+                facts = shade.facts
+                render(shade.notice)
+            }
         }
         Diag.log("downloads", "notifier started")
     }

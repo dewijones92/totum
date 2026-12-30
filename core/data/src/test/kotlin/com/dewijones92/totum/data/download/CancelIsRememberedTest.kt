@@ -162,7 +162,9 @@ class CancelIsRememberedTest {
 
     @Test
     fun `a cancel remembered away from the phone survives the app restarting`() = runTest {
-        manager(HeldStrategy(), this).rememberCancelled(listOf(id))
+        val manager = manager(HeldStrategy(), this)
+        manager.rememberCancelled(listOf(id))
+        manager.cancelsWritten()
 
         assertEquals(setOf(id), manager(HeldStrategy(), this).cancelledByUser.value)
     }

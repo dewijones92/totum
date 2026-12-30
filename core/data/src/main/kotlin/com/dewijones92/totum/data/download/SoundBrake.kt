@@ -70,8 +70,8 @@ internal fun TooBigForItsSound.inWords(): String =
     "is ${formatBytes(bytes)}, where its sound weighs ${formatBytes(soundAtMost)} at most"
 
 private fun TooBigForItsSound.asFailure() = DownloadState.Failed(
-    "🎬 Only a film of ${formatBytes(bytes)} was to be had, and its sound weighs " +
-        "${formatBytes(soundAtMost)} at most, $NOT_FETCHED_BY_ITSELF",
+    "🎬 There was only the whole film, ${formatBytes(bytes)}. Only its sound was wanted " +
+        "(at most ${formatBytes(soundAtMost)}), $NOT_FETCHED_BY_ITSELF",
     DownloadFailureCause.TOO_BIG_FOR_SOUND,
 )
 

@@ -20,6 +20,7 @@ import com.dewijones92.totum.domain.fillingSilenceFrom
 import com.dewijones92.totum.domain.isPermanent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -230,9 +232,9 @@ class DefaultDownloadManagerTest {
                     DownloadState.Downloaded(target.absolutePath)
                 ).also { asked += audioOnly to maxHeight }
         }
-        manager(strategy, backgroundScope).download(item.asPlayable(), audioOnly = true, maxHeight = 720)
-        advanceUntilIdle()
-        asked.clear()
+        val firstApp = CoroutineScope(StandardTestDispatcher(testScheduler) + kotlinx.coroutines.Job())
+        manager(strategy, firstApp).download(item.asPlayable(), audioOnly = true, maxHeight = 720)
+        firstApp.cancel()
         store.put(item.asPlayable(), DownloadState.Downloading(500, 1000), audioOnly = true)
 
         manager(strategy, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
