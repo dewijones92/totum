@@ -3,6 +3,7 @@ package com.dewijones92.totum.di.fake
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.SignedInDevice
 import com.dewijones92.totum.data.home.SignedInDevicesApi
+import com.dewijones92.totum.data.home.TvToken
 
 /** A home server's list of sign-ins. A device in [refusing] stays on it, with that answer. */
 class FakeSignedInDevices(var devices: List<SignedInDevice> = emptyList()) : SignedInDevicesApi {
@@ -21,5 +22,11 @@ class FakeSignedInDevices(var devices: List<SignedInDevice> = emptyList()) : Sig
         refusing[id]?.let { return it }
         devices = devices.filterNot { it.id == id }
         return HomeAnswer.Ok(Unit)
+    }
+
+    override suspend fun letATvIn(id: String, name: String, visit: Boolean): HomeAnswer<TvToken> {
+        asked += "let in $id as ${if (visit) "a visit" else "mine"}"
+        beforeAnswering(id)
+        return refusing["let in"] ?: HomeAnswer.Ok(TvToken("a-made-up-token-for-$id"))
     }
 }

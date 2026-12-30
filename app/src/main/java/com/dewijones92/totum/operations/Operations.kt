@@ -38,6 +38,7 @@ enum class OperationKind(val toastsResult: Boolean = true) {
     TUNE_RADIO,
     SONG_PARTS(toastsResult = false),
     UPDATE(toastsResult = false),
+    LET_TV_IN,
 }
 
 data class Operation(

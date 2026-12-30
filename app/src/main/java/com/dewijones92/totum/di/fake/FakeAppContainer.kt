@@ -11,6 +11,7 @@ import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.EmptyNearbyScanner
 import com.dewijones92.totum.cast.InMemoryAirPlayCredentialStore
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.cast.TvFromHome
 import com.dewijones92.totum.clock.ClockController
 import com.dewijones92.totum.clock.InMemoryClockStore
 import com.dewijones92.totum.clock.NoClockPorts
@@ -550,7 +551,23 @@ class FakeAppContainer(
                 homeDevicePicks = targets.devicePicks,
             ),
             scope = applicationScope,
-            tvs = PairedTvsInMemory("this-phone", "This phone"),
+            tvs = pairedTvs,
+            fromHome = tvFromHome,
+        )
+    }
+    val pairedTvs: PairedTvsInMemory = PairedTvsInMemory("this-phone", "This phone")
+
+    /** Null while this phone is not signed in to a home server. */
+    var homeForTvs: String? = null
+    private val tvFromHome: TvFromHome by lazy {
+        TvFromHome(
+            tvs = pairedTvs,
+            server = signedInDevices,
+            home = { homeForTvs },
+            operations = operations,
+            scope = applicationScope,
+            signedOutLater = { "signed out later" },
+            onLetIn = { targets.refresh("a TV was let in") },
         )
     }
     override val deviceMarks: com.dewijones92.totum.targets.DeviceMarks by lazy {

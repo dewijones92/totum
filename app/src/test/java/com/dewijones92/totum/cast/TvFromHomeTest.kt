@@ -1,0 +1,247 @@
+package com.dewijones92.totum.cast
+
+import com.dewijones92.totum.data.home.HomeAnswer
+import com.dewijones92.totum.data.home.HomePiCall
+import com.dewijones92.totum.di.fake.FakeSignedInDevices
+import com.dewijones92.totum.operations.Ended
+import com.dewijones92.totum.operations.OperationEnd
+import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.cast.tv.FakeMemory
+import com.dewijones92.totum.playback.cast.tv.FakeTvPlayer
+import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
+import com.dewijones92.totum.playback.cast.tv.StayChoice
+import com.dewijones92.totum.playback.cast.tv.TV_ID
+import com.dewijones92.totum.playback.cast.tv.TvAnswer
+import com.dewijones92.totum.playback.cast.tv.TvCalls
+import com.dewijones92.totum.playback.cast.tv.TvFacts
+import com.dewijones92.totum.playback.cast.tv.TvReceiver
+import com.dewijones92.totum.playback.cast.tv.TvStay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The phone's half of letting a TV in, against the real Totum TV. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class TvFromHomeTest {
+    private val memory = FakeMemory()
+    private val receiver = TvReceiver(
+        memory = memory,
+        facts = { TvFacts(TV_ID, "A test TV", "AVC:1080", 1080) },
+        player = FakeTvPlayer(),
+        newPin = { PIN },
+        onFace = {},
+    )
+    private val port = receiver.start(0)
+    private val tvs = PairedTvsInMemory("phone-1", "A phone")
+    private val server = FakeSignedInDevices()
+    private var address: String? = "http://localhost:1"
+    private var timesLetIn = 0
+    private val ends = mutableListOf<Ended>()
+    private val tv = DiscoveredDevice(
+        id = "totum-tv-$TV_ID",
+        name = "A test TV",
+        host = "127.0.0.1",
+        port = port,
+        protocol = DiscoveredProtocol.TOTUM_TV,
+        deviceId = TV_ID,
+    )
+
+    @After
+    fun stop() = receiver.stop()
+
+    private fun pair(choice: StayChoice) {
+        val calls = TvCalls("127.0.0.1", port, TV_ID)
+        val asked = (calls.startPairing(tvs.phoneId, tvs.phoneName) as TvAnswer.Yes).value
+        tvs.keep(TV_ID, (calls.finishPairing(asked, tvs.phoneId, PIN, choice) as TvAnswer.Yes).value, choice)
+    }
+
+    private fun TestScope.fromHome(): TvFromHome {
+        val operations = Operations()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { operations.ended.collect { ends += it } }
+        return TvFromHome(
+            tvs = tvs,
+            server = server,
+            home = { address },
+            operations = operations,
+            scope = this,
+            signedOutLater = { LATER },
+            onLetIn = { timesLetIn++ },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+    }
+
+    private fun TestScope.saidYes(fromHome: TvFromHome) {
+        fromHome.ask(tv, "a test")
+        fromHome.answer(yes = true)
+        advanceUntilIdle()
+    }
+
+    private val failure: String get() = (ends.last().end as OperationEnd.Failed).why
+
+    private fun keyOnTheTv() = memory.phones().single().home
+
+    @Test
+    fun `a visited TV is let in as a visit, says when that ends, and holds the key`() = runTest {
+        pair(StayChoice.VISIT)
+        val fromHome = fromHome()
+
+        fromHome.ask(tv, "a test")
+        val question = fromHome.question.value
+        assertEquals(LetTvInQuestion(tv, (tvs.stayOf(TV_ID) as TvStay.Visit).untilMs), question)
+        assertEquals("nothing is made before the answer", emptyList<String>(), server.asked)
+        fromHome.answer(yes = true)
+        advanceUntilIdle()
+
+        assertNull(fromHome.question.value)
+        assertEquals(listOf("let in $TV_ID as a visit"), server.asked)
+        assertNotNull(keyOnTheTv())
+        assertEquals(1, timesLetIn)
+        assertTrue("${ends.last()}", ends.last().end is OperationEnd.Done)
+        assertEquals(emptySet<String>(), tvs.owed())
+    }
+
+    @Test
+    fun `one's own TV is let in as that, with no end to name`() = runTest {
+        pair(StayChoice.MINE)
+        val fromHome = fromHome()
+
+        fromHome.ask(tv, "a test")
+        assertNull(fromHome.question.value!!.endsAtMs)
+        fromHome.answer(yes = true)
+        advanceUntilIdle()
+
+        assertEquals(listOf("let in $TV_ID as mine"), server.asked)
+    }
+
+    @Test
+    fun `not now changes nothing`() = runTest {
+        pair(StayChoice.VISIT)
+        val fromHome = fromHome()
+
+        fromHome.ask(tv, "a test")
+        fromHome.answer(yes = false)
+        advanceUntilIdle()
+
+        assertNull(fromHome.question.value)
+        assertEquals(emptyList<String>(), server.asked)
+        assertNull(keyOnTheTv())
+        assertTrue("the button in the row stays", fromHome.canLetIn(tv))
+    }
+
+    @Test
+    fun `it is not offered under the kid lock, signed out, for a stranger or for a TV that is not found`() = runTest {
+        val fromHome = fromHome()
+        assertFalse("not paired", fromHome.canLetIn(tv))
+        pair(StayChoice.VISIT)
+        assertTrue(fromHome.canLetIn(tv))
+        assertFalse("only remembered", fromHome.canLetIn(tv.copy(remembered = true)))
+        assertFalse("not a Totum TV", fromHome.canLetIn(tv.copy(protocol = DiscoveredProtocol.DLNA)))
+
+        address = null
+        fromHome.ask(tv, "a test")
+
+        assertNull(fromHome.question.value)
+    }
+
+    @Test
+    fun `no token is made for a TV that does not answer`() = runTest {
+        pair(StayChoice.VISIT)
+        receiver.stop()
+
+        saidYes(fromHome())
+
+        assertEquals(emptyList<String>(), server.asked)
+        assertTrue(failure, "it does not answer" in failure)
+    }
+
+    @Test
+    fun `a home server that says no is quoted, and nothing is signed out for it`() = runTest {
+        pair(StayChoice.VISIT)
+        server.refusing["let in"] = HomeAnswer.No(HomePiCall.NEEDS_UPDATING, piTooOld = true)
+
+        saidYes(fromHome())
+
+        assertTrue(failure, HomePiCall.NEEDS_UPDATING in failure)
+        assertEquals(listOf("let in $TV_ID as a visit"), server.asked)
+        assertNull(keyOnTheTv())
+    }
+
+    @Test
+    fun `a token that could not be handed over is ended again`() = runTest {
+        pair(StayChoice.VISIT)
+        server.beforeAnswering = { receiver.stop() }
+
+        saidYes(fromHome())
+
+        assertEquals(listOf("let in $TV_ID as a visit", TV_ID), server.asked)
+        assertEquals(emptySet<String>(), tvs.owed())
+        assertFalse(failure, LATER in failure)
+        assertEquals(0, timesLetIn)
+    }
+
+    @Test
+    fun `a sign-out that cannot be told is said, noted, and told when the home server answers again`() = runTest {
+        pair(StayChoice.VISIT)
+        server.beforeAnswering = { receiver.stop() }
+        server.refusing[TV_ID] = OFF
+        val fromHome = fromHome()
+
+        saidYes(fromHome)
+        assertTrue(failure, LATER in failure)
+        assertEquals(setOf(TV_ID), tvs.owed())
+        fromHome.homeAnswers()
+        assertEquals("it still did not hear it", setOf(TV_ID), tvs.owed())
+        server.refusing.clear()
+        fromHome.homeAnswers()
+
+        assertEquals(emptySet<String>(), tvs.owed())
+        assertEquals(TV_ID, server.asked.last())
+        val before = server.asked.size
+        fromHome.homeAnswers()
+        assertEquals("it is told once", before, server.asked.size)
+    }
+
+    @Test
+    fun `forgetting a TV that was let in ends that at home too`() = runTest {
+        pair(StayChoice.MINE)
+        val fromHome = fromHome()
+        saidYes(fromHome)
+
+        tvs.forget(TV_ID)
+        fromHome.homeAnswers()
+
+        assertEquals(listOf("let in $TV_ID as mine", TV_ID), server.asked)
+        assertEquals(emptySet<String>(), tvs.owed())
+    }
+
+    @Test
+    fun `a TV that is let in again is not signed out for what was owed before`() = runTest {
+        pair(StayChoice.MINE)
+        val fromHome = fromHome()
+        assertEquals(LATER, fromHome.signOutLater(TV_ID))
+        saidYes(fromHome)
+
+        fromHome.homeAnswers()
+
+        assertEquals(listOf("let in $TV_ID as mine"), server.asked)
+    }
+
+    private companion object {
+        const val PIN = "246810"
+        const val LATER = "it is told later"
+        val OFF = HomeAnswer.No(HomePiCall.DID_NOT_ANSWER, unreachable = true)
+    }
+}

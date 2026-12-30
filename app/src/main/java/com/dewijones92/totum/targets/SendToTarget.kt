@@ -3,6 +3,7 @@ package com.dewijones92.totum.targets
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.queue.QueueEdit
+import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.targets.SendPlan
 import com.dewijones92.totum.data.targets.SendTo
 import com.dewijones92.totum.data.targets.TargetState
@@ -41,6 +42,13 @@ class SendToTarget(
             "send to $label: ${plan.items.size} item(s) from ${plan.startItemId} at ${plan.startAtMs}ms " +
                 "group=${plan.groupTitle}; the phone pauses and lets them go once the target has them",
         )
+        val state = targets.targets.value.firstOrNull { it.target.id == targetId }
+        targets.soundOnly.before(state?.target, state, snapshot.current?.item, startsAtOnce = true) {
+            sendTo(targetId, label, plan, snapshot)
+        }
+    }
+
+    private fun sendTo(targetId: String, label: String, plan: SendPlan, snapshot: QueueSnapshot) {
         scope.launch {
             operations.track("send:$targetId", OperationKind.SEND_TO_TARGET, label) {
                 val waiting = targets.places?.whereADeviceStarts(plan.startItemId)

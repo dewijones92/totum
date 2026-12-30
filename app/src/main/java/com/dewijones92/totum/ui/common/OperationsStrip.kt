@@ -198,6 +198,7 @@ private fun titleOf(operation: Operation): String = when (operation.kind) {
     OperationKind.TUNE_RADIO -> stringResource(R.string.ops_tune_radio, operation.subject)
     OperationKind.UPDATE -> stringResource(R.string.ops_update, operation.subject)
     OperationKind.SONG_PARTS -> stringResource(R.string.ops_song_parts, operation.subject)
+    OperationKind.LET_TV_IN -> stringResource(R.string.ops_let_tv_in, operation.subject)
 }
 
 @Composable

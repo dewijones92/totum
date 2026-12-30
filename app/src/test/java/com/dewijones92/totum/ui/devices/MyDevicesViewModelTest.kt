@@ -56,7 +56,9 @@ class MyDevicesViewModelTest {
         DeviceTeller(devices, book, { preferences.settings.value.homeServerToken }, { "own-a" }, { facts }),
         seen,
         labels,
+        signOutTvLater = { id -> "$id is told later".also { toldLater += id } },
     )
+    private val toldLater = mutableListOf<String>()
 
     private val viewModel by lazy {
         MyDevicesViewModel(mine, preferences, operations, MyDevicesViewModel.Words("Looking", "Ending"))
@@ -300,6 +302,24 @@ class MyDevicesViewModelTest {
         viewModel.left()
         opened()
         assertEquals("it was seen the time before", emptySet<String>(), about.newOnes)
+    }
+
+    @Test
+    fun `a TV that cannot be signed out now is signed out later, and that is said`() = test {
+        val tv = SignedInDevice("tv1", "A test TV", isTv = true)
+        devices.devices = listOf(phone, tablet, tv)
+        val off = HomeAnswer.No(HomePiCall.DID_NOT_ANSWER, unreachable = true)
+        listOf("tv1", "b2").forEach { devices.refusing[it] = off }
+        signedIn()
+        opened()
+
+        viewModel.signOut(listOf("b2"))
+        viewModel.signOut(listOf("tv1"))
+        advanceUntilIdle()
+
+        assertEquals(HomePiCall.DID_NOT_ANSWER, listed.stayed["b2"])
+        assertEquals("tv1 is told later", listed.stayed["tv1"])
+        assertEquals(listOf("tv1"), toldLater)
     }
 
     @Test

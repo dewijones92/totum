@@ -34,22 +34,22 @@ private class TotumTvPairing(private val device: DiscoveredDevice, private val t
     private var asked: TvCalls.PinAsked? = null
 
     override fun begin() {
-        asked = calls.startPairing(tvs.phoneId, tvs.phoneName).orRefuse()
+        asked = calls.startPairing(tvs.phoneId, tvs.phoneName).orRefuse(isHeard = !device.remembered)
     }
 
     override fun finish(pin: String, choice: StayChoice?): HapCredentials? {
         val offer = checkNotNull(asked) { "the TV has shown no PIN yet" }
-        tvs.keep(tvId, calls.finishPairing(offer, tvs.phoneId, pin, choice).orRefuse(), choice)
+        tvs.keep(tvId, calls.finishPairing(offer, tvs.phoneId, pin, choice).orRefuse(isHeard = false), choice)
         tvs.remember(RememberedTv(tvId, device.name, device.host, device.port))
         return null
     }
 
     override fun close() = Unit
 
-    private fun <T> TvAnswer<T>.orRefuse(): T = when (this) {
+    private fun <T> TvAnswer<T>.orRefuse(isHeard: Boolean): T = when (this) {
         is TvAnswer.Yes -> value
         is TvAnswer.No -> throw PairingRefused(TotumTvControl.wordsFor(this))
-        is TvAnswer.Silent -> throw PairingRefused(TotumTvControl.SILENT)
+        is TvAnswer.Silent -> throw PairingRefused(TotumTvControl.wordsFor(this, isHeard))
     }
 }
 

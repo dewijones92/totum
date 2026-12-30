@@ -49,6 +49,8 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbyDropdownItems
+import com.dewijones92.totum.ui.cast.NearbyPick
+import com.dewijones92.totum.ui.cast.eachDeviceOnce
 import com.dewijones92.totum.ui.cast.rememberVpnSearchGuard
 
 private data class PlayOnRowState(
@@ -154,6 +156,8 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
     val doing = doingLines(state.listed)
     val chipStates = stateLines(state.listed)
     var open by remember { mutableStateOf(false) }
+    val once = eachDeviceOnce(state.nearby, state.options, state.nearbyDevices)
+    val currentId = current.id.takeIf { state.castingTo == null || state.selected != null }
     val vpnActive = state.nearby?.vpnActive?.collectAsStateWithLifecycle()?.value == true
     val searchGuard = rememberVpnSearchGuard("play-on-row", vpnActive) { open = true }
     Box {
@@ -174,9 +178,9 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
             },
         ) {
             PlayOnMenuItems(
-                options = state.options,
+                options = once.fromHome,
                 colours = state.colours,
-                currentId = current.id.takeIf { state.castingTo == null || state.selected != null },
+                currentId = currentId,
                 doing = doing,
             ) { option ->
                 open = false
@@ -192,17 +196,29 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
                 })
             }
             val vpnBlocking = state.nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
-            NearbyDropdownItems(
-                devices = state.nearbyDevices,
-                connectedName = state.nearbyConnected,
-                isPaired = { state.nearby?.isPaired(it) == true },
-                showDivider = true,
-                vpnBlocking = vpnBlocking,
-            ) { device ->
+            val close = {
                 open = false
                 searchGuard.onClosed()
-                state.nearby?.connect(device)
             }
+            NearbyDropdownItems(
+                rows = once.nearby,
+                connectedName = state.nearbyConnected,
+                showDivider = true,
+                pick = NearbyPick(
+                    nearby = state.nearby,
+                    chosenAtHome = currentId,
+                    onHome = {
+                        close()
+                        state.targets.choose(it)
+                    },
+                    onPhone = {
+                        close()
+                        state.nearby?.connect(it)
+                    },
+                    onLetIn = close,
+                ),
+                vpnBlocking = vpnBlocking,
+            )
         }
     }
 }

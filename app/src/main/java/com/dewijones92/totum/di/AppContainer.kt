@@ -29,6 +29,7 @@ import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.cast.RememberingScanner
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
+import com.dewijones92.totum.cast.TvFromHome
 import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.cast.settleCastHandOver
 import com.dewijones92.totum.clock.ClockCodec
@@ -1312,7 +1313,9 @@ class DefaultAppContainer(
                 .copy(waiting = playbackQueue.state.value.upNext.size, playsOn = playsOn.orEmpty())
         })
         val words = PrivateDeviceWords(modelOfThisDevice()) { deviceLabels.labels.value.words }
-        MyDevices(signedIn, book, teller, PrefsSeenSignIns(context), deviceLabels, words)
+        MyDevices(signedIn, book, teller, PrefsSeenSignIns(context), deviceLabels, words) { id ->
+            tvFromHome.signOutLater(id)
+        }
     }
     override val torrentsSeen: TorrentsSeen? by lazy { TorrentsSeen(File(context.filesDir, "torrents-seen.json")) }
 
@@ -1372,6 +1375,22 @@ class DefaultAppContainer(
 
     private val pairedTvs by lazy { PrefsPairedTvs(context) }
 
+    private val tvFromHome: TvFromHome by lazy {
+        TvFromHome(
+            tvs = pairedTvs,
+            server = myDevices.signedIn,
+            home = {
+                val settings = appPreferences.settings.value
+                val open = !kidLock.locked.value && settings.homeServerToken.isNotBlank() && targets.homeAnswers.value
+                settings.homeServerBase.takeIf { open && it.isNotBlank() }?.let { "https://${HomeServerHosts.app(it)}" }
+            },
+            operations = operations,
+            scope = applicationScope,
+            signedOutLater = { context.getString(R.string.tv_signed_out_later) },
+            onLetIn = { targets.refresh("a TV was let in") },
+        )
+    }
+
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(
             scanner = RememberingScanner(
@@ -1403,6 +1422,7 @@ class DefaultAppContainer(
             ),
             scope = applicationScope,
             tvs = pairedTvs,
+            fromHome = tvFromHome,
         )
     }
 
@@ -2353,6 +2373,7 @@ class DefaultAppContainer(
         startHomeAhead(this)
         trail.start()
         KidMode(kidLock, playbackController, applicationScope).start()
+        applicationScope.launch { targets.homeAnswers.collect { if (it) tvFromHome.homeAnswers() } }
         bedtime.start()
         tripMode.start()
         startActiveModes(this)

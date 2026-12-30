@@ -137,7 +137,8 @@ class AndroidNearbyScanner(
         dlnaFlow(),
         homeTargets,
         atHome,
-    ) { chromecasts, services, dlnas, homeStates, isAtHome ->
+    ) { chromecasts, services, dlnas, allStates, isAtHome ->
+        val homeStates = allStates.filterNot { it.target.fromAnywhere }
         val raw = chromecasts + services + dlnas
         val homeHosts = if (isAtHome) {
             homeStates.mapNotNull { it.target.host?.takeIf(String::isNotBlank) }.toSet()

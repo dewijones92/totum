@@ -1,12 +1,14 @@
 package com.dewijones92.totum.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.tv.PairedTvs
+import com.dewijones92.totum.playback.cast.tv.PlaysFrom
 import com.dewijones92.totum.playback.cast.tv.StayChoice
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -35,10 +37,14 @@ class NearbyDeviceController(
     ports: DeviceSendPorts,
     scope: CoroutineScope,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    tvs: PairedTvs,
+    private val tvs: PairedTvs,
+    /** Null where no home server can be asked. */
+    val fromHome: TvFromHome? = null,
     pairingFactory: (DiscoveredDevice) -> NearbyPairing = { nearbyPairing(it, tvs) },
 ) {
-    private val pins = PinPairing(credentials, tvs, scope, ioDispatcher, pairingFactory)
+    private val pins = PinPairing(credentials, tvs, scope, ioDispatcher, pairingFactory, onNewTv = {
+        fromHome?.ask(it, "it was just paired")
+    })
 
     val sends: DeviceSends = DeviceSends(
         SendRoads(scanner, playbackController, ports, pins),
@@ -62,6 +68,11 @@ class NearbyDeviceController(
     val protocolChoiceState: StateFlow<NearbyProtocolChoice?> = _protocolChoiceState.asStateFlow()
 
     fun isPaired(device: DiscoveredDevice): Boolean = pins.isPaired(device)
+
+    fun eachDeviceOnce(options: List<PlayOnOption>, devices: List<DiscoveredDevice>): DevicesOnce =
+        eachDeviceOnce(options, devices, tvs::lastWay)
+
+    fun goes(tvId: String, way: PlaysFrom) = tvs.went(tvId, way)
 
     fun connect(device: DiscoveredDevice) {
         selectOrConnect(device, pendingItem = null)

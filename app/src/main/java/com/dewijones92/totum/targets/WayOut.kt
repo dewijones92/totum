@@ -36,7 +36,7 @@ private fun homeDeviceFor(problem: PlaybackProblem, item: PlayableItem, facts: W
     if (!facts.heldAtHome && !item.item.keptOnTheHomeServer) return null
     val soundAlone = !problem.isPicture && item.picture == Picture.NO
     val ready = facts.options.filter {
-        !it.isPhone && it.plays.refusal(item) == null && (soundAlone || it.target.kind.hasPicture)
+        !it.isPhone && it.plays.refusal(item) == null && (soundAlone || it.target.showsPictures)
     }
     return ready.firstOrNull { it.power != TargetPower.ASLEEP } ?: ready.firstOrNull()
 }

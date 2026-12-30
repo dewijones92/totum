@@ -67,6 +67,7 @@ private fun stoppedText(kind: OperationKind, playing: Boolean): Int = when (kind
     OperationKind.TREAT -> R.string.ops_treat_stopped
     OperationKind.HOLD_PLACE -> R.string.ops_hold_place_stopped
     OperationKind.TUNE_RADIO -> R.string.ops_tune_radio_stopped
+    OperationKind.LET_TV_IN -> R.string.ops_let_tv_in_stopped
     else -> if (playing) R.string.ops_cancelled_playing else R.string.ops_cancelled
 }
 
@@ -88,4 +89,5 @@ private fun doneText(kind: OperationKind, partial: Boolean): Int = when (kind) {
     OperationKind.HOLD_PLACE -> R.plurals.ops_hold_place_done
     OperationKind.TUNE_RADIO -> R.plurals.ops_tune_radio_done
     OperationKind.SUBSCRIPTIONS_EXPORT -> R.plurals.ops_export_done
+    OperationKind.LET_TV_IN -> R.plurals.ops_let_tv_in_done
 }

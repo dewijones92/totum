@@ -1844,6 +1844,12 @@
         <item quantity="one">✅ Sent %1$d item to %2$s</item>
         <item quantity="other">✅ Sent %1$d items to %2$s</item>
     </plurals>
+    <string name="ops_let_tv_in">🏡 Letting %1$s play from home…</string>
+    <string name="ops_let_tv_in_stopped">⏹️ %1$s was not let in</string>
+    <plurals name="ops_let_tv_in_done">
+        <item quantity="one">🏡 %2$s plays from home now, also with this phone off</item>
+        <item quantity="other">🏡 %2$s plays from home now, also with this phone off</item>
+    </plurals>
     <string name="ops_wake_target">⏰ Waking %1$s…</string>
     <string name="ops_start_target_app">🔌 Starting %1$s…</string>
     <plurals name="ops_start_app_done">
@@ -1916,6 +1922,24 @@
     <string name="whose_tv_visit">👋 Just visiting</string>
     <string name="whose_tv_visit_means">It forgets this phone by itself: after 24 hours, or after 6 hours without use.</string>
     <string name="whose_tv_later">⏭️ Not now</string>
+    <string name="let_tv_in_title">🏡 Let %1$s play from home?</string>
+    <string name="let_tv_in_means">Then it goes on with your queue when this phone is off or away. It gets the queue straight from your home server: only the sound for now, no pictures yet.</string>
+    <string name="let_tv_in_visit">👋 You are visiting, so this link ends by itself: at the latest on %1$s, or after 6 hours without use.</string>
+    <string name="let_tv_in_mine">🏠 It is your TV, so this lasts until you sign it out in 📱 My devices.</string>
+    <string name="let_tv_in_yes">🏡 Let it play from home</string>
+    <string name="tv_signed_out_later">📝 The home server doesn\'t answer. The TV is signed out there as soon as it does</string>
+    <string name="tv_way_phone">📱 From this phone</string>
+    <string name="tv_way_home">🏡 From home</string>
+    <string name="tv_way_tap_phone">👆 A tap plays from this phone, as last time</string>
+    <string name="tv_way_tap_home">👆 A tap plays from home, as last time</string>
+    <string name="tv_way_choose">👇 Choose how it plays</string>
+    <string name="tv_way_only_home">📡 This phone does not find it here, so only from home</string>
+    <string name="sound_only_title">🔈 Only the sound for now</string>
+    <string name="sound_only_or_phone">%1$s gets no pictures from home yet. For the picture, send it from this phone.</string>
+    <string name="sound_only_not_near">%1$s gets no pictures from home yet. For the picture, this phone must be on the same Wi-Fi as the TV.</string>
+    <string name="sound_only_yes">🔈 Play the sound from home</string>
+    <string name="sound_only_from_phone">📱 Send it from this phone</string>
+    <string name="sound_only_leave">✖️ Play nothing</string>
     <string name="no_captions_picture_only">💬 No subtitles: this film only has picture ones, which %1$s can\'t show</string>
     <string name="no_captions_none">💬 No subtitles: this film has none</string>
     <string name="no_captions_not_answered">💬 No subtitles: Jellyfin didn\'t answer when asked for them</string>

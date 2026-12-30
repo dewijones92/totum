@@ -16,6 +16,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.cast.NearbyRow
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
@@ -176,14 +178,13 @@ fun NearbyProtocolChooserDialog(controller: NearbyDeviceController) {
 @Suppress("LongParameterList")
 @Composable
 internal fun NearbyDropdownItems(
-    devices: List<DiscoveredDevice>,
+    rows: List<NearbyRow>,
     connectedName: String?,
-    isPaired: (DiscoveredDevice) -> Boolean,
     showDivider: Boolean,
+    pick: NearbyPick,
     vpnBlocking: Boolean = false,
-    onPick: (DiscoveredDevice) -> Unit,
 ) {
-    if (devices.isEmpty()) return
+    if (rows.isEmpty()) return
     if (showDivider) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
     Text(
         stringResource(R.string.play_on_nearby_header),
@@ -199,35 +200,45 @@ internal fun NearbyDropdownItems(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
-    devices.forEach { device ->
-        val tick = if (device.name == connectedName) " ✅" else ""
-        val hint = nearbyProtocolHint(device, isPaired(device))
+    rows.forEach { row ->
+        val device = row.device
+        val isChosen = device.name == connectedName || row.fromHome != null && row.fromHome.id == pick.chosenAtHome
         DropdownMenuItem(
             text = {
                 Column {
-                    Text(stringResource(R.string.nearby_device_label, device.name) + tick)
-                    Text(
-                        hint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(stringResource(R.string.nearby_device_label, device.name) + if (isChosen) " ✅" else "")
+                    NearbyRowHints(row, pick)
                 }
             },
-            onClick = { onPick(device) },
+            onClick = { row.onTap?.let { pick.take(row, it) } },
+            enabled = row.onTap != null,
+            colors = MenuDefaults.itemColors(disabledTextColor = MaterialTheme.colorScheme.onSurface),
             modifier = Modifier.testTag(NEARBY_OPTION_PREFIX + device.id),
         )
+        TvWayButtons(row, pick, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
     }
 }
 
 @Composable
+private fun NearbyRowHints(row: NearbyRow, pick: NearbyPick) {
+    if (row.fromHome == null || row.isFound) {
+        Text(
+            nearbyProtocolHint(row.device, pick.isPaired(row.device)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    TvWayHint(row)
+}
+
+@Composable
 internal fun NearbySheetItems(
-    devices: List<DiscoveredDevice>,
-    isPaired: (DiscoveredDevice) -> Boolean,
+    rows: List<NearbyRow>,
     showDivider: Boolean,
+    pick: NearbyPick,
     vpnBlocking: Boolean = false,
-    onPick: (DiscoveredDevice) -> Unit,
 ) {
-    if (devices.isEmpty()) return
+    if (rows.isEmpty()) return
     if (showDivider) {
         HorizontalDivider(
             modifier = Modifier.padding(start = 56.dp, end = 24.dp, top = 4.dp, bottom = 4.dp),
@@ -247,14 +258,14 @@ internal fun NearbySheetItems(
             modifier = Modifier.padding(start = 56.dp, end = 24.dp, top = 4.dp, bottom = 6.dp),
         )
     }
-    devices.forEach { device ->
-        val hint = nearbyProtocolHint(device, isPaired(device))
+    rows.forEach { row ->
+        val device = row.device
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .testTag(NEARBY_OPTION_PREFIX + device.id)
                 .fillMaxWidth()
-                .clickable { onPick(device) }
+                .clickable(enabled = row.onTap != null) { row.onTap?.let { pick.take(row, it) } }
                 .padding(start = 72.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
         ) {
             Column {
@@ -262,13 +273,10 @@ internal fun NearbySheetItems(
                     stringResource(R.string.nearby_device_label, device.name),
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                NearbyRowHints(row, pick)
             }
         }
+        TvWayButtons(row, pick, Modifier.padding(start = 72.dp, end = 24.dp, bottom = 8.dp))
     }
 }
 

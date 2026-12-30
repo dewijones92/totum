@@ -33,7 +33,9 @@ import com.dewijones92.totum.domain.opensExternally
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
+import com.dewijones92.totum.ui.cast.NearbyPick
 import com.dewijones92.totum.ui.cast.NearbySheetItems
+import com.dewijones92.totum.ui.cast.eachDeviceOnce
 import com.dewijones92.totum.ui.cast.rememberVpnSearchGuard
 import com.dewijones92.totum.ui.queue.AddBrowserDialog
 import com.dewijones92.totum.ui.queue.AddBrowserEntry
@@ -109,22 +111,28 @@ private fun PlayOnSheetExpandable(
         }
     }
     if (open) {
+        val once = eachDeviceOnce(nearby, homeOptions, nearbyDevices)
         Column {
-            homeOptions.forEach { option ->
+            once.fromHome.forEach { option ->
                 PlayOnHomeSheetOption(option, colours) { onPickHome(option) }
             }
             address?.let { AddBrowserEntry({ adding = true }, Modifier.padding(start = 56.dp)) }
             if (nearby != null && nearbyDevices.isNotEmpty()) {
                 val vpnBlocking = nearby.vpnBlockingLan.collectAsStateWithLifecycle().value
                 NearbySheetItems(
-                    devices = nearbyDevices,
-                    isPaired = nearby::isPaired,
-                    showDivider = homeOptions.isNotEmpty() || address != null,
+                    rows = once.nearby,
+                    showDivider = once.fromHome.isNotEmpty() || address != null,
+                    pick = NearbyPick(
+                        nearby = nearby,
+                        onHome = onPickHome,
+                        onPhone = { device ->
+                            onDismiss()
+                            nearby.playItemOnNearby(item, device)
+                        },
+                        onLetIn = onDismiss,
+                    ),
                     vpnBlocking = vpnBlocking,
-                ) { device ->
-                    onDismiss()
-                    nearby.playItemOnNearby(item, device)
-                }
+                )
             }
         }
     }

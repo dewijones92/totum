@@ -14,6 +14,7 @@ import com.dewijones92.totum.data.targets.PhoneFiles
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.SleepKind
+import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.SwitchOffTick
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
@@ -287,6 +288,65 @@ class TargetsRepositoryTest {
         assertEquals("b", request.startItemId)
         assertEquals(Requester("me", "My phone"), request.from)
         assertEquals(item("a").toBackup(), request.items.first())
+    }
+
+    private val far = TargetState(
+        Target("far", "A test TV", TargetKind.TV, fromAnywhere = true, soundOnly = true),
+    )
+
+    private fun film(id: String) = PlayableItem(
+        item(id).item,
+        PlayHandle.Video(HttpUrl.of("https://example.com/watch/$id")),
+    )
+
+    @Test
+    fun `a film is sent to a TV that gets only sound once the person has read that, and a song at once`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(far)))
+        repository.refresh("test")
+        repository.select("far")
+
+        assertTrue(repository.take(listOf(film("a-film")), QueueMode.PLAY, null, null))
+        val leave = repository.soundOnly.ask.value!!
+        assertEquals("nothing is sent before the answer", 0, api.queued.size)
+        repository.soundOnly.answer(leave, soundIsEnough = false)
+        assertEquals("and nothing after a no", 0, api.queued.size)
+
+        repository.take(listOf(film("a-film")), QueueMode.PLAY, null, null)
+        val play = repository.soundOnly.ask.value!!
+        repository.soundOnly.answer(play, soundIsEnough = true)
+        repository.soundOnly.answer(play, soundIsEnough = true)
+        assertEquals("sent once", listOf("a-film"), api.queued.map { it.second.items.single().itemId })
+
+        repository.take(listOf(item("a-podcast")), QueueMode.PLAY, null, null)
+        assertNull(repository.soundOnly.ask.value)
+        assertEquals("a-podcast", api.queued.last().second.items.single().itemId)
+    }
+
+    @Test
+    fun `where the person chose to listen, a film is sent without asking`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(far.copy(sound = SoundSettings(audioOnly = true)))))
+        repository.refresh("test")
+        repository.select("far")
+
+        repository.take(listOf(film("a-film")), QueueMode.PLAY, null, null)
+
+        assertNull(repository.soundOnly.ask.value)
+        assertEquals(1, api.queued.size)
+    }
+
+    @Test
+    fun `on mobile data a TV with its own line home is still offered, until the home server is silent`() = runTest {
+        unmetered = false
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, far)))
+        repository.refresh("test")
+        assertEquals(listOf("phone", "far"), repository.options.value.map { it.id })
+        assertTrue(repository.homeAnswers.value)
+
+        api.answer = HomeAnswer.No("off", unreachable = true)
+        repeat(5) { repository.refresh("test") }
+
+        assertFalse(repository.homeAnswers.value)
+        assertEquals(listOf("phone"), repository.options.value.map { it.id })
     }
 
     @Test
