@@ -1,0 +1,52 @@
+name: Scratch, the docs tables
+on: { push: { branches: [scratch/doc-tables] } }
+permissions: { contents: read }
+jobs:
+  totum:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
+      - id: tools
+        uses: ./.github/actions/gate-tools
+      - run: python3 tools/docs/index_test.py -v
+      - if: ${{ !cancelled() }}
+        run: python3 tools/ci/preflight.py
+      - name: The three questions
+        if: ${{ !cancelled() }}
+        run: |
+          time python3 tools/docs/index.py find "why is dynamic colour off?"
+          time python3 tools/docs/index.py find "what decides which device plays?"
+          time python3 tools/docs/index.py find "which test covers a silent tail?"
+      - name: A new row in an old table is a warning today and red from the date on
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          git config user.name ci; git config user.email ci@example.org
+          echo '| A new row | x | y |' >> docs/decisions.md; git commit -qam x
+          python3 tools/docs/index.py check | tee warn.txt; grep -q '⚠️ docs/decisions.md: 1 new row' warn.txt
+          sed -i 's/date(2027, 1, 3)/date(2026, 1, 3)/' tools/docs/index.py
+          python3 tools/docs/index.py check # main: still a warning
+          export GITHUB_EVENT_NAME=pull_request
+          if python3 tools/docs/index.py check; then echo "stayed green"; exit 1; fi
+          if python3 tools/ci/preflight.py > pre.txt; then echo "preflight stayed green"; exit 1; fi; grep FAIL pre.txt
+  aerarium:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    defaults: { run: { working-directory: aerarium } }
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { package_json_file: aerarium/package.json }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: aerarium/.nvmrc, cache: pnpm, cache-dependency-path: aerarium/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm preflight
+      - if: ${{ !cancelled() }}
+        run: pnpm format:check
+      - if: ${{ !cancelled() }}
+        run: pnpm privacy
+      - if: ${{ !cancelled() }}
+        run: pnpm lint
