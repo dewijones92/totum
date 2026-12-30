@@ -45,7 +45,7 @@ private fun clockNews(clock: ClockController): String? {
 
 internal fun Context.clockWords(resources: Resources, memory: ClockMemory, now: Reading): String? {
     memory.soonest(now)?.let {
-        val at = atTime(now.wallMs + it.leftMs(now))
+        val at = atTime(it.endsAtWallMs(now))
         return resources.getString(R.string.clock_tile_next, resources.title(it.face, it.lengthMs), at)
     }
     val last = memory.timers.lastOrNull() ?: return null

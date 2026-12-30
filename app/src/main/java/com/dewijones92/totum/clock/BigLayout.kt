@@ -1,5 +1,6 @@
 package com.dewijones92.totum.clock
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,10 +19,19 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.R
 
 @Composable
 internal fun BigLayout(scene: BigScene, clock: ClockController, doors: BigDoors) {
@@ -38,7 +48,7 @@ internal fun BigLayout(scene: BigScene, clock: ClockController, doors: BigDoors)
                 horizontalArrangement = Arrangement.spacedBy(INSET, Alignment.CenterHorizontally),
                 modifier = Modifier.fillMaxSize().padding(horizontal = INSET),
             ) {
-                BigPicture(scene, drift.size(across))
+                BigPicture(scene, clock, drift.size(across))
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(GAP, Alignment.CenterVertically),
@@ -61,7 +71,7 @@ internal fun BigLayout(scene: BigScene, clock: ClockController, doors: BigDoors)
                     .padding(horizontal = INSET),
             ) {
                 Around(scene, clock, doors, trouble) {
-                    if (hasPicture) BigPicture(scene, drift.size(across))
+                    if (hasPicture) BigPicture(scene, clock, drift.size(across))
                     BigWords(scene, wide, if (hasPicture) across else height, drift)
                 }
             }
@@ -86,14 +96,32 @@ private fun ColumnScope.Around(
 }
 
 @Composable
-private fun BigPicture(scene: BigScene, modifier: Modifier) {
+private fun BigPicture(scene: BigScene, clock: ClockController, modifier: Modifier) {
     val timer = scene.timer
     val ready = scene.ready
     when {
         timer?.ended == true -> SmilingSun(modifier)
-        timer != null -> ShrinkingDisc(timer, scene.now, modifier)
+        timer != null -> {
+            val still = scene.locked || scene.sounding.isNotEmpty()
+            val taps = if (still) Modifier else Modifier.pausesOnATap(timer, clock)
+            ShrinkingDisc(timer, scene.now, modifier.then(taps).testTag(DISC_TAG), paused = !timer.running)
+        }
         ready != null -> ShrinkingDisc(remember(ready) { ready.asIfPaused() }, scene.now, modifier)
     }
+}
+
+@Composable
+private fun Modifier.pausesOnATap(timer: ClockTimer, clock: ClockController): Modifier {
+    val words = stringResource(if (timer.running) R.string.clock_tap_pauses else R.string.clock_tap_goes_on)
+    val ask = if (timer.running) TimerAsk.Pause else TimerAsk.GoOn
+    val now by rememberUpdatedState { clock.tell(ClockEvent.Timer(timer.id, ask), "a tap on the disc") }
+    return semantics {
+        role = Role.Button
+        onClick(words) {
+            now()
+            true
+        }
+    }.pointerInput(Unit) { detectTapGestures(onLongPress = {}, onTap = { now() }) }
 }
 
 private fun ReadyTimer.asIfPaused() = ClockTimer(id, face, lengthMs, TimerState.Paused(lengthMs, lengthMs), id)
@@ -107,6 +135,7 @@ private fun Modifier.drifting(now: State<Reading>): Modifier {
     }
 }
 
+internal const val DISC_TAG = "clock-disc"
 private val INSET = 24.dp
 private val GAP = 16.dp
 private val DRIFT_STEP = 5.dp

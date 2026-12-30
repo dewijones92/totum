@@ -33,6 +33,10 @@ internal class FakeClockPorts : ClockPorts {
         heard += "hush"
     }
 
+    override fun softSign(timerId: String) {
+        heard += "soft sign"
+    }
+
     override fun tellOthers(news: TimerNews) {
         told += news
     }

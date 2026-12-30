@@ -2,7 +2,7 @@
 title: A clock that can be read across a table
 kind: adr
 status: accepted
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 337. A clock that can be read across a table
@@ -45,7 +45,8 @@ word says that somebody was too slow.
 
 **6. The padlock is one seam now, `Padlock` and `PadlockStage`**, which the fullscreen player and the clock share. Each has its own flag, so
 locking a film does not lock the clock. While the clock is locked the controller itself refuses every change, whoever asks: the page, a
-notification or a later door. The end still comes. Unlocking also stops the sound, so an adult does one thing and not two.
+notification or a later door ([ADR 357](0357-pausing-a-timer-and-being-in-charge-of-it.md) lets one thing through: a pause, by a hold in the
+big view). The end still comes. Unlocking also stops the sound, so an adult does one thing and not two.
 
 **7. 💡 is the kit's `HoldScreen`**, on at first and remembered. A locked clock keeps the screen on whatever 💡 says. Ten minutes after an
 end the screen may sleep. Against burn-in the picture moves by a few pixels each minute, and 🌙 dims it.

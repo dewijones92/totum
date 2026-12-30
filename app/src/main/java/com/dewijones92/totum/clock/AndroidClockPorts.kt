@@ -21,5 +21,7 @@ class AndroidClockPorts(private val context: Context, private val others: (Timer
 
     override fun hush() = TimerEndService.stop(context)
 
+    override fun softSign(timerId: String) = TimerEndService.sign(context, timerId)
+
     override fun tellOthers(news: TimerNews) = others(news)
 }

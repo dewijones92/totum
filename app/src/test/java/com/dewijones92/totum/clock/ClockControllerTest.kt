@@ -141,4 +141,62 @@ class ClockControllerTest {
         assertEquals(mine, clock.view.value.readyTimer(mine!!.id))
         assertNull(clock.keepNewReady(Face("Nothing"), 0, "test"))
     }
+
+    @Test
+    fun `a pause that ends by itself gets the next look, goes on under the padlock and is heard softly`() {
+        val id = start(20)
+        clock.tell(ClockEvent.Timer(id, TimerAsk.PauseFor(2 * MINUTE)), "test")
+        assertEquals(ports.elapsedMs + 2 * MINUTE, ports.lookAt)
+        padlock.set(true, "test")
+        ports.later(2 * MINUTE)
+        look()
+        look()
+        assertTrue(clock.view.value.timer(id)?.running == true)
+        assertEquals(listOf("soft sign"), ports.heard)
+        assertEquals(ports.elapsedMs + 20 * MINUTE, ports.lookAt)
+    }
+
+    @Test
+    fun `while another timer's end sounds there is no soft sign`() {
+        val ends = start(1)
+        val waits = start(20)
+        clock.tell(ClockEvent.Timer(waits, TimerAsk.PauseFor(MINUTE)), "test")
+        ports.later(MINUTE)
+        look()
+        assertEquals(setOf(ends), clock.sounding.value)
+        assertTrue(clock.view.value.timer(waits)?.running == true)
+        assertEquals(listOf("sound"), ports.heard)
+    }
+
+    @Test
+    fun `a hold under the padlock pauses and goes on, and nothing else gets through`() {
+        val id = start(5)
+        padlock.set(true, "test")
+        clock.heldUnderThePadlock(id)
+        assertFalse(clock.view.value.timer(id)?.running == true)
+        listOf(TimerAsk.GoOn, TimerAsk.Take(), TimerAsk.Finish, TimerAsk.PauseFor(MINUTE)).forEach {
+            assertTrue("$it", clock.tell(ClockEvent.Timer(id, it), "a notification").refused)
+        }
+        listOf(ClockEvent.PauseAll, ClockEvent.GoOnAll, ClockEvent.EmptyPast, ClockEvent.KeepStopwatch).forEach {
+            assertTrue("$it", clock.tell(it, "test").refused)
+        }
+        clock.heldUnderThePadlock(id)
+        assertTrue(clock.view.value.timer(id)?.running == true)
+        assertTrue(padlock.locked.value)
+        ports.later(5 * MINUTE)
+        look()
+        assertNull(clock.heldUnderThePadlock(id))
+        assertNull(clock.heldUnderThePadlock("unknown"))
+    }
+
+    @Test
+    fun `finished early makes no sound, and what ended lately is only counted in a report`() {
+        val id = start(5)
+        clock.tell(ClockEvent.Timer(id, TimerAsk.Finish), "test")
+        assertEquals(emptyList<String>(), ports.heard)
+        assertEquals(1, clock.view.value.past.size)
+        clock.tell(ClockEvent.Remove(id), "test")
+        assertTrue(clock.diagnostics.getValue("clock.ready").contains("1 that ended lately"))
+        assertFalse(clock.diagnostics.values.any { "Eggs" in it })
+    }
 }

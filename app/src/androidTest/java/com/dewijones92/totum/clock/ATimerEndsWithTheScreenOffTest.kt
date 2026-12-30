@@ -87,10 +87,26 @@ class ATimerEndsWithTheScreenOffTest {
         assertTrue(id !in clock.sounding.value)
     }
 
+    @Test
+    fun aPauseEndsByItselfWithTheScreenOff() {
+        val id = start(LONG_SECONDS)
+        clock.tell(ClockEvent.Timer(id, TimerAsk.PauseFor(PAUSE_SECONDS * TimerLengths.SECOND_MS)), "test")
+        PhoneInHand.sleep()
+        val wentOn = PhoneInHand.eventually(ENDS_WITHIN_MS) { clock.view.value.timer(id)?.running == true }
+        assertTrue("it did not go on", wentOn)
+        assertTrue("no soft sign", PhoneInHand.eventually { PhoneInHand.anAlarmSounds })
+        assertTrue("the soft sign never ended", PhoneInHand.eventually { !PhoneInHand.anAlarmSounds })
+        val paused = clock.view.value.timer(id)?.tally?.pausedMs
+        assertEquals(PAUSE_SECONDS * TimerLengths.SECOND_MS, paused)
+        assertFalse("it lit the screen", PhoneInHand.screenOn)
+    }
+
     private companion object {
         const val TAG = "ATimerEnds"
         const val TIMER_SECONDS = 12
         const val SHORT_SECONDS = 4
+        const val LONG_SECONDS = 600
+        const val PAUSE_SECONDS = 8
         const val SOUND_SECONDS = 15
         const val ENDS_WITHIN_MS = 40_000L
         const val AT_MOST_LATE_MS = 5_000L

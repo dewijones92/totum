@@ -27,9 +27,18 @@ class ClockController(
 
     fun now(): Reading = ports.now()
 
-    fun tell(event: ClockEvent, source: String): ClockStep = synchronized(lock) {
+    fun tell(event: ClockEvent, source: String): ClockStep =
+        tell(event, source, passesThePadlock = event.goesOnWhileLocked)
+
+    fun heldUnderThePadlock(timerId: String): ClockStep? = synchronized(lock) {
+        val timer = memory.value.timer(timerId)?.takeUnless { it.ended } ?: return@synchronized null
+        val ask = if (timer.running) TimerAsk.Pause else TimerAsk.GoOn
+        tell(ClockEvent.Timer(timerId, ask), "a 3-second hold under the padlock", passesThePadlock = true)
+    }
+
+    private fun tell(event: ClockEvent, source: String, passesThePadlock: Boolean): ClockStep = synchronized(lock) {
         val now = ports.now()
-        val step = if (padlock.locked.value && !event.goesOnWhileLocked) {
+        val step = if (padlock.locked.value && !passesThePadlock) {
             ClockStep(memory.value, "refused: the padlock is on", refused = true)
         } else {
             ClockMachine.apply(memory.value, event, now)
@@ -44,7 +53,11 @@ class ClockController(
             when (effect) {
                 is ClockEffect.Sound -> ids + effect.timerId
                 is ClockEffect.Hush -> ids - effect.timerId
+                is ClockEffect.SoftSign -> ids
             }
+        }
+        if (soundingIds.value.isEmpty()) {
+            step.effects.filterIsInstance<ClockEffect.SoftSign>().firstOrNull()?.let { ports.softSign(it.timerId) }
         }
         soundOrHush(before, step.effects.any { it is ClockEffect.Sound })
         ports.lookAgainAt(step.memory.wantsALookInMs(now)?.let { now.elapsedMs + it })
@@ -59,9 +72,11 @@ class ClockController(
         source: String,
         readyId: String? = null,
         askedBy: String? = null,
+        untilATime: Boolean = false,
     ): String? {
         val id = newId()
-        return id.takeUnless { tell(ClockEvent.StartNew(id, face, lengthMs, readyId, askedBy), source).refused }
+        val event = ClockEvent.StartNew(id, face, lengthMs, readyId, askedBy, untilATime)
+        return id.takeUnless { tell(event, source).refused }
     }
 
     fun keepNewReady(face: Face, lengthMs: Long, source: String): ReadyTimer? {
@@ -89,12 +104,13 @@ class ClockController(
             val kept = memory.value
             return mapOf(
                 "clock.timers" to kept.timers.joinToString(" | ") {
-                    "${it.id} ${it.state.kind} left=${it.leftMs(now)}ms of ${it.fullMs}ms ready=${it.readyId}"
+                    "${it.id} ${it.state.kind} left=${it.leftMs(now)}ms of ${it.fullMs}ms ready=${it.readyId} " +
+                        "pausedFor=${it.pausedForMs(now)}ms goesOnIn=${it.goesOnInMs(now)}ms tally=${it.talliedAt(now)}"
                 }.ifEmpty { "none" },
                 "clock.stopwatch" to
                     "${kept.stopwatch.state.toString().substringBefore('(')} ran=${kept.stopwatch.ranMs(now)}ms " +
                     "laps=${kept.stopwatch.laps.size} overARestart=${kept.stopwatch.overARestart}",
-                "clock.ready" to "${kept.ready.size} ready-made",
+                "clock.ready" to "${kept.ready.size} ready-made, ${kept.past.size} that ended lately",
                 "clock.choices" to kept.choices.toString(),
                 "clock.now" to "locked=${padlock.locked.value} sounding=${soundingIds.value} inFront=$bigViewInFront",
                 "clock.lastEnd" to lastEnd,
@@ -141,6 +157,11 @@ private val ClockEvent.name: String
         is ClockEvent.PutBack -> "put back"
         is ClockEvent.Quiet -> "quiet"
         ClockEvent.Look -> "look"
+        ClockEvent.PauseAll -> "pause all"
+        ClockEvent.GoOnAll -> "go on all"
+        ClockEvent.KeepStopwatch -> "keep the stopwatch's run"
+        ClockEvent.EmptyPast -> "empty what ended lately"
+        is ClockEvent.PutBackPast -> "put back what ended lately"
         is ClockEvent.OnStopwatch -> "stopwatch $ask"
         is ClockEvent.PutBackStopwatch -> "put the stopwatch back"
         is ClockEvent.KeepReady -> "keep a ready-made timer"

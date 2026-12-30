@@ -38,6 +38,7 @@ internal class ClockInATest(memory: ClockMemory = ClockMemory(), locked: Boolean
                 (leftMinutes * TimerLengths.MINUTE_MS).toLong(),
                 ofMinutes * TimerLengths.MINUTE_MS,
             ),
+            tally = Tally(),
         )
     }
 }

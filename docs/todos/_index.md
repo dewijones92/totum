@@ -381,4 +381,6 @@ command).
 - [📺 Totum TV receives more from other apps](totum-tv-receives-more-from-other-apps.md) — open: other people's apps to try, photos, no gaps (ADR 315)
 - [📌 The clock's padlock can also keep Totum open](clock-lock-can-also-keep-the-app-open.md) — open (ADR 337)
 - [📺 The big timer on Totum TV](clock-on-totum-tv.md) — open (ADR 337)
+- [📱 Pausing a timer on another device](pause-a-timer-on-another-device.md) — open (ADR 357)
+- [🏠 A timer on the home screen](a-timer-widget-on-the-home-screen.md) — open (ADR 357)
 - [🔌 Totum's doors as App Functions](app-functions-for-assistants.md) — open, once they are no longer a preview (ADR 338)

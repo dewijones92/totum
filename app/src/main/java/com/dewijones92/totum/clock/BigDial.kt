@@ -12,6 +12,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -42,7 +43,12 @@ internal val DiscPhase.colour: Color
     }
 
 @Composable
-internal fun ShrinkingDisc(timer: ClockTimer, now: State<Reading>, modifier: Modifier = Modifier) {
+internal fun ShrinkingDisc(
+    timer: ClockTimer,
+    now: State<Reading>,
+    modifier: Modifier = Modifier,
+    paused: Boolean = false,
+) {
     val still = rememberAnimatorScale() == 0f
     val phase by remember(timer, now) { derivedStateOf { discPhase(timer.fraction(now.value)) } }
     val colour by animateColorAsState(phase.colour, if (still) snap() else tween(PHASE_FADE_MS), label = "disc")
@@ -53,7 +59,8 @@ internal fun ShrinkingDisc(timer: ClockTimer, now: State<Reading>, modifier: Mod
             resources.getQuantityString(R.plurals.clock_disc_minutes, minutes.toInt(), minutes.toInt())
         }
     }
-    Canvas(modifier.semantics { contentDescription = words }) {
+    val stands = stringResource(R.string.clock_disc_paused, words)
+    Canvas(modifier.semantics { contentDescription = if (paused) stands else words }) {
         dial()
         val left = timer.fraction(now.value)
         val across = size.minDimension * WEDGE_SHARE
@@ -64,8 +71,9 @@ internal fun ShrinkingDisc(timer: ClockTimer, now: State<Reading>, modifier: Mod
             useCenter = true,
             topLeft = Offset((size.width - across) / 2, (size.height - across) / 2),
             size = Size(across, across),
+            alpha = if (paused) PAUSED_ALPHA else 1f,
         )
-        drawCircle(ClockDial, radius = size.minDimension * HUB_SHARE)
+        if (paused) pauseSign(colour) else drawCircle(ClockDial, radius = size.minDimension * HUB_SHARE)
     }
 }
 
@@ -91,6 +99,21 @@ private fun DrawScope.dial() {
             ClockDialDots,
             radius = size.minDimension * share,
             center = center + Offset((sin(turn) * far).toFloat(), (-cos(turn) * far).toFloat()),
+        )
+    }
+}
+
+private fun DrawScope.pauseSign(colour: Color) {
+    val whole = size.minDimension
+    drawCircle(ClockDial, radius = whole * PAUSE_ROUND)
+    drawCircle(colour, radius = whole * PAUSE_ROUND, style = Stroke(whole * PAUSE_EDGE))
+    val bar = Size(whole * PAUSE_BAR_WIDE, whole * PAUSE_BAR_HIGH)
+    listOf(-1, 1).forEach { side ->
+        drawRoundRect(
+            colour,
+            topLeft = center + Offset(side * whole * PAUSE_BAR_ASIDE - bar.width / 2, -bar.height / 2),
+            size = bar,
+            cornerRadius = CornerRadius(bar.width / 3),
         )
     }
 }
@@ -135,6 +158,12 @@ private const val TOP_DEGREES = -90f
 private const val FULL_TURN = 360f
 private const val WEDGE_SHARE = 0.84f
 private const val HUB_SHARE = 0.03f
+private const val PAUSED_ALPHA = 0.4f
+private const val PAUSE_ROUND = 0.23f
+private const val PAUSE_EDGE = 0.02f
+private const val PAUSE_BAR_WIDE = 0.075f
+private const val PAUSE_BAR_HIGH = 0.23f
+private const val PAUSE_BAR_ASIDE = 0.07f
 private const val DOTS = 12
 private const val DOTS_TO_A_BIG_ONE = 3
 private const val DOTS_AT = 0.46f

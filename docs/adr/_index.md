@@ -343,3 +343,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 342 | [One list of Totum's parts, and each one opens like its own app](0342-one-list-of-totums-parts-each-one-like-its-own-app.md) | Accepted |
 | 343 | [A label says who talks and what is a clip, and who says so](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) | Accepted |
 | 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |
+| 357 | [Pausing a timer, and being in charge of it](0357-pausing-a-timer-and-being-in-charge-of-it.md) | Accepted |

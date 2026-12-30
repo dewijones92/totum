@@ -51,7 +51,7 @@ internal fun BigWords(scene: BigScene, wide: Dp, high: Dp, modifier: Modifier) {
             timer != null -> {
                 Title(LocalResources.current.title(timer.face, timer.lengthMs))
                 BigDigits(wide, high * DIGITS_BY_DISC) { countdownDigits(timer.leftMs(scene.now.value)) }
-                if (!timer.running) Title(stringResource(R.string.clock_paused))
+                HowItStands(scene, timer)
             }
             ready != null -> {
                 Title(LocalResources.current.title(ready.face, ready.lengthMs))
@@ -69,6 +69,33 @@ internal fun BigWords(scene: BigScene, wide: Dp, high: Dp, modifier: Modifier) {
 }
 
 @Composable
+private fun HowItStands(scene: BigScene, timer: ClockTimer) {
+    val context = LocalContext.current
+    if (!timer.running) {
+        val paused by remember(timer, scene.now, context) {
+            derivedStateOf { context.pausedWords(timer, scene.now.value) }
+        }
+        Text(
+            paused,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testTag(PAUSED_WORDS_TAG),
+        )
+    }
+    val ends by remember(timer, scene.now, context) { derivedStateOf { context.endWords(timer, scene.now.value) } }
+    Small(ends, ENDS_AT_TAG)
+}
+
+@Composable
+private fun Small(words: String, tag: String) = Text(
+    words,
+    style = MaterialTheme.typography.titleMedium,
+    textAlign = TextAlign.Center,
+    modifier = Modifier.testTag(tag),
+)
+
+@Composable
 private fun EndWords(scene: BigScene, timer: ClockTimer) {
     val context = LocalContext.current
     val end = timer.state as? TimerState.Ended ?: return
@@ -80,13 +107,11 @@ private fun EndWords(scene: BigScene, timer: ClockTimer) {
         modifier = Modifier.testTag(ENDED_WORDS_TAG).semantics { liveRegion = LiveRegionMode.Polite },
     )
     Title(LocalResources.current.title(timer.face, timer.lengthMs))
+    val ago by remember(end, scene.now, context) { derivedStateOf { context.agoWords(end.sinceMs(scene.now.value)) } }
+    Small(ago, AGO_TAG)
     if (scene.sounding.isNotEmpty()) {
-        Text(
-            stringResource(if (scene.locked) R.string.clock_stop_sound_locked else R.string.clock_stop_sound_hint),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testTag(STOP_HINT_TAG),
-        )
+        val how = if (scene.locked) R.string.clock_stop_sound_locked else R.string.clock_stop_sound_hint
+        Small(stringResource(how), STOP_HINT_TAG)
     }
 }
 
@@ -192,6 +217,9 @@ internal fun OtherTimers(scene: BigScene, doors: BigDoors) {
 
 internal const val BIG_DIGITS_TAG = "clock-big-digits"
 internal const val ENDED_WORDS_TAG = "clock-ended-words"
+internal const val PAUSED_WORDS_TAG = "clock-paused-words"
+internal const val ENDS_AT_TAG = "clock-ends-at"
+internal const val AGO_TAG = "clock-ago"
 internal const val STOP_HINT_TAG = "clock-stop-hint"
 internal const val SIGN_TAG = "clock-sign"
 internal const val OTHER_TIMER_TAG = "clock-other"

@@ -111,7 +111,7 @@ class TheBigClockTest {
     @Test
     fun theLargestLettersStillHaveRoom() {
         show(ClockInATest(meal(12.0)), letters = LARGEST)
-        listOf(PAUSE_TAG, ADD_TAG, SET_TO_TAG, SCREEN_ON_TAG, LOCK_TAG).forEach {
+        listOf(PAUSE_TAG, MORE_TAG, SCREEN_ON_TAG, LOCK_TAG).forEach {
             compose.onNodeWithTag(it).performScrollTo().assertIsDisplayed()
         }
         compose.onNodeWithTag(BIG_DIGITS_TAG).performScrollTo()
@@ -264,6 +264,7 @@ class TheBigClockTest {
     fun aRunningTimerIsSetToAnyTimeLeft() {
         val test = ClockInATest(meal(15.0))
         show(test)
+        compose.onNodeWithTag(MORE_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(SET_TO_TAG).performScrollTo().performClick()
         compose.onNodeWithTag("$SETTER_TAG-MINUTES").performTextInput("45")
         compose.waitForIdle()

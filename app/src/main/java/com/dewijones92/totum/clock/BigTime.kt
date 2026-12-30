@@ -51,6 +51,10 @@ internal fun rememberNowOf(
                 if (left == 0L) clock.tell(ClockEvent.Look, "the big view, at zero")
                 untilNext(left, discStepMs(timer.fullMs, animations))
             }
+            timer?.goesOnInMs(now) == 0L -> {
+                clock.tell(ClockEvent.Look, "the big view, as a pause ends")
+                TimerLengths.SECOND_MS
+            }
             big == BigOf.Stopwatch && stopwatch.running -> TENTH_MS
             else -> TimerLengths.SECOND_MS - now.wallMs % TimerLengths.SECOND_MS
         }

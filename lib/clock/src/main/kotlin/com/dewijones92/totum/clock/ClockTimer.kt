@@ -94,6 +94,11 @@ public data class ClockTimer(
         return (after - (pausedForMs(now) ?: 0)).coerceAtLeast(0)
     }
 
+    public fun endsAtWallMs(now: Reading): Long {
+        val exactly = now.wallMs + (goesOnInMs(now) ?: 0) + leftMs(now)
+        return (exactly + TimerLengths.SECOND_MS / 2) / TimerLengths.SECOND_MS * TimerLengths.SECOND_MS
+    }
+
     public fun wantsALookInMs(now: Reading): Long? = if (running) leftMs(now) else goesOnInMs(now)
 
     public fun talliedAt(now: Reading): Tally? = tally?.let {

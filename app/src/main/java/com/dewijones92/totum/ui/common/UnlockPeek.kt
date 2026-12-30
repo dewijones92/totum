@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -8,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -65,6 +68,7 @@ internal class UnlockPeek(
     private val tag: String,
     private val shows: String,
     val staysMs: Long = UNLOCK_STAYS_MS,
+    val otherHold: HoldState = hold,
 ) {
     var shown by mutableStateOf(false)
         private set
@@ -77,7 +81,7 @@ internal class UnlockPeek(
 
     private var pressed by mutableStateOf(false)
 
-    val touched: Boolean get() = pressed || hold.touched
+    val touched: Boolean get() = pressed || hold.touched || otherHold.touched
 
     fun show(why: String) {
         if (!shown) {
@@ -103,6 +107,11 @@ internal class UnlockPeek(
         Diag.log(tag, "dewidebug unlock icon let go after about $heldMs of $UNLOCK_HOLD_MS ms: still locked")
     }
 
+    fun otherLetGo() {
+        val heldMs = (otherHold.fraction * UNLOCK_HOLD_MS).toInt()
+        Diag.log(tag, "dewidebug the other icon let go after about $heldMs of $UNLOCK_HOLD_MS ms: nothing changed")
+    }
+
     fun wordsWereRead() {
         letGoEarly = false
     }
@@ -115,7 +124,8 @@ internal class UnlockPeek(
 @Composable
 internal fun rememberUnlockPeek(tag: String, shows: String, staysMs: Long = UNLOCK_STAYS_MS): UnlockPeek {
     val hold = rememberHoldState()
-    val peek = remember(hold, tag, shows, staysMs) { UnlockPeek(hold, tag, shows, staysMs) }
+    val otherHold = rememberHoldState()
+    val peek = remember(hold, otherHold, tag, shows, staysMs) { UnlockPeek(hold, tag, shows, staysMs, otherHold) }
     HidesAfterTheLastTouch(peek)
     return peek
 }
@@ -194,6 +204,16 @@ internal data class UnlockLook(
     val quiet: Boolean = false,
 )
 
+/** What a hold of [UNLOCK_HOLD_MS] on a second icon does while the picture stays locked (ADR 357). */
+@Immutable
+internal class AlsoHeld(
+    val icon: ImageVector,
+    val name: String,
+    @param:StringRes val holding: Int,
+    val tag: String,
+    val onHeld: () -> Unit,
+)
+
 /**
  * The one way out of a locked picture: an open padlock where the padlock that locks sits, held for [UNLOCK_HOLD_MS]
  * because a child's stray tap must not unlock. It listens only while it is [UnlockPeek.shown], so the touch that brings
@@ -203,6 +223,7 @@ internal data class UnlockLook(
 internal fun BoxScope.UnlockIcon(
     peek: UnlockPeek,
     look: UnlockLook = OVER_A_FILM,
+    alsoHeld: AlsoHeld? = null,
     onUnlock: (why: String) -> Unit,
 ) {
     AnimatedVisibility(
@@ -219,9 +240,14 @@ internal fun BoxScope.UnlockIcon(
             if (look.iconFirst) UnlockButton(peek, look.quiet, onUnlock)
             if (look.quiet) WordsAreForAWhile(peek)
             if (!look.quiet || peek.hold.counting || peek.letGoEarly) {
-                UnlockWords(peek, Modifier.weight(1f, fill = false).padding(vertical = 4.dp))
+                UnlockWords(peek, alsoHeld, Modifier.weight(1f, fill = false).padding(vertical = 4.dp))
             }
-            if (!look.iconFirst) UnlockButton(peek, look.quiet, onUnlock)
+            if (!look.iconFirst) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    alsoHeld?.let { OtherButton(peek, it) }
+                    UnlockButton(peek, look.quiet, onUnlock)
+                }
+            }
         }
     }
 }
@@ -240,36 +266,23 @@ private fun WordsAreForAWhile(peek: UnlockPeek) {
 
 @Composable
 private fun UnlockButton(peek: UnlockPeek, quiet: Boolean, onUnlock: (why: String) -> Unit) {
-    val unlockNow by rememberUpdatedState(onUnlock)
-    val name = stringResource(R.string.unlock_icon)
-    val listens = if (peek.shown) {
-        Modifier.holdToConfirm(
-            hold = peek.hold,
-            holdMs = UNLOCK_HOLD_MS,
-            label = name,
-            onHeld = { unlockNow("a 3-second hold on the unlock icon") },
-            onLetGoEarly = peek::letGo,
-        )
-    } else {
-        Modifier
-    }
     val pale = quiet && !peek.hold.counting
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(UNLOCK_ICON_SIZE)
-            .testTag(UNLOCK_ICON_TAG)
-            .background(Color.Black.copy(alpha = if (pale) 0f else ICON_BACKING_ALPHA), CircleShape)
-            .holdRing(peek.hold, Color.White)
-            .semantics(mergeDescendants = true) {
-                contentDescription = name
-                role = Role.Button
-                onClick(name) {
-                    unlockNow("the unlock icon's accessibility action, which needs no hold")
-                    true
-                }
-            }
-            .then(listens),
+    HeldButton(
+        hold = peek.hold,
+        listens = peek.shown,
+        name = stringResource(R.string.unlock_icon),
+        tag = UNLOCK_ICON_TAG,
+        pale = pale,
+        onLetGoEarly = peek::letGo,
+        onHeld = { held ->
+            onUnlock(
+                if (held) {
+                    "a 3-second hold on the unlock icon"
+                } else {
+                    "the unlock icon's accessibility action, which needs no hold"
+                },
+            )
+        },
     ) {
         if (pale) {
             PalePadlock()
@@ -277,6 +290,59 @@ private fun UnlockButton(peek: UnlockPeek, quiet: Boolean, onUnlock: (why: Strin
             Icon(Icons.Filled.LockOpen, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
         }
     }
+}
+
+@Composable
+private fun OtherButton(peek: UnlockPeek, also: AlsoHeld) = HeldButton(
+    hold = peek.otherHold,
+    listens = peek.shown,
+    name = also.name,
+    tag = also.tag,
+    pale = false,
+    onLetGoEarly = peek::otherLetGo,
+    onHeld = { also.onHeld() },
+) { Icon(also.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp)) }
+
+@Composable
+private fun HeldButton(
+    hold: HoldState,
+    listens: Boolean,
+    name: String,
+    tag: String,
+    pale: Boolean,
+    onLetGoEarly: () -> Unit,
+    onHeld: (held: Boolean) -> Unit,
+    picture: @Composable () -> Unit,
+) {
+    val heldNow by rememberUpdatedState(onHeld)
+    val waits = if (listens) {
+        Modifier.holdToConfirm(
+            hold = hold,
+            holdMs = UNLOCK_HOLD_MS,
+            label = name,
+            onHeld = { heldNow(true) },
+            onLetGoEarly = onLetGoEarly,
+        )
+    } else {
+        Modifier
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(UNLOCK_ICON_SIZE)
+            .testTag(tag)
+            .background(Color.Black.copy(alpha = if (pale) 0f else ICON_BACKING_ALPHA), CircleShape)
+            .holdRing(hold, Color.White)
+            .semantics(mergeDescendants = true) {
+                contentDescription = name
+                role = Role.Button
+                onClick(name) {
+                    heldNow(false)
+                    true
+                }
+            }
+            .then(waits),
+    ) { picture() }
 }
 
 /** Pale, with a dark edge: it is seen on snow and on a night sky, and draws no eye while a child plays. */
@@ -302,9 +368,11 @@ private fun PalePadlock() {
 }
 
 @Composable
-private fun UnlockWords(peek: UnlockPeek, modifier: Modifier) {
+private fun UnlockWords(peek: UnlockPeek, alsoHeld: AlsoHeld?, modifier: Modifier) {
     val secondsLeft by remember(peek) { derivedStateOf { holdSecondsLeft(peek.hold.fraction, UNLOCK_HOLD_MS) } }
+    val otherLeft by remember(peek) { derivedStateOf { holdSecondsLeft(peek.otherHold.fraction, UNLOCK_HOLD_MS) } }
     val words = when {
+        alsoHeld != null && peek.otherHold.counting -> stringResource(alsoHeld.holding, otherLeft)
         peek.hold.counting -> stringResource(R.string.unlock_holding, secondsLeft)
         peek.letGoEarly -> stringResource(R.string.unlock_keep_holding)
         else -> stringResource(R.string.unlock_hint)

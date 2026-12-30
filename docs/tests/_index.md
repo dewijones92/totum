@@ -2902,3 +2902,16 @@ chain, from the download manager down, over a site that has only films.
 | Each knock against stand-ins: a timer starts and says who asked, an alarm is not set, both locks refuse, a ringing timer is quieted, a thousand wrong knocks leave a few lines, steering waits for its switch, a video lands at the end of the queue and Undo takes it out, play from search opens the search | instrumented | `:app` `WhatAKnockDoesTest` |
 | The page in Settings says who asked, why a call was refused, and has every door, its switch lets them steer; what a link filled in waits for a person; a timer says who asked for it | instrumented | `:app` `WhatOtherAppsMayDoIsShownTest` |
 | Only Totum's own icons start a pin, the kid lock or the Treat; an icon of the version before is moved and keeps its name, and one tapped as it is moved says to tap once more | instrumented | `:app` `OnlyTotumsOwnIconsStartSomethingTest` |
+
+## Pausing the clock (30 Dec 2026, ADR 357)
+
+| What | Kind | Where |
+|---|---|---|
+| A pause that ends by itself: on time, noticed late, over a restart, with another wall clock, taken away, given again; one alarm for the soonest end or going on; pause all and go on all | JVM unit | `:lib:clock` `PausingATimerTest` |
+| A minute less never ends a timer; finished early; "until 18:30" today, tomorrow and over nights on which the clocks change | JVM unit | `:lib:clock` `InChargeOfATimerTest` |
+| What ended lately: how long it took and stood still, a minute more is the same run, the last fifty, emptied and put back, not in the backup | JVM unit | `:lib:clock` `WhatEndedLatelyTest` |
+| Text that the first version of the clock wrote is still read, and its timers go on | JVM unit | `:lib:clock` `WhatTheFirstVersionKeptTest` |
+| Marked laps, the average, the last lap taken back | JVM unit | `:lib:clock` `StopwatchTest` (3 new) |
+| Under the padlock only a hold gets through, and only pause and go on; the soft sign once, and not while an end sounds; a report counts what ended lately and never names it | JVM unit | `:app` `ClockControllerTest` (4 new), `TimerNewsTest` (1 new) |
+| The disc pauses at a tap and not at a hold let go early; pause for two minutes; finished early; the hold under the padlock; the list; the largest letters; pictures `pause-*` | instrumented | `:app` `PausingTheBigClockTest` |
+| With the screen off a pause ends by itself, with a sound and without lighting the screen | instrumented | `:app` `ATimerEndsWithTheScreenOffTest.aPauseEndsByItselfWithTheScreenOff` |

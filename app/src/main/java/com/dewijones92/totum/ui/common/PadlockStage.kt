@@ -23,7 +23,8 @@ import com.dewijones92.totum.common.Diag
 /**
  * A page with a padlock: hides the controls and ignores back while locked, watches holds to lock, and lays [LockedStage]
  * over [content] while locked. With no [lock] it is a plain box, and with no [holdLocks] a hold does not lock. With
- * [wayOutStays] the unlock icon does not fade: something on the locked page waits for whoever may unlock it.
+ * [wayOutStays] the unlock icon does not fade: something on the locked page waits for whoever may unlock it. [alsoHeld]
+ * is the one other thing a hold does while the page stays locked.
  */
 @Composable
 internal fun PadlockStage(
@@ -33,6 +34,7 @@ internal fun PadlockStage(
     modifier: Modifier = Modifier,
     isAnotherHold: (PointerId) -> Boolean = { false },
     wayOutStays: Boolean = false,
+    alsoHeld: AlsoHeld? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val locked = lock?.locked == true
@@ -47,7 +49,7 @@ internal fun PadlockStage(
         contentAlignment = Alignment.Center,
     ) {
         content()
-        if (lock != null && locked) LockedStage(lock, wayOutStays)
+        if (lock != null && locked) LockedStage(lock, wayOutStays, alsoHeld)
     }
 }
 
@@ -58,7 +60,7 @@ internal fun PadlockStage(
  * any touch; at rest nothing is drawn (ADR 298).
  */
 @Composable
-private fun BoxScope.LockedStage(lock: PadlockControls, wayOutStays: Boolean) {
+private fun BoxScope.LockedStage(lock: PadlockControls, wayOutStays: Boolean, alsoHeld: AlsoHeld?) {
     val telling = rememberTelling()
     val off = stringResource(R.string.gesture_lock_off)
     val peek = rememberUnlockPeek(
@@ -68,7 +70,7 @@ private fun BoxScope.LockedStage(lock: PadlockControls, wayOutStays: Boolean) {
     )
     LaunchedEffect(peek) { peek.show("the lock itself, as the locked picture appears") }
     LockedSheet(peek, name = stringResource(R.string.gesture_lock_sheet))
-    UnlockIcon(peek) { why ->
+    UnlockIcon(peek, alsoHeld = alsoHeld) { why ->
         lock.toggle(why)
         telling.wentWell(off, lock.tag)
     }

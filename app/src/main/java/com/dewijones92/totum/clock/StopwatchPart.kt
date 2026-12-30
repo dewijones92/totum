@@ -68,8 +68,27 @@ private fun Laps(stopwatch: Stopwatch, clock: ClockController) {
         SmallButton(R.string.clock_laps_copy, "stopwatch-copy") { copy(lapsAsText(stopwatch, clock.now()), what) }
         SmallButton(R.string.clock_laps_share, "stopwatch-share") { share(lapsAsText(stopwatch, clock.now()), what) }
     }
-    stopwatch.laps.asReversed().forEach {
-        Text(lapWords(it), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    val facts = stopwatch.lapFacts
+    facts?.let {
+        Text(
+            stringResource(R.string.clock_lap_average, stopwatchDigits(it.averageMs)),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag(LAP_AVERAGE_TAG),
+        )
+    }
+    stopwatch.laps.asReversed().forEach { lap ->
+        val mark = when (lap.number) {
+            facts?.quickest?.number -> stringResource(R.string.clock_lap_quickest)
+            facts?.slowest?.number -> stringResource(R.string.clock_lap_slowest)
+            else -> null
+        }
+        Text(
+            listOfNotNull(lapWords(lap), mark).joinToString(" · "),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold.takeIf { mark != null },
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testTag("$LAP_TAG-${lap.number}"),
+        )
     }
 }
 
@@ -90,4 +109,6 @@ internal fun ResetStopwatch(stopwatch: Stopwatch, clock: ClockController) {
     SmallButton(R.string.clock_reset, "stopwatch-reset") { reset(stopwatch) }
 }
 
+internal const val LAP_TAG = "stopwatch-lap-line"
+internal const val LAP_AVERAGE_TAG = "stopwatch-lap-average"
 internal const val STOPWATCH_DIGITS_TAG = "stopwatch-digits"

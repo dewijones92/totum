@@ -140,18 +140,18 @@ private fun ClockPartOfThePage(clock: ClockController, onBig: (BigOf) -> Unit) {
     NavRow(stringResource(R.string.clock_open_alarms)) { context.startActivity(DailyAlarmsActivity.intent(context)) }
 }
 
+internal class TimerStarter(private val start: (Face, Long, String?, Boolean) -> Unit) {
+    operator fun invoke(face: Face, lengthMs: Long, readyId: String? = null, untilATime: Boolean = false) =
+        start(face, lengthMs, readyId, untilATime)
+}
+
 @Composable
-internal fun rememberStarter(
-    clock: ClockController,
-    source: String,
-    onStarted: (String) -> Unit,
-): (Face, Long, String?) -> Unit {
+internal fun rememberStarter(clock: ClockController, source: String, onStarted: (String) -> Unit): TimerStarter {
     val telling = rememberTelling()
     val refused = stringResource(R.string.clock_not_started, ClockMachine.MOST_TIMERS)
     return remember(clock, source, telling, refused, onStarted) {
-        {
-                face, lengthMs, readyId ->
-            val id = clock.start(face, lengthMs, source, readyId)
+        TimerStarter { face, lengthMs, readyId, untilATime ->
+            val id = clock.start(face, lengthMs, source, readyId, untilATime = untilATime)
             if (id == null) telling.failed(refused, ClockController.TAG) else onStarted(id)
         }
     }

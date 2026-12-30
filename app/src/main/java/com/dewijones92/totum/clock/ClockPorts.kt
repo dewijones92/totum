@@ -24,6 +24,8 @@ interface ClockPorts {
 
     fun hush()
 
+    fun softSign(timerId: String) = Unit
+
     fun tellOthers(news: TimerNews) = Unit
 }
 

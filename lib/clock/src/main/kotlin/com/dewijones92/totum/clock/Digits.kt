@@ -2,6 +2,8 @@ package com.dewijones92.totum.clock
 
 public fun countdownDigits(leftMs: Long): String = clockDigits(ceilSeconds(leftMs))
 
+public fun countUpDigits(ranMs: Long): String = clockDigits(ranMs / TimerLengths.SECOND_MS)
+
 public fun stopwatchDigits(ranMs: Long): String =
     "${clockDigits(ranMs / TimerLengths.SECOND_MS)}.${ranMs % TimerLengths.SECOND_MS / TENTH_MS}"
 

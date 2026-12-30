@@ -10,6 +10,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,7 +71,7 @@ internal fun BigControls(scene: BigScene, clock: ClockController, doors: BigDoor
         val timer = scene.timer
         val ready = scene.ready
         when {
-            timer != null -> TimerControls(timer, clock)
+            timer != null -> TimerControls(timer, scene, clock)
             ready != null -> ReadyControls(ready, clock, doors)
             scene.big == BigOf.Stopwatch -> StopwatchControls(scene.memory.stopwatch, clock)
         }
@@ -78,7 +79,7 @@ internal fun BigControls(scene: BigScene, clock: ClockController, doors: BigDoor
 }
 
 @Composable
-private fun TimerControls(timer: ClockTimer, clock: ClockController) {
+private fun TimerControls(timer: ClockTimer, scene: BigScene, clock: ClockController) {
     val ask = { ask: TimerAsk -> clock.tell(ClockEvent.Timer(timer.id, ask), FROM) }
     when (timer.state) {
         is TimerState.Ended -> {
@@ -86,17 +87,25 @@ private fun TimerControls(timer: ClockTimer, clock: ClockController) {
             SmallButton(R.string.clock_add_minute, ADD_TAG) { ask(TimerAsk.Add()) }
             SmallButton(R.string.clock_again, "clock-again") { ask(TimerAsk.Again) }
         }
-        is TimerState.Running -> {
-            BigButton(R.string.clock_pause, PAUSE_TAG) { ask(TimerAsk.Pause) }
-            SmallButton(R.string.clock_add_minute, ADD_TAG) { ask(TimerAsk.Add()) }
-            SetTo(timer.leftMs(clock.now())) { ask(TimerAsk.SetTo(it)) }
-        }
-        is TimerState.Paused -> {
-            BigButton(R.string.clock_go_on, "clock-go-on") { ask(TimerAsk.GoOn) }
-            SmallButton(R.string.clock_add_minute, ADD_TAG) { ask(TimerAsk.Add()) }
-            SetTo(timer.leftMs(clock.now())) { ask(TimerAsk.SetTo(it)) }
-        }
+        is TimerState.Running -> BigButton(R.string.clock_pause, PAUSE_TAG) { ask(TimerAsk.Pause) }
+        is TimerState.Paused -> BigButton(R.string.clock_go_on, GO_ON_TAG) { ask(TimerAsk.GoOn) }
     }
+    if (!timer.ended) {
+        More(timer, scene.memory, scene.now, clock) { SmallButton(R.string.clock_more_choices, MORE_TAG, it) }
+    }
+}
+
+@Composable
+internal fun More(
+    timer: ClockTimer,
+    memory: ClockMemory,
+    now: State<Reading>,
+    clock: ClockController,
+    button: @Composable (onClick: () -> Unit) -> Unit,
+) {
+    var open by rememberSaveable(timer.id) { mutableStateOf(false) }
+    button { open = true }
+    if (open) TimerMore(timer, memory, now, clock) { open = false }
 }
 
 @Composable
@@ -106,7 +115,7 @@ private fun ReadyControls(ready: ReadyTimer, clock: ClockController, doors: BigD
         onClick = { start(ready.face, ready.lengthMs, ready.id) },
         modifier = Modifier.heightIn(min = START_HIGH).testTag(BIG_START_TAG),
     ) { Text(stringResource(R.string.clock_start), style = MaterialTheme.typography.headlineMedium) }
-    SetTo(ready.lengthMs, R.string.clock_other_length) { start(ready.face, it, ready.id) }
+    OtherLength(ready.lengthMs) { start(ready.face, it, ready.id) }
 }
 
 @Composable
@@ -114,19 +123,23 @@ internal fun StopwatchControls(stopwatch: Stopwatch, clock: ClockController) {
     val ask = { ask: StopwatchAsk -> clock.tell(ClockEvent.OnStopwatch(ask), "the stopwatch") }
     if (stopwatch.running) {
         BigButton(R.string.clock_pause, "stopwatch-pause") { ask(StopwatchAsk.PAUSE) }
-        if (stopwatch.mayLap) SmallButton(R.string.clock_lap, "stopwatch-lap") { ask(StopwatchAsk.LAP) }
+        if (stopwatch.mayLap) SmallButton(R.string.clock_lap, STOPWATCH_LAP_TAG) { ask(StopwatchAsk.LAP) }
     } else {
         val idle = stopwatch.state == StopwatchState.Idle
         val words = if (idle) R.string.clock_start else R.string.clock_go_on
         BigButton(words, "stopwatch-start") { ask(StopwatchAsk.START) }
+        if (!idle) KeepStopwatch(clock)
         if (!idle) ResetStopwatch(stopwatch, clock)
+    }
+    if (stopwatch.laps.isNotEmpty()) {
+        SmallButton(R.string.clock_lap_back, STOPWATCH_LAP_BACK_TAG) { ask(StopwatchAsk.TAKE_LAP_BACK) }
     }
 }
 
 @Composable
-private fun SetTo(fromMs: Long, words: Int = R.string.clock_set_to, onSet: (Long) -> Unit) {
+private fun OtherLength(fromMs: Long, onSet: (Long) -> Unit) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    SmallButton(words, SET_TO_TAG) { asking = true }
+    SmallButton(R.string.clock_other_length, SET_TO_TAG) { asking = true }
     if (asking) {
         LengthDialog(fromMs, onDismiss = { asking = false }) {
             asking = false
@@ -167,6 +180,9 @@ internal const val LOCK_TAG = "clock-lock"
 internal const val DONE_TAG = "clock-done"
 internal const val ADD_TAG = "clock-add-minute"
 internal const val PAUSE_TAG = "clock-pause"
+internal const val GO_ON_TAG = "clock-go-on"
+internal const val STOPWATCH_LAP_TAG = "stopwatch-lap"
+internal const val STOPWATCH_LAP_BACK_TAG = "stopwatch-lap-back"
 internal const val SET_TO_TAG = "clock-set-to"
 internal const val BIG_START_TAG = "clock-big-start"
 internal const val TROUBLE_TAG = "clock-trouble"

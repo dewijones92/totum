@@ -132,11 +132,16 @@ private fun StepButton(sign: String, words: String, tag: String, onStep: () -> U
 }
 
 @Composable
-internal fun LengthDialog(fromMs: Long, onDismiss: () -> Unit, onSet: (Long) -> Unit) {
+internal fun LengthDialog(
+    fromMs: Long,
+    onDismiss: () -> Unit,
+    title: Int = R.string.clock_set_to_title,
+    onSet: (Long) -> Unit,
+) {
     var lengthMs by rememberSaveable { mutableLongStateOf(fromMs) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.clock_set_to_title)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) { LengthSetter(lengthMs, { lengthMs = it }) }
         },

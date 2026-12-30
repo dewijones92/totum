@@ -4,6 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -19,6 +22,7 @@ import com.dewijones92.totum.reminders.kit.HoldBrightness
 import com.dewijones92.totum.reminders.kit.HoldScreen
 import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.AlsoHeld
 import com.dewijones92.totum.ui.common.MessagesHereOutsideTheShell
 import com.dewijones92.totum.ui.common.PadlockControls
 import com.dewijones92.totum.ui.common.PadlockStage
@@ -58,6 +62,7 @@ internal fun BigView(big: BigOf, clock: ClockController, doors: BigDoors, teller
                     hideControls = {},
                     modifier = Modifier.fillMaxSize().testTag(BIG_VIEW_TAG).stopsTheSound(clock, scene),
                     wayOutStays = timer?.ended == true,
+                    alsoHeld = timer?.takeUnless { it.ended }?.let { heldToPause(it, clock) },
                 ) {
                     BigLayout(scene, clock, doors)
                 }
@@ -65,6 +70,14 @@ internal fun BigView(big: BigOf, clock: ClockController, doors: BigDoors, teller
         }
     }
 }
+
+@Composable
+private fun heldToPause(timer: ClockTimer, clock: ClockController) = AlsoHeld(
+    icon = if (timer.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+    name = stringResource(if (timer.running) R.string.clock_tap_pauses else R.string.clock_tap_goes_on),
+    holding = if (timer.running) R.string.clock_holding_pause else R.string.clock_holding_go_on,
+    tag = HELD_PAUSE_TAG,
+) { clock.heldUnderThePadlock(timer.id) }
 
 @Composable
 private fun CareForTheScreen(scene: BigScene) {
@@ -94,4 +107,5 @@ private fun Modifier.stopsTheSound(clock: ClockController, scene: BigScene): Mod
 }
 
 private const val DIM_LEVEL = 0.05f
+internal const val HELD_PAUSE_TAG = "clock-held-pause"
 internal const val BIG_VIEW_TAG = "clock-big-view"

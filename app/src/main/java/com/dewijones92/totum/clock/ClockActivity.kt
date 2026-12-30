@@ -117,7 +117,6 @@ class ClockActivity : ComponentActivity() {
     companion object {
         private const val TAG = ClockController.TAG
         private const val EXTRA_BIG = "clock.big"
-        private const val SIGN_VOLUME_PERCENT = 60
 
         fun intent(context: Context, big: BigOf? = null): Intent = Intent(context, ClockActivity::class.java)
             .setAction(Intent.ACTION_VIEW)

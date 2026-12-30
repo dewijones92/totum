@@ -62,13 +62,18 @@ class ClockNotifications(private val context: Context) {
 
     private fun going(timer: ClockTimer, scene: ClockScene): Notification {
         val left = timer.leftMs(scene.now)
-        val endsAt = scene.now.wallMs + left
+        val endsAt = timer.endsAtWallMs(scene.now)
+        val goesOnIn = timer.goesOnInMs(scene.now)
         val builder = builderFor(timer, GOING).setOngoing(true).setOnlyAlertOnce(true)
         if (timer.running) {
             builder.setContentText(context.getString(R.string.clock_ends_at, context.atTime(endsAt)))
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
             LiveUpdate.apply(builder, Instant.ofEpochMilli(endsAt), chipText = null)
+        } else if (goesOnIn != null) {
+            val at = context.atTime(scene.now.wallMs + goesOnIn)
+            builder.setContentText(context.getString(R.string.clock_goes_on_at, at, countdownDigits(left)))
+                .setShowWhen(false)
         } else {
             builder.setContentText(context.getString(R.string.clock_paused_left, countdownDigits(left)))
                 .setShowWhen(false)
@@ -85,6 +90,17 @@ class ClockNotifications(private val context: Context) {
             builder.addAction(action(R.string.clock_add_minute, ClockReceiver.ADD, timer.id))
         }
         return builder.build()
+    }
+
+    fun wentOn(timer: ClockTimer?): Notification {
+        ensureChannels()
+        return Notification.Builder(context, GOING)
+            .setSmallIcon(icon())
+            .setContentTitle(timer?.let { context.resources.title(it.face, it.lengthMs) }.orEmpty())
+            .setContentText(context.getString(R.string.clock_goes_on_now))
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(ClockActivity.pending(context, timer?.let { BigOf.Timer(it.id) }))
+            .build()
     }
 
     private fun ended(timer: ClockTimer): Notification = builderFor(timer, GOING)

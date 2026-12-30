@@ -50,4 +50,11 @@ class TimerNewsTest {
         assertEquals("Some app", ClockCodec.decode(ClockCodec.encode(clock.view.value)).timer(id)?.askedBy)
         assertEquals(emptyList<String>(), clock.diagnostics.values.filter { "Some app" in it || "soup" in it })
     }
+
+    @Test
+    fun `a timer that was finished early ended early`() {
+        val id = start(5)
+        clock.tell(ClockEvent.Timer(id, TimerAsk.Finish), "test")
+        assertEquals(TimerNews(false, 5 * MINUTE, early = true), ports.told.last())
+    }
 }
