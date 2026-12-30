@@ -780,6 +780,7 @@ internal class CastControlPlayer(
     leaveItsPieces: (mediaId: String, tvMs: Long) -> Long = { _, tvMs -> tvMs },
     startsAfresh: (mediaId: String) -> Unit = {},
     sendings: (mediaId: String) -> SendingRecorder? = { null },
+    /** The language that a person chose. While only the sound plays none are shown, and that is not a choice. */
     private val onSubtitleLanguageChanged: (String?) -> Unit = {},
     onPhotoFailed: () -> Unit = {},
     now: () -> Long = System::currentTimeMillis,
@@ -901,7 +902,7 @@ internal class CastControlPlayer(
         trackSelectionParameters: TrackSelectionParameters,
     ): ListenableFuture<*> {
         tracks = trackSelectionParameters
-        onSubtitleLanguageChanged(captionsWanted(trackSelectionParameters))
+        onSubtitleLanguageChanged(trackSelectionParameters.preferredTextLanguages.firstOrNull())
         return Futures.immediateVoidFuture()
     }
 
