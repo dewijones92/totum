@@ -41,9 +41,9 @@ On the way it meets three things out of six:
 | 💦 A puddle | It splashes | |
 
 - **Only a sleeper and a friend are waited for.** The hand shows what to do and Mango does it for a child who only looks, as everywhere else.
-- **Never the same three in the same order.** `Ride` lists all orders in which two stopping things are not neighbours (80 for three things, 28 for two) and goes through them in steps, so that two rides after one another do not begin alike. Who is met changes too, and each world has its own animals.
+- **Never the same three in the same order.** `Ride` lists all orders in which two stopping things are not neighbours (80 for three things, 28 for two) and goes through them in steps, so that two rides after one another do not begin alike. A halt after a tunnel lies further on, or the friend would wait inside it. Who is met changes too, and each world has its own animals.
 - **A way that was driven before is shorter**: two things and not three.
-- **It is no test.** Nothing on the way is right or wrong, nothing is counted, and no size of [ADR 352](0352-the-kids-story-grows-with-the-child.md) moves. The words are said and not asked.
+- **It is no test.** Nothing on the way is right or wrong, nothing is counted, and no size of [ADR 352](0352-the-kids-story-grows-with-the-child.md) moves. The words are said and not asked: whoever sleeps, waits, swims or flies up is named once, after the sound and never over another word, and the label keeps the last name.
 - **Leaving it out**: a small round picture of the place, top right beside 🏠, goes straight there. So does a second touch on the place on the map while the train still rolls. Neither blinks nor moves.
 - **The way to the party stays a flight.** The aeroplane is a ride already.
 - **The time of a visit** runs on during a ride. The good night comes when the train has arrived, never on the way, and the place waits for the next visit.
