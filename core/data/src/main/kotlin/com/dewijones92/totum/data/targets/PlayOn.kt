@@ -37,8 +37,13 @@ public object PlayOn {
 
     public val phone: Target get() = Target(TargetColours.PHONE_ID, "This ${DeviceWord.word}", TargetKind.PHONE)
 
-    public fun options(listed: List<TargetState>, atHome: Boolean): List<PlayOnOption> {
-        val devices = listed.filter { atHome || it.target.kind.reachableAway }
+    public fun options(
+        listed: List<TargetState>,
+        atHome: Boolean,
+        homeServerAnswers: Boolean = atHome,
+    ): List<PlayOnOption> {
+        val devices = listed
+            .filter { atHome || it.target.kind.reachableAway || it.target.fromAnywhere && homeServerAnswers }
             .map { PlayOnOption(it.target, it.power, it.switchedOnByHand, it.startsApp, it.canSwitchOff, it.plays) }
         return listOf(PlayOnOption(phone)) + devices
     }

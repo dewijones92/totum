@@ -46,6 +46,8 @@ class AFarTvBesideHomeDevicesTest {
         tvs.letIn(FAR, "1a", isMine = false)
         val found = runBlocking { FarTvSource(tvs, streams).find(fresh = true) }.single()
         assertEquals("Living room", found.target.label)
+        assertTrue("a phone away from home may choose it", found.target.fromAnywhere)
+        assertFalse("a phone says so before it sends a film", found.target.showsPictures)
         val far = found.kit().player
         val control = FakeCastControl()
         val home = ChromecastPlayer("Living room", control, streams)

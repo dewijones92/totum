@@ -117,6 +117,37 @@ class SignedInDevicesClientTest {
     }
 
     @Test
+    fun `a TV is let in by its id, its name and whose it is, and only its token is taken from the answer`() = runTest {
+        answers(200, """{"token":"made-up-token-of-a-tv","id":"tv-1","stay":"visit","until":1700009999,"more":[1]}""")
+        answers(200, """{"token":"made-up-token-of-a-tv"}""")
+
+        val visit = client().letATvIn("tv-1", "A test TV & more", visit = true)
+        client().letATvIn("tv-1", "A test TV", visit = false)
+
+        assertEquals("made-up-token-of-a-tv", (visit as HomeAnswer.Ok).value.token)
+        assertFalse("the token is in no text that is logged", "made-up" in visit.toString())
+        val request = next()
+        assertEquals("POST /auth/tv", "${request.method} ${request.target}")
+        assertEquals("t-1", request.headers["X-Totum-Token"])
+        assertEquals("id=tv-1&name=A%20test%20TV%20%26%20more&stay=visit", request.body?.utf8())
+        assertEquals("id=tv-1&name=A%20test%20TV&stay=mine", next().body?.utf8())
+    }
+
+    @Test
+    fun `a home server that cannot let a TV in yet says that it needs updating`() = runTest {
+        answers(404)
+        answers(200, "<html>Sign in</html>")
+        answers(200, "{}")
+
+        val tooOld = client().letATvIn("tv-1", "A test TV", visit = true) as HomeAnswer.No
+        val pages = List(2) { client().letATvIn("tv-1", "A test TV", visit = true) as HomeAnswer.No }
+
+        assertTrue(tooOld.piTooOld)
+        assertEquals(HomePiCall.NEEDS_UPDATING, tooOld.reason)
+        assertEquals(List(2) { HomePiCall.MADE_NO_SENSE }, pages.map { it.reason })
+    }
+
+    @Test
     fun `without a token nothing is asked`() = runTest {
         assertEquals(HomePiCall.NOT_SIGNED_IN, (client(token = "").list() as HomeAnswer.No).reason)
         assertEquals(0, server.requestCount)

@@ -7,6 +7,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -25,11 +28,19 @@ public data class SignedInDevice(
     override fun toString(): String = "SignedInDevice($id, isThisOne=$isThisOne, isTv=$isTv)"
 }
 
+/** What a TV shows the home server for as long as it is let in. Never logged. */
+public class TvToken(public val token: String) {
+    override fun toString(): String = "TvToken"
+}
+
 public interface SignedInDevicesApi {
     public suspend fun list(): HomeAnswer<List<SignedInDevice>>
 
     /** Ok once the server no longer knows [id], also when it had forgotten it already. */
     public suspend fun signOut(id: String): HomeAnswer<Unit>
+
+    /** Lets a Totum TV in, to play its own queue and nothing else (ADR 332). A token it had before is over. */
+    public suspend fun letATvIn(id: String, name: String, visit: Boolean): HomeAnswer<TvToken>
 }
 
 /** Who is signed in to the home server, and the way to end one of those sign-ins (ADR 341). */
@@ -51,6 +62,18 @@ public class SignedInDevicesClient(
         Diag.log(TAG, "dewidebug ending the sign-in $id -> $answer [gone already=$forgottenAlready]")
         return if (forgottenAlready) HomeAnswer.Ok(Unit) else answer
     }
+
+    override suspend fun letATvIn(id: String, name: String, visit: Boolean): HomeAnswer<TvToken> {
+        val form = FormBody.Builder().add("id", id).add("name", name).add("stay", if (visit) "visit" else "mine")
+        val request = { Request.Builder().url("${hostOf(base())}/auth/tv").post(form.build()) }
+        val answer = pi.call("letting the TV $id in", request) { tokenIn(it) }
+        Diag.log(TAG, "dewidebug letting the TV $id in [visit=$visit] -> $answer")
+        val isTooOld = answer is HomeAnswer.No && answer.httpCode == HTTP_NOT_FOUND
+        return if (isTooOld) HomeAnswer.No(HomePiCall.NEEDS_UPDATING, HTTP_NOT_FOUND, piTooOld = true) else answer
+    }
+
+    private fun tokenIn(text: String): TvToken =
+        TvToken(AskJson.parseToJsonElement(text).jsonObject.getValue("token").jsonPrimitive.content)
 
     /**
      * Reads what it knows of each entry and passes over the rest, so that a kind of device this app has never heard of

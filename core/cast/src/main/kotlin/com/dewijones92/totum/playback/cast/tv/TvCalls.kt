@@ -9,6 +9,8 @@ import com.dewijones92.totum.playback.cast.control.UpnpHttp
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import java.io.IOException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.security.MessageDigest
 
 public sealed interface TvAnswer<out T> {
@@ -16,7 +18,8 @@ public sealed interface TvAnswer<out T> {
 
     public data class No(val why: TvRefusal, val waitS: Int = 0, val triesLeft: Int = 0) : TvAnswer<Nothing>
 
-    public data class Silent(val reason: String) : TvAnswer<Nothing>
+    /** [outOfReach]: no connection came about at all. A device that is there and refuses one is not out of reach. */
+    public data class Silent(val reason: String, val outOfReach: Boolean = false) : TvAnswer<Nothing>
 }
 
 public class TvCalls(
@@ -160,7 +163,13 @@ public class TvCalls(
 
     private fun silent(path: String, e: Exception): TvAnswer.Silent {
         Diag.warn(TAG, "dewidebug the TV at $base did not answer ${path.substringBefore('?')}", e)
-        return TvAnswer.Silent(e.message ?: e.javaClass.simpleName)
+        return TvAnswer.Silent(e.message ?: e.javaClass.simpleName, outOfReach = e.isOutOfReach())
+    }
+
+    private fun Exception.isOutOfReach(): Boolean = when (this) {
+        is NoRouteToHostException -> true
+        is SocketTimeoutException -> message.orEmpty().contains("connect", ignoreCase = true)
+        else -> false
     }
 
     private fun <A, B> TvAnswer<A>.then(next: (A) -> TvAnswer<B>): TvAnswer<B> = when (this) {
