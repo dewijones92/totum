@@ -86,21 +86,23 @@ internal fun BoxScope.Rubs(
     }
     var finger by remember { mutableStateOf<Offset?>(null) }
     fun allOf(nth: Int) = now(nth, rubbing().allOf(nth))
-    Wiped(
-        board = board,
-        spots = spots,
-        reach = look.reach * board.side,
-        tag = look.tag,
-        modifier = Modifier.semantics {
-            contentDescription = look.spoken
-            role = Role.Button
-            onClick {
-                rubbing().asked?.let(::allOf)
-                true
-            }
-        },
-        onFinger = { finger = it },
-    ) { nth, by -> now(nth, rubbing().rub(nth, by)) }
+    if (!rubbing().done) {
+        Wiped(
+            board = board,
+            spots = spots,
+            reach = look.reach * board.side,
+            tag = look.tag,
+            modifier = Modifier.semantics {
+                contentDescription = look.spoken
+                role = Role.Button
+                onClick {
+                    rubbing().asked?.let(::allOf)
+                    true
+                }
+            },
+            onFinger = { finger = it },
+        ) { nth, by -> now(nth, rubbing().rub(nth, by)) }
+    }
     val waits = board.spot(spots[rubbing().asked ?: spots.lastIndex]) + Offset(1f, 1f) * (look.reach * board.side)
     look.tool?.invoke { finger ?: waits }
     val asked = rubbing().asked ?: return

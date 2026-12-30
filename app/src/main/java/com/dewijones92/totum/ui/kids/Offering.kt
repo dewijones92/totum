@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -82,7 +83,11 @@ internal class ServeLook(
     val goods: List<Passenger.Ours>,
     val guests: List<String>,
     val noise: Noise,
+    private val looksLeft: Boolean = false,
 ) {
+    fun turned(bench: Bench): Modifier =
+        if (looksLeft && bench.aside) Modifier.graphicsLayer { scaleX = -1f } else Modifier
+
     fun word(order: Order): String = goods[order.kind ?: 0].word.value
 
     fun asks(order: Order): List<String> = listOf(numbered(order.count), word(order))
@@ -104,7 +109,7 @@ internal fun Serves(
     val bench = remember(board) { Bench(board, many) }
     val room = remember(board) { ServedIn(board, bench.room) }
     fun give(nth: Int): Boolean {
-        val asked = serving.asked ?: return false
+        val asked = serving.asked ?: return true.also { travels.sounds(look.noise) }
         val next = serving.give(nth % look.goods.size)
         if (next == serving) {
             travels.say(look.word(asked), after = Noise.NUDGE)
@@ -118,13 +123,14 @@ internal fun Serves(
     }
     repeat(minOf(serving.nth, serving.orders.lastIndex)) { nth ->
         val side = board.share(room.share * 0.5f)
-        val place = Modifier.standing(board, side) { room.served(nth) }
-        key(nth) { Hopping(look.guests[nth], side, now = true, scene, place) }
+        val place = Modifier.standing(board, side) { room.served(nth) }.then(look.turned(bench))
+        key(nth) { Hopping(look.guests[nth], side, now = true, scene, place, noise = look.noise) }
     }
     val here = minOf(serving.nth, serving.orders.lastIndex)
     val side = board.share(room.share)
     key(here) {
-        Hopping(look.guests[here], side, now = true, scene, Modifier.standing(board, side) { room.guest })
+        val place = Modifier.standing(board, side) { room.guest }.then(look.turned(bench))
+        Hopping(look.guests[here], side, now = true, scene, place, noise = look.noise)
         Wants(room.bubble, look, serving.orders[here], given = if (serving.done) Int.MAX_VALUE else serving.given)
     }
     val offer = serving.asked?.let { it.kind ?: 0 }

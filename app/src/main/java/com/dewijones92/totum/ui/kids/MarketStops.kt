@@ -67,7 +67,7 @@ internal fun LanternsStop(travels: Travels, look: Look) {
     val colours = pattern.colours
     fun word(colour: Int) = Mixed.entries[colour].word.value
     fun light(nth: Int) {
-        val asked = pattern.asked ?: return
+        val asked = pattern.asked ?: return travels.say(word(colours[nth]), after = Noise.CHIME)
         val next = pattern.hang(colours[nth])
         val fits = next != pattern
         val said = listOfNotNull(word(asked), "lantern".takeIf { next.done })
@@ -96,7 +96,7 @@ internal fun LanternsStop(travels: Travels, look: Look) {
             }
             val hangs = Modifier.standing(board, side) { rope.foot(nth) }.then(swings)
             key(nth) {
-                Hops(now = nth in lit until pattern.hung, look, hangs) {
+                Hops(now = nth in lit until pattern.hung, look, hangs, word(colour), Noise.CHIME) {
                     if (nth == pattern.hung) {
                         Spacer(Modifier.size(side).drawBehind { drawCircle(KidsLight, alpha = 0.5f) })
                     }

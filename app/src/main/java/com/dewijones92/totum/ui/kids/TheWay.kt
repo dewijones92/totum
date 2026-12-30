@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
+import com.dewijones92.totum.kids.Cargo
 import com.dewijones92.totum.kids.Chapter
 import com.dewijones92.totum.kids.OnTheWay
 import com.dewijones92.totum.theme.KidsTrunk

@@ -175,6 +175,62 @@ class TravelsTest {
     }
 
     @Test
+    fun `the train sets off on a ride, each one another, and the place opens when it arrives`() {
+        val travels = from(Voyage(lesson = null, train = Stop.BAKERY))
+        travels.setOff(Language.WELSH)
+        assertEquals(Stop.BAKERY, travels.ride?.to)
+        assertNull(travels.stop)
+        assertEquals(Language.WELSH, travels.language)
+        assertEquals(1, kept?.rides)
+        assertEquals(Tune.BIRTHDAY, travels.tune)
+        travels.arrive(Stop.BAKERY, travels.language)
+        assertNull(travels.ride)
+        assertEquals(Stop.BAKERY, travels.stop)
+    }
+
+    @Test
+    fun `a ride that is left counts as no place`() {
+        val travels = from(Voyage(lesson = null, train = Stop.BAKERY))
+        travels.setOff(chosen = null)
+        travels.toTheMap()
+        assertNull(travels.ride)
+        assertEquals(false, travels.busy)
+        assertEquals(Stop.BAKERY, travels.voyage.train)
+    }
+
+    @Test
+    fun `a touch on the train goes on to the next ride, but the way to the party is flown from the map`() {
+        val travels = from(Voyage(lesson = null, train = Stop.PATCH))
+        travels.arrive(Stop.PATCH, chosen = null)
+        travels.finish(Luggage(), drivesOn = true)
+        assertEquals(Stop.BAKERY, travels.ride?.to)
+        travels.arrive(Stop.FLIGHT, chosen = null)
+        travels.changes { it.copy(train = Stop.FLIGHT) }
+        travels.finish(Luggage(), drivesOn = true)
+        assertNull(travels.ride)
+        assertEquals(Stop.PARTY, travels.voyage.train)
+    }
+
+    @Test
+    fun `what was made is kept at once, and home counts it as done, once`() {
+        var finished = 0
+        val grows = Grows { finished++ }
+        val travels = Travels(Voyage(lesson = null, train = Stop.DIG), KidsSettings(), voice, emptySet(), grows) {
+            kept = it
+        }
+        travels.arrive(Stop.DIG, chosen = null)
+        val before = finished
+        travels.makes(Luggage())
+        assertEquals(setOf(Stop.DIG), kept?.stickers)
+        assertEquals("the place on the screen is still the same", Stop.DIG, travels.stop)
+        assertEquals(Stop.DIG, travels.voyage.train)
+        travels.toTheMap()
+        assertNull(travels.stop)
+        assertEquals(Stop.BONES, travels.voyage.train)
+        assertEquals(before + 1, finished)
+    }
+
+    @Test
     fun `how a place went is noted only while it is played, and not under the scene that opens it`() {
         var goes = Progress().resize(Movement.WIPE, Step.THIRD, setOf(Language.ENGLISH))
         val grows = Grows({ goes }, setOf(Language.ENGLISH)) { goes = it(goes) }

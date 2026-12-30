@@ -48,6 +48,7 @@ internal class Grows(
     fun finish(stop: Stop) = change { it.finished(stop, languages) }
 }
 
+@Suppress("TooManyFunctions")
 internal class Travels(
     first: Voyage,
     settings: KidsSettings,
@@ -65,6 +66,7 @@ internal class Travels(
         private set
     var roads: (Voyage) -> Ride? = { Ride.of(it) }
     private var chosen: Language? = null
+    private var made: Luggage? = null
     var at: Stop? by mutableStateOf(first.train.previous)
         private set
     var size: Step = Step.FIRST
@@ -173,6 +175,7 @@ internal class Travels(
     }
 
     fun toTheMap() {
+        made?.takeIf { stop != null }?.let { return finish(it) }
         voice.stop()
         stop = null
         ride = null
@@ -194,17 +197,29 @@ internal class Travels(
         voyage = voyage.keeping(at, luggage).also(keep)
     }
 
+    fun makes(luggage: Luggage) {
+        val at = stop ?: return
+        if (made != null) return
+        made = luggage
+        keep(voyage.finished(at, luggage))
+        grows.finish(at)
+    }
+
     fun finish(luggage: Luggage, drivesOn: Boolean = false) {
         val at = stop ?: return
         val isNext = at == voyage.train
         val closes = isNext && at.endsItsChapter
         val was = voyage.coloured(at.chapter)
         voyage = voyage.finished(at, luggage).also(keep)
-        grows.finish(at)
+        if (made == null) grows.finish(at)
+        made = null
         Diag.log(KidsCorner.TAG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
         stop = null
         tells(Happening.StopDone)
-        if (closes) lay(Aside.Closes(at.chapter, was)) else if (drivesOn && isNext) setOff(chosen)
+        when {
+            closes -> lay(Aside.Closes(at.chapter, was))
+            drivesOn && isNext && roads(voyage) != null -> setOff(chosen)
+        }
     }
 }
 

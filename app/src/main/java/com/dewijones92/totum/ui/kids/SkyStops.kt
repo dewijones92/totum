@@ -129,6 +129,7 @@ internal fun StarsStop(travels: Travels, look: Look) {
     val practice = LocalPractice.current
     val shows = joining.shows
     fun touch(star: Int) {
+        if (joining.done) return travels.say(numbered(star + 1), after = Noise.CHIME)
         val next = joining.touch(star)
         if (next == joining) {
             travels.say(numbered(minOf(joining.joined, joining.stars.lastIndex) + 1), after = Noise.NUDGE)

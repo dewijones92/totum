@@ -58,15 +58,11 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
         travels.say(word, after = rings)
         rings = null
     }
-    LaunchedEffect(baking.finished) {
-        if (!baking.finished) return@LaunchedEffect
-        travels.settles(STANDS_MS * 2)
-        travels.finish(Luggage(friends, baking.cake))
-    }
+    val wayOn = rememberWayOn(travels, baking.finished, luggage = { Luggage(friends, baking.cake) })
     Kitchen()
-    val decorated = { now(baking.decorated()) }.takeIf { baking.step.free }
+    val decorated = WayOn(go = { now(baking.decorated()) }).takeIf { baking.step.free }
     val asks = { travels.say(baking.step.asksFor) }.takeUnless { baking.finished }
-    StopScreen(travels, look, voice, asked.takeUnless { baking.step.free }, onDone = decorated, asks = asks) {
+    StopScreen(travels, look, voice, asked.takeUnless { baking.step.free }, onDone = wayOn ?: decorated, asks = asks) {
         OnABoard { board ->
             when (baking.step) {
                 BakingStep.EGGS -> Eggs(board, baking) { egg ->
@@ -87,11 +83,13 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                 }
                 BakingStep.ICING -> Icing(board, baking.cake, travels) { now(baking.copy(cake = it)) }
                 BakingStep.FRUIT -> Fruit(board, baking.cake, travels) { now(baking.copy(cake = it)) }
-                BakingStep.CANDLES -> Candles(board, baking, travels) { which ->
-                    if (which in baking.onTheCake) return@Candles
-                    now(baking.candle(which))
-                    travels.count(baking.cake.candles)
-                    travels.tells(Happening.InPlace)
+                BakingStep.CANDLES -> StaysToPlayWith(baking.finished, travels) {
+                    Candles(board, baking, look, travels) { which ->
+                        if (which in baking.onTheCake) return@Candles
+                        now(baking.candle(which))
+                        travels.count(baking.cake.candles)
+                        travels.tells(Happening.InPlace)
+                    }
                 }
             }
         }

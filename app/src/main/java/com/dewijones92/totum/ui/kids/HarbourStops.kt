@@ -3,6 +3,7 @@
 package com.dewijones92.totum.ui.kids
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
@@ -10,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -42,6 +45,7 @@ import com.dewijones92.totum.theme.KidsSeasideSky
 import com.dewijones92.totum.theme.KidsShade
 import com.dewijones92.totum.theme.KidsTrunk
 import com.dewijones92.totum.theme.KidsTunnel
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -51,6 +55,14 @@ import kotlin.random.Random
 internal fun BridgeStop(travels: Travels, look: Look) {
     var gaps by remember { mutableStateOf(Harbour.bridge(travels.size, Random)) }
     val rolls = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    fun crossesAgain() {
+        scope.launch {
+            rolls.animateTo(1f, tween(CROSSES_MS / 2, easing = FastOutLinearInEasing))
+            rolls.snapTo(0f)
+            rolls.animateTo(ON_THE_BRIDGE, tween(CROSSES_MS, easing = FastOutSlowInEasing))
+        }
+    }
     fun shape(nth: Int) = Harbour.SHAPES[gaps.pieces[nth].kind]
     val asked = gaps.asked?.let { shape(it).word.value } ?: "bridge"
     WholeStop(
@@ -60,7 +72,7 @@ internal fun BridgeStop(travels: Travels, look: Look) {
         done = gaps.done,
         ends = {
             travels.say("bridge", after = Noise.TOOT)
-            rolls.animateTo(1f, tween(CROSSES_MS, easing = FastOutSlowInEasing))
+            rolls.animateTo(ON_THE_BRIDGE, tween(CROSSES_MS, easing = FastOutSlowInEasing))
         },
         ground = { Sea(look, from = 0.5f) },
     ) { board ->
@@ -71,18 +83,15 @@ internal fun BridgeStop(travels: Travels, look: Look) {
             val side = board.share(deck.share)
             val place = Modifier.standing(board, side) { deck.foot(checkNotNull(piece.goesTo)) }
             if (nth in gaps.placed) {
-                Drawn(shape(nth).drawn, side, place)
+                key(nth) { Hopping(shape(nth).drawn, side, false, look, place, shape(nth).word.value) }
             } else {
                 Silhouette(shape(nth).drawn, side, KidsTunnel, place, alpha = 0.6f)
             }
         }
         if (gaps.done) {
             val side = board.share(0.34f)
-            Drawn(
-                "🚂",
-                side,
-                Modifier.standing(board, side) { deck.along(rolls.value) }.graphicsLayer { scaleX = -1f },
-            )
+            val place = Modifier.standing(board, side) { deck.along(rolls.value) }.graphicsLayer { scaleX = -1f }
+            Hopping("🚂", side, now = false, look, place, noise = Noise.TOOT, onTouch = ::crossesAgain)
         }
         val puzzle = PuzzleLook(
             act = Act.SHAPES,
@@ -138,12 +147,11 @@ internal fun BoatsStop(travels: Travels, look: Look) {
         boats.placed.sorted().forEach { nth ->
             val side = board.share(quay.side * 0.8f / board.side)
             val second = boats.pieces.indices.any { it < nth && it in boats.placed && boats.goesWith(it, nth) }
-            Drawn(
-                colour(nth).drawn,
-                side,
-                Modifier.standing(board, side) { quay.boat(boats.pieces[nth].kind, second) }
-                    .graphicsLayer { rotationZ = sin(clock.floatValue * 1.6f + nth) * 4f },
-            )
+            val bobs = Modifier.standing(board, side) { quay.boat(boats.pieces[nth].kind, second) }
+                .graphicsLayer { rotationZ = sin(clock.floatValue * 1.6f + nth) * 4f }
+            key(nth) {
+                Hopping(colour(nth).drawn, side, false, look, bobs, colour(nth).word.value, Noise.SPLASH)
+            }
         }
         val puzzle = PuzzleLook(
             act = Act.COLOURS,
@@ -162,7 +170,7 @@ private fun Sorting.goesWith(one: Int, other: Int) = pieces[one].goesTo == piece
 
 private class QuayIn(private val board: Board, private val room: Rect, private val many: Int) {
     val side = minOf(room.width / many, room.height * 0.5f)
-    private val top = room.top + (room.height - side * 3.2f).coerceAtLeast(0f) * 0.35f
+    private val top = room.top + maxOf((room.height - side * 3.2f) * 0.6f, board.side * 0.07f)
 
     private fun across(nth: Int) = room.center.x + (nth - (many - 1) / 2f) * room.width / many
 
@@ -216,7 +224,9 @@ internal fun WashStop(travels: Travels, look: Look) {
         val spots = remember(board) {
             MUD.take(many).map { board.dot(corner + Offset(it.x, it.y) * (board.side * 0.9f)) }
         }
-        Hopping("🚂", side, washing.done, look, Modifier.standing(board, side) { Dot(0.5f, 0.97f) })
+        val shines = Modifier.standing(board, side) { Dot(0.5f, 0.97f) }
+        val blows = rememberLively()
+        Hopping("🚂", side, washing.done, look, shines, noise = Noise.TOOT, onTouch = blows::touch)
         val clock = look.clock
         Spacer(
             Modifier.fillMaxSize().drawBehind {
@@ -227,6 +237,7 @@ internal fun WashStop(travels: Travels, look: Look) {
                 }
             },
         )
+        Spacer(Modifier.fillMaxSize().drawBehind { bubbles(corner, board.side * 0.9f, blows.at) })
         Rubs(
             board = board,
             spots = spots,
@@ -250,6 +261,20 @@ private fun DrawScope.mud(at: Offset, round: Float, left: Float, seed: Int) {
     }
 }
 
+private fun DrawScope.bubbles(corner: Offset, side: Float, at: Float) {
+    if (at >= 1f) return
+    repeat(14) { nth ->
+        val risen = (at * 1.5f - nth * 0.035f).coerceIn(0f, 1f)
+        if (risen == 0f || risen == 1f) return@repeat
+        val drifts = 0.12f * sin(risen * 5f + nth) + (nth % 5 - 2) * 0.07f * risen
+        val middle = corner + Offset(0.24f + drifts, 0.2f - 0.5f * risen) * side
+        val round = side * (0.018f + 0.012f * (nth % 4)) * (0.6f + risen)
+        drawCircle(KidsLight, round, middle, alpha = 0.35f * (1f - risen))
+        drawCircle(KidsLight, round, middle, alpha = 1f - risen, style = Stroke(side * 0.006f))
+        drawCircle(KidsLight, round * 0.22f, middle - Offset(round, round) * 0.4f, alpha = 1f - risen)
+    }
+}
+
 private fun DrawScope.foam(at: Offset, round: Float, share: Float, seconds: Float) {
     val here = sin(share * PI.toFloat() * 0.92f)
     repeat(9) { nth ->
@@ -265,4 +290,5 @@ internal const val KIDS_SHAPE_TAG = "kids-shape-"
 internal const val KIDS_BOAT_TAG = "kids-boat-"
 internal const val KIDS_MUD_TAG = "kids-mud"
 private const val CROSSES_MS = 2_200
+private const val ON_THE_BRIDGE = 0.5f
 private const val WAVES = 11

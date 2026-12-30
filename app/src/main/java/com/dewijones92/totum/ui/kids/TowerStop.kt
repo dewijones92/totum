@@ -2,11 +2,13 @@
 
 package com.dewijones92.totum.ui.kids
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -32,9 +35,11 @@ import androidx.compose.ui.unit.IntOffset
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Harbour
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsInk
 import com.dewijones92.totum.theme.KidsLight
+import com.dewijones92.totum.theme.KidsSun
 import com.dewijones92.totum.theme.KidsTunnel
 import com.dewijones92.totum.theme.KidsWagons
 import kotlin.math.roundToInt
@@ -52,6 +57,7 @@ internal fun TowerStop(travels: Travels, look: Look) {
         tower.placed.forEach { nth ->
             Block(nth, walls.wide(nth), walls.tall, walls.corner(nth), Modifier.testTag("$KIDS_WALL_TAG$nth"))
         }
+        if (tower.done) tower.placed.forEach { nth -> key(nth) { LooksOut(nth, walls) } }
         if (tower.done) {
             val side = board.share(walls.flag)
             Hopping("🚩", side, now = true, look, Modifier.standing(board, side) { walls.top(tower.pieces.size) })
@@ -87,6 +93,33 @@ private class WallsIn(private val board: Board, bench: Bench, private val many: 
     fun middle(nth: Int): Dot = board.dot(corner(nth) + Offset(wide(nth), tall) / 2f)
 
     fun top(done: Int): Dot = board.dot(Offset(middle, foot - tall * done))
+}
+
+@Composable
+private fun LooksOut(nth: Int, walls: WallsIn) {
+    var home by remember { mutableStateOf(false) }
+    val peeks by animateFloatAsState(if (home) 1f else 0f, label = "they look out")
+    val friends = List(nth + 1) { rememberPicture(LIVES_IN_THE_CASTLE[(it + nth) % LIVES_IN_THE_CASTLE.size]) }
+    val corner = walls.corner(nth)
+    val place = Modifier.offset { IntOffset(corner.x.roundToInt(), corner.y.roundToInt()) }
+    val touched = Modifier.toy(Words.numbers[nth].id.value, Noise.CHIME) { home = !home }
+    Spacer(
+        place.sized(walls.wide(nth), walls.tall).then(touched).drawWithCache {
+            val windows = windowsIn(size.width, size.height, many = nth + 1)
+            val panes = windowsOf(nth)
+            onDrawBehind {
+                if (peeks == 0f) return@onDrawBehind
+                drawPath(panes, KidsSun, alpha = peeks)
+                windows.zip(friends).forEach { (window, friend) ->
+                    val side = window.width * 1.15f
+                    val foot = Offset(window.center.x, window.bottom + side * (1f - peeks))
+                    clipRect(window.left, window.top, window.right, window.bottom) {
+                        friend?.let { picture(it, foot, side) }
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -172,6 +205,7 @@ private fun DrawScope.wall(nth: Int, windows: Path) {
     drawRect(KidsLight, Offset(0f, tooth), Size(size.width, size.height * 0.05f), alpha = 0.5f)
 }
 
+private val LIVES_IN_THE_CASTLE = listOf("🐱", "🐰", "🐻", "🦊", "🐸", "🐑")
 internal const val KIDS_BLOCK_TAG = "kids-block-"
 internal const val KIDS_LOOSE_TAG = "kids-loose-"
 internal const val KIDS_WALL_TAG = "kids-wall-"

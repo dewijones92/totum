@@ -75,7 +75,9 @@ internal fun PaintsStop(travels: Travels, look: Look) {
             key(nth) {
                 Box(Modifier.standing(board, side) { table.hangs(nth) }, Alignment.Center) {
                     if (nth == mixing.nth) Spacer(Modifier.fillMaxSize().drawBehind { drawCircle(KidsLight) })
-                    Hops(now = nth < mixing.nth, look) { Lantern(colour, side * if (nth < mixing.nth) 1f else 0.8f) }
+                    Hops(now = nth < mixing.nth, look, word = mixed.word.value, noise = Noise.CHIME) {
+                        Lantern(colour, side * if (nth < mixing.nth) 1f else 0.8f)
+                    }
                 }
             }
         }
@@ -92,6 +94,7 @@ internal fun PaintsStop(travels: Travels, look: Look) {
         }
         val needs = mixing.asked?.from.takeIf { hinted }.orEmpty().filter { it !in mixing.poured }
         Spacer(bowl.drawBehind { bowl(mixing.shown, needs) })
+        if (now.done) return@WholeStop
         val into = board.middleOf(table.foot, table.share)
         val asks = Asks(mixing.nth to mixing.poured.size, mixing.next?.ordinal, into) {
             mixing.pour(Paint.entries[it]) != mixing

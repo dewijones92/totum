@@ -51,6 +51,7 @@ private val FISH = ServeLook(
     goods = listOf(Passenger.Ours("🐟", WordId("fish"))),
     guests = List(size = 3) { "🐳" },
     noise = Noise.SPLASH,
+    looksLeft = true,
 )
 
 @Composable
@@ -77,11 +78,11 @@ internal fun TraceStop(travels: Travels, look: Look) {
             Modifier.fillMaxSize().drawBehind { dotted(way.way.map(water::spot), way.reached, board.side) },
         )
         Sailing(board, water, way, shown, look)
+        if (nth < 0) return@WholeStop
         val spoken = Words.written(travels.clip("boat"))
         Followed(board, KIDS_WATER_TAG, spoken, onTouch = { now { it.onward(A_STRETCH) } }) { _, to ->
             now { it.to(water.unit(to)) }
         }
-        if (nth < 0) return@WholeStop
         val from = board.dot(water.spot(way.now))
         val to = board.dot(water.spot(way.way[minOf(way.reached + A_STRETCH, way.way.lastIndex)]))
         val afloat = board.dot(water.spot(way.now) + Offset(0f, board.side * 0.06f))
@@ -99,13 +100,10 @@ private fun Sailing(board: Board, water: WaterIn, way: Tracing, nth: Int, look: 
     Hopping(HARBOURS[nth % HARBOURS.size], end, way.done, look, Modifier.standing(board, end) { there })
     val side = board.share(0.2f)
     val clock = look.clock
-    Drawn(
-        BOATS[nth % BOATS.size],
-        side,
-        Modifier.standing(board, side) { board.dot(water.spot(way.now) + Offset(0f, board.side * 0.06f)) }
-            .testTag(KIDS_HERO_TAG)
-            .graphicsLayer { rotationZ = sin(clock.floatValue * 2f) * 5f },
-    )
+    val sails = Modifier.standing(board, side) { board.dot(water.spot(way.now) + Offset(0f, board.side * 0.06f)) }
+        .testTag(KIDS_HERO_TAG)
+        .graphicsLayer { rotationZ = sin(clock.floatValue * 2f) * 5f }
+    Hopping(BOATS[nth % BOATS.size], side, now = false, look, sails, word = "boat", noise = Noise.SPLASH)
 }
 
 private class WaterIn(board: Board) {

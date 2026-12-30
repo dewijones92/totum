@@ -33,7 +33,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -92,7 +91,8 @@ private fun TheMap(board: Board, world: Chapter, travels: Travels, visit: Visit,
         going = true
         travels.sounds(Noise.TOOT)
         scope.launch {
-            rolls.animateTo(map.parked(stop), tween(ROLLS_MS))
+            val sets = stop == travels.voyage.train && !map.flies(stop)
+            rolls.animateTo(map.parked(stop), tween(if (sets) SETS_OFF_MS else ROLLS_MS))
             if (map.flies(stop)) flies.animateTo(1f, tween(FLIES_MS))
             enter(stop)
         }
@@ -237,5 +237,6 @@ internal const val KIDS_STOP_TAG = "kids-stop-"
 internal const val KIDS_DONE_TAG = "kids-done-"
 private val BESIDE_THE_PADLOCK = 76.dp
 private const val ROLLS_MS = 1_400
+private const val SETS_OFF_MS = 800
 private const val FLIES_MS = 1_200
 private val FLAGS_HIGH = 88.dp

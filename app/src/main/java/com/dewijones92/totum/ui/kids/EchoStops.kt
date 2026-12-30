@@ -71,9 +71,9 @@ internal fun EchoStop(travels: Travels, look: Look) {
         mine = !echo.done
     }
     fun beat(pad: Int) {
-        if (echo.done) return
-        val next = echo.beat(pad)
         travels.plays(Instrument.DRUM.note(pad))
+        if (echo.done) return frog.touch()
+        val next = echo.beat(pad)
         if (!mine) return
         if (next.slips > echo.slips) practice.missed()
         if (next.nth > echo.nth) travels.tells(Happening.InPlace)
@@ -166,7 +166,7 @@ internal fun SoundsStop(travels: Travels, look: Look) {
         heard = true
     }
     fun choose(one: Instrument) {
-        if (sounds.done) return
+        if (sounds.done) return travels.plays(one.song(A_CALL))
         val next = sounds.choose(one)
         travels.tell(listOf(one.word.value).takeIf { next != sounds }.orEmpty(), one.song(A_CALL))
         travels.tells(if (next == sounds) Happening.SomethingElse else Happening.Right)

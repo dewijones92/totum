@@ -37,6 +37,7 @@ import com.dewijones92.totum.theme.KidsSeasideSand
 import com.dewijones92.totum.theme.KidsShade
 import com.dewijones92.totum.theme.KidsTrunk
 import com.dewijones92.totum.theme.KidsTunnel
+import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -50,7 +51,7 @@ internal fun DigStop(travels: Travels, look: Look) {
         repeat(many) { nth ->
             val side = board.share(0.3f)
             Box(Modifier.standing(board, side) { SAND[nth] }) {
-                Hopping(BonePart.entries[nth].drawn, side, nth in digging.clean, look)
+                Hopping(BonePart.entries[nth].drawn, side, nth in digging.clean, look, word = "bone")
                 val left = 1f - digging.share(nth)
                 Spacer(Modifier.fillMaxSize().drawBehind { if (left > 0f) heap(left) })
             }
@@ -89,9 +90,13 @@ internal fun BonesStop(travels: Travels, look: Look) {
         val bench = remember(board) { Bench(board, bones.pieces.size) }
         val body = remember(board) { BodyIn(board, bench.room) }
         val missing = bones.pieces.indices.filter { it !in bones.placed }.map { bones.pieces[it].kind }
+        val stomps = rememberLively()
         Box(
             Modifier.fillMaxSize().graphicsLayer {
-                if (bones.done) translationY = -size.minDimension * 0.02f * (1f + sin(look.clock.floatValue * 6f))
+                val up = sin(stomps.at * 3f * PI.toFloat()).coerceAtLeast(0f) * (1f - stomps.at * 0.5f)
+                if (bones.done) {
+                    translationY = -size.minDimension * (0.02f * (1f + sin(look.clock.floatValue * 6f)) + 0.12f * up)
+                }
             },
         ) {
             BonePart.entries.forEach { part ->
@@ -103,6 +108,11 @@ internal fun BonesStop(travels: Travels, look: Look) {
                     Drawn(part.drawn, side, place)
                 }
             }
+        }
+        if (bones.done) {
+            val whole = board.share(body.whole / board.side)
+            val place = Modifier.standing(board, whole) { board.dot(bench.room.center + Offset(0f, body.whole / 2)) }
+            Spacer(place.toy("dinosaur", onTouch = stomps::touch))
         }
         val puzzle = PuzzleLook(
             act = Act.JOIN,
@@ -118,7 +128,7 @@ internal fun BonesStop(travels: Travels, look: Look) {
 }
 
 private class BodyIn(private val board: Board, room: Rect) {
-    private val whole = minOf(room.width / 1.14f, room.height * 0.98f)
+    val whole = minOf(room.width / 1.14f, room.height * 0.98f)
     private val corner = room.center - Offset(whole / 2, whole / 2)
 
     fun share(part: BonePart): Float = PARTS.getValue(part).second * whole / board.side
@@ -150,7 +160,7 @@ internal fun FeedStop(travels: Travels, look: Look) {
         repeat(Valley.DINOSAURS) { nth ->
             val side = board.share(eaters.share(nth))
             Box(Modifier.standing(board, side) { eaters.foot(nth) }) {
-                Hopping(EATERS[nth], side, now = meal.hasFed(nth), look)
+                Hopping(EATERS[nth], side, now = meal.hasFed(nth), look, noise = Noise.CRACK)
             }
         }
         val waits = meal.asked

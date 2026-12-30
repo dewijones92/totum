@@ -43,6 +43,7 @@ import com.dewijones92.totum.ui.kids.KIDS_BOX_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
+import com.dewijones92.totum.ui.kids.KIDS_GO_ON_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_THING_TAG
@@ -77,11 +78,13 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     private var practice: Practice? = null
     val misses: Int get() = practice?.misses ?: 0
     var notPinned = false
+    val heard: Int get() = voice.said.size + voice.before.size + voice.squeaks
     var progress = Progress()
     var known = Guide.KNOWN
     var hurried = false
     var owner: LifecycleOwner? = null
     var pressedInstead: ((String) -> Unit)? = null
+    var whileItStays: () -> Unit = {}
     val did = mutableListOf<Act>()
     val guided = mutableListOf<Act>()
     var endsInMs: Long? = null
@@ -120,7 +123,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         voyage = if (fromTheVeryStart) from else from.pastTheLessons()
         val grows = Grows({ progress }, settings.languages) { progress = it(progress) }
         travels = Travels(voyage, settings, spoken, recorded = emptySet(), grows) { voyage = it }
-        if (!rides) travels.roads = { null }
+        travels?.roads = { voyage -> if (rides) Ride.of(voyage) else null }
         show(first = null, widthDp, heightDp, letters, dark, driver = driver, settings = settings)
     }
 
@@ -230,7 +233,20 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     fun stillThere(tag: String): Boolean = shown(tag, inside = true).isNotEmpty()
 
-    fun untilItEnds() = until { !stillThere(KIDS_HOME_TAG) }
+    fun rides() {
+        checkNotNull(travels).roads = { Ride.of(it) }
+    }
+
+    fun untilItEnds() {
+        untilItStaysToPlayWith()
+        if (stillThere(KIDS_GO_ON_TAG)) {
+            whileItStays()
+            touch(KIDS_GO_ON_TAG)
+        }
+        until { !stillThere(KIDS_HOME_TAG) }
+    }
+
+    fun untilItStaysToPlayWith() = until { stillThere(KIDS_GO_ON_TAG) || !stillThere(KIDS_HOME_TAG) }
 
     fun untilItIsQuiet() = until { !voice.sounding.value }
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import com.dewijones92.totum.kids.Noise
 
 @Composable
 internal fun WholeStop(
@@ -29,17 +30,13 @@ internal fun WholeStop(
         practice.here.begins()
         travels.say(first)
     }
-    LaunchedEffect(done) {
-        if (!done) return@LaunchedEffect
-        travels.settles(STANDS_MS * 2)
-        ends()
-        travels.settles(STANDS_MS)
-        travels.finish(travels.voyage.luggage)
-    }
+    val wayOn = rememberWayOn(travels, done, ends = ends)
     ground()
     val again = asks.takeUnless { done }
-    StopScreen(travels, look, travels.voice, asked, asks = again) {
-        OnABoard(Modifier.noticesAHand(practice), content)
+    StaysToPlayWith(done, travels) {
+        StopScreen(travels, look, travels.voice, asked, onDone = wayOn, asks = again) {
+            OnABoard(Modifier.noticesAHand(practice), content)
+        }
     }
     if (done) Petals()
 }
@@ -56,13 +53,33 @@ internal fun GroundAt(place: Place, look: Look, night: Boolean = false, sand: Bo
     Scenery(place, airOfTheRide(night), look.clock, Modifier.fillMaxSize(), sand = sand)
 
 @Composable
-internal fun Hopping(drawn: String, side: Dp, now: Boolean, look: Look, modifier: Modifier = Modifier) =
-    Hops(now, look, modifier) { Drawn(drawn, side) }
+internal fun Hopping(
+    drawn: String,
+    side: Dp,
+    now: Boolean,
+    look: Look,
+    modifier: Modifier = Modifier,
+    word: String? = wordOf(drawn),
+    noise: Noise = Noise.POP,
+    onTouch: () -> Unit = {},
+) = Hops(now, look, modifier, word, noise, onTouch) { Drawn(drawn, side) }
 
 @Composable
-internal fun Hops(now: Boolean, look: Look, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun Hops(
+    now: Boolean,
+    look: Look,
+    modifier: Modifier = Modifier,
+    word: String? = null,
+    noise: Noise = Noise.POP,
+    onTouch: () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
     val lively = rememberLively()
     LaunchedEffect(now) { if (now) lively.touch() }
     val pose = Modifier.sparkling(lively).posed { poseOf(Manner.HOP, lively.at, look.clock.floatValue, seed = 0) }
-    Box(modifier.then(pose)) { content() }
+    val touched = Modifier.toy(word, noise) {
+        lively.touch()
+        onTouch()
+    }
+    Box(modifier.then(touched).then(pose)) { content() }
 }

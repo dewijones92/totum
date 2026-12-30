@@ -153,7 +153,7 @@ class TheStoryTest {
         }
         assertEquals("a new ride begins", 1, games.voyage.ride)
         assertEquals(Stop.PATCH, games.voyage.train)
-        val later = Act.entries.filter { it >= Act.DIG }
+        val later = Act.entries.filter { it in Act.DIG..Act.LIGHT }
         assertTrue("not all of it counts as known: ${games.did}", games.did.containsAll(later))
         TestShots.take("kids-story-map-second-ride")
 

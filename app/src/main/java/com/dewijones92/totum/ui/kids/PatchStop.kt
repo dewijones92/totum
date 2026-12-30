@@ -63,18 +63,18 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
     val practice = LocalPractice.current
     val asked = field.asked?.what?.word ?: loading.asked?.spoken
     LaunchedEffect(Unit) { asked?.let { travels.say(it) } }
-    LaunchedEffect(loading.done) {
-        if (!loading.done) return@LaunchedEffect
-        practice.done(Act.LOAD)
-        travels.settles(STANDS_MS)
-        travels.finish(travels.voyage.luggage.copy(friends = field.aboard - PumpkinField.PUMPKIN))
-    }
+    LaunchedEffect(loading.done) { if (loading.done) practice.done(Act.LOAD) }
+    val wayOn = rememberWayOn(
+        travels = travels,
+        done = loading.done,
+        luggage = { travels.voyage.luggage.copy(friends = field.aboard - PumpkinField.PUMPKIN) },
+    )
     GroundAt(Place.MEADOW, look)
-    StopScreen(travels, look, voice, asked) {
+    StopScreen(travels, look, voice, asked, onDone = wayOn) {
         OnABoard { board ->
             Farm(board)
             if (field.done) {
-                Wagons(board, loading, travels) { size, wagon ->
+                Wagons(board, loading, look, travels) { size, wagon ->
                     val next = loading.put(size, wagon)
                     val fits = next != loading
                     loading = next
@@ -179,14 +179,23 @@ private fun Hitched(aboard: List<Passenger>, side: Dp, modifier: Modifier, way: 
 }
 
 @Composable
-private fun Wagons(board: Board, loading: Loading, travels: Travels, onPut: (PumpkinSize, PumpkinSize) -> Boolean) {
+private fun Wagons(
+    board: Board,
+    loading: Loading,
+    look: Look,
+    travels: Travels,
+    onPut: (PumpkinSize, PumpkinSize) -> Boolean,
+) {
     val roll = remember { Animatable(1f) }
     LaunchedEffect(Unit) { roll.animateTo(0f, tween(ROLLS_IN_MS, easing = FastOutSlowInEasing)) }
     PumpkinSize.entries.forEach { size ->
         val side = board.share(size.share * 1.35f)
         Box(Modifier.standing(board, side) { Dot(size.across + roll.value, 0.98f) }) {
             if (size in loading.placed) {
-                Drawn("pumpkin", side * 0.62f, Modifier.align(BiasAlignment(0f, -0.35f)))
+                StaysToPlayWith(loading.done, travels) {
+                    val place = Modifier.align(BiasAlignment(0f, -0.35f))
+                    Hopping("pumpkin", side * 0.62f, now = false, look, place, word = size.spoken)
+                }
             }
             Spacer(Modifier.fillMaxSize().drawBehind { openWagon(KidsWagons[size.ordinal]) })
         }

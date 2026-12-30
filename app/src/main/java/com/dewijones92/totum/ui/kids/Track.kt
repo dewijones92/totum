@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import com.dewijones92.totum.kids.Cargo
 import com.dewijones92.totum.kids.Met
 import com.dewijones92.totum.kids.OnTheWay
 import kotlin.math.roundToInt

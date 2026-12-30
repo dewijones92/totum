@@ -150,9 +150,12 @@ internal fun Fruit(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
 }
 
 @Composable
-internal fun Candles(board: Board, baking: Baking, travels: Travels, onCandle: (Int) -> Unit) {
+internal fun Candles(board: Board, baking: Baking, look: Look, travels: Travels, onCandle: (Int) -> Unit) {
     val at = remember(board) { CakeAt(board) }
-    at.Standing(baking.cake, Modifier.testTag(KIDS_CAKE_TAG), baking.onTheCake.sorted())
+    val lively = rememberLively()
+    val hops = Modifier.testTag(KIDS_CAKE_TAG).toy("cake", onTouch = lively::touch).sparkling(lively)
+        .posed { poseOf(Manner.HOP, lively.at, look.clock.floatValue, seed = 0) }
+    at.Standing(baking.cake, hops, baking.onTheCake.sorted())
     val spoken = Words.written(travels.clip("candle"))
     Shelf(board, baking.candles) { nth, side, _ ->
         if (nth in baking.onTheCake) return@Shelf

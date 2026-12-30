@@ -51,8 +51,8 @@ internal fun PianoStop(travels: Travels, look: Look) {
     val practice = LocalPractice.current
     val done = own.size >= MusicMeadow.OWN_NOTES
     fun press(key: Int) {
-        if (done) return
         travels.plays(Instrument.PIANO.note(key))
+        if (done) return
         if (song.done) {
             own = own + key
             return
@@ -145,6 +145,10 @@ internal fun GuitarStop(travels: Travels, look: Look) {
     val practice = LocalPractice.current
     val plucked = List(MusicMeadow.STRINGS) { key(it) { rememberLively() } }
     fun cross(string: Int) {
+        if (playing.over) {
+            plucked[string].touch()
+            return travels.plays(Instrument.GUITAR.note(string))
+        }
         val next = playing.cross(string)
         if (next == playing) return
         plucked[string].touch()

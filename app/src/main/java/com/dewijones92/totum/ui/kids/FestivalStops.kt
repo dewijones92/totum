@@ -71,13 +71,14 @@ internal fun RainbowStop(travels: Travels, look: Look) {
             }
         }
         Rides(board, sky, ride.along, aboard = false, nth = 0, Modifier.testTag(KIDS_HERO_TAG)) { side ->
-            Drawn("🚂", side * 1.25f, Modifier.graphicsLayer { scaleX = -1f })
+            val right = Modifier.graphicsLayer { scaleX = -1f }
+            Hopping("🚂", side * 1.25f, now = false, look, right, noise = Noise.TOOT)
         }
+        if (ride.done) return@WholeStop
         val spoken = Words.written(travels.clip("train"))
         Followed(board, KIDS_BOW_TAG, spoken, onTouch = { now(ride.onward()) }) { _, to ->
             now(ride.to(sky.share(to)))
         }
-        if (ride.done) return@WholeStop
         val from = board.dot(sky.at(ride.along))
         val to = board.dot(sky.at(ride.onward().along))
         Helping(ride.aboard, board, from, to, Act.CLIMB, Ringed(from, board.share(TRAIN))) { now(ride.onward()) }
@@ -148,11 +149,11 @@ internal fun FireworksStop(travels: Travels, look: Look) {
     val done = fired.size >= Festival.FIREWORKS
     val practice = LocalPractice.current
     fun fire(at: Dot) {
-        if (done) return
-        travels.plays(Instrument.PIANO.note(melody[fired.size % melody.size]))
-        travels.tells(Happening.InPlace)
-        fired = fired + Firework(at, fired.size)
-        if (fired.size == Festival.FIREWORKS) practice.done(Act.LIGHT)
+        val nth = (fired.lastOrNull()?.nth ?: -1) + 1
+        travels.plays(Instrument.PIANO.note(melody[nth % melody.size]))
+        if (!done) travels.tells(Happening.InPlace)
+        fired = (fired + Firework(at, nth)).takeLast(MOST_AT_ONCE)
+        if (nth + 1 == Festival.FIREWORKS) practice.done(Act.LIGHT)
     }
     WholeStop(
         travels = travels,
@@ -179,7 +180,7 @@ internal fun FireworksStop(travels: Travels, look: Look) {
             board = board,
             tag = KIDS_NIGHT_SKY_TAG,
             spoken = Words.written(travels.clip("star")),
-            onTouch = { fire(SPOTS[fired.size % SPOTS.size]) },
+            onTouch = { fire(SPOTS[((fired.lastOrNull()?.nth ?: -1) + 1) % SPOTS.size]) },
         ) { from, to -> if (from == to) fire(board.dot(to)) }
         if (done) return@WholeStop
         val at = SPOTS[fired.size % SPOTS.size]
@@ -232,6 +233,7 @@ private fun Bursts(board: Board, one: Firework, look: Look) {
     )
 }
 
+private const val MOST_AT_ONCE = 10
 private val WHOLE = List(KidsRainbow.size) { 1f }
 private val SPOTS = listOf(
     Dot(0.5f, 0.2f),
