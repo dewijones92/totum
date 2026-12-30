@@ -28,6 +28,17 @@ class CaptionPickTest {
         assertNull(CaptionPick.shown(listOf("cy", "und"), "en"))
     }
 
+    /** As Media3's own selector scores them, or the button names another one than the phone shows. */
+    @Test
+    fun `of two cousins the nearer one is shown, and the first of two that are equally near`() {
+        assertEquals(1, CaptionPick.shown(listOf("en-GB", "en"), "en-US"))
+        assertEquals(1, CaptionPick.indexOf(listOf("en-gb", "en"), listOf("en-us")))
+        assertEquals(0, CaptionPick.shown(listOf("en-GB", "en-orig"), "en"))
+        assertEquals(0, CaptionPick.shown(listOf("en-GB", "en-AU"), "en-US"))
+        assertEquals(1, CaptionPick.shown(listOf("en-GB", "eng"), "en"))
+        assertNull("Filipino is not Finnish", CaptionPick.shown(listOf("fil"), "fi"))
+    }
+
     @Test
     fun `codes are normalised the way the phone's selector does it, three letters to two and the region kept`() {
         assertEquals("en", CaptionPick.normal("en"))

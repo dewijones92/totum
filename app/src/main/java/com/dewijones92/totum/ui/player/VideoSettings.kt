@@ -41,14 +41,15 @@ data class VideoSettings(
     val castDeviceName: String? = null,
 ) {
     /** Null when captions are off, and when this item has none for the language that is asked for. */
-    val shownCaptions: SubtitleChoice? = subtitleLanguage
-        ?.let { wanted -> CaptionPick.shown(subtitles.map { it.languageCode }, wanted) }
-        ?.let(subtitles::get)
+    val shownCaptions: SubtitleChoice? = subtitles.shownFor(subtitleLanguage)
 
     companion object {
         val None: VideoSettings = VideoSettings(QualityControl.None, 1f, {})
     }
 }
+
+internal fun List<SubtitleChoice>.shownFor(language: String?): SubtitleChoice? =
+    language?.let { wanted -> CaptionPick.shown(map { it.languageCode }, wanted) }?.let(this::get)
 
 /**
  * Builds the overlay's bundle. Exists so the inline player and the fullscreen player — which
