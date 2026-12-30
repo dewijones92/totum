@@ -314,6 +314,7 @@ TIMED_PYTHON_TESTS = {
 EVIDENCE_OF_PYTHON_TESTS = {
     "server/totum-audio/server_test.py": "torrent-sound-service.txt",
     "server/totum-auth/server_test.py": "sign-in-service.txt",
+    "tools/docs/index_test.py": "docs-tables.txt",
 }
 
 
