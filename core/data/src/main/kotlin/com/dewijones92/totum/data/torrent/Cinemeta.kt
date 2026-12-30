@@ -56,7 +56,7 @@ public class Cinemeta(
         if (words.isEmpty()) return null
         val marker = release.tail.firstOrNull().orEmpty()
         val year = marker.takeIf { YEAR.matches(it) }
-        val kind = if (EPISODE.matches(marker)) SERIES else MOVIE
+        val kind = if (release.isSeries) SERIES else MOVIE
         val shorter = generateSequence(words) { it.dropLast(1).takeIf { rest -> rest.size >= MIN_WORDS } }
         return try {
             var found: Meta? = null
@@ -92,7 +92,6 @@ public class Cinemeta(
         private const val SERIES = "series"
         private const val MIN_WORDS = 2
         private val YEAR = Regex("""(19|20)\d\d""")
-        private val EPISODE = Regex("""(?i)s\d{1,2}(e\d{1,3})?""")
     }
 }
 

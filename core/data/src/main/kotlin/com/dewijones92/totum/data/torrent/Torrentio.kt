@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.torrent
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.episodeMarkAfterTitle
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -91,10 +92,10 @@ public class Torrentio(
         )
     }
 
-    private data class Asked(val title: String, val season: Int, val episode: Int, val year: String?) {
+    internal data class Asked(val title: String, val season: Int, val episode: Int, val year: String?) {
         companion object {
             fun of(query: String): Asked {
-                val episode = EPISODE.find(query)
+                val episode = episodeMarkAfterTitle(query)
                 val withoutEpisode = (episode?.let { query.removeRange(it.range) } ?: query).trim()
                 val year = YEAR.find(withoutEpisode)?.takeIf { withoutEpisode.removeRange(it.range).isNotBlank() }
                 val title = (year?.let { withoutEpisode.removeRange(it.range) } ?: withoutEpisode).trim().replace(
@@ -104,8 +105,8 @@ public class Torrentio(
                 return Asked(
                     title = title,
                     year = year?.value,
-                    season = episode?.groupValues?.get(1)?.toInt() ?: 1,
-                    episode = episode?.groupValues?.get(2)?.toInt() ?: 1,
+                    season = episode?.code?.season ?: 1,
+                    episode = episode?.code?.episode ?: 1,
                 )
             }
         }
@@ -117,7 +118,6 @@ public class Torrentio(
         public const val TORRENTIO_BASE: String = "https://torrentio.strem.fun"
         private const val MOVIE = "movie"
         private const val SERIES = "series"
-        private val EPISODE = Regex("""\b[sS](\d{1,2})\s*[eE](\d{1,3})\b""")
         private val SPACES = Regex("""\s+""")
         private val YEAR = Regex("""\b(19|20)\d{2}\b""")
         private val SEEDERS = Regex("""👤\s*(\d+)""")

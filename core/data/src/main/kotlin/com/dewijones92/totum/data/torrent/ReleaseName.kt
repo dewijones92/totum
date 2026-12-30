@@ -1,12 +1,16 @@
 package com.dewijones92.totum.data.torrent
 
+import com.dewijones92.totum.domain.episodeMarkAfterTitle
+
 internal class ReleaseName(name: String) {
-    val words: List<String> = name.split(SEPARATORS).filter { it.isNotEmpty() }
+    val words: List<String> = inOneForm(name).split(SEPARATORS).filter { it.isNotEmpty() }
     private val marker: Int = words.indexOfFirst { it.isMarker() }
 
     val title: List<String> get() = if (marker < 0) words else words.take(marker)
     val tail: List<String> get() = if (marker < 0) words else words.drop(marker)
     val singleEpisode: Boolean get() = words.any { SINGLE_EPISODE.matches(it) }
+
+    val isSeries: Boolean get() = marker >= 0 && EPISODE.matches(words[marker].lowercase())
 
     val key: String?
         get() {
@@ -32,6 +36,14 @@ internal class ReleaseName(name: String) {
     }
 
     private companion object {
+        fun inOneForm(name: String): String {
+            val mark = episodeMarkAfterTitle(name) ?: return name
+            if (ONE_MORE_EPISODE.matchesAt(name, mark.range.last + 1)) return name
+            val (season, episode) = listOf(mark.code.season, mark.code.episode).map { "$it".padStart(2, '0') }
+            return name.replaceRange(mark.range, " S${season}E$episode ")
+        }
+
+        val ONE_MORE_EPISODE = Regex("""[\s._-]*[eE]\d|\s*-\s*\d{1,3}(?![\dp])""")
         val SEPARATORS = Regex("""[\s.\-_\[\]()]+""")
         val YEAR = Regex("""(19|20)\d\d""")
         val EPISODE = Regex("""s\d{1,2}(e\d{1,3})?""")
