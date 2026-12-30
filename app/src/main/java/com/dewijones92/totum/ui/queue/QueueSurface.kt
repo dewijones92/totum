@@ -11,6 +11,7 @@ import com.dewijones92.totum.queue.EditableQueue
 internal class QueueSurface(
     val queue: EditableQueue,
     val snapshot: QueueSnapshot,
+    /** It makes a sound now. */
     val isPlaying: State<Boolean>,
     val progress: State<Float?>,
     val onPlay: (Int, MediaItemId) -> Unit,
@@ -24,6 +25,8 @@ internal class QueueSurface(
     val phone: PhoneQueueTools? = null,
     /** False while a device has not said yet what is in its queue: then no rows does not mean an empty queue. */
     val known: Boolean = true,
+    /** It plays, or loads to play: what is not is paused. */
+    val underWay: State<Boolean> = isPlaying,
 ) {
     val plays: Boolean get() = snapshot.currentIndex in snapshot.entries.indices
 }
