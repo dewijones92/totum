@@ -15,13 +15,13 @@ class SponsorBlockSegmentSourceTest {
     @Test
     fun `parses segments, dropping malformed entries`() = runTest {
         val body = """
-            [
+            [{"videoID": "abc123", "segments": [
               {"segment": [12.5, 45.0], "category": "sponsor"},
               {"segment": [100.0, 130.25], "category": "selfpromo"},
               {"segment": [50.0], "category": "broken"},
               {"category": "no-segment"},
               {"segment": [30.0, 20.0], "category": "inverted"}
-            ]
+            ]}]
         """.trimIndent()
         val source = SponsorBlockSegmentSource(fetcher = { FetchResult.Success(body) })
 
@@ -37,7 +37,7 @@ class SponsorBlockSegmentSourceTest {
     }
 
     @Test
-    fun `requests the right video and categories`() = runTest {
+    fun `asks with the first letters of the id's hash and the categories, never with the id`() = runTest {
         var requested: HttpUrl? = null
         val source = SponsorBlockSegmentSource(fetcher = { url ->
             requested = url
@@ -47,7 +47,8 @@ class SponsorBlockSegmentSourceTest {
         source.segmentsFor("abc123")
 
         val url = checkNotNull(requested).value
-        assertTrue(url.contains("videoID=abc123"))
+        assertTrue(url, url.startsWith("https://sponsor.ajay.app/api/skipSegments/6ca13?"))
+        assertTrue("the id was sent: $url", "abc123" !in url)
         assertTrue(url.contains("category=sponsor"))
         assertTrue(url.contains("category=selfpromo"))
     }
@@ -112,12 +113,60 @@ class SponsorBlockSegmentSourceTest {
 
     @Test
     fun `segments found are an answer`() = runTest {
-        val body = """[{"segment": [12.5, 45.0], "category": "sponsor"}]"""
+        val body = """[{"videoID": "abc123", "segments": [{"segment": [12.5, 45.0], "category": "sponsor"}]}]"""
         val source = SponsorBlockSegmentSource(fetcher = { FetchResult.Success(body) })
         assertEquals(
             SegmentLookup.Answered(listOf(SkipSegment(12.5.seconds, 45.seconds, SkipCategory.SPONSOR))),
             source.lookup("abc123"),
         )
+    }
+
+    /** Two made-up ids whose hashes both start with 6a77a, in an answer with all the fields that SponsorBlock sends. */
+    @Test
+    fun `of the videos that share the letters only the one asked for counts`() = runTest {
+        val body = """
+            [
+              {"videoID": "madeUpId771", "segments": [
+                {"category": "sponsor", "actionType": "skip", "segment": [3, 9], "UUID": "a", "videoDuration": 60,
+                 "locked": 0, "votes": 1, "description": ""}
+              ]},
+              {"videoID": "madeUpId2064", "segments": [
+                {"category": "outro", "actionType": "skip", "segment": [50.5, 60], "UUID": "b", "videoDuration": 60,
+                 "locked": 1, "votes": 4, "description": ""}
+              ]}
+            ]
+        """.trimIndent()
+        val asked = mutableListOf<String>()
+        val source = SponsorBlockSegmentSource(
+            fetcher = { url ->
+                asked += url.value.substringAfterLast('/').substringBefore('?')
+                FetchResult.Success(body)
+            },
+        )
+
+        assertEquals(
+            SegmentLookup.Answered(listOf(SkipSegment(3.seconds, 9.seconds, SkipCategory.SPONSOR))),
+            source.lookup("madeUpId771"),
+        )
+        assertEquals(
+            SegmentLookup.Answered(listOf(SkipSegment(50.5.seconds, 60.seconds, SkipCategory.OUTRO))),
+            source.lookup("madeUpId2064"),
+        )
+        assertEquals(listOf("6a77a", "6a77a"), asked)
+    }
+
+    @Test
+    fun `an answer with only other videos in it says that there are none`() = runTest {
+        val body = """[{"videoID": "ABC123", "segments": [{"segment": [1, 2], "category": "sponsor"}]}]"""
+        val source = SponsorBlockSegmentSource(fetcher = { FetchResult.Success(body) })
+        assertEquals(SegmentLookup.Answered(emptyList()), source.lookup("abc123"))
+    }
+
+    @Test
+    fun `an answer of another shape is not an answer`() = runTest {
+        val body = """[{"segment": [12.5, 45.0], "category": "sponsor"}]"""
+        val source = SponsorBlockSegmentSource(fetcher = { FetchResult.Success(body) })
+        assertTrue(source.lookup("abc123") is SegmentLookup.Unavailable)
     }
 
     @Test

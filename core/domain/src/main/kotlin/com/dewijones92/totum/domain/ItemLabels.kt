@@ -1,7 +1,7 @@
 package com.dewijones92.totum.domain
 
-/** Who says it, the strongest first. */
-public enum class LabelSource { YOU, SHOW, DESCRIPTION }
+/** Who says it, the strongest first. [AI] is the one at home, which read a piece of the transcript. */
+public enum class LabelSource { YOU, SHOW, DESCRIPTION, AI }
 
 /** Several are people who talk with each other, not one who quotes or thanks others. */
 public enum class Voices { SEVERAL, ONE }

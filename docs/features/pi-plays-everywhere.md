@@ -103,7 +103,8 @@ card. The layout the rest of this page described is gone; the facts below are wh
   phone's. A YouTube video is the phone's inputs (the chosen video stream, its own audio, the ladder), so the TV gets the
   best picture it can show, relayed untouched, and the sound as processed AAC segments (the Pi's ffmpeg and `PcmChain`);
   a home copy, a Jellyfin film, a podcast and a file on the Pi are cast as the file or address they are; a TV that cannot
-  show the video gets sound only and the target says why. A live stream gets `live.mpd` with its segments relayed by the
+  show the video gets sound only and the target says why. That goes for the whole item: a trouble is shown before it, and
+  it stands again when the trouble is over (`PiCastTv`). A live stream gets `live.mpd` with its segments relayed by the
   Pi. Seeking works on a processed item, and with silences cut (sound only) the position is the source's. A stream the
   core declines (a single muxed YouTube stream, a third party's manifest) is given as it is, through `/y/<token>` (2 MB
   ranges, because YouTube stops a plain fetch after about a megabyte); the same relay feeds mpv and ffmpeg over loopback.

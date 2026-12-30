@@ -2,12 +2,13 @@
 title: A Totum TV away from home plays its own queue, straight from the Pi
 kind: adr
 status: accepted
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 332. A Totum TV away from home plays its own queue, straight from the Pi
 
-- Status: Accepted. Being built in steps; each section says whether its part is written. Nothing of it runs on the Pi yet.
+- Status: Accepted. Being built in steps; each section says whether its part is written. The gate and the Pi's part
+  run since 30 Dec 2026; no phone can let a TV in yet.
 - Date: 2026-12-29
 - Extends: [ADR 90](0090-a-token-per-device-and-none-in-links.md) (tokens),
   [ADR 170](0170-a-browser-is-a-target-the-pi-plays-to-found-by-opening-its-address.md) (a screen that plays from the Pi),
@@ -95,9 +96,9 @@ other TVs, the person's lists, settings, downloads and deletions. A TV is never 
 **What others can still see.** During the visit, whoever holds the TV's remote sees what is in that TV's queue, and can play, pause and skip it. Whoever runs
 the TV's network sees that it talks to the home server, and how much, but not what: it is https.
 
-Still to come, each with its own step: the question on the phone with its two answers and none chosen beforehand; the rows in "My devices" with
-"Stay longer" and "Sign out"; one reminder when the phone has left while a visit is open; the TV that clears itself, and "👋 Forget everything here" on
-its own page. The pairing between a phone and a TV without the Pi (ADR 297) still never ends; it gets the same question and the same end.
+The question on the phone, the TV that clears itself and "👋 Forget everything here" came with [ADR 353](0353-a-visited-tv-forgets-the-phone-by-itself.md), for the
+pairing without the Pi. Still to come: letting a TV in from the phone; the rows in "My devices" with "Stay longer" and "Sign out"; one reminder when
+the phone has left while a visit is open.
 
 ## Decision: the Pi plays to it as to any other device (written)
 
@@ -190,5 +191,5 @@ TV's token will travel in it. It is general, so that later messages between the 
 
 - That it works through the real nginx. Its running settings were read on 29 Dec 2026: the gate gets `$request_uri`; `/fetch/` passes POST
   and `Range`, does not buffer and waits 120 s for an answer (the TV's poll is held for 20 s); `/check` and `/standing` cannot be reached from
-  outside. No call of a TV has gone through it yet.
+  outside. On 30 Dec 2026 a made-up TV's key was tried on the Pi: its own door opened and nothing else. No TV has played that way yet.
 - A line that is slow rather than gone: only the drops were tested.

@@ -26,7 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
-/** The one place that learns labels and gives them out (ADR 343). It asks nobody: it reads what was fetched anyway. */
+/** The one place that learns labels and gives them out (ADR 343). [read] asks nobody: the words were fetched anyway. */
 public class LabelBook(
     private val store: ItemLabelStore,
     private val scope: CoroutineScope,
@@ -59,7 +59,7 @@ public class LabelBook(
     private suspend fun judge(words: List<MakersWords>, via: String) {
         val had = known.value.ofItems
         val judged = words.associate { it.id to LabelJudge.judge(it) }
-        LabelSource.entries.filter { it != LabelSource.YOU }.forEach { by ->
+        listOf(LabelSource.SHOW, LabelSource.DESCRIPTION).forEach { by ->
             val said = judged.mapValues { it.value[by] ?: Said() }.filter { (id, says) -> !says.isEmpty || id in had }
             if (said.isNotEmpty()) store.say(by, said)
         }
@@ -74,6 +74,13 @@ public class LabelBook(
             )
         }
     }
+
+    /** As it is stored now; [known] is empty for a moment after the start. */
+    public suspend fun knownNow(): KnownLabels = store.observe().first()
+
+    /** What the AI at home answered. It is never written down that it said "one person" (ADR 343). */
+    public suspend fun saidByTheAi(id: MediaItemId, several: Boolean): Unit =
+        store.say(LabelSource.AI, mapOf(id to Said(voices = Voices.SEVERAL.takeIf { several })))
 
     /** Changes what a person says of [item]: [change] gets what they said before. Empty lets Totum decide again. */
     public fun setByHand(item: MediaItem, change: (Said) -> Said): Unit = byHand { now ->
@@ -99,7 +106,7 @@ public class LabelBook(
 
     /** One tap after the other, each on what is stored by then: [known] can be a moment behind. */
     private fun byHand(set: suspend (KnownLabels) -> Unit) {
-        scope.launch { oneTapAtATime.withLock { set(store.observe().first()) } }
+        scope.launch { oneTapAtATime.withLock { set(knownNow()) } }
     }
 
     /** All that a person set, for a backup. What a feed says can be read again. */
@@ -107,7 +114,7 @@ public class LabelBook(
 
     /** Adds what a backup has and this phone does not say itself. Returns how many labels that changed. */
     public suspend fun addFromABackup(saved: LabelsByHand): Int = oneTapAtATime.withLock {
-        val here = store.observe().first().setByHand()
+        val here = knownNow().setByHand()
         val items = saved.items.addedTo(here.items)
         val makers = saved.makers.addedTo(here.makers)
         if (items.isNotEmpty()) store.say(LabelSource.YOU, items)
