@@ -319,6 +319,7 @@ private fun tuneFor(evening: Boolean, away: Travels?): Tune? = when {
 
 private fun showing(evening: Boolean, away: Travels?, round: Round?, halt: Halt): Showing = when {
     evening -> Showing.EVENING
+    away?.ride != null -> Showing.RIDE
     away != null -> Showing.VOYAGE
     round != null -> Showing.GAME
     halt.travelling != null -> Showing.JOURNEY
