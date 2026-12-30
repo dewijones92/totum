@@ -33,6 +33,7 @@ import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.SourceSkips
 import com.dewijones92.totum.domain.showKey
+import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -86,7 +88,6 @@ class WhoTalksAtHomeTest {
         sponsorBlock = { id, kinds -> found.also { asked += id to kinds } },
         jobs = { null },
         metered = { metered },
-        refused = { false },
     )
 
     private fun video(id: String, kind: MediaContentKind = MediaContentKind.STANDARD) = PlayableItem(
@@ -223,6 +224,21 @@ class WhoTalksAtHomeTest {
         assertTrue("the start of the app comes first", ranOn.isEmpty())
         delay(2.minutes)
         assertEquals(listOf(beside, beside), ranOn)
+    }
+
+    @Test
+    fun `a refusal of YouTube is noted as it happens, also when it serves again before anybody looks`() = runTest {
+        val notes = VoicesNotes(InMemoryVoicesNotes(), io = StandardTestDispatcher(testScheduler))
+        val polite = Politeness()
+        notes.noteRefusals(polite.refusals, backgroundScope, StandardTestDispatcher(testScheduler))
+        delay(1.seconds)
+        assertFalse(notes.restsFromYouTube())
+
+        polite.botBackOff.refused("made up")
+        polite.botBackOff.served("made up")
+        delay(1.seconds)
+        assertFalse(polite.asksToWait)
+        assertTrue(notes.restsFromYouTube())
     }
 
     @Test

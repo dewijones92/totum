@@ -40,6 +40,10 @@ public class PoliteGate(
     private val waiting = WaitLine()
     private val slowing = MutableStateFlow<SlowDown?>(null)
     public val slowDown: StateFlow<SlowDown?> = slowing.asStateFlow()
+    private val refusing = MutableStateFlow<Long?>(null)
+
+    /** When YouTube last said "slow down". It stays when YouTube serves again, which can be within the same call. */
+    public val refusedAt: StateFlow<Long?> = refusing.asStateFlow()
 
     public val inFlight: Int get() = maxInFlight - permits.availablePermits()
 
@@ -129,6 +133,7 @@ public class PoliteGate(
     public fun tooManyRequests(what: String, retryAfterMs: Long?) {
         val (waitMs, until, renewal) = synchronized(bucket) {
             val at = now()
+            refusing.value = at
             val previous = slowing.value
             val current = previous?.takeIf { it.untilMs > at }
             if (current == null) level = min(level + 1, MAX_LEVEL)

@@ -347,6 +347,7 @@ import com.dewijones92.totum.kids.withKidsCorner
 import com.dewijones92.totum.labels.SpokenWords
 import com.dewijones92.totum.labels.WhoTalksAtHome
 import com.dewijones92.totum.labels.followQueue
+import com.dewijones92.totum.labels.noteRefusals
 import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.live.LiveNotifier
 import com.dewijones92.totum.live.LiveRefresher
@@ -1014,7 +1015,6 @@ class DefaultAppContainer(
             sponsorBlock = sponsorBlock::lookup,
             jobs = { homeAiJobs(this, httpClient) },
             metered = { networkHealth.now().metered },
-            refused = { polite.asksToWait },
         )
         VoicesAsker(voicesNotes, labelBook, sources)
     }
@@ -2371,6 +2371,7 @@ class DefaultAppContainer(
             SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
         startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
+        voicesNotes.noteRefusals(polite.refusals, applicationScope)
         voicesAsker.followQueue(playbackQueue.state, applicationScope)
         startQueueAutoDownloader(this)
         startHomeAhead(this)

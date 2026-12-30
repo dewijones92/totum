@@ -9,6 +9,7 @@ import com.dewijones92.totum.data.ai.HttpAiJobs
 import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.labels.voices.VoicesAnswer
 import com.dewijones92.totum.data.labels.voices.VoicesAsker
+import com.dewijones92.totum.data.labels.voices.VoicesNotes
 import com.dewijones92.totum.data.labels.voices.VoicesRequest
 import com.dewijones92.totum.data.labels.voices.VoicesSources
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -75,7 +76,6 @@ class WhoTalksAtHome(
     private val sponsorBlock: suspend (videoId: String, kinds: Set<SkipCategory>) -> SegmentLookup,
     private val jobs: () -> HttpAiJobs?,
     private val metered: () -> Boolean,
-    private val refused: () -> Boolean,
 ) : VoicesSources {
     override fun whyNotNow(): String? {
         val now = settings()
@@ -86,8 +86,6 @@ class WhoTalksAtHome(
             else -> null
         }
     }
-
-    override fun youTubeRefuses(): Boolean = refused()
 
     override suspend fun saved(item: PlayableItem): TranscriptResult.Loaded? = words.saved(item)
 
@@ -142,6 +140,15 @@ fun VoicesAsker.followQueue(
                 round(it)
             }
     }
+}
+
+/** Notes each refusal of YouTube as it happens: one can be over before the next item, and the app can be killed. */
+fun VoicesNotes.noteRefusals(
+    refusals: Flow<Long>,
+    scope: CoroutineScope,
+    work: CoroutineContext = Dispatchers.Default,
+) {
+    scope.launch(work) { refusals.collect { refused(it) } }
 }
 
 private const val SETTLE_MS = 60_000L

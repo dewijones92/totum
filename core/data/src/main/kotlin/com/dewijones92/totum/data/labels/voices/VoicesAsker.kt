@@ -12,6 +12,7 @@ import com.dewijones92.totum.domain.Voices
 import com.dewijones92.totum.domain.canHaveLabels
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
+import java.time.Instant
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
@@ -19,9 +20,6 @@ import kotlin.time.Duration.Companion.hours
 public interface VoicesSources {
     /** Why nothing may be asked now (switched off, no home server, mobile data), or null. */
     public fun whyNotNow(): String?
-
-    /** YouTube says "slow down" or "not a bot": then nothing more is asked that day. */
-    public fun youTubeRefuses(): Boolean
 
     /** The words that this phone has already. */
     public suspend fun saved(item: PlayableItem): TranscriptResult.Loaded?
@@ -114,10 +112,7 @@ public class VoicesAsker(
     private suspend fun whyRest(): String? = when {
         now() < restUntil -> "resting after a refusal"
         notes.today().pieces >= limits.piecesADay -> "enough asked for today"
-        sources.youTubeRefuses() -> {
-            restUntil = now() + 1.days.inWholeMilliseconds
-            "YouTube says to slow down"
-        }
+        notes.restsFromYouTube() -> "YouTube said to slow down in the last day"
         else -> sources.whyNotNow()
     }
 
@@ -189,6 +184,7 @@ public class VoicesAsker(
         }
         return "${today.notes.size} asked: ${by.joinToString()}; " +
             "today ${today.transcripts} transcript(s) and ${today.pieces} piece(s); " +
+            (if (today.refusedAt > 0) "YouTube refused at ${Instant.ofEpochMilli(today.refusedAt)}; " else "") +
             (sources.whyNotNow()?.let { "not now: $it" } ?: "may ask")
     }
 

@@ -59,6 +59,7 @@ public data class VoicesNotebook(
     val day: Long = 0,
     val transcripts: Int = 0,
     val pieces: Int = 0,
+    val refusedAt: Long = 0,
 )
 
 public interface VoicesNotesFile {
@@ -146,6 +147,20 @@ public class VoicesNotes(
     public suspend fun countTranscript(): Unit = change { it.copy(transcripts = it.transcripts + 1) }
 
     public suspend fun countPiece(): Unit = change { it.copy(pieces = it.pieces + 1) }
+
+    /** YouTube said "slow down" or "not a bot" at [at]. Written at once, so that an app that is killed keeps it. */
+    public suspend fun refused(at: Long) {
+        read()
+        if (at > held.value.refusedAt) change { it.copy(refusedAt = at) }
+    }
+
+    /** YouTube is left alone for a day after it refused. A moment to come, of a clock set back since, becomes now. */
+    public suspend fun restsFromYouTube(): Boolean {
+        read()
+        val at = held.value.refusedAt
+        if (at > now()) change { it.copy(refusedAt = now()) }
+        return at > 0 && now() - at < 1.days.inWholeMilliseconds
+    }
 
     private suspend fun change(how: (VoicesNotebook) -> VoicesNotebook) = withContext(io) {
         oneAtATime.withLock {
