@@ -188,4 +188,15 @@ class ToldDownloadTest {
         assertEquals("and then the same as before", 100_000L, ready.toSay(2_000, 97))
         assertEquals(400_000L, ready.toSay(3_000, 397))
     }
+
+    @Test
+    fun `missing captions are told of a finished copy only`() {
+        val facts = DownloadFacts(endedAtMs = 9, captionsMissing = true)
+
+        val done = DownloadState.Downloaded("/made/up", audioOnly = false).told(MediaKind.VIDEO, facts)!!
+        assertTrue(done.captionsMissing)
+        assertTrue(FactLine.CaptionsTriedAgain in done.lines())
+        assertFalse(running.told(MediaKind.VIDEO, facts)!!.captionsMissing)
+        assertFalse(DownloadState.Failed("no space").told(MediaKind.VIDEO, facts)!!.captionsMissing)
+    }
 }

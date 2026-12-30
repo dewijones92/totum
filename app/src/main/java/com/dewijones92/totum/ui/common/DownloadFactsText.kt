@@ -31,6 +31,7 @@ internal fun FactLine.text(resources: Resources, nowMs: Long = System.currentTim
         resources.getString(R.string.download_fact_again, tries.attempt, tries.of, tries.lastFault)
     is FactLine.Network ->
         resources.getString(if (wifiOnly) R.string.download_fact_wifi_only else R.string.download_fact_any_network)
+    FactLine.CaptionsTriedAgain -> resources.getString(R.string.download_fact_captions_again)
     is FactLine.Kept -> keptText(resources, this)
 }
 

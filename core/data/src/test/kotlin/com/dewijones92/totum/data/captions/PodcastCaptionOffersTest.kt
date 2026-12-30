@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.captions
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.download.CaptionAnswer
 import com.dewijones92.totum.data.download.CaptionOffered
 import com.dewijones92.totum.data.download.CaptionOffers
 import com.dewijones92.totum.data.net.FetchResult
@@ -61,6 +62,15 @@ class PodcastCaptionOffersTest {
 
         assertTrue(offered.tracks.isEmpty())
         assertTrue(offered.note, "none of the 1 transcript(s) it lists is in a readable format" in offered.note)
+    }
+
+    @Test
+    fun `a feed that cannot be read is a failure, not an episode without a transcript`() = runTest {
+        feedBody = "not a feed"
+        assertEquals(CaptionAnswer.FAILED, offers.offered(episode, audioOnly = false).answer)
+
+        feedBody = feed("")
+        assertEquals(CaptionAnswer.SAID, offers.offered(episode, audioOnly = false).answer)
     }
 
     @Test

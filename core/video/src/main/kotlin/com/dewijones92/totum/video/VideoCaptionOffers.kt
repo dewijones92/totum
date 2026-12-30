@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.SubtitleFormat
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.data.captions.CaptionOffer
 import com.dewijones92.totum.data.captions.OfferedFormat
+import com.dewijones92.totum.data.download.CaptionAnswer
 import com.dewijones92.totum.data.download.CaptionOffered
 import com.dewijones92.totum.data.download.CaptionOffers
 import com.dewijones92.totum.domain.PlayHandle
@@ -19,10 +20,15 @@ class VideoCaptionOffers(private val resolver: VideoResolver) : CaptionOffers {
                 ?: return CaptionOffered(
                     emptyList(),
                     "a sound-only copy asks for no new lookup just for captions, and none is held",
+                    CaptionAnswer.NOT_ASKED,
                 )
         } else {
             resolver.resolve(item, "download captions")
-                ?: return CaptionOffered(emptyList(), "the lookup of its captions did not resolve")
+                ?: return CaptionOffered(
+                    emptyList(),
+                    "the lookup of its captions did not resolve",
+                    CaptionAnswer.FAILED,
+                )
         }
         val tracks = resolved.subtitles
         val original = tracks.firstOrNull { it.languageCode.endsWith(ORIGINAL_SUFFIX) }
