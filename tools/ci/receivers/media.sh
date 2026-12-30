@@ -22,4 +22,12 @@ make -i video.mp4 -map 0:v "${apart[@]}+frag_keyframe" picture.mp4
 make -i video.mp4 "${apart[@]}+frag_keyframe" pieces.mp4
 make -i video.mp4 -c copy -movflags +empty_moov+default_base_moof+frag_keyframe noindex.mp4
 make -i video.mp4 -map 0:a "${apart[@]}" -frag_duration 5000000 sound.m4a
+# Words that are there for four seconds and gone for four, so that a look at the screen can tell them from anything else.
+{
+    echo "WEBVTT"
+    for from in $(seq 0 8 112); do
+        printf '\n%02d:%02d.000 --> %02d:%02d.000\nMMMMMMMMMMMMMMMMMMMMMMMM\n' \
+            $((from / 60)) $((from % 60)) $(((from + 4) / 60)) $(((from + 4) % 60))
+    done
+} > words.vtt
 ls -l

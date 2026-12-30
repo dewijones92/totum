@@ -10,7 +10,14 @@ internal class HlsRelay(
     private val subtitles: List<CastSubtitleSource> = emptyList(),
     private val durationMs: Long? = null,
     private val subtitlesFrom: (String, String?) -> UpstreamReply = upstream,
+    /** The captions in it are shown without being chosen on the device. */
+    private val language: String? = null,
 ) {
+    /** Known once the device has the first list, for there is not a place for ours in each. */
+    @Volatile
+    var leavesCaptionsOut = false
+        private set
+
     private val byId = LinkedHashMap<Int, String>()
     private val byUrl = HashMap<String, Int>()
     private val answered = AtomicInteger()
@@ -104,6 +111,7 @@ internal class HlsRelay(
             text.contains("TYPE=SUBTITLES") -> "YouTube's own playlist already offers a subtitles group"
             else -> null
         }
+        leavesCaptionsOut = why != null
         if (why != null) {
             Diag.log("cast", "dewidebug $label: HLS master carries no caption tracks of ours: $why")
             return text
@@ -124,7 +132,8 @@ internal class HlsRelay(
         return lines.joinToString("\n")
     }
 
-    private fun subtitleGroup(): List<String> = HlsPlaylist.subtitleLines(subtitles, SUBTITLE_GROUP)
+    private fun subtitleGroup(): List<String> =
+        HlsPlaylist.subtitleLines(subtitles, SUBTITLE_GROUP, HlsPlaylist.defaultSubtitleIndex(subtitles, language))
 
     private class Rewritten(val text: String, val relayed: Int, val kept: Int, val segments: Int, val variants: Int)
 
@@ -255,7 +264,12 @@ internal class HlsCasts(
     private val upstream: (String, String?) -> UpstreamReply,
     private val subtitlesFrom: (String, String?) -> UpstreamReply = upstream,
 ) {
-    class Entry(val mediaId: String, val relay: HlsRelay, val meter: FetchedMeter)
+    /** [toldWhileItPlays] is for a device that needs no new sending for other captions. */
+    class Entry(val item: CastItem, val relay: HlsRelay, val meter: FetchedMeter, val toldWhileItPlays: Boolean) {
+        val mediaId: String get() = item.mediaId
+        val canHaveOthers: Boolean
+            get() = !toldWhileItPlays && !relay.leavesCaptionsOut && !item.listening && item.durationMs != null
+    }
 
     private val relays = mutableMapOf<String, Entry>()
     private val kept = KeptStreams()
@@ -264,20 +278,31 @@ internal class HlsCasts(
     val inUse: Boolean get() = relays.isNotEmpty()
 
     @Synchronized
-    fun open(
-        mediaId: String,
-        token: String,
-        masterUrl: String,
-        meter: FetchedMeter,
-        subtitles: List<CastSubtitleSource> = emptyList(),
-        durationMs: Long? = null,
-    ) {
-        val relay = HlsRelay(mediaId, masterUrl, upstream, subtitles, durationMs, subtitlesFrom)
-        relays[token] = Entry(mediaId, relay, meter)
+    fun open(item: CastItem, token: String, meter: FetchedMeter, toldWhileItPlays: Boolean) {
+        val relay = HlsRelay(
+            item.mediaId,
+            item.uri,
+            upstream,
+            item.subtitles,
+            item.durationMs,
+            subtitlesFrom,
+            item.defaultSubtitleLanguage,
+        )
+        relays[token] = Entry(item, relay, meter, toldWhileItPlays)
         kept.opened(token).mapNotNull { relays.remove(it) }.forEach { left ->
             Diag.log("cast", "dewidebug ${left.mediaId}: its relayed stream closed to make room, not asked for lately")
         }
     }
+
+    /**
+     * Null for one without a length too: a live stream is not sent again, for that loses its place. Whoever listens
+     * is shown none, so there no others are worth a new sending.
+     */
+    @Synchronized
+    fun captionsOf(mediaId: String): CaptionsGiven? = relays.values.lastOrNull { it.mediaId == mediaId }
+        ?.takeIf { it.canHaveOthers }
+        ?.item?.takeIf { it.subtitles.isNotEmpty() }
+        ?.let { CaptionsGiven(it.subtitles, it.defaultSubtitleLanguage) }
 
     @Synchronized
     fun relayFor(token: String): Entry? = relays[token]?.also { kept.askedFor(token) }

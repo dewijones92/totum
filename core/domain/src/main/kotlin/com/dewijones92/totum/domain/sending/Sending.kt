@@ -21,6 +21,10 @@ public data class Sending(
     val fetched: Fetched? = null,
     val tried: List<Tried> = emptyList(),
     val without: List<Without> = emptyList(),
+    /** The ones that are switched on, when the device was given them. */
+    val captions: Captions? = null,
+    /** The device has all of them, and is told while it plays which one to show. */
+    val hasAllCaptions: Boolean = false,
     val startedAtMs: Long = 0,
     val playedAfterMs: Long? = null,
     val saidAtMs: Long = 0,
@@ -29,6 +33,13 @@ public data class Sending(
     /** Chosen while it plays, and not heard on the device yet. */
     val newChoice: NewChoice? = null,
 )
+
+/** From here on the way it goes is settled, and with it what goes along. */
+public val Sending.isMadeReady: Boolean
+    get() = when (steps.find { it.kind == StepKind.MADE_READY }?.state) {
+        is StepState.Done, StepState.NotNeeded, is StepState.CannotSee -> true
+        else -> false
+    }
 
 /** Says of each choice whether it is among the changed ones. */
 @Serializable
@@ -160,7 +171,15 @@ public data class Tried(
 public data class Without(val extra: Extra = Extra.UNKNOWN, val why: Why = Why())
 
 @Serializable
-public enum class Extra { BOOST, SILENCE_SKIPPING, SPEED, SEGMENT_SKIPS, UNKNOWN }
+public enum class Extra { BOOST, SILENCE_SKIPPING, SPEED, SEGMENT_SKIPS, CAPTIONS, UNKNOWN }
+
+/** They lie [beside] the film in a file of their own, or in its pieces. What was not [fetched] is not shown. */
+@Serializable
+public data class Captions(
+    val language: String? = null,
+    val beside: Boolean = false,
+    val fetched: Boolean = false,
+)
 
 @Serializable
 public data class Why(val reason: Reason = Reason.UNKNOWN, val said: Said? = null)
