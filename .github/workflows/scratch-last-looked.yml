@@ -1,0 +1,27 @@
+name: scratch last-looked
+on:
+  push:
+    branches: [scratch/last-looked]
+concurrency:
+  group: scratch-last-looked
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/gate-tools
+      - run: python3 tools/ci/preflight.py
+      - if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon --continue detekt cpdCheck
+      - if: ${{ !cancelled() }}
+        run: git diff > detekt.patch; wc -l detekt.patch; cat detekt.patch
+      - if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon --continue :core:data:test --tests '*.pictures.*' --tests '*.labels.*' --tests '*.ai.*' --tests '*.ask.*' --tests '*.morning.*' --tests '*.spoiler.*' --tests '*.digest.*' --tests '*.home.*' --tests '*.targets.*' :cli:test --tests '*WhoTalks*' --tests '*.serve.targets.*' --tests '*.serve.ServeRoutes*' :app:testDebugUnitTest --tests '*.labels.*' --tests '*.ai.*' --tests '*.operations.*' --tests '*.ui.ask.*' --tests '*.jobs.*' --tests '*.backup.*' --tests '*.settings.*' --tests '*.uploads.*' --tests '*.groups.*' --tests '*.notifications.*' --tests '*.queue.*'
+      - if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon --continue :app:compileDebugAndroidTestKotlin :app:lintDebug
+      - if: ${{ !cancelled() }}
+        run: python3 tools/ci/failed-tests.py 2>/dev/null || grep -rlE '<(failure|error)' --include='TEST-*.xml' . | head -40
