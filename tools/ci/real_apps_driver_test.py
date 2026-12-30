@@ -61,6 +61,14 @@ class SentAgainForAChoiceTest(unittest.TestCase):
         self.assertEqual(2, driver.times_sent_again(sent + waits + sent))
 
 
+class GivenAgainTest(unittest.TestCase):
+    def test_a_film_counts_once_it_was_sent_and_not_when_it_was_refused(self):
+        sent = "12-30 08:32:09.855  1  2 I dewidebug: [cast-target] A TV: DLNA load sent as video/mp4 object.item.videoItem\n"
+        refused = "12-30 08:32:09.855  1  2 I dewidebug: [cast-target] A TV: load of \"Film\" was refused: no answer\n"
+        self.assertEqual(0, driver.times_given(refused))
+        self.assertEqual(2, driver.times_given(sent + refused + sent))
+
+
 class ABoostThatIsHeardSoonTest(unittest.TestCase):
     """The whole journey, on a receiver that gets louder after 7 s of the film: soon enough, whatever the reason is."""
     SENT = f"{HEAD}dewidebug a-film: sent again, because the boost is AUTO [WhatChanged(boost=true)]\n"

@@ -167,7 +167,7 @@ public class DlnaControl(
         val described =
             Didl.item(what.title, what.url, Didl.protocolInfo(mime, what.file), upnpClass, what.file, what.subtitles)
         try {
-            runCatching { transport("Stop", by = patientSoap) }
+            letGoOfWhatPlays()
             transport(
                 "SetAVTransportURI",
                 "CurrentURI" to what.url,
@@ -190,6 +190,28 @@ public class DlnaControl(
         )
     }
 
+    /**
+     * A device that is still letting go of the old film when the new address comes can play the sound of the new one
+     * and leave the last picture of the old one standing, and it does not tell. So it is asked until it has stopped.
+     */
+    private fun letGoOfWhatPlays() {
+        val began = System.nanoTime()
+        var answer = "Stop was refused"
+        try {
+            transport("Stop", by = patientSoap)
+            do {
+                answer = said("GetTransportInfo")["CurrentTransportState"].orEmpty()
+                val waitedMs = (System.nanoTime() - began) / NANOS_IN_MS
+                val asksAgain = answer !in HAS_STOPPED && waitedMs < STOPS_WITHIN_MS
+                if (asksAgain) Thread.sleep(ASKED_EVERY_MS)
+            } while (asksAgain)
+        } catch (e: java.io.IOException) {
+            answer += " (${e.message})"
+        }
+        val tookMs = (System.nanoTime() - began) / NANOS_IN_MS
+        Diag.log("cast-target", "dewidebug $label: ${tookMs}ms after it was told to stop it says \"$answer\"")
+    }
+
     public fun poll(readVolumeToo: Boolean = false) {
         watch.poll(readVolumeToo)
     }
@@ -207,7 +229,7 @@ public class DlnaControl(
             state = when (transportState) {
                 "PLAYING" -> RendererState.PLAYING
                 "PAUSED_PLAYBACK" -> RendererState.PAUSED
-                "STOPPED", "NO_MEDIA_PRESENT" -> RendererState.OVER
+                in HAS_STOPPED -> RendererState.OVER
                 else -> RendererState.OTHER
             },
             positionMs = placeMs ?: 0,
@@ -289,6 +311,10 @@ public class DlnaControl(
 
     public companion object {
         private const val POLL_MS = 1_000L
+        private const val STOPS_WITHIN_MS = 3_000L
+        private const val ASKED_EVERY_MS = 50L
+        private const val NANOS_IN_MS = 1_000_000L
+        private val HAS_STOPPED = setOf("STOPPED", "NO_MEDIA_PRESENT")
         public const val LOAD_TIMEOUT_MS: Int = 20_000
         private const val SINK_LOGGED = 240
         private const val MAX_PERCENT = 100

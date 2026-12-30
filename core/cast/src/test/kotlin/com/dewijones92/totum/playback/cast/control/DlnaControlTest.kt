@@ -52,13 +52,42 @@ class DlnaControlTest {
 
         c.load("http://pi:8771/c/ab/hls.m3u8", "application/vnd.apple.mpegurl", "Talk & Tea", 0, picture = false)
 
-        assertEquals(listOf("Stop", "SetAVTransportURI", "Play"), renderer.actions().drop(2))
+        assertEquals(ONE_LOAD, renderer.actions().drop(2))
         val set = renderer.last("SetAVTransportURI")
         assertEquals("http://pi:8771/c/ab/hls.m3u8", set.args["CurrentURI"])
         val didl = set.args.getValue("CurrentURIMetaData")
         assertTrue(didl, didl.contains("protocolInfo=\"http-get:*:application/x-mpegURL:*\""))
         assertTrue(didl, didl.contains("<dc:title>Talk &amp; Tea</dc:title>"))
         assertEquals("1", renderer.last("Play").args["Speed"])
+    }
+
+    @Test
+    fun `a new film waits until the old one is gone, so it gets the screen`() {
+        val c = ready()
+        renderer.letsGoMs = 400
+
+        repeat(3) { n ->
+            c.load("http://phone/c/$n/hls.m3u8", "application/vnd.apple.mpegurl", "Film $n", 0, picture = true)
+            assertTrue("film $n", renderer.hasTheScreen)
+        }
+    }
+
+    @Test
+    fun `a TV that never says that it has stopped, or does not say at all, still gets the new film`() {
+        val c = ready()
+        fun sent(film: String): String? {
+            c.load("http://phone/c/$film", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
+            return renderer.last("SetAVTransportURI").args["CurrentURI"]
+        }
+        sent("first")
+
+        renderer.letsGoMs = 60_000
+        assertEquals("http://phone/c/second", sent("second"))
+        renderer.refuse = setOf("GetTransportInfo")
+        assertEquals("http://phone/c/third", sent("third"))
+        renderer.refuse = setOf("Stop")
+        assertEquals("http://phone/c/fourth", sent("fourth"))
+        assertEquals(emptyList<Boolean>(), ended)
     }
 
     private fun described(r: FakeRenderer): Pair<String, String> {
@@ -132,7 +161,7 @@ class DlnaControlTest {
 
         c.load("http://phone/c/a/hls.m3u8", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
 
-        assertEquals(listOf("Stop", "SetAVTransportURI", "Play"), renderer.actions().drop(2))
+        assertEquals(ONE_LOAD, renderer.actions().drop(2))
         assertEquals(emptyList<Boolean>(), ended)
     }
 
@@ -337,7 +366,7 @@ class DlnaControlTest {
 
         assertEquals(listOf(true), ended)
         assertEquals(0, renderer.count("Play"))
-        assertEquals(0, renderer.count("GetTransportInfo"))
+        assertEquals("only whether it had stopped", 1, renderer.count("GetTransportInfo"))
     }
 
     @Test
@@ -367,13 +396,13 @@ class DlnaControlTest {
     }
 
     @Test
-    fun `a long queue costs the renderer nothing extra, each item is three actions and nothing is read ahead`() {
+    fun `a long queue costs the renderer nothing extra, each item is four actions and nothing is read ahead`() {
         val c = ready()
         val before = renderer.actions().size
 
         repeat(300) { c.load("http://pi/x/$it/hls.m3u8", "application/vnd.apple.mpegurl", "Item $it", 0, false) }
 
-        assertEquals(before + 300 * 3, renderer.actions().size)
+        assertEquals(before + 300 * ONE_LOAD.size, renderer.actions().size)
         assertEquals(300, renderer.count("SetAVTransportURI"))
         assertEquals(0, renderer.count("SetNextAVTransportURI"))
         assertEquals(1, renderer.count("GetProtocolInfo"))
@@ -484,5 +513,9 @@ class DlnaControlTest {
         assertFalse(DlnaControl.takesPictures("http-get:*:audio/mpeg:*,http-get:*:audio/mpegurl:*"))
         assertTrue("anything", DlnaControl.takesPictures("http-get:*:*:*,http-get:*:audio/mpegurl:*"))
         assertTrue(DlnaControl.takesPictures(""))
+    }
+
+    private companion object {
+        val ONE_LOAD = listOf("Stop", "GetTransportInfo", "SetAVTransportURI", "Play")
     }
 }
