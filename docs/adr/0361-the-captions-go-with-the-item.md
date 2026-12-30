@@ -33,8 +33,10 @@ without words, and 0.7 s later again with them. In the version before it, it wen
 - **The comparison of ADR 351 stays as the net** below this. There is no second one.
 - **What was sent has the captions in it** (`Sending.captions`): which language, whether they lie beside the film or in its pieces, and whether the
   device fetched them. When they did not go, `Extra.CAPTIONS` has the reason. It is written in the place that hands them over, and nowhere else.
-- **The button is lit only when they were sent.** Otherwise it says why not, like the other controls (`Sending.unavailable`). An older Totum
-  on the other side reads the new reason as unknown.
+- **The button is lit only when the captions that you chose were given to the TV**, or when the TV has them all and is told while it plays which to
+  show (`Sending.hasAllCaptions`: a Chromecast, the PC page). Nobody has to say that they were left out: the button asks what was given, not what
+  is missing (`Sending.unavailable`), so a way that forgets to say it leaves the button dark. Until the item is made ready it says nothing. While
+  other captions are on their way, it says that. An older Totum on the other side reads the new reason as unknown.
 - **A song, or an item you listen to, never leaves its original because captions are on.**
 - **AirPlay gets the film in pieces while captions are on.** It is told one address and nothing beside it, so an original had no captions there and
   nobody said so. Not every TV reads captions from the list. So the line about the captions says that until the TV has asked for their words, and
@@ -64,5 +66,9 @@ without words, and 0.7 s later again with them. In the version before it, it wen
   device that says over DLNA that it reads no subtitle files. The captions were asked for, and switching them off gives the original back. Over
   AirPlay the line about the captions says that the sound goes as stereo. The way out is
   [a todo](../todos/the-sound-in-pieces-is-always-made-anew.md).
+- The original sound is not offered while the captions hold a film in pieces, because the original would not come.
+- Captions of a YouTube film can come as TTML, which is given to no TV. The button then says that they are not sent, and
+  [a todo](../todos/captions-in-ttml-do-not-reach-a-tv.md) has the rest.
+- A live stream that is passed on is not sent again, so when you switch its captions off they stay on the TV while the button says off.
 - Not seen: any real TV. A device that says that it reads subtitle files and does not show them is not found out: the button is lit.
 - The TV app still [shows no captions](../todos/the-tv-app-shows-no-captions.md), and the button says so.
