@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -60,6 +62,14 @@ class ChannelSearchBoxTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun aSubscribeThatWaitsForThePageSaysSoAndCannotBeTappedAgain() {
+        state = ChannelViewModel.UiState(title = "A channel", subscribing = true)
+        show()
+        compose.onNodeWithText(context.getString(R.string.channel_subscribing)).assertIsDisplayed().assertIsNotEnabled()
+        TestShots.take("channel-subscribing")
     }
 
     @Test
