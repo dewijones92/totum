@@ -65,6 +65,26 @@ class TargetDeckStopTimerTest {
     }
 
     @Test
+    fun `a closed deck starts and saves nothing any more, though its timer was set`() = runTest {
+        val deck = deck()
+        val saved = dir.resolve("tv.json")
+        val timer = TargetSleepAsk(SleepKind.AFTER_TIME, 30, fadeSeconds = 0)
+        deck.accept(TargetQueueRequest(listOf(podcastItem("a")), QueueMode.REPLACE, sleep = timer))
+        runCurrent()
+        assertTrue("it was saved", saved.exists())
+
+        deck.close("a visit is over")
+        assertTrue(saved.delete())
+        moveTo(32_000)
+        deck.enqueue(TargetQueueRequest(listOf(podcastItem("b")), QueueMode.REPLACE))
+        deck.saveForShutdown("a test")
+
+        assertNull("the timer went", deck.state().sleep)
+        assertTrue("nothing was played: ${player.requests}", player.requests.isEmpty())
+        assertFalse("nothing was saved", saved.exists())
+    }
+
+    @Test
     fun `a timer that is not asked to stop only pauses`() = runTest {
         val deck = deck()
         deck.enqueue(TargetQueueRequest(listOf(podcastItem("a")), QueueMode.REPLACE))

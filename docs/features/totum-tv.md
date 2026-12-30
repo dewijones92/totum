@@ -3,7 +3,7 @@ title: Totum TV
 kind: feature
 area: cast
 status: in progress — both halves and receiving from other apps are written; no real TV has been tried
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Totum TV
@@ -158,6 +158,8 @@ a call was refused. Addresses and titles of what is sent are not logged.
 
 ## Not built yet
 
+- A TV away from home that plays its own queue from the Pi with the tablet off. The Pi's side is written and not used yet
+  ([ADR 332](../adr/0332-a-totum-tv-away-from-home-plays-its-own-queue-from-the-pi.md)).
 - More from other apps: photos, and albums without gaps ([todo](../todos/totum-tv-receives-more-from-other-apps.md)).
 - Photos, and the album picture with a song: [the next pull request](../todos/totum-tv-photos-and-album-pictures.md).
 - The phone converting what the TV says it cannot play (ADR 323).
