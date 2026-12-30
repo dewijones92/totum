@@ -31,8 +31,6 @@ import java.io.RandomAccessFile
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
-import javax.imageio.ImageIO
-import kotlin.math.abs
 import com.dewijones92.totum.domain.sending.Receiver as Said
 
 internal class Bench(private val receiver: Receiver, private val media: File, private val out: File) {
@@ -242,7 +240,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
                 return "the words did not come and go on the screen (there: $turns); given were $toldOfCaptions"
             }
             receiver.screenshot(shot)
-            val areThere = Shot(shot).whiteIn(WHERE_WORDS_ARE) > WORDS_SHARE
+            val areThere = Shot(shot).wordsIn(WHERE_WORDS_ARE) > WORDS_SHARE
             if (areThere) shot.copyTo(looked, overwrite = true)
             if (areThere != turns.lastOrNull()) turns += areThere
         }
@@ -292,7 +290,6 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         const val PERCENT = 100
         const val LANGUAGE = "en"
         const val WORDS_COME_AND_GO = 3
-        const val WORDS_SHARE = 0.005
     }
 }
 
@@ -308,50 +305,6 @@ private class NotesTheWay(private val device: CastControl) : CastControl by devi
 }
 
 private fun short(kind: Kind) = if (kind.shows == Shows.SONG) "short.m4a" else "short.mp4"
-
-private data class Part(val left: Double, val right: Double, val top: Double, val bottom: Double)
-
-private val LEFT_HALF = Part(left = 0.0, right = 0.5, top = 0.0, bottom = 1.0)
-private val RIGHT_HALF = Part(left = 0.5, right = 1.0, top = 0.0, bottom = 1.0)
-private val WHERE_WORDS_ARE = Part(left = 0.1, right = 0.48, top = 0.6, bottom = 1.0)
-private val TOP_OF_AN_UPRIGHT_ONE = Part(left = 0.42, right = 0.58, top = 0.0, bottom = 0.5)
-private val BOTTOM_OF_AN_UPRIGHT_ONE = Part(left = 0.42, right = 0.58, top = 0.5, bottom = 1.0)
-
-private class Shot(file: File) {
-    private val image = checkNotNull(ImageIO.read(file)) { "$file is not a picture" }
-
-    private fun share(part: Part, test: (x: Int, y: Int) -> Boolean): Double {
-        val across = (image.width * part.left).toInt() until (image.width * part.right).toInt() step EVERY
-        val down = (image.height * part.top).toInt() until (image.height * part.bottom).toInt() step EVERY
-        val spots = across.flatMap { x -> down.map { y -> x to y } }
-        return spots.count { (x, y) -> test(x, y) }.toDouble() / spots.size
-    }
-
-    private fun colours(x: Int, y: Int) = java.awt.Color(image.getRGB(x, y)).let { listOf(it.red, it.green, it.blue) }
-
-    fun greenIn(part: Part): Double = share(part) { x, y ->
-        val (red, green, blue) = colours(x, y)
-        green > BRIGHT && red < DARK && blue < DARK
-    }
-
-    /** Or yellow, as some players write them. */
-    fun whiteIn(part: Part): Double = share(part) { x, y ->
-        val (red, green, _) = colours(x, y)
-        red > WHITE && green > WHITE
-    }
-
-    fun changedIn(part: Part, later: Shot): Double = share(part) { x, y ->
-        colours(x, y).zip(later.colours(x, y)).any { (before, after) -> abs(before - after) > DIFFERENT }
-    }
-
-    private companion object {
-        const val EVERY = 4
-        const val BRIGHT = 90
-        const val DARK = 80
-        const val WHITE = 190
-        const val DIFFERENT = 40
-    }
-}
 
 private class FileWeb(private val folder: File) {
     private val server = HttpServer.create(InetSocketAddress(PORT), 0)
