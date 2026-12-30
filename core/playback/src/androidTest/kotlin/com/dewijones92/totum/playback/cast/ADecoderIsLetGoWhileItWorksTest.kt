@@ -76,7 +76,9 @@ class ADecoderIsLetGoWhileItWorksTest {
             room.clear()
             val size = extractor.readSampleData(room, 0)
             if (size < 0) break
-            packets += Packet(ByteArray(size).also { room.position(0).limit(size).get(it) }, extractor.sampleTime)
+            room.position(0)
+            room.limit(size)
+            packets += Packet(ByteArray(size).also { room.get(it) }, extractor.sampleTime)
             extractor.advance()
         }
         extractor.release()
