@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.Fetched
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.playback.cast.control.DlnaFile
 import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
@@ -48,8 +49,19 @@ internal sealed interface Look {
         override val cutUp: Takes,
         val type: String,
         val unless: NoOriginal?,
-        val maySayWhereSubtitlesAre: Boolean = false,
-    ) : Look
+        /** Null where the device cannot be told that there are any beside it. */
+        val readsSubtitlesBeside: Takes? = null,
+    ) : Look {
+        /** The one that is switched on. A sound has none to show. */
+        val subtitles: CastSubtitleSource? get() = item.subtitlesOn?.takeIf { kind.picture }
+
+        val captions: CaptionsGo
+            get() = when (readsSubtitlesBeside) {
+                null -> CaptionsGo.Nowhere(Reason.THIS_WAY_CANNOT_CARRY_IT)
+                Takes.NO -> CaptionsGo.Nowhere(Reason.CANNOT_PLAY_THIS_FORMAT)
+                Takes.YES, Takes.NOT_SAID -> CaptionsGo.Beside
+            }
+    }
 }
 
 @Suppress("TooManyFunctions")
@@ -65,18 +77,6 @@ internal class OriginalCasts(
     private val howMany = AtomicInteger()
 
     val inUse: Boolean get() = entries.isNotEmpty()
-
-    fun open(
-        item: CastItem,
-        owner: String,
-        token: String,
-        base: String?,
-        takes: TakesFiles,
-    ): Original = when (val look = look(item, owner, base, takes)) {
-        is Look.None -> Original.None(look.why)
-        is Look.Whole -> look.unless?.let { Original.None(noneOf(item, it, look.kind).why) }
-            ?: give(look, owner, token)
-    }
 
     fun look(item: CastItem, owner: String, base: String?, takes: TakesFiles, anyway: Boolean = false): Look {
         letGoOfWhat(owner)
@@ -94,8 +94,7 @@ internal class OriginalCasts(
                     noneOf(item, unless, kind, cutUp)
                 } else {
                     val type = (taken as? TakesFile.As)?.type ?: kind.type
-                    val beside = takes.readsSubtitlesBeside != null
-                    Look.Whole(item, base, address, file, kind, cutUp, type, unless, beside)
+                    Look.Whole(item, base, address, file, kind, cutUp, type, unless, takes.readsSubtitlesBeside)
                 }
             }
         }
@@ -104,7 +103,7 @@ internal class OriginalCasts(
     fun give(look: Look.Whole, owner: String, token: String): Original.Given {
         val item = look.item
         val kind = look.kind
-        val beside = item.subtitlesOn?.takeIf { look.maySayWhereSubtitlesAre && kind.picture }?.let { on ->
+        val beside = look.subtitles?.takeIf { look.readsSubtitlesBeside != null }?.let { on ->
             SubtitlesBeside("${look.base}/c/$token/$SUBTITLES", SubtitleFiles.SUB_RIP, on.language)
         }
         entries[token] = Entry(look, owner, meterOf(item, token), beside, subtitlesFrom, howMany.incrementAndGet())
@@ -146,7 +145,7 @@ internal class OriginalCasts(
     private fun cutUp(found: FoundVideo?, address: String): Takes =
         if (found is FoundVideo.Unsendable && address.startsWith("http")) Takes.NO else Takes.NOT_SAID
 
-    private fun noneOf(
+    fun noneOf(
         item: CastItem,
         why: NoOriginal,
         kind: FileKind? = null,
@@ -240,7 +239,7 @@ internal class OriginalCasts(
         val item = look.item
         private val kind = look.kind
         val picture = kind.picture
-        val canHaveSubtitles = look.maySayWhereSubtitlesAre && picture && item.subtitles.isNotEmpty()
+        val canHaveSubtitles = look.readsSubtitlesBeside != null && picture && item.subtitles.isNotEmpty()
         private val file = look.file
         private val type = look.type
         val mediaId: String get() = item.mediaId

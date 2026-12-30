@@ -38,9 +38,16 @@ internal class SendingFacts(
         going(StepKind.MADE_READY, mediaId, percent)
     }
 
-    /** With no picture [sent], what [picture] said about it stays. */
-    fun madeReady(mediaId: String, sent: Part.Sent?, itsSound: Part) = tell(mediaId) {
-        about(mediaId) { copy(picture = sent ?: picture.unlessSent(), sound = itsSound) }
+    /** With no picture [sent], what [picture] said about it stays. [on] are the captions that are switched on. */
+    fun madeReady(
+        mediaId: String,
+        sent: Part.Sent?,
+        itsSound: Part,
+        on: CastSubtitleSource?,
+        captions: CaptionsGo,
+    ) = tell(mediaId) {
+        val go = if (sent != null) captions else CaptionsGo.Nowhere(Reason.PICTURE_COULD_NOT_BE_LOADED)
+        about(mediaId) { copy(picture = sent ?: picture.unlessSent(), sound = itsSound).withCaptions(on, go) }
         if (sent == null) notNeeded(StepKind.FETCHES_PICTURE, mediaId)
         done(StepKind.MADE_READY, mediaId)
     }
@@ -53,13 +60,15 @@ internal class SendingFacts(
 
     /** Unless it is [relayed], the device gets the address of the source, so nothing of it passes through here. */
     fun givenAsItIs(
-        mediaId: String,
+        item: CastItem,
         relayed: Boolean = false,
         itsPicture: Part = AS_IT_IS,
         itsSound: Part = AS_IT_IS,
-        lacks: List<Without> = boostLeftOut(mediaId),
+        lacks: List<Without> = boostLeftOut(item.mediaId),
+        captions: CaptionsGo = CaptionsGo.Nowhere(Reason.THE_ORIGINAL_IS_SENT),
         again: Boolean = false,
-    ) = tell(mediaId) {
+    ) = tell(item.mediaId) {
+        val mediaId = item.mediaId
         if (!again) begin(mediaId)
         about(mediaId) {
             copy(
@@ -67,7 +76,7 @@ internal class SendingFacts(
                 sound = itsSound,
                 without = lacks,
                 from = if (relayed) from else ComesFrom.INTERNET,
-            )
+            ).withCaptions(item.subtitlesOn, captions)
         }
         notNeeded(StepKind.MADE_READY, mediaId)
         if (itsPicture !is Part.Sent) notNeeded(StepKind.FETCHES_PICTURE, mediaId)
@@ -87,6 +96,11 @@ internal class SendingFacts(
             Diag.log("cast", "dewidebug $id: boost=${boosts(id)} now; its sound goes as it is=$goesAsItIs")
             if (goesAsItIs) copy(without = boostLeftOut(id) + without.filter { it.extra != Extra.BOOST }) else this
         }
+    }
+
+    /** Found out once the device has asked for the stream. */
+    fun captionsAreLeftOut(item: CastItem) = tell(item.mediaId) {
+        about(item.mediaId) { withCaptions(item.subtitlesOn, CaptionsGo.Nowhere(Reason.THE_ORIGINAL_IS_SENT)) }
     }
 
     fun boostLeftOut(mediaId: String): List<Without> =
@@ -115,6 +129,7 @@ internal class SendingFacts(
             }
             what.startsWith("video") -> done(StepKind.FETCHES_PICTURE, mediaId)
             what.startsWith("audio/") && what != SOUND_START -> done(StepKind.FETCHES_SOUND, mediaId)
+            SubtitleFiles.isText(what) -> about(mediaId) { copy(captions = captions?.copy(fetched = true)) }
         }
     }
 

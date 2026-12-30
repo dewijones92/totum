@@ -29,7 +29,7 @@ class AnItemThatIsStartedThereAgainTest {
         override fun sameAgain(mediaId: String) = Unit
     }
     private var boost = VolumeBoost.OFF
-    private val held = HeldThere(sent, SilencesChosen()) { MadeWith(SoundSettings(boost = boost)) }
+    private val held = HeldThere(sent, SilencesChosen(), { 0 }) { MadeWith(SoundSettings(boost = boost)) }
     private val tv = FakeCastControl()
     private val waiting = mutableListOf<Runnable>()
     private var atOnce = true

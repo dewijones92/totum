@@ -38,6 +38,8 @@ public fun Sending.inOneLine(): String = buildString {
     append("[model=${to.model ?: "?"}]: ")
     append(steps.joinToString(", ") { "${it.kind} ${it.state.inShort()}" })
     append("; picture ${picture.inShort()}; sound ${sound.inShort()}; from $from")
+    captions?.let { append("; captions ${it.inShort()}") }
+    if (hasAllCaptions) append("; captions told while it plays")
     fetched?.let { append("; fetched ${it.bytes}B at ${it.bitsPerSecond ?: "?"}bit/s") }
     playedAfterMs?.let { append("; played after ${it}ms") }
     if (tried.isNotEmpty()) append("; tried before: ${tried.joinToString { it.inShort() }}")
@@ -80,6 +82,9 @@ private fun Made.inShort(): String = when (this) {
 private fun Shape.inShort(): String =
     listOfNotNull(codec, container, height?.let { "${it}p" }, channels?.let { "${it}ch" })
         .joinToString("/").ifEmpty { "?" }
+
+private fun Captions.inShort(): String =
+    "${language ?: "und"} ${if (beside) "beside it" else "in its pieces"}, ${if (fetched) "fetched" else "not fetched"}"
 
 private fun Why.inShort(): String = "$reason${said?.let { ": $it" }.orEmpty()}"
 
