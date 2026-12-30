@@ -73,7 +73,7 @@ class AHeldPauseStartsPausedTest {
         val (media, path) = item("held")
         controller.holdPausedForNextPlay(media.id)
 
-        controller.play(media, MediaKind.PODCAST, localPath = path)
+        controller.play(media, MediaKind.PODCAST, localPath = path, skipSegments = emptyList(), subtitles = emptyList())
         controller.holdPausedForNextPlay(null)
 
         val loaded = PlaybackWaits.awaitStateOf(
@@ -92,7 +92,7 @@ class AHeldPauseStartsPausedTest {
     fun withoutAHoldTheSameItemPlays(): Unit = runBlocking<Unit>(Dispatchers.Main) {
         val (media, path) = item("unheld")
 
-        controller.play(media, MediaKind.PODCAST, localPath = path)
+        controller.play(media, MediaKind.PODCAST, localPath = path, skipSegments = emptyList(), subtitles = emptyList())
 
         assertNotNull(
             "an unheld item must play",

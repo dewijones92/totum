@@ -431,7 +431,7 @@ private fun PlayerDetails(
     )
 
     Spacer(Modifier.height(24.dp))
-    SecondaryControls(controls.toggles)
+    SecondaryControls(controls.toggles, controls.fastStartCounts)
 }
 
 /**

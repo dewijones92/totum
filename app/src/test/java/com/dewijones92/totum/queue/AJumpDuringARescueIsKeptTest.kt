@@ -206,12 +206,18 @@ class AJumpDuringARescueIsKeptTest {
     fun `a start that does not go through the queue goes to the jump`() = runTest(dispatcher) {
         val rescues = RescueIntent(controller) { 0L }
         val item = episode().item
-        controller.play(item, MediaKind.VIDEO)
+        controller.play(item, MediaKind.VIDEO, skipSegments = emptyList(), subtitles = emptyList())
 
         launch {
             rescues.keeping(item.id, "SABR rescue", askedBy = "stall") {
                 delay(RESCUE_MS)
-                controller.play(item, MediaKind.VIDEO, startPositionMs = PLACE)
+                controller.play(
+                    item,
+                    MediaKind.VIDEO,
+                    startPositionMs = PLACE,
+                    skipSegments = emptyList(),
+                    subtitles = emptyList(),
+                )
                 true
             }
         }
@@ -226,13 +232,19 @@ class AJumpDuringARescueIsKeptTest {
     fun `a rescue that fails leaves no jump behind`() = runTest(dispatcher) {
         val rescues = RescueIntent(controller) { 0L }
         val item = episode().item
-        controller.play(item, MediaKind.VIDEO)
+        controller.play(item, MediaKind.VIDEO, skipSegments = emptyList(), subtitles = emptyList())
 
         rescues.keeping(item.id, "SABR rescue") {
             controller.seekTo(JUMP)
             false
         }
-        controller.play(item, MediaKind.VIDEO, startPositionMs = PLACE)
+        controller.play(
+            item,
+            MediaKind.VIDEO,
+            startPositionMs = PLACE,
+            skipSegments = emptyList(),
+            subtitles = emptyList(),
+        )
 
         assertStartedAt(PLACE, jumpedDuring = null)
     }
@@ -240,10 +252,16 @@ class AJumpDuringARescueIsKeptTest {
     @Test
     fun `a jump while it changes between sound and picture is kept`() = runTest(dispatcher) {
         val playable = episode()
-        controller.play(playable.item, MediaKind.VIDEO)
+        controller.play(playable.item, MediaKind.VIDEO, skipSegments = emptyList(), subtitles = emptyList())
         val switch = QueueModeSwitch(controller, playing = { playable }, playNow = { false }) { item, at, _ ->
             delay(RESCUE_MS)
-            controller.play(item.item, MediaKind.VIDEO, startPositionMs = at)
+            controller.play(
+                item.item,
+                MediaKind.VIDEO,
+                startPositionMs = at,
+                skipSegments = emptyList(),
+                subtitles = emptyList(),
+            )
             true
         }
 

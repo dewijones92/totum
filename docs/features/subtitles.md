@@ -3,7 +3,7 @@ title: Subtitles and captions
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-24
+updated: 2026-12-30
 ---
 
 # Subtitles
@@ -66,6 +66,12 @@ later as `en-orig`. Keeping the first per language offered the translation, whic
 with 429 while `en-orig` answered 200 from the same network. Test: `a transcription in the language
 wins over a translation into it`.
 
+## On a TV (30 Dec 2026, ADR 362)
+
+The button shows what the TV was given, not what you pressed. On a TV that lists no tracks (DLNA, AirPlay, a browser, Kodi) the menu offers what can be
+sent to it, also the captions inside a film that is on this phone (`Sending.captionOffer`). Captions with no language can be chosen too. A film that is
+only streamed offers none of its own. Films often write a language in its older code (`fre`, `wel`); `CaptionPick.normal` knows both. The second caption line is only on this phone's own picture, and the setting says so.
+
 ## Downloads keep their captions, and a second language (ADR 232, 11 Dec 2026)
 
 A NEW download (video or podcast episode with a transcript) saves its caption file(s) in
@@ -74,6 +80,15 @@ else nothing, and the log says which and why. Existing downloads are not back-fi
 saved file through the same `CaptionConfigs` path streaming uses (`SubtitleTrack.savedPath`, `playUri`); the transcript
 tab reads it too; deleting the download deletes it (ADR 75's `LockingDownloadManager` in front). Fetches go through
 the polite gate. A sound-only copy of a video keeps captions only when a lookup is already held (no extra extraction).
+
+**A video that the home server keeps** has captions too (30 Dec 2026): this phone keeps them in its cache at the first play,
+which waits for them for three seconds at most, and once they are kept no play asks YouTube. A video without them is looked up once
+an hour at most, without waiting (`CaptionsOfHomeCopies`, ADR 232's update). What
+follows without a gap brings its captions along, from home or from a file beside a film.
+
+**The button says what is shown** (30 Dec 2026). The wish for a language goes along to every item, so tile, icon and menu ask
+`VideoSettings.shownCaptions`: the track in that language, or else its cousin ("English (UK)" for English), picked by the same
+`CaptionPick` as on a TV. An item with neither says Off.
 
 **Second caption language** (Settings, Captions; off by default): a second line under the first, drawn in the one
 `SubtitleCues` renderer from cues we parse (Media3 shows one track), picked by `SecondCaptionPick`. Also kept with a

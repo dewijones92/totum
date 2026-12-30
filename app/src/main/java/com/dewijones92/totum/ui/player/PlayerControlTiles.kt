@@ -48,20 +48,20 @@ private fun RenderSoundSpeedControl(
 ) {
     when (control) {
         SoundSpeedControl.SPEED ->
-            SpeedTile(controls.state.speed, controls.onSetSpeed, modifier, there = controls.state.speedThere())
+            SpeedTile(controls.state.speed, controls.onSetSpeed, controls.state.speedThere(), modifier)
         SoundSpeedControl.SKIP_SILENCE ->
             SkipSilenceTile(
                 controls.state.skipSilence,
                 controls.toggles.onSetSkipSilence,
+                controls.state.silencesThere(),
                 modifier,
-                there = controls.state.silencesThere(),
             )
         SoundSpeedControl.VOLUME_BOOST ->
             BoostTile(
                 controls.state.volumeBoost,
                 controls.toggles.onSetVolumeBoost,
+                controls.state.boostThere(),
                 modifier,
-                there = controls.state.boostThere(),
             )
         SoundSpeedControl.AUDIO_TRACK -> AudioTrackTile(controls.quality, modifier)
         SoundSpeedControl.LISTEN_WATCH -> {
@@ -94,9 +94,10 @@ private fun RenderPictureCaptionControl(
     modifier: Modifier,
 ) {
     when (control) {
-        PictureCaptionControl.QUALITY -> QualityTile(controls.quality, modifier)
+        PictureCaptionControl.QUALITY ->
+            QualityTile(controls.quality, controls.state.qualityThere(controls.quality), modifier)
         PictureCaptionControl.SUBTITLES ->
-            SubtitleTile(controls.settings, modifier, there = controls.state.captionsThere())
+            SubtitleTile(controls.settings, controls.state.captionsThere(), modifier)
     }
 }
 
@@ -121,7 +122,7 @@ private fun RenderPlaybackToolControl(
         PlaybackToolControl.REPEAT,
         PlaybackToolControl.FAST_START,
         PlaybackToolControl.KID_LOCK,
-        -> RenderSecondaryToolTile(control, controls.toggles, modifier, onCloseSheet)
+        -> RenderSecondaryToolTile(control, controls.toggles, controls.fastStartCounts, modifier, onCloseSheet)
     }
 }
 
@@ -129,6 +130,7 @@ private fun RenderPlaybackToolControl(
 internal fun RenderSecondaryToolTile(
     control: PlaybackToolControl,
     toggles: PlaybackToggles,
+    fastStartCounts: Boolean,
     modifier: Modifier = Modifier,
     onCloseSheet: () -> Unit = {},
 ) {
@@ -138,7 +140,7 @@ internal fun RenderSecondaryToolTile(
         PlaybackToolControl.REPEAT ->
             RepeatTile(toggles.repeatMode, toggles.onSetRepeatMode, modifier, toggles.repeatOptions)
         PlaybackToolControl.FAST_START ->
-            FastStartTile(toggles.sabrPlayback, toggles.onSetSabrPlayback, modifier)
+            FastStartTile(toggles.sabrPlayback, fastStartCounts, toggles.onSetSabrPlayback, modifier)
         PlaybackToolControl.KID_LOCK -> toggles.onKidLock?.let { lock ->
             KidLockTile(
                 onLock = {
@@ -192,18 +194,23 @@ private fun RenderSheetActionControl(
 }
 
 @Composable
-internal fun QualityTile(quality: QualityControl, modifier: Modifier = Modifier) {
+internal fun QualityTile(quality: QualityControl, there: QualityThere?, modifier: Modifier = Modifier) {
     if (quality.options.size <= 1) return
-    val current = quality.options.firstOrNull { it.id == quality.selectedId } ?: quality.options.first()
+    val best = stringResource(R.string.quality_best_there)
+    val current = when (there) {
+        null -> quality.options.firstOrNull { it.id == quality.selectedId } ?: quality.options.first()
+        else -> quality.options.firstOrNull { it.height == there.atMost }
+    }
     PickerTile(
         icon = Icons.Outlined.HighQuality,
         label = stringResource(R.string.quality),
         current = current,
-        options = quality.options,
-        optionLabel = { it.label },
-        onSelect = { quality.onSelect(it.id) },
-        active = quality.selectedId != null,
+        options = if (there == null) quality.options else listOf(null) + quality.options,
+        optionLabel = { it?.label ?: best },
+        onSelect = { picked -> if (picked == null) quality.onBestThere() else quality.onSelect(picked.id) },
+        active = if (there == null) quality.selectedId != null else there.isLit,
         modifier = modifier,
+        note = there?.words(),
     )
 }
 
@@ -226,10 +233,10 @@ internal fun AudioTrackTile(quality: QualityControl, modifier: Modifier = Modifi
 }
 
 @Composable
-internal fun SubtitleTile(settings: VideoSettings, modifier: Modifier = Modifier, there: ChoiceThere? = null) {
+internal fun SubtitleTile(settings: VideoSettings, there: ChoiceThere?, modifier: Modifier = Modifier) {
     if (settings.subtitles.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    val active = settings.subtitles.any { it.languageCode == settings.subtitleLanguage }
+    val active = settings.shownCaptions != null
     val chosen = settings.chosenCaptions()
     LogWhatItSays("captions", chosen, there)
     Box(modifier) {

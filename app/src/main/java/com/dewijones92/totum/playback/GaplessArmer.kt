@@ -1,6 +1,10 @@
 package com.dewijones92.totum.playback
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.Asked
+import com.dewijones92.totum.data.targets.PlayerFeature
+import com.dewijones92.totum.data.targets.gives
+import com.dewijones92.totum.data.targets.whyNot
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
@@ -68,6 +72,11 @@ internal class GaplessArmer(
         triedFor = state.itemId to next.item.id
         val onMetered = line.metered()
         val remaining = state.durationMs?.minus(state.positionMs)
+        val device = state.sending
+        if (device?.gives(PlayerFeature.NO_GAP, Asked(state.speed, ofThePi = false))?.whyNot != null) {
+            Diag.log("gapless", "dewidebug ${next.item.id.value} waits its turn: ${device.to.way} takes one at a time")
+            return
+        }
         Diag.log(
             "gapless",
             "${remaining}ms left of ${state.itemId.value} — getting ${next.item.id.value} in line " +

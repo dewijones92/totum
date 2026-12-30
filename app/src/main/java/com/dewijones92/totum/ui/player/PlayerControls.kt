@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.targets.PlayerFeature
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SleepTimerState
@@ -67,8 +68,20 @@ internal data class PlayerControlAvailability(
     val hasLock: Boolean = false,
 )
 
+/** What a control asks of whatever plays the item, so that it can say when that is not given (ADR 362). */
+internal sealed interface AsksFor {
+    data class Feature(val feature: PlayerFeature) : AsksFor
+
+    data class Nothing(val reason: String) : AsksFor
+}
+
+private val WORKS_EVERYWHERE = AsksFor.Nothing("every player starts, stops and goes to a place")
+private val DONE_BY_THIS_PHONE = AsksFor.Nothing("this phone does it, whatever plays the item")
+
 internal sealed interface PlayerControl {
     val fullscreenPlacement: FullscreenPlacement
+
+    val asksFor: AsksFor
 
     fun isAvailable(availability: PlayerControlAvailability): Boolean
 
@@ -95,6 +108,12 @@ internal enum class StageControl(override val fullscreenPlacement: FullscreenPla
     SWIPES_SWITCH(FullscreenPlacement.OverlayBar),
     ;
 
+    override val asksFor: AsksFor
+        get() = when (this) {
+            TRANSPORT, SEEK_BAR -> WORKS_EVERYWHERE
+            DISMISS, FULLSCREEN, GESTURE_LOCK, SWIPES_SWITCH -> DONE_BY_THIS_PHONE
+        }
+
     override fun isAvailable(availability: PlayerControlAvailability): Boolean = when (this) {
         DISMISS, TRANSPORT, SEEK_BAR, FULLSCREEN -> true
         GESTURE_LOCK, SWIPES_SWITCH -> availability.hasLock
@@ -111,6 +130,16 @@ internal enum class SoundSpeedControl(override val fullscreenPlacement: Fullscre
     VOLUMES(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.SOUND_AND_SPEED)),
     ;
 
+    override val asksFor: AsksFor
+        get() = when (this) {
+            SPEED -> AsksFor.Feature(PlayerFeature.SPEED)
+            SKIP_SILENCE -> AsksFor.Feature(PlayerFeature.SKIP_SILENCE)
+            VOLUME_BOOST -> AsksFor.Feature(PlayerFeature.BOOST)
+            AUDIO_TRACK -> AsksFor.Feature(PlayerFeature.SOUND_TRACK)
+            LISTEN_WATCH -> AsksFor.Feature(PlayerFeature.LISTEN_OR_WATCH)
+            SINGER, VOLUMES -> AsksFor.Nothing("a karaoke song is another file for each, and any player takes a file")
+        }
+
     override fun isAvailable(availability: PlayerControlAvailability): Boolean = when (this) {
         SPEED, SKIP_SILENCE, VOLUME_BOOST -> true
         AUDIO_TRACK -> availability.hasAudioTrackChoices
@@ -124,6 +153,12 @@ internal enum class PictureCaptionControl(override val fullscreenPlacement: Full
     QUALITY(FullscreenPlacement.OverlayAndSheet(FullscreenControlGroup.PICTURE_AND_CAPTIONS)),
     SUBTITLES(FullscreenPlacement.OverlayAndSheet(FullscreenControlGroup.PICTURE_AND_CAPTIONS)),
     ;
+
+    override val asksFor: AsksFor
+        get() = when (this) {
+            QUALITY -> AsksFor.Feature(PlayerFeature.QUALITY)
+            SUBTITLES -> AsksFor.Feature(PlayerFeature.CAPTIONS)
+        }
 
     override fun isAvailable(availability: PlayerControlAvailability): Boolean = when (this) {
         QUALITY -> availability.hasQualityChoices
@@ -141,6 +176,14 @@ internal enum class PlaybackToolControl(override val fullscreenPlacement: Fullsc
     KID_LOCK(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.PLAYBACK_AND_TOOLS)),
     ;
 
+    override val asksFor: AsksFor
+        get() = when (this) {
+            AUTO_PLAY_NEXT -> AsksFor.Feature(PlayerFeature.AUTO_PLAY_NEXT)
+            FAST_START -> AsksFor.Feature(PlayerFeature.FAST_START)
+            SLEEP_TIMER, REPEAT -> AsksFor.Nothing("whoever keeps the queue does it, this phone or the Pi")
+            SAVE_MOMENT, TRAIL, KID_LOCK -> DONE_BY_THIS_PHONE
+        }
+
     override fun isAvailable(availability: PlayerControlAvailability): Boolean = when (this) {
         SLEEP_TIMER, REPEAT, AUTO_PLAY_NEXT, FAST_START -> true
         SAVE_MOMENT -> availability.hasMoments
@@ -156,6 +199,12 @@ internal enum class SheetActionControl(override val fullscreenPlacement: Fullscr
     CAST(FullscreenPlacement.ControlsSheetHeader),
     MORE_OPTIONS(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.ACTIONS)),
     ;
+
+    override val asksFor: AsksFor
+        get() = when (this) {
+            CHAPTERS -> WORKS_EVERYWHERE
+            WATCH_ACTIONS, PLAY_ON_SCREEN, CAST, MORE_OPTIONS -> DONE_BY_THIS_PHONE
+        }
 
     override fun isAvailable(availability: PlayerControlAvailability): Boolean = when (this) {
         CHAPTERS -> availability.hasChapters
@@ -217,6 +266,9 @@ internal data class PlayerSurfaceControls(
     /** Null when there are no words to sing, or a picture is showing that has them. */
     val onSing: (() -> Unit)? = null,
 ) {
+    /** Fast start is one way to fetch a YouTube video for this phone, and does nothing for anything else. */
+    val fastStartCounts: Boolean get() = state.sending == null && quality.streamsFromYouTube
+
     fun availability(
         hasTrail: Boolean = false,
         hasMoments: Boolean = false,

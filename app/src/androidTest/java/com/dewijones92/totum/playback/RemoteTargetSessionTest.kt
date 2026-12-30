@@ -306,7 +306,13 @@ class RemoteTargetSessionTest {
             duration = null,
         )
         instrumentation.runOnMainSync {
-            app.container.playbackController.play(item, kind = MediaKind.PODCAST, localPath = file.absolutePath)
+            app.container.playbackController.play(
+                item,
+                kind = MediaKind.PODCAST,
+                localPath = file.absolutePath,
+                skipSegments = emptyList(),
+                subtitles = emptyList(),
+            )
         }
         waitFor("the phone's own item to start") {
             app.container.playbackController.state.value?.let { it.itemId == item.id && it.isPlaying } == true

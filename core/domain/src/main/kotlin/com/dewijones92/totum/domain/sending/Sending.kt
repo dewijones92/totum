@@ -21,11 +21,15 @@ public data class Sending(
     val fetched: Fetched? = null,
     val tried: List<Tried> = emptyList(),
     val without: List<Without> = emptyList(),
+    /** The ones that are switched on, when the device was given them. */
+    val captions: Captions? = null,
     val startedAtMs: Long = 0,
     val playedAfterMs: Long? = null,
     val saidAtMs: Long = 0,
     /** What may be chosen for the sound of the film, for this device from now on. Null when there is no choice. */
     val soundOffer: SoundOffer? = null,
+    /** The languages that a new sending could show on this device. Empty where it lists them itself, or has none. */
+    val captionOffer: List<String> = emptyList(),
     /** Chosen while it plays, and not heard on the device yet. */
     val newChoice: NewChoice? = null,
 )
@@ -160,7 +164,15 @@ public data class Tried(
 public data class Without(val extra: Extra = Extra.UNKNOWN, val why: Why = Why())
 
 @Serializable
-public enum class Extra { BOOST, SILENCE_SKIPPING, SPEED, SEGMENT_SKIPS, UNKNOWN }
+public enum class Extra { BOOST, SILENCE_SKIPPING, SPEED, SEGMENT_SKIPS, CAPTIONS, UNKNOWN }
+
+/** They lie [beside] the film in a file of their own, or in its pieces. What was not [fetched] is not shown. */
+@Serializable
+public data class Captions(
+    val language: String? = null,
+    val beside: Boolean = false,
+    val fetched: Boolean = false,
+)
 
 @Serializable
 public data class Why(val reason: Reason = Reason.UNKNOWN, val said: Said? = null)
@@ -185,6 +197,9 @@ public enum class Reason {
     /** The picture was asked for and did not come, or it was given up on because it did not keep up. */
     PICTURE_COULD_NOT_BE_LOADED,
     ONLY_THE_SOUND_IS_SAVED,
+
+    /** They lie in the film, and are taken out of it for the next time it is sent. */
+    CAPTIONS_ARE_BEING_SAVED,
     THE_ORIGINAL_IS_SENT,
     NOT_FOUND,
     DID_NOT_CONNECT,

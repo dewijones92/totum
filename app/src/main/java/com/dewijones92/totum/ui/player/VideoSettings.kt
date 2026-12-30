@@ -22,9 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.dewijones92.totum.R
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SubtitleChoice
+import com.dewijones92.totum.playback.cast.CaptionPick
 
 /** Quality, speed and subtitles for the on-video overlay, bundled so the stage keeps one parameter. */
 data class VideoSettings(
@@ -32,11 +35,16 @@ data class VideoSettings(
     val speed: Float,
     val onSetSpeed: (Float) -> Unit,
     val subtitles: List<SubtitleChoice> = emptyList(),
-    /** Language showing, or null for off. */
+    /** The language that is asked for, or null for off. [shownCaptions] is what this item gives for it. */
     val subtitleLanguage: String? = null,
     val onSetSubtitleLanguage: (String?) -> Unit = {},
     val castDeviceName: String? = null,
 ) {
+    /** Null when captions are off, and when this item has none for the language that is asked for. */
+    val shownCaptions: SubtitleChoice? = subtitleLanguage
+        ?.let { wanted -> CaptionPick.shown(subtitles.map { it.languageCode }, wanted) }
+        ?.let(subtitles::get)
+
     companion object {
         val None: VideoSettings = VideoSettings(QualityControl.None, 1f, {})
     }
@@ -70,13 +78,15 @@ internal fun rememberVideoSettings(
  * picture you're looking at, and in fullscreen there is no "beneath the player" at all, so
  * a control that lives below is a control you lose exactly when you most want it. Living
  * in the auto-hiding overlay means one implementation serves inline and fullscreen.
+ *
+ * It is on this phone's own picture, so nothing stands between a choice and what is shown.
  */
 @Composable
 internal fun VideoSettingsControls(settings: VideoSettings, modifier: Modifier = Modifier) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
         SpeedMenu(settings)
         if (settings.quality.audioTracks.size > 1) AudioTrackMenu(settings.quality)
-        if (settings.subtitles.isNotEmpty()) SubtitleMenu(settings)
+        if (settings.subtitles.isNotEmpty()) SubtitleMenu(settings, there = null)
         if (settings.quality.options.size > 1) QualityMenu(settings.quality)
     }
 }
@@ -86,10 +96,11 @@ internal fun VideoSettingsControls(settings: VideoSettings, modifier: Modifier =
  * where the thumb already is rather than at the bottom of a list of languages.
  */
 @Composable
-internal fun SubtitleMenu(settings: VideoSettings, there: ChoiceThere? = null) {
+internal fun SubtitleMenu(settings: VideoSettings, there: ChoiceThere?) {
     var open by remember { mutableStateOf(false) }
-    val on = settings.subtitleLanguage != null && there.counts
-    IconButton(onClick = { open = true }) {
+    val on = settings.shownCaptions != null && there.counts
+    val shown = if (on) settings.chosenCaptions() else stringResource(R.string.subtitles_off)
+    IconButton(onClick = { open = true }, modifier = Modifier.semantics { stateDescription = shown }) {
         Icon(
             if (on) Icons.Filled.ClosedCaption else Icons.Outlined.ClosedCaptionOff,
             contentDescription = stringResource(R.string.subtitles),
@@ -113,7 +124,7 @@ internal fun WhereTheCaptionsAre(settings: VideoSettings, there: ChoiceThere?, m
 
 @Composable
 internal fun VideoSettings.chosenCaptions(): String =
-    subtitles.firstOrNull { it.languageCode == subtitleLanguage }?.label ?: stringResource(R.string.subtitles_off)
+    shownCaptions?.label ?: stringResource(R.string.subtitles_off)
 
 @Composable
 internal fun SubtitleChoices(settings: VideoSettings, expanded: Boolean, onDismiss: () -> Unit) {
@@ -131,7 +142,7 @@ internal fun SubtitleChoices(settings: VideoSettings, expanded: Boolean, onDismi
                 onDismiss()
                 settings.onSetSubtitleLanguage(null)
             },
-            trailingIcon = { SelectedMark(settings.subtitleLanguage == null) },
+            trailingIcon = { SelectedMark(settings.shownCaptions == null) },
         )
         settings.subtitles.forEach { track ->
             DropdownMenuItem(
@@ -140,7 +151,7 @@ internal fun SubtitleChoices(settings: VideoSettings, expanded: Boolean, onDismi
                     onDismiss()
                     settings.onSetSubtitleLanguage(track.languageCode)
                 },
-                trailingIcon = { SelectedMark(track.languageCode == settings.subtitleLanguage) },
+                trailingIcon = { SelectedMark(track == settings.shownCaptions) },
             )
         }
     }

@@ -13,6 +13,7 @@ import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.CastTrack
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NoOriginal
@@ -111,6 +112,7 @@ internal class FirstReachableControl(
     private var seekRefusedHandler: (positionMs: Long, why: String) -> Unit = { _, _ -> }
     private var playsNowHandler: (playing: Boolean) -> Unit = {}
     private var startMissedHandler: (wantedMs: Long) -> Unit = {}
+    private var tracksHandler: () -> Unit = {}
 
     init {
         controls.forEach { (_, control) ->
@@ -119,6 +121,7 @@ internal class FirstReachableControl(
             control.onSeekRefused = { positionMs, why -> if (control === current) seekRefusedHandler(positionMs, why) }
             control.onPlaysNow = { playing -> if (control === current) playsNowHandler(playing) }
             control.onStartMissed = { wantedMs -> if (control === current) startMissedHandler(wantedMs) }
+            control.onTracks = { if (control === current) tracksHandler() }
         }
     }
 
@@ -140,6 +143,12 @@ internal class FirstReachableControl(
             startMissedHandler = value
         }
 
+    override var onTracks: () -> Unit
+        get() = tracksHandler
+        set(value) {
+            tracksHandler = value
+        }
+
     override var onEnded: (failed: Boolean) -> Unit
         get() = endedHandler
         set(value) {
@@ -155,6 +164,9 @@ internal class FirstReachableControl(
     override val way: SendWay get() = current.way
     override val format: CastFormat get() = current.format
     override val showsPictures: Boolean get() = current.showsPictures
+    override val listsCaptions: Boolean get() = current.listsCaptions
+    override val captionTracks: List<CastTrack> get() = current.captionTracks
+    override val activeCaption: Int? get() = current.activeCaption
     override val takesNone: NoOriginal? get() = current.takesNone
     override val showsStills: Boolean get() = current.showsStills
     override val keepsAddressesPrivate: Boolean get() = current.keepsAddressesPrivate
@@ -195,6 +207,8 @@ internal class FirstReachableControl(
     override val saysItTakes: String? get() = current.saysItTakes
 
     override val whyFailed: WhyItFailed? get() = current.whyFailed
+
+    override fun captions(trackId: Int?) = current.captions(trackId)
 
     override fun pause(paused: Boolean) = current.pause(paused)
 

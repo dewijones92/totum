@@ -115,7 +115,14 @@ class AJumpDuringARestartIsKeptTest {
     @Test
     fun aJumpAfterAStartThatLoadedNothingIsKept(): Unit = runBlocking<Unit>(Dispatchers.Main) {
         val nothing = File(context.cacheDir, "not-there.wav").absolutePath
-        controller.play(item, MediaKind.PODCAST, localPath = nothing, startPositionMs = PLACE_MS)
+        controller.play(
+            item,
+            MediaKind.PODCAST,
+            localPath = nothing,
+            startPositionMs = PLACE_MS,
+            skipSegments = emptyList(),
+            subtitles = emptyList(),
+        )
         awaitThat("it did not fail") { controller.player?.playerError != null }
 
         controller.seekTo(JUMP_MS)
@@ -164,7 +171,7 @@ class AJumpDuringARestartIsKeptTest {
         val opens = CountDownLatch(1)
         RangedMediaServer(file.readBytes(), opens = opens).use { server ->
             val slow = item.copy(id = MediaItemId("slow"), title = "slow", mediaUrl = HttpUrl.of(server.url()))
-            controller.play(slow, MediaKind.PODCAST)
+            controller.play(slow, MediaKind.PODCAST, skipSegments = emptyList(), subtitles = emptyList())
             awaitThat("the player did not turn to it, or takes jumps before it has opened") {
                 val player = controller.player!!
                 player.currentMediaItem?.mediaId == slow.id.value &&
@@ -187,7 +194,14 @@ class AJumpDuringARestartIsKeptTest {
     }
 
     private fun start(at: Long) =
-        controller.play(item, MediaKind.PODCAST, localPath = file.absolutePath, startPositionMs = at)
+        controller.play(
+            item,
+            MediaKind.PODCAST,
+            localPath = file.absolutePath,
+            startPositionMs = at,
+            skipSegments = emptyList(),
+            subtitles = emptyList(),
+        )
 
     private suspend fun assertStartsAt(positionMs: Long) {
         val line = "starts at ${positionMs}ms: jumped there during its start, which had taken the place ${PLACE_MS}ms"

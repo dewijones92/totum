@@ -100,6 +100,9 @@ public interface CastControl : TakesFiles {
         get() = false
         set(value) {}
     public fun captions(trackId: Int?) {}
+
+    /** Whether it tells which captions it has and changes them while it plays. Others get the item once more. */
+    public val listsCaptions: Boolean get() = false
     public val captionTracks: List<CastTrack> get() = emptyList()
     public val activeCaption: Int? get() = null
     public var onTracks: () -> Unit

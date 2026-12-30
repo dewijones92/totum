@@ -6,6 +6,9 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Sending
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -91,6 +94,21 @@ class GaplessArmerOnACastTest {
         armer().consider(state(positionMs = position, onCast = true, bufferedMs = 0))
 
         assertEquals(listOf("b"), arms)
+    }
+
+    @Test
+    fun `it is put in line only on a device that can line it up`() = runTest {
+        val inTime = state(positionMs = DURATION_MS - GaplessArmer.LEAD_MS + 1_000, onCast = true)
+        val lineUp = SendWay.entries.filter { way ->
+            arms.clear()
+            armed = null
+            val sending = Sending(to = Receiver("Plain TV", way))
+            armer().consider(inTime.copy(sending = sending))
+            arms.isNotEmpty()
+        }
+
+        val expected = listOf(SendWay.CHROMECAST, SendWay.UNKNOWN)
+        assertEquals("where it is not known, it is tried as before", expected, lineUp)
     }
 
     @Test

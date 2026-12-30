@@ -9,7 +9,21 @@ internal class FilmSubtitles(private val tools: MediaTools?) {
 
     private val preparing = ConcurrentHashMap.newKeySet<String>()
 
-    fun inside(videoUrl: String?, mediaId: String): List<CastSubtitleSource> {
+    /** With its own after the ones that lie beside it. One that has them already stays as it is. */
+    fun addedTo(item: CastItem): CastItem {
+        val film = item.wholeAddress()?.takeUnless { item.listening || it.startsWith("http") } ?: return item
+        return item.copy(subtitles = addedTo(item, film))
+    }
+
+    fun addedTo(item: CastItem, videoUrl: String?): List<CastSubtitleSource> =
+        item.subtitles + inside(videoUrl, item.mediaId).filter { own ->
+            item.subtitles.none { it.location == own.location }
+        }
+
+    fun isBeingSaved(item: CastItem): Boolean =
+        item.wholeAddress()?.let { File(CastStreamServer.pathOf(it)).path in preparing } == true
+
+    private fun inside(videoUrl: String?, mediaId: String): List<CastSubtitleSource> {
         val tools = tools ?: return emptyList()
         if (videoUrl?.startsWith("http") == true) {
             Diag.log(

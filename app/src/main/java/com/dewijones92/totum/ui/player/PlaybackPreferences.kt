@@ -56,8 +56,8 @@ internal fun speedLabel(speed: Float): String =
 internal fun SkipSilenceTile(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
+    there: ChoiceThere?,
     modifier: Modifier = Modifier,
-    there: ChoiceThere? = null,
 ) {
     LogWhatItSays("skip silences", if (checked) "on" else "off", there)
     ToggleTile(
@@ -92,15 +92,21 @@ internal fun AutoPlayNextTile(checked: Boolean, onChange: (Boolean) -> Unit, mod
 // Experimental, and labelled as such: a ~150ms start against 2-4s, but SABR is asked for a
 // media time rather than a byte offset so it cannot seek yet.
 @Composable
-internal fun FastStartTile(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+internal fun FastStartTile(
+    checked: Boolean,
+    counts: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     ToggleTile(
         Icons.Outlined.Bolt,
         stringResource(R.string.sabr_playback),
         checked,
         onChange,
         modifier,
-        detail = stringResource(R.string.sabr_playback_detail),
+        detail = stringResource(if (counts) R.string.sabr_playback_detail else R.string.sabr_playback_not_here),
         disabledReason = unavailableReason(PlayerFeature.FAST_START),
+        lit = checked && counts,
     )
 }
 
@@ -192,8 +198,8 @@ internal fun VolumeBoost.labelRes(): Int = when (this) {
 internal fun SpeedTile(
     speed: Float,
     onSetSpeed: (Float) -> Unit,
+    there: ChoiceThere?,
     modifier: Modifier = Modifier,
-    there: ChoiceThere? = null,
 ) {
     LogWhatItSays("speed", speedLabel(speed), there)
     PickerTile(

@@ -22,7 +22,7 @@ class FakePlaybackControllerTest {
 
     @Test
     fun `play exposes the item as playing`() {
-        controller.play(episode)
+        controller.play(episode, skipSegments = emptyList(), subtitles = emptyList())
 
         val state = checkNotNull(controller.state.value)
         assertEquals(episode.id, state.itemId)
@@ -33,7 +33,7 @@ class FakePlaybackControllerTest {
 
     @Test
     fun `toggle flips playing state`() {
-        controller.play(episode)
+        controller.play(episode, skipSegments = emptyList(), subtitles = emptyList())
         controller.togglePlayPause()
         assertEquals(false, controller.state.value?.isPlaying)
         controller.togglePlayPause()
@@ -47,7 +47,7 @@ class FakePlaybackControllerTest {
             while (!stop.get()) controller.setPlayReason(episode.id, PlayReason.RepeatOne)
         }
         try {
-            repeat(20_000) { controller.play(episode) }
+            repeat(20_000) { controller.play(episode, skipSegments = emptyList(), subtitles = emptyList()) }
         } finally {
             stop.set(true)
             writer.join()

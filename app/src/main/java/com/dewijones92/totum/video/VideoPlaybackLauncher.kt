@@ -79,7 +79,7 @@ class VideoPlaybackLauncher(
     private val onResolved: (MediaItem) -> Unit = {},
     private val background: CoroutineScope? = null,
     private val onPlayBegun: () -> Unit = {},
-    private val sidecarSubtitles: suspend (MediaItem) -> List<SubtitleTrack> = { emptyList() },
+    val captionsBeside: CaptionsBeside = CaptionsBeside(),
     private val playedOn: () -> PlayedOn? = { null },
     private val playbackSpeed: () -> Float = { 1f },
     private val decodeLimits: DecodeLimits = DecodeLimits(),
@@ -103,6 +103,9 @@ class VideoPlaybackLauncher(
         val audioTracks: List<AudioTrackTag> = emptyList(),
         /** The track playing — null until one is chosen by hand, meaning "the preferred one". */
         val audioLanguage: String? = null,
+        val atMostThere: Int? = null,
+        /** It was looked up at YouTube, so Fast start had a say in how. */
+        val streamsFromYouTube: Boolean = false,
     )
 
     private val _quality = MutableStateFlow(QualityState())
@@ -214,7 +217,7 @@ class VideoPlaybackLauncher(
             "${item.id.value} streams directly [picture=$picture listening=$listening " +
                 "pictureTrackOff=$withoutPicture streamHasPicture=${route.picture}]",
         )
-        val subtitles = if (withoutPicture) emptyList() else sidecarSubtitles(item)
+        val subtitles = captionsBeside.of(route, queued, withoutPicture)
         if (request != latestRequest.get()) {
             Diag.log(
                 "playback",
@@ -226,6 +229,7 @@ class VideoPlaybackLauncher(
         playback.play(
             item,
             queued.pillar,
+            skipSegments = emptyList(),
             subtitles = subtitles,
             startPositionMs = startPositionMs,
             audioOnly = withoutPicture,
@@ -233,9 +237,10 @@ class VideoPlaybackLauncher(
         )
     }
 
-    private fun VideoResolver.Resolved.castLadder(): List<VideoRung> =
-        qualities.flatMap { it.frameRateRungs + it.alternates }.filter { it.audioUrl != null }
-            .map { VideoRung(it.videoUrl, it.height, it.codec, it.fps) }
+    private fun VideoResolver.Resolved.castLadder(): List<VideoRung> = ladderForADevice(atMostThere())
+
+    /** The height picked by hand while the device that plays now played. Null for no limit, and on this phone. */
+    fun atMostThere(): Int? = choices.atMostOn(playback.castDevice.value)
 
     private fun switchState(picture: Picture, listening: Boolean) =
         QualityState(canListen = picture == Picture.YES, listening = listening && picture != Picture.NO)
@@ -313,6 +318,7 @@ class VideoPlaybackLauncher(
             audioUrl = audioUrl,
             subtitles = captionsFor(resolved, url),
             audioOnly = !wantsPicture,
+            videoLadder = if (wantsPicture) resolved.castLadder() else emptyList(),
             pinnedPicture = chosen?.pinnedPicture.takeIf { wantsPicture },
         )
         return true
@@ -531,6 +537,8 @@ class VideoPlaybackLauncher(
             listening = audioOnly,
             audioTracks = resolved.audioTracks,
             audioLanguage = resolved.audioLanguage,
+            atMostThere = atMostThere(),
+            streamsFromYouTube = true,
         )
         // The one line that says, after the fact, WHICH LANGUAGE was handed to the player. The
         // resolve line could not: it named the audio-only pick while a muxed stream chosen by a
@@ -741,6 +749,18 @@ class VideoPlaybackLauncher(
         playVideoQuality(resolved, whereWeAre())
     }
 
+    /** Sends the video again with the best picture up to [height], or the best there is without one. */
+    fun sendAtMost(height: Int?) {
+        val resolved = current ?: return
+        val device = playback.castDevice.value ?: return
+        choices.chooseHeightOn(device, height)
+        _quality.update { it.copy(listening = false, atMostThere = height) }
+        val onThePhone = playingQuality(resolved) ?: resolved.qualities.firstOrNull() ?: return
+        playQuality(resolved, onThePhone)
+    }
+
+    suspend fun followTheDevice(): Unit = playback.castDevice.collect(choices::playsOn)
+
     /**
      * Switches the current video to another quality, replaying from where it
      * is now (the playback controller restores the saved position). No-op if
@@ -749,6 +769,7 @@ class VideoPlaybackLauncher(
     fun selectQuality(id: String) {
         val resolved = current ?: return
         val quality = resolved.qualities.firstOrNull { it.id == id } ?: return
+        if (playback.castDevice.value != null) return sendAtMost(quality.height)
         // Remembered, so the next video in the queue opens at the height you asked for.
         choices.chooseHeight(quality.height)
         val dropped = ceilings.forget(resolved.item.id.value)

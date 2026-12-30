@@ -6,14 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.targets.PlayerFeature
 import com.dewijones92.totum.playback.VolumeBoost
 
 @Composable
 internal fun BoostTile(
     boost: VolumeBoost,
     onSetBoost: (VolumeBoost) -> Unit,
+    there: ChoiceThere?,
     modifier: Modifier = Modifier,
-    there: ChoiceThere? = null,
 ) {
     LogWhatItSays("boost", boost.name, there)
     PickerTile(
@@ -26,6 +27,7 @@ internal fun BoostTile(
         onSelect = onSetBoost,
         active = boost != VolumeBoost.OFF && there.counts,
         modifier = modifier,
+        disabledReason = unavailableReason(PlayerFeature.BOOST),
         note = there?.words(stringResource(boost.labelRes())),
     )
 }

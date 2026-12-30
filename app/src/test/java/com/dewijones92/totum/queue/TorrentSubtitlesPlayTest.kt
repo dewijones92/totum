@@ -13,6 +13,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.video.CaptionsBeside
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -57,7 +58,7 @@ class TorrentSubtitlesPlayTest {
             controller,
             FakeYouTubeWatchHistory(),
             InMemoryPlayHistoryStore(),
-            sidecarSubtitles = { subtitles.forItem(it) },
+            captionsBeside = CaptionsBeside(inAFile = { subtitles.forItem(it) }),
         ),
         scope = CoroutineScope(dispatcher),
         audioPreferred = { audioPreferred },

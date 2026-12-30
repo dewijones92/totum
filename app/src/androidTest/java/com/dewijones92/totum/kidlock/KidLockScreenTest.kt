@@ -30,7 +30,10 @@ class KidLockScreenTest {
         var playerClosed = 0
         compose.setContent {
             TotumTheme {
-                SecondaryControls(PlaybackToggles(onKidLock = { container.kidLock.lock("test tile") }))
+                SecondaryControls(
+                    PlaybackToggles(onKidLock = { container.kidLock.lock("test tile") }),
+                    fastStartCounts = true,
+                )
                 TopLayers(container, still = false) { playerClosed++ }
             }
         }

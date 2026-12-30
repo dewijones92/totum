@@ -49,6 +49,12 @@ public data class CastItem(
 
 public fun CastItem.soundOnly(): CastItem = copy(listening = true, ladder = emptyList())
 
+/** A limit leaves the picture of the phone out of [CastItem.ladder], so no other way may send that one either. */
+public fun CastItem.withinItsLadder(): CastItem = when {
+    separateAudioUrl == null || ladder.isEmpty() || ladder.any { it.url == uri } -> this
+    else -> copy(uri = ladder.maxBy { it.height }.url)
+}
+
 public class OpenedCast(public val token: String, public val file: String)
 
 /** The sound that is made here for a device. [cuts] is null where silences are never cut, as beside a picture. */
@@ -57,6 +63,8 @@ public data class SoundGiven(public val isAskedFor: Boolean, public val cuts: Bo
 /** The captions that are written into what a device was sent, and which of them it shows. Null for none. */
 public class CaptionsGiven(private val offered: List<CastSubtitleSource>, language: String?) {
     public val shown: Int? = shownFor(language)
+    public val languages: List<String>
+        get() = offered.map { CaptionPick.normal(it.language.orEmpty()).ifEmpty { CaptionPick.NOT_SAID } }.distinct()
     public fun shownFor(language: String?): Int? = HlsPlaylist.defaultSubtitleIndex(offered, language)
 }
 
@@ -397,7 +405,8 @@ public class CastStreamServer(
     public fun sourceTrouble(mediaId: String): WhyItFailed? =
         latest[mediaId]?.let { ways.trouble(it.item, url = "") }
 
-    public fun walk(wanted: WantedThere): SendingWalk = SendingWalk(wanted, ways, memory)
+    public fun walk(wanted: WantedThere): SendingWalk =
+        SendingWalk(wanted.of(inTheFilm.addedTo(wanted.item)), ways, memory)
 
     public fun chooseSound(receiver: String, choice: SoundSent): Unit = memory.choose(receiver, choice)
 
@@ -410,6 +419,7 @@ public class CastStreamServer(
             return originals.give(look, wanted.receiver, random.token(), again = mediaId in movingOn).also {
                 latest.remove(mediaId)
                 host.hold(true)
+                tellOfCaptions(look.item)
             }
         }
 
@@ -499,7 +509,7 @@ public class CastStreamServer(
         val subtitles = if (cuts) {
             emptyList()
         } else {
-            item.subtitles + inTheFilm.inside(videoUrl, item.mediaId)
+            inTheFilm.addedTo(item, videoUrl)
         }
 
         val mayBeConverted = mayConvert != null
@@ -578,7 +588,10 @@ public class CastStreamServer(
             if (mayGoAsItIs && !hasAPicture) videoUrl?.let(::pickVideo)
             sound.refuseUnless(hasAPicture)
             prepared = true
-            ifLatest { facts.madeReady(item.mediaId, sentPicture(), sentSound()) }
+            ifLatest {
+                facts.madeReady(item.mediaId, sentPicture(), sentSound(), captionsOn())
+                if (hasAPicture) tellOfCaptions(item)
+            }
             Diag.log(
                 "cast",
                 "session $token ready: ${item.mediaId} " +
@@ -991,6 +1004,9 @@ public class CastStreamServer(
         private fun defaultSubtitleIndex(): Int? =
             HlsPlaylist.defaultSubtitleIndex(subtitles, item.defaultSubtitleLanguage)
 
+        private fun captionsOn(): CastSubtitleSource? =
+            item.defaultSubtitleLanguage?.let { defaultSubtitleIndex() }?.let(subtitles::get)
+
         fun hls(what: String): String? {
             val picture = hlsPicture()
             val text = when {
@@ -1082,7 +1098,7 @@ public class CastStreamServer(
     }
 
     private fun sourcesFor(item: CastItem): Sources? =
-        sourcesOf(item.lookedAt(lookMs)).also { if (it == null) facts.givenAsItIs(item.mediaId) }
+        sourcesOf(item.lookedAt(lookMs)).also { if (it == null) facts.givenAsItIs(item) }
 
     public fun urlFor(item: CastItem, format: CastFormat = CastFormat.DASH): String? {
         if (!resent.goesWithoutPicture(item.mediaId)) {
@@ -1099,7 +1115,7 @@ public class CastStreamServer(
         mayConvert: MayConvert? = null,
     ): String? {
         val manifest = LocalManifests.manifestAt(item.uri)
-        if (manifest == null && HlsRelay.needs(item.uri)) return relayHls(item)
+        if (manifest == null && HlsRelay.needs(item.uri)) return relayHls(item, format)
         val sources = if (manifest == null) sourcesFor(item) ?: return null else null
         val base = boundBase() ?: run {
             Diag.warn("cast", "${item.mediaId}: no address the TV can reach (not on Wi-Fi?); given as it is")
@@ -1121,14 +1137,16 @@ public class CastStreamServer(
         } else {
             live.openAsHls(item, manifest, base, random.token())
         }
-        return url?.also { facts.givenAsItIs(item.mediaId, relayed = true, again = item.mediaId in movingOn) }
+        return url?.also { facts.givenAsItIs(item, relayed = true, again = item.mediaId in movingOn) }
     }
 
     internal fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
-        val given = originals.open(item, owner, random.token(), boundBase(), takes)
+        val withItsOwn = inTheFilm.addedTo(item)
+        val given = originals.open(withItsOwn, owner, random.token(), boundBase(), takes)
         if (given is Original.Given) {
             latest.remove(item.mediaId)
             host.hold(true)
+            tellOfCaptions(withItsOwn)
         }
         return given
     }
@@ -1136,10 +1154,13 @@ public class CastStreamServer(
     public fun boostSwitched(mediaId: String): Unit = facts.boostSwitched(mediaId)
 
     override fun captionsOf(mediaId: String): CaptionsGiven? {
-        val session = latest[mediaId] ?: return originals.captionsOf(mediaId)
+        val session = latest[mediaId] ?: return originals.captionsOf(mediaId) ?: hlsCasts.captionsOf(mediaId)
         return CaptionsGiven(session.subtitles, session.item.defaultSubtitleLanguage)
             .takeIf { session.format != CastFormat.DASH && session.videoUrl != null && session.subtitles.isNotEmpty() }
     }
+
+    private fun tellOfCaptions(item: CastItem) =
+        facts.captionsToChoose(item, captionsOf(item.mediaId), inTheFilm.isBeingSaved(item))
 
     private fun noAddress(item: CastItem) {
         reach.noAddress()
@@ -1178,7 +1199,7 @@ public class CastStreamServer(
         return live.open(item.mediaId, manifest, base, random.token())
     }
 
-    private fun relayHls(item: CastItem): String? {
+    private fun relayHls(item: CastItem, format: CastFormat): String? {
         val base = boundBase() ?: run {
             Diag.warn("cast", "${item.mediaId}: no address the TV can reach (not on Wi-Fi?); given as it is")
             noAddress(item)
@@ -1187,8 +1208,9 @@ public class CastStreamServer(
         host.hold(true)
         val token = random.token()
         val meter = FetchedMeter(later, now) { soFar -> facts.about(item.mediaId) { copy(fetched = soFar) } }
-        hlsCasts.open(item.mediaId, token, item.uri, meter, item.subtitles, item.durationMs)
-        facts.givenAsItIs(item.mediaId, relayed = true)
+        hlsCasts.open(item, token, meter, toldWhileItPlays = format == CastFormat.DASH)
+        latest.remove(item.mediaId)
+        facts.givenAsItIs(item, relayed = true, captions = CaptionsGo.InThePieces)
         reach.handedOver(item.mediaId, token)
         val url = "$base/c/$token/${HlsRelay.ENTRY}"
         Diag.log(
@@ -1221,8 +1243,12 @@ public class CastStreamServer(
             what == HlsRelay.ENTRY -> {
                 failures.worked(mediaId)
                 facts.fetched(mediaId, what)
+                if (relay.leavesCaptionsOut) facts.captionsAreLeftOut(cast.item)
             }
-            else -> failures.goesOn(mediaId)
+            else -> {
+                failures.goesOn(mediaId)
+                if (SubtitleFiles.isText(what)) facts.fetched(mediaId, what)
+            }
         }
         return cast.meter.counting(reply, request)
     }

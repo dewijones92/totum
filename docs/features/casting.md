@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Casting
@@ -695,6 +695,10 @@ Skip silences, and the way they are cut, do the same where only the sound is sen
 Captions, another language or off, are sent again too for DLNA and AirPlay, where they are part of what is sent. A line below the TV's strip
 says how far they are. A Chromecast and the PC page are told while they play.
 
+The captions that are on go with an item the first time it is sent, also when you listened before you pressed Watch, and with the next item of the
+queue ([ADR 361](../adr/0361-the-captions-go-with-the-item.md)). The captions button is lit only when the TV was given them. Otherwise it says why not. In a
+report: `captions en beside it, fetched`, `… in its pieces, not fetched`, or `CAPTIONS` with the reason among what the TV does not get.
+
 Some choices do nothing on some devices, and the control says so (you can still press it, for this phone): the speed over DLNA and AirPlay, and
 above 2x on a Chromecast; Skip silences with a picture; captions in the Totum app on a TV; the boost with an original file or a live stream.
 
@@ -706,6 +710,19 @@ The kinds of segments to skip (Settings) count at once for what plays from this 
 - In a report: `<id>: boost … while it plays there: …`, `<id>: sent again, because …`, `the first piece of its sound is asked for,
   made with …`, `the new choice is there …ms after it was sent` or `the new choice is still not there after …ms`.
 - Not tried on a real TV. In CI the real app sends to a stand-in for a DLNA TV, and the sound that it fetches after the tap is measured.
+
+## Every button says what the device was given (2026-12-30, [ADR 362](../adr/0362-a-control-shows-what-was-given.md))
+
+A button is lit only when the device got what it stands for. Otherwise it says why not. You can still press it: that counts for this phone and for
+the next device.
+
+- **Quality:** what you pick while a TV plays is the most that this TV gets, also for the next video. `The best it can show` takes that away, and it
+  ends when you let the TV go. A quality picked on the phone does not limit a TV. The tile says what the TV plays.
+- **Captions** can be chosen on DLNA, AirPlay, Kodi and a browser, from the phone and from the Pi, also those that lie inside a film on this phone.
+  Another choice sends the film again from its place. The first time such a film is sent, its captions may still have to be taken out: the card says so.
+- **A film that the home server sends by itself** (when you are away from home) has no captions there, and the button says so.
+- **No gap** between two items only works on this phone and on a Chromecast. **Fast start** only counts for a YouTube video on this phone.
+- Not tried on a real TV.
 
 ## The next way when a device refuses (2026-12-28, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md))
 
@@ -733,7 +750,7 @@ Kodi, a PC page and a Totum TV. An item that no way plays is never marked as pla
 - **A photo** opened in Totum can go to the connected nearby device, from the same button as for a PC page: as the photo where the device takes
   one, otherwise as a film that stands still. What played there waits, paused at its place. Not to a Chromecast.
 - **Subtitles** go to a DLNA TV beside the original as a SubRip file when the TV says it reads them. When it does not and they are switched on,
-  the film goes in pieces, which carry them. Switching them on or off sends the film again from its place.
+  the film goes in pieces, which carry them, and so it does over AirPlay. Switching them on or off sends the film again from its place.
 - **Old films are converted too**: MPEG-2, as on a DVD, with the FFmpeg that is in the app, where the phone has no decoder of its own. Not yet: WMV,
   VC-1 and the file of a Video CD.
 - **H.264 in ten bits is converted before it is tried**, because many TVs show black for it and refuse nothing. Not for a Totum TV that lists ten bits.

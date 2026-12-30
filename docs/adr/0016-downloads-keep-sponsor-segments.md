@@ -2,7 +2,7 @@
 title: Downloads keep their sponsor segments; playback skips them live from the latest list
 kind: adr
 status: accepted
-updated: 2026-10-07
+updated: 2026-12-30
 ---
 
 # 16. Downloads keep their sponsor segments; playback skips them live from the latest list
@@ -46,3 +46,9 @@ chose **not cutting**, and to leave files already cut alone.
 ## Update 2026-12-24: targets skip too
 
 The same live skipping now happens on the TV and the speakers, by the Pi; see [ADR 259](0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md).
+
+## Update 2026-12-30: a copy at home skips too
+
+A video that the home server keeps goes the way of a plain stream, which brought no segments, so nothing was skipped. It now asks
+the same `SkipSegmentsOnDisk.again` as a changed setting does (ADR 351), by the video and not by the address at home, when it
+starts and before it waits in line.

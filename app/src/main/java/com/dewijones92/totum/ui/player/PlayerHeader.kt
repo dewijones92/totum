@@ -115,7 +115,7 @@ internal fun PlayerTopActions(onMore: (() -> Unit)?, onDark: Boolean = false) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SecondaryControls(toggles: PlaybackToggles) {
+internal fun SecondaryControls(toggles: PlaybackToggles, fastStartCounts: Boolean) {
     val availability = PlayerControlAvailability(hasKidLock = toggles.onKidLock != null)
     val controls = WindowedSecondaryControls.filter { it.isAvailable(availability) }
     // Wrapping, not scrolling: every control stays visible and reachable at any text size,
@@ -129,7 +129,7 @@ internal fun SecondaryControls(toggles: PlaybackToggles) {
     ) {
         controls.forEach { control ->
             key(control.name) {
-                RenderSecondaryToolTile(control, toggles, Modifier.weight(1f).fillMaxRowHeight())
+                RenderSecondaryToolTile(control, toggles, fastStartCounts, Modifier.weight(1f).fillMaxRowHeight())
             }
         }
         if (controls.size % TILES_PER_ROW != 0) Spacer(Modifier.weight(1f))

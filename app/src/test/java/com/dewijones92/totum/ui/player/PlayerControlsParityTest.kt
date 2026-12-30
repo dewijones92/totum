@@ -7,6 +7,8 @@ import com.dewijones92.totum.domain.Chapter
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.karaoke.SongPart
 import com.dewijones92.totum.karaoke.TrackVolumes
 import com.dewijones92.totum.playback.PlaybackState
@@ -225,6 +227,15 @@ class PlayerControlsParityTest {
 
     private fun volumes(onSet: (TrackVolumes?) -> Unit) =
         VolumesControl(TrackVolumes.AS_ON_THE_PAGE, false, SongPart.entries.toSet(), state = null, onSet = onSet)
+
+    @Test
+    fun `fast start counts only for a YouTube video that this phone plays`() {
+        val file = RecordingHarness().surfaceControls()
+        val video = file.copy(quality = file.quality.copy(streamsFromYouTube = true))
+        val onATv = video.copy(state = video.state.copy(sending = Sending(to = Receiver("Plain TV"))))
+
+        assertEquals(listOf(false, true, false), listOf(file, video, onATv).map { it.fastStartCounts })
+    }
 
     private inner class RecordingHarness {
         val controller = FakePlaybackController()

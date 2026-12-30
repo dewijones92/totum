@@ -49,7 +49,7 @@ class OtherKindsOfSegmentsAtOnceTest {
         val item = MediaItem(MediaItemId(id), SourceId("made-up"), "A talk", publishedAt = null, duration = null)
         val url = HttpUrl.of("https://example.com/$id")
         nowPlaying.value = PlayableItem(item, PlayHandle.Video(url))
-        controller.play(item, MediaKind.VIDEO, skipSegments = segments)
+        controller.play(item, MediaKind.VIDEO, skipSegments = segments, subtitles = emptyList())
     }
 
     @Test

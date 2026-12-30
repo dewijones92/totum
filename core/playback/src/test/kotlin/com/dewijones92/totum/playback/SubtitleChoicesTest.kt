@@ -35,6 +35,18 @@ class SubtitleChoicesTest {
     }
 
     @Test
+    fun `a TV that lists no tracks is offered what it can be sent, and one that lists its own is not`() {
+        val english = listOf(fetched("en", "English"))
+        val offered = listOf("en", "fr")
+        val french = SubtitleChoice("fr", "French (in the file)")
+
+        val there = subtitleChoices(english, inPlayer = emptyList(), offeredThere = offered)
+        assertEquals(listOf(SubtitleChoice("en", "English"), french), there)
+        val here = subtitleChoices(emptyList(), listOf(TextTrackSeen("en", null)), offered)
+        assertEquals(listOf(SubtitleChoice("en", "English (in the file)")), here)
+    }
+
+    @Test
     fun `a track with no language is still offered, once`() {
         val choices = subtitleChoices(emptyList(), listOf(TextTrackSeen(null, null), TextTrackSeen("und", null)))
 

@@ -130,7 +130,7 @@ class MarkUnplayedResetsProgressTest {
         val controller = FakePlaybackController()
         val byHand = HandPlayedProgressStore(InMemoryPlaybackProgressStore(), controller::resetToStart) {}
         controller.emitState(state(itemId))
-        controller.armNext(item(otherId), MediaKind.PODCAST)
+        controller.armNext(item(otherId), MediaKind.PODCAST, skipSegments = emptyList(), subtitles = emptyList())
 
         byHand.setPlayed(otherId, false)
 

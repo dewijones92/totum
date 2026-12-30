@@ -220,7 +220,14 @@ class ExsurgeTakeoverFlowTest {
                 instrumentation.runOnMainSync {
                     preferences.setRewindOnResume(false)
                     playback.setSkipSilence(false)
-                    playback.play(item, kind = kind, localPath = file.absolutePath, startPositionMs = 10_000)
+                    playback.play(
+                        item,
+                        kind = kind,
+                        localPath = file.absolutePath,
+                        startPositionMs = 10_000,
+                        skipSegments = emptyList(),
+                        subtitles = emptyList(),
+                    )
                 }
                 compose.waitUntil(10_000) { playback.state.value?.let { it.itemId == item.id && it.isPlaying } == true }
                 compose.waitUntil(10_000) { (playback.state.value?.positionMs ?: 0) >= PLAYED_BEFORE_PAUSE_MS }

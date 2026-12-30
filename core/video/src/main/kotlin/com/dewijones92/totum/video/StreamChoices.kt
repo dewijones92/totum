@@ -34,6 +34,27 @@ class StreamChoices(
     var height: Int? = null
         private set
 
+    private var onADevice: Pair<String, Int>? = null
+
+    /** The height chosen by hand while [device] played, which is the most that it gets. */
+    fun atMostOn(device: String?): Int? = onADevice?.takeIf { it.first == device }?.second
+
+    /** Null takes the limit away: the best that the device can show. */
+    fun chooseHeightOn(device: String, value: Int?) {
+        if (atMostOn(device) == value) return
+        onADevice = value?.let { device to it }
+        val most = value?.let { "at most ${it}p, with the next video there too" } ?: "the best it can show"
+        Diag.log("choices", "dewidebug quality on $device -> $most")
+    }
+
+    /** What was picked for a device ends when that device is let go. */
+    fun playsOn(device: String?) {
+        val (picked, height) = onADevice ?: return
+        if (picked == device) return
+        onADevice = null
+        Diag.log("choices", "dewidebug $picked was let go, and with it the pick of ${height}p")
+    }
+
     fun chooseAudio(languageCode: String) {
         if (audioLanguage == languageCode) return
         audioLanguage = languageCode

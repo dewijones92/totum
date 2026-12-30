@@ -137,10 +137,10 @@ public interface PlaybackController {
     public fun play(
         item: MediaItem,
         kind: MediaKind = MediaKind.VIDEO,
-        skipSegments: List<SkipSegment> = emptyList(),
+        skipSegments: List<SkipSegment>,
         localPath: String? = null,
         audioUrl: HttpUrl? = null,
-        subtitles: List<SubtitleTrack> = emptyList(),
+        subtitles: List<SubtitleTrack>,
         startPositionMs: Long = 0,
         audioOnly: Boolean = false,
         videoLadder: List<VideoRung> = emptyList(),
@@ -232,7 +232,7 @@ public interface PlaybackController {
         itemId: MediaItemId,
         url: HttpUrl,
         audioUrl: HttpUrl? = null,
-        subtitles: List<SubtitleTrack> = emptyList(),
+        subtitles: List<SubtitleTrack>,
     )
 
     public val armedNext: MediaItemId?
@@ -240,11 +240,12 @@ public interface PlaybackController {
     public fun armNext(
         item: MediaItem,
         kind: MediaKind = MediaKind.VIDEO,
-        skipSegments: List<SkipSegment> = emptyList(),
+        skipSegments: List<SkipSegment>,
         localPath: String? = null,
         audioUrl: HttpUrl? = null,
-        subtitles: List<SubtitleTrack> = emptyList(),
+        subtitles: List<SubtitleTrack>,
         audioOnly: Boolean = false,
+        videoLadder: List<VideoRung> = emptyList(),
         pinnedPicture: PictureRung? = null,
         picture: Picture = Picture.UNKNOWN,
     )

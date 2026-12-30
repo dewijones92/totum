@@ -21,6 +21,8 @@ class MovedWhilePausedTest {
     private fun play(id: String) = controller.play(
         MediaItem(MediaItemId(id), SourceId("s"), id, publishedAt = null, duration = null),
         MediaKind.PODCAST,
+        skipSegments = emptyList(),
+        subtitles = emptyList(),
     )
 
     private fun isMoved(id: String = "a") = moved.isMoved(id, checkNotNull(controller.state.value).positionMs)

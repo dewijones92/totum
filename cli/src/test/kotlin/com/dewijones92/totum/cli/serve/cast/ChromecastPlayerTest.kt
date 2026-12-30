@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.sending.Extra
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.domain.toStillOrNull
@@ -15,6 +16,7 @@ import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
+import com.dewijones92.totum.playback.cast.CastSubtitleSource
 import com.dewijones92.totum.playback.cast.SendingRecorder
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.CastTrack
@@ -646,6 +648,22 @@ class ChromecastPlayerTest {
     }
 
     @Test
+    fun `a start leaves the captions of what still plays alone, and the new item gets its own track`() {
+        val p = captioned("en", english, welsh)
+        control.activeCaption = 1
+        control.calls.clear()
+
+        p.captionsForTheNextStart("cy")
+        assertEquals("the old item keeps what it shows", emptyList<String>(), control.calls)
+
+        p.play(request(picture = true))
+        control.captionTracks = listOf(CastTrack(1, "cy", "Cymraeg"), CastTrack(2, "en", "English"))
+        control.activeCaption = null
+        control.onTracks()
+        assertEquals("the new item's number, not the old one's", listOf("captions=1"), control.calls)
+    }
+
+    @Test
     fun `before any track is listed nothing is sent, and the offer and what shows are the receiver's own words`() {
         val p = player()
 
@@ -657,6 +675,59 @@ class ChromecastPlayerTest {
         control.activeCaption = 2
         assertEquals(listOf("en", "cy"), p.captionsOffered)
         assertEquals("cy", p.captionsShown)
+    }
+
+    private val film = CastItem(
+        "film",
+        "https://example.com/film.mp4",
+        subtitles = listOf("en-GB", "cy").map { CastSubtitleSource("https://example.com/$it.vtt", it, it) },
+    )
+
+    @Test
+    fun `a device that lists no captions offers what lies beside the film, and says when it needs it again`() {
+        control.listsCaptions = false
+        control.way = SendWay.DLNA
+        val p = player()
+        p.showCaptions("en")
+        p.play(request(picture = true).copy(cast = film))
+
+        assertEquals(listOf("en-GB", "cy"), p.captionsOffered)
+        assertEquals("the cousin that was sent", "en-GB", p.captionsShown)
+        assertFalse(p.captionsWaitForANewStart)
+
+        p.showCaptions("cy")
+        assertTrue(p.captionsWaitForANewStart)
+        assertEquals("not before it is sent", "en-GB", p.captionsShown)
+        p.play(request(picture = true).copy(cast = film))
+        assertEquals("cy", p.captionsShown)
+        assertFalse(p.captionsWaitForANewStart)
+
+        p.showCaptions(null)
+        assertTrue("switched off", p.captionsWaitForANewStart)
+        p.showCaptions("fr")
+        assertTrue("nobody has it, so none are shown", p.captionsWaitForANewStart)
+    }
+
+    @Test
+    fun `a new start is never needed for sound alone, nor where the device changes captions itself`() {
+        control.listsCaptions = false
+        control.way = SendWay.DLNA
+        val p = player()
+        p.play(request(picture = false).copy(cast = film))
+        p.showCaptions("cy")
+        assertEquals(emptyList<String>(), p.captionsOffered)
+        assertFalse(p.captionsWaitForANewStart)
+
+        control.way = SendWay.TOTUM_TV
+        p.play(request(picture = true).copy(cast = film))
+        p.showCaptions("en")
+        assertEquals("the TV app shows none", emptyList<String>(), p.captionsOffered)
+        assertFalse(p.captionsWaitForANewStart)
+
+        control.listsCaptions = true
+        control.way = SendWay.CHROMECAST
+        p.showCaptions(null)
+        assertFalse(p.captionsWaitForANewStart)
     }
 
     private companion object {

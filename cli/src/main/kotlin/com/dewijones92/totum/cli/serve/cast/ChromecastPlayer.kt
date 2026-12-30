@@ -20,6 +20,7 @@ import com.dewijones92.totum.domain.pictureOf
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.domain.sending.showsCaptions
 import com.dewijones92.totum.playback.cast.CaptionPick
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
@@ -61,6 +62,8 @@ internal class ChromecastPlayer(
 
     @Volatile private var wantedCaptions: String? = null
 
+    @Volatile private var sentCaptions: String? = null
+
     @Volatile private var unreachableWhy: String? = null
 
     override val notice: String? get() = tv.notice
@@ -87,14 +90,39 @@ internal class ChromecastPlayer(
     override val live: Boolean get() = liveNow
 
     override val captionsOffered: List<String>
-        get() = control.captionTracks.mapNotNull { it.language }.distinct()
+        get() = if (control.listsCaptions) {
+            control.captionTracks.mapNotNull { it.language }.distinct()
+        } else {
+            captionsBeside.distinct()
+        }
 
     override val captionsShown: String?
-        get() = control.activeCaption?.let { id -> control.captionTracks.firstOrNull { it.id == id }?.language }
+        get() = if (control.listsCaptions) {
+            control.activeCaption?.let { id -> control.captionTracks.firstOrNull { it.id == id }?.language }
+        } else {
+            besideFor(sentCaptions)
+        }
 
     override fun showCaptions(language: String?) {
         wantedCaptions = language
-        applyCaptions("asked for ${language ?: "off"}")
+        if (control.listsCaptions) applyCaptions("asked for ${language ?: "off"}")
+    }
+
+    override fun captionsForTheNextStart(language: String?) {
+        wantedCaptions = language
+    }
+
+    override val captionsWaitForANewStart: Boolean
+        get() = !control.listsCaptions && !liveNow && besideFor(wantedCaptions) != besideFor(sentCaptions)
+
+    /** The languages that lie beside the film, for a device that does not tell which ones it has. */
+    private val captionsBeside: List<String>
+        get() = lastRequest?.takeIf { it.picture && control.showsPictures && control.way.showsCaptions }
+            ?.cast?.subtitles.orEmpty().mapNotNull { it.language }
+
+    private fun besideFor(wanted: String?): String? {
+        val offered = captionsBeside
+        return wanted?.let { CaptionPick.shown(offered, it) }?.let(offered::get)
     }
 
     private fun applyCaptions(why: String) {
@@ -221,6 +249,7 @@ internal class ChromecastPlayer(
     override fun play(request: PlayRequest) = synchronized(itemLock) {
         stop()
         lastRequest = request
+        sentCaptions = wantedCaptions
         tv.notice = null
         unreachableWhy = null
         tellWhoItIs()
@@ -230,7 +259,7 @@ internal class ChromecastPlayer(
         val named = wanted.copy(
             mediaId = "$receiver|${wanted.mediaId}",
             skipsSilence = request.sound.skipSilence,
-            defaultSubtitleLanguage = wantedCaptions,
+            defaultSubtitleLanguage = sentCaptions,
         )
         val item = if (control.showsPictures && request.picture) named else named.soundOnly()
         val load = if (streams.available) walk(request, item).load(request.title, request.startAtMs) else null

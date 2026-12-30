@@ -175,7 +175,13 @@ class AStartSaysWhereItsPlaceCameFromTest {
     @Test
     fun `the button goes back to the phone's place, and the speaker's becomes the other one`() = runTest {
         heardTo40OnTheSpeaker()
-        controller.play(episode("a").item, MediaKind.PODCAST, startPositionMs = 40 * minute)
+        controller.play(
+            episode("a").item,
+            MediaKind.PODCAST,
+            startPositionMs = 40 * minute,
+            skipSegments = emptyList(),
+            subtitles = emptyList(),
+        )
 
         back.go(QueueNotice.CarriedOn(40 * minute, fromBar))
 
@@ -186,7 +192,7 @@ class AStartSaysWhereItsPlaceCameFromTest {
     @Test
     fun `the button does nothing once something else plays`() = runTest {
         heardTo40OnTheSpeaker()
-        controller.play(episode("b").item, MediaKind.PODCAST)
+        controller.play(episode("b").item, MediaKind.PODCAST, skipSegments = emptyList(), subtitles = emptyList())
         controller.seekTo(7 * minute)
         val there = fromBar.copy(playsOn = SentTo("lg-tv", "LG TV"))
 

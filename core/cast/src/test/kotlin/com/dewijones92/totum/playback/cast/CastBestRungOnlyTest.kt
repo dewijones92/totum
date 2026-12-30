@@ -100,6 +100,17 @@ class CastBestRungOnlyTest {
         assertEquals(vp9At1080.url, rungs.urlOf(0))
     }
 
+    private fun sentWith(ladder: List<CastRung>, sound: String? = "https://g/sound") =
+        CastItem("film", "https://g/avc-1080", separateAudioUrl = sound, ladder = ladder).withinItsLadder().uri
+
+    @Test
+    fun `with a limit no way to the TV has the phone's higher picture, and without one nothing changes`() {
+        assertEquals("the best within the limit", avcAt720.url, sentWith(listOf(avcAt720)))
+        assertEquals("no limit", avcAt1080.url, sentWith(listOf(vp9At2160, avcAt1080, avcAt720)))
+        assertEquals("nothing to choose from", avcAt1080.url, sentWith(emptyList()))
+        assertEquals("one stream with its own sound", avcAt1080.url, sentWith(listOf(avcAt720), sound = null))
+    }
+
     @Test
     fun `nothing the TV can show sends no picture and says so`() {
         assertFalse(choose(listOf(av1At2160)))

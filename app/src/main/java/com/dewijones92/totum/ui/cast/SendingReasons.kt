@@ -22,6 +22,7 @@ internal fun Reason.wording(): Int = when (this) {
     Reason.ON_MOBILE_DATA -> R.string.sending_why_mobile_data
     Reason.PICTURE_COULD_NOT_BE_LOADED -> R.string.sending_why_picture_not_loaded
     Reason.ONLY_THE_SOUND_IS_SAVED -> R.string.sending_why_only_sound_saved
+    Reason.CAPTIONS_ARE_BEING_SAVED -> R.string.sending_why_captions_being_saved
     Reason.THE_ORIGINAL_IS_SENT -> R.string.sending_why_original
     Reason.NOT_FOUND -> R.string.sending_why_not_found
     Reason.DID_NOT_CONNECT -> R.string.sending_why_no_connection
@@ -67,6 +68,7 @@ internal fun Reason.advice(): Int? = when (this) {
     Reason.SOUND_CANNOT_BE_DECODED -> R.string.sending_try_other_sound
     Reason.DID_NOT_START, Reason.STOPPED_WITH_AN_ERROR -> R.string.sending_try_again
     Reason.ADDRESS_RAN_OUT -> R.string.sending_try_play_again
+    Reason.CAPTIONS_ARE_BEING_SAVED -> R.string.sending_try_in_a_minute
     Reason.BOOST_IS_ON,
     Reason.SILENCE_SKIPPING_IS_ON,
     Reason.THE_ORIGINAL_IS_SENT,
@@ -98,5 +100,6 @@ internal fun Extra.wording(): Int = when (this) {
     Extra.SILENCE_SKIPPING -> R.string.sending_extra_silence
     Extra.SPEED -> R.string.sending_extra_speed
     Extra.SEGMENT_SKIPS -> R.string.sending_extra_segments
+    Extra.CAPTIONS -> R.string.sending_extra_captions
     Extra.UNKNOWN -> R.string.sending_extra_unknown
 }

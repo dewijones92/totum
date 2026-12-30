@@ -39,24 +39,41 @@ class TargetFeaturesTest {
 
     @Test
     fun `speed is never offered by a target, because the Pi has no speed action`() {
-        assertEquals(Unavailable.NOT_OFFERED_BY_DEVICE, tv().unavailable(PlayerFeature.SPEED))
-        assertEquals(Unavailable.NOT_OFFERED_BY_DEVICE, soundbar().unavailable(PlayerFeature.SPEED))
+        assertEquals(Unavailable.NOT_OFFERED_BY_DEVICE, tv().gives(PlayerFeature.SPEED).whyNot)
+        assertEquals(Unavailable.NOT_OFFERED_BY_DEVICE, soundbar().gives(PlayerFeature.SPEED).whyNot)
     }
 
     @Test
     fun `skip silences is unavailable on a picture target and offered on a speaker`() {
-        assertEquals(Unavailable.PLAYS_THE_PICTURE, tv().unavailable(PlayerFeature.SKIP_SILENCE))
-        assertNull(soundbar().unavailable(PlayerFeature.SKIP_SILENCE))
+        assertEquals(Unavailable.PLAYS_THE_PICTURE, tv().gives(PlayerFeature.SKIP_SILENCE).whyNot)
+        assertNull(soundbar().gives(PlayerFeature.SKIP_SILENCE).whyNot)
+    }
+
+    @Test
+    fun `a speaker says that the silences of a song are kept`() {
+        val music = soundbar().copy(entries = listOf(TargetEntry(song.copy(contentKind = "MUSIC"))))
+
+        assertEquals(Unavailable.NOT_FOR_THIS_KIND, music.gives(PlayerFeature.SKIP_SILENCE).whyNot)
+    }
+
+    @Test
+    fun `the Jellyfin app plays by itself, so nothing of the sound reaches it`() {
+        val jellyfin = tv().copy(plays = TargetPlays.JELLYFIN_ONLY)
+        val soundAndPicture = listOf(PlayerFeature.BOOST, PlayerFeature.SKIP_SILENCE, PlayerFeature.LISTEN_OR_WATCH)
+
+        soundAndPicture.forEach {
+            assertEquals("$it", Unavailable.NOT_OFFERED_BY_DEVICE, jellyfin.gives(it).whyNot)
+        }
     }
 
     @Test
     fun `phone settings and phone-loaded tabs say so on every target`() {
         listOf(tv(), soundbar()).forEach { state ->
-            assertEquals(Unavailable.PHONE_ONLY_SETTING, state.unavailable(PlayerFeature.AUTO_PLAY_NEXT))
-            assertEquals(Unavailable.PHONE_ONLY_SETTING, state.unavailable(PlayerFeature.FAST_START))
-            assertEquals(Unavailable.PHONE_ONLY_SETTING, state.unavailable(PlayerFeature.EXPLORE))
-            assertEquals(Unavailable.LOADS_ON_THIS_PHONE_ONLY, state.unavailable(PlayerFeature.RELATED))
-            assertEquals(Unavailable.LOADS_ON_THIS_PHONE_ONLY, state.unavailable(PlayerFeature.COMMENTS))
+            assertEquals(Unavailable.PHONE_ONLY_SETTING, state.gives(PlayerFeature.AUTO_PLAY_NEXT).whyNot)
+            assertEquals(Unavailable.PHONE_ONLY_SETTING, state.gives(PlayerFeature.FAST_START).whyNot)
+            assertEquals(Unavailable.PHONE_ONLY_SETTING, state.gives(PlayerFeature.EXPLORE).whyNot)
+            assertEquals(Unavailable.LOADS_ON_THIS_PHONE_ONLY, state.gives(PlayerFeature.RELATED).whyNot)
+            assertEquals(Unavailable.LOADS_ON_THIS_PHONE_ONLY, state.gives(PlayerFeature.COMMENTS).whyNot)
         }
     }
 
@@ -66,6 +83,8 @@ class TargetFeaturesTest {
             setOf(
                 PlayerFeature.SPEED,
                 PlayerFeature.SKIP_SILENCE,
+                PlayerFeature.SECOND_CAPTIONS,
+                PlayerFeature.NO_GAP,
                 PlayerFeature.AUTO_PLAY_NEXT,
                 PlayerFeature.FAST_START,
                 PlayerFeature.EXPLORE,
@@ -77,6 +96,8 @@ class TargetFeaturesTest {
         assertEquals(
             setOf(
                 PlayerFeature.SPEED,
+                PlayerFeature.SECOND_CAPTIONS,
+                PlayerFeature.NO_GAP,
                 PlayerFeature.AUTO_PLAY_NEXT,
                 PlayerFeature.FAST_START,
                 PlayerFeature.EXPLORE,

@@ -2,7 +2,7 @@
 title: A download keeps its captions, and a second caption language is a line under the first
 kind: adr
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-30
 ---
 
 # 232. A download keeps its captions, and a second caption language is a line under the first
@@ -90,3 +90,19 @@ below is **Claude's call** and is marked so; none of them is Dewi's decision.
   `file:` caption through Media3 and the look of the second line need a look on the phone.
 - A per-item caption choice made in the player is not stored per download; the saved language is the setting's at
   download time. Changing the setting later does not re-fetch (the same "not back-filled" rule).
+
+## Update 2026-12-30: a copy at home has them too
+
+A video that the home server keeps played without captions, and without their button, though the same video from YouTube or
+from the phone has both. Its file has none in it, and only a torrent brought its own.
+
+- **This phone keeps them**, as it does for a download of its own: `CaptionsOfHomeCopies` is a second `DownloadedCaptions` in
+  the cache folder, asked through `CaptionsBeside` for a play from home and for one that waits in line. In the cache, because
+  the copy is at home and can go without this phone being told; Android tidies up there.
+- **The first play waits for them, three seconds at most**, as a torrent waits for its list of files. A copy at home has to play
+  when YouTube does not answer, so the look-up goes on by itself and the next play has the captions. Once they are kept, no
+  play asks YouTube.
+- **An item without them is looked up once an hour at most**, whether it has none or the look-up failed, and is not waited for
+  again. Putting an item in line several times asks no more than that. The hour is not remembered when the app is started again.
+- **Sound only asks for none.** Nobody reads them without a picture.
+- *Not done:* captions that come too late for this play are not added to it. To add them the item has to start again at its place.

@@ -75,6 +75,9 @@ internal fun qualityControl(
     audioTracks = quality.audioTracks,
     audioLanguage = quality.audioLanguage,
     onSelectAudioTrack = watchViewModel::selectAudioTrack,
+    atMostThere = quality.atMostThere,
+    onBestThere = watchViewModel::bestQualityThere,
+    streamsFromYouTube = quality.streamsFromYouTube,
 )
 
 internal fun playbackToggles(

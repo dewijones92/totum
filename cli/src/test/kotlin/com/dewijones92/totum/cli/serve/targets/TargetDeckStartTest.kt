@@ -47,11 +47,20 @@ class TargetDeckStartTest {
         override fun linkReport(): String? = link
         override val captionsOffered: List<String> get() = offered
         override val captionsShown: String? get() = shown
+        var goWithTheItem = false
+        private var sent: String? = null
+        override val captionsWaitForANewStart: Boolean get() = goWithTheItem && captionsAsked.lastOrNull() != sent
+        val captionsChangedNow = mutableListOf<String?>()
         override fun showCaptions(language: String?) {
+            captionsAsked += language
+            captionsChangedNow += language
+        }
+        override fun captionsForTheNextStart(language: String?) {
             captionsAsked += language
         }
         override fun play(request: PlayRequest) {
             requests += request
+            sent = captionsAsked.lastOrNull()
         }
         override fun pause(paused: Boolean) = Unit
         override fun seek(positionMs: Long) {
@@ -727,6 +736,7 @@ class TargetDeckStartTest {
         deck.control(TargetControl(TargetAction.NEXT))
 
         assertEquals(listOf<String?>("en", "en"), player.captionsAsked)
+        assertEquals("what played before is left alone", emptyList<String?>(), player.captionsChangedNow)
         assertEquals(TargetCaptions(on = true, language = "en"), deck.state().captions)
     }
 
@@ -739,6 +749,7 @@ class TargetDeckStartTest {
         deck.control(TargetControl(TargetAction.NEXT))
 
         assertEquals(listOf<String?>("en", null, null), player.captionsAsked)
+        assertEquals("only the change itself is for what plays", listOf<String?>(null), player.captionsChangedNow)
         assertFalse(deck.state().captions.on)
         assertFalse("the choice is kept on disk", deck(TargetKind.TV).state().captions.on)
     }
@@ -753,6 +764,37 @@ class TargetDeckStartTest {
 
         assertEquals(listOf<String?>("en", "cy", "cy"), player.captionsAsked)
         assertEquals("cy", deck(TargetKind.TV).state().captions.language)
+    }
+
+    @Test
+    fun `captions that go with the film send it again at its place, and only when they are others`() = runBlocking {
+        val deck = deck(TargetKind.TV)
+        player.goWithTheItem = true
+        deck.enqueue(send("a", "b"))
+        assertEquals("the first item has them from its start", 1, player.requests.size)
+        player.position = 90_000
+
+        deck.control(TargetControl(TargetAction.CAPTIONS, captions = CaptionsAsk(on = true, language = "cy")))
+        assertEquals(listOf(0L, 90_000L), player.requests.map { it.startAtMs })
+        assertEquals(listOf("a", "a"), player.requests.map { it.itemId })
+
+        deck.control(TargetControl(TargetAction.CAPTIONS, captions = CaptionsAsk(on = true, language = "cy")))
+        assertEquals("the same ones again", 2, player.requests.size)
+    }
+
+    @Test
+    fun `captions changed while it is paused wait until it plays on`() = runBlocking {
+        val deck = deck(TargetKind.TV)
+        player.goWithTheItem = true
+        deck.enqueue(send("a"))
+        deck.control(TargetControl(TargetAction.PAUSE))
+
+        deck.control(TargetControl(TargetAction.CAPTIONS, captions = CaptionsAsk(on = false)))
+        assertEquals("a paused TV is left alone", 1, player.requests.size)
+
+        deck.control(TargetControl(TargetAction.PLAY))
+        assertEquals(2, player.requests.size)
+        assertNull(player.captionsAsked.last())
     }
 
     @Test

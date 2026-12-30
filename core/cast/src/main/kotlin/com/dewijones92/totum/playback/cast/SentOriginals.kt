@@ -9,7 +9,6 @@ import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
-import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import java.io.IOException
 
@@ -33,27 +32,27 @@ internal class SentOriginals(
         token: String,
         base: String?,
         takes: TakesFiles,
-    ): Original {
-        val given = originals.open(item, owner, token, base, takes)
-        if (given is Original.Given) handOver(item, given.file.kind, token, again = false)
-        return given
+    ): Original = when (val look = look(item, owner, base, takes, anyway = false)) {
+        is Look.None -> Original.None(look.why)
+        is Look.Whole -> look.unless?.let { Original.None(originals.noneOf(item, it, look.kind).why) }
+            ?: give(look, owner, token, again = false)
     }
 
     fun look(item: CastItem, owner: String, base: String?, takes: TakesFiles, anyway: Boolean): Look =
         originals.look(item, owner, base, takes, anyway)
 
     fun give(look: Look.Whole, owner: String, token: String, again: Boolean): Original.Given =
-        originals.give(look, owner, token).also { handOver(look.item, look.kind, token, again) }
+        originals.give(look, owner, token).also {
+            tell(look, again)
+            reach.handedOver(look.item.mediaId, token)
+        }
 
-    private fun handOver(item: CastItem, kind: FileKind, token: String, again: Boolean) {
-        tell(item, kind, again)
-        reach.handedOver(item.mediaId, token)
-    }
-
-    private fun tell(item: CastItem, kind: FileKind, again: Boolean) {
+    private fun tell(look: Look.Whole, again: Boolean) {
+        val item = look.item
+        val kind = look.kind
         val container = SendingFacts.containerOf(kind.type)
         SendingFacts(tvs).givenAsItIs(
-            item.mediaId,
+            if (kind.picture) item else item.copy(defaultSubtitleLanguage = null),
             relayed = true,
             itsPicture = if (kind.picture) {
                 Part.Sent(SendingFacts.shapeOf(kind.codec, height = null).copy(container = container), Made.AsItIs)
@@ -66,6 +65,7 @@ internal class SentOriginals(
                 else -> Part.Sent(Shape(container = container), Made.AsItIs)
             },
             lacks = notIn(item, kind.picture),
+            captions = look.captions,
             again = again,
         )
     }
@@ -78,7 +78,10 @@ internal class SentOriginals(
     fun replyTo(request: HttpRequest): HttpReply? {
         val asked = originals.askedFor(request) ?: return null
         reach.reached(asked.mediaId, request.from)
-        asked.subtitles(request)?.let { return it }
+        asked.subtitles(request)?.let { words ->
+            if (request.method != "HEAD") tvs.sendings(asked.mediaId)?.readsTheWords(asked)
+            return words
+        }
         val reply = try {
             asked.reply(request)
         } catch (e: IOException) {
@@ -93,12 +96,20 @@ internal class SentOriginals(
         return asked.meter.counting(reply, request)
     }
 
+    /** Also by a device that said that it reads none. */
+    private fun SendingRecorder.readsTheWords(asked: OriginalCasts.Entry) = about(asked.mediaId) {
+        val given = withCaptions(asked.item.subtitlesOn, CaptionsGo.Beside)
+        given.copy(captions = given.captions?.copy(fetched = true))
+    }
+
     private fun SendingRecorder.fetches(asked: OriginalCasts.Entry) {
         val mediaId = asked.mediaId
         done(StepKind.ASKED_TO_PLAY, mediaId)
         if (asked.picture) done(StepKind.FETCHES_PICTURE, mediaId)
         if (!asked.item.isStill) done(StepKind.FETCHES_SOUND, mediaId)
-        about(mediaId) { copy(without = notIn(asked.item, asked.picture)) }
+        about(mediaId) {
+            copy(without = notIn(asked.item, asked.picture) + without.filter { it.extra == Extra.CAPTIONS })
+        }
     }
 
     fun captionsOf(mediaId: String): CaptionsGiven? = originals.captionsOf(mediaId)

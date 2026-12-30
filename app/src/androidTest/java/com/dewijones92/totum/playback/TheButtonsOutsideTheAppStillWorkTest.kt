@@ -55,7 +55,13 @@ class TheButtonsOutsideTheAppStillWorkTest {
         )
         instrumentation.runOnMainSync {
             app.container.playbackQueue.clear()
-            controller.play(item, kind = MediaKind.PODCAST, localPath = file.absolutePath)
+            controller.play(
+                item,
+                kind = MediaKind.PODCAST,
+                localPath = file.absolutePath,
+                skipSegments = emptyList(),
+                subtitles = emptyList(),
+            )
         }
         waitFor("it to play") { controller.state.value?.let { it.itemId == item.id && it.isPlaying } == true }
         waitFor("the notification with its buttons") {

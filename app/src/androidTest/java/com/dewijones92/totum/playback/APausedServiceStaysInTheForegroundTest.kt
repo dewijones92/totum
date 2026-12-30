@@ -77,7 +77,13 @@ class APausedServiceStaysInTheForegroundTest {
             duration = null,
         )
         instrumentation.runOnMainSync {
-            controller.play(item, kind = MediaKind.PODCAST, localPath = file.absolutePath)
+            controller.play(
+                item,
+                kind = MediaKind.PODCAST,
+                localPath = file.absolutePath,
+                skipSegments = emptyList(),
+                subtitles = emptyList(),
+            )
         }
         waitFor("it to play steadily") {
             controller.state.value?.let { it.itemId == item.id && it.isPlaying && it.positionMs >= STEADY_MS } == true

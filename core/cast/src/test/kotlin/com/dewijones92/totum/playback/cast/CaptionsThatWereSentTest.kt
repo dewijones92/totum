@@ -52,6 +52,6 @@ class CaptionsThatWereSentTest {
         cutUp = Takes.NOT_SAID,
         type = "video/mp4",
         unless = null,
-        maySayWhereSubtitlesAre = true,
+        readsSubtitlesBeside = Takes.NOT_SAID,
     )
 }

@@ -47,7 +47,11 @@ internal fun Unavailable.wording(): Int = when (this) {
     Unavailable.PLAYS_THE_PICTURE -> R.string.player_unavailable_picture
     Unavailable.GETS_THE_ORIGINAL -> R.string.player_unavailable_original
     Unavailable.MADE_AT_HOME -> R.string.player_unavailable_made_at_home
+    Unavailable.PLAYS_ONLY_THE_SOUND -> R.string.player_unavailable_only_sound
+    Unavailable.CAPTIONS_ARE_NOT_SENT -> R.string.player_unavailable_captions
     Unavailable.NOT_THAT_SPEED -> R.string.player_unavailable_that_speed
+    Unavailable.NOT_FOR_THIS_KIND -> R.string.player_unavailable_kind
+    Unavailable.PLAYS_ONE_AFTER_THE_OTHER -> R.string.player_unavailable_gap
     Unavailable.PHONE_ONLY_SETTING -> R.string.player_unavailable_phone_setting
     Unavailable.LOADS_ON_THIS_PHONE_ONLY -> R.string.player_unavailable_phone_loaded
 }

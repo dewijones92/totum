@@ -68,6 +68,8 @@ constructor(
 
     fun selectQuality(id: String): Unit = launcher.selectQuality(id)
 
+    fun bestQualityThere(): Unit = launcher.sendAtMost(null)
+
     /** Switches the current video's audio track — see [VideoPlaybackLauncher.selectAudioTrack]. */
     fun selectAudioTrack(languageCode: String) {
         viewModelScope.launch { launcher.selectAudioTrack(languageCode) }

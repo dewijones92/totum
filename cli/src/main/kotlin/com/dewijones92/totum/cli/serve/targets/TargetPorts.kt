@@ -70,7 +70,14 @@ internal interface TargetPlayer {
     val captionsOffered: List<String> get() = emptyList()
     val captionsShown: String? get() = null
 
+    /** For what plays now. */
     fun showCaptions(language: String?) = Unit
+
+    /** For the next [play]: what plays until then is left as it is. */
+    fun captionsForTheNextStart(language: String?) = Unit
+
+    /** Other captions were asked for than the item was sent with, and the device gets them only with a new start. */
+    val captionsWaitForANewStart: Boolean get() = false
 
     fun stepPictureDown(fromMs: Long? = null): String? = null
 

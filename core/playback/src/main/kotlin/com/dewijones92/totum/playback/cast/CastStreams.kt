@@ -9,9 +9,6 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SharedGate
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.pictureOf
-import com.dewijones92.totum.domain.sending.ComesFrom
-import com.dewijones92.totum.domain.sending.StepKind
-import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.playback.EXTRA_AUDIO_ONLY
 import com.dewijones92.totum.playback.EXTRA_AUDIO_URL
 import com.dewijones92.totum.playback.EXTRA_SKIP_SILENCE
@@ -22,6 +19,7 @@ import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.captionsChosen
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.SoundSent
@@ -132,7 +130,7 @@ internal class CastStreams(
             tvPort.current()?.screen?.model,
             boostNow().name,
             PublicCastAudience.CHROMECAST,
-            onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.CHROMECAST) },
+            onPublic = { releasePhoneServing(item, uri, PublicCastAudience.CHROMECAST) },
         ) { urlFor(item) }?.url
     }
 
@@ -143,7 +141,7 @@ internal class CastStreams(
             model = null,
             boost = boostNow().name,
             audience = PublicCastAudience.PC_BROWSER,
-            onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.PC_BROWSER) },
+            onPublic = { releasePhoneServing(item, uri, PublicCastAudience.PC_BROWSER) },
         ) { urlFor(item) }
     }
 
@@ -156,7 +154,7 @@ internal class CastStreams(
         to: String? = NEARBY,
     ): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
-        val castItem = item.toCastItem(uri, held.captions)
+        val castItem = item.toCastItem(uri, held.captionsFor(item.requestMetadata.extras.captionsChosen()))
         val shows = { url: String -> showsAPicture(item, castItem, url) }
         var walk: SendingWalk? = null
         val routed = publicRoute.takeUnless { onlyFromThePhone }.routedStream(
@@ -164,7 +162,7 @@ internal class CastStreams(
             model = model,
             boost = boostNow().name,
             audience = PublicCastAudience.NEARBY_TV,
-            onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
+            onPublic = { releasePhoneServing(item, uri, PublicCastAudience.NEARBY_TV) },
             format = format,
         ) {
             held.madeHere(item.mediaId)
@@ -205,7 +203,8 @@ internal class CastStreams(
         return server.sendsPicture(url) ?: meantToBeWatched
     }
 
-    private fun releasePhoneServing(mediaId: String, audience: PublicCastAudience) {
+    private fun releasePhoneServing(item: MediaItem, uri: String, audience: PublicCastAudience) {
+        val mediaId = item.mediaId
         Diag.log(
             "cast-out",
             "dewidebug $mediaId: the ${audience.name} audience takes the home server's route, so the phone's own " +
@@ -214,12 +213,8 @@ internal class CastStreams(
         server.release(mediaId)
         held.madeAtHome(mediaId)
         held.opened(mediaId)
-        tvPort.sendings(mediaId)?.apply {
-            begin(mediaId)
-            about(mediaId) { copy(from = ComesFrom.PI) }
-            listOf(StepKind.MADE_READY, StepKind.FETCHES_PICTURE, StepKind.FETCHES_SOUND)
-                .forEach { cannotSee(it, Unseen.FETCHED_ELSEWHERE, mediaId) }
-        }
+        val language = held.captionsFor(item.requestMetadata.extras.captionsChosen())
+        tvPort.sendings(mediaId)?.goesFromHome(item.toCastItem(uri, language))
     }
 
     fun stopAll() {
@@ -252,9 +247,9 @@ private fun MediaItem.asCastItem(uri: String, subtitleLanguage: String?): CastIt
         subtitles = localConfiguration?.subtitleConfigurations.orEmpty()
             .filter { TvSubtitles.carries(it.mimeType) }
             .map { CastSubtitleSource(it.uri.toString(), it.language, it.label?.toString()) },
-        defaultSubtitleLanguage = subtitleLanguage,
+        defaultSubtitleLanguage = subtitleLanguage.takeUnless { listening },
         picture = extras.picture(),
-    )
+    ).withinItsLadder()
 }
 
 private fun ladderIn(extras: android.os.Bundle?): List<CastRung> =

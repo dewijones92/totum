@@ -33,7 +33,7 @@ class PreloadOnWifiOnlyTest {
             is PlayHandle.LocalVideo, is PlayHandle.External, is PlayHandle.Karaoke -> null
             is PlayHandle.Video -> null
         } ?: return
-        controller.preloadNext(MediaItemId("nominated"), url)
+        controller.preloadNext(MediaItemId("nominated"), url, subtitles = emptyList())
     }
 
     private val stream = HttpUrl.of("https://example.test/episode.mp3")

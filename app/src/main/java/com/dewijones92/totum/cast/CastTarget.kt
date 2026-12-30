@@ -328,7 +328,8 @@ private class CastMoves(private val container: AppContainer, private val moving:
             Diag.log("cast", "${item.value} played as sound; it has its picture on the TV now=$changed")
             return true
         }
-        val best = screen.bestOf(quality.options.map { it.codec to it.height })
+        val atMost = container.videoPlaybackLauncher.atMostThere() ?: Int.MAX_VALUE
+        val best = screen.bestOf(quality.options.map { it.codec to it.height }).coerceAtMost(atMost)
         val sent = withTimeoutOrNull(SENT_WAIT_MS) {
             states.first {
                 it != null && it.itemId == item && (it.castVideoHeight != null || it.castVideoRefused != null)

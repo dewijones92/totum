@@ -1,8 +1,10 @@
 package com.dewijones92.totum.playback.cast.control
 
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
-import java.net.InetSocketAddress
+import com.dewijones92.totum.playback.cast.CastHttpServer
+import com.dewijones92.totum.playback.cast.HttpDoor
+import com.dewijones92.totum.playback.cast.HttpReply
+import com.dewijones92.totum.playback.cast.HttpRequest
+import java.net.InetAddress
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
@@ -15,6 +17,7 @@ public fun <T> runSuspend(block: suspend () -> T): T {
     return checkNotNull(result) { "suspend block did not complete synchronously" }.getOrThrow()
 }
 
+/** Runs on a phone too, so a test can go through the real service. */
 public class FakeRenderer(
     private val sink: String = "http-get:*:application/x-mpegURL:*,http-get:*:audio/mpeg:*",
     private val withVolume: Boolean = true,
@@ -42,12 +45,16 @@ public class FakeRenderer(
 
     @Volatile public var slow: Pair<String, Long>? = null
 
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-        createContext("/") { exchange -> answer(exchange) }
-        start()
+    /** A renderer that is down takes the call and hangs up. */
+    private val door = object : HttpDoor {
+        override fun enter(from: InetAddress): Boolean = !down
+        override fun left() = Unit
     }
 
-    public val port: Int get() = server.address.port
+    private val server =
+        CastHttpServer(::answer, InetAddress.getByName("127.0.0.1"), door = door, mostBody = MOST_BODY)
+
+    public val port: Int = server.start(0)
 
     public val descriptionUrl: String get() = "http://127.0.0.1:$port/description.xml"
 
@@ -72,18 +79,10 @@ public class FakeRenderer(
             </serviceList></device></root>"""
     }
 
-    private fun answer(exchange: HttpExchange) {
-        if (down) {
-            exchange.close()
-            return
-        }
-        val path = exchange.requestURI.path
-        if (path == "/description.xml") {
-            reply(exchange, 200, description())
-            return
-        }
-        val body = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
-        val action = exchange.requestHeaders.getFirst("SOAPACTION").orEmpty().trim('"').substringAfter('#')
+    private fun answer(request: HttpRequest): HttpReply {
+        if (request.path == "/description.xml") return reply(200, description())
+        val body = request.body?.toString(Charsets.UTF_8).orEmpty()
+        val action = request.header("SOAPACTION").orEmpty().trim('"').substringAfter('#')
         val args = UpnpXml.parse(body).documentElement.let { root ->
             UpnpXml.all(root, action).firstOrNull()?.let { element ->
                 UpnpXml.children(element).associate { it.localName to it.textContent.orEmpty() }
@@ -92,18 +91,16 @@ public class FakeRenderer(
         synchronized(calls) { calls += Call(action, args) }
         slow?.takeIf { it.first == action }?.let { Thread.sleep(it.second) }
         if (action in refuse) {
-            reply(
-                exchange,
+            return reply(
                 500,
                 "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><detail>" +
                     "<UPnPError xmlns=\"urn:schemas-upnp-org:control-1-0\"><errorCode>701</errorCode>" +
                     "<errorDescription>Transition not available</errorDescription></UPnPError></detail></s:Fault>" +
                     "</s:Body></s:Envelope>",
             )
-            return
         }
         val usual = response(action, args)
-        reply(exchange, 200, answers[action] ?: usual)
+        return reply(200, answers[action] ?: usual)
     }
 
     private fun response(action: String, args: Map<String, String>): String {
@@ -144,12 +141,12 @@ public class FakeRenderer(
             "</u:${action}Response></s:Body></s:Envelope>"
     }
 
-    private fun reply(exchange: HttpExchange, status: Int, text: String) {
-        val bytes = text.toByteArray(Charsets.UTF_8)
-        exchange.responseHeaders.add("Content-Type", "text/xml")
-        exchange.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
-        exchange.responseBody.use { it.write(bytes) }
-    }
+    private fun reply(status: Int, text: String) =
+        HttpReply.Bytes(status, "text/xml", text.toByteArray(Charsets.UTF_8))
 
-    override fun close(): Unit = server.stop(0)
+    override fun close(): Unit = server.stop()
+
+    private companion object {
+        const val MOST_BODY = 64 * 1024
+    }
 }

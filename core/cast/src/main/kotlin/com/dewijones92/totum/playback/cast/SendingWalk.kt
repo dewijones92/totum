@@ -29,7 +29,9 @@ public class WantedThere(
     public val takes: TakesFiles,
     public val showsAPicture: (url: String) -> Boolean = { !item.listening },
     public val goesOn: () -> Boolean = { true },
-)
+) {
+    internal fun of(item: CastItem) = WantedThere(item, receiver, format, takes, showsAPicture, goesOn)
+}
 
 internal interface Ways {
     fun look(wanted: WantedThere, item: CastItem, anyway: Boolean): Look
@@ -114,7 +116,8 @@ public class SendingWalk internal constructor(
         converts = (kind?.picture ?: (item.picture == Picture.YES)) && ways.converts(item) &&
             wanted.takes.takesNone != NoOriginal.NO_SCREEN,
         still = item.isStill,
-        subtitlesOnlyInPieces = item.subtitlesOn != null && wanted.takes.readsSubtitlesBeside == Takes.NO,
+        subtitlesOnlyInPieces = item.subtitlesOn != null && kind?.picture != false &&
+            wanted.takes.readsSubtitlesBeside == Takes.NO,
         seldomShown = kind?.bits != null && !wanted.takes.listsTheBitsOf(kind),
         refusedBefore = refusedBefore,
     )

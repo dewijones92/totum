@@ -53,7 +53,7 @@ class ATapStartsWhereTheDeviceWasTest {
         real = Media3PlaybackController(context, work, DevicePlacesProgressStore(saved) { places })
         try {
             withTimeout(TIMEOUT) { while (real.player == null) delay(100) }
-            real.play(talk(), localPath = clip.absolutePath)
+            real.play(talk(), skipSegments = emptyList(), subtitles = emptyList(), localPath = clip.absolutePath)
             real.awaits("playing") { it.isPlaying }
             real.seekTo(PHONE_MS)
             real.awaits("at the phone's place") { it.positionMs >= PHONE_MS }
@@ -68,7 +68,7 @@ class ATapStartsWhereTheDeviceWasTest {
             assertTrue("it waits while it is loaded", (saved.resumePositionMs(ID) ?: 0) < DEVICE_MS)
             assertEquals(BAR, places.others.value[ID.value]?.device)
 
-            real.play(talk(), localPath = clip.absolutePath)
+            real.play(talk(), skipSegments = emptyList(), subtitles = emptyList(), localPath = clip.absolutePath)
 
             real.awaits("playing from the device's place") { it.isPlaying && it.positionMs >= DEVICE_MS }
             val left = places.others.value[ID.value]

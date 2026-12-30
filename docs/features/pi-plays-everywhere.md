@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -62,7 +62,7 @@ card. The layout the rest of this page described is gone; the facts below are wh
 
 - **No bar over the page (superseded by ADR 229).** This was `dockBarFor`; the one player now draws on every tab, the Queue tab included.
 - **The player's tiles are the phone's, in the device's colour.** Repeat, Sleep, Skip silences, Boost, Captions (when the receiver lists
-  tracks) and Colour. Not offered, and why: playback speed (no speed stage in the Pi's sound chain or the Chromecast's stream, now a
+  tracks, or can be sent the film again with others, ADR 362) and Colour. Not offered, and why: playback speed (no speed stage in the Pi's sound chain or the Chromecast's stream, now a
   disabled tile with the reason), Listen/Watch (the device's kind decides), Explore and history (phone queue features).
 - **Boost under a picture.** A TV showing a picture is offered Boost (the Pi re-encodes the audio for it anyway) but not Skip silences.
 - **Chips say the state, the Play on menu says what each device plays.** A device's chip (the Queue's row and the Play on row's chip) reads

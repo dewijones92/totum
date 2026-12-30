@@ -11,10 +11,15 @@ internal data class TextTrackSeen(val language: String?, val label: String?)
 
 internal const val UNDETERMINED_LANGUAGE = "und"
 
-internal fun subtitleChoices(fetched: List<SubtitleTrack>, inPlayer: List<TextTrackSeen>): List<SubtitleChoice> {
+/** [offeredThere] are the languages that a device can be sent. They count where it lists no tracks itself. */
+internal fun subtitleChoices(
+    fetched: List<SubtitleTrack>,
+    inPlayer: List<TextTrackSeen>,
+    offeredThere: List<String> = emptyList(),
+): List<SubtitleChoice> {
     val offered = fetched.map { SubtitleChoice(it.languageCode, it.label) }
     val fetchedLanguages = fetched.mapTo(mutableSetOf()) { it.baseLanguage }
-    val inFile = inPlayer
+    val inFile = inPlayer.ifEmpty { offeredThere.map { TextTrackSeen(it, null) } }
         .map { track ->
             val code = track.language?.takeUnless { it.isBlank() || it == UNDETERMINED_LANGUAGE }
                 ?: UNDETERMINED_LANGUAGE

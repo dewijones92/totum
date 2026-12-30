@@ -83,7 +83,9 @@ class PlayerMetadataTest {
     fun `the view count and both date forms survive the session`() = runBlocking(Dispatchers.Main) {
         val id = "metadata-with-facts"
 
-        val states = statesFor(id, until = { it.viewsText != null }) { controller.play(itemWithMetadata(id)) }
+        val states = statesFor(id, until = { it.viewsText != null }) {
+            controller.play(itemWithMetadata(id), skipSegments = emptyList(), subtitles = emptyList())
+        }
         val state = states.firstOrNull { it.viewsText != null }
         assertTrue("the session never published the item's facts at all: $states", state != null)
 
@@ -103,7 +105,9 @@ class PlayerMetadataTest {
     fun `the show and its publisher cross the session`() = runBlocking(Dispatchers.Main) {
         val id = "metadata-with-names"
 
-        val states = statesFor(id, until = { it.publisher != null }) { controller.play(itemWithMetadata(id)) }
+        val states = statesFor(id, until = { it.publisher != null }) {
+            controller.play(itemWithMetadata(id), skipSegments = emptyList(), subtitles = emptyList())
+        }
         val state = states.firstOrNull { it.publisher != null }
         assertTrue("the session never published the publisher at all: $states", state != null)
 
@@ -124,7 +128,11 @@ class PlayerMetadataTest {
             val id = "metadata-with-nothing"
 
             val states = statesFor(id, until = { true }) {
-                controller.play(itemWithMetadata(id, withMetadata = false))
+                controller.play(
+                    itemWithMetadata(id, withMetadata = false),
+                    skipSegments = emptyList(),
+                    subtitles = emptyList(),
+                )
             }
 
             assertTrue("the player never reported the item as current", states.isNotEmpty())

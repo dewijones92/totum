@@ -46,7 +46,7 @@ class SkipSilenceSurvivesARestartTest {
         val fresh = Media3PlaybackController(context, work, speedStore = saved)
         try {
             withTimeout(TIMEOUT) { while (fresh.player == null) delay(100) }
-            fresh.play(talk(), localPath = clip.absolutePath)
+            fresh.play(talk(), skipSegments = emptyList(), subtitles = emptyList(), localPath = clip.absolutePath)
             val playing = PlaybackWaits.awaitStateOf(fresh, ID, TIMEOUT) { it.isPlaying }
             assertTrue("The player must start: ${fresh.state.value}", playing != null)
             assertEquals("the saved choice after a restart", true, fresh.state.value?.skipSilence)

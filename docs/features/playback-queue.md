@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Playback queue
@@ -213,7 +213,8 @@ Since 2026-10-07 ([ADR 20](../adr/0020-gapless-queue-the-player-holds-the-next-i
 75 s (45 s until 2026-10-28, now longer than the 60 s silent tail that can end an item early), on Wi-Fi or when the next item is downloaded, the next item is routed as usual and put in line in the
 player, which crosses over by itself with no rebuild; the queue then adopts it. Settings › Queue ›
 **Gapless queue** (on by default) turns it off. Not armed with auto-play next off or the sleep timer set to
-stop after this item. Every decision is a `dewidebug [gapless]` line.
+stop after this item. Every decision is a `dewidebug [gapless]` line. Only this phone and a Chromecast can line up a next item, so on every other
+device it is not armed, and the next item starts with a short gap (30 Dec 2026, [ADR 362](../adr/0362-a-control-shows-what-was-given.md)).
 
 ## What a queue row can do
 

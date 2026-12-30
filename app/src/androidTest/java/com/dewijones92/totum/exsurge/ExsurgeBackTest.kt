@@ -48,7 +48,14 @@ class ExsurgeBackTest {
                     duration = null
                 )
             instrumentation.runOnMainSync {
-                playback.play(item, kind = MediaKind.PODCAST, localPath = file.absolutePath, startPositionMs = 0)
+                playback.play(
+                    item,
+                    kind = MediaKind.PODCAST,
+                    localPath = file.absolutePath,
+                    startPositionMs = 0,
+                    skipSegments = emptyList(),
+                    subtitles = emptyList(),
+                )
             }
             compose.waitUntil(10_000) { playback.state.value?.itemId == item.id }
             val fullPlayer = hasTestTag(FULL_PLAYER_TAG)

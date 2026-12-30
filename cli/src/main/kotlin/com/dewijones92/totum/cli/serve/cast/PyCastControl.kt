@@ -58,6 +58,8 @@ internal class PyCastControl(
 
     @Volatile private var pictures = true
 
+    override val listsCaptions: Boolean get() = kind == CHROMECAST_KIND
+
     @Volatile override var captionTracks: List<CastTrack> = emptyList()
         private set
 

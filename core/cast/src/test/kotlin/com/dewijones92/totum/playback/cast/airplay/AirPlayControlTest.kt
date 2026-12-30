@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast.airplay
 
 import com.dewijones92.totum.playback.cast.CastFormat
+import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +41,7 @@ class AirPlayControlTest {
             ).also { it.onEnded = { failed -> ended += failed } }
 
             assertEquals(CastFormat.HLS, control.format)
+            assertEquals("it is told one address and no more", Takes.NO, control.readsSubtitlesBeside)
             assertTrue(control.keepsAddressesPrivate)
             assertTrue(control.showsPictures)
             assertTrue(control.volumeRefusal().isNotEmpty())

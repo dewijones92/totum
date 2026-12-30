@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.cast
 
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
@@ -138,6 +139,8 @@ internal class FakeCastControl : CastControl {
     override var keepsAddressesPrivate: Boolean = false
     override var showsPictures: Boolean = true
     override var showsStills: Boolean = false
+    override var way: SendWay = SendWay.UNKNOWN
+    override var listsCaptions: Boolean = true
     override var captionTracks: List<CastTrack> = emptyList()
     override var activeCaption: Int? = null
     override var onTracks: () -> Unit = {}

@@ -68,7 +68,13 @@ class ACommandFromAnotherThreadReachesTheControllerTest {
             duration = null,
             mediaUrl = null,
         )
-        controller.play(media, MediaKind.PODCAST, localPath = file.absolutePath)
+        controller.play(
+            media,
+            MediaKind.PODCAST,
+            localPath = file.absolutePath,
+            skipSegments = emptyList(),
+            subtitles = emptyList(),
+        )
         assertNotNull(
             "the item never started playing",
             PlaybackWaits.awaitStateOf(controller, media.id, TIMEOUT_MS) { it.isPlaying },

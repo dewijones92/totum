@@ -57,7 +57,11 @@ class PreloadCommandReachesServiceTest {
 
     @Test
     fun `nominating the next item reaches the service and is accepted`() = runBlocking(Dispatchers.Main) {
-        controller.preloadNext(MediaItemId("nominated-item"), HttpUrl.of("https://example.test/next-episode.mp3"))
+        controller.preloadNext(
+            MediaItemId("nominated-item"),
+            HttpUrl.of("https://example.test/next-episode.mp3"),
+            subtitles = emptyList(),
+        )
 
         val held = withTimeoutOrNull(TIMEOUT_MS) {
             while (Breadcrumbs.snapshot().none { "holding the first" in it.message }) delay(POLL_MS)
@@ -90,10 +94,10 @@ class PreloadCommandReachesServiceTest {
         // so sharing them made this test's setup fail for a reason nothing to do with it.
         val itemId = MediaItemId("preloaded-item")
         val uri = HttpUrl.of("https://example.test/released-episode.mp3")
-        controller.preloadNext(itemId, uri)
+        controller.preloadNext(itemId, uri, subtitles = emptyList())
         assertTrue("setup: it must be held before releasing it means anything", awaitTrail("holding the first"))
 
-        controller.play(itemPlaying(itemId, uri))
+        controller.play(itemPlaying(itemId, uri), skipSegments = emptyList(), subtitles = emptyList())
 
         assertTrue(
             "playing what was preloaded must play the HELD source, or the preloaded bytes are thrown " +
@@ -122,13 +126,21 @@ class PreloadCommandReachesServiceTest {
     fun `the held copy is released even though the stream url resolved differently`() =
         runBlocking(Dispatchers.Main) {
             val itemId = MediaItemId("re-resolved-item")
-            controller.preloadNext(itemId, HttpUrl.of("https://example.test/muxed.mp4?itag=18&expire=1"))
+            controller.preloadNext(
+                itemId,
+                HttpUrl.of("https://example.test/muxed.mp4?itag=18&expire=1"),
+                subtitles = emptyList(),
+            )
 
             assertTrue("setup: nothing was held", awaitTrail("holding the first"))
             Breadcrumbs.clear()
 
             // The same item, resolved to a different stream — which is the normal case.
-            controller.play(itemPlaying(itemId, HttpUrl.of("https://example.test/video.mp4?itag=399&expire=2")))
+            controller.play(
+                itemPlaying(itemId, HttpUrl.of("https://example.test/video.mp4?itag=399&expire=2")),
+                skipSegments = emptyList(),
+                subtitles = emptyList(),
+            )
 
             assertTrue(
                 "the held copy must be released when its ITEM starts playing, whatever URL that " +

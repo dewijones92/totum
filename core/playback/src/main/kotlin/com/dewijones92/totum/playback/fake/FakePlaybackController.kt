@@ -328,6 +328,8 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     public var lastPinnedPicture: PictureRung? = null
         private set
 
+    public var armedVideoLadder: List<VideoRung> = emptyList()
+        private set
     public var armedPinnedPicture: PictureRung? = null
         private set
 
@@ -526,6 +528,10 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         private set
     public var armedAudioOnly: Boolean = false
         private set
+    public var armedSkipSegments: List<SkipSegment> = emptyList()
+        private set
+    public var armedSubtitles: List<SubtitleTrack> = emptyList()
+        private set
     public val disarmReasons: MutableList<String> = CopyOnWriteArrayList()
     public val adopted: MutableList<String> = CopyOnWriteArrayList()
     private var adoptable: MediaItem? = null
@@ -540,15 +546,19 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         audioUrl: HttpUrl?,
         subtitles: List<SubtitleTrack>,
         audioOnly: Boolean,
+        videoLadder: List<VideoRung>,
         pinnedPicture: PictureRung?,
         picture: Picture,
     ) {
         armedPicture = picture
+        armedVideoLadder = videoLadder
         armedPinnedPicture = pinnedPicture
         armedItem = item
         armedLocalPath = localPath
         armedAudioUrl = audioUrl
         armedAudioOnly = audioOnly
+        armedSkipSegments = skipSegments
+        armedSubtitles = subtitles
     }
 
     override fun disarmNext(reason: String) {
@@ -569,6 +579,8 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
             artist = next.author,
             positionMs = 0,
             durationMs = next.duration?.inWholeMilliseconds,
+            skipSegments = armedSkipSegments,
+            subtitles = armedSubtitles,
             hasEnded = false,
             isPlaying = true,
             wantsToPlay = true,

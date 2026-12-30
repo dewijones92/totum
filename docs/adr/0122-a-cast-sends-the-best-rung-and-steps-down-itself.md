@@ -2,7 +2,7 @@
 title: A cast sends the best picture the target can show, and steps down itself
 kind: adr
 status: accepted
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 
 # 122. A cast sends the best picture the target can show, and steps down itself
@@ -64,3 +64,8 @@ the receiver's own adaptation cannot be relied on.
 A TV is still sent one rung. The PC screen page says in its hello that it can switch, gets up to five lower rungs of the same codec, and
 changes on the phone's command without a new start. A TV's step down goes to the tallest rung that fits the relay's measured speed, and one
 height lower only when nothing was measured.
+
+## Amended 2026-12-30: a quality picked for a TV is the most it gets ([ADR 362](0362-a-control-shows-what-was-given.md))
+
+Without a pick a TV still starts with the best that it can show. A quality picked while it plays is the upper end of what it is offered, for this video
+and the next, until "the best it can show" is chosen or the TV is let go. A pick made on the phone is no limit for a TV.

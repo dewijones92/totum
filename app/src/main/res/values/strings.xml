@@ -484,6 +484,7 @@
          promising only "no seeking" left the real limit to be discovered mid-video. -->
     <string name="sabr_playback">Fast start (beta)</string>
     <string name="sabr_playback_detail">No seeking, stops after about a minute</string>
+    <string name="sabr_playback_not_here">Only for YouTube on this phone</string>
     <string name="control_on">🟢 On</string>
     <string name="control_off">⚪ Off</string>
     <string name="playback_speed">Playback speed</string>
@@ -532,6 +533,10 @@
     <string name="choice_when_it_plays_on">⏸️ %1$s gets this when you press play: %2$s</string>
     <string name="choice_with_the_next_item">⏭️ This one is nearly over, so %1$s gets it with the next: %2$s</string>
     <string name="choice_not_taken">⚠️ %1$s did not take this yet. Set to: %2$s</string>
+    <string name="captions_maybe_not_shown">💬 Sent to %1$s over AirPlay, but not every TV shows captions that way. Set to: %2$s</string>
+    <string name="captions_maybe_not_shown_try_dlna">💬 Sent to %1$s over AirPlay, but not every TV shows captions that way. If you see none, choose this TV again, with DLNA. Set to: %2$s</string>
+    <!-- %1$s is one of the two sentences above. -->
+    <string name="captions_and_stereo_sound">%1$s. The sound goes as stereo</string>
     <string name="settings_downloads_section">Downloads</string>
     <string name="settings_diagnostics_section">Diagnostics</string>
     <string name="settings_check_content">Check for new content now</string>
@@ -570,7 +575,7 @@
     <string name="settings_feed_hidden_summary">The Videos tab shows what was fetched last, or fetches new ones, only when you ask, and hides them again when you leave the tab.</string>
     <string name="settings_queue_section">Queue</string>
     <string name="settings_gapless">Gapless queue</string>
-    <string name="settings_gapless_summary">On Wi-Fi, or when the next item is downloaded, it is loaded before this one ends so playback carries straight on.</string>
+    <string name="settings_gapless_summary">On Wi-Fi, or when the next item is downloaded, it is loaded before this one ends so playback carries straight on. On this phone and on a Chromecast; other devices play one thing after the other, with a short gap.</string>
     <string name="feed_show">📺 Show what\'s here</string>
     <string name="feed_show_and_fetch">🔄 Show and fetch new</string>
     <string name="feed_hidden_note">Hidden until you ask. Turn this off in Settings.</string>
@@ -822,6 +827,10 @@
         <item quantity="other">❌ %d downloads to this phone failed</item>
     </plurals>
     <string name="quality">Quality</string>
+    <string name="quality_at_most">📺 At most %1$dp</string>
+    <string name="quality_at_most_and_plays">📺 At most %1$dp, plays %2$dp</string>
+    <string name="quality_plays">📺 Plays %1$dp</string>
+    <string name="quality_best_there">📺 The best it can show</string>
     <string name="subtitles">Subtitles</string>
     <string name="audio_track">Audio track</string>
     <string name="section_songs">Songs</string>
@@ -1245,7 +1254,7 @@
     <string name="settings_silent_tail_summary">When a video or episode goes quiet for 5 s in its last minute (credits, a blank end screen), or a downloaded one has no more speech (outro music, end cards), move on to the next item. Never for music.</string>
     <string name="settings_captions_section">Captions</string>
     <string name="settings_second_caption">Second caption language</string>
-    <string name="settings_second_caption_summary">A second line of captions under the first, when the video offers both languages. A new download also keeps that language\'s file for offline. Off unless you pick a language.</string>
+    <string name="settings_second_caption_summary">A second line of captions under the first, when the video offers both languages. Only on this phone\'s own picture, not on a TV. A new download also keeps that language\'s file for offline. Off unless you pick a language.</string>
     <string name="settings_second_caption_language">💬 %1$s</string>
     <string name="queue_group_pull_new">🔄 Pull new uploads</string>
     <string name="queue_pull_unwatched">⚠️ This group is not being watched: shuffle the channel again to start</string>
@@ -1870,7 +1879,11 @@
     <string name="player_unavailable_picture">🎬 %1$s plays the picture, so silences aren\'t cut</string>
     <string name="player_unavailable_original">🔇 Not on %1$s: it gets the original</string>
     <string name="player_unavailable_made_at_home">🏠 Not on %1$s: the home server makes the sound and cuts no silences</string>
+    <string name="player_unavailable_only_sound">🎧 Only the sound plays on %1$s, so no captions are shown</string>
+    <string name="player_unavailable_captions">💬 Not on %1$s: the captions could not be sent with this</string>
     <string name="player_unavailable_that_speed">⏩ %1$s plays at 2x at the most</string>
+    <string name="player_unavailable_kind">🎵 Not for music, audiobooks and live streams, on %1$s too</string>
+    <string name="player_unavailable_gap">⏭️ %1$s plays one thing after the other, with a short gap</string>
     <string name="player_unavailable_phone_setting">📱 A setting for this phone, not for %1$s</string>
     <string name="player_unavailable_phone_loaded">📱 Only loaded for what this phone plays, not %1$s</string>
     <string name="target_chip_phone">📱 This phone</string>
@@ -2107,6 +2120,7 @@
     <string name="sending_extra_silence">⏩ Skipping silence</string>
     <string name="sending_extra_speed">🏃 Playing faster or slower</string>
     <string name="sending_extra_segments">⏭️ Skipping sponsored parts</string>
+    <string name="sending_extra_captions">💬 Captions</string>
     <string name="sending_extra_unknown">❔ Something this version of Totum does not know</string>
 
     <string name="sending_it_answered">The answer was: “%1$s”.</string>
@@ -2122,6 +2136,7 @@
     <string name="sending_why_mobile_data">This phone is on mobile data.</string>
     <string name="sending_why_picture_not_loaded">Its picture could not be loaded.</string>
     <string name="sending_why_only_sound_saved">Only its sound is saved on this phone, and there is no internet.</string>
+    <string name="sending_why_captions_being_saved">They lie inside the film, and Totum is still taking them out.</string>
     <string name="sending_why_original">The original goes to %1$s, so Totum changes nothing in it.</string>
     <string name="sending_why_not_found">It is not on this network: %1$s.</string>
     <string name="sending_why_no_connection">There was no connection to %1$s.</string>
@@ -2160,5 +2175,6 @@
     <string name="sending_try_play_again">👉 Play it again. Totum then asks for a new address.</string>
     <string name="sending_try_internet">👉 Look whether this phone is on the internet. Then play it again.</string>
     <string name="sending_try_other_sound">👉 Choose another copy of it, one with AAC or MP3 sound.</string>
+    <string name="sending_try_in_a_minute">👉 Play it again in a minute. Then they are there.</string>
     <string name="sending_try_again">👉 Play it again. If that does not help, tap the cast button and choose another way.</string>
 </resources>

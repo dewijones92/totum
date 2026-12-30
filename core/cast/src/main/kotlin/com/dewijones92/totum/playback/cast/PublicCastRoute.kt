@@ -1,6 +1,10 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.Unseen
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -39,6 +43,17 @@ public fun PublicCastRoute?.routedStream(
     } else {
         phoneDirect()?.let { RoutedStream(it, direct = false) }
     }
+}
+
+/** The home server sends [item] by itself. Its link has no place for captions, so those that are on stay behind. */
+public fun SendingRecorder.goesFromHome(item: CastItem) {
+    begin(item.mediaId)
+    about(item.mediaId) {
+        copy(from = ComesFrom.PI)
+            .withCaptions(item.subtitlesOn, CaptionsGo.Nowhere(Reason.THIS_WAY_CANNOT_CARRY_IT))
+    }
+    listOf(StepKind.MADE_READY, StepKind.FETCHES_PICTURE, StepKind.FETCHES_SOUND)
+        .forEach { cannotSee(it, Unseen.FETCHED_ELSEWHERE, item.mediaId) }
 }
 
 public interface PublicCastApi {

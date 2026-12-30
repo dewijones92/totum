@@ -118,7 +118,12 @@ class DownloadedVideoModeSwitchTest {
         val segments = listOf(SkipSegment(40.seconds, 50.seconds))
         try {
             withTimeout(TIMEOUT) { while (real.player == null) delay(100) }
-            real.play(item().item, localPath = clip.absolutePath)
+            real.play(
+                item().item,
+                skipSegments = emptyList(),
+                subtitles = emptyList(),
+                localPath = clip.absolutePath,
+            )
             withTimeout(TIMEOUT) { lookupStarted.await() }
             real.updateSkipSegments(ID, segments)
             resume.complete(0L)

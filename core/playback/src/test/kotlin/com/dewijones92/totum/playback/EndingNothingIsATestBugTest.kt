@@ -46,7 +46,7 @@ class EndingNothingIsATestBugTest {
 
     @Test
     fun `ending what is playing still announces itself`() = runTest {
-        controller.play(episode)
+        controller.play(episode, skipSegments = emptyList(), subtitles = emptyList())
         val heard = mutableListOf<PlaybackEvent>()
         val collector = launch { heard += controller.events.first() }
         runCurrent()

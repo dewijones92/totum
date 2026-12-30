@@ -34,6 +34,8 @@ class PlayerDebugReceiver : BroadcastReceiver() {
             ),
             kind = if (intent.getBooleanExtra("video", false)) MediaKind.VIDEO else MediaKind.PODCAST,
             audioUrl = intent.getStringExtra("audioUrl")?.let(HttpUrl::of),
+            skipSegments = emptyList(),
+            subtitles = emptyList(),
         )
     }
 

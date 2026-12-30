@@ -283,6 +283,8 @@ internal class TargetDeck(
 
     private fun keptPlace(): Long = queue.current?.let { heardPlace() } ?: placeMs
 
+    private fun whereItGoesOnFrom(): Long = if (player.outOfTouch) keptPlace() else positionNow()
+
     private class PlayerRead(val itemId: String, val placeMs: Long)
 
     @Volatile
@@ -674,7 +676,7 @@ internal class TargetDeck(
             TargetAction.WAKE -> woken()
             TargetAction.SLEEP -> control.sleep?.let { armSleep(it) }
             TargetAction.SWITCH_OFF -> switchedOff()
-            TargetAction.CAPTIONS -> control.captions?.let(::changeCaptions)
+            TargetAction.CAPTIONS -> control.captions?.let { changeCaptions(it) }
             TargetAction.PLACE_IN_ORDER -> control.itemIds?.let { edit(QueueEdit.InOrder(it)) }
             TargetAction.RESTORE_ORDER -> control.itemIds?.let { edit(QueueEdit.SetOrder(it)) }
             TargetAction.PLACE_CURRENT_AFTER -> control.itemId?.let {
@@ -1248,7 +1250,7 @@ internal class TargetDeck(
         Diag.log("targets", "${target.id}: woken and reachable at $reached; nothing queued to play")
     }
 
-    private fun changeCaptions(ask: CaptionsAsk) {
+    private suspend fun changeCaptions(ask: CaptionsAsk) {
         val next = if (ask.on) {
             CaptionChoice(on = true, language = ask.language ?: captionChoice.language)
         } else {
@@ -1261,7 +1263,13 @@ internal class TargetDeck(
                 "offered=${player.captionsOffered}",
         )
         captionChoice = next
+        val where = whereItGoesOnFrom()
         player.showCaptions(next.languageOrNull)
+        val plays = playing && resolving == null && queue.current != null
+        if (plays && player.captionsWaitForANewStart) {
+            Diag.log("targets", "dewidebug ${target.id}: the captions go with the item, so it restarts at ${where}ms")
+            startGuarded(queue.currentIndex, StartAsk.SameAgain(where), "the new captions")
+        }
     }
 
     private fun setRepeat(wanted: RepeatMode) {
@@ -1682,7 +1690,7 @@ internal class TargetDeck(
             return
         }
         val held = holdsItem()
-        if (held && sound == loadedSound) {
+        if (held && sound == loadedSound && !player.captionsWaitForANewStart) {
             pauses.asked()
             player.pause(false)
             playing = true
@@ -1692,7 +1700,7 @@ internal class TargetDeck(
         }
         val index = if (held) queue.currentIndex else placeToStartFrom()
         val live = queue.entries.getOrNull(index)?.item?.item?.contentKind == MediaContentKind.LIVE
-        val why = if (held) "the sound changed while it was paused" else "a play from the saved place"
+        val why = if (held) "the sound or the captions changed while it was paused" else "a play from the saved place"
         Diag.log(
             "targets",
             "dewidebug ${target.id}: play restarts item $index at ${if (live) "the live edge" else "${placeMs}ms"} " +
@@ -1709,7 +1717,7 @@ internal class TargetDeck(
     private suspend fun changeSound(wanted: SoundSettings) {
         if (wanted == sound) return
         val pictureChanged = wanted.audioOnly != sound.audioOnly
-        val where = if (player.outOfTouch) keptPlace() else positionNow()
+        val where = whereItGoesOnFrom()
         sound = wanted
         Diag.log(
             "targets",
@@ -1933,6 +1941,7 @@ internal class TargetDeck(
                 item.item.id.value,
                 item.isStill,
             )
+            player.captionsForTheNextStart(captionChoice.languageOrNull)
             sending.sends(item, request, player::play)
             stillTold = false
             val loadedInMs = clock() - playBegan
@@ -1951,7 +1960,6 @@ internal class TargetDeck(
             startPlaces.started(item.item.id.value, startAtMs, place)
             skips.begin(item, isLive())
             captions.begin(item.item.id.value, stream, picture, startAtMs)
-            player.showCaptions(captionChoice.languageOrNull)
             Diag.log(
                 "targets",
                 "${target.id}: playing $at/${queue.entries.size} ${named(item)} on $reached " +

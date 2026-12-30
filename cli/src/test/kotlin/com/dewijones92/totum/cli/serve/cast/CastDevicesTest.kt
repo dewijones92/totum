@@ -131,6 +131,26 @@ class CastDevicesTest {
     }
 
     @Test
+    fun `the captions are those of the control in use`() = runBlocking {
+        val lists = Stub(true, CastFormat.DASH, lists = true)
+        val other = Stub(true, CastFormat.HLS)
+        val both = FirstReachableControl("TV", listOf(CastProtocol.CHROMECAST to lists, CastProtocol.DLNA to other))
+        var told = 0
+        both.onTracks = { told++ }
+
+        lists.onTracks()
+        other.onTracks()
+        both.captions(2)
+
+        assertTrue(both.listsCaptions)
+        assertEquals(1, told)
+        assertEquals(listOf("captions=2"), lists.calls)
+        lists.answers = false
+        both.reachable()
+        assertFalse(both.listsCaptions)
+    }
+
+    @Test
     fun `listing the configured devices every minute logs the count once`() = runBlocking {
         val logged = CopyOnWriteArrayList<String>()
         Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
@@ -207,8 +227,14 @@ class CastDevicesTest {
         var answers: Boolean,
         override val format: CastFormat,
         override val showsPictures: Boolean = true,
+        lists: Boolean = false,
     ) : CastControl {
         val calls = mutableListOf<String>()
+        override val listsCaptions: Boolean = lists
+        override var onTracks: () -> Unit = {}
+        override fun captions(trackId: Int?) {
+            calls += "captions=$trackId"
+        }
         override var onEnded: (Boolean) -> Unit = {}
         override var onLost: (String) -> Unit = {}
         override var onStartMissed: (Long) -> Unit = {}
