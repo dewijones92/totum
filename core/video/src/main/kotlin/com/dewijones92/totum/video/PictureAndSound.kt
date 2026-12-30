@@ -76,8 +76,9 @@ internal class PictureAndSound(
             val soundIsHere = streams.sound?.let(RangedFetch::lengthOf) == kept.sound.bytes
             return streams.onlyTheSound("its file changed twice", pictureAgain = false, soundIsHere)
         }
+        val came = filmBehind(quality)
         val stopped = fetchBoth(streams, kept) {
-            emit(DownloadState.Downloading(kept.bytes, expected?.takeIf { it >= kept.bytes }))
+            emit(DownloadState.Downloading(kept.bytes, expected?.takeIf { it >= kept.bytes }, came = came))
         }
         if (stopped != null) return stopped
         val why = if (streams.sound == null) null else merge(kept.picture.file, kept.sound.file, kept.merged)

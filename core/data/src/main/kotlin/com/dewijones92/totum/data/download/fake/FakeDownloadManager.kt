@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.download.FailedUpgrade
 import com.dewijones92.totum.data.download.RetryPlan
 import com.dewijones92.totum.data.download.StrandedDownloads
 import com.dewijones92.totum.data.download.currentDownloadOrigin
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
@@ -50,6 +51,12 @@ public class FakeDownloadManager : DownloadManager {
     private val downloads = MutableStateFlow<Map<MediaItemId, DownloadState>>(emptyMap())
 
     private val completed = MutableStateFlow<List<DownloadedMedia>>(emptyList())
+
+    private val factsByItem = MutableStateFlow<Map<MediaItemId, DownloadFacts>>(emptyMap())
+
+    override fun facts(): Flow<Map<MediaItemId, DownloadFacts>> = factsByItem
+
+    public fun setFacts(id: MediaItemId, facts: DownloadFacts): Unit = factsByItem.update { it + (id to facts) }
 
     private val _events = MutableSharedFlow<DownloadEvent>(extraBufferCapacity = 64)
 

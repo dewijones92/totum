@@ -342,5 +342,6 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 341 | [My devices: who is signed in, and a way to end it](0341-my-devices-who-is-signed-in-and-a-way-to-end-it.md) | Accepted |
 | 343 | [A label says who talks and what is a clip, and who says so](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) | Accepted |
 | 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |
+| 346 | [A download says what it is, in the same words everywhere](0346-a-download-says-what-it-is.md) | Accepted |
 | 347 | [Extras come when they are wanted, and their list is signed with the key of the app](0347-extras-come-when-they-are-wanted-and-their-list-is-signed.md) | Accepted, not built yet |
 | 348 | [An update fetches only what is new in it, and the rest comes from the installed app](0348-an-update-fetches-only-what-is-new-in-it.md) | Accepted |
