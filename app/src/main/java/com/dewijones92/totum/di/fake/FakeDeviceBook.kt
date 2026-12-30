@@ -11,8 +11,13 @@ class FakeDeviceBook(private val nowMs: () -> Long = System::currentTimeMillis) 
     var book = DeviceBook()
     var instead: HomeAnswer.No? = null
 
-    override suspend fun about(signedIn: List<String>): HomeAnswer<List<KnownDevice>> =
-        instead ?: HomeAnswer.Ok(book.devices.filter { it.signIn in signedIn })
+    /** Runs before it says what it knows, so that the answer can be waited for. */
+    var beforeAnswering: suspend () -> Unit = {}
+
+    override suspend fun about(signedIn: List<String>): HomeAnswer<List<KnownDevice>> {
+        beforeAnswering()
+        return instead ?: HomeAnswer.Ok(book.devices.filter { it.signIn in signedIn })
+    }
 
     override suspend fun tell(told: DeviceTold): HomeAnswer<Unit> = change { it.hear(told, nowMs()) }
 

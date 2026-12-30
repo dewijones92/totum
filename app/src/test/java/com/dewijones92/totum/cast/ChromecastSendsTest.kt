@@ -494,6 +494,28 @@ class ChromecastSendsTest {
     }
 
     @Test
+    fun `a Chromecast whose session ended for another device is connected to afresh when it is chosen again`() =
+        rigged { rig ->
+            rig.nearby.playItemOnNearby(episode, tv)
+            runCurrent()
+            rig.connects()
+            runCurrent()
+
+            rig.nearby.playItemOnNearby(song, tv)
+            runCurrent()
+            assertEquals("its session is there", listOf("route-Living Room"), rig.scanner.selectedRoutes)
+
+            rig.starts.ended()
+            rig.nearby.playItemOnNearby(episode, tv)
+            runCurrent()
+            assertEquals(listOf("route-Living Room", "route-Living Room"), rig.scanner.selectedRoutes)
+            assertEquals("not before it is connected", listOf("ep-1", "song-1"), rig.playback.played.toList())
+            rig.connects()
+            runCurrent()
+            assertEquals(listOf("ep-1", "song-1", "ep-1"), rig.playback.played.toList())
+        }
+
+    @Test
     fun `Try again sends the same item once more, and it plays when the TV connects`() = rigged { rig ->
         rig.nearby.playItemOnNearby(episode, tv)
         runCurrent()

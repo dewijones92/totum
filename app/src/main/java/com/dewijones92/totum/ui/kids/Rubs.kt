@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -30,11 +33,16 @@ internal fun BoxScope.Wiped(
     reach: Float,
     tag: String,
     modifier: Modifier = Modifier,
+    onFinger: (Offset) -> Unit = {},
     onRub: (Int, Float) -> Unit,
 ) {
     val rub by rememberUpdatedState(onRub)
-    fun wipe(at: Offset, by: Float) = spots.forEachIndexed { nth, spot ->
-        if ((board.spot(spot) - at).getDistance() < reach) rub(nth, by / reach)
+    val holds by rememberUpdatedState(onFinger)
+    fun wipe(at: Offset, by: Float) {
+        holds(at)
+        spots.forEachIndexed { nth, spot ->
+            if ((board.spot(spot) - at).getDistance() < reach) rub(nth, by / reach)
+        }
     }
     Box(
         modifier.matchParentSize().testTag(tag).pointerInput(board, spots) {
@@ -51,7 +59,13 @@ internal fun BoxScope.Wiped(
     )
 }
 
-internal class RubLook(val act: Act, val tag: String, val spoken: String, val reach: Float)
+internal class RubLook(
+    val act: Act,
+    val tag: String,
+    val spoken: String,
+    val reach: Float,
+    val tool: (@Composable (at: () -> Offset) -> Unit)? = null,
+)
 
 @Composable
 internal fun BoxScope.Rubs(
@@ -70,6 +84,7 @@ internal fun BoxScope.Rubs(
         if (next.done) practice.done(look.act)
         if (nth in next.clean) onClean(nth, next)
     }
+    var finger by remember { mutableStateOf<Offset?>(null) }
     fun allOf(nth: Int) = now(nth, rubbing().allOf(nth))
     Wiped(
         board = board,
@@ -84,7 +99,10 @@ internal fun BoxScope.Rubs(
                 true
             }
         },
+        onFinger = { finger = it },
     ) { nth, by -> now(nth, rubbing().rub(nth, by)) }
+    val waits = board.spot(spots[rubbing().asked ?: spots.lastIndex]) + Offset(1f, 1f) * (look.reach * board.side)
+    look.tool?.invoke { finger ?: waits }
     val asked = rubbing().asked ?: return
     val at = spots[asked]
     val aside = look.reach * 0.7f * board.side / board.wide
@@ -94,7 +112,7 @@ internal fun BoxScope.Rubs(
         from = Dot(at.x - aside, at.y),
         to = Dot(at.x + aside, at.y),
         act = look.act,
-        glow = at,
+        around = Ringed(at, board.share(look.reach * 2), stands = false),
     ) { allOf(asked) }
 }
 

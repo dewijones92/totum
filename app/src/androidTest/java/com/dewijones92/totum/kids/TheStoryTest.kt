@@ -195,7 +195,8 @@ class TheStoryTest {
         compose.mainClock.advanceTimeBy(2_500)
         assertEquals("butterfly", games.voice.said.flatten().single().word.value)
         compose.mainClock.advanceTimeBy(6_000)
-        assertEquals("the rest is the child's", 1, games.voice.said.size)
+        assertEquals("the rest is the child's", 1, games.voice.before.size)
+        assertEquals("Mango asks for the next one", "bee", games.voice.said.last().single().word.value)
     }
 
     @Test

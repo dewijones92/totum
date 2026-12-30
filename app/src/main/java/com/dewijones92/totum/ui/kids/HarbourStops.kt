@@ -7,7 +7,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,12 +23,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.IntOffset
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Harbour
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Rubbing
@@ -47,16 +42,14 @@ import com.dewijones92.totum.theme.KidsSeasideSky
 import com.dewijones92.totum.theme.KidsShade
 import com.dewijones92.totum.theme.KidsTrunk
 import com.dewijones92.totum.theme.KidsTunnel
-import com.dewijones92.totum.theme.KidsWagons
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
 @Composable
 internal fun BridgeStop(travels: Travels, look: Look) {
-    var gaps by remember { mutableStateOf(Harbour.bridge(travels.step(Game.FIND), Random)) }
+    var gaps by remember { mutableStateOf(Harbour.bridge(travels.size, Random)) }
     val rolls = remember { Animatable(0f) }
     fun shape(nth: Int) = Harbour.SHAPES[gaps.pieces[nth].kind]
     val asked = gaps.asked?.let { shape(it).word.value } ?: "bridge"
@@ -129,7 +122,7 @@ private class DeckIn(private val board: Board, private val room: Rect, private v
 
 @Composable
 internal fun BoatsStop(travels: Travels, look: Look) {
-    var boats by remember { mutableStateOf(Harbour.boats(travels.step(Game.FIND), Random)) }
+    var boats by remember { mutableStateOf(Harbour.boats(travels.size, Random)) }
     fun colour(nth: Int) = Harbour.BOATS[boats.pieces[nth].kind]
     val asked = boats.asked?.let { colour(it).word.value } ?: "boat"
     WholeStop(travels, look, asked, boats.done, ground = { Sea(look, from = 0.24f) }) { board ->
@@ -213,7 +206,7 @@ internal fun Sea(look: Look, from: Float) = Spacer(
 
 @Composable
 internal fun WashStop(travels: Travels, look: Look) {
-    val many = remember { Harbour.mud(travels.step(Game.COUNT)) }
+    val many = remember { Harbour.mud(travels.size) }
     var washing by remember { mutableStateOf(Rubbing(many, RUBBED_ENOUGH)) }
     val spoken = Words.written(travels.clip("soap"))
     val asked = if (washing.done) "train" else "soap"
@@ -237,7 +230,7 @@ internal fun WashStop(travels: Travels, look: Look) {
         Rubs(
             board = board,
             spots = spots,
-            look = RubLook(Act.WASH, KIDS_MUD_TAG, spoken, reach = 0.16f),
+            look = RubLook(Act.WASH, KIDS_MUD_TAG, spoken, reach = 0.16f) { finger -> Sponge(board, finger) },
             rubbing = { washing },
             onRub = { washing = it },
         ) { _, next ->
@@ -267,73 +260,9 @@ private fun DrawScope.foam(at: Offset, round: Float, share: Float, seconds: Floa
     }
 }
 
-@Composable
-internal fun TowerStop(travels: Travels, look: Look) {
-    var tower by remember { mutableStateOf(Harbour.tower(travels.step(Game.COUNT), Random)) }
-    WholeStop(travels, look, "castle", tower.done, ground = { GroundAt(Place.SEASIDE, look) }) { board ->
-        val bench = remember(board) { Bench(board, tower.pieces.size, pairs = true) }
-        val walls = remember(board) { WallsIn(board, bench.room, tower.pieces.size) }
-        tower.placed.forEach { nth ->
-            Block(nth, walls.wide(nth), walls.tall, walls.corner(nth), Modifier.testTag("$KIDS_WALL_TAG$nth"))
-        }
-        if (tower.done) {
-            val side = board.share(0.2f)
-            Hopping("🚩", side, now = true, look, Modifier.standing(board, side) { walls.top(tower.pieces.size) })
-        }
-        val puzzle = PuzzleLook(
-            act = Act.STACK,
-            tag = KIDS_BLOCK_TAG,
-            word = { Words.numbers[it].id.value },
-            goes = { walls.top(tower.placed.size) },
-            reach = 0.6f,
-            asksOn = false,
-            atLast = listOf("castle", "flag"),
-        )
-        Puzzling(board, bench, tower, puzzle, travels, { tower = it }) { nth, side ->
-            val px = with(LocalDensity.current) { side.toPx() }
-            val scale = px / walls.wide(0)
-            Block(nth, walls.wide(nth) * scale, walls.tall * scale, corner = null, Modifier)
-        }
-    }
-}
-
-private class WallsIn(private val board: Board, private val room: Rect, private val many: Int) {
-    private val widest = minOf(room.width * 0.86f, board.side * 0.62f)
-    val tall = minOf(room.height * 0.74f / many, widest * 0.36f)
-
-    fun wide(nth: Int): Float = widest * (1f - 0.62f * nth / (many - 1))
-
-    fun corner(nth: Int) = Offset(room.center.x - wide(nth) / 2, room.bottom - board.high * 0.03f - tall * (nth + 1))
-
-    fun top(done: Int): Dot = board.dot(Offset(room.center.x, room.bottom - board.high * 0.03f - tall * done))
-}
-
-@Composable
-private fun Block(nth: Int, wide: Float, tall: Float, corner: Offset?, modifier: Modifier) {
-    val density = LocalDensity.current
-    val placed = corner?.let { Modifier.offset { IntOffset(it.x.roundToInt(), it.y.roundToInt()) } } ?: Modifier
-    val size = with(density) { Modifier.size(wide.toDp(), tall.toDp()) }
-    Spacer(placed.then(size).then(modifier).drawBehind { wall(nth) })
-}
-
-private fun DrawScope.wall(nth: Int) {
-    val colours = KidsWagons[nth % KidsWagons.size]
-    val tooth = size.height * 0.2f
-    val body = Size(size.width, size.height - tooth)
-    drawRect(Brush.verticalGradient(colours), Offset(0f, tooth), body)
-    val step = size.width / 5
-    repeat(3) { drawRect(colours.first(), Offset(step * 2 * it, 0f), Size(step, tooth * 1.1f)) }
-    val door = Size(size.height * 0.26f, size.height * 0.42f)
-    val round = CornerRadius(door.width / 2)
-    drawRoundRect(KidsTunnel, Offset(center.x - door.width / 2, size.height * 0.4f), door, round, alpha = 0.75f)
-    drawRect(KidsLight, Offset(0f, tooth), Size(size.width, size.height * 0.05f), alpha = 0.5f)
-}
-
 private val MUD = listOf(Dot(0.3f, 0.5f), Dot(0.72f, 0.6f), Dot(0.5f, 0.78f), Dot(0.55f, 0.36f), Dot(0.24f, 0.8f))
 internal const val KIDS_SHAPE_TAG = "kids-shape-"
 internal const val KIDS_BOAT_TAG = "kids-boat-"
 internal const val KIDS_MUD_TAG = "kids-mud"
-internal const val KIDS_BLOCK_TAG = "kids-block-"
-internal const val KIDS_WALL_TAG = "kids-wall-"
 private const val CROSSES_MS = 2_200
 private const val WAVES = 11

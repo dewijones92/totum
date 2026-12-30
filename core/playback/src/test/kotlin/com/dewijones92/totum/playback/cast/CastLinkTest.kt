@@ -56,6 +56,21 @@ class CastLinkTest {
         assertFalse(link.isBack())
     }
 
+    @Test
+    fun `an item that leaves a Chromecast for another device ends that session, so it can be chosen again`() {
+        var isChosen = true
+        val left = LeftForAnother({ isElsewhere }, endTheSession = { isChosen = false })
+
+        left.handedOver(wasOnAChromecast = true)
+        assertTrue("back on the phone: a link that broke can come back", isChosen)
+        isElsewhere = true
+        left.handedOver(wasOnAChromecast = false)
+        assertTrue("it was not there", isChosen)
+
+        left.handedOver(wasOnAChromecast = true)
+        assertFalse(isChosen)
+    }
+
     private var isElsewhere = false
     private val taken = mutableListOf<OnTheTv?>()
     private val answers = mutableListOf<(OnTheTv?) -> Unit>()

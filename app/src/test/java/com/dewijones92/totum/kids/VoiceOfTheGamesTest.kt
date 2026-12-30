@@ -193,4 +193,30 @@ class VoiceOfTheGamesTest {
         assertEquals(listOf("up", "under", "up"), music.told)
         watching.cancel()
     }
+
+    @Test
+    fun `off the screen everything is silent at once, and back on it the tune and the words go on`() {
+        val games = VoiceOfTheGames(inner, phone, { false }, music = music)
+        games.open()
+        games.plays(Tune.MAP)
+        games.leaves()
+        assertEquals("the word goes on", 1, inner.stops)
+        games.say(dog)
+        games.squeak(ShortArray(1))
+        assertEquals("something is said off the screen", 0, inner.said.size)
+        assertEquals("a squeak off the screen", 0, inner.squeaks)
+        games.returns()
+        games.say(dog)
+        assertEquals(1, inner.said.size)
+        assertEquals(listOf("plays MAP", "stops", "plays MAP"), music.told)
+    }
+
+    @Test
+    fun `games that were left off the screen speak when they are opened again`() {
+        val games = VoiceOfTheGames(inner, phone, { false }, music = music)
+        games.leaves()
+        games.open()
+        games.say(dog)
+        assertEquals(1, inner.said.size)
+    }
 }
