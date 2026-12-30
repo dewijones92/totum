@@ -39,6 +39,7 @@ internal fun AppContainer.has(part: TotumPart): Boolean = when (part) {
     TotumPart.NEW_FROM_PHONES -> phoneInbox != null
     TotumPart.KID_TV -> kidTv != null
     TotumPart.TREAT -> treat != null
+    TotumPart.WHATS_NEW -> whatsNew != null
     else -> true
 }
 

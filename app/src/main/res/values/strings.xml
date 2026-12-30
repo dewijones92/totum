@@ -543,6 +543,10 @@
     <string name="choice_when_it_plays_on">⏸️ %1$s gets this when you press play: %2$s</string>
     <string name="choice_with_the_next_item">⏭️ This one is nearly over, so %1$s gets it with the next: %2$s</string>
     <string name="choice_not_taken">⚠️ %1$s did not take this yet. Set to: %2$s</string>
+    <string name="captions_maybe_not_shown">💬 Sent to %1$s over AirPlay, but not every TV shows captions that way. Set to: %2$s</string>
+    <string name="captions_maybe_not_shown_try_dlna">💬 Sent to %1$s over AirPlay, but not every TV shows captions that way. If you see none, choose this TV again, with DLNA. Set to: %2$s</string>
+    <!-- %1$s is one of the two sentences above. -->
+    <string name="captions_and_stereo_sound">%1$s. The sound goes as stereo</string>
     <string name="settings_downloads_section">Downloads</string>
     <string name="settings_diagnostics_section">Diagnostics</string>
     <string name="settings_check_content">Check for new content now</string>
@@ -1436,8 +1440,6 @@
     <string name="update_notice_ready">✅ Totum v%1$s is ready: tap to install it</string>
     <string name="update_notice_refused">❌ Totum v%1$s was not installed: %2$s</string>
     <string name="update_notice_failed">❌ Totum v%1$s did not download: %2$s</string>
-    <string name="whats_new_title">🆕 What\'s new in %1$s</string>
-    <string name="whats_new_dismiss">👍 Got it</string>
     <string name="send_report_tile_label">🐞 Send Totum report</string>
     <string name="send_state_tile_label">📦 Send my state</string>
     <string name="send_report_shortcut_short">🐞 Send report</string>
@@ -1887,6 +1889,8 @@
     <string name="player_unavailable_picture">🎬 %1$s plays the picture, so silences aren\'t cut</string>
     <string name="player_unavailable_original">🔇 Not on %1$s: it gets the original</string>
     <string name="player_unavailable_made_at_home">🏠 Not on %1$s: the home server makes the sound and cuts no silences</string>
+    <string name="player_unavailable_only_sound">🎧 Only the sound plays on %1$s, so no captions are shown</string>
+    <string name="player_unavailable_captions">💬 Not on %1$s: the captions could not be sent with this</string>
     <string name="player_unavailable_that_speed">⏩ %1$s plays at 2x at the most</string>
     <string name="player_unavailable_phone_setting">📱 A setting for this phone, not for %1$s</string>
     <string name="player_unavailable_phone_loaded">📱 Only loaded for what this phone plays, not %1$s</string>
@@ -2150,6 +2154,7 @@
     <string name="sending_extra_silence">⏩ Skipping silence</string>
     <string name="sending_extra_speed">🏃 Playing faster or slower</string>
     <string name="sending_extra_segments">⏭️ Skipping sponsored parts</string>
+    <string name="sending_extra_captions">💬 Captions</string>
     <string name="sending_extra_unknown">❔ Something this version of Totum does not know</string>
 
     <string name="sending_it_answered">The answer was: “%1$s”.</string>

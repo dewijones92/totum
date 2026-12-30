@@ -164,7 +164,6 @@ class APartOpensLikeItsOwnAppTest {
             follow("totum://part/${part.key}")
             assertTrue("${part.key} is not shown", PhoneInHand.eventually(OPENS_IN_MS) { pages.inFront })
             val offer = hasTestTag(partHomeTag(part))
-            // Android can lose the recorder's window: docs/todos/the-recorders-window-is-lost-as-it-opens.md
             val itsOwn = if (part == TotumPart.RECORDER) theRecordersDialog else offer
             assertTrue("${part.key} without $itsOwn: ${PhoneInHand.inFront()}", takesTheKeys(itsOwn))
             back()

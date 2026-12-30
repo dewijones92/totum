@@ -611,9 +611,64 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # What changed, as the comments of the pull requests tell it (ADR 356). A list that cannot be made never holds back a
+  # release: every step here may fail, so the job is green all the same, and the release then lists its commits. It runs
+  # code of the shared rules, so it is not in the job with the signing key, nor in one whose token may write.
+  whats-new:
+    name: What is new, in plain words
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.totum != 'false' }}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Fetch the whole history, and only this script's files
+        uses: actions/checkout@v7
+        continue-on-error: true
+        timeout-minutes: 4
+        with:
+          fetch-depth: 0
+          sparse-checkout: tools/ci
+
+      - name: Fetch the shared rules, which read the comments
+        uses: actions/checkout@v7
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          repository: dewijones92/semel-scriptum-ubique-valet
+          path: shared-rules
+
+      - name: Make the list
+        id: list
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 tools/ci/whats-new.py --repo "${GITHUB_REPOSITORY}" --head "${GITHUB_SHA}"
+          --version "0.1.${GITHUB_RUN_NUMBER}" --rules shared-rules --out "${RUNNER_TEMP}/whats-new"
+
+      - name: Hand the list to the job that publishes the release
+        if: ${{ steps.list.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          name: whats-new
+          path: ${{ runner.temp }}/whats-new/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Say so when there is no list
+        if: ${{ !cancelled() && steps.list.outcome != 'success' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: echo "::warning::there is no list of what is new in plain words, so this release lists its commits. The steps above say why"
+
   publish:
     name: Publish the release (canary channel)
-    needs: [build, signed]
+    needs: [build, signed, whats-new]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.signed.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -626,6 +681,30 @@ jobs:
           name: release
           path: release
 
+      - name: Fetch what is new in plain words
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          name: whats-new
+          path: whats-new
+
+      # GitHub refuses a text of more than 125,000 characters, and with it the release.
+      - name: Tell what is new in plain words, or keep the list of commits
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          if jq -e '.format == 1 and (.changes | length) > 0' whats-new/whats-new.json > /dev/null \
+            && [ "$(head -n 1 whats-new/whats-new.md)" = "## What's new" ] \
+            && [ "$(wc -c < whats-new/whats-new.md)" -lt 100000 ]; then
+            { sed "/^## What's new\$/,\$d" release/release-notes.md; cat whats-new/whats-new.md; } > told.md
+            mv told.md release/release-notes.md
+            mv whats-new/whats-new.json release/whats-new.json
+            echo "the release tells what is new in plain words"
+          else
+            echo "::warning::no usable list of what is new in plain words, so the release keeps its list of commits"
+          fi
+
       # A real tag per build, not a rolling one. Obtainium's default version string for a
       # GitHub source is the release TAG, so a permanently-fixed `latest` meant the
       # version never appeared to change and an update was only ever detected by
@@ -637,8 +716,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          set -- totum.apk totum-mapping.txt totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh
+          if [ -f whats-new.json ]; then set -- "$@" whats-new.json; fi
           gh release create "v0.1.${GITHUB_RUN_NUMBER}" \
-            totum.apk totum-mapping.txt totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh \
+            "$@" \
             --target "${GITHUB_SHA}" \
             --title "Totum main tip (0.1.${GITHUB_RUN_NUMBER})" \
             --notes-file release-notes.md \
@@ -669,7 +750,7 @@ jobs:
 
   promote:
     name: Promote to Latest (stable channel)
-    needs: [changes, verify-sponsorblock, verify-mock-youtube, screen-page, instrumented, instrumented-count, build, signed, publish]
+    needs: [changes, verify-sponsorblock, verify-mock-youtube, screen-page, instrumented, instrumented-count, build, signed, whats-new, publish]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-26.04
     permissions:

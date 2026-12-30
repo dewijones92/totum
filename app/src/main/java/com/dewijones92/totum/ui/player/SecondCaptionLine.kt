@@ -25,7 +25,7 @@ internal fun rememberSecondCaptionLine(state: PlaybackState): State<String?>? {
     val settings by prefs.settings.collectAsStateWithLifecycle()
     val wanted = settings.secondCaptionLanguage ?: return null
     val first = state.subtitleLanguage
-    val firstIsOffered = first != null && state.subtitleChoices.any { it.sameLanguageAs(first) }
+    val firstIsOffered = state.subtitleChoices.shownFor(first) != null
     val cues by produceState(emptyList<Cue>(), state.itemId, state.subtitles, wanted, first, firstIsOffered) {
         value = emptyList()
         val id = state.itemId.value
@@ -53,6 +53,3 @@ internal fun rememberSecondCaptionLine(state: PlaybackState): State<String?>? {
     val live = LocalLivePosition.current
     return remember(cues, live) { derivedStateOf { cues.textAt(live?.value?.positionMs ?: 0L) } }
 }
-
-private fun com.dewijones92.totum.playback.SubtitleChoice.sameLanguageAs(other: String): Boolean =
-    languageCode.substringBefore('-').equals(other.substringBefore('-'), ignoreCase = true)

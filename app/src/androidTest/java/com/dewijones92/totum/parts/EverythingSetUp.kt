@@ -11,7 +11,10 @@ import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.inbox.PhoneInboxSync
 import com.dewijones92.totum.data.jellyfin.JellyfinItem
 import com.dewijones92.totum.data.jellyfin.JellyfinListing
+import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.targets.Requester
+import com.dewijones92.totum.data.update.ReleaseLookup
+import com.dewijones92.totum.data.update.WhatsNewLists
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.durations.VideoLengths
@@ -26,6 +29,8 @@ import com.dewijones92.totum.treat.Treat
 import com.dewijones92.totum.treat.treatFor
 import com.dewijones92.totum.trip.TripMode
 import com.dewijones92.totum.trip.tripModeFor
+import com.dewijones92.totum.update.LastSeenVersion
+import com.dewijones92.totum.update.WhatsNew
 import com.dewijones92.totum.video.LengthCheck
 import java.io.File
 
@@ -50,6 +55,15 @@ internal class EverythingSetUp(fake: FakeAppContainer) : AppContainer by fake {
 
         override fun streamUrl(item: JellyfinItem): HttpUrl = HttpUrl.of("https://pi.example/${item.id}")
     }
+
+    override val whatsNew: WhatsNew = WhatsNew(
+        "0.1.2",
+        { ReleaseLookup.Unavailable("nobody is asked here") },
+        WhatsNewLists({ FetchResult.Failure("nobody is asked here") }, File(files, "whats-new.json")),
+        object : LastSeenVersion {
+            override var value: String? = "0.1.2"
+        },
+    ) { false }
 
     fun tidy() {
         files.deleteRecursively()

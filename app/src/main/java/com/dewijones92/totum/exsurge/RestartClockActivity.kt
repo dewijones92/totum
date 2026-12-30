@@ -5,11 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +26,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.reminders.kit.showOverLockScreen
 import com.dewijones92.totum.tell.teller
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.TotumDialog
+import com.dewijones92.totum.ui.common.setDialogContent
 import com.dewijones92.totum.ui.settings.SnappingSlider
 
 class RestartClockActivity : ComponentActivity() {
@@ -39,7 +39,7 @@ class RestartClockActivity : ComponentActivity() {
         val source = intent.getStringExtra(EXTRA_SOURCE) ?: "banner"
         val usual = exsurge.view.value.settings.sittingMinutes
         Diag.log(ExsurgeController.TAG, "dewidebug exsurge restart-clock picker opened from $source, usual ${usual}m")
-        setContent {
+        setDialogContent {
             TotumTheme(darkTheme = false) {
                 RestartClockDialog(
                     usualMinutes = usual,
@@ -90,9 +90,9 @@ internal fun restartClock(context: Context, exsurge: ExsurgeController, minutes:
 fun RestartClockDialog(usualMinutes: Int, onRestart: (Int) -> Unit, onDismiss: () -> Unit) {
     var minutes by remember(usualMinutes) { mutableIntStateOf(usualMinutes) }
     val resources = LocalResources.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.exsurge_restart_title)) },
+    TotumDialog(
+        title = stringResource(R.string.exsurge_restart_title),
+        onDismiss = onDismiss,
         text = {
             Column {
                 Text(stringResource(R.string.exsurge_restart_body, usualMinutes))

@@ -26,6 +26,7 @@ import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.domain.ItemFace
@@ -558,9 +559,10 @@ public class Media3PlaybackController(
         // auto-advance) whose async loads resume out of order and would otherwise
         // leave the player on one item with another's source/segments/chapters.
         val generation = ++playGeneration
-        requestedContext = ItemContext.of(item, kind, skipSegments, subtitles)
-        val follows = followsThePlayer(item.id.value, uri, audioUrl, startPositionMs)
-        val media3Item = media3ItemFor(item, kind, uri, audioUrl, subtitles, 0, audioOnly, pinnedPicture, picture)
+        val inLine = whatThePlayerIsOn(item.id.value, uri, audioUrl, startPositionMs)
+        requestedContext = ItemContext.of(item, kind, skipSegments, subtitles).asPutInLine(inLine)
+        val captions = requestedContext.subtitles
+        val media3Item = media3ItemFor(item, kind, uri, audioUrl, captions, 0, audioOnly, pinnedPicture, picture)
             .withLadder(videoLadder)
         jumps.began(item.id)
         // Resume where this item was left (both pillars). Fetched first so we
@@ -573,7 +575,7 @@ public class Media3PlaybackController(
                 // A newer play() superseded this one while we were loading — drop it,
                 // so its media item and state never clobber the current item.
                 if (generation != playGeneration) return@withController
-                if (follows && controller.currentMediaItem?.mediaId == item.id.value) {
+                if (inLine != null && controller.currentMediaItem?.mediaId == item.id.value) {
                     itemContext = requestedContext
                     applyChoices(controller, tuned, boost, audioOnly, item.id.value)
                     if (startPaused) controller.pause()
@@ -690,8 +692,8 @@ public class Media3PlaybackController(
      * Asked as the play begins, not once it has loaded: only the first play after a crossover is the queue that follows
      * the player. The next one is a rescue, also when it starts from 0 ms, and that needs the item built again.
      */
-    private fun followsThePlayer(id: String, uri: String, audioUrl: HttpUrl?, startMs: Long): Boolean =
-        startMs <= 0 && nextInLine.adopt(id, uri, audioUrl?.value)
+    private fun whatThePlayerIsOn(id: String, uri: String, audioUrl: HttpUrl?, startMs: Long): ItemContext? =
+        if (startMs <= 0) nextInLine.adopt(id, uri, audioUrl?.value) else null
 
     private fun Media3MediaItem.withLadder(ladder: List<VideoRung>): Media3MediaItem {
         if (ladder.isEmpty()) return this
@@ -721,6 +723,7 @@ public class Media3PlaybackController(
             putBoolean(EXTRA_AUDIO_ONLY, audioOnly)
             putPicture(picture)
             PicturePinning.encode(pinnedPicture)?.let { putString(EXTRA_PICTURE_PIN, it) }
+            putCaptions(CaptionsChosen(captions.languageFor(), SystemClock.elapsedRealtime()))
             putBoolean(EXTRA_SKIP_SILENCE, skipsSilence(item.contentKind, userSpeed, skipSilence))
             audioUrl?.let { putString(EXTRA_AUDIO_URL, it.value) }
             if (startMs > 0) putLong(EXTRA_START_MS, startMs)
@@ -1258,17 +1261,19 @@ public class Media3PlaybackController(
         extras.newRefusalThere(nearbyRefusals)?.let(_events::tryEmit)
     }
 
+    private val castStatusLog = LogOnChange("cast")
+
+    /** It comes every few seconds while a device plays, and only the volume is new. */
     private fun logCastStatus() {
-        Diag.log(
-            "cast",
+        val status =
             "cast status: device=${castDeviceName ?: "none"} showsPictures=${_playsOn.value?.showsPictures} " +
                 "nearby=${_nearbyDeviceName.value ?: "none"} " +
                 "nearbyConnection=${_nearbyConnection.value?.count ?: "none"} " +
                 "nearbyMiss=${_nearbyMiss.value?.count ?: "none"} " +
-                "nearbyProblem=${_nearbyProblem.value ?: "none"} nearbyVol=${nearbyVolumePercent ?: "none"} " +
+                "nearbyProblem=${_nearbyProblem.value ?: "none"} " +
                 "refused=$castRefused sentHeights=$castSentHeights " +
-                "screenPage=${_screens.value.pageUrl?.substringBefore('#') ?: "none"}",
-        )
+                "screenPage=${_screens.value.pageUrl?.substringBefore('#') ?: "none"}"
+        castStatusLog.log("status", status, "$status nearbyVol=${nearbyVolumePercent ?: "none"}")
     }
 
     @OptIn(UnstableApi::class)

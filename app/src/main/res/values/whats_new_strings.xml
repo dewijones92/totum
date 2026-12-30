@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_title">🆕 What\'s new in %1$s</string>
+    <string name="whats_new_dismiss">👍 Got it</string>
+    <string name="whats_new_all">🗞️ All changes</string>
+    <string name="whats_new_page">🗞️ What\'s new</string>
+    <string name="whats_new_line">🗞️ What changed in Totum, in plain words</string>
+    <plurals name="whats_new_more">
+        <item quantity="one">➕ And %1$d more change</item>
+        <item quantity="other">➕ And %1$d more changes</item>
+    </plurals>
+    <plurals name="whats_new_unnoticed">
+        <item quantity="one">🔧 And %1$d change you will not notice</item>
+        <item quantity="other">🔧 And %1$d changes you will not notice</item>
+    </plurals>
+    <string name="whats_new_show_unnoticed">Show the changes you will not notice</string>
+    <string name="whats_new_hide_unnoticed">Hide the changes you will not notice</string>
+    <string name="whats_new_tell_more">Tell me more about this change</string>
+    <string name="whats_new_tell_less">Tell me less about this change</string>
+    <string name="whats_new_before">⏮️ Before</string>
+    <string name="whats_new_why">💡 Why</string>
+    <string name="whats_new_where">👉 Where to find it</string>
+    <string name="whats_new_try">🧪 Try this</string>
+    <string name="whats_new_today">📅 Today</string>
+    <string name="whats_new_yesterday">📅 Yesterday</string>
+    <string name="whats_new_day">📅 %1$s</string>
+    <string name="whats_new_strip">🗞️ Fetching what is new</string>
+    <string name="whats_new_none">📭 No list of changes is on this phone yet.</string>
+    <string name="whats_new_older">📴 The newest list did not come. This is the one fetched before.</string>
+    <string name="whats_new_trouble">⚠️ The reason: %1$s</string>
+    <string name="whats_new_try_again">🔁 Try again</string>
+</resources>

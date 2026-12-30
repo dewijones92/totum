@@ -2,13 +2,15 @@
 title: The banner can install the update, and the first launch after one says what changed
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-30
 ---
 
 # 130. The banner can install the update, and the first launch after one says what changed
 
 - Status: Accepted
 - Date: 2026-11-06
+- Changed by: [ADR 356](0356-what-is-new-is-told-in-plain-words-from-the-pull-requests.md) (30 Dec 2026): the card tells plain words, and everything since the
+  version this phone had. The list of commits stays for a release without them.
 
 ## Context
 

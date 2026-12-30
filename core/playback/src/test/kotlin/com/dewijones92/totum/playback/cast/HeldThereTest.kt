@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.playback.CaptionsChosen
 import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
@@ -22,7 +23,8 @@ class HeldThereTest {
     private var mode = SilenceMode.SMART
     private val silences = SilencesChosen()
     private val news = mutableListOf<String>()
-    private val held = HeldThere(sent, silences) { MadeWith(SoundSettings(boost = boost), mode) }
+    private var atMs = 0L
+    private val held = HeldThere(sent, silences, { atMs }) { MadeWith(SoundSettings(boost = boost), mode) }
         .apply { onChosen = { news += it } }
 
     private val twoLanguages = listOf("en", "cy").map { CastSubtitleSource("https://example.com/$it.vtt", it, it) }
@@ -119,6 +121,45 @@ class HeldThereTest {
 
         held.captionsAreSeen = true
         assertEquals("on the next TV they are", WhatChanged(boost = false, captions = true), changed())
+    }
+
+    @Test
+    fun `an item brings the captions of the moment it was made, and the newest word about them counts`() {
+        assertNull("nothing was ever said", held.captionsFor(null))
+
+        atMs = 10
+        held.chooseCaptions(null)
+        val madeReady = CaptionsChosen("en", atMs = 20)
+        assertEquals("the item is newer than what the player was told", "en", held.captionsFor(madeReady))
+        assertEquals("and that is remembered", "en", held.captionsFor(null))
+
+        atMs = 30
+        held.chooseCaptions(null)
+        assertNull("switched off after the item was made", held.captionsFor(madeReady))
+        held.chooseCaptions("cy")
+        assertEquals("another one since then", "cy", held.captionsFor(madeReady))
+    }
+
+    @Test
+    fun `what the item brought is no news when the player is told the same, and nothing is sent for it`() {
+        captions = CaptionsGiven(twoLanguages, "en")
+        held.captionsFor(CaptionsChosen("en", atMs = 5))
+        assertNull("before the player is told", changed())
+
+        atMs = 6
+        held.chooseCaptions("en")
+
+        assertEquals(emptyList<String>(), news)
+        assertNull(changed())
+    }
+
+    @Test
+    fun `a device that shows no captions is asked to show none`() {
+        held.captionsAreSeen = false
+        assertNull(held.captionsFor(CaptionsChosen("en", atMs = 5)))
+
+        held.captionsAreSeen = true
+        assertEquals("the next one is", "en", held.captionsFor(null))
     }
 
     @Test
