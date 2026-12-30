@@ -130,13 +130,14 @@ class WhatsNewTest {
     }
 
     @Test
-    fun `cancelling from the strip leaves the page as it was`() = runTest {
+    fun `cancelling from the strip ends the asking, and the page says so`() = runTest {
         val whatsNew = whatsNew(Seen("0.1.30"))
         try {
             whatsNew.openPage { throw CancellationException("cancelled from the strip") }
             fail("the cancel was swallowed")
         } catch (_: CancellationException) {
-            assertEquals(WhatsNewPage(), whatsNew.page.value)
+            assertFalse(whatsNew.page.value.asking)
+            assertEquals("it was stopped before it was done", whatsNew.page.value.trouble)
         }
     }
 

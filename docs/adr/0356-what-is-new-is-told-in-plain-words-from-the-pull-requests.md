@@ -48,7 +48,8 @@ write it and can read it back (`plainWordsFrom`).
 
 ## Consequences
 
-- A comment is written some minutes after the merge. A release that is quicker than that tells the title, and the next one has the words.
+- A pull request has its words before it can be merged. One of the update bots has none, and is told by its title. When words are missing or are
+  written again later, the next release has them.
 - The first list starts on 26 Dec 2026.
 - Not to be tried before it is on main: the first real release with a list, and its promotion. A copy of both jobs ran on a branch, also with the
   script broken on purpose.

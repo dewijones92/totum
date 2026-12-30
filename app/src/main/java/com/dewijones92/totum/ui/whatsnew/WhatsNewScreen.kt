@@ -26,9 +26,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
-import com.dewijones92.totum.data.update.NewChange
 import com.dewijones92.totum.data.update.byDay
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ChangeRow
 import com.dewijones92.totum.ui.common.Opener

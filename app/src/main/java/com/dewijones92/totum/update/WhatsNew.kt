@@ -15,6 +15,7 @@ import com.dewijones92.totum.data.update.WhatsNewVerdict
 import com.dewijones92.totum.data.update.changesFromNotes
 import com.dewijones92.totum.data.update.newSince
 import com.dewijones92.totum.data.update.whatsNewVerdict
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -98,6 +99,9 @@ class WhatsNew(
                 is NewsLookup.Found -> publish(lookup.list, "fetched for the page")
                 is NewsLookup.Unavailable -> trouble = lookup.detail
             }
+        } catch (stopped: CancellationException) {
+            trouble = STOPPED
+            throw stopped
         } finally {
             mutablePage.update { it.copy(asking = false, trouble = trouble) }
             trouble?.let { Diag.log(TAG, "page: no list for v$installed ($it)") }
@@ -158,5 +162,6 @@ class WhatsNew(
 
     private companion object {
         const val TAG = "whatsnew"
+        const val STOPPED = "it was stopped before it was done"
     }
 }
