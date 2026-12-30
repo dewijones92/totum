@@ -3,7 +3,7 @@ title: Quiet podcasts made audible, automatically
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Quiet podcasts made audible, automatically
@@ -27,6 +27,11 @@ caused by fixing the previous one too literally.
 **Speech-aware is gone (29 Dec 2026, [ADR 335](../adr/0335-the-speech-aware-settings-go-and-even-out-stays.md)):** Measure speech only and Lift speech
 only were tried from Nov 2026 on. A phone that had one of them on with Auto has Even out now; Off stayed Off. The ADR also says what was
 tried to make Even out better, and why it is not here.
+
+**A song is different (30 Dec 2026, [ADR 354](../adr/0354-a-song-is-lifted-by-one-level-for-its-whole-length.md)):** with the boost on, Auto or
+Even out, a song gets one level for its whole length, so its quiet parts stay quiet beside its loud ones. The level comes from YouTube's own number
+for that song. A song without one is treated as talk, and the button says so. Each song of an album has its own level. Everything below is about
+talk.
 
 ## The four versions, and why each was wrong
 

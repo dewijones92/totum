@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Backlog
@@ -226,6 +226,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [Reset a whole group or list to the start](reset-group-progress.md) | queue/library | medium | built 2026-10-22 for queue groups (⋮ → ↩️ Start again; ☑️ Select these → Mark as unplayed for any subset) |
 | [Speed through long pauses in videos while casting](video-skip-silences-speed.md) | cast | low | requested 2026-10-22 (Dewi's 24 h batch) |
 | [Totum's boost on live sound while casting](live-cast-boost.md) | cast | low | requested 2026-10-22 (Dewi's 24 h batch) |
+| [One level for a song on a TV](one-level-for-a-song-on-a-tv.md) | cast | medium | open |
+| [One level for a whole album](one-level-for-a-whole-album.md) | playback | low | open |
 | [Triage the 16 unconsidered phone reports (15-22 Oct)](phone-reports-oct-15-22.md) | diagnostics | high | requested 2026-10-22 (Dewi's 24 h batch) |
 | [The first visit to Music and Queue costs one long frame](first-tab-visit-cost.md) | performance | medium | found 2026-10-15 (ADR 61 sweep); 2026-11-14 measuring blocked, emulator died; not started |
 | [A radio seeded from several songs](radio-from-several-songs.md) | music | high | built 2026-10-15 (select songs → "Radio from these", ADR 27 revision); the file said "requested, to refine" until 2026-11-14 |
