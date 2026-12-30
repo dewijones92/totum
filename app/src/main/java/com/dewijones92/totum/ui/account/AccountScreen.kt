@@ -17,9 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,6 +28,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.parts.PartOnScreen
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountViewModel.FailureReason
 import com.dewijones92.totum.ui.account.AccountViewModel.UiState
@@ -49,11 +47,16 @@ import com.dewijones92.totum.ui.settings.SettingsScreen
  * [AccountViewModel] state.
  */
 @Composable
-fun AccountScreen(container: AppContainer, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
+fun AccountScreen(
+    container: AppContainer,
+    open: AccountSubPage?,
+    onOpen: (AccountSubPage?) -> Unit,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+) {
     val viewModel: AccountViewModel = viewModel(factory = AccountViewModel.factory(container))
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var open by rememberSaveable { mutableStateOf<AccountSubPage?>(null) }
-    val close = { open = null }
+    val close = { onOpen(null) }
 
     ListThenDetail(open, listKey = "account", onBack = close, list = {
         AccountContent(
@@ -61,19 +64,21 @@ fun AccountScreen(container: AppContainer, modifier: Modifier = Modifier, onBack
             onSignIn = viewModel::signIn,
             onCancel = viewModel::cancel,
             onSignOut = viewModel::signOut,
-            onOpen = { open = it },
+            onOpen = onOpen,
             onBack = onBack,
             modifier = modifier,
         )
     }) { page ->
-        when (page) {
-            AccountSubPage.SETTINGS -> SettingsScreen(container, onBack = close, modifier = modifier)
-            AccountSubPage.MY_DEVICES -> MyDevicesScreen(container, onBack = close, modifier = modifier)
+        PartOnScreen(null) {
+            when (page) {
+                AccountSubPage.SETTINGS -> SettingsScreen(container, onBack = close, modifier = modifier)
+                AccountSubPage.MY_DEVICES -> MyDevicesScreen(container, onBack = close, modifier = modifier)
+            }
         }
     }
 }
 
-internal enum class AccountSubPage(@StringRes val label: Int) {
+enum class AccountSubPage(@StringRes val label: Int) {
     MY_DEVICES(R.string.devices_title),
     SETTINGS(R.string.settings),
 }
@@ -260,5 +265,5 @@ private fun AccountSignedInPreview() {
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true)
 @Composable
 private fun AccountScreenPreview() {
-    TotumTheme { AccountScreen(FakeAppContainer()) }
+    TotumTheme { AccountScreen(FakeAppContainer(), open = null, onOpen = {}) }
 }

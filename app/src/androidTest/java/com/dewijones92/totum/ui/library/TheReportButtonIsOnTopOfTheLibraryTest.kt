@@ -121,7 +121,8 @@ class TheReportButtonIsOnTopOfTheLibraryTest {
     fun wordsAboutAWaitingReportTakeThePlaceOfItsLineAndNothingBelowMoves() {
         showTheLibrary(PHONE)
         val before = button.getUnclippedBoundsInRoot()
-        val statsBefore = compose.onNodeWithText(text(R.string.stats_tile)).getUnclippedBoundsInRoot()
+        val downloads = compose.onNodeWithTag(DOWNLOADS_TILE_TAG)
+        val downloadsBefore = downloads.getUnclippedBoundsInRoot()
 
         listOf(null, WaitReason.NO_NETWORK, WaitReason.PI_ERROR).forEach { why ->
             val report = WaitingReports(reports = 1, statesOnly = 0, kb = 9, willSendByItself = true, why = why)
@@ -130,8 +131,7 @@ class TheReportButtonIsOnTopOfTheLibraryTest {
             compose.onNodeWithTag(WAITING_REPORTS_TAG, useUnmergedTree = true).assertIsDisplayed()
             compose.onNodeWithText(text(R.string.library_report_line)).assertDoesNotExist()
             assertEquals("the button, $why", before, button.getUnclippedBoundsInRoot())
-            val stats = compose.onNodeWithText(text(R.string.stats_tile)).getUnclippedBoundsInRoot()
-            assertEquals("Stats, $why", statsBefore, stats)
+            assertEquals("Downloads, $why", downloadsBefore, downloads.getUnclippedBoundsInRoot())
         }
         TestShots.take("library-report-waiting")
     }

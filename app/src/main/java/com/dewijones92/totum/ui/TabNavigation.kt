@@ -20,6 +20,9 @@ import androidx.compose.ui.Modifier
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.navigation.TopLevelDestination
+import com.dewijones92.totum.parts.PartOnScreen
+import com.dewijones92.totum.parts.TotumPart
+import com.dewijones92.totum.parts.rememberWayOut
 import com.dewijones92.totum.ui.ask.AskScreen
 import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.MusicPage
@@ -160,13 +163,16 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
             SearchRequests.consumed()
         }
     }
+    val outOfAsk = rememberWayOut(TotumPart.ASK, tabs::closeAsk)
     // Keyed, so that each is the newest once it opens: Back goes to it before it goes to anything in the tab under it.
     key(tabs.showAsk) {
-        PageBackHandler(enabled = tabs.showAsk && !tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeAsk() }
+        PageBackHandler(enabled = tabs.showAsk && !tabs.showSearch && tabs.pages.isEmpty()) { outOfAsk() }
     }
     if (tabs.showAsk) {
         Surface(Modifier.fillMaxSize()) {
-            HeaderScrollHost("ask") { AskScreen(container, onBack = tabs::closeAsk) }
+            HeaderScrollHost("ask") {
+                PartOnScreen(TotumPart.ASK) { AskScreen(container, onBack = outOfAsk) }
+            }
         }
     }
     key(tabs.showSearch) {

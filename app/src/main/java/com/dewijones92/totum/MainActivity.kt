@@ -23,6 +23,8 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.kidlock.KidLockWindow
+import com.dewijones92.totum.parts.PartDoors
+import com.dewijones92.totum.parts.PartRequests
 import com.dewijones92.totum.pins.HomeScreenShortcuts
 import com.dewijones92.totum.pins.PinPlayed
 import com.dewijones92.totum.recorder.TapCircles
@@ -97,6 +99,7 @@ class MainActivity : FragmentActivity() {
         }
         KidLockWindow(this, container.kidLock).start()
         if (!restored) CrashActivity.showIfPending(this)
+        if (!restored) PartRequests.arrivedAtTheFrontDoor(intent)
         if (!restored) handleOpenPlayer(intent, via = "onCreate")
         if (!restored) DownloadsRequests.handle(intent, via = "onCreate")
         if (!restored) AskRequests.handle(intent, via = "onCreate")
@@ -112,6 +115,7 @@ class MainActivity : FragmentActivity() {
         // A share queued while the process was dead lands here after onCreate(saved state) had
         // already allowed the ask, and before the first composition makes it.
         if (intent.isFreshShare(restored = false)) mayAsk.value = false
+        PartRequests.arrivedAtTheFrontDoor(intent)
         handleOpenPlayer(intent, via = "onNewIntent")
         DownloadsRequests.handle(intent, via = "onNewIntent")
         AskRequests.handle(intent, via = "onNewIntent")
@@ -199,7 +203,11 @@ class MainActivity : FragmentActivity() {
                     )
                 },
             ) { setIntent(Intent()) } ||
-            handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
+            PartDoors(container).follow(this, intent, via, arrival = { intent.arrival(restored) }) {
+                setIntent(Intent())
+            } ||
+            handlePinIntent(intent, via, restored) ||
+            handleSharedFiles(intent, via, restored)
 
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {
         if (handledAsNotALink(intent, via, restored)) return

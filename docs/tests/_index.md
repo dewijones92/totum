@@ -2919,5 +2919,16 @@ chain, from the download manager down, over a site that has only films.
 | The disc stands out from the dial, and its colours differ without red and green | JVM unit | `:app` `TheDiscCanBeSeenTest` |
 | Which view a key, a shortcut or a locked clock shows, also when what it showed is gone; when the digits change | JVM unit | `:app` `WhatTheBigViewShowsTest` |
 | The padlock keeps each change once | JVM unit | `:app` `PadlockTest` |
+| Back leaves the locked big clock open, on the real clock page, and closes it once it is unlocked | instrumented | `:app` `BackLeavesTheLockedClockOpenTest`, `TheBigClockTest.whileLockedNoTapChangesAnythingAndTheScreenStaysOn` |
 | The big view in each phase, upright, sideways, on a tablet and with the largest letters; one big Start; the end and a tap that stops the sound; locked, 25 taps and back change nothing and a 3-second hold unlocks; 💡 and 🌙 are remembered; the number shown is the length that starts; a timer too many says so and keeps what was typed; the page; pictures `big-*`, `page-*` | instrumented | `:app` `TheBigClockTest` |
 | With the real app and the screen off a timer ends on time, sounds as an alarm, turns the screen on, opens itself and goes quiet by itself; a paused one does not; picture `end-after-screen-off` | instrumented | `:app` `ATimerEndsWithTheScreenOffTest` |
+
+## The parts of Totum (29 Dec 2026, ADR 342)
+
+| What | Kind | Where |
+|---|---|---|
+| The keys in a table that never changes; a page of the Library belongs to one part; own icon, colour and themed layer; the settings search finds each once; what opens under the kid lock; an unknown key, none, and a part that is not set up are refused; how many icons stand beside each other | JVM unit | `:app` `TotumPartTest` |
+| With every part set up (karaoke, Jellyfin, a trip, Kid TV and the rest): every page, and Ask, opens from its key and offers its icon, the kids' corner a locked one too; every part is in the Library exactly once, cards and grid counted together; one that is not set up is not there; a long press; back inside Totum; the kid lock; a link never locks; pictures `parts-*` | instrumented | `:app` `EveryPartOpensTest` |
+| With no page of Totum open: Stats and the clock from their icons, a page from a link, and every part with a screen of its own from a link, which offers its icon there (the recorder's small dialog does not); back is the home screen each time; the icon's door is shut to others; the kids' corner's locked icon starts the games locked; a link with an unknown key opens Totum, and it says so, with nothing of Totum open too. The recorder can be red here because of a [known fault](../todos/the-recorders-window-is-lost-as-it-opens.md) | instrumented | `:app` `APartOpensLikeItsOwnAppTest` |
+| The clock's icon names a running, paused or ended timer; all icons drawn, in colour and themed; picture `parts-home-icons` | instrumented | `:app` `WhatThePartIconsLookLikeTest` |
+| A part is found in the settings search by its name and opens | instrumented | `:app` `ASettingsSearchPickLandsOnItsRowTest` |

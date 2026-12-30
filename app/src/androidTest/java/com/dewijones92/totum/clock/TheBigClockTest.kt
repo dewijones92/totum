@@ -158,6 +158,8 @@ class TheBigClockTest {
         }
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
+        assertFalse("back left the locked clock", compose.activity.isFinishing)
+        compose.onNodeWithTag(BIG_VIEW_TAG).assertIsDisplayed()
         assertEquals(before, test.clock.view.value)
         assertEquals(emptyList<BigOf?>(), opened)
         assertTrue(test.padlock.locked.value)
