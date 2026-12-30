@@ -15,12 +15,12 @@ import com.dewijones92.totum.domain.offersListenAndWatch
 import com.dewijones92.totum.domain.picture
 
 public val TargetState.showsPicture: Boolean
-    get() = target.kind.hasPicture &&
+    get() = target.showsPictures &&
         !sound.audioOnly &&
         current?.toQueueEntry()?.item?.picture.let { it != null && it != Picture.NO }
 
 public val TargetState.offersListenOrWatch: Boolean
-    get() = target.kind.hasPicture &&
+    get() = target.showsPictures &&
         current?.toQueueEntry()?.item?.let { it.offersListenAndWatch && !it.isStill } == true
 
 public val PlayableItem.keepsItsPlace: Boolean
