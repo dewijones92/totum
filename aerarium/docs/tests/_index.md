@@ -6,6 +6,8 @@ updated: 2026-12-24
 
 # Tests
 
+> **No new rows here (ADR 364).** A change describes its tests in a file of its own beside this one; `python3 tools/docs/index.py tests [words]` finds them all.
+
 The e2e server runs with `FAKE_PROVIDERS=1`, which adds a synthetic connector and `/api/dev/fake/*` controls; production never sets it.
 
 Pyramid: many vitest unit tests (pure analysis, connectors against fake providers, API routes via

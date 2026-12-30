@@ -6,6 +6,8 @@ updated: 2026-12-30
 
 # Testing
 
+> **No new rows here (ADR 364).** A change describes its tests in a file of its own beside this one; `python3 tools/docs/index.py tests [words]` finds them all.
+
 Testing pyramid: many fast JVM unit tests, fewer integration, few
 instrumented/UI. **New behaviour lands with tests.** 492 JVM `*Test.kt` files and 82
 instrumented ones, counted 2026-08-20 — the long-standing "~50 unit, ~5 instrumented" here was

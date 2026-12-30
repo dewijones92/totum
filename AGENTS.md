@@ -19,7 +19,8 @@ all of Dewi's repositories share: building, testing, pull requests, reviews and 
 2. **[`docs/`](docs/README.md)**: living documentation with YAML frontmatter.
    - [`docs/spec.md`](docs/spec.md): what Totum IS and which behaviours must never break.
    - [`docs/architecture.md`](docs/architecture.md): the unified seams and the module map.
-   - [`docs/decisions.md`](docs/decisions.md): every standing decision, one row each (search it, do not read it whole).
+   - `python3 tools/docs/index.py find <words>`: every standing decision, todo and test (the old rows are in
+     [`docs/decisions.md`](docs/decisions.md)).
      The ADRs in [`docs/adr/`](docs/adr/_index.md) are the authority.
    - `docs/how-to/`: procedures and the incidents behind them.
    - [`docs/features/`](docs/features/_index.md): one doc per feature (status, seam, files, tests).

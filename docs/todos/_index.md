@@ -6,6 +6,8 @@ updated: 2026-12-30
 
 # Backlog
 
+> **No new rows here (ADR 364).** A new todo says its row in its own front matter; `python3 tools/docs/index.py todos [words]` prints them all.
+
 Requested items not yet built (or in flight). One file per item. Move a `status`
 to `shipped` and migrate it to `../features/` once it's a real feature on `main`.
 

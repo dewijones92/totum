@@ -46,7 +46,7 @@ Aerarium, this file wins.
 | `apps/web`        | React 19 + Vite, `wouter` routing, all UI strings in `src/strings.ts`               |
 | `tools/`          | `preflight.mjs` (docs, versions), `privacy-guard.mjs` (the public-repo guard)       |
 | `e2e/`            | Playwright against the built server with fake providers                             |
-| `docs/`           | `adr/`, `features/`, `todos/`, `tests/`, each with an `_index.md`                   |
+| `docs/`           | `adr/`, `features/`, `todos/`, `tests/`, one file a change (`../docs/README.md`)    |
 
 ## Build, test, run
 

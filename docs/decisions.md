@@ -6,15 +6,17 @@ updated: 2026-12-30
 
 # Decisions
 
+> **No new rows here (ADR 364).** A new decision is the `in_short` line of its ADR; `python3 tools/docs/index.py find <words>` searches these rows and the new ones.
+
 Every standing decision, one row each: the choice and a sentence of why. Where a row links an ADR, the ADR is the
 authority and the row is its one-line summary; rows with no ADR (decisions made before 2026-10-01) are the only record.
 The table lived in `CLAUDE.md` until 2026-11-28 (moved at commit `698933d9`; rows verbatim, ADR links re-based to this folder).
 
-**Search this file, do not read it whole** (`grep -n -i 'gapless' docs/decisions.md`, or by ADR number).
+**Search this file, do not read it whole** (`python3 tools/docs/index.py decisions gapless`, or by ADR number).
 
-**Adding a decision:** write its ADR in `adr/` and add its row at the end of this table, in the same change as the
-code. Changing a decision updates both; reversing one marks the ADR `superseded by NNNN`, writes the new ADR and updates
-the row. `CLAUDE.md` gets a line only when every later change has to obey the decision: a seam for its "One seam each"
+**Adding a decision:** write its ADR in `adr/`, in the same change as the code; one too small for an ADR is a file of its
+own in `decisions/`. Changing a decision with a row here updates the row too; reversing one marks the ADR
+`superseded by NNNN` and writes the new ADR. `CLAUDE.md` gets a line only when every later change has to obey the decision: a seam for its "One seam each"
 list, a foundation changed, a hard stop, or a standing rule from Dewi. A feature decision adds nothing there. Row order
 is not significant.
 

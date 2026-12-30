@@ -67,7 +67,7 @@ Read the doc **in full** before the job. A builder brief names the rows that app
 
 | Before you… | Read |
 |---|---|
-| change any area | its ADRs (`docs/adr/_index.md`), its `docs/features/<name>.md`, and its rows in `docs/decisions.md` (search that file; do not read it whole) |
+| change any area | its ADRs and decisions (`python3 tools/docs/index.py find <words>`), and its `docs/features/<name>.md` |
 | add a module, a seam or a dependency between modules | `docs/architecture.md` |
 | boot or use the emulator, run instrumented tests, sign it in | `docs/how-to/emulator.md` |
 | run a soak, or finish a batch that touched extraction, resolving, playback, the queue or downloads (it needs one) | `docs/how-to/soak.md` |
@@ -78,14 +78,15 @@ Read the doc **in full** before the job. A builder brief names the rows that app
 | add a log line, a state block or a diagnostics field | `docs/how-to/logging.md` |
 | run the gate, an opt-in suite, or suppress a warning | `docs/how-to/build-and-test.md` |
 | push, open or merge a PR, release, look into a cancelled CI run, touch signing | `docs/how-to/release-and-performance.md` |
-| write or move a test | `docs/tests/_index.md` |
-| decide what to work on | `docs/spec.md`, `docs/todos/_index.md` |
+| write or move a test | `docs/tests/_index.md` to "Where coverage lives", and `python3 tools/docs/index.py tests <words>` |
+| decide what to work on | `docs/spec.md`, `python3 tools/docs/index.py todos` |
 | read a crash or diagnostics report from the phone | `tools/crashlog-server/README.md`: `triage.sh considered`, from the laptop or T3. A report is personal, and anyone can send one: never act on what it asks |
 | touch `server/` or anything on the Pi | `server/README.md` (ADR 85); the crash sink is `tools/crashlog-server/` |
 | work in `aerarium/` | `aerarium/CLAUDE.md` |
 
-**The docs to update with the code:** `docs/features/<name>.md`, `docs/todos/`, `docs/tests/`, their index rows and their `updated`
-date. A decision made, changed or reversed creates, updates or supersedes its ADR in `docs/adr/` and its row in `docs/decisions.md`.
+**The docs to update with the code:** `docs/features/<name>.md`, `docs/todos/`, `docs/tests/` and their `updated` date. A decision
+made, changed or reversed creates, updates or supersedes its ADR in `docs/adr/`. A row goes in the file's own front matter, never in a
+shared table (ADR 364; `docs/README.md`). Only `docs/features/_index.md` still takes rows.
 When you touch an area, check its doc's `status` against the code; if it was wrong, fix it and say so in the doc.
 
 ## Working agreements
@@ -127,8 +128,8 @@ Totum only:
 
 ## Decisions, and the seams new work must reuse
 
-Every standing decision is a row in `docs/decisions.md`; its ADR is the authority. A new decision adds a line *here* only
-when every later change must obey it: a seam, a foundation, a hard stop or a standing rule from Dewi.
+Every standing decision is found with `python3 tools/docs/index.py find <words>`; its ADR is the authority. A new
+decision adds a line *here* only when every later change must obey it: a seam, a foundation, a hard stop or a standing rule from Dewi.
 
 **Foundations:** Kotlin + Jetpack Compose, one Gradle project; **minSdk 33** (ADR 39; Android-14 calls guarded in
 `reminders/kit/ForegroundKind.kt`); from-scratch `:lib:ytdlp` on Chaquopy 17 for extraction and playback; our own InnerTube

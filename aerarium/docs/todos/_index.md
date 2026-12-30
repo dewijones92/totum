@@ -6,6 +6,8 @@ updated: 2026-12-24
 
 # Backlog
 
+> **No new rows here (ADR 364).** A new item is a file of its own beside this one; `python3 tools/docs/index.py todos [words]` prints them all.
+
 The v1 plan agreed with Dewi on 2026-10-31, in build order. Move an item to `../features/` when it ships.
 
 | #   | Item                                                                                                                                                                                                                                                                                                                                                                                                             | Status                                                                                                                                                   |

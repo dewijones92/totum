@@ -6,6 +6,8 @@ updated: 2026-12-24
 
 # Architecture decision records
 
+> **No new rows here (ADR 364).** A new ADR says its row in its own front matter (`in_short`); `python3 tools/docs/index.py adr [words]` prints them all.
+
 One file per decision: `NNNN-short-title.md` with status, date, context, decision and consequences. Create,
 update or supersede the relevant ADR in the same change as the code; a superseded ADR keeps its file with
 `status: superseded by NNNN`.
