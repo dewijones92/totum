@@ -45,6 +45,15 @@ public class FakeRenderer(
 
     @Volatile public var slow: Pair<String, Long>? = null
 
+    /** How long it goes on letting go of what plays. It answers a Stop at once, as real ones do. */
+    @Volatile public var letsGoMs: Long = 0
+
+    /** Whether what it was given last came after that. If not it plays without a picture, and never says so. */
+    @Volatile public var hasTheScreen: Boolean = false
+        private set
+
+    @Volatile private var goneAt: Long = 0
+
     /** A renderer that is down takes the call and hangs up. */
     private val door = object : HttpDoor {
         override fun enter(from: InetAddress): Boolean = !down
@@ -107,7 +116,7 @@ public class FakeRenderer(
         val out = when (action) {
             "GetProtocolInfo" -> mapOf("Source" to "", "Sink" to sink)
             "GetTransportInfo" -> mapOf(
-                "CurrentTransportState" to transportState,
+                "CurrentTransportState" to if (isLettingGo()) "PLAYING" else transportState,
                 "CurrentTransportStatus" to transportStatus,
                 "CurrentSpeed" to "1",
             )
@@ -126,7 +135,12 @@ public class FakeRenderer(
                 emptyMap()
             }
             "Stop" -> {
+                if (transportState == "PLAYING") goneAt = System.currentTimeMillis() + letsGoMs
                 transportState = "STOPPED"
+                emptyMap()
+            }
+            "SetAVTransportURI" -> {
+                hasTheScreen = !isLettingGo()
                 emptyMap()
             }
             "Seek" -> {
@@ -140,6 +154,8 @@ public class FakeRenderer(
             out.entries.joinToString("") { "<${it.key}>${UpnpXml.escape(it.value)}</${it.key}>" } +
             "</u:${action}Response></s:Body></s:Envelope>"
     }
+
+    private fun isLettingGo(): Boolean = System.currentTimeMillis() < goneAt
 
     private fun reply(status: Int, text: String) =
         HttpReply.Bytes(status, "text/xml", text.toByteArray(Charsets.UTF_8))

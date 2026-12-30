@@ -710,6 +710,8 @@ The kinds of segments to skip (Settings) count at once for what plays from this 
 - In a report: `<id>: boost … while it plays there: …`, `<id>: sent again, because …`, `the first piece of its sound is asked for,
   made with …`, `the new choice is there …ms after it was sent` or `the new choice is still not there after …ms`.
 - Not tried on a real TV. In CI the real app sends to a stand-in for a DLNA TV, and the sound that it fetches after the tap is measured.
+- A DLNA TV is told to stop, and gets the new film once it says that it has stopped, 3 s later at most. A TV that was still letting go of the old
+  film played the sound of the new one and kept the last picture of the old one. In a report: `…ms after it was told to stop it says "STOPPED"`.
 
 ## The next way when a device refuses (2026-12-28, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md))
 
