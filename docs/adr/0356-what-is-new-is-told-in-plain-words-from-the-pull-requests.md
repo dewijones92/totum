@@ -34,8 +34,8 @@ write it and can read it back (`plainWordsFrom`).
   version at the bottom of the Library opens the same page. It shows every change of the list by day. The row of a change is one composable, used by the
   card and the page: its title and how it is now, and a tap tells the rest.
 - **Offline the page shows the last list it fetched**, and says why the newest did not come.
-- **The words are data.** Anybody can write a comment on a public repository. Only the owner's comments with the hidden data of the shared rules are read; the app shows them as
-  text, without links, without signs that turn the writing around, and cut at 1,200 characters each.
+- **The words are data.** Anybody can write a comment on a public repository. Only the owner's comments with the hidden data of the shared rules are
+  read; the app shows them as text, without links, without signs that turn the writing around, and cut at 1,200 characters each.
 - **The card waits while the kid lock is on.** It is a window of its own and would lie over the locked screen.
 
 "When" is in the comment and not in the app: whoever reads it there has the change already.
@@ -50,4 +50,5 @@ write it and can read it back (`plainWordsFrom`).
 
 - A comment is written some minutes after the merge. A release that is quicker than that tells the title, and the next one has the words.
 - The first list starts on 26 Dec 2026.
-- Not to be tried before it is on main: the first real release with a list, and its promotion. A copy of both jobs ran on a branch, also with the script broken on purpose.
+- Not to be tried before it is on main: the first real release with a list, and its promotion. A copy of both jobs ran on a branch, also with the
+  script broken on purpose.
