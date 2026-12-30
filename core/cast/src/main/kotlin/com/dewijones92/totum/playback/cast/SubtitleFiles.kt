@@ -84,7 +84,7 @@ internal object SubtitleFiles {
         if (at < 0) return null
         val times = TIME.findAll(lines[at]).take(2).map { time ->
             val (hours, rest) = time.destructured
-            "${hours.ifEmpty { "00:" }}${rest.replace('.', ',')}"
+            "${hours.padStart(2, '0')}:${rest.replace('.', ',')}"
         }.toList()
         val text = lines.drop(at + 1).joinToString("\n") { it.replace(NOT_IN_SUB_RIP, "").plain() }.trim()
         return if (times.size < 2 || text.isEmpty()) null else "${times[0]} --> ${times[1]}\n$text"
@@ -94,7 +94,7 @@ internal object SubtitleFiles {
 
     const val SUB_RIP = "text/srt"
     private val BLANK_LINES = Regex("\n{2,}")
-    private val TIME = Regex("(\\d{2,}:(?=\\d{2}:))?(\\d{2}:\\d{2}\\.\\d{3})")
+    private val TIME = Regex("""(?:(\d+):(?=\d{2}:))?(\d{2}:\d{2}[.,]\d{3})""")
     private val NOT_IN_SUB_RIP = Regex("<(?!/?[biu]>)[^>]*>")
 }
 
