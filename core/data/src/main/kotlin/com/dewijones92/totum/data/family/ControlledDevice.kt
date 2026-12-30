@@ -17,6 +17,9 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.isOnThisPhone
 import com.dewijones92.totum.domain.isStill
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** What a device plays, as far as whoever controls it needs to know. */
 public data class ControlledNow(
@@ -39,6 +42,9 @@ public data class ControlledNow(
 
 /** The device's own queue and player. Nothing here unlocks it, opens a page or leaves one. */
 public interface ControlledPlayer {
+    /** What was told to play and does not yet. [now] says that it is starting, so whoever asked waits for more. */
+    public val asked: StateFlow<MediaItemId?> get() = NOTHING_ASKED
+
     public fun now(): ControlledNow
 
     public fun change(edit: QueueEdit)
@@ -61,6 +67,8 @@ public interface ControlledPlayer {
     public fun seekTo(positionMs: Long)
 }
 
+private val NOTHING_ASKED = MutableStateFlow<MediaItemId?>(null).asStateFlow()
+
 /** What came of sending something here. [items] is how many came: what cannot play here does not. */
 public data class Arrived(val outcome: FamilyOutcome, val items: Int)
 
@@ -68,6 +76,8 @@ public data class Arrived(val outcome: FamilyOutcome, val items: Int)
 public class ControlledDevice(private val player: ControlledPlayer) {
     /** With the files only this device has, which the phone that puts one back was never told. */
     private val removed = LinkedHashMap<String, PlayableItem>()
+
+    internal val asked: StateFlow<MediaItemId?> get() = player.asked
 
     public fun now(): ControlledNow = player.now()
 
@@ -172,7 +182,7 @@ public class ControlledDevice(private val player: ControlledPlayer) {
                 FamilyOutcome.STALE
             }
             now.soundWaits && edit is QueueEdit.PlayInstead -> waitsNext(now, edit.id)
-            now.soundWaits && edit.startsAnItem -> FamilyOutcome.WAITS_FOR_THE_GAME
+            now.soundWaits && edit.startsAnItem -> FamilyOutcome.NOT_DURING_A_GAME
             else -> asKnownHere(now, edit)?.let { done { player.change(it) } } ?: FamilyOutcome.NOTHING_PLAYABLE
         }
     }
@@ -192,7 +202,7 @@ public class ControlledDevice(private val player: ControlledPlayer) {
     private fun waitsNext(now: ControlledNow, id: String): FamilyOutcome {
         val current = now.queue.current?.item?.item?.id?.value
         when (current) {
-            id -> Unit
+            id -> return FamilyOutcome.NOT_DURING_A_GAME
             null -> player.change(QueueEdit.MoveToEdge(listOf(id), top = true))
             else -> player.change(QueueEdit.Move(id, current, after = true))
         }
@@ -200,7 +210,7 @@ public class ControlledDevice(private val player: ControlledPlayer) {
     }
 
     private fun starting(now: ControlledNow, act: () -> Unit): FamilyOutcome =
-        if (now.soundWaits) FamilyOutcome.WAITS_FOR_THE_GAME else done(act)
+        if (now.soundWaits) FamilyOutcome.NOT_DURING_A_GAME else done(act)
 
     private fun done(act: () -> Unit): FamilyOutcome {
         act()

@@ -33,6 +33,7 @@ import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -174,6 +175,8 @@ class APhoneControlsThisQueueTest {
             assertTrue("$chosen", (chosen as HomeAnswer.Ok).value.gameOpen)
             world.send("new", QueueMode.PLAY)
             assertEquals(listOf("a", "new", "c", "b"), world.ids())
+            val refused = world.order(TargetControl(TargetAction.PLAY)) as HomeAnswer.No
+            assertTrue(refused.reason, refused.reason.startsWith("🎮"))
 
             world.lock.unlock("test")
             advanceTimeBy(60_000)
@@ -247,6 +250,34 @@ class APhoneControlsThisQueueTest {
         assertFalse("not by itself", world.here.asking.value)
         assertTrue(world.here.letAPhoneAsk())
         assertTrue(world.here.asking.value)
+    }
+
+    @Test
+    fun `what is sent to a device that plays nothing is said to be starting until it plays`() = inAWorld { world ->
+        world.player.setPlaying(false)
+
+        val sent = (world.send("new", QueueMode.PLAY) as HomeAnswer.Ok).value
+        assertTrue("whoever sent it waits for more", sent.starting)
+        assertFalse(sent.playing)
+
+        advanceTimeBy(2_000)
+        val seen = (world.fromThePhone.targets() as HomeAnswer.Ok).value.targets.single()
+        assertFalse(seen.starting)
+        assertTrue(seen.playing)
+        assertEquals("new", seen.current?.item?.itemId)
+    }
+
+    @Test
+    fun `whoever holds it is not told of what was in the queue already`() = inAWorld { world ->
+        val notices = mutableListOf<QueueNotice>()
+        world.work.launch { world.queue.notices.collect { notices += it } }
+        runCurrent()
+
+        world.send("b", QueueMode.END)
+        world.send("c", QueueMode.NEXT)
+        advanceTimeBy(1_000)
+
+        assertEquals(emptyList<QueueNotice>(), notices)
     }
 
     @Test

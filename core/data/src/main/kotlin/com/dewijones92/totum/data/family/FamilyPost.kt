@@ -29,8 +29,9 @@ internal object FamilyNos {
     private const val HTTP_NO_ANSWER = 504
 
     val ASLEEP = HomeAnswer.No("😴 It is asleep or has no internet, so it was not delivered", HTTP_GONE)
-    val NO_ANSWER = HomeAnswer.No("🤷 It got this, and did not say what came of it", HTTP_NO_ANSWER)
+    val NO_ANSWER = HomeAnswer.No("🤷 No answer came, so it is not known whether it was done", HTTP_NO_ANSWER)
     val BUSY = HomeAnswer.No("⏳ It is busy with what you asked before", HTTP_BUSY)
+    val GAME_OPEN = HomeAnswer.No("🎮 A game is open there, so this was not done", HTTP_CONFLICT)
     val CHANGED = HomeAnswer.No("⚠️ The queue changed since you looked", HTTP_CONFLICT)
     val NOTHING_PLAYABLE = HomeAnswer.No("🚫 Nothing of this can play there", HTTP_UNPLAYABLE)
     val NOT_FROM_AFAR = HomeAnswer.No("🚧 That cannot be done from here yet", HTTP_UNPLAYABLE)

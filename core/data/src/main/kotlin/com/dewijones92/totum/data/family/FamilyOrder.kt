@@ -32,6 +32,9 @@ public enum class FamilyOutcome {
     /** A game is open, and what would make a sound over it waits as the next item. */
     WAITS_FOR_THE_GAME,
 
+    /** A game is open, and there is no item to put next, so nothing was done. */
+    NOT_DURING_A_GAME,
+
     /** The phone's list is out of date. */
     STALE,
     NOTHING_PLAYABLE,

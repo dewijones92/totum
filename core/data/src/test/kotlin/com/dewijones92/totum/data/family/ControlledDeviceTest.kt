@@ -121,10 +121,11 @@ class ControlledDeviceTest {
         assertEquals(FamilyOutcome.WAITS_FOR_THE_GAME, control(TargetAction.JUMP, itemId = "e"))
         assertEquals("a b1 e new b2 c d1 d2".split(' '), player.ids)
         listOf(TargetAction.PLAY, TargetAction.NEXT, TargetAction.PREVIOUS).forEach {
-            assertEquals(FamilyOutcome.WAITS_FOR_THE_GAME, control(it))
+            assertEquals("nothing to put next: $it", FamilyOutcome.NOT_DURING_A_GAME, control(it))
         }
         assertEquals(FamilyOutcome.WAITS_FOR_THE_GAME, edit(QueueEdit.PlayInstead("c")))
-        assertEquals(FamilyOutcome.WAITS_FOR_THE_GAME, edit(QueueEdit.ShuffleAndPlayGroup("group:d", seed = 1)))
+        assertEquals(FamilyOutcome.NOT_DURING_A_GAME, control(TargetAction.JUMP, itemId = player.current))
+        assertEquals(FamilyOutcome.NOT_DURING_A_GAME, edit(QueueEdit.ShuffleAndPlayGroup("group:d", seed = 1)))
         player.state.value = player.now().copy(gameOpen = false)
 
         assertTrue("${player.sounds}", player.sounds.isEmpty())

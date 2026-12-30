@@ -9,6 +9,9 @@ import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetsJson
+import com.dewijones92.totum.playback.cast.family.FamilyDoor
+import com.dewijones92.totum.playback.cast.tv.TvAnswer
+import com.dewijones92.totum.playback.cast.tv.TvPairingShown
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -41,6 +44,7 @@ class FamilyTabletTest {
         var bytes = 0L
         var tooLarge = 0
         var toldAgoMs = 0L
+        var tellTakesMs = 0L
 
         private fun <T> count(body: T, serializer: KSerializer<T>): Boolean {
             val size = TargetsJson.encodeToString(serializer, body).length
@@ -81,6 +85,7 @@ class FamilyTabletTest {
         override suspend fun tell(told: FamilyTold): HomeAnswer<FamilyOk> {
             if (hangs) awaitCancellation()
             if (down) return DOWN
+            delay(tellTakesMs)
             if (!count(told, FamilyTold.serializer())) return HomeAnswer.No("too large", 413)
             now = told.now
             told.rows?.let { rows = it }
@@ -113,13 +118,14 @@ class FamilyTabletTest {
             working,
         )
 
-        fun tablet(scope: TestScope) = FamilyTablet(
+        fun tablet(scope: TestScope, onShown: (TvPairingShown?) -> Unit = {}) = FamilyTablet(
             { FamilyId("tablet", "Tablet") },
             table,
             controllers,
             ControlledDevice(player),
             { scope.currentTime },
             working,
+            onShown,
         )
     }
 
@@ -249,6 +255,31 @@ class FamilyTabletTest {
         assertFalse(seen.playing)
         assertTrue(two.phone.isRefusedBy("tablet"))
         assertTrue("whoever is signed in can tell nonsense", two.phone.controls("tablet"))
+        listening.cancel()
+    }
+
+    @Test
+    fun `whoever agrees while the one before is being told gets the whole queue`() = runTest {
+        val two = Two(this)
+        var pin = ""
+        val tablet = two.tablet(this) { shown -> if (shown is TvPairingShown.Pin) pin = shown.pin }
+        two.table.watched = true
+        val listening = launch { tablet.run(two.player.state) }
+        advanceTimeBy(5_000)
+
+        two.table.tellTakesMs = 2_000
+        two.player.next()
+        advanceTimeBy(1_500)
+        tablet.door.open()
+        val calls = FamilyDoor.callsTo("tablet") { path -> tablet.door.reply("other", path) }
+        val asked = (calls.startPairing("other", "Other") as TvAnswer.Yes).value
+        val agreed = (calls.finishPairing(asked, "other", pin) as TvAnswer.Yes).value
+        advanceTimeBy(5_000)
+        two.player.next()
+        advanceTimeBy(5_000)
+
+        val seen = two.phoneNamed("other", agreed, this).look().single()
+        assertEquals(two.player.ids, seen.entries.map { it.item.itemId })
         listening.cancel()
     }
 

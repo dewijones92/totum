@@ -36,7 +36,9 @@ device cannot be told.
 | When | Words on the phone |
 |---|---|
 | Totum is closed there, or it has no internet | 😴 Asleep, open Totum there. Last seen 5 minutes ago |
-| A game is open there and the sound would come from the device | 🎮 A game is open there. What makes a sound waits until it is over |
+| A game is open there and the sound would come from the device | 🎮 A game is open there. What you choose is put next, and does not start by itself |
+| Play, next or previous while a game is open there | 🎮 A game is open there, so this was not done |
+| No answer came to an order, for example because the device had just lost its connection | 🤷 No answer came, so it is not known whether it was done |
 | It plays on a TV or a speaker | 📺 It plays on … |
 | It is set to play on a device of the home server, which has a queue of its own | 📤 New plays there go to …, with a button to that queue |
 | A file that only it has | 📁 Only on that device |

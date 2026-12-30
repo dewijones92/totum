@@ -102,6 +102,7 @@ public class FamilyPhone(
             Diag.log(TAG, "dewidebug ${device.id} did what it was asked: ${said.done.outcome}")
             when (outcome) {
                 FamilyOutcome.DONE, FamilyOutcome.WAITS_FOR_THE_GAME, null -> HomeAnswer.Ok(stateOf(device))
+                FamilyOutcome.NOT_DURING_A_GAME -> FamilyNos.GAME_OPEN
                 FamilyOutcome.STALE -> FamilyNos.CHANGED
                 FamilyOutcome.NOTHING_PLAYABLE -> FamilyNos.NOTHING_PLAYABLE
                 FamilyOutcome.NOT_FROM_AFAR -> FamilyNos.NOT_FROM_AFAR

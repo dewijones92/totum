@@ -98,7 +98,7 @@ public class FamilyTablet(
     public suspend fun run(changes: Flow<*>): Unit = coroutineScope {
         startAgain()
         val teller = launch {
-            combine(changes, watched) { _, looks -> looks }.conflate().collect { looks ->
+            combine(changes, device.asked, watched) { _, _, looks -> looks }.conflate().collect { looks ->
                 tell(onlyWhatMatters = !looks)
                 delay(if (looks) BETWEEN_TELLS_MS else BETWEEN_QUIET_TELLS_MS)
             }
@@ -252,6 +252,7 @@ public class FamilyTablet(
         } else {
             told = null
         }
+        if (controller?.secret != to.secret) startAgain()
     }
 
     private suspend fun send(to: Adopted, now: FamilyNow, rows: FamilyRows?): HomeAnswer<FamilyOk> {

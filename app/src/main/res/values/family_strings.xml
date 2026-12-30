@@ -36,7 +36,7 @@
     <string name="family_asleep_short">😴 Asleep</string>
     <string name="family_asleep">😴 Asleep. Open Totum there</string>
     <string name="family_asleep_seen">😴 Asleep, open Totum there. Last seen %1$s</string>
-    <string name="family_game_open">🎮 A game is open there. What makes a sound waits until it is over</string>
+    <string name="family_game_open">🎮 A game is open there. What you choose is put next, and does not start by itself</string>
     <string name="family_plays_through">📺 It plays on %1$s</string>
     <string name="family_sends_to">📤 New plays there go to %1$s</string>
     <string name="family_open_sends_to">Show that queue</string>

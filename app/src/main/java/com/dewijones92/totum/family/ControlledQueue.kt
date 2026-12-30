@@ -10,10 +10,16 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.playback.PlaybackController
+import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.edit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -32,13 +38,29 @@ class ControlledQueue(
         val sendsTo: () -> String? = { null },
     )
 
+    private val waits = MutableStateFlow<MediaItemId?>(null)
+    override val asked: StateFlow<MediaItemId?> = waits.asStateFlow()
+
+    /** The queue begins only after the call to it returned, and by then the phone has its answer. */
+    private fun isAsked(id: MediaItemId) {
+        waits.value = id
+        scope.launch {
+            withTimeoutOrNull(STARTS_WITHIN_MS) {
+                merge(controller.state.filter { it?.itemId == id && it.goes }, queue.refusedTaps).first()
+            }
+            waits.compareAndSet(id, null)
+        }
+    }
+
+    private val PlaybackState.goes: Boolean get() = wantsToPlay && !hasEnded
+
     override fun now(): ControlledNow {
         val player = controller.state.value
         val snapshot = queue.state.value
         return ControlledNow(
             queue = snapshot,
-            playing = player != null && player.wantsToPlay && !player.hasEnded,
-            starting = queue.starting.value != null,
+            playing = player != null && player.goes,
+            starting = waits.value != null || queue.starting.value != null,
             positionMs = player?.positionMs ?: 0,
             durationMs = player?.durationMs,
             live = snapshot.current?.item?.item?.contentKind == MediaContentKind.LIVE,
@@ -54,9 +76,14 @@ class ControlledQueue(
     }
 
     override fun add(items: List<PlayableItem>, group: QueueGroup?, next: Boolean) =
-        if (next) queue.playNextAll(items, group, local = true) else queue.enqueueAll(items, group, local = true)
+        if (next) {
+            queue.playNextAll(items, group, local = true, byYou = false)
+        } else {
+            queue.enqueueAll(items, group, local = true, byYou = false)
+        }
 
     override fun start(items: List<PlayableItem>, group: QueueGroup?, startAt: MediaItemId, atMs: Long?) {
+        isAsked(startAt)
         queue.playAll(items, group, byYou = false, startAt = startAt, endsRepeatOne = true, local = true)
         if (atMs != null && atMs > 0) scope.launch { goTo(startAt, atMs) }
     }
@@ -71,7 +98,9 @@ class ControlledQueue(
 
     override fun jumpTo(id: MediaItemId) {
         val at = queue.state.value.entries.indexOfFirst { it.item.item.id == id }
-        if (at >= 0) queue.jumpTo(at, byYou = false, expected = id)
+        if (at < 0) return
+        isAsked(id)
+        queue.jumpTo(at, byYou = false, expected = id)
     }
 
     override fun goOn() {

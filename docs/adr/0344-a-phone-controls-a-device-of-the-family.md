@@ -42,7 +42,8 @@ does not tell its services which device is calling. So a token cannot be that re
   A stranger who is refused is given no number, so asking often does not push the phone's own number out.
 - **What the tablet plays is sealed for its controller.** The home server sees who, when and how much, and no title.
 - **The home server only passes letters on** (`FamilyRelay`, `/family/…` in `totum serve`), in memory. An order that is not fetched within
-  ten seconds is thrown away, and the phone says that it was not delivered. It is never kept for later.
+  ten seconds is thrown away, and the phone says that it was not delivered. When one was fetched and
+  no answer came, the phone says that it does not know. It is never kept for later.
 - **No request is over 900 KB.** The most that the web server on the way lets through is not known, and 1 MB is usual. A queue of 7,000 items
   is about 1 MB when it is sealed, so it goes in pieces. A letter counts when all its pieces are there, and not before. After an
   order only the changed rows come back. If the way still refuses the list, the tablet tries it once, and the phone shows what plays with
@@ -57,7 +58,8 @@ does not tell its services which device is calling. So a token cannot be that re
   What that costs the battery of a real tablet is not measured yet. Once the phone looks, it tells each change within a second or
   so; half a minute after the last look, only when the item or the list changes.
 - **Adding never starts a sound.** Only play, jump and "play now" do.
-- **An open game goes first.** What would make a sound on the tablet itself waits as the next item, and does not start when the game closes.
+- **An open game goes first.** An item that would start on the tablet itself is put next, and does not start when the game closes. Play, next
+  and previous have no item to put next, so they do nothing and the phone says why.
   Pause works, and so does everything while the sound comes from another room.
 - **Orders never unlock, lock, open or leave a page.** There is no such order.
 - **Files stay where they are.** A path is taken out before a queue travels. What only the tablet has is marked, and what only the phone has

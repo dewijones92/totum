@@ -574,8 +574,13 @@ class FakeAppContainer(
             known = com.dewijones92.totum.data.history.KnownItems.inHistory(playHistoryStore),
             words = targetWords,
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
+            elapsed = { android.os.SystemClock.elapsedRealtime() + laterMs },
         )
     }
+
+    /** How much later it is for what is given up after a while. */
+    @Volatile
+    var laterMs = 0L
     val nearbyScanner: EmptyNearbyScanner = EmptyNearbyScanner()
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(

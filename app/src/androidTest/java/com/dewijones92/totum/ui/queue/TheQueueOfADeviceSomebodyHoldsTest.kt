@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.queue
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
@@ -20,10 +21,13 @@ import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TargetPlayerHost
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.family.ASLEEP_TAG
 import com.dewijones92.totum.ui.scrollListToText
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
@@ -100,7 +104,25 @@ class TheQueueOfADeviceSomebodyHoldsTest {
         TestShots.take("family-queue-game")
     }
 
+    @Test
+    fun itStaysChosenWhileItsPlayerIsOnTheScreen() {
+        val container = FakeAppContainer(targetsApi = EditingPi(tablet))
+        runBlocking { container.targets.refresh("test") }
+        container.targets.select("tablet")
+        container.laterMs = 9 * MINUTE_MS
+        compose.setContent {
+            TotumTheme { TargetPlayerHost(container, SelectedRemote(tablet, Color.Blue), onDismiss = {}) }
+        }
+        compose.waitForIdle()
+
+        container.laterMs = 18 * MINUTE_MS
+        assertEquals("Example Tablet", container.targets.elsewhere())
+        container.laterMs = 40 * MINUTE_MS
+        assertNull(container.targets.elsewhere())
+    }
+
     private companion object {
         const val WAIT_MS = 10_000L
+        const val MINUTE_MS = 60_000L
     }
 }
