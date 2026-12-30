@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Backlog
@@ -356,6 +356,7 @@ command).
 | [Boost by speech: measure (and maybe lift) only detected speech](speech-gated-boost.md) | playback | medium | done 2026-12-29: tried and taken out (ADR 335) |
 | [A model subscription of Dewi's own for the Pi, and a weekly value check](pi-model-subscription.md) | pi/infra | medium | to discuss 2026-11-01 |
 | [The place is told late after some cut pauses](the-place-is-told-late-after-a-cut-pause.md) | playback | medium | open 2026-12-29 (cause found by reading, not proven by a test; no change yet) |
+| [The engine loses the page of a new tab now and then](the-engine-loses-the-page-of-a-new-tab.md) | app | low | open 2026-12-30 (the tab asks once more by itself; the cause is a guess) |
 | [The Android 16 emulator freezes now and then in the browser's tests](the-android-16-emulator-freezes-in-the-browser-tests.md) | ci | low | open 2026-12-29 (seen twice, in two tests; the cause is a guess) |
 | [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [What the next library batch should take along](next-library-batch.md) | ci | low | open 2026-12-25: two CI runners, both Aerarium's, still on Ubuntu 24.04 |

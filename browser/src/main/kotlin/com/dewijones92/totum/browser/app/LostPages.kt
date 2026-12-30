@@ -31,6 +31,6 @@ internal class LostPages(
 
     private companion object {
         const val SETTLES_MS = 1_500L
-        const val PATIENCE_MS = 20_000L
+        const val PATIENCE_MS = 5_000L
     }
 }

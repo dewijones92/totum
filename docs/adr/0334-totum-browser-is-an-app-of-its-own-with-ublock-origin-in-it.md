@@ -2,7 +2,7 @@
 title: Totum Browser is an app of its own, with uBlock Origin in it
 kind: adr
 status: accepted
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 334. Totum Browser is an app of its own, with uBlock Origin in it
@@ -59,10 +59,15 @@ hides, brings back and survives its own update inside an app of ours, and that t
   On emulators without a graphics chip the middle of seven tries was 2.1 s instead of 0.9 s (Android 8), 5.2 instead of 2.1 (Android 14) and 6.2 instead of 1.7 (Android 16)
   with uBlock, and 1.3 instead of 0.7, 2.8 instead of 1.5 and 2.5 instead of 1.2 without. No real tablet was measured. The log says after how many ms each blank page was
   passed; if that is more than about 300 on a tablet, an empty tab that stands ready on the blank page is the next step.
-- **A tab that stays white asks once more.** In one of the runs on GitHub the page of a new tab began to load, and then the tab was empty, on Android 8 and on
-  Android 14. Who does that is not known. So a tab that was sent on from the blank page, began to load and is empty when the load ends asks for the page once more, the
-  same way as the first time. When the engine says nothing at all it does so after 20 seconds. Never twice, and never when something was refused, failed or was asked
-  for instead. The log counts it.
+- **A tab that stays white asks once more.** Now and then the engine loses the page of a new tab: it begins to load, the engine says `about:blank`, and nothing more
+  comes. When three tabs of one site were opened one after the other, 60 times on each of GitHub's emulators, that was 2 of 180 tabs on Android 14 and none of 180 on 8 and
+  on 16. In 720 other new tabs it was none. The log shows no call of ours in between, so the engine does it; why is not known ([todo](../todos/the-engine-loses-the-page-of-a-new-tab.md)).
+  So a tab that was sent on from the blank page, began to load and is empty asks for the page once more, the same way as the first time, as from outside and in the
+  same place of its history. Never twice, and not when something was refused, failed or was asked for instead. The log counts it. Both lost pages came that way.
+  - It looks 1.5 seconds after the load ended, or 5 seconds after `about:blank` when no end is told. That `about:blank` comes only once the site has answered, also with a site
+    that took 6 seconds, and the page then followed within 0.6 seconds in more than 1,100 loads. So a slow site is left alone. One that answers and then
+    needs more than 5 seconds for its first piece could still be asked a second time.
+  - A page that goes to `about:blank` by itself is left alone: the engine then tells the start of an empty page. In no loss did it tell such a start.
 - **A window that a page opens is looked up first.** The engine loads it by itself, so it cannot start from the blank page. The browser asks the engine what
   the name stands for, and opens nothing when one of the answers is in the home. No answer, or an empty one, opens nothing either and says that there is no such site: else a
   hostile name server had only to fail the first question. 🔄 then goes over the blank page, where the engine looks and compares by itself. What this
