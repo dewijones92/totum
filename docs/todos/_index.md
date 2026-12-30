@@ -25,6 +25,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A jump while a Chromecast opens an item is kept in the time of the TV](a-jump-while-a-tv-opens-an-item-is-kept-in-the-tvs-time.md) | casting | medium | open 2026-12-30 |
 | [When sending an item again for a new choice fails, it waits and is not tried once more](a-tv-that-lost-the-item-over-a-new-choice-is-not-tried-again.md) | casting | low | open 2026-12-29 |
 | [The Totum app on a TV shows no captions](the-tv-app-shows-no-captions.md) | casting | medium | open 2026-12-29 |
+| [An AirPlay device gets the next film before the last one is gone](an-airplay-device-gets-the-next-film-before-the-last-one-is-gone.md) | casting | medium | open 2026-12-30 (seen once, on the emulator) |
 | [Over AirPlay everything plays at normal speed](airplay-always-plays-at-normal-speed.md) | casting | low | open 2026-12-29 |
 | [The Pi does not skip the intro or outro that is set for a show](the-pi-does-not-skip-the-intro-set-for-a-show.md) | pi | medium | open 2026-12-29 |
 | [The PC page does not fade with the sleep timer](the-pc-page-does-not-fade-with-the-sleep-timer.md) | casting | low | open 2026-12-29 |
@@ -189,7 +190,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [The queue tidies itself](queue-tidy-up.md) | queue | medium | built 2026-11-06, Batch A |
 | [The mini player shows every mode that is on](sticky-modes-row.md) | player | high | built 2026-11-06, Batch A (ADR 125); tests written in part 2026-11-14 (`activeModesFor`, the quiet-hours chip tap, the `PlaybackContext` bundle round trip and the notification on a device still owed) |
 | [Why is this playing?](why-is-this-playing.md) | player | medium | built 2026-11-06, Batch A (tests written 2026-11-07; emulator look owed) |
-| [What's new after an update](whats-new-card.md) | app | medium | built 2026-11-06, Batch A (ADR 130); first card needs a CI release carrying the notes; tests written in part 2026-11-14 (`WhatsNewTest`; the card itself still owed) |
+| [What's new after an update](whats-new-card.md) | app | medium | done: built 2026-11-06, Batch A (ADR 130); in plain words, with a page and tests of the card, 2026-12-30 (ADR 356) |
 | [Hold the top-right corner to send a report](corner-hold-report.md) | diagnostics | high | built 2026-11-27, Batch C; a phone run over live video to follow |
 | [A Quick Settings tile sends a Totum report](send-report-tile.md) | diagnostics | medium | built 2026-11-06, Batch A; no test on purpose (see the file); one tap on a phone owed |
 | [Search in Settings](settings-search.md) | settings | low | built 2026-11-06, Batch A; tests written 2026-11-14 and 2026-12-24 (`SettingsRegistryTest`, `ASettingsSearchPickLandsOnItsRowTest`) |
@@ -394,3 +395,4 @@ command).
 - [📺 Totum TV receives more from other apps](totum-tv-receives-more-from-other-apps.md) — open: other people's apps to try, photos, no gaps (ADR 315)
 - [📌 The clock's padlock can also keep Totum open](clock-lock-can-also-keep-the-app-open.md) — open (ADR 337)
 - [📺 The big timer on Totum TV](clock-on-totum-tv.md) — open (ADR 337)
+- [🗓️ What is new, summed up for each week](whats-new-by-the-week.md) — open (ADR 356)
