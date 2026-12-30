@@ -3,7 +3,7 @@ title: Kodi for Android loses a film in pieces at its start place
 kind: todo
 status: open
 area: casting
-priority: medium
+priority: high
 updated: 2026-12-30
 ---
 
