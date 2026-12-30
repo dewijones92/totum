@@ -36,7 +36,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.browser.TabKind
 
@@ -96,7 +95,7 @@ private fun ActionButtons(home: BrowserHome, page: Page?, onTabs: () -> Unit, on
             onClick = { home.guard.ublock.press(page.session) },
             contentPadding = BAR_BUTTON_PADDING,
             modifier = Modifier.semantics { contentDescription = says },
-        ) { Text("🛡️$blocked", maxLines = 1) }
+        ) { Text("🛡️$blocked") }
     }
     val count = home.shelf.tabs.all.size
     val says = pluralStringResource(R.plurals.bar_tabs, count, count)
@@ -104,7 +103,7 @@ private fun ActionButtons(home: BrowserHome, page: Page?, onTabs: () -> Unit, on
         onClick = onTabs,
         contentPadding = BAR_BUTTON_PADDING,
         modifier = Modifier.semantics { contentDescription = says },
-    ) { Text("🗂️$count", maxLines = 1) }
+    ) { Text("🗂️$count") }
     BarButton("☰", R.string.bar_menu, onClick = onMenu)
 }
 
@@ -116,7 +115,7 @@ private fun BarButton(face: String, @StringRes says: Int, enabled: Boolean = tru
         enabled = enabled,
         contentPadding = BAR_BUTTON_PADDING,
         modifier = Modifier.semantics { contentDescription = description },
-    ) { Text(face, maxLines = 1) }
+    ) { Text(face) }
 }
 
 @Composable
@@ -141,12 +140,7 @@ private fun AddressField(page: Page?, isPrivate: Boolean, onOpen: (String) -> Bo
             if (isPrivate) Text(stringResource(R.string.bar_private))
             Box(Modifier.weight(1f).padding(vertical = 12.dp, horizontal = 4.dp), Alignment.CenterStart) {
                 if (if (isTyping) typed.text.isEmpty() else address == null) {
-                    Text(
-                        description,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 BasicTextField(
                     value = if (isTyping) typed else TextFieldValue(shown),
