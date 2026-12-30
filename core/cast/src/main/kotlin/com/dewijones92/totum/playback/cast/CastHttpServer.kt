@@ -117,7 +117,9 @@ public class CastHttpServer(
                 Diag.log("cast", "server socket closed: ${e.message}")
                 return
             }
-            if (door?.enter(client.inetAddress) == false) {
+            if (s.isClosed) {
+                runCatching { client.close() }
+            } else if (door?.enter(client.inetAddress) == false) {
                 runCatching { client.close() }
             } else {
                 handOver(client)
