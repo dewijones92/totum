@@ -1,0 +1,88 @@
+name: Scratch one of each, all of it
+on:
+  push:
+    branches: ["scratch/one-of-each-all"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    name: Everything compiles
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/gate-tools
+      - run: ./gradlew testClasses :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin :core:playback:compileDebugUnitTestKotlin --no-daemon --continue
+  gate:
+    needs: compile
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Tests of the app", tasks: ":app:testDebugUnitTest" }
+          - { name: "Tests of the libraries, the core and the Pi", tasks: "test koverVerify -x :app:test" }
+          - { name: "Style, copies, lint and the small release build", tasks: "detekt cpdCheck lint :app:minifyReleaseWithR8", style: true }
+          - { name: "The old faults put back (green when the new tests see each)", old: true }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: ./.github/actions/gate-tools
+      - if: ${{ matrix.style }}
+        run: |
+          rm -rf tools/scratch .github/workflows/scratch-all.yml
+          python3 tools/ci/preflight.py
+      - if: ${{ matrix.old }}
+        run: |
+          python3 tools/scratch/old_ways.py jvm
+          ./gradlew :core:domain:test --tests '*EpisodeCodeTest' --no-daemon --continue || true
+          ./gradlew :core:data:test --tests '*EveryReader*' --tests '*ImportedPhoneMediaTest' --tests '*SongWordsFinderTest' --tests '*TranscriptParserTest' --tests '*ArchiveBooksTest' --no-daemon --continue || true
+          ./gradlew :core:cast:test --tests '*SubtitlesAsSubRipTest' --no-daemon --continue || true
+          ./gradlew :cli:test --tests '*HomeRoutesTest' --tests '*YtDlpLiveHlsTest' --no-daemon --continue || true
+          ./gradlew :app:testDebugUnitTest --tests '*SmallFilesAreKeptSafelyTest' --no-daemon --continue || true
+          mkdir -p kept/build && cp -r cli/build/test-results kept/build/
+          python3 tools/scratch/old_runner.py
+          timeout 400 ./gradlew :lib:common:test --tests '*OutsideProgramTest' --no-daemon --continue || true
+          timeout 400 ./gradlew :cli:test --tests '*AStuckProgram*' --no-daemon --continue || true
+          python3 tools/scratch/old_ways.py judge jvm
+      - if: ${{ !matrix.old && !cancelled() }}
+        run: ./gradlew ${{ matrix.tasks }} --no-daemon --continue
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports-${{ strategy.job-index }}
+          path: |
+            **/build/reports/
+            **/build/test-results/
+  phone:
+    needs: compile
+    name: On Android 15, then with the old faults
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: ./.github/actions/gate-tools
+      - run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --continue
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: tools/scratch/phone.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: phone
+          path: phone-out/
