@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mozilla.geckoview.WebRequestError
 
 internal class UBlockTest : BrowserTest(withUBlock = true) {
     @Volatile private var mayGo = false
@@ -51,6 +52,7 @@ internal class UBlockTest : BrowserTest(withUBlock = true) {
         val inTheMiddle = onMain { page.tab }
         val sleeping = onMain { browser.shelf.tabs.all.single { it.address?.whole == news.at("/sleeping") }.id }
         val failed = aTabWithAPageThatFailed()
+        val withAPage = aTabWithAPageBehindIt()
         onMain { browser.shelf.choose(inTheMiddle) }
         uBlock(on = false, goesOn = false)
         assertEquals(AdBlockerState.STARTING, onMain { browser.guard.state })
@@ -64,6 +66,16 @@ internal class UBlockTest : BrowserTest(withUBlock = true) {
         shot("ublock-origin-stopped")
         onMain { browser.again() }
 
+        onMain { browser.shelf.choose(failed) }
+        isRefused(browser::back)
+        assertTrue("the failed page stays", onMain { page.trouble != null })
+        onMain { browser.again() }
+        onMain { browser.shelf.choose(withAPage) }
+        theEngineSaysThatItFailsOnTheBlankPage()
+        isRefused(browser::back)
+        assertTrue("it stays where it failed", onMain { page.isStuck && page.standing.isThere })
+        onMain { browser.again() }
+
         onMain { browser.shelf.choose(sleeping) }
         open(news.at("/new"))
         onMain {
@@ -71,17 +83,29 @@ internal class UBlockTest : BrowserTest(withUBlock = true) {
             browser.shelf.load(stoppedOnTheWay.tab, checkNotNull(PageAddress.read(news.at("/on-the-way"))))
         }
         until("the blank page is there") { page.standing.isThere && !page.isLoading }
-
-        onMain { browser.shelf.choose(failed) }
-        isRefused(browser::back)
-        assertTrue("the failed page stays", onMain { page.trouble != null && page.standing.isThere })
-        onMain { browser.again() }
         Thread.sleep(SETTLES_MS)
         assertEquals("what a server was asked", emptyList<String>(), news.paths().filter { it != "/may-go" })
 
         uBlock(on = true)
-        val waited = listOf("/next", "/sleeping", "/new", "/on-the-way", "/fails")
+        val waited = listOf("/next", "/sleeping", "/new", "/on-the-way", "/fails", "/one")
         until("all that waited opens") { news.paths().containsAll(waited) }
+    }
+
+    @Test
+    fun aPageOnItsWayWaitsWhenItHasStopped() {
+        open(news.at("/one"))
+        titleIs("one")
+        uBlock(on = false, goesOn = false)
+        news.asked.clear()
+        onMain { browser.shelf.load(page.tab, checkNotNull(PageAddress.read(news.at("/on-the-way")))) }
+        until("it came to the blank page or past it") {
+            page.standing.isThere && !page.isLoading || news.asked.isNotEmpty()
+        }
+        Thread.sleep(SETTLES_MS)
+        assertEquals("what a server was asked", emptyList<String>(), news.paths())
+        isRefused(browser::back)
+        uBlock(on = true)
+        titleIs("on-the-way")
     }
 
     private fun browseWithATabFromLastTime() {
@@ -101,9 +125,28 @@ internal class UBlockTest : BrowserTest(withUBlock = true) {
         open(news.at("/one"))
         titleIs("one")
         onMain { browser.shelf.go(page, checkNotNull(PageAddress.read(news.at("/fails")))) }
-        until("it cannot be opened") { page.isStuck && page.standing.isThere && !page.isLoading }
+        until("it cannot be opened") {
+            page.trouble != null && page.lastAsked?.whole == news.at("/fails") && !page.isLoading
+        }
+        until("there is a step back") { page.mayGoBack }
+        return onMain { page.tab }
+    }
+
+    private fun aTabWithAPageBehindIt(): TabId {
+        open(news.at("/one"))
+        titleIs("one")
+        type("/two", title = "two")
         until("there is a step back") { page.canGoBack }
         return onMain { page.tab }
+    }
+
+    private fun theEngineSaysThatItFailsOnTheBlankPage() = onMain {
+        val session = page.session
+        val engine = checkNotNull(session.navigationDelegate)
+        engine.onLocationChange(session, "${browser.guard.doorstep.address}1", emptyList(), false)
+        val error = WebRequestError(WebRequestError.ERROR_NET_RESET, WebRequestError.ERROR_CATEGORY_NETWORK)
+        engine.onLoadError(session, news.at("/one"), error)
+        assertTrue("it stands on the blank page", page.isStuck && page.standing.isThere)
     }
 
     private fun type(path: String, title: String) {
