@@ -14,8 +14,10 @@ import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -144,9 +146,15 @@ class WhatIsToldOfTheCaptionsTest {
         }
     }
 
-    private fun passedOn(text: String, durationMs: Long? = 15_000, format: CastFormat = CastFormat.HLS): String {
+    private fun passedOn(
+        text: String,
+        durationMs: Long? = 15_000,
+        format: CastFormat = CastFormat.HLS,
+        listening: Boolean = false,
+    ): String {
         list = text
         val item = CastItem("a", LIST, subtitles = words, defaultSubtitleLanguage = "cy", durationMs = durationMs)
+            .copy(listening = listening)
         return checkNotNull(server.urlFor(item, format))
     }
 
@@ -179,8 +187,45 @@ class WhatIsToldOfTheCaptionsTest {
     fun `other captions send no live stream again, nor one to a device that is told while it plays`() {
         passedOn(VARIANTS, durationMs = null)
         assertNull(server.captionsOf("a"))
+        assertFalse(told.hasAllCaptions)
         passedOn(VARIANTS, format = CastFormat.DASH)
         assertNull(server.captionsOf("a"))
+        assertTrue("so none are missing there, whichever are chosen", told.hasAllCaptions)
+        assertNull(told.captions)
+    }
+
+    @Test
+    fun `whoever only listens to a stream that is passed on is sent nothing anew for other captions`() {
+        passedOn(VARIANTS, listening = true)
+
+        assertNull(server.captionsOf("a"))
+    }
+
+    @Test
+    fun `words that could not be fetched do not count as read, and are tried again when they are asked for`() {
+        val load = sent(film(), Takes.YES)
+        val address = checkNotNull(load.subtitles).url
+        val kept = words.map { File(it.url) }.associateWith { it.readText() }
+        kept.keys.forEach { it.delete() }
+
+        assertTrue(runCatching { get(address) }.isFailure)
+        assertEquals(Captions("cy", beside = true), told.captions)
+
+        kept.forEach { (file, text) -> file.writeText(text) }
+        get(address)
+        assertEquals(Captions("cy", beside = true, fetched = true), told.captions)
+    }
+
+    @Test
+    fun `a device that is told while it plays has them all with a film that is cut up too, on or off`() {
+        for (on in listOf("cy", null)) {
+            val item = film(on).copy(uri = File(dir, "avc-bframes-moov-faststart.mp4").path)
+            get(checkNotNull(server.urlFor(item, CastFormat.DASH)))
+
+            assertTrue("$on", told.hasAllCaptions)
+            assertNull(told.captions)
+            assertEquals(emptyList<Without>(), told.without)
+        }
     }
 
     private companion object {

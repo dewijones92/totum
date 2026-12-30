@@ -267,6 +267,8 @@ internal class HlsCasts(
     /** [toldWhileItPlays] is for a device that needs no new sending for other captions. */
     class Entry(val item: CastItem, val relay: HlsRelay, val meter: FetchedMeter, val toldWhileItPlays: Boolean) {
         val mediaId: String get() = item.mediaId
+        val canHaveOthers: Boolean
+            get() = !toldWhileItPlays && !relay.leavesCaptionsOut && !item.listening && item.durationMs != null
     }
 
     private val relays = mutableMapOf<String, Entry>()
@@ -292,10 +294,13 @@ internal class HlsCasts(
         }
     }
 
-    /** Null for one without a length too: a live stream is not sent again, for that loses its place. */
+    /**
+     * Null for one without a length too: a live stream is not sent again, for that loses its place. Whoever listens
+     * is shown none, so there no others are worth a new sending.
+     */
     @Synchronized
     fun captionsOf(mediaId: String): CaptionsGiven? = relays.values.lastOrNull { it.mediaId == mediaId }
-        ?.takeIf { !it.toldWhileItPlays && !it.relay.leavesCaptionsOut && it.item.durationMs != null }
+        ?.takeIf { it.canHaveOthers }
         ?.item?.takeIf { it.subtitles.isNotEmpty() }
         ?.let { CaptionsGiven(it.subtitles, it.defaultSubtitleLanguage) }
 

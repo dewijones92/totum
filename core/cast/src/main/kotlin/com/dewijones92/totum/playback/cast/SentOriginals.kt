@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.Extra
 import com.dewijones92.totum.domain.sending.Fetched
 import com.dewijones92.totum.domain.sending.Made
@@ -79,7 +80,12 @@ internal class SentOriginals(
         val asked = originals.askedFor(request) ?: return null
         reach.reached(asked.mediaId, request.from)
         asked.subtitles(request)?.let { words ->
-            if (request.method != "HEAD") tvs.sendings(asked.mediaId)?.readsTheWords(asked)
+            val status = replyStatus(words)
+            when {
+                status >= Http.CLIENT_ERROR ->
+                    Diag.warn("cast", "dewidebug ${asked.mediaId}: its captions could not be fetched [status=$status]")
+                request.method != "HEAD" -> tvs.sendings(asked.mediaId)?.readsTheWords(asked)
+            }
             return words
         }
         val reply = try {

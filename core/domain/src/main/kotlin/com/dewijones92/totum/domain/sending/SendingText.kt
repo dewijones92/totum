@@ -39,6 +39,7 @@ public fun Sending.inOneLine(): String = buildString {
     append(steps.joinToString(", ") { "${it.kind} ${it.state.inShort()}" })
     append("; picture ${picture.inShort()}; sound ${sound.inShort()}; from $from")
     captions?.let { append("; captions ${it.inShort()}") }
+    if (hasAllCaptions) append("; captions told while it plays")
     fetched?.let { append("; fetched ${it.bytes}B at ${it.bitsPerSecond ?: "?"}bit/s") }
     playedAfterMs?.let { append("; played after ${it}ms") }
     if (tried.isNotEmpty()) append("; tried before: ${tried.joinToString { it.inShort() }}")

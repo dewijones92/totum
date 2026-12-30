@@ -15,6 +15,7 @@ import com.dewijones92.totum.domain.sending.Comes
 import com.dewijones92.totum.domain.sending.NewChoice
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.CaptionPick
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 
@@ -54,15 +55,27 @@ internal fun PlaybackState.silencesThere(): ChoiceThere? =
 
 /** Null when the captions that were chosen are the ones that are shown. */
 @Composable
-internal fun PlaybackState.captionsThere(): ChoiceThere? =
-    there(PlayerFeature.CAPTIONS, subtitleLanguage != null, NewChoice::captions) ?: captionsMayNotBeShown()
+internal fun PlaybackState.captionsThere(): ChoiceThere? {
+    val chosen = captionsChosen
+    return there(PlayerFeature.CAPTIONS, chosen != null, NewChoice::captions) { given ->
+        CaptionPick.normal(given.orEmpty()) == chosen
+    } ?: captionsMayNotBeShown()
+}
+
+/** The language of the item's own captions that the chosen one stands for. Null when it has none for it. */
+private val PlaybackState.captionsChosen: String?
+    get() {
+        val offered = subtitleChoices.map { CaptionPick.normal(it.languageCode) }
+        val wanted = listOfNotNull(subtitleLanguage?.let(CaptionPick::normal))
+        return CaptionPick.indexOf(offered, wanted)?.let(offered::get)
+    }
 
 @Composable
 private fun PlaybackState.captionsMayNotBeShown(): ChoiceThere? {
     val nearby = LocalNearbyDevices.current?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
     val isPlayerOfThePi = LocalPlayerDestination.current != null
     val sending = sending?.takeIf { it.mayNotShowCaptions }
-    if (subtitleLanguage == null || isPlayerOfThePi || sending == null) return null
+    if (captionsChosen == null || isPlayerOfThePi || sending == null) return null
     val ways = nearby.map { it.allOptions }.find { ways -> ways.any { it.name == castDeviceName } }.orEmpty()
     val takesDlnaToo = ways.any { it.protocol == DiscoveredProtocol.DLNA }
     return ChoiceThere.MaybeNotShown(deviceThere(), takesDlnaToo, sending.soundIsMadeIntoStereo)
@@ -70,7 +83,7 @@ private fun PlaybackState.captionsMayNotBeShown(): ChoiceThere? {
 
 /** Null when it plays at the speed that was chosen. A new speed is never waited for. */
 @Composable
-internal fun PlaybackState.speedThere(): ChoiceThere? = there(PlayerFeature.SPEED, speed != 1f) { false }
+internal fun PlaybackState.speedThere(): ChoiceThere? = there(PlayerFeature.SPEED, speed != 1f, { false })
 
 /** For all but the boost, a player of the Pi says by itself what it cannot do ([LocalUnavailable]). */
 @Composable
@@ -78,13 +91,16 @@ private fun PlaybackState.there(
     feature: PlayerFeature,
     isChosen: Boolean,
     isAbout: (NewChoice) -> Boolean,
+    isTheChosenCaption: (language: String?) -> Boolean = { true },
 ): ChoiceThere? {
     val sending = sending ?: return null
     val asksTheSending = isChosen && (feature == PlayerFeature.BOOST || LocalPlayerDestination.current == null)
-    val leftOut = if (asksTheSending) sending.unavailable(feature, speed) else null
+    val leftOut = if (asksTheSending) sending.unavailable(feature, speed, isTheChosenCaption) else null
+    val news = sending.newChoice?.takeIf(isAbout)
+    val isOnlyNotSentYet = leftOut == Unavailable.CAPTIONS_ARE_NOT_SENT && news != null
     return when {
-        leftOut != null -> ChoiceThere.LeftOut(deviceThere(), leftOut)
-        else -> sending.newChoice?.takeIf(isAbout)?.let { ChoiceThere.NotYet(deviceThere(), it.comes) }
+        leftOut != null && !isOnlyNotSentYet -> ChoiceThere.LeftOut(deviceThere(), leftOut)
+        else -> news?.let { ChoiceThere.NotYet(deviceThere(), it.comes) }
     }
 }
 

@@ -578,7 +578,10 @@ public class CastStreamServer(
             if (mayGoAsItIs && !hasAPicture) videoUrl?.let(::pickVideo)
             sound.refuseUnless(hasAPicture)
             prepared = true
-            ifLatest { facts.madeReady(item.mediaId, sentPicture(), sentSound(), captionsOn()) }
+            ifLatest {
+                val along = format.takesAlong(subtitles)
+                facts.madeReady(item.mediaId, sentPicture(), sentSound(), captionsOn(), along)
+            }
             Diag.log(
                 "cast",
                 "session $token ready: ${item.mediaId} " +
@@ -1192,7 +1195,7 @@ public class CastStreamServer(
         val meter = FetchedMeter(later, now) { soFar -> facts.about(item.mediaId) { copy(fetched = soFar) } }
         hlsCasts.open(item, token, meter, toldWhileItPlays = format == CastFormat.DASH)
         latest.remove(item.mediaId)
-        facts.givenAsItIs(item, relayed = true, captions = CaptionsGo.InThePieces)
+        facts.givenAsItIs(item, relayed = true, captions = format.takesAlong(item.subtitles))
         reach.handedOver(item.mediaId, token)
         val url = "$base/c/$token/${HlsRelay.ENTRY}"
         Diag.log(

@@ -23,6 +23,8 @@ public data class Sending(
     val without: List<Without> = emptyList(),
     /** The ones that are switched on, when the device was given them. */
     val captions: Captions? = null,
+    /** The device has all of them, and is told while it plays which one to show. */
+    val hasAllCaptions: Boolean = false,
     val startedAtMs: Long = 0,
     val playedAfterMs: Long? = null,
     val saidAtMs: Long = 0,
@@ -31,6 +33,13 @@ public data class Sending(
     /** Chosen while it plays, and not heard on the device yet. */
     val newChoice: NewChoice? = null,
 )
+
+/** From here on the way it goes is settled, and with it what goes along. */
+public val Sending.isMadeReady: Boolean
+    get() = when (steps.find { it.kind == StepKind.MADE_READY }?.state) {
+        is StepState.Done, StepState.NotNeeded, is StepState.CannotSee -> true
+        else -> false
+    }
 
 /** Says of each choice whether it is among the changed ones. */
 @Serializable

@@ -38,9 +38,15 @@ internal class SendingFacts(
         going(StepKind.MADE_READY, mediaId, percent)
     }
 
-    /** With no picture [sent], what [picture] said about it stays. [on] are the captions that its pieces show. */
-    fun madeReady(mediaId: String, sent: Part.Sent?, itsSound: Part, on: CastSubtitleSource?) = tell(mediaId) {
-        val go = if (sent != null) CaptionsGo.InThePieces else CaptionsGo.Nowhere(Reason.PICTURE_COULD_NOT_BE_LOADED)
+    /** With no picture [sent], what [picture] said about it stays. [on] are the captions that are switched on. */
+    fun madeReady(
+        mediaId: String,
+        sent: Part.Sent?,
+        itsSound: Part,
+        on: CastSubtitleSource?,
+        captions: CaptionsGo,
+    ) = tell(mediaId) {
+        val go = if (sent != null) captions else CaptionsGo.Nowhere(Reason.PICTURE_COULD_NOT_BE_LOADED)
         about(mediaId) { copy(picture = sent ?: picture.unlessSent(), sound = itsSound).withCaptions(on, go) }
         if (sent == null) notNeeded(StepKind.FETCHES_PICTURE, mediaId)
         done(StepKind.MADE_READY, mediaId)

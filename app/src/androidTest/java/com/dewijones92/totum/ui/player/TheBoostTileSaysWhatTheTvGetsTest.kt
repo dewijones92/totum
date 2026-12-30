@@ -36,6 +36,9 @@ import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Shape
+import com.dewijones92.totum.domain.sending.Step
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
@@ -80,6 +83,7 @@ class TheBoostTileSaysWhatTheTvGetsTest {
             speed = 1f,
             hasVideo = false,
             volumeBoost = VolumeBoost.EVEN_OUT,
+            subtitleChoices = listOf(SubtitleChoice("cy", "Cymraeg"), SubtitleChoice("en", "English")),
         ),
     )
 
@@ -180,7 +184,8 @@ class TheBoostTileSaysWhatTheTvGetsTest {
 
     @Test
     fun silencesAndCaptionsSayWhyTheyAreNotThere() {
-        val film = Sending(to = tv.copy(way = SendWay.TOTUM_TV), picture = Part.Sent(Shape("AVC")))
+        val ready = listOf(Step(StepKind.MADE_READY, StepState.Done()))
+        val film = Sending(to = tv.copy(way = SendWay.TOTUM_TV), picture = Part.Sent(Shape("AVC")), steps = ready)
         state = state.copy(castDeviceName = "Plain TV", skipSilence = true, subtitleLanguage = "cy", sending = film)
         val settings = VideoSettings(QualityControl.None, 1f, {}, listOf(SubtitleChoice("cy", "Cymraeg")), "cy")
         compose.setContent {
@@ -201,6 +206,16 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         state = state.copy(sending = film.copy(to = tv, without = without))
         says(notThere(R.string.player_unavailable_captions, "Cymraeg"))
         TestShots.take("captions-not-on-this-tv")
+        state = state.copy(sending = film.copy(to = tv, captions = Captions("en")))
+        says(notThere(R.string.player_unavailable_captions, "Cymraeg"))
+        val onItsWay = NewChoice(Comes.ON_ITS_WAY, captions = true)
+        state = state.copy(sending = film.copy(to = tv, captions = Captions("en"), newChoice = onItsWay))
+        says(text(R.string.choice_on_its_way, "Plain TV", "Cymraeg"))
+        val chosenOne = film.copy(to = tv, captions = Captions("cym"))
+        for (hasThem in listOf(chosenOne, film.copy(to = tv, hasAllCaptions = true))) {
+            state = state.copy(sending = hasThem)
+            says("Cymraeg")
+        }
         val listening = Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR))
         state = state.copy(sending = Sending(to = tv, picture = listening))
         says(notThere(R.string.player_unavailable_only_sound, "Cymraeg"))
