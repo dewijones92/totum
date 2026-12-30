@@ -76,7 +76,11 @@ class ADialogActivityHasOneWindowTest {
         try {
             ActivityScenario.launch<RecorderActivity>(recorder).use {
                 val line = "dewidebug RecorderActivity has the focus: true"
-                assertTrue("the log says $said", PhoneInHand.eventually { said.lastOrNull() == line })
+                val told = PhoneInHand.eventually {
+                    compose.waitForIdle()
+                    said.lastOrNull() == line
+                }
+                assertTrue("the log says $said", told)
             }
         } finally {
             Diag.sink = before
