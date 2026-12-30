@@ -21,6 +21,7 @@ internal class BackAndForwardTest(withUBlock: Boolean) : BrowserTest(withUBlock)
 
     @Volatile private var mayClose = false
     private var history = emptyList<String>()
+    private lateinit var loads: Loads
     private val blank get() = browser.guard.doorstep.address
 
     override fun answer(path: String): MockResponse = when (path.substringBefore('?')) {
@@ -60,7 +61,7 @@ internal class BackAndForwardTest(withUBlock: Boolean) : BrowserTest(withUBlock)
     }
 
     private fun failsToOpen(address: String) = until("it cannot be opened: $address") {
-        page.trouble != null && page.lastAsked?.whole == address && !page.isLoading
+        page.trouble != null && page.lastAsked?.whole == address && loads.areOver
     }
 
     private fun placesOf(uris: List<String>) = uris.map { it.substringAfter(news.port.toString()) }
@@ -76,7 +77,11 @@ internal class BackAndForwardTest(withUBlock: Boolean) : BrowserTest(withUBlock)
                 history = state.map { it.uri }
             }
         }
-        onMain { page.session.historyDelegate = remembers }
+        onMain {
+            page.session.historyDelegate = remembers
+            loads = Loads(checkNotNull(page.session.progressDelegate))
+            page.session.progressDelegate = loads
+        }
     }
 
     @Test
@@ -236,6 +241,28 @@ internal class BackAndForwardTest(withUBlock: Boolean) : BrowserTest(withUBlock)
         assertEquals(listOf("/one"), news.paths().filter { it == "/one" })
         onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
         assertEquals("what is remembered goes with its tab", 0, onMain { browser.shelf.awake.size })
+    }
+
+    private class Loads(private val shows: GeckoSession.ProgressDelegate) : GeckoSession.ProgressDelegate {
+        var areOver = false
+            private set
+
+        override fun onPageStart(session: GeckoSession, url: String) {
+            areOver = false
+            shows.onPageStart(session, url)
+        }
+
+        override fun onPageStop(session: GeckoSession, success: Boolean) {
+            shows.onPageStop(session, success)
+            areOver = true
+        }
+
+        override fun onProgressChange(session: GeckoSession, progress: Int) = shows.onProgressChange(session, progress)
+
+        override fun onSecurityChange(
+            session: GeckoSession,
+            securityInfo: GeckoSession.ProgressDelegate.SecurityInformation,
+        ) = shows.onSecurityChange(session, securityInfo)
     }
 
     companion object {
