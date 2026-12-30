@@ -29,7 +29,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [Over AirPlay everything plays at normal speed](airplay-always-plays-at-normal-speed.md) | casting | low | open 2026-12-29 |
 | [The Pi does not skip the intro or outro that is set for a show](the-pi-does-not-skip-the-intro-set-for-a-show.md) | pi | medium | open 2026-12-29 |
 | [The PC page does not fade with the sleep timer](the-pc-page-does-not-fade-with-the-sleep-timer.md) | casting | low | open 2026-12-29 |
-| [🎥 The recorder's window is now and then lost as it opens](the-recorders-window-is-lost-as-it-opens.md) | recorder | high | open 2026-12-29 (a cure is written, not yet proven) |
+| [🎥 The recorder's window is now and then lost as it opens](the-recorders-window-is-lost-as-it-opens.md) | recorder | high | done 2026-12-30 (ADR 135 amended; not seen on a real phone) |
 | [Actions at the top of a long list scroll away](actions-at-the-top-of-a-long-list-scroll-away.md) | ui | medium | done 2026-12-28 (ADR 326; the queue was ADR 325) |
 | [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
 | [A file that is gone and a plain song are told wrongly on a TV](a-gone-file-and-a-plain-song-are-told-wrongly-on-a-tv.md) | casting | low | done 2026-12-28 (ADRs 201 and 303 amended; not seen on a real TV) |

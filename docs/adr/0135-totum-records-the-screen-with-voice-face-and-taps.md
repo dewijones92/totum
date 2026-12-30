@@ -2,7 +2,7 @@
 title: Totum records the screen, with voice, a face bubble and shown taps
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-30
 ---
 
 # 135. Totum records the screen, with voice, a face bubble and shown taps
@@ -89,3 +89,19 @@ encoder error, the recording ends through the same `finish` as Stop, with the re
 could be kept. One that starts with less than 210 MB free still gets 10 MB. A file whose encoder did not stop well is judged by
 `orphanVerdict`, as after a killed process: playable is kept. "Too short" is only for under 2 seconds, and never for one that stopped
 by itself; anything else is told as lost, with the reason. The 200 MB, the 10 MB, the 2 and the 5 seconds are Claude's call.
+
+## Amendment 2026-12-30: the options lie in the page's own window
+
+Now and then the options were lost as they opened from an icon: the screen was dimmed, and no key or tap reached them. `RecorderActivity` was a
+see-through page that was still empty, with its options in a second window, an `AlertDialog`. Both ways were opened 872 times each in one
+run on GitHub's emulators, half of it beside busy processors. The second window was lost 6 times, the page's own window never. Straight after
+the HOME key it was 2 of 233 and 0 of 300; in 361 more HOME itself came over the page, so those say nothing. In 6 of the 8 Android's log says the
+same two things: the window gets the focus and, 15 to 34 ms later, loses it with the reason `NO_WINDOW`, just as the opening animation ends. In the other
+2 it was gone before it had the focus. Why Android drops it is not known.
+
+So `TotumDialog` draws the same box in the page's own window when the page is nothing but that box, and `setDialogContent` prepares such a page
+(dimmed behind, resized for the keyboard). `SendReportActivity` and `RestartClockActivity` were made in the same way and use it too. Everywhere
+else `TotumDialog` is the `AlertDialog` it was. For a screen reader it is still a dialog with a title, and nothing lies behind it that could be
+reached. With the largest letters, when the buttons no longer fit beside each other, Cancel now comes above the other one and not below it.
+
+Rejected: opening the options without an animation, which hides the moment and leaves two windows; asking for the focus again after a while.

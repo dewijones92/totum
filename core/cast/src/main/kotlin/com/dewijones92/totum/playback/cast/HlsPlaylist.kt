@@ -63,9 +63,8 @@ internal object HlsPlaylist {
     }
 
     fun defaultSubtitleIndex(subtitles: List<CastSubtitleSource>, preferredLanguage: String?): Int? {
-        val wanted = preferredLanguage?.let(CaptionPick::normal)?.takeIf { it.isNotEmpty() } ?: return null
-        val offered = subtitles.map { CaptionPick.normal(it.language.orEmpty()) }
-        return CaptionPick.indexOf(offered, listOf(wanted))
+        val wanted = preferredLanguage?.takeIf { it.isNotBlank() } ?: return null
+        return CaptionPick.shown(subtitles.map { it.language.orEmpty() }, wanted)
     }
 
     fun subtitleLines(

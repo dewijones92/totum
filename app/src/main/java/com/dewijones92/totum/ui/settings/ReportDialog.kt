@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -41,6 +40,7 @@ import com.dewijones92.totum.diagnostics.OpenedReports
 import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.karaoke.KaraokeSettings
 import com.dewijones92.totum.settings.AppPreferences
+import com.dewijones92.totum.ui.common.TotumDialog
 import com.dewijones92.totum.ui.common.rememberLinkOpener
 import com.dewijones92.totum.ui.common.rememberSuspendCopier
 import kotlinx.coroutines.launch
@@ -155,9 +155,9 @@ internal fun GitHubPreviewDialog(
     val copy = rememberSuspendCopier()
     val open = rememberLinkOpener()
     val what = stringResource(R.string.report_github_what)
-    AlertDialog(
-        onDismissRequest = onBack,
-        title = { Text(stringResource(R.string.report_github_preview_title)) },
+    TotumDialog(
+        title = stringResource(R.string.report_github_preview_title),
+        onDismiss = onBack,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(

@@ -43,7 +43,7 @@ class ADownloadedVideoSkipsSponsorsLiveTest {
         scope = CoroutineScope(dispatcher),
         audioPreferred = { audioPreferred },
         localCopy = { id -> copy.takeIf { id == VIDEO } },
-        refreshSkipsOnDisk = { refreshed },
+        newerSkips = { refreshed },
     )
 
     @Test

@@ -229,7 +229,7 @@ internal fun AudioTrackTile(quality: QualityControl, modifier: Modifier = Modifi
 internal fun SubtitleTile(settings: VideoSettings, modifier: Modifier = Modifier, there: ChoiceThere? = null) {
     if (settings.subtitles.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    val active = settings.subtitles.any { it.languageCode == settings.subtitleLanguage }
+    val active = settings.shownCaptions != null
     val chosen = settings.chosenCaptions()
     LogWhatItSays("captions", chosen, there)
     Box(modifier) {

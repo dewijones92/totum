@@ -74,6 +74,7 @@ import com.dewijones92.totum.data.content.SeenItemsTracker
 import com.dewijones92.totum.data.diagnostics.FileExitMarker
 import com.dewijones92.totum.data.diagnostics.FileReportedCrashes
 import com.dewijones92.totum.data.diagnostics.ProcessExits
+import com.dewijones92.totum.data.download.CaptionsOfHomeCopies
 import com.dewijones92.totum.data.download.DefaultDownloadManager
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.DownloadedCaptions
@@ -569,6 +570,7 @@ import com.dewijones92.totum.video.AccountReadsWhileShown
 import com.dewijones92.totum.video.AccountResumePositions
 import com.dewijones92.totum.video.AccountSubscriptions
 import com.dewijones92.totum.video.AndroidSabrRoute
+import com.dewijones92.totum.video.CaptionsBeside
 import com.dewijones92.totum.video.CastAwareCodecSupport
 import com.dewijones92.totum.video.ChannelAccountProgress
 import com.dewijones92.totum.video.EmbeddedPlayer
@@ -1700,20 +1702,26 @@ class DefaultAppContainer(
 
     private val skipSegmentsOnDisk by lazy { SkipSegmentsOnDisk(sponsorBlock, downloadStore) }
 
-    private val downloadedCaptions: DownloadedCaptions by lazy {
-        DownloadedCaptions(
-            downloadDir = downloadDir,
-            offers = RoutedCaptionOffers(
-                video = VideoCaptionOffers(videoResolver),
-                podcast = PodcastCaptionOffers(transcripts),
-            ),
-            fetcher = textFetcher,
-            wish = {
-                val settings = appPreferences.settings.value
-                CaptionWish(settings.captions.language, settings.secondCaptionLanguage)
-            },
-        )
+    private val downloadedCaptions: DownloadedCaptions by lazy { captionsKeptIn(downloadDir) }
+
+    /** In the cache, where Android tidies up: the copy itself is at home, and can go without this phone being told. */
+    private val captionsOfHomeCopies by lazy {
+        val kept = captionsKeptIn(File(context.cacheDir, "home-captions"))
+        CaptionsOfHomeCopies(kept, applicationScope, SystemClock::elapsedRealtime)
     }
+
+    private fun captionsKeptIn(folder: File) = DownloadedCaptions(
+        downloadDir = folder,
+        offers = RoutedCaptionOffers(
+            video = VideoCaptionOffers(videoResolver),
+            podcast = PodcastCaptionOffers(transcripts),
+        ),
+        fetcher = textFetcher,
+        wish = {
+            val settings = appPreferences.settings.value
+            CaptionWish(settings.captions.language, settings.secondCaptionLanguage)
+        },
+    )
 
     override fun freeDownloadSpaceBytes(): Long? = freeSpaceForDownloads(context)
 
@@ -2516,7 +2524,7 @@ class DefaultAppContainer(
             readyThePicture = { item -> readyAhead.ready(item, "audio copy playing") },
             refresh = { item -> withContext(PoliteGate.background()) { readyAgain(item) } },
             sourceArtwork = { sourceArtworkNow.value },
-            refreshSkipsOnDisk = skipSegmentsOnDisk::refresh,
+            newerSkips = skipSegmentsOnDisk::again,
             passOver = { item ->
                 passOverReason(
                     item,
@@ -2892,7 +2900,10 @@ class DefaultAppContainer(
             },
             background = applicationScope,
             onPlayBegun = { applicationScope.launch { accountResumePositions.refreshAhead() } },
-            sidecarSubtitles = { item -> torrentSubtitles?.forItem(item).orEmpty() },
+            captionsBeside = CaptionsBeside(
+                inAFile = { item -> torrentSubtitles?.forItem(item).orEmpty() },
+                ofHomeCopy = { item -> captionsOfHomeCopies.of(item) },
+            ),
             playedOn = { targets.queuePlayedOn(playbackController.castTo()) },
             playbackSpeed = { playbackSpeedStore.chosen.value },
             decodeLimits = decodeLimitsStore.load(),
