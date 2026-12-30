@@ -26,8 +26,9 @@ ALL = "all-tests.txt"
 OURS = "com.dewijones92."
 # As in app/build.gradle.kts: these run in exsurge.yml. If the two differ, `compare` names every test it is about.
 NOT_PACKAGE = "com.dewijones92.totum.exsurge"
-# Its tests run on a TV, in tv.yml, so that the TV app cannot hold up a release of the phone app (ADR 297).
-ON_A_TV = "tv"
+# Modules whose tests run in a workflow of their own, so that they cannot hold up a release of the phone app: the TV app
+# on a TV (ADR 297), and the browser, which is only in the build when it is asked for (ADR 334).
+IN_THEIR_OWN_WORKFLOW = {"tv": "tv.yml", "browser": "browser.yml"}
 DEVICE_TIMEOUT_S = 300
 SHOWN = 30
 REPORTS = re.compile(r"instrumented-reports-(\d+)-attempt-(\d+)")
@@ -50,7 +51,9 @@ def modules_with_tests(root: pathlib.Path) -> list[pathlib.Path]:
     return sorted(
         source.parents[1]
         for source in sources
-        if source.is_dir() and source.parents[1].name != ON_A_TV and any("@Test" in path.read_text(encoding="utf-8") for path in source.rglob("*.kt"))
+        if source.is_dir()
+        and source.parents[1].relative_to(root).as_posix() not in IN_THEIR_OWN_WORKFLOW
+        and any("@Test" in path.read_text(encoding="utf-8") for path in source.rglob("*.kt"))
     )
 
 

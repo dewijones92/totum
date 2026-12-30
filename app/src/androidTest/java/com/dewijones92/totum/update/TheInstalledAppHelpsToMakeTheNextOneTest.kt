@@ -3,12 +3,20 @@ package com.dewijones92.totum.update
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadStrategy
+import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.ReleaseApk
+import com.dewijones92.totum.data.update.ReleaseLookup
+import com.dewijones92.totum.data.update.ReleasedApp
 import com.dewijones92.totum.data.update.SmallerUpdate
+import com.dewijones92.totum.data.update.UpdateSize
 import com.dewijones92.totum.data.update.apkDownload
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.operations.Operations
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
@@ -18,10 +26,13 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -71,6 +82,48 @@ class TheInstalledAppHelpsToMakeTheNextOneTest {
         assertEquals(sha(next), sha(target))
         assertTrue("sent $sent, the code has $codeBytes", sent.get() < codeBytes + LIST_AND_GAPS)
         assertEquals("the installed app is only read", before, sha(installed))
+    }
+
+    @Test
+    fun anotherAppIsMadeFromItsOwnInstalledFileAndNotFromTotums() {
+        val other = InstrumentationRegistry.getInstrumentation().context
+        installedApkOf(context, other.packageName).copyTo(next)
+        val release = Release(
+            AppVersion.parse("0.1.9")!!,
+            ReleasedApp.BROWSER_TAG,
+            HttpUrl.of("https://example.org"),
+            null,
+            ReleaseApk(HttpUrl.of("https://example.org/browser.apk"), next.length(), sha(next)),
+            app = checkNotNull(ReleasedApp.browserFor(listOf("arm64-v8a"))),
+        )
+
+        assertEquals(File(other.packageCodePath), installedApkOf(context, other.packageName))
+        assertEquals(installed, installedApkOf(context, context.packageName))
+        assertThrows(IOException::class.java) { installedApkOf(context, "com.example.not.installed") }
+        val size = checkNotNull(sizeFor(release, other.packageName))
+        assertTrue("$size", size.toFetch < size.whole / 2)
+        assertNull("made from Totum's file", sizeFor(release, context.packageName))
+        assertNull("not installed", sizeFor(release, "com.example.not.installed"))
+    }
+
+    private fun sizeFor(release: Release, packageName: String): UpdateSize? = runBlocking {
+        val scope = CoroutineScope(Job())
+        try {
+            val check = AppUpdateCheck("0.1.8", { ReleaseLookup.Found(release) })
+            val installer = AppUpdateInstaller(
+                context,
+                sendingParts(),
+                Operations(),
+                scope,
+                check,
+                release.app,
+                packageName,
+            )
+            installer.askSizeOf(release)
+            installer.size.value
+        } finally {
+            scope.cancel()
+        }
     }
 
     /** Another byte in classes.dex, and in the list the checksum that says so. Gives the packed size of classes.dex. */

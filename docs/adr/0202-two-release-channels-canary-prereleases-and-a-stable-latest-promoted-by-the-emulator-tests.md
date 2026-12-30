@@ -79,6 +79,9 @@ signed APK last, for 5 to 8 minutes, and nothing else in the gate needs that APK
 - `tools/ci/preflight.py` check 21 fails the build if `SIGNING_*` is mentioned in a second job, in any workflow, or in one
   that is not limited to a push to main, if the key file is not removed or the signature not checked, or if a job that
   creates a release does not wait for both.
+- **Since 29 Dec 2026 `browser.yml` has a `signed` job too**, for Totum Browser
+  ([ADR 334](0334-totum-browser-is-an-app-of-its-own-with-ublock-origin-in-it.md)). The check names both jobs, allows no third one, and holds
+  each to every rule above. Replacing the files of a release counts as publishing, like creating one.
 
 What it costs: one more runner on main, for about 7 to 11 minutes, also when the gate then turns red. Expected from those 16
 runs: 24 to 25 minutes in the middle case. After that the emulator tests are what the release waits for.

@@ -27,6 +27,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
@@ -56,6 +57,8 @@ class SmallerUpdateTest {
     private val target by lazy { File(temp.root, "totum-0.1.8.apk") }
 
     private var served = newBytes
+    private var browser: ByteArray? = null
+    private var isGone = false
     private var sendsParts = true
     private var breaksAt: Int? = null
     private var silent = false
@@ -65,15 +68,17 @@ class SmallerUpdateTest {
     private var wholeAsked = 0
     private val server = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = answer(request.headers["Range"])
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                answer(request.headers["Range"], browser.takeIf { "browser" in request.target } ?: served)
         }
         start()
     }
 
-    private fun answer(range: String?): MockResponse {
+    private fun answer(range: String?, served: ByteArray): MockResponse {
         if (down || (silent && range != null)) {
             return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
         }
+        if (isGone) return MockResponse.Builder().code(404).build()
         if (range == null || !sendsParts) {
             wholeAsked++
             return MockResponse.Builder().body(Buffer().write(served)).build()
@@ -337,6 +342,82 @@ class SmallerUpdateTest {
         assertTrue("$size", size.toFetch < 100_000)
         assertArrayEquals(served, target.readBytes())
         assertEquals(0, wholeAsked)
+    }
+
+    @Test
+    fun `two apps, one after the other, each come from their own installed file and lie in their own place`() {
+        val engine = file(7, 900_000)
+        val installedBrowser = apk("engine" to engine, "code" to file(8, 60_000))
+        val newBrowser = apk("engine" to engine, "code" to file(9, 70_000)).also { browser = it }
+        val base = temp.newFile("browser-base.apk").apply { writeBytes(installedBrowser) }
+        val totum = release()
+        val app = checkNotNull(ReleasedApp.browserFor(listOf("arm64-v8a")))
+        val apk = ReleaseApk(
+            HttpUrl.of(server.url("/${app.apkName}").toString()),
+            newBrowser.size.toLong(),
+            sha(newBrowser),
+        )
+        val next = totum.copy(tag = ReleasedApp.BROWSER_TAG, apk = apk, app = app)
+        val places = listOf(totum, next).map { release ->
+            val folder = temp.newFolder(release.app.key)
+            UpdateFiles({ folder }, release.app) { _, _ -> ApkVerdict.Genuine }
+        }
+        val fetches = listOf(smaller, SmallerUpdate(client, { base }, HttpDownloadStrategy(client)))
+
+        listOf(totum, next).forEachIndexed { at, release ->
+            val place = places[at]
+            place.keepOnly(listOf(release))
+            place.remember(release)
+            runBlocking { fetches[at].download(release, release.apkDownload()!!, place.apkOf(release)).toList() }
+        }
+
+        assertArrayEquals(newBytes, places[0].apkOf(totum).readBytes())
+        assertArrayEquals(newBrowser, places[1].apkOf(next).readBytes())
+        assertEquals("each comes in parts", 0, wholeAsked)
+        assertEquals(listOf(totum), places[0].held().map { it.release })
+        assertEquals(listOf(next), places[1].held().map { it.release })
+        assertArrayEquals("the installed browser is only read", installedBrowser, base.readBytes())
+        assertNull(
+            "with Totum's own file as the base next to nothing would be alike",
+            runBlocking { SmallerUpdate(client, { installed }, HttpDownloadStrategy(client)).sizeOf(next) },
+        )
+    }
+
+    @Test
+    fun `an app that is not installed comes whole, and no part is asked for first`() {
+        val first = SmallerUpdate(client, { throw IOException("not installed") }, HttpDownloadStrategy(client))
+
+        assertNull(runBlocking { first.sizeOf(release()) })
+        runBlocking { first.download(release(), release().apkDownload()!!, target).toList() }
+
+        assertArrayEquals(newBytes, target.readBytes())
+        assertEquals(1, wholeAsked)
+        assertEquals(emptyList<IntRange>(), ranges.toList())
+    }
+
+    @Test
+    fun `a file that is gone says so, before the first part and after it`() {
+        isGone = true
+        assertTrue(saysTheFileIsGone((fetch().last() as DownloadState.Failed).reason))
+
+        isGone = false
+        val later = SmallerUpdate(client, { installed }, HttpDownloadStrategy(client))
+        assertNotNull(runBlocking { later.sizeOf(release()) })
+        isGone = true
+        val end = runBlocking { later.download(release(), release().apkDownload()!!, target).toList() }.last()
+        assertTrue("$end", saysTheFileIsGone((end as DownloadState.Failed).reason))
+        assertFalse(target.exists())
+    }
+
+    @Test
+    fun `a file that was replaced in the meantime comes whole, so that its version can be read`() {
+        assertNotNull(runBlocking { smaller.sizeOf(release()) })
+        val newer = apk("sound" to sound, "code" to file(10, 330_000), "picture" to picture)
+        served = newer
+
+        assertEquals(DownloadState.Downloaded(target.absolutePath), fetch().last())
+        assertArrayEquals(newer, target.readBytes())
+        assertEquals(1, wholeAsked)
     }
 
     private fun DownloadState.Downloading.bytes() = downloadedBytes to totalBytes

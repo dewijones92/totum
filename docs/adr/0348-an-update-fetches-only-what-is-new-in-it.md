@@ -60,5 +60,8 @@ Two builds one after the other with what is decided here differ in four files, 1
 
 - The first update to a version with this comes whole.
 - Android could be asked to accept a file that Totum made itself. It does not know the difference, because there is none.
+- **Totum Browser comes the same way** (ADR 334), put together from the browser's own installed file and never from Totum's. Its first install comes whole. Each app has
+  its own folder, file names and memory of what was asked. The five-minute glance is Totum's alone: the browser's release is never GitHub's latest and keeps its tag, so its
+  version is read from its name, with the limits of ADR 130. Nothing says "X MB instead of Y MB" for the browser.
 - Totum TV and the Pi are left as they are. The same code would do for Totum TV: `SmallerUpdate` needs a release with a checksum and the path of the installed APK.
 - Not tried on a real phone. The tests: `SmallerUpdateTest`, `TheInstalledAppHelpsToMakeTheNextOneTest`.
