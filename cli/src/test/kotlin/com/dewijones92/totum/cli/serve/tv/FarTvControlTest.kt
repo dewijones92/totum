@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.tv
 
 import com.dewijones92.totum.playback.cast.HttpReply
+import com.dewijones92.totum.playback.cast.ScreenListeners
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -90,6 +91,30 @@ class FarTvControlTest {
         assertEquals(60_000L, placeWhenLost)
         assertFalse("that place was heard, and is no guess", control.outOfTouch)
         assertFalse(runBlocking { control.reachable() })
+    }
+
+    @Test
+    fun `leaving on the TV is heard at once and once, though the TV is back a moment later`() {
+        reports(atMs = 60_000)
+
+        say("bye", "")
+        assertEquals(listOf("Totum TV was closed on the TV"), lost)
+
+        silentFor(ScreenListeners.SWEEP_MS)
+        say("hello", "name=Kitchen")
+        silentFor(ScreenListeners.SWEEP_MS)
+        assertEquals(listOf("Totum TV was closed on the TV"), lost)
+        assertTrue("ready for the next play", runBlocking { control.reachable() })
+    }
+
+    @Test
+    fun `a TV that leaves and stays away is told of once`() {
+        reports(atMs = 60_000)
+
+        say("bye", "")
+        repeat(5) { silentFor(ScreenListeners.SWEEP_MS) }
+
+        assertEquals(listOf("Totum TV was closed on the TV"), lost)
     }
 
     @Test

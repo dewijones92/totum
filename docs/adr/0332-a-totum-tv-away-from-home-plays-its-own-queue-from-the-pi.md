@@ -188,6 +188,7 @@ TV deletes the key and says so. Any other answer can pass, so the TV keeps the k
 room can take the TV over, and the queue at home is neither lost nor moved on. It does not start again by itself.
 
 **Home stays in charge.** The remote asks the home server, as it asks a phone, so there is still one queue. Leaving on the TV pauses the queue at home at its place.
+The TV is back a moment later, ready for the next play, so the goodbye itself counts and not that the TV stays away.
 
 **A silence at home stops nothing.** The TV plays what it has, says "The home server doesn't answer", and goes on trying. It says hello again when it is back.
 

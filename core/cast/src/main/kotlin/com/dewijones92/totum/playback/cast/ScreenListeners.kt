@@ -49,6 +49,11 @@ public class ScreenListeners(
         }
     }
 
+    /** For a screen that never says goodbye only to load again: it is over now, and a new hello does not undo that. */
+    public fun closed(id: String) {
+        listeners[id]?.let { tellLost(id, it, words.closed) }
+    }
+
     public fun sweep(): Unit = listeners.forEach { (id, listener) -> sweepOne(id, listener) }
 
     private fun sweepOne(id: String, listener: Listener) {
@@ -60,13 +65,14 @@ public class ScreenListeners(
             !link.heardWithin(id, goneAfterMs) -> words.silent
             else -> null
         }
-        if (reason == null) {
-            listener.lostTold = false
-        } else if (!listener.lostTold) {
-            listener.lostTold = true
-            Diag.warn(tag, "$id: $reason (silent for at most ${goneAfterMs / MS_PER_S}s); telling its player")
-            listener.onLost(reason)
-        }
+        if (reason == null) listener.lostTold = false else tellLost(id, listener, reason)
+    }
+
+    private fun tellLost(id: String, listener: Listener, reason: String) {
+        if (listener.lostTold) return
+        listener.lostTold = true
+        Diag.warn(tag, "$id: $reason (silent for at most ${goneAfterMs / MS_PER_S}s); telling its player")
+        listener.onLost(reason)
     }
 
     public companion object {
