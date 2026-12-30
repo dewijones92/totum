@@ -136,7 +136,7 @@ class PlannedSearchSourceTest {
             },
         )
 
-        val outcomes = source.updates(SearchQuery("red boat OR blue train"), limit = 10).toList()
+        val outcomes = source.updates(SearchQuery("(red boat OR blue train)"), limit = 10).toList()
 
         assertTrue("expected intermediate waiting update: $outcomes", outcomes.size >= 2)
         val first = outcomes.first() as SearchOutcome.Success
@@ -163,7 +163,7 @@ class PlannedSearchSourceTest {
             },
         )
 
-        val outcomes = source.updates(SearchQuery("red boat OR blue train"), limit = 10).toList()
+        val outcomes = source.updates(SearchQuery("(red boat OR blue train)"), limit = 10).toList()
 
         assertTrue(
             "must not fail while another branch is still pending: $outcomes",
@@ -192,7 +192,7 @@ class PlannedSearchSourceTest {
             },
         )
 
-        val outcomes = source.updates(SearchQuery("red boat OR blue train"), limit = 10).toList()
+        val outcomes = source.updates(SearchQuery("(red boat OR blue train)"), limit = 10).toList()
 
         assertTrue("expected waiting updates before final failure: $outcomes", outcomes.size >= 2)
         assertTrue(outcomes.dropLast(1).all { it is SearchOutcome.Success && it.stillWaitingFor.isNotEmpty() })
