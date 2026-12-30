@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.downloads.AnswerDownloadsRequests
+import com.dewijones92.totum.parts.AnswerPartRequests
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,4 +41,5 @@ fun AnswerPlaylistRequests(consume: Boolean, open: (PlaylistId) -> Unit) {
 fun AnswerLibraryRequests(show: (String) -> Unit) {
     AnswerDownloadsRequests(consume = false) { show("Downloads") }
     AnswerPlaylistRequests(consume = false) { show("A playlist") }
+    AnswerPartRequests(consume = false) { show("The Library page ${it.name.lowercase()}") }
 }

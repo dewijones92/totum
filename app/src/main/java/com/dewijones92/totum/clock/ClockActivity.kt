@@ -22,6 +22,8 @@ import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.notifications.NoticeKey
 import com.dewijones92.totum.notifications.NoticeKind
+import com.dewijones92.totum.parts.PartOnScreen
+import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.reminders.kit.AlarmFocus
 import com.dewijones92.totum.reminders.kit.AlarmVoice
 import com.dewijones92.totum.reminders.kit.Utterance
@@ -63,13 +65,15 @@ class ClockActivity : ComponentActivity() {
             LaunchedEffect(asked, shown) { if (asked != shown) wentAway(asked, shown) }
             if (shown == null) {
                 TotumTheme {
-                    ClockScreen(
-                        clock,
-                        onBack = ::finish,
-                        onBig = { show(it, "the clock's page") },
-                        modifier = Modifier.safeDrawingPadding(),
-                        teller = container.teller,
-                    )
+                    PartOnScreen(TotumPart.CLOCK) {
+                        ClockScreen(
+                            clock,
+                            onBack = ::finish,
+                            onBig = { show(it, "the clock's page") },
+                            modifier = Modifier.safeDrawingPadding(),
+                            teller = container.teller,
+                        )
+                    }
                 }
             } else {
                 BackHandler { show(null, "back") }

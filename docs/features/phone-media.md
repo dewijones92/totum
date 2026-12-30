@@ -3,15 +3,15 @@ title: 📱 On this phone, and Google Photos picked into it
 kind: feature
 area: library/playback
 status: built (ADR 176); video, audio and photos checked on totum-api35; Show on a screen (a browser on the TV or PC opened on the phone's screen page) finished 2026-11-20; files and photos sent to the Pi's targets over the home Wi-Fi built 2026-12-04 (ADR 215) and covered by JVM tests only, not yet tried on a real Chromecast, TV, speaker or browser; Google Photos tested only against a mock Google, with the Google side in production since 2026-12-04; the sign-in listener's IPv6-loopback bug fixed the same day (a real sign-in on the Pixel not yet proven)
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # 📱 On this phone
 
 Decision and reasoning: [ADR 176](../adr/0176-on-this-phone-is-a-source-behind-the-one-player.md), and
 [ADR 215](../adr/0215-phone-files-and-photos-go-to-the-pis-targets-over-the-home-wi-fi-from-a-keyed-address-on-the-phone.md)
-for sending them to the Pi's targets. A Library tile
-(**📱 On this phone**) opens a page with four tabs.
+for sending them to the Pi's targets. An icon
+in Library (**📱 On this phone**, [ADR 342](../adr/0342-one-list-of-totums-parts-each-one-like-its-own-app.md)) opens a page with four tabs.
 
 ## What it does
 
