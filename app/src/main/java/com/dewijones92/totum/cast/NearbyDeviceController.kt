@@ -70,8 +70,8 @@ class NearbyDeviceController(
 
     fun isPaired(device: DiscoveredDevice): Boolean = pins.isPaired(device)
 
-    fun connect(device: DiscoveredDevice) {
-        selectOrConnect(device, pendingItem = null)
+    fun connect(device: DiscoveredDevice, item: PlayableItem? = null) {
+        selectOrConnect(device, pendingItem = item)
     }
 
     fun playItemOnNearby(item: MediaItem, device: DiscoveredDevice) {

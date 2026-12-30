@@ -3,6 +3,8 @@ package com.dewijones92.totum.cast
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
@@ -374,6 +376,20 @@ class AnItemForASlowTvTest {
 
         answers(totumTv)
         waits(60_000)
+
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `an item whose address only its play handle knows is sent as well`() = rigged {
+        val film = PlayableItem(
+            film("a").copy(mediaUrl = null),
+            PlayHandle.Video(HttpUrl.of("https://example.com/watch/a")),
+        )
+
+        controller.connect(totumTv, film)
+        waits(1_000)
+        answers(totumTv)
 
         assertEquals(listOf("a"), played)
     }

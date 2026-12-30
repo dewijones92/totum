@@ -83,7 +83,7 @@ internal fun SoundOnlyDialog(question: SoundOnlyQuestion, nearby: NearbyDeviceCo
             {
                 question.answer(now, soundIsEnough = false)
                 nearby.tvNotes.went(now.target.id, PlaysFrom.THIS_PHONE)
-                nearby.playItemOnNearby(now.item.item, device)
+                nearby.connect(device, now.item)
             }
         },
     )
