@@ -776,7 +776,8 @@ them, with FFmpeg in place of the phone's codecs, and picture and sound have to 
 
 What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart is
 still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
-pieces do not have it, so they are the next step.
+pieces do not have it, so they are the next step. The start place is a jump too
+([todo](../todos/kodi-for-android-loses-a-film-in-pieces-at-its-start-place.md)).
 
 The matrix plays from the Pi's code. The installed phone app itself is tried too (`.github/workflows/real-apps.yml`,
 [ADR 301](../adr/0301-the-installed-app-plays-to-the-installed-tv-app-on-pull-requests.md)): its buttons are pressed on an emulator, and

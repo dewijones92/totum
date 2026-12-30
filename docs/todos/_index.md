@@ -20,6 +20,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | Item | Area | Priority | Status |
 |---|---|---|---|
 | [Skip silences does not say that it leaves the sound of a film alone](skip-silences-does-not-say-that-it-leaves-a-films-sound-alone.md) | casting | low | open 2026-12-29 |
+| [Kodi for Android loses a film in pieces at its start place](kodi-for-android-loses-a-film-in-pieces-at-its-start-place.md) | casting | medium | open 2026-12-30 (red the only night it was tried) |
 | [Kodi for Android loses the picture after a jump now and then](kodi-for-android-loses-the-picture-after-a-jump-now-and-then.md) | casting | low | open 2026-12-30 (seen once, on the emulator) |
 | [Captions in TTML do not reach a TV](captions-in-ttml-do-not-reach-a-tv.md) | casting | medium | open 2026-12-30 |
 | [The sound in pieces is always made anew](the-sound-in-pieces-is-always-made-anew.md) | casting | high | open 2026-12-30 |
