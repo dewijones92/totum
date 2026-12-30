@@ -167,7 +167,7 @@ public class DlnaControl(
         val described =
             Didl.item(what.title, what.url, Didl.protocolInfo(mime, what.file), upnpClass, what.file, what.subtitles)
         try {
-            runCatching { transport("Stop", by = patientSoap) }
+            letGoOfWhatPlays()
             transport(
                 "SetAVTransportURI",
                 "CurrentURI" to what.url,
@@ -190,12 +190,38 @@ public class DlnaControl(
         )
     }
 
+    /**
+     * A device that is still letting go of the old film when the new address comes can play the sound of the new one
+     * and leave the last picture of the old one standing, and it does not tell. So it is asked until it has stopped.
+     */
+    private fun letGoOfWhatPlays() {
+        val began = System.nanoTime()
+        var answer = "nothing, for the Stop was not taken"
+        try {
+            transport("Stop", by = patientSoap)
+            answer = "nothing, though it took the Stop"
+            val took = System.nanoTime()
+            do {
+                val leftMs = STOPS_WITHIN_MS - msSince(took)
+                val inTime = UpnpSoap(http.within(leftMs.coerceAtLeast(ASKED_EVERY_MS).toInt()))
+                answer = said("GetTransportInfo", inTime)["CurrentTransportState"].orEmpty()
+                val asksAgain = answer !in HAS_STOPPED && msSince(took) < STOPS_WITHIN_MS
+                if (asksAgain) Thread.sleep(ASKED_EVERY_MS)
+            } while (asksAgain)
+        } catch (e: java.io.IOException) {
+            answer += " (${e.message})"
+        }
+        Diag.log("cast-target", "dewidebug $label: ${msSince(began)}ms after it was told to stop it says \"$answer\"")
+    }
+
+    private fun msSince(nanos: Long): Long = (System.nanoTime() - nanos) / NANOS_IN_MS
+
     public fun poll(readVolumeToo: Boolean = false) {
         watch.poll(readVolumeToo)
     }
 
-    private fun said(question: String): Map<String, String> =
-        transport(question).ifEmpty { throw java.io.IOException("$question was answered with nothing") }
+    private fun said(question: String, by: UpnpSoap = soap): Map<String, String> =
+        transport(question, by = by).ifEmpty { throw java.io.IOException("$question was answered with nothing") }
 
     private fun look(): RendererSnapshot {
         val state = said("GetTransportInfo")
@@ -207,7 +233,7 @@ public class DlnaControl(
             state = when (transportState) {
                 "PLAYING" -> RendererState.PLAYING
                 "PAUSED_PLAYBACK" -> RendererState.PAUSED
-                "STOPPED", "NO_MEDIA_PRESENT" -> RendererState.OVER
+                in HAS_STOPPED -> RendererState.OVER
                 else -> RendererState.OTHER
             },
             positionMs = placeMs ?: 0,
@@ -289,6 +315,10 @@ public class DlnaControl(
 
     public companion object {
         private const val POLL_MS = 1_000L
+        private const val STOPS_WITHIN_MS = 3_000L
+        private const val ASKED_EVERY_MS = 50L
+        private const val NANOS_IN_MS = 1_000_000L
+        private val HAS_STOPPED = setOf("STOPPED", "NO_MEDIA_PRESENT")
         public const val LOAD_TIMEOUT_MS: Int = 20_000
         private const val SINK_LOGGED = 240
         private const val MAX_PERCENT = 100

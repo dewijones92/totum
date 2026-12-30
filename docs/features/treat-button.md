@@ -3,7 +3,7 @@ title: The treat button, a film or playlist on the TV for a while, then off
 kind: feature
 area: casting/pi
 status: built 2026-11-27, Batch C task V (unit tests; not run on a real TV)
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # 🧸 The treat button
@@ -30,6 +30,8 @@ Decision: [ADR 196](../adr/0196-the-treat-button-puts-a-film-on-the-tv-for-a-whi
   a silent notification that counts down by itself. Stop cancels the timer and stops the TV.
 - **A film shorter than the time** still ends with the chosen end: when its last item ends the home server hands the TV
   back and, if the end is "switch off", switches it off (hand-set sleep timers are not touched; they end with the playback).
+- **It wakes the TV without a question**, also when the phone is not at home: a grown-up set it up before
+  ([ADR 359](../adr/0359-a-phone-that-is-not-at-home-asks-before-it-wakes-a-device.md)).
 - **The app-icon shortcut "🧸 Treat on the TV"** does what a tap on the tile does.
 - **Locking the phone or closing the app changes nothing:** the timer runs on the home server. Reopening the app finds the
   treat again and shows it.
