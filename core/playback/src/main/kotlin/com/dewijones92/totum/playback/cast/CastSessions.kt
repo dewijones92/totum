@@ -28,6 +28,7 @@ internal class CastSessions(
 ) : SessionAvailabilityListener {
     private val link = CastLink()
     private val back = LinkIsBack(isElsewhere, there)
+    private val left = LeftForAnother(isElsewhere, ::endForAnother)
     private val main = Handler(Looper.getMainLooper())
     private var manager: SessionManager? = null
     private var session: CastSession? = null
@@ -74,6 +75,20 @@ internal class CastSessions(
         main.post { manager?.takeIf { it.currentCastSession === resumed && isElsewhere() }?.endCurrentSession(false) }
     }
 
+    /** To be called when the item is on its new player, so that the end of the session moves nothing. */
+    fun handedOver(wasOnAChromecast: Boolean) = left.handedOver(wasOnAChromecast)
+
+    /** The receiver is stopped as well, so that it does not play beside the other device. */
+    private fun endForAnother() {
+        val open = manager?.takeIf { it.currentCastSession != null }
+        Diag.log(
+            "cast",
+            "dewidebug the item went from the Chromecast to another device, so its session is ended: it stops " +
+                "there, and can be chosen again [was open=${open != null}]",
+        )
+        open?.endCurrentSession(true)
+    }
+
     /** Its last word is from before the link broke, and the client only reckons on from that. */
     private fun askWhatItHas(client: RemoteMediaClient, told: (OnTheTv?) -> Unit) {
         client.requestStatus().setResultCallback(
@@ -88,14 +103,15 @@ internal class CastSessions(
     }
 
     override fun onCastSessionUnavailable() {
+        receivers.detach()
+        back.isOver()
+        val over = session
+        session = null
         if (isElsewhere()) {
             Diag.log("cast", "the Cast session ended while another remote player is active; keeping it")
             return
         }
-        receivers.detach()
-        back.isOver()
-        val lost = link.lost(isSuspended = session?.isSuspended == true, isEnding = session?.isDisconnecting == true)
-        session = null
+        val lost = link.lost(isSuspended = over?.isSuspended == true, isEnding = over?.isDisconnecting == true)
         gone(lost)
     }
 

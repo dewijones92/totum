@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.videos
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,6 +61,7 @@ import com.dewijones92.totum.ui.common.MediaItemActions
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaListSkeleton
 import com.dewijones92.totum.ui.common.MediaSort
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.ui.common.SHUFFLE_ALL_TAG
 import com.dewijones92.totum.ui.common.ScreenHeader
 import com.dewijones92.totum.ui.common.SelectableMediaList
@@ -122,7 +122,7 @@ fun VideosScreen(
     val feedState = rememberSaveableStateHolder()
     // System back closes the overlay rather than the app. It was unhandled, so pressing back
     // on a channel page quit Totum outright — verified on the emulator before the fix.
-    BackHandler(enabled = nav.overlayShowing) { nav.back() }
+    PageBackHandler(enabled = nav.overlayShowing) { nav.back() }
     when {
         nav.overlayShowing -> VideosOverlay(container, nav, notificationsViewModel, modifier)
         else -> feedState.SaveableStateProvider("feed") {

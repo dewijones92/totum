@@ -11,6 +11,8 @@ public data class Sorting(
     val placed: Set<Int> = emptySet(),
 ) {
     public val places: List<Int> get() = pieces.mapNotNull(Piece::goesTo).distinct().sorted()
+    public val open: Set<Int>
+        get() = pieces.indices.filter { it !in placed }.mapNotNullTo(mutableSetOf()) { pieces[it].goesTo }
     public val asked: Int? get() = pieces.indices.firstOrNull { it !in placed && pieces[it].goesTo != null }
     public val done: Boolean get() = asked == null
 

@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.queue
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +43,7 @@ import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
+import com.dewijones92.totum.ui.common.PageBackHandler
 import com.dewijones92.totum.ui.common.RearrangeList
 import com.dewijones92.totum.ui.common.RearrangeLook
 import com.dewijones92.totum.ui.common.Rearrangement
@@ -77,7 +77,7 @@ internal fun RefineOrderOverlay(container: AppContainer) {
 private fun RefineOrder(container: AppContainer, surface: QueueSurface) {
     val changes = rememberQueueChanges(surface.queue)
     val picks = container.orderPicks.on(surface.queue.name)
-    BackHandler { picks.closeRefine("back") }
+    PageBackHandler { picks.closeRefine("back") }
     RefineOrderPage(picks, surface.snapshot.entries, onDone = { changes.putInOrder(picks) })
 }
 

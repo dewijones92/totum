@@ -304,22 +304,26 @@ class SilenceIsReallyCutTest {
         val wall = SystemClock.elapsedRealtime() - start
         heldBackMs = interruptions.totalMs
         interruptions.close()
-        // Not judged: a machine that decodes too slowly runs dry however much sound the player asks for.
-        val dropouts = said().filter { "audio underrun" in it }
+        // No fault by themselves: a machine that decodes too slowly runs dry however much sound the player asks for.
         Log.i(
             TAG,
             "dewidebug silence-cut $id ended=${ended != null} wall=${wall}ms media=${MEDIA_MS}ms " +
-                "heldBackByOtherSounds=${heldBackMs}ms underruns=$dropouts"
+                "heldBackByOtherSounds=${heldBackMs}ms underruns=${dropouts()}"
         )
         assertNotNull("$id never reached its end in ${TIMEOUT_MS}ms", ended)
         return wall - heldBackMs
     }
 
+    private fun dropouts(): List<String> = said().filter { "audio underrun" in it }
+
     private fun said(): List<String> = Breadcrumbs.snapshot().map { it.message }
 
     /**
-     * The player's own count of what it took out decides. The clock only says that it was not heard either: no machine
-     * plays the sound with its pauses in less time than it lasts. [pauses] are the ones still to come at the start.
+     * The player's own count of what it took out decides, and no count is a failure. The clock only says that it was
+     * not heard either: no machine plays the sound with its pauses in less time than it lasts. It is left out in one
+     * case only: when the player itself says that its output ran dry in this run, for then the sound alone can take
+     * longer than that. A run that was merely slow is still held to it. [pauses] are the ones still to come at the
+     * start.
      *
      * The player is stopped first: it writes the count when its sound is thrown away, and not by itself at the end.
      */
@@ -337,12 +341,20 @@ class SilenceIsReallyCutTest {
         withTimeoutOrNull(COUNT_MS) { while (takenOut().totalMs < enoughMs) delay(PlaybackWaits.POLL_MS) }
         val out = takenOut()
         assertTrue(
-            "$what: a pause was played and not cut: ${out.totalMs}ms of silence was taken out of " +
-                "${pauses * GAP_MS}ms, and with every pause cut it is over ${enoughMs}ms: ${out.stretches}",
+            "$what, by the player's own count: a pause was played and not cut: ${out.totalMs}ms of silence was " +
+                "taken out of ${pauses * GAP_MS}ms, and with every pause cut it is over ${enoughMs}ms: " +
+                "${out.stretches}",
             out.totalMs >= enoughMs,
         )
         val uncutMs = (audioMs / speed).toLong()
-        assertTrue("$what: took ${tookMs}ms, and with every pause heard it is ${uncutMs}ms", tookMs < uncutMs)
+        val dry = dropouts().size
+        val decidedBy = if (dry == 0) "the count and the clock" else "the count alone, the output ran dry $dry time(s)"
+        Log.i(TAG, "dewidebug silence-cut $what: decided by $decidedBy")
+        assertTrue(
+            "$what, by the clock: took ${tookMs}ms, and with every pause heard it is ${uncutMs}ms. " +
+                "The player never said that its output ran dry",
+            tookMs < uncutMs || dry > 0,
+        )
         val buffers = said().mapNotNull { OUTPUT_BUFFER.find(it)?.groupValues?.get(1)?.toLong() }
         assertTrue(
             "$what: the output holds $buffers ms; under ${ROOMY_BUFFER_MS}ms the sound breaks up at every cut",
@@ -378,7 +390,9 @@ class SilenceIsReallyCutTest {
 
         // As long as the sound that held these tests back in CI, and under the 3 s after which talk is rewound.
         const val NOTIFICATION_MS = 2_300L
-        const val TALK_BURSTS = 3
+
+        // 18 s of talk and 12 s of pauses, so that also a slow machine is done before the clock is up.
+        const val TALK_BURSTS = 6
         const val TALK_MS = 3_000
         const val FRAME_EDGE = 64
         const val READER_IMAGES = 4

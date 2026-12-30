@@ -6,6 +6,7 @@ import android.os.Looper
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.SendingText
 import com.dewijones92.totum.domain.sending.Why
@@ -19,6 +20,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
 
     @Volatile
     private var tv: CastTv? = null
+    private var way = SendWay.UNKNOWN
     private var refusals: Map<String, String> = emptyMap()
     private var sent: Map<String, QualityLabel> = emptyMap()
     private var screens: List<Screen> = emptyList()
@@ -139,7 +141,9 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
     fun connected(now: CastTv?, to: Receiver? = null) {
         tv = now
         if (now != null) gone = null
-        if (now == null) sendings.ended() else sendings.connected(to ?: Receiver(now.name))
+        val receiver = now?.let { to ?: Receiver(it.name) }
+        way = receiver?.way ?: SendWay.UNKNOWN
+        if (receiver == null) sendings.ended() else sendings.connected(receiver)
         if (now == null) {
             refusals = emptyMap()
             sent = emptyMap()
@@ -152,6 +156,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
             tv?.let {
                 putString(EXTRA_CAST_DEVICE, it.name)
                 putBoolean(EXTRA_CAST_SHOWS_PICTURES, it.showsPictures)
+                putString(EXTRA_CAST_WAY, way.name)
             }
             putBundle(EXTRA_CAST_REFUSED, Bundle().apply { refusals.forEach(::putString) })
             putBundle(
@@ -194,12 +199,14 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
             putBoolean(EXTRA_NEARBY_REFUSED_MOVES_ON, it.mayMoveOn)
             putBoolean(EXTRA_NEARBY_REFUSED_FILE_GONE, it.fileIsGone)
             putBoolean(EXTRA_NEARBY_REFUSED_RAN_OUT, it.wantsANewAddress)
+            putBoolean(EXTRA_NEARBY_REFUSED_PAUSED, it.isPaused)
         }
     }
 
     companion object {
         const val EXTRA_CAST_DEVICE: String = "cast_device"
         const val EXTRA_CAST_SHOWS_PICTURES: String = "cast_shows_pictures"
+        const val EXTRA_CAST_WAY: String = "cast_way"
         const val EXTRA_CAST_REFUSED: String = "cast_refused"
         const val EXTRA_CAST_SENT_HEIGHT: String = "cast_sent_height"
         const val EXTRA_SENDINGS: String = "sendings"
@@ -219,6 +226,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         const val EXTRA_NEARBY_REFUSED_MOVES_ON: String = "nearby_refused_moves_on"
         const val EXTRA_NEARBY_REFUSED_FILE_GONE: String = "nearby_refused_file_gone"
         const val EXTRA_NEARBY_REFUSED_RAN_OUT: String = "nearby_refused_ran_out"
+        const val EXTRA_NEARBY_REFUSED_PAUSED: String = "nearby_refused_paused"
         const val EXTRA_GONE_COUNT: String = "gone_count"
         const val EXTRA_GONE_DEVICE: String = "gone_device"
         const val EXTRA_GONE_ITEM: String = "gone_item"

@@ -14,6 +14,9 @@ class PictureWithTheSoundTest {
 
     private val said = listOf("something else", leftOut(1), leftOut(50), leftOut(100))
 
+    private val ranDry =
+        "audio underrun #3 at 13019ms: the output ran dry (buffer 1000ms, 3633ms since it was last fed)"
+
     /** [toneFrames] frames of each part's sound and then these of its pause, counted from the start of the part. */
     private fun film(pauses: List<List<Int>>, toneFrames: Int = 15): List<Int> =
         pauses.flatMapIndexed { part, pause -> ((0 until toneFrames) + pause).map { part * PART + it } }
@@ -26,7 +29,7 @@ class PictureWithTheSoundTest {
         val picture = picture(film(List(7) { listOf(15, 16) } + listOf(listOf(44))))
 
         assertEquals(listOf(2, 2, 2, 2, 2, 2, 2, 1), picture.inEachPause)
-        assertEquals(100, picture.leftOut)
+        assertEquals(99, picture.leftOut)
         assertNull(picture.fault)
     }
 
@@ -54,6 +57,45 @@ class PictureWithTheSoundTest {
         assertNotNull(picture(film(pauses + listOf(listOf(44)))).fault)
     }
 
+    /** The pauses of a run on an emulator slowed on purpose, where the output ran dry five times. */
+    private val choked = listOf(
+        listOf(15, 16, 40, 41),
+        listOf(16, 42),
+        listOf(15, 16, 32),
+        listOf(16),
+        listOf(16, 32),
+        listOf(16, 35, 36, 37, 39, 40, 41, 42, 43, 44),
+        listOf(15, 16, 32),
+        listOf(16, 17),
+    )
+
+    @Test
+    fun `the end of a pause may be drawn when the player says that its output ran dry`() {
+        assertNull(picture(film(choked), said + ranDry).fault)
+        assertNotNull(picture(film(choked)).fault)
+    }
+
+    @Test
+    fun `one bad moment late in the film is not a picture that falls behind`() {
+        val pauses = List(7) { if (it == 5) (32..41).toList() else listOf(15) }
+
+        assertNull(picture(film(pauses + listOf(listOf(44))), said + ranDry).fault)
+    }
+
+    @Test
+    fun `a pause that is played is wrong although the output ran dry`() {
+        val pauses = List(7) { if (it == 4) (15..30).toList() else listOf(15, 16) }
+
+        val fault = picture(film(pauses + listOf(listOf(44))), said + ranDry).fault
+
+        assertTrue("$fault", fault.orEmpty().startsWith("the picture played a pause"))
+    }
+
+    @Test
+    fun `a player that leaves out no frame is wrong although the output ran dry`() {
+        assertNotNull(picture(film(choked), listOf("something else", ranDry)).fault)
+    }
+
     @Test
     fun `a picture that loses a little more at every pause is behind`() {
         val fault = picture(film(List(7) { (15..15 + it).toList() } + listOf(listOf(44)))).fault
@@ -68,6 +110,14 @@ class PictureWithTheSoundTest {
         assertNotNull(picture(drawn, log = listOf("something else")).fault)
         assertNotNull(picture(drawn, log = listOf(leftOut(1))).fault)
         assertNull(picture(drawn).fault)
+    }
+
+    @Test
+    fun `frames left out of an earlier film do not count for this one`() {
+        val drawn = film(List(7) { listOf(15, 16) } + listOf(listOf(44)))
+
+        assertNotNull(picture(drawn, log = listOf(leftOut(150))).fault)
+        assertNull(picture(drawn, log = listOf(leftOut(150), leftOut(200))).fault)
     }
 
     private companion object {

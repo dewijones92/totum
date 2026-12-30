@@ -5,8 +5,10 @@ package com.dewijones92.totum.ui.kids
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -18,6 +20,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Feeling
@@ -26,6 +30,8 @@ import com.dewijones92.totum.kids.Mixed
 import com.dewijones92.totum.kids.NightMarket
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Sorting
+import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsTrunk
 import kotlin.math.sin
@@ -33,7 +39,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun StallStop(travels: Travels, look: Look) {
-    var serving by remember { mutableStateOf(NightMarket.customers(travels.step(Game.COUNT), Random)) }
+    var serving by remember { mutableStateOf(NightMarket.customers(travels.size, Random)) }
     val asked = serving.asked
     WholeStop(
         travels = travels,
@@ -55,19 +61,21 @@ private val FRUIT = ServeLook(
 
 @Composable
 internal fun LanternsStop(travels: Travels, look: Look) {
-    var pattern by remember { mutableStateOf(NightMarket.lanterns(travels.step(Game.PAIRS), Random)) }
+    var pattern by remember { mutableStateOf(NightMarket.lanterns(travels.size, Random)) }
+    val lit = remember { pattern.hung }
     val practice = LocalPractice.current
     val colours = pattern.colours
     fun word(colour: Int) = Mixed.entries[colour].word.value
-    fun hang(nth: Int): Boolean {
-        val asked = pattern.asked ?: return false
+    fun light(nth: Int) {
+        val asked = pattern.asked ?: return
         val next = pattern.hang(colours[nth])
         val fits = next != pattern
         val said = listOfNotNull(word(asked), "lantern".takeIf { next.done })
         travels.say(said, after = if (fits) Noise.POP else Noise.NUDGE)
+        travels.tells(if (fits) Happening.InPlace else Happening.SomethingElse)
+        if (!fits) practice.missed()
         if (next.done) practice.done(Act.PATTERN)
         pattern = next
-        return fits
     }
     WholeStop(
         travels = travels,
@@ -86,19 +94,29 @@ internal fun LanternsStop(travels: Travels, look: Look) {
             val swings = Modifier.graphicsLayer {
                 rotationZ = sin(look.clock.floatValue * if (pattern.done) 4f else 1.2f + nth * 0.1f) * 4f
             }
-            Lantern(
-                colour = MIXED[colour].takeIf { nth < pattern.hung },
-                side = side,
-                modifier = Modifier.standing(board, side) { rope.foot(nth) }.then(swings),
-            )
+            val hangs = Modifier.standing(board, side) { rope.foot(nth) }.then(swings)
+            key(nth) {
+                Hops(now = nth in lit until pattern.hung, look, hangs) {
+                    if (nth == pattern.hung) {
+                        Spacer(Modifier.size(side).drawBehind { drawCircle(KidsLight, alpha = 0.5f) })
+                    }
+                    Lantern(MIXED[colour].takeIf { nth < pattern.hung }, side)
+                }
+            }
         }
-        val asked = pattern.asked
-        val to = board.middleOf(rope.foot(minOf(pattern.hung, pattern.row.lastIndex)), rope.share)
-        val asks = Asks(pattern.hung, asked?.let(colours::indexOf), to)
-        val offers = OfferLook(Act.PATTERN, KIDS_LANTERN_TAG, { word(colours[it]) })
-        Offering(board, bench, colours.size, asks, offers, travels, ::hang) { nth, side ->
-            Lantern(MIXED[colours[nth]], side)
+        val side = maxOf(board.share(bench.share), 64.dp)
+        colours.forEachIndexed { nth, colour ->
+            Struck(
+                spoken = Words.written(travels.clip(word(colour))),
+                tag = "$KIDS_LANTERN_TAG$nth",
+                onStrike = { light(nth) },
+                modifier = Modifier.standing(board, side) { bench.waits(nth) },
+            ) { Lantern(MIXED[colour], side) }
         }
+        val next = pattern.asked?.let(colours::indexOf) ?: return@WholeStop
+        val at = board.middleOf(bench.waits(next), bench.share)
+        val around = Ringed(bench.waits(next), side, thing = "$KIDS_LANTERN_TAG$next")
+        Helping(pattern.hung, board, at, at, Act.PATTERN, around) { light(next) }
     }
 }
 
@@ -126,8 +144,8 @@ private class RopeIn(private val board: Board, private val room: Rect, private v
 
 @Composable
 internal fun FeelingsStop(travels: Travels, look: Look) {
-    val step = remember { travels.step(Game.FIND) }
-    var friends by remember { mutableStateOf(NightMarket.feelings(step, Random)) }
+    val shows = remember { NightMarket.isShown(travels.step(Game.FIND)) }
+    var friends by remember { mutableStateOf(NightMarket.feelings(travels.size, Random)) }
     fun word(nth: Int) = friends.pieces[nth].kind.let { kind ->
         Feeling.entries.getOrNull(kind)?.word?.value ?: OTHER_WORDS[kind - Feeling.entries.size]
     }
@@ -139,12 +157,12 @@ internal fun FeelingsStop(travels: Travels, look: Look) {
             val side = board.share(seats.share)
             val feeling = friends.feels(place)
             val happy = friends.placed.any { friends.pieces[it].goesTo == place }
-            Box(Modifier.standing(board, side) { seats.foot(place) }) {
+            Box(Modifier.standing(board, side) { seats.foot(place) }.testTag("$KIDS_SEAT_TAG$place")) {
                 Hopping(if (happy) "😀" else feeling.drawn, side, now = happy, look)
             }
         }
         val waits = friends.asked?.let { friends.pieces[it] }
-        if (waits != null && NightMarket.isShown(step)) {
+        if (waits != null && shows) {
             val side = board.share(seats.share * 0.62f)
             val over = Modifier.standing(board, side) { seats.over(checkNotNull(waits.goesTo)) }
             Box(over.drawBehind { drawCircle(KidsLight, size.width * 0.5f) }, Alignment.Center) {
@@ -187,3 +205,4 @@ private val OTHER_WORDS = listOf("drum", "soap", "guitar")
 internal const val KIDS_FRUIT_TAG = "kids-fruit-for-"
 internal const val KIDS_LANTERN_TAG = "kids-lantern-"
 internal const val KIDS_HELP_TAG = "kids-help-"
+internal const val KIDS_SEAT_TAG = "kids-seat-"
