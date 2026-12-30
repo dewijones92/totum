@@ -52,7 +52,6 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.Target
-import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetConnection
 import com.dewijones92.totum.data.targets.TargetPower
@@ -146,13 +145,18 @@ private fun InUseTargetChips(
             doing = chipStates[target.id],
             onClick = { targets.select(target.id) },
         )
-        if (selected == target.id && target.id in switchable) {
+        if (target.id in switchable) {
+            val chosen = selected == target.id
             TargetChip(
-                label = stringResource(R.string.target_switch_off),
+                label = if (chosen) {
+                    stringResource(R.string.target_switch_off)
+                } else {
+                    stringResource(R.string.device_switch_off, target.label)
+                },
                 colour = Color.Gray,
                 selected = false,
                 role = Role.Button,
-                onClick = { targets.command(target.id, TargetAction.SWITCH_OFF) },
+                onClick = { if (chosen) targets.switchOff(target.id) else targets.switchOffFromAList(target.id) },
                 modifier = Modifier.heightIn(min = CHIP_ROW_HEIGHT),
             )
         }
@@ -193,7 +197,17 @@ private fun MoreDevices(
         },
     ) {
         val idleIds = idle.map { it.id }.toSet()
-        PlayOnMenuItems(offered.filter { it.id in idleIds }, colours, selected, doing) {
+        PlayOnMenuItems(
+            offered.filter { it.id in idleIds },
+            colours,
+            selected,
+            doing,
+            onSwitchOff = {
+                picking = false
+                searchGuard.onClosed()
+                targets.switchOffFromAList(it)
+            },
+        ) {
             picking = false
             searchGuard.onClosed()
             targets.choose(it)

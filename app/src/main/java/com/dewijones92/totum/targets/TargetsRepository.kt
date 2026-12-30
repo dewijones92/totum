@@ -36,7 +36,9 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.begunOf
+import com.dewijones92.totum.data.targets.needsTheDeviceOn
 import com.dewijones92.totum.data.targets.toWire
+import com.dewijones92.totum.data.targets.wouldWake
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
@@ -45,10 +47,19 @@ import com.dewijones92.totum.domain.canonicalItemId
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.operations.tracking
 import com.dewijones92.totum.playback.SleepFade
 import com.dewijones92.totum.playback.cast.HomeLan
 import com.dewijones92.totum.queue.QueueDestination
 import com.dewijones92.totum.queue.SentTo
+import com.dewijones92.totum.targets.wake.LEFT_ASLEEP
+import com.dewijones92.totum.targets.wake.OffQuestion
+import com.dewijones92.totum.targets.wake.WakeReason
+import com.dewijones92.totum.targets.wake.WakeVerdict
+import com.dewijones92.totum.targets.wake.Wakes
+import com.dewijones92.totum.targets.wake.leftAsleep
+import com.dewijones92.totum.targets.wake.wakeReason
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +101,7 @@ class TargetsRepository(
     private val placesToSend: PlacesToSend? = null,
     private val phonePicked: () -> Unit = {},
     private val karaoke: KaraokeOnDevices = KaraokeOnDevices(),
+    val wakes: Wakes = Wakes(),
     working: CoroutineDispatcher = Dispatchers.Default,
 ) : QueueDestination, TargetDeck {
 
@@ -181,17 +193,30 @@ class TargetsRepository(
         if (id != null) picks.update { it + 1 }
         val power = id?.let(::powerOf)
         val offered = id?.let(::optionOf)
+        choose(id, "power=$power wake=$wake byHand=${offered?.switchedOnByHand}")
         if (id != null && wake && offered?.wakesWhenPicked == true) {
-            Diag.log("targets", "${targetOf(id)?.label ?: id} was picked while asleep; waking it now")
+            Diag.log("targets", "${targetOf(id)?.label ?: id} was picked while asleep; to be woken if that is wanted")
             command(id, TargetAction.WAKE)
         } else if (wake && power == TargetPower.ASLEEP) {
             Diag.log("targets", "${targetOf(id)?.label ?: id} was picked while off; it comes on by hand, so no wake")
         }
+    }
+
+    private class Pick(val id: String, val was: String?, val atMs: Long)
+
+    @Volatile private var lastPick: Pick? = null
+
+    /** The pick that a question about waking [id] belongs to, if there is one. */
+    private fun pickBehind(id: String): Pick? =
+        lastPick?.takeIf { it.id == id && nowMs() - it.atMs < A_PICK_ASKS_WITHIN_MS }.also { lastPick = null }
+
+    private fun choose(id: String?, how: String) {
         if (chosen.value == id) return
+        lastPick = id?.let { Pick(it, was = chosen.value, nowMs()) }
         val was = chosen.value ?: "this phone"
         Diag.log(
             "targets",
-            "play on ${id ?: "this phone"} (was $was), power=$power wake=$wake byHand=${offered?.switchedOnByHand}",
+            "play on ${id ?: "this phone"} (was $was), $how",
         )
         chosen.value = id
         playOn.save(id)
@@ -210,6 +235,9 @@ class TargetsRepository(
     }
 
     fun choose(option: PlayOnOption) = if (option.isPhone) choosePhone() else select(option.target.id, wake = true)
+
+    /** For a tap that also plays: the play wakes the device, and asks first where that is asked. */
+    fun chooseToPlay(option: PlayOnOption) = if (option.isPhone) choosePhone() else select(option.target.id)
 
     fun choosePhone() {
         phonePicked()
@@ -312,6 +340,7 @@ class TargetsRepository(
                 if (troubleFromRead) trouble.value = null
                 val read = order.newestOnly(answer.value.targets, live.value, seq, why)
                 live.value = read
+                wakes.wayBack.seen(read)
                 queues.piUnderstands(answer.value.queueEdits)
                 karaoke.piSays(answer.value.karaoke)
                 show()
@@ -352,21 +381,45 @@ class TargetsRepository(
         }
     }
 
-    suspend fun queue(id: String, asked: TargetQueueRequest): HomeAnswer<TargetState> {
+    /** Null when the send may go out. Everything that could wake a sleeping device passes here (ADR 359). */
+    private suspend fun leftAsleep(
+        id: String,
+        needsItOn: (TargetState) -> Boolean,
+        reason: (TargetState) -> WakeReason,
+    ): HomeAnswer.No? {
+        if (lastReadAtMs != null) refreshIfOlderThan(POWER_KNOWN_FOR_MS, "before something starts on $id")
+        val state = heldOf(id)?.takeIf(needsItOn)
+        val sleeper = state?.wouldWake ?: return null
+        val pick = pickBehind(id)
+        val verdict = wakes.gate.mayWake(id, sleeper, reason(state))
+        if (verdict is WakeVerdict.Wake) {
+            wakes.wayBack.sent(state, verdict.fromAway)
+            return null
+        }
+        if (verdict == WakeVerdict.Cancelled && pick != null && chosen.value == id) {
+            Diag.log("targets", "$id: picking it was cancelled, back to ${pick.was ?: "this phone"}")
+            choose(pick.was, "the question was cancelled")
+        }
+        return HomeAnswer.No("😴 $sleeper was left asleep", LEFT_ASLEEP)
+    }
+
+    /** Whether [request] is not to be sent, because the device sleeps and is not to be woken for it. */
+    suspend fun leavesAsleep(id: String, request: TargetQueueRequest): Boolean =
+        leftAsleep(id, request::needsTheDeviceOn, { request.wakeReason() }) != null
+
+    /** [setUpBefore] is for what somebody arranged to happen by itself, such as a treat: that asks nothing. */
+    suspend fun queue(
+        id: String,
+        asked: TargetQueueRequest,
+        setUpBefore: Boolean = false,
+    ): HomeAnswer<TargetState> {
         val home = pi ?: return HomeAnswer.No("❌ No home server set")
+        if (!setUpBefore) leftAsleep(id, asked::needsTheDeviceOn) { asked.wakeReason() }?.let { return it }
         val request = when (val prepared = phoneFiles.prepared(targetOf(id)?.label ?: id, asked, karaoke)) {
             is Prepared.Send -> prepared.request
             is Prepared.Refuse -> return HomeAnswer.No(prepared.reason, PHONE_FILES_REFUSED)
         }
-        Diag.log(
-            "targets",
-            "sending to $id: ${request.mode} of ${request.items.size} " +
-                "[${request.items.joinToString(limit = LOGGED_IDS) { it.itemId }}] startItem=${request.startItemId} " +
-                "startAtMs=${request.startAtMs ?: "none, the Pi resumes as usual"} " +
-                "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat} " +
-                "places=${request.places?.size ?: "none said"} " +
-                "startOver=${request.places.orEmpty().filterValues { it == 0L }.keys}",
-        )
+        noteSending(id, request)
         val asTheyStood = places?.asTheyStand(request.items.map { it.itemId }, request::begunOf)
         val seq = order.issue()
         val answer = home.queue(
@@ -385,6 +438,18 @@ class TargetsRepository(
         return answer
     }
 
+    private fun noteSending(id: String, request: TargetQueueRequest) {
+        Diag.log(
+            "targets",
+            "sending to $id: ${request.mode} of ${request.items.size} " +
+                "[${request.items.joinToString(limit = LOGGED_IDS) { it.itemId }}] startItem=${request.startItemId} " +
+                "startAtMs=${request.startAtMs ?: "none, the Pi resumes as usual"} " +
+                "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat} " +
+                "places=${request.places?.size ?: "none said"} " +
+                "startOver=${request.places.orEmpty().filterValues { it == 0L }.keys}",
+        )
+    }
+
     suspend fun pausedForADevice(id: String, positionMs: Long, durationMs: Long?) {
         val paused = NotedPlace.whereItPaused(positionMs, durationMs) ?: return
         places?.paused(id, paused)
@@ -392,6 +457,7 @@ class TargetsRepository(
 
     suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {
         val home = pi ?: return HomeAnswer.No("❌ No home server set")
+        if (control.needsTheDeviceOn) leftAsleep(id, { true }) { control.wakeReason(it) }?.let { return it }
         Diag.log(
             "targets",
             "sending to $id: ${control.action} index=${control.index} itemId=${control.itemId} " +
@@ -428,7 +494,7 @@ class TargetsRepository(
     override fun act(id: String, control: TargetControl) {
         scope.launch {
             val answer = control(id, control)
-            if (answer is HomeAnswer.No) refused(id, control.action.name, answer)
+            if (answer is HomeAnswer.No && !answer.leftAsleep) refused(id, control.action.name, answer)
         }
     }
 
@@ -441,7 +507,7 @@ class TargetsRepository(
 
     private suspend fun settleEdit(id: String, edit: QueueEdit, answer: HomeAnswer<TargetState>) {
         when (answer) {
-            is HomeAnswer.No -> refused(id, edit.summary, answer)
+            is HomeAnswer.No -> if (!answer.leftAsleep) refused(id, edit.summary, answer)
             is HomeAnswer.Ok -> if (heldOf(id)?.entries != answer.value.entries) {
                 refresh("a read passed the answer to ${edit.summary}")
             }
@@ -506,6 +572,7 @@ class TargetsRepository(
         }
         scope.launch {
             val play = Redirected(id, label, items, mode, group, startAt, heldBefore)
+            if (leavesAsleep(id, play.asRequest())) return@launch
             val run: suspend (Operations.Progress?) -> OperationEnd = { redirect(play, it) }
             operations?.track("target:$id", OperationKind.SEND_TO_TARGET, label) { run(it) } ?: run(null)
         }
@@ -573,6 +640,7 @@ class TargetsRepository(
         progress: Operations.Progress?,
     ): OperationEnd {
         val code = answer.httpCode
+        if (answer.leftAsleep) return OperationEnd.Cancelled(playing = false)
         if (code == PHONE_FILES_REFUSED) {
             return fallBack(
                 play,
@@ -689,7 +757,7 @@ class TargetsRepository(
             sleep = sleep,
             places = emptyMap(),
         )
-        return queue(id, request)
+        return queue(id, request, setUpBefore = true)
     }
 
     suspend fun endPlayback(id: String): HomeAnswer<TargetState> {
@@ -744,6 +812,57 @@ class TargetsRepository(
     }
 
     fun command(id: String, action: TargetAction) = act(id, TargetControl(action))
+
+    /** The one way every button switches a device off. What came of it is told. */
+    fun switchOff(id: String) {
+        val label = targetOf(id)?.label ?: id
+        scope.launch {
+            operations.tracking("off:$id", OperationKind.SWITCH_OFF_TARGET, label) {
+                switchOffNow(id)?.let(OperationEnd::NothingBecause) ?: OperationEnd.Done(1)
+            }
+        }
+    }
+
+    private val offAsked = MutableStateFlow<OffQuestion?>(null)
+    val offQuestion: StateFlow<OffQuestion?> = offAsked.asStateFlow()
+
+    /** From a list of devices, where somebody may not know that another person is watching. */
+    fun switchOffFromAList(id: String) {
+        val state = heldOf(id)?.takeIf { it.playing }
+        val playing = state?.current
+        if (playing == null) return switchOff(id)
+        offAsked.value = OffQuestion(id, state.target.label, ItemShields.titleOf(playing.item))
+    }
+
+    fun answerOff(question: OffQuestion, yes: Boolean) {
+        offAsked.compareAndSet(question, null)
+        Diag.log("targets", "${question.id}: switch it off while it plays: $yes")
+        if (yes) switchOff(question.id)
+    }
+
+    /** Whether it is on with nothing playing and can be switched off. Null when that cannot be asked now. */
+    suspend fun isOnForNothing(id: String): Boolean? {
+        if (!refresh("$id was woken from away")) return null
+        val state = heldOf(id) ?: return false
+        val on = state.power == TargetPower.ON && state.wouldWake == null
+        return on && state.canSwitchOff && !state.playing && !state.starting
+    }
+
+    /** Null when it is off, and else the line that says what is known. */
+    suspend fun switchOffNow(id: String): String? {
+        wakes.gate.forget(id)
+        wakes.wayBack.goingOff(id, asked = true)
+        val why = when (val answer = control(id, TargetControl(TargetAction.SWITCH_OFF))) {
+            is HomeAnswer.No -> {
+                refused(id, TargetAction.SWITCH_OFF.name, answer)
+                describe(answer)
+            }
+            is HomeAnswer.Ok -> answer.value.takeIf { it.power != TargetPower.ASLEEP }?.let(::troubleLine)
+        }
+        if (why == null) wakes.wayBack.switchedOff(id) else wakes.wayBack.goingOff(id, asked = false)
+        Diag.log("targets", "$id: switch off asked from this phone: ${why ?: "it is off"}")
+        return why
+    }
 
     fun resetToStart(itemId: MediaItemId) {
         val wanted = canonicalItemId(itemId.value)
@@ -819,7 +938,7 @@ class TargetsRepository(
             )
             Diag.log("targets", "$id: moving ${entry.item.itemId} to play next")
             val answer = queue(id, request)
-            if (answer is HomeAnswer.No) {
+            if (answer is HomeAnswer.No && !answer.leftAsleep) {
                 trouble.value = describe(answer)
                 troubleFromRead = false
                 Diag.warn("targets", "$id: play next of ${entry.item.itemId} failed: ${answer.reason}")
@@ -836,6 +955,10 @@ class TargetsRepository(
             scope.launch {
                 try {
                     shown.track("wake:$id", kind, state.target.label) { awaitWake(id) }
+                } catch (stopped: CancellationException) {
+                    val ours = stopped.message == Operations.CANCELLED_FROM_STRIP && wakes.wayBack.comingOn(id)
+                    if (ours && state.canSwitchOff) switchOff(id)
+                    throw stopped
                 } finally {
                     waking.remove(id)
                 }
@@ -887,6 +1010,7 @@ class TargetsRepository(
             }
         }
         show()
+        wakes.wayBack.seen(listOf(state))
         recorder.noteOne(state)
         answers.note(state)
         collector?.let { found -> scope.launch { found.collect("an answer for ${state.target.label}") } }
@@ -937,6 +1061,8 @@ class TargetsRepository(
         const val START_WATCH_CAP_MS = 120_000L
         const val START_WATCH_MISSES = 3
         const val LOGGED_IDS = 6
+        const val A_PICK_ASKS_WITHIN_MS = 10_000L
+        const val POWER_KNOWN_FOR_MS = 10_000L
         const val SIGN_IN_AGAIN = "🔑 Sign in to the home server again"
         val switchOffNotChangedPlainly: String
             get() = "⚠️ The switch off wasn't changed: ${DeviceWord.thisDevice} can't name the items the timer " +
@@ -957,4 +1083,11 @@ internal data class Redirected(
     val group: QueueGroup?,
     val startAt: MediaItemId?,
     val heldBefore: Set<String> = emptySet(),
-)
+) {
+    /** As much of it as tells whether it wakes the device, and with what. */
+    fun asRequest(): TargetQueueRequest = TargetQueueRequest(
+        items = listOfNotNull(items.firstOrNull { it.item.id == startAt } ?: items.firstOrNull()).map { it.toBackup() },
+        mode = mode,
+        startItemId = startAt?.value,
+    )
+}

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- %1$s is a device's name. -->
+    <string name="wake_question_title">😴 %1$s is asleep. Wake it up?</string>
+    <string name="wake_question_away">📍 You do not seem to be at home.</string>
+    <string name="wake_question_not_known">📍 Totum cannot tell whether you are at home.</string>
+    <!-- %1$s is a title. -->
+    <string name="wake_question_plays">▶️ This would play: %1$s</string>
+    <string name="wake_question_plays_queue">▶️ This would play from its queue.</string>
+    <string name="wake_yes">💡 Wake it</string>
+    <string name="wake_only_open">📋 Only open its queue</string>
+    <string name="wake_nobody_to_ask">😴 %1$s is asleep, and was not woken. Open Totum to wake it.</string>
+    <string name="wake_not_with_a_child">🔒 %1$s is asleep, and is not woken from here while the kid lock is on.</string>
+
+    <string name="woken_coming_on">⏰ %1$s is waking up.</string>
+    <string name="woken_awake">💡 %1$s is awake.</string>
+    <string name="woken_switch_off">🔌 Switch it off again</string>
+    <string name="woken_leave_on">✅ Leave it on</string>
+
+    <string name="device_switch_off">🔌 Switch off %1$s</string>
+    <string name="off_question_title">🔌 Switch off %1$s?</string>
+    <string name="off_question_plays">▶️ It is playing: %1$s</string>
+    <string name="off_question_yes">🔌 Switch off</string>
+    <string name="ops_switch_off_target">🔌 Switching %1$s off…</string>
+    <plurals name="ops_switch_off_done">
+        <item quantity="one">😴 %2$s is off</item>
+        <item quantity="other">😴 %2$s is off</item>
+    </plurals>
+
+    <string name="woken_channel">Devices you woke from away</string>
+    <string name="woken_notice_title">💡 %1$s is still on</string>
+    <string name="woken_notice_text">⏱️ You woke it a while ago, and nothing plays on it.</string>
+    <string name="woken_notice_off">🔌 Switch it off</string>
+</resources>

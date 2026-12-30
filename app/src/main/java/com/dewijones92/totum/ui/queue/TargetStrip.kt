@@ -210,7 +210,7 @@ private fun TargetPowerLine(targets: TargetsRepository, state: TargetState) {
 @Composable
 private fun TargetSwitchOffButton(targets: TargetsRepository, state: TargetState) {
     if (state.canSwitchOff && state.power != TargetPower.ASLEEP) {
-        TextButton(onClick = { targets.command(state.target.id, TargetAction.SWITCH_OFF) }) {
+        TextButton(onClick = { targets.switchOff(state.target.id) }) {
             Text(stringResource(R.string.target_switch_off))
         }
     }
