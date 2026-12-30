@@ -30,7 +30,7 @@ before the testing stretch, 87.5% after
 |---|---|
 | A video kept at home skips its sponsor parts and has captions, played now or waiting in line; without its picture nobody looks captions up; a film that follows without a gap keeps the captions from the file beside it | `:app` `AVideoKeptAtHomeHasAllOfItTest` (5) |
 | The first play waits for the captions, three seconds at most; a slow look-up serves the next play; one without captions is looked up once an hour at most, and waited for only once; two that ask at once share a look-up | `:core:data` `CaptionsOfHomeCopiesTest` (5) |
-| What is shown for a language: that one, or else its cousin, however the codes are written | `:core:cast` `CaptionPickTest` (1 new) |
+| What is shown for a language: that one, or else its cousin, however the codes are written; of two codes for one language the one that was picked, on the button and on the TV alike | `:core:cast` `CaptionPickTest` (1 new), `HlsPlaylistTest` (1 new); `:cli` `ChromecastPlayerTest` (1 new) |
 | Tile, icon and menu say Off for a language that the item does not have, and name the cousin that is shown | instrumented `:app` `TheCaptionsButtonSaysWhatIsShownTest` (3) |
 
 ## My devices: who is signed in to the home server (29 Dec 2026, ADR 341)

@@ -108,10 +108,7 @@ internal class ChromecastPlayer(
             return
         }
         val chosen = wanted?.let { language ->
-            CaptionPick.indexOf(
-                tracks.map { CaptionPick.normal(it.language.orEmpty()) },
-                listOf(CaptionPick.normal(language)),
-            )?.let(tracks::get)
+            CaptionPick.shown(tracks.map { it.language.orEmpty() }, language)?.let(tracks::get)
         }
         val active = control.activeCaption
         val verdict = when {
