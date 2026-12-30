@@ -88,7 +88,7 @@ it was, why, where to find it and what to try. The first 8 are on the card. **�
 in 🧰 Everything in Totum and behind a tap on the version at the bottom of the Library. Changes that nobody notices are one line at the end.
 
 - The words come from `whats-new.json`, a file of the release of the installed version (`WhatsNewLists`); the last one is kept for offline.
-- A release without that file: its notes, as before. CI lists each commit's first line there, and `whatsNewLines` renders `feat(scope): text` as `✨ Scope: text`.
+- A release without that file, or with one the app cannot read: its notes, as before. When the file only failed to come this time, there is no card, and the next start asks again. CI lists each commit's first line there, and `whatsNewLines` renders `feat(scope): text` as `✨ Scope: text`.
 - Never on a fresh install (install time equals update time with nothing stored). With neither a list nor notes the next launch tries again. An
   update in which there is nothing to notice is marked seen. The card waits while the kid lock is on.
 - How the list is made: [release and performance](../how-to/release-and-performance.md).

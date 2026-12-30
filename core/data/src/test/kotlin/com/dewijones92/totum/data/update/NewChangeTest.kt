@@ -134,9 +134,15 @@ class NewChangeTest {
         assertEquals("✨ A clock", (lists.of(installed) as NewsLookup.Found).list.changes.single().title)
         assertEquals(listOf("https://github.com/o/r/releases/download/v0.1.30/whats-new.json"), asked)
 
-        for (bad in listOf(FetchResult.Failure("no network"), FetchResult.Success("<html>"))) {
-            answer = bad
-            assertTrue(lists.of(installed) is NewsLookup.Unavailable)
+        val bad = listOf(
+            FetchResult.Failure("no network") to false,
+            FetchResult.Failure("HTTP 503", httpStatus = 503) to false,
+            FetchResult.Failure("HTTP 404", httpStatus = 404) to true,
+            FetchResult.Success("<html>") to true,
+        )
+        for ((given, forGood) in bad) {
+            answer = given
+            assertEquals(forGood, (lists.of(installed) as NewsLookup.Unavailable).forGood)
             assertEquals("✨ A clock", lists.kept()?.changes?.single()?.title)
         }
         assertEquals(listOf("whats-new.json"), file.parentFile.list()?.toList())

@@ -54,6 +54,16 @@ class WhatsNewTest {
         zone = { ZoneOffset.UTC },
     ) { fresh }
 
+    private val notesOfTheRelease = ReleaseLookup.Found(
+        Release(
+            version = checkNotNull(AppVersion.parse("0.1.30")),
+            tag = "v0.1.30",
+            page = HttpUrl.of("https://example.org/v0.1.30"),
+            publishedAt = null,
+            notes = "## What's new\n- fix: a fault",
+        ),
+    )
+
     private fun WhatsNew.titles() = card.value?.news?.told?.map { it.title }
 
     @Test
@@ -82,17 +92,24 @@ class WhatsNewTest {
 
     @Test
     fun `a release without a list tells the lines of its notes`() = runTest {
-        network = { FetchResult.Failure("HTTP 404", httpStatus = 404) }
-        notes = ReleaseLookup.Found(
-            Release(
-                version = checkNotNull(AppVersion.parse("0.1.30")),
-                tag = "v0.1.30",
-                page = HttpUrl.of("https://example.org/v0.1.30"),
-                publishedAt = null,
-                notes = "## What's new\n- fix: a fault",
-            ),
-        )
-        assertEquals(listOf("🐛 a fault"), whatsNew(Seen("0.1.29")).apply { load() }.titles())
+        notes = notesOfTheRelease
+        for (none in listOf(FetchResult.Failure("HTTP 404", httpStatus = 404), FetchResult.Success("<html>"))) {
+            network = { none }
+            assertEquals(listOf("🐛 a fault"), whatsNew(Seen("0.1.29")).apply { load() }.titles())
+        }
+    }
+
+    @Test
+    fun `a list that did not come this time is not replaced by the notes, and the next start tells it all`() = runTest {
+        notes = notesOfTheRelease
+        val seen = Seen("0.1.20")
+        for (passing in listOf(FetchResult.Failure("timeout"), FetchResult.Failure("HTTP 503", httpStatus = 503))) {
+            network = { passing }
+            assertNull(whatsNew(seen).apply { load() }.card.value)
+            assertEquals("0.1.20", seen.value)
+        }
+        network = { FetchResult.Success(list(change("a", 30), change("b", 27))) }
+        assertEquals(listOf("✨ a", "✨ b"), whatsNew(seen).apply { load() }.titles())
     }
 
     @Test
@@ -130,6 +147,18 @@ class WhatsNewTest {
     }
 
     @Test
+    fun `once the card has fetched the list, the page no longer says that it did not come`() = runTest {
+        val whatsNew = whatsNew(Seen("0.1.29"))
+        whatsNew.openPage { NewsLookup.Unavailable("a slow network", forGood = false) }
+        assertEquals("a slow network", whatsNew.page.value.trouble)
+        whatsNew.load()
+        assertNull(whatsNew.page.value.trouble)
+
+        whatsNew.openPage { fail("the list is here already").let { NewsLookup.Unavailable("", forGood = false) } }
+        assertNull(whatsNew.page.value.trouble)
+    }
+
+    @Test
     fun `cancelling from the strip ends the asking, and the page says so`() = runTest {
         val whatsNew = whatsNew(Seen("0.1.30"))
         try {
@@ -145,7 +174,7 @@ class WhatsNewTest {
     fun `a build without a version of its own asks for nothing`() = runTest {
         val here = whatsNew(Seen(null), installed = "0.1.0-dev")
         here.load()
-        here.openPage { NewsLookup.Unavailable("nobody may ask") }
+        here.openPage { NewsLookup.Unavailable("nobody may ask", forGood = false) }
         assertTrue(asked.isEmpty())
         assertFalse(here.page.value.asking)
     }

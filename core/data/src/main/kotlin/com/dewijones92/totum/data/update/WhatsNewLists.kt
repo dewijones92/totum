@@ -1,6 +1,8 @@
 package com.dewijones92.totum.data.update
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
 import kotlinx.coroutines.CoroutineDispatcher
@@ -11,7 +13,9 @@ import java.io.IOException
 
 public sealed interface NewsLookup {
     public data class Found(val list: NewsList) : NewsLookup
-    public data class Unavailable(val detail: String) : NewsLookup
+
+    /** [forGood] when the release has no list this app can read, so asking again would not help. */
+    public data class Unavailable(val detail: String, val forGood: Boolean) : NewsLookup
 }
 
 /** The list of what is new that a release carries. The last one is kept in [file] for when there is no network. */
@@ -25,9 +29,10 @@ public class WhatsNewLists(
     public suspend fun of(version: AppVersion): NewsLookup {
         val url = HttpUrl.of("https://github.com/$repository/releases/download/v$version/$LIST_NAME")
         return when (val fetched = fetcher.fetch(url)) {
-            is FetchResult.Failure -> NewsLookup.Unavailable(fetched.detail)
+            is FetchResult.Failure -> NewsLookup.Unavailable(fetched.detail, fetched.httpStatus == NOT_FOUND)
             is FetchResult.Success -> withContext(io) {
-                val list = newsListFrom(fetched.body) ?: return@withContext NewsLookup.Unavailable("unreadable list")
+                val list = newsListFrom(fetched.body)
+                    ?: return@withContext NewsLookup.Unavailable("unreadable list", forGood = true)
                 keep(fetched.body)
                 NewsLookup.Found(list)
             }
@@ -43,17 +48,13 @@ public class WhatsNewLists(
     }
 
     private fun keep(text: String) {
-        val beside = File(file.path + ".new")
-        try {
-            file.parentFile?.mkdirs()
-            beside.writeText(text)
-            if (!beside.renameTo(file)) beside.delete()
-        } catch (_: IOException) {
-            beside.delete()
-        }
+        runCatching { file.writeTextReplacing(text) }
+            .onFailure { Diag.warn(TAG, "the list of what is new could not be kept: $it") }
     }
 
     private companion object {
+        const val TAG = "whatsnew"
+        const val NOT_FOUND = 404
         const val LIST_NAME = "whats-new.json"
     }
 }

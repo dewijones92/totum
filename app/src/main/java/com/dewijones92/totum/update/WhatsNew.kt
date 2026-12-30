@@ -121,7 +121,7 @@ class WhatsNew(
 
     private suspend fun show(installed: AppVersion, lastSeen: AppVersion?): String {
         val changes = changesOf(installed)
-            ?: return "neither a list nor notes for v$installed fetched; will try next launch"
+            ?: return "nothing fetched that tells what is new in v$installed; will try next launch"
         val news = changes.newSince(lastSeen, installed, zone())
         if (news.told.isEmpty()) {
             return record(installed, "nothing to notice in v$installed (${news.unnoticed} unnoticed)")
@@ -132,16 +132,17 @@ class WhatsNew(
     }
 
     private suspend fun changesOf(installed: AppVersion): List<NewChange>? {
-        val list = lists.kept()?.takeIf { it.version == installed }?.also { publish(it, "kept on this phone") }
-            ?: fetched(installed)
-        return if (list != null) list.changes else notesOf(installed)
-    }
-
-    private suspend fun fetched(installed: AppVersion): NewsList? = when (val lookup = lists.of(installed)) {
-        is NewsLookup.Found -> lookup.list.also { publish(it, "fetched for the card") }
-        is NewsLookup.Unavailable -> {
-            Diag.log(TAG, "no list for v$installed (${lookup.detail}); asking for the release's notes")
-            null
+        lists.kept()?.takeIf { it.version == installed }?.let {
+            publish(it, "kept on this phone")
+            return it.changes
+        }
+        return when (val lookup = lists.of(installed)) {
+            is NewsLookup.Found -> lookup.list.also { publish(it, "fetched for the card") }.changes
+            is NewsLookup.Unavailable -> {
+                val instead = if (lookup.forGood) "asking for the release's notes" else "it may come at the next start"
+                Diag.log(TAG, "no list for v$installed (${lookup.detail}); $instead")
+                if (lookup.forGood) notesOf(installed) else null
+            }
         }
     }
 
@@ -157,7 +158,8 @@ class WhatsNew(
         val told = list.changes.count { it.words != null }
         lastList = "v${list.version}, $from: ${list.changes.size} changes, $told in plain words"
         Diag.log(TAG, "list of $lastList")
-        mutablePage.update { it.copy(changes = list.changes) }
+        val newest = list.version == AppVersion.parse(installedName)
+        mutablePage.update { it.copy(changes = list.changes, trouble = if (newest) null else it.trouble) }
     }
 
     private companion object {

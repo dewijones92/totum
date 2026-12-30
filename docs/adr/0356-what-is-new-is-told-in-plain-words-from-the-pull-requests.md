@@ -48,8 +48,8 @@ write it and can read it back (`plainWordsFrom`).
 
 ## Consequences
 
-- A pull request has its words before it can be merged. One of the update bots has none, and is told by its title. When words are missing or are
-  written again later, the next release has them.
+- A pull request has its words before it can be merged. One of the update bots has none, and is told by its title. Words that are
+  missing when a release is made are looked for again at the next one. Words a list has stay as they are, also when they are written again later.
 - The first list starts on 26 Dec 2026.
 - Not to be tried before it is on main: the first real release with a list, and its promotion. A copy of both jobs ran on a branch, also with the
   script broken on purpose.
