@@ -46,16 +46,14 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
     @Volatile
     private var toldOfCaptions: Captions? = null
+    private val recorder = SendingRecorder(Said(receiver.name)) { all ->
+        toldOfCaptions = all.maxByOrNull { it.startedAtMs }?.captions
+    }
 
     private var loads = 0
     private var title = ""
 
     init {
-        player.tellsWhatItSendsTo(
-            SendingRecorder(Said(receiver.name)) { all ->
-                toldOfCaptions = all.maxByOrNull { it.startedAtMs }?.captions
-            },
-        )
         control.onEnded = { ended += it }
         check(runBlocking { control.reachable() }) { "${receiver.name} does not answer: ${control.whyUnreachable}" }
         FileWeb(media).start()
@@ -116,6 +114,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
     private fun load(request: PlayRequest, captions: Boolean = false) {
         ended.clear()
+        player.tellsWhatItSendsTo(recorder) // a queue puts its own there
         player.showCaptions(LANGUAGE.takeIf { captions })
         title = request.title
         player.play(request)
