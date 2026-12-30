@@ -1,5 +1,7 @@
 package com.dewijones92.totum.data.torrent
 
+import com.dewijones92.totum.domain.MediaSynonyms
+
 public object ReleaseQuality {
     public fun resolutionOf(title: String): String? {
         val words = ReleaseName(title).tail.map(String::lowercase)
@@ -21,15 +23,14 @@ public object ReleaseQuality {
 
     public fun isTenBitHevc(title: String): Boolean {
         val words = ReleaseName(title).tail.map(String::lowercase)
-        return words.any { it in HEVC } && TEN_BIT.containsMatchIn(title)
+        return words.any { it in MediaSynonyms.HEVC_CODECS } && TEN_BIT.containsMatchIn(title)
     }
 
-    private val HEVC = setOf("x265", "h265", "hevc")
     private val TEN_BIT = Regex("""(?i)(?<![0-9])10[ .-]?bits?\b|\bhi10p?\b|\bmain ?10\b""")
 
     private val CHANNELS = Regex("""(?<![0-9])[57][. ]1(?![0-9])""")
     private val RESOLUTIONS = listOf(
-        setOf("2160p", "4k", "uhd") to "4K",
+        MediaSynonyms.UHD_4K to "4K",
         setOf("1080p", "1080i") to "1080p",
         setOf("720p") to "720p",
         setOf("576p", "480p") to "SD",
@@ -42,9 +43,9 @@ public object ReleaseQuality {
         setOf("dvdrip", "dvd") to "DVD",
     )
     private val CODECS = listOf(
-        setOf("x265", "h265", "hevc") to "HEVC",
+        MediaSynonyms.HEVC_CODECS to "HEVC",
         setOf("av1") to "AV1",
-        setOf("x264", "h264", "avc") to "H.264",
+        MediaSynonyms.AVC_CODECS to "H.264",
         setOf("xvid", "divx") to "XviD",
     )
     private val HDR = listOf(
