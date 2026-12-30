@@ -128,7 +128,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
                 Diag.log("uploads", "app opened on a metered network: not checking for new uploads")
             } else {
                 runCatching { container.newUploads.check("app opened") }
-                    .onSuccess { container.lastRuns.succeeded(BackgroundCheck.NEW_UPLOADS.job, it.inWords()) }
+                    .onSuccess { container.lastRuns.lookedOnOpening(BackgroundCheck.NEW_UPLOADS.job, it.inWords()) }
                     .onFailure { Diag.warn("uploads", "check on opening failed", it) }
                 runCatching { freshenChannels(container, "app opened") }
                     .onFailure { Diag.warn("longones", "channel freshen on opening failed", it) }
@@ -137,7 +137,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
             }
             if (warmEngineAfterLaunch) {
                 runCatching { container.groupNews.check(container.sourceGroupStore.observeGroups().first()) }
-                    .onSuccess { container.lastRuns.succeeded(BackgroundCheck.GROUP_NEWS.job, it.inWords()) }
+                    .onSuccess { container.lastRuns.lookedOnOpening(BackgroundCheck.GROUP_NEWS.job, it.inWords()) }
                     .onFailure { Diag.warn("group", "group news check on opening failed", it) }
             }
         }
