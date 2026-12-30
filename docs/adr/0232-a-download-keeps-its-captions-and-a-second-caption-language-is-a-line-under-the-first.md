@@ -105,4 +105,5 @@ from the phone has both. Its file has none in it, and only a torrent brought its
 - **An item without them is looked up once an hour at most**, whether it has none or the look-up failed, and is not waited for
   again. Putting an item in line several times asks no more than that. The hour is not remembered when the app is started again.
 - **Sound only asks for none.** Nobody reads them without a picture.
-- *Not done:* captions that come too late for this play are not added to it. To add them the item has to start again at its place.
+- *Not done:* captions that come too late for this play are not added to it. To add them the item has to start again at its place. The same
+  for one that waited in line: a change without a gap goes on with what it was put in line with, and the captions button says so.
