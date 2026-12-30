@@ -3,16 +3,12 @@ package com.dewijones92.totum.ui.cast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,8 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
@@ -34,6 +28,7 @@ import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.cast.NearbyPairingUiState
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.StayChoice
+import com.dewijones92.totum.ui.common.PinField
 
 @Composable
 fun NearbyPinDialog(controller: NearbyDeviceController) {
@@ -53,7 +48,7 @@ fun NearbyPinDialog(controller: NearbyDeviceController) {
             NearbyPinDialogBody(
                 state = current,
                 pin = pin,
-                onPinChange = { next -> pin = next.filter(Char::isDigit) },
+                onPinChange = { pin = it },
                 onSubmit = { if (pin.isNotBlank()) controller.submitPin(pin) },
                 onWhoseTv = { choice: StayChoice -> controller.submitPin(pin, choice) }.takeIf { asksWhoseTv },
             )
@@ -116,21 +111,12 @@ private fun NearbyPinDialogBody(
             modifier = Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedTextField(
-                value = pin,
-                onValueChange = onPinChange,
-                label = { Text(stringResource(R.string.nearby_pin_label)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = { if (onWhoseTv == null) onSubmit() else keyboard?.hide() },
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(NEARBY_PIN_INPUT_TAG),
+            PinField(
+                pin,
+                onPinChange,
+                onSubmit = { if (onWhoseTv == null) onSubmit() else keyboard?.hide() },
+                stringResource(R.string.nearby_pin_label),
+                Modifier.testTag(NEARBY_PIN_INPUT_TAG),
             )
             if (onWhoseTv != null) {
                 Text(stringResource(R.string.whose_tv_question), style = MaterialTheme.typography.titleSmall)

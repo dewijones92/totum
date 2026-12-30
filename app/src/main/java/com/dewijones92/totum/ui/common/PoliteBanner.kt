@@ -27,6 +27,7 @@ import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.queue.DownloadRoom
+import com.dewijones92.totum.ui.family.WhoControlsThis
 import com.dewijones92.totum.ui.queue.PlayOnRow
 import com.dewijones92.totum.ui.queue.WokenRows
 import com.dewijones92.totum.ui.queue.wokenToOffer
@@ -216,12 +217,20 @@ fun ShellBanners(
         )
         val aboveIsEmpty = running.isEmpty() && !politeIsUp && !roomIsUp
         StatusBanner(homeContent, HOME_PROBLEMS_BANNER_TAG, padStatusBar = first && aboveIsEmpty, banners = banners)
-        val woken = wokenToOffer(container.targets)
-        val nothingAbove = first && aboveIsEmpty && !homeIsUp
-        WokenRows(container.targets, woken, padStatusBar = nothingAbove)
-        if (!selected.hasItsOwnDevicePicker) {
-            PlayOnRow(container.targets, padStatusBar = nothingAbove && woken.isEmpty())
-        }
+        DeviceRows(container, selected, atTheTop = first && aboveIsEmpty && !homeIsUp)
+    }
+}
+
+/** Who controls this device, what was woken from it, and where it plays. */
+@Composable
+private fun DeviceRows(container: AppContainer, selected: TopLevelDestination, atTheTop: Boolean) {
+    val controller by container.family.here.controller.collectAsStateWithLifecycle()
+    controller?.let { WhoControlsThis(it, padStatusBar = atTheTop) }
+    val woken = wokenToOffer(container.targets)
+    val nothingAbove = atTheTop && controller == null
+    WokenRows(container.targets, woken, padStatusBar = nothingAbove)
+    if (!selected.hasItsOwnDevicePicker) {
+        PlayOnRow(container.targets, padStatusBar = nothingAbove && woken.isEmpty())
     }
 }
 

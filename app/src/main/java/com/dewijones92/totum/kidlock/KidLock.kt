@@ -26,6 +26,9 @@ class KidLock {
     private val playsForKidsState = MutableStateFlow(false)
     val playsForKids: StateFlow<Boolean> = playsForKidsState.asStateFlow()
 
+    private val gameOpenState = MutableStateFlow(false)
+    val gameOpen: StateFlow<Boolean> = gameOpenState.asStateFlow()
+
     fun lock(why: String, over: LockedOver = LockedOver.VIDEO) {
         if (lockedState.value) return Diag.log(TAG, "already locked; asked again from $why")
         overState.value = over
@@ -69,6 +72,7 @@ class KidLock {
     private fun refresh(because: String) {
         val on = lockedState.value || tvState.value != null
         playsForKidsState.value = lockedState.value && overState.value == LockedOver.VIDEO || tvState.value != null
+        gameOpenState.value = lockedState.value && overState.value == LockedOver.GAMES
         if (modeState.value == on) return
         Diag.log(
             TAG,

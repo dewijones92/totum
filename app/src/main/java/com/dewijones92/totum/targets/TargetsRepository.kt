@@ -29,6 +29,7 @@ import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
+import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetPlays
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetPower
@@ -62,6 +63,7 @@ import com.dewijones92.totum.targets.wake.WakeReason
 import com.dewijones92.totum.targets.wake.WakeVerdict
 import com.dewijones92.totum.targets.wake.Wakes
 import com.dewijones92.totum.targets.wake.leftAsleep
+import com.dewijones92.totum.targets.wake.onFor
 import com.dewijones92.totum.targets.wake.wakeReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -107,6 +109,8 @@ class TargetsRepository(
     private val karaoke: KaraokeOnDevices = KaraokeOnDevices(),
     val wakes: Wakes = Wakes(),
     working: CoroutineDispatcher = Dispatchers.Default,
+    /** How long the phone has been on, asleep or not. */
+    elapsed: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
 ) : QueueDestination, TargetDeck {
 
     private val pi: TargetsApi? = client?.let { WholeQueues(it, working) }
@@ -141,7 +145,7 @@ class TargetsRepository(
     private val shown = MutableStateFlow<List<TargetState>>(emptyList())
     val targets: StateFlow<List<TargetState>> = shown.asStateFlow()
 
-    val queues = DeviceQueueEdits(scope, { shown.value }, ::control, ::settleEdit, ::show, nowMs)
+    val queues = DeviceQueueEdits(scope, { shown.value }, ::control, ::settleEdit, ::show, nowMs) { !isOwn(it) }
 
     private val chosen = MutableStateFlow(playOn.load())
     private val homeNow = MutableStateFlow(false)
@@ -170,7 +174,7 @@ class TargetsRepository(
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     val playingOn: StateFlow<Map<String, Target>> = combine(live, homeNow) { states, atHome ->
-        if (atHome) PlayOn.playingNow(states) else emptyMap()
+        PlayOn.playingNow(states.filter { atHome || it.target.kind.reachableAway })
     }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     private val chosenColours = MutableStateFlow(colourStore.load())
@@ -192,6 +196,19 @@ class TargetsRepository(
 
     /** Counts every pick of a home device and every play it takes, also when it was the chosen one already. */
     val devicePicks: StateFlow<Long> = picks.asStateFlow()
+
+    private val forAWhile = ChosenForAWhile(scope, elapsed) { select(null) }
+
+    /** Somebody else holds it, so this phone neither keeps it chosen nor plays in its place, and logs nothing of it. */
+    private fun isOwn(id: String?): Boolean = id != null && targetOf(id)?.kind == TargetKind.OWN_DEVICE
+
+    /** An own device looks a song up by itself: it is told the name, sealed, and no page. */
+    private fun karaokeFor(id: String): KaraokeOnDevices? = karaoke.takeUnless { isOwn(id) }
+
+    /** Its queue or its player is on the screen. */
+    fun lookedAt(id: String) {
+        if (chosen.value == id && isOwn(id)) forAWhile.used()
+    }
 
     fun select(id: String?, wake: Boolean = false) {
         if (id != null) picks.update { it + 1 }
@@ -215,6 +232,7 @@ class TargetsRepository(
         lastPick?.takeIf { it.id == id && nowMs() - it.atMs < A_PICK_ASKS_WITHIN_MS }.also { lastPick = null }
 
     private fun choose(id: String?, how: String) {
+        if (isOwn(id)) forAWhile.used() else forAWhile.over()
         if (chosen.value == id) return
         lastPick = id?.let { Pick(it, was = chosen.value, nowMs()) }
         val was = chosen.value ?: "this phone"
@@ -223,11 +241,11 @@ class TargetsRepository(
             "play on ${id ?: "this phone"} (was $was), $how",
         )
         chosen.value = id
-        playOn.save(id)
+        playOn.save(id.takeUnless(::isOwn))
         if (!troubleFromRead) trouble.value = null
     }
 
-    val lastUsed: String? get() = chosen.value
+    val lastUsed: String? get() = chosen.value.takeUnless(::isOwn)
 
     fun restoreLastUsed(id: String?) {
         Diag.log(
@@ -248,7 +266,10 @@ class TargetsRepository(
         select(null)
     }
 
-    private fun destinationNow(): String? = PlayOn.destination(chosen.value, PlayOn.options(live.value, homeNow.value))
+    private fun destinationNow(): String? {
+        forAWhile.check()
+        return PlayOn.destination(chosen.value, PlayOn.options(live.value, homeNow.value))
+    }
 
     fun troubleLine(state: TargetState): String? {
         val trouble = state.trouble
@@ -349,7 +370,7 @@ class TargetsRepository(
                 karaoke.piSays(answer.value.karaoke)
                 show()
                 collector?.collect(why)
-                recorder.noteWholeRead(read, why)
+                recorder.noteWholeRead(read.filterNot { it.target.kind == TargetKind.OWN_DEVICE }, why)
                 read.forEach(answers::note)
                 listedAny.value = read.isNotEmpty()
                 noteAddress(answer.value.browserAddress)
@@ -414,7 +435,7 @@ class TargetsRepository(
 
     /** What cannot be sent from here is refused before anybody is asked to wake something for it. */
     private suspend fun mayStart(id: String, asked: TargetQueueRequest, setUpBefore: Boolean): MayStart {
-        val refusal = phoneFiles.refusal(targetOf(id)?.label ?: id, asked, karaoke)
+        val refusal = phoneFiles.refusal(targetOf(id)?.label ?: id, asked, karaokeFor(id))
         return when {
             refusal != null -> MayStart.No(HomeAnswer.No(refusal, PHONE_FILES_REFUSED))
             setUpBefore -> MayStart.Yes()
@@ -453,12 +474,14 @@ class TargetsRepository(
             is MayStart.No -> return may.answer
             is MayStart.Yes -> may
         }
-        val request = when (val prepared = phoneFiles.prepared(targetOf(id)?.label ?: id, asked, karaoke)) {
+        val request = when (val prepared = phoneFiles.prepared(targetOf(id)?.label ?: id, asked, karaokeFor(id))) {
             is Prepared.Send -> prepared.request
             is Prepared.Refuse -> return HomeAnswer.No(prepared.reason, PHONE_FILES_REFUSED)
         }
         noteSending(id, request)
-        val asTheyStood = places?.asTheyStand(request.items.map { it.itemId }, request::begunOf)
+        lookedAt(id)
+        val asTheyStood = places?.takeUnless { isOwn(id) }
+            ?.asTheyStand(request.items.map { it.itemId }, request::begunOf)
         val seq = order.issue()
         val told = request.copy(understandsStarting = true, skipCategories = skipCategories()?.toWire())
         val answer = waking(id, start) { home.queue(id, told, heldOf(id)) }
@@ -488,6 +511,7 @@ class TargetsRepository(
     }
 
     suspend fun pausedForADevice(id: String, positionMs: Long, durationMs: Long?) {
+        if (isOwn(id)) return
         val paused = NotedPlace.whereItPaused(positionMs, durationMs) ?: return
         places?.paused(id, paused)
     }
@@ -506,9 +530,10 @@ class TargetsRepository(
                 "repeat=${control.repeat} sound=${control.sound} edit=${control.edit?.summary} " +
                 "playingId=${control.playingId} revision=${control.revision}",
         )
+        lookedAt(id)
         val seq = order.issue()
         val held = heldOf(id)
-        val answer = waking(id, start) { home.control(id, karaoke.asTold(control, held), held) }
+        val answer = waking(id, start) { home.control(id, karaokeFor(id)?.asTold(control, held) ?: control, held) }
         logAnswer(id, control.action.name, answer)
         if (answer is HomeAnswer.Ok) taken(id, answer.value, seq)
         return answer
@@ -663,6 +688,7 @@ class TargetsRepository(
             handed = handedOver(play),
             places = placesOf(play.items, startingItem(play)?.let { StartingAt(it.item.id, startAtMs) }),
         )
+        if (isOwn(play.id)) return play.endOnOwnDevice(queue(play.id, request))
         val end = when (val answer = queue(play.id, request)) {
             is HomeAnswer.No -> answeredNo(play, answer, progress)
             is HomeAnswer.Ok -> settle(play, answer.value, progress)
@@ -889,14 +915,7 @@ class TargetsRepository(
     /** Null when that cannot be asked now. */
     suspend fun whatItIsOnFor(id: String): OnFor? {
         if (!refresh("$id was woken from away")) return null
-        val state = heldOf(id)
-        val screen = state?.shownOn?.let(::heldOf) ?: state
-        return when {
-            state == null || state.power == TargetPower.ASLEEP || screen?.power == TargetPower.ASLEEP -> OnFor.NOT_ON
-            live.value.playingOnTheScreenOf(id).isNotEmpty() || state.starting -> OnFor.SOMETHING
-            state.wouldWake != null -> OnFor.NOT_ON
-            else -> OnFor.NOTHING
-        }
+        return live.value.onFor(id)
     }
 
     /** The tap may have waited for a network, and somebody may use the device by now. */
@@ -907,6 +926,7 @@ class TargetsRepository(
             onFor == OnFor.NOT_ON -> OffFromTheNotice.Off
             onFor == OnFor.SOMETHING -> OffFromTheNotice.InUse
             tappedMsAgo > A_TAP_COUNTS_FOR_MS -> OffFromTheNotice.AskAgain
+            onFor == null -> OffFromTheNotice.NotOff(trouble.value ?: NOT_SEEN)
             else -> switchOffNow(id)?.let(OffFromTheNotice::NotOff) ?: OffFromTheNotice.Off
         }
     }
@@ -940,7 +960,7 @@ class TargetsRepository(
 
     fun resetToStart(itemId: MediaItemId) {
         val wanted = canonicalItemId(itemId.value)
-        live.value.forEach { state ->
+        live.value.filterNot { it.target.kind == TargetKind.OWN_DEVICE }.forEach { state ->
             val currentId = state.current?.item?.itemId
             val waiting = state.startsAt.filterKeys { canonicalItemId(it) == wanted && it != currentId }
             if (waiting.isNotEmpty()) {
@@ -1085,7 +1105,7 @@ class TargetsRepository(
         }
         show()
         wakes.wayBack.seen(listOf(state))
-        recorder.noteOne(state)
+        if (state.target.kind != TargetKind.OWN_DEVICE) recorder.noteOne(state)
         answers.note(state)
         collector?.let { found -> scope.launch { found.collect("an answer for ${state.target.label}") } }
         paint(live.value.map { it.target })
@@ -1138,6 +1158,7 @@ class TargetsRepository(
         const val A_PICK_ASKS_WITHIN_MS = 10_000L
         const val POWER_KNOWN_FOR_MS = 10_000L
         const val SIGN_IN_AGAIN = "🔑 Sign in to the home server again"
+        const val NOT_SEEN = "📡 Your home server did not say how it is, so it was left as it is"
         val switchOffNotChangedPlainly: String
             get() = "⚠️ The switch off wasn't changed: ${DeviceWord.thisDevice} can't name the items the timer " +
                 "counts yet. The timer stands as it was"

@@ -38,12 +38,14 @@ import com.dewijones92.totum.clock.ClockInSettings
 import com.dewijones92.totum.dailyalarms.DailyAlarmsScreen
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.pictureHeightName
+import com.dewijones92.totum.family.ControlledHere
 import com.dewijones92.totum.parts.PartWay
 import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.devices.MyDevicesScreen
+import com.dewijones92.totum.ui.family.ControlledHereScreen
 import com.dewijones92.totum.ui.importexport.ImportExportScreen
 import com.dewijones92.totum.ui.kidtv.KidTvScreen
 import com.dewijones92.totum.ui.library.partsHere
@@ -116,6 +118,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifi
             SettingsSubPage.NOT_FOR_ME -> NotForMeScreen(container.notForMe, onBack = close, modifier = modifier)
             SettingsSubPage.KID_TV -> KidTvScreen(container, onBack = close, modifier = modifier)
             SettingsSubPage.MY_DEVICES -> MyDevicesScreen(container, onBack = close, modifier = modifier)
+            SettingsSubPage.CONTROLLED_HERE -> ControlledHereScreen(container, onBack = close, modifier = modifier)
         }
     }
 }
@@ -170,7 +173,7 @@ private fun MainSettings(
             ViewDiagnosticsRow(onOpen = { open(SettingsSubPage.DIAGNOSTICS) })
         }
         AnchoredRow(SettingsRow.HOME_SERVER) { HomeServerRow(container) }
-        AnchoredRow(SettingsRow.MY_DEVICES) { MyDevicesRow(onOpen = { open(SettingsSubPage.MY_DEVICES) }) }
+        DeviceRows(container.family.here, open)
         AnchoredRow(SettingsRow.SHARE_PLAYLISTS) { SharePlaylistsRow(settings, prefs) }
         AnchoredRow(SettingsRow.KARAOKE) { KaraokeRow(container.karaoke) }
         AnchoredRow(SettingsRow.CHECK_CONTENT) { CheckForContentRow(container) }
@@ -200,6 +203,14 @@ private fun MainSettings(
             )
         }
         SponsorRow()
+    }
+}
+
+@Composable
+private fun DeviceRows(here: ControlledHere, open: (SettingsSubPage?) -> Unit) {
+    AnchoredRow(SettingsRow.MY_DEVICES) { MyDevicesRow(onOpen = { open(SettingsSubPage.MY_DEVICES) }) }
+    AnchoredRow(SettingsRow.CONTROLLED_HERE) {
+        ControlledHereRow(here) { open(SettingsSubPage.CONTROLLED_HERE) }
     }
 }
 

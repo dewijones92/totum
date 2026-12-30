@@ -26,6 +26,8 @@ public class TvPairing(
     private val clock: () -> Long = System::currentTimeMillis,
     private val whyNotNow: () -> TvRefusal? = { null },
     private val newPin: () -> String = ::randomPin,
+    /** What a phone is called in the log, by its id and its name. */
+    private val inLog: (id: String, name: String) -> String = { _, name -> "\"$name\"" },
     private val onShown: (TvPairingShown?) -> Unit,
 ) {
     private class Attempt(val id: String, val srp: SrpServer)
@@ -51,7 +53,7 @@ public class TvPairing(
             else -> whyNotNow()?.let { TvNo(it.name) }
         }
         if (refusal != null) {
-            Diag.log(TAG, "dewidebug pairing with \"$phoneName\" not started: $refusal")
+            Diag.log(TAG, "dewidebug pairing with ${inLog(phoneId, phoneName)} not started: $refusal")
             return TvPairingAnswer.No(refusal)
         }
         val next = current ?: Open(phoneId, phoneName, newPin())
@@ -60,7 +62,8 @@ public class TvPairing(
         next.untilMs = now + PIN_LASTS_MS
         open = next
         noteUntilMs = 0L
-        Diag.log(TAG, "dewidebug pairing with \"$phoneName\": the PIN is on the screen [wrong so far=$wrong]")
+        val who = inLog(phoneId, phoneName)
+        Diag.log(TAG, "dewidebug pairing with $who: the PIN is on the screen [wrong so far=$wrong]")
         onShown(TvPairingShown.Pin(next.pin, next.phoneName))
         return TvPairingAnswer.Offer(
             TvPairingOffer(attempt.id, TvWire.hex(attempt.srp.salt), TvWire.hex(attempt.srp.publicKeyBytes())),
@@ -90,14 +93,15 @@ public class TvPairing(
         wrong = 0
         locks = 0
         note(TvPairingShown.Paired(current.phoneName), now + NOTE_LASTS_MS)
-        Diag.log(TAG, "dewidebug paired with \"${phone.name}\" (${phone.inLogs}) [visit=${visit != null}]")
+        val who = inLog(phone.id, phone.name)
+        Diag.log(TAG, "dewidebug paired with $who (${phone.inLogs}) [visit=${visit != null}]")
         return TvPairingAnswer.Paired(TvPairingProof(TvWire.hex(accepted.proof)))
     }
 
     private fun refuse(current: Open, now: Long): TvPairingAnswer {
         wrong++
         val left = MAX_WRONG - wrong
-        Diag.warn(TAG, "dewidebug a wrong PIN from \"${current.phoneName}\", $left left")
+        Diag.warn(TAG, "dewidebug a wrong PIN from ${inLog(current.phoneId, current.phoneName)}, $left left")
         if (left > 0) return TvPairingAnswer.No(TvNo(TvRefusal.WRONG_PIN.name, triesLeft = left))
         open = null
         wrong = 0

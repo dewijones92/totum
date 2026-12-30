@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.playback.isLoading
 import com.dewijones92.totum.queue.GroupDownload
 import com.dewijones92.totum.queue.PhoneQueueEdits
 import com.dewijones92.totum.ui.common.EmptyState
@@ -32,6 +33,7 @@ internal fun rememberPhoneSurface(container: AppContainer): QueueSurface {
         startingId = starting?.id,
         timeLeft = remember(queue, speed) { TimeLeftRule(speed) { queue.passOver(it) == null } },
         phone = rememberPhoneTools(container),
+        underWay = container.playbackController.rememberField { it != null && (it.isPlaying || it.isLoading()) },
     )
 }
 

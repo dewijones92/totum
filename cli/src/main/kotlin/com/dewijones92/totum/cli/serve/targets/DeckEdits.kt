@@ -11,15 +11,6 @@ internal class DeckEdits(private val deckId: String) {
 
     private var undoPoint: UndoPoint? = null
 
-    fun refusal(edit: QueueEdit, playingId: String?, queue: QueueSnapshot): String? {
-        val playingNow = queue.current?.item?.item?.id?.value
-        return if (edit.needsTheSamePlaying && playingId != null && playingId != playingNow) {
-            "the phone saw $playingId playing but ${playingNow ?: "nothing"} is"
-        } else {
-            null
-        }
-    }
-
     fun remember(edit: QueueEdit, before: QueueSnapshot, placeMs: Long, revision: Long) {
         undoPoint = UndoPoint(edit.summary, before, placeMs, revision)
     }

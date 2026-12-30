@@ -24,6 +24,7 @@ import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.downloads.EmbeddedSubtitleWarmer
 import com.dewijones92.totum.exsurge.ExsurgeEvent
 import com.dewijones92.totum.exsurge.FlatPhoneNudge
+import com.dewijones92.totum.family.startFamilyControl
 import com.dewijones92.totum.groups.GroupNewsWorker
 import com.dewijones92.totum.jobs.BackupCheckWorker
 import com.dewijones92.totum.jobs.MorningWorker
@@ -105,6 +106,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         startGapless(container) { container.networkHealth.now().metered }
         startCastScreens(container, this)
         startRemoteSession(container, this)
+        startFamilyControl(container, screens.shown)
         // Periodically check every subscription (both pillars) and notify on new content.
         NewContentWorker.schedule(this)
         NewUploadsWorker.schedule(this)

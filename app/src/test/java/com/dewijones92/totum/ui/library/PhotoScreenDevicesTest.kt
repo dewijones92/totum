@@ -13,7 +13,7 @@ class PhotoScreenDevicesTest {
     private fun option(id: String, kind: TargetKind) = PlayOnOption(Target(id, "label-$id", kind))
 
     @Test
-    fun `the photo viewer lists the Pi's screens beside the phone's own, and never a speaker or the phone`() {
+    fun `the photo viewer lists the Pi's screens beside the phone's own, and nothing that shows no photo`() {
         val own = ScreenTargets(present = listOf(ScreenTarget("fire1", "Silk")))
         val offered = listOf(
             option("phone", TargetKind.PHONE),
@@ -21,6 +21,7 @@ class PhotoScreenDevicesTest {
             option("lg-tv", TargetKind.TV),
             option("cast", TargetKind.CHROMECAST),
             option("browser-1", TargetKind.BROWSER),
+            option("tablet", TargetKind.OWN_DEVICE),
         )
 
         val shown = screensWithDevices(own, offered)

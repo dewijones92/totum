@@ -734,28 +734,38 @@ class PlaybackQueue(
         _notices.tryEmit(QueueNotice.SomeAlreadyQueued(count))
     }
 
-    fun enqueueAll(items: List<PlayableItem>, group: QueueGroup? = null, local: Boolean = false) {
-        enqueueRun(items, group, local)
+    fun enqueueAll(
+        items: List<PlayableItem>,
+        group: QueueGroup? = null,
+        local: Boolean = false,
+        byYou: Boolean = true,
+    ) {
+        enqueueRun(items, group, local, byYou)
     }
 
-    private fun enqueueRun(items: List<PlayableItem>, group: QueueGroup?, local: Boolean): Boolean {
+    private fun enqueueRun(
+        items: List<PlayableItem>,
+        group: QueueGroup?,
+        local: Boolean,
+        byYou: Boolean = true,
+    ): Boolean {
         if (items.isEmpty()) {
             Diag.log("queue", "add-to-end of nothing: queue left untouched")
             return false
         }
         val queueable = withoutExternal(items, "add-to-end x${items.size}")
         if (queueable.isEmpty()) return false
-        if (queueable.size != items.size) return enqueueRun(queueable, group, local)
+        if (queueable.size != items.size) return enqueueRun(queueable, group, local, byYou)
         if (redirected(items, QueueMode.END, group, local = local)) return false
         val label = group?.let { " as \"${it.title}\"" }.orEmpty()
         val action = "add-to-end x${items.size}$label"
-        if (loadGuard.deferIfLoading(action) { enqueueAllNow(items, group, action) }) return true
-        enqueueAllNow(items, group, action)
+        if (loadGuard.deferIfLoading(action) { enqueueAllNow(items, group, action, byYou) }) return true
+        enqueueAllNow(items, group, action, byYou)
         return true
     }
 
-    private fun enqueueAllNow(items: List<PlayableItem>, group: QueueGroup?, action: String) {
-        noteAlreadyQueued(items, action)
+    private fun enqueueAllNow(items: List<PlayableItem>, group: QueueGroup?, action: String, byYou: Boolean) {
+        if (byYou) noteAlreadyQueued(items, action)
         mutate(action) { it.appendingAll(items, group) }
         mirroring.mirrorAll(items)
     }
@@ -794,28 +804,38 @@ class PlaybackQueue(
         return fresh.size
     }
 
-    fun playNextAll(items: List<PlayableItem>, group: QueueGroup? = null, local: Boolean = false) {
-        playNextRun(items, group, local)
+    fun playNextAll(
+        items: List<PlayableItem>,
+        group: QueueGroup? = null,
+        local: Boolean = false,
+        byYou: Boolean = true,
+    ) {
+        playNextRun(items, group, local, byYou)
     }
 
-    private fun playNextRun(items: List<PlayableItem>, group: QueueGroup?, local: Boolean): Boolean {
+    private fun playNextRun(
+        items: List<PlayableItem>,
+        group: QueueGroup?,
+        local: Boolean,
+        byYou: Boolean = true,
+    ): Boolean {
         if (items.isEmpty()) {
             Diag.log("queue", "play-next of nothing: queue left untouched")
             return false
         }
         val queueable = withoutExternal(items, "play-next x${items.size}")
         if (queueable.isEmpty()) return false
-        if (queueable.size != items.size) return playNextRun(queueable, group, local)
+        if (queueable.size != items.size) return playNextRun(queueable, group, local, byYou)
         if (redirected(items, QueueMode.NEXT, group, local = local)) return false
         val label = group?.let { " as \"${it.title}\"" }.orEmpty()
         val action = "play-next x${items.size}$label"
-        if (loadGuard.deferIfLoading(action) { playNextAllNow(items, group, action) }) return true
-        playNextAllNow(items, group, action)
+        if (loadGuard.deferIfLoading(action) { playNextAllNow(items, group, action, byYou) }) return true
+        playNextAllNow(items, group, action, byYou)
         return true
     }
 
-    private fun playNextAllNow(items: List<PlayableItem>, group: QueueGroup?, action: String) {
-        noteAlreadyQueued(items, action)
+    private fun playNextAllNow(items: List<PlayableItem>, group: QueueGroup?, action: String, byYou: Boolean) {
+        if (byYou) noteAlreadyQueued(items, action)
         mutate(action) { snapshot ->
             if (snapshot.anchor != null && items.any { it.item.id == snapshot.anchor }) {
                 items.fold(snapshot) { acc, item -> acc.relocatingNext(item, group) }

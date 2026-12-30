@@ -21,6 +21,8 @@ public class HomePiCall(
     private val misses: PiRouteMisses = PiRouteMisses.process,
     /** False where an answer holds names, labels or addresses: then the log is told that it was bad, and not how. */
     private val quotesAnswers: Boolean = true,
+    /** True where a POST is a question too, so that a cancel cuts it off. */
+    private val onlyAsks: Boolean = false,
 ) {
     public suspend fun <T> call(
         what: String,
@@ -43,7 +45,7 @@ public class HomePiCall(
             val sent = client.newCall(built)
             try {
                 // A cancel cuts off a question. A command may have been done already, so its answer is waited for.
-                if (built.method == "GET") {
+                if (onlyAsks || built.method == "GET") {
                     sent.await { answerOf(what, it, read) }
                 } else {
                     sent.execute().use { answerOf(what, it, read) }

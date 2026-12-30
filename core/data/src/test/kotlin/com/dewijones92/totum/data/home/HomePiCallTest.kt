@@ -48,6 +48,7 @@ class HomePiCallTest {
     /** Runs [then] with a call that has reached the server, which gives no answer before `answer` is counted down. */
     private fun whileUnanswered(
         request: () -> Request.Builder,
+        by: HomePiCall = pi(),
         then: suspend CoroutineScope.(call: Job, answer: CountDownLatch) -> Unit,
     ) {
         val asked = CountDownLatch(1)
@@ -61,7 +62,7 @@ class HomePiCallTest {
         }
         try {
             runBlocking {
-                val call = launch { pi().call("x", request) { it } }
+                val call = launch { by.call("x", request) { it } }
                 assertTrue(withContext(Dispatchers.IO) { asked.await(10, TimeUnit.SECONDS) })
                 then(call, answer)
             }
@@ -75,6 +76,14 @@ class HomePiCallTest {
         whileUnanswered(get("/x")) { call, _ ->
             assertNotNull("still waiting", withTimeoutOrNull(5.seconds) { call.cancelAndJoin() })
         }
+
+    @Test
+    fun `a question that has to be a POST ends at once too`() = whileUnanswered(
+        { get("/x")().post("{}".toRequestBody()) },
+        HomePiCall(OkHttpClient(), { "device" }, "test", misses, onlyAsks = true),
+    ) { call, _ ->
+        assertNotNull("still waiting", withTimeoutOrNull(5.seconds) { call.cancelAndJoin() })
+    }
 
     @Test
     fun `a command that is cancelled is still seen through`() =

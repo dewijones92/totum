@@ -18,6 +18,8 @@ import com.dewijones92.totum.cli.serve.cast.knownCastsFrom
 import com.dewijones92.totum.cli.serve.cast.knownDevicesFrom
 import com.dewijones92.totum.cli.serve.cast.piMediaTools
 import com.dewijones92.totum.cli.serve.cast.piStreamsFromEnv
+import com.dewijones92.totum.cli.serve.family.FamilyRelay
+import com.dewijones92.totum.cli.serve.family.FamilyRoutes
 import com.dewijones92.totum.cli.serve.filing.FileCheck
 import com.dewijones92.totum.cli.serve.filing.Filing
 import com.dewijones92.totum.cli.serve.filing.FolderLibrary
@@ -230,7 +232,7 @@ internal class AskServer(
         const val BAD_REQUEST = 400
         const val NOT_FOUND = 404
         const val UNAVAILABLE = 503
-        const val THREADS = 16 + TvDoor.MOST_THREADS
+        const val THREADS = 16 + TvDoor.MOST_THREADS + FamilyRelay.MOST_THREADS
         const val LOOPBACK_THREADS = 4
     }
 }
@@ -312,7 +314,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
         castOutFromEnv(this, streams, jellyfin, home::fileOf),
         jellyfinRoutesFrom(jellyfin),
         AskStateRoutes(states),
-    ) + aiTaskRoutesFrom(this, completer)
+    ) + aiTaskRoutesFrom(this, completer) + FamilyRoutes()
     val server =
         AskServer(brain, this, HomeRoutes(home), routes, ask = RoutedAsk(brain, states)::answer, youTube = polite)
     server.start(port)

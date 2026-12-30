@@ -11,6 +11,9 @@ public data class DeviceMark(val label: String = "", val emoji: String = "", val
     override fun toString(): String = "DeviceMark(empty=$isEmpty)"
 }
 
+/** What a device is called here: by the label it was given, else as it calls itself. */
+public fun DeviceMark?.nameOr(sent: String): String = this?.label.orEmpty().ifBlank { sent }
+
 /** [letters] are the ones of the device's own id in the name it signed in with, or empty where it sent none. */
 @Serializable
 public data class LabelledDevice(val signIn: String, val letters: String, val mark: DeviceMark)

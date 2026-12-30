@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.queue
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.down
@@ -147,12 +148,16 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
         compose.waitForIdle()
     }
 
-    private fun drag(tag: String, rows: Float, beforeLettingGo: () -> Unit = {}) {
+    /** Measured once it is held: an open group folds then, and a list that has become short slides back to its top. */
+    private fun drag(gripTag: String, held: SemanticsMatcher, onto: String, beforeLettingGo: () -> Unit = {}) {
         compose.mainClock.autoAdvance = false
-        val grip = compose.onNodeWithTag(tag, useUnmergedTree = true)
-        grip.performTouchInput { down(center) }
-        compose.mainClock.advanceTimeBy(FRAME_MS)
-        val step = ROW_DP * rows * compose.density.density / STEPS
+        val grip = compose.onNodeWithTag(gripTag, useUnmergedTree = true)
+        grip.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, viewConfiguration.touchSlop * 2))
+        }
+        compose.mainClock.advanceTimeBy(FRAME_MS * STEPS)
+        val step = (middleOf(hasText(onto)) - middleOf(held)) / STEPS
         repeat(STEPS) {
             grip.performTouchInput { moveBy(Offset(0f, step)) }
             compose.mainClock.advanceTimeBy(FRAME_MS * 2)
@@ -162,6 +167,9 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
     }
+
+    private fun middleOf(what: SemanticsMatcher): Float =
+        compose.onNode(what).fetchSemanticsNode().let { it.positionInRoot.y + it.size.height / 2f }
 
     private fun holdToConfirm() {
         compose.waitUntil(WAIT_MS) {
@@ -182,7 +190,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     fun aRowIsDraggedAndTheMoveIsMadeOnceOnDrop() {
         show()
         compose.scrollListToText("Item beta", hasTestTag(QUEUE_LIST_TAG))
-        drag(queueRowGripTag("beta"), rows = -1f) {
+        drag(queueRowGripTag("beta"), held = hasText("Item beta"), onto = "Item alpha") {
             val shown = listOf("beta", "alpha")
                 .map { compose.onNodeWithTag(queueRowGripTag(it), useUnmergedTree = true) }
                 .map { it.fetchSemanticsNode().boundsInRoot.center.y }
@@ -201,7 +209,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
         show()
         fold(group.id)
         compose.scrollListToText("Item alpha", hasTestTag(QUEUE_LIST_TAG))
-        drag(queueGroupHandleTag(group.id), rows = -1.5f)
+        drag(queueGroupHandleTag(group.id), held = hasTestTag(queueGroupHeaderTag(group.id)), onto = "Item delta")
         compose.waitUntil(WAIT_MS) { ids() != start.entries.map { it.id() } }
 
         val first = ids().indexOf("g1")
@@ -215,7 +223,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     fun anOpenGroupIsDraggedPastTheRowBelowItAndIsOpenAgainAfterwards() {
         show()
         bringGroupToTheMiddle()
-        drag(queueGroupHandleTag(group.id), rows = 1.75f) {
+        drag(queueGroupHandleTag(group.id), held = hasTestTag(queueGroupHeaderTag(group.id)), onto = "Item alpha") {
             compose.onAllNodesWithText("Item g1").assertCountEquals(0)
             assertEquals("the queue is untouched while the group is held", start.entries.map { it.id() }, ids())
         }
@@ -250,13 +258,13 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
         compose.scrollListTo(hasTestTag(queueGroupHeaderTag(group.id)), hasTestTag(QUEUE_LIST_TAG))
         val list = compose.onNodeWithTag(QUEUE_LIST_TAG)
         val grip = compose.onNodeWithTag(queueGroupHandleTag(group.id), useUnmergedTree = true)
-        val middle = list.fetchSemanticsNode().boundsInRoot.center.y
-        val away = { grip.fetchSemanticsNode().boundsInRoot.center.y - middle }
+        val room = list.fetchSemanticsNode().boundsInRoot
+        val away = { grip.fetchSemanticsNode().boundsInRoot.center.y - room.center.y }
         val by = away()
         list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
         compose.waitForIdle()
-        val left = abs(away()) / compose.density.density
-        assertTrue("the grip starts clear of the list's edges, ${left}dp from the middle", left < ROW_DP / 2)
+        val off = away()
+        assertTrue("the grip starts clear of the edges: $off px from the middle of $room", abs(off) < room.height / 4)
     }
 
     private fun fold(id: String) {
@@ -402,6 +410,5 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
         private const val WAIT_MS = 10_000L
         private const val FRAME_MS = 16L
         private const val STEPS = 20
-        private const val ROW_DP = 85f
     }
 }

@@ -32,6 +32,15 @@ import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.InMemoryDownloadLocks
 import com.dewijones92.totum.data.download.LockingDownloadManager
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
+import com.dewijones92.totum.data.family.Adopted
+import com.dewijones92.totum.data.family.AdoptedInMemory
+import com.dewijones92.totum.data.family.ControlledDevice
+import com.dewijones92.totum.data.family.FamilyId
+import com.dewijones92.totum.data.family.FamilyPairing
+import com.dewijones92.totum.data.family.FamilyPhone
+import com.dewijones92.totum.data.family.FamilyRelayApi
+import com.dewijones92.totum.data.family.FamilyTablet
+import com.dewijones92.totum.data.family.nameOf
 import com.dewijones92.totum.data.feed.FeedCache
 import com.dewijones92.totum.data.feed.NoOpFeedCache
 import com.dewijones92.totum.data.group.FakeSourceGroupStore
@@ -99,6 +108,11 @@ import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.exsurge.ExsurgeController
 import com.dewijones92.totum.exsurge.InMemoryExsurgeStore
 import com.dewijones92.totum.exsurge.NoExsurgePorts
+import com.dewijones92.totum.family.ControlledHere
+import com.dewijones92.totum.family.ControlledQueue
+import com.dewijones92.totum.family.FamilyControl
+import com.dewijones92.totum.family.FamilyEnds
+import com.dewijones92.totum.family.WatchedAdopted
 import com.dewijones92.totum.groups.GroupNews
 import com.dewijones92.totum.groups.InMemoryGroupNewsStore
 import com.dewijones92.totum.homeserver.DeviceLabelStore
@@ -479,6 +493,35 @@ class FakeAppContainer(
         )
     }
 
+    /** Two containers that share one are a phone and a device that it can control. */
+    var familyRelay: FamilyRelayApi = FamilyOnATable()
+    var familyId: FamilyId = FamilyId("a3f9c1d2", "Example Phone")
+    var familyController: Adopted? = null
+    override val family: FamilyControl by lazy {
+        val me = { familyId }
+        val devices = WatchedAdopted()
+        val controllers = WatchedAdopted(AdoptedInMemory(listOfNotNull(familyController)))
+        val labels = myDevices.labels.labels
+        FamilyControl(
+            devices = devices,
+            phone = FamilyPhone(me, familyRelay, devices, labelOf = { labels.value.nameOf(it) }),
+            pairing = FamilyPairing(me, familyRelay, devices),
+            ends = FamilyEnds({ me().id }, devices, controllers, signedInDevices, deviceBook, myDevices.labels),
+            here = {
+                ControlledHere(controllers, kidLock.locked, applicationScope, labels) { onShown ->
+                    FamilyTablet(
+                        me,
+                        familyRelay,
+                        controllers,
+                        ControlledDevice(ControlledQueue(playbackQueue, playbackController, applicationScope)),
+                        android.os.SystemClock::elapsedRealtime,
+                        onShown = onShown,
+                    )
+                }
+            },
+        )
+    }
+
     override val trail: TrailNavigation by lazy {
         TrailNavigation(PlayTrail(), playbackQueue, CoroutineScope(SupervisorJob()))
     }
@@ -534,9 +577,14 @@ class FakeAppContainer(
             known = com.dewijones92.totum.data.history.KnownItems.inHistory(playHistoryStore),
             words = targetWords,
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
+            elapsed = { android.os.SystemClock.elapsedRealtime() + laterMs },
             wakes = targetWakes,
         )
     }
+
+    /** How much later it is for what is given up after a while. */
+    @Volatile
+    var laterMs = 0L
     val nearbyScanner: EmptyNearbyScanner = EmptyNearbyScanner()
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(

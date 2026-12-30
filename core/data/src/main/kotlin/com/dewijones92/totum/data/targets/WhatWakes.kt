@@ -15,10 +15,10 @@ public fun TargetQueueRequest.needsTheDeviceOn(state: TargetState): Boolean {
     return PlayPlacement.of(mode).startsRun(somethingPlaying = loaded)
 }
 
-/** What would come on if something started here now. Null when nothing sleeps, or it is switched on by hand. */
+/** What would come on if something started here now. Null when nothing sleeps, or nobody can wake it from afar. */
 public val TargetState.wouldWake: String?
     get() = when {
-        playing -> null
+        playing || target.kind == TargetKind.OWN_DEVICE -> null
         power == TargetPower.ASLEEP && !switchedOnByHand -> target.label
         else -> alsoWakes
     }

@@ -81,6 +81,16 @@ import com.dewijones92.totum.data.download.HttpDownloadStrategy
 import com.dewijones92.totum.data.download.LockingDownloadManager
 import com.dewijones92.totum.data.download.SkipSegmentsOnDisk
 import com.dewijones92.totum.data.download.phoneDownloadRoutes
+import com.dewijones92.totum.data.family.Adopted
+import com.dewijones92.totum.data.family.ControlledDevice
+import com.dewijones92.totum.data.family.FamilyId
+import com.dewijones92.totum.data.family.FamilyPairing
+import com.dewijones92.totum.data.family.FamilyPhone
+import com.dewijones92.totum.data.family.FamilyRelayApi
+import com.dewijones92.totum.data.family.FamilyRelayClient
+import com.dewijones92.totum.data.family.FamilyTablet
+import com.dewijones92.totum.data.family.FamilyTargets
+import com.dewijones92.totum.data.family.nameOf
 import com.dewijones92.totum.data.feed.FeedCache
 import com.dewijones92.totum.data.group.ChannelSourceItems
 import com.dewijones92.totum.data.group.GroupFeed
@@ -275,6 +285,15 @@ import com.dewijones92.totum.exsurge.ExsurgeState
 import com.dewijones92.totum.exsurge.TakeoverActivity
 import com.dewijones92.totum.exsurge.exsurgeController
 import com.dewijones92.totum.external.ExternalAppOpener
+import com.dewijones92.totum.family.ControlledHere
+import com.dewijones92.totum.family.ControlledQueue
+import com.dewijones92.totum.family.FamilyControl
+import com.dewijones92.totum.family.FamilyEnds
+import com.dewijones92.totum.family.HeardSignOuts
+import com.dewijones92.totum.family.PrefsAdopted
+import com.dewijones92.totum.family.ToldFromAfar
+import com.dewijones92.totum.family.WatchedAdopted
+import com.dewijones92.totum.family.tellFromAfar
 import com.dewijones92.totum.groups.FileGroupNewsStore
 import com.dewijones92.totum.groups.GroupNews
 import com.dewijones92.totum.groups.GroupNewsNotifier
@@ -690,6 +709,9 @@ interface AppContainer {
 
     /** Every device signed in to the home server, and what is known about each. */
     val myDevices: MyDevices
+
+    /** One signed-in device controlling another: this one's side of it, whichever that is. */
+    val family: FamilyControl
     val torrentSubtitles: TorrentSidecarSubtitles?
     val torrentsSeen: TorrentsSeen?
 
@@ -1334,7 +1356,8 @@ class DefaultAppContainer(
     override val myDevices: MyDevices by lazy {
         val base = { appPreferences.settings.value.homeServerBase }
         val token = { appPreferences.settings.value.homeServerToken }
-        val signedIn = SignedInDevicesClient(httpClient, base, token)
+        val client = SignedInDevicesClient(httpClient, base, token)
+        val signedIn = HeardSignOuts(client) { family.ends.signedOut(it) }
         val book = DeviceBookClient(httpClient, { "https://totum.${base()}/fetch" }, token)
         val teller = DeviceTeller(signedIn, book, token, { requesterIdentity.requester().id }, {
             val playsOn = playbackController.castDevice.value ?: playbackController.nearbyDeviceName.value
@@ -1344,6 +1367,46 @@ class DefaultAppContainer(
         val words = PrivateDeviceWords(modelOfThisDevice()) { deviceLabels.labels.value.words }
         MyDevices(signedIn, book, teller, PrefsSeenSignIns(context), deviceLabels, words)
     }
+
+    override val family: FamilyControl by lazy {
+        val base = { "https://totum.${appPreferences.settings.value.homeServerBase}/fetch" }
+        val relay = FamilyRelayClient(httpClient, base) { appPreferences.settings.value.homeServerToken }
+        val me = { FamilyId(requesterIdentity.requester().id, signInName.plain()) }
+        val hide: (List<String>) -> Unit = { myDevices.words.add(it) }
+        val devices = WatchedAdopted(PrefsAdopted(context, PrefsAdopted.DEVICES), hide)
+        val controllers = WatchedAdopted(PrefsAdopted(context, PrefsAdopted.CONTROLLER), hide)
+        FamilyControl(
+            devices = devices,
+            phone = FamilyPhone(me, relay, devices, SystemClock::elapsedRealtime, labelOf = ::nameHere),
+            pairing = FamilyPairing(me, relay, devices),
+            ends = FamilyEnds({ me().id }, devices, controllers, myDevices.signedIn, myDevices.book, deviceLabels),
+            here = { controlledHere(me, relay, controllers) },
+        )
+    }
+
+    private fun nameHere(device: Adopted): String = deviceLabels.labels.value.nameOf(device)
+
+    private fun controlledHere(me: () -> FamilyId, relay: FamilyRelayApi, controllers: WatchedAdopted): ControlledHere {
+        val told = ToldFromAfar(kidLock.gameOpen, applicationScope) { teller.tellFromAfar(it, context.resources) }
+        return ControlledHere(controllers, kidLock.locked, applicationScope, deviceLabels.labels) { onShown ->
+            val around = ControlledQueue.Around(
+                repeat = ::repeatNow,
+                gameOpen = { kidLock.gameOpen.value },
+                sendsTo = { targets.selected.value },
+            )
+            FamilyTablet(
+                me,
+                relay,
+                controllers,
+                ControlledDevice(ControlledQueue(playbackQueue, playbackController, applicationScope, around)),
+                SystemClock::elapsedRealtime,
+                onShown = onShown,
+                onOrder = told::hear,
+                labelOf = ::nameHere,
+            )
+        }
+    }
+
     override val torrentsSeen: TorrentsSeen? by lazy { TorrentsSeen(File(context.filesDir, "torrents-seen.json")) }
 
     override val torrentSubtitles: TorrentSidecarSubtitles? by lazy {
@@ -1384,7 +1447,7 @@ class DefaultAppContainer(
     override val targets: TargetsRepository by lazy {
         val client = appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
             TargetsClient(httpClient, "https://totum.$base/fetch", { appPreferences.settings.value.tokenAt(base) })
-        }
+        }?.let { FamilyTargets(it, family.phone) }
         TargetsRepository(
             client,
             { requesterIdentity.requester() },
@@ -1413,6 +1476,7 @@ class DefaultAppContainer(
             placesToSend = PlacesToSend(placesFromDevices, { randomStarts.peek(it) != null }) { playStatesNow.value },
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
             karaoke = KaraokeOnDevices(page = { karaoke.page() }, known = { karaoke.known(it) }),
+            elapsed = SystemClock::elapsedRealtime,
             wakes = wakes,
         )
     }

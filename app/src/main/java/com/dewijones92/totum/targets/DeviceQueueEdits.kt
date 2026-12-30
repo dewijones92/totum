@@ -31,6 +31,8 @@ class DeviceQueueEdits internal constructor(
     private val settled: suspend (String, QueueEdit, HomeAnswer<TargetState>) -> Unit,
     private val changed: () -> Unit,
     private val nowMs: () -> Long,
+    /** Whether that device can put its queue back as it was. */
+    private val goesBack: (String) -> Boolean = { true },
 ) {
     @Volatile
     private var piVersion = 0
@@ -62,7 +64,8 @@ class DeviceQueueEdits internal constructor(
     private fun edit(id: String, edit: QueueEdit, beforePlaying: (QueueSnapshot) -> Unit): EditedQueue? {
         val overlay = overlayOf(id, edit) ?: return null
         val sent = SentEdit(overlay)
-        val canGoBack = takesEveryEdit || can(overlay.goesBackBy())
+        val back = overlay.goesBackBy()
+        val canGoBack = (goesBack(id) || back is QueueEdit.PutBack) && (takesEveryEdit || can(back))
         val edited = EditedQueue(edit, overlay.before, overlay.after, canGoBack) { undo(sent) }
         if (overlay.changesNothing) {
             Diag.log("queue", "${edit.summary} on $id: nothing would change, so nothing is sent")

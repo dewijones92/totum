@@ -18,4 +18,17 @@ class KidLockTest {
         assertFalse(lock.locked.value)
         assertFalse(lock.pinnedBySystem.value)
     }
+
+    @Test
+    fun `a game is open only while the lock is over the games`() {
+        val lock = KidLock()
+        lock.lock("player", LockedOver.VIDEO)
+        assertFalse(lock.gameOpen.value)
+        lock.unlock("test")
+
+        lock.lock("the games", LockedOver.GAMES)
+        assertTrue(lock.gameOpen.value)
+        lock.unlock("test")
+        assertFalse(lock.gameOpen.value)
+    }
 }

@@ -61,6 +61,9 @@ internal class SleepyTv(loaded: List<String> = emptyList()) : TargetsApi {
     /** What the home server says instead of doing it. */
     var refusal: HomeAnswer.No? = null
 
+    /** Why it does not say how its devices are, while everything else still works. */
+    var unseen: HomeAnswer.No? = null
+
     /** What a switch off waits for. */
     var switchesOffAfter: CompletableDeferred<Unit>? = null
 
@@ -73,6 +76,7 @@ internal class SleepyTv(loaded: List<String> = emptyList()) : TargetsApi {
 
     override suspend fun targets(): HomeAnswer<TargetsAnswer> {
         reads++
+        unseen?.let { return it }
         return HomeAnswer.Ok(TargetsAnswer(listOf(tv) + others))
     }
 

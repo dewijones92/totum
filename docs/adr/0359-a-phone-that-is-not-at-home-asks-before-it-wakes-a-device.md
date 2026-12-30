@@ -71,7 +71,8 @@ something plays there or the device sleeps. It is put down as the wake goes out,
 - After a wake from away with nothing playing 10 minutes later, one silent notification says "💡 *TV* is still on", with the same button.
   That look is made too when something played there and stopped, or did not start. The notification goes once it is not true any more.
 - A tap on that button counts for 5 minutes. A phone with no network that finds one later asks again, and so nothing goes off long after
-  the tap. When something plays there by then, it stays on and the notification says so.
+  the tap. When something plays there by then, it stays on and the notification says so. When the home server does not say how the
+  device is, nothing is switched off either: the notification says why and keeps its button.
 - Totum never switches a device off by itself because of this.
 
 ### Switch off is where the devices are

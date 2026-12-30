@@ -56,8 +56,8 @@ class WayBack(
     private val held = MutableStateFlow<List<Woken>>(emptyList())
     val woken: StateFlow<List<Woken>> = held.asStateFlow()
 
-    /** Whether the last look at a device made its notice untrue. A notice can be older than this process. */
-    private val outdated = ConcurrentHashMap<String, Boolean>()
+    /** What each device was on for at the last look. A notice about one can be older than this process. */
+    private val lastOnFor = ConcurrentHashMap<String, OnFor>()
 
     /** Whether it was not held yet. */
     fun sent(state: TargetState, fromAway: Boolean): Boolean {
@@ -89,8 +89,11 @@ class WayBack(
     fun seen(states: List<TargetState>) = states.forEach { state ->
         val id = state.target.id
         val plays = states.playingOnTheScreenOf(id).isNotEmpty()
-        val over = plays || state.power == TargetPower.ASLEEP
-        if (outdated.put(id, over) != over && over) later.clearNotice(id)
+        // A start may still fail, and then the notice was true all the time.
+        if (plays || !state.starting) {
+            val onFor = states.onFor(id)
+            if (lastOnFor.put(id, onFor) != onFor && onFor != OnFor.NOTHING) later.clearNotice(id)
+        }
         held.value.firstOrNull { it.id == id }?.let { seen(it, state, plays) }
     }
 

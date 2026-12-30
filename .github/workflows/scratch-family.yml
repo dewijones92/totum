@@ -1,0 +1,119 @@
+name: Scratch family
+
+on:
+  push:
+    branches: [scratch/family]
+
+concurrency:
+  group: scratch-family
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon --continue :core:data:test :app:testDebugUnitTest
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: app
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
+
+  app-lint:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon --continue :tv:compileDebugKotlin :app:lintDebug
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: app-lint
+          path: |
+            app/build/reports/**
+
+  app-style:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/gate-tools
+      - if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon --continue :app:detekt :core:cast:detekt :core:data:detekt :cli:detekt cpdCheck
+      - if: ${{ !cancelled() }}
+        run: rm .github/workflows/scratch-family.yml && python3 tools/ci/preflight.py
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: app-style
+          path: |
+            app/build/reports/**
+
+  on-screen:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          script: |
+            tools/ci/emulator-ready.py
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.dewijones92.totum.ui.family.APhoneComesToControlADeviceTest,com.dewijones92.totum.ui.queue.TheQueueOfADeviceSomebodyHoldsTest,com.dewijones92.totum.ui.queue.WhatIsInAGroupLooksInItTest,com.dewijones92.totum.ui.queue.OneQueuePageEverywhereTest,com.dewijones92.totum.ui.KeptSideBySideTest,com.dewijones92.totum.ui.devices.MyDevicesScreenTest,com.dewijones92.totum.ui.ATotumTvChosenOnThePhoneTest,com.dewijones92.totum.ui.settings.ASettingsSearchPickLandsOnItsRowTest -Pandroid.testInstrumentationRunnerArguments.shots=no-heads-ups
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: on-screen
+          path: |
+            **/build/outputs/connected_android_test_additional_output/**
+            **/build/outputs/androidTest-results/**/*.xml

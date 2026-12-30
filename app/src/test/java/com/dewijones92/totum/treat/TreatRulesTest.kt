@@ -36,6 +36,12 @@ class TreatRulesTest {
     }
 
     @Test
+    fun `a treat is for a TV, not for a device that somebody holds`() {
+        assertTrue(TreatRules.canBeChosen(TargetState(Target("tv", "TV", TargetKind.TV))))
+        assertFalse(TreatRules.canBeChosen(TargetState(Target("tablet", "Tablet", TargetKind.OWN_DEVICE))))
+    }
+
+    @Test
     fun `an override changes only what it names`() {
         val plan = TreatRules.plan(
             TreatChoice().copy(minutes = 30, end = TreatEnd.PAUSE, fade = false),
