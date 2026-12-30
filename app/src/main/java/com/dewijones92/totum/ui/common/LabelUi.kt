@@ -78,6 +78,7 @@ private fun VoicesOutcome.why(): Int? = when (this) {
     VoicesOutcome.TOO_SHORT -> R.string.label_why_too_short
     VoicesOutcome.NEARLY_ALL_SKIPPED -> R.string.label_why_all_adverts
     VoicesOutcome.NO_TRANSCRIPT -> R.string.label_why_no_transcript
+    VoicesOutcome.NO_TRANSCRIPT_YET -> R.string.label_why_no_transcript_yet
     VoicesOutcome.TRANSCRIPT_NOT_FETCHED -> R.string.label_why_transcript_later
     VoicesOutcome.SECTIONS_NOT_FETCHED -> R.string.label_why_adverts_later
 }

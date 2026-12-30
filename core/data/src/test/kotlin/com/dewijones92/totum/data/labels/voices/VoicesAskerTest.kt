@@ -30,6 +30,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
@@ -177,6 +178,24 @@ class VoicesAskerTest {
         later = 1.days.inWholeMilliseconds
         asking.asker.round { items(1) }
         assertEquals(2, outside.sent.size)
+    }
+
+    @Test
+    fun `a new video without captions is looked at again the next day, an old or undated one is not`() = runTest {
+        val asking = Asking(this)
+        fun published(id: String, daysAgo: Int) = item(id).let {
+            val at = Instant.ofEpochMilli(asking.now() - daysAgo.days.inWholeMilliseconds)
+            it.copy(item = it.item.copy(publishedAt = at))
+        }
+        val queued = listOf(published("new", 0), published("old", 3), item("no-date"))
+        outside.fetched = TranscriptResult.None("made up")
+        asking.asker.round { queued }
+        assertEquals(VoicesOutcome.NO_TRANSCRIPT_YET, outcomeOf("new"))
+        assertEquals(VoicesOutcome.NO_TRANSCRIPT, outcomeOf("old"))
+
+        later = 1.days.inWholeMilliseconds
+        asking.asker.round { queued }
+        assertEquals(listOf("new", "old", "no-date", "new"), outside.fetchedFor)
     }
 
     @Test

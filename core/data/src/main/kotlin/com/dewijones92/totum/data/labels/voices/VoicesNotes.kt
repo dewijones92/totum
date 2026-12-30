@@ -31,6 +31,9 @@ public enum class VoicesOutcome(public val again: Duration? = null) {
     /** Nearly all of it is adverts, an intro and the like. */
     NEARLY_ALL_SKIPPED,
     NO_TRANSCRIPT(14.days),
+
+    /** The same for something new: automatic captions can come hours after the video. */
+    NO_TRANSCRIPT_YET(1.days),
     TRANSCRIPT_NOT_FETCHED(1.days),
 
     /** Not the same as "it has none": sending the adverts along could give a wrong answer. */
