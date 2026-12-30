@@ -355,12 +355,12 @@ this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). The playin
   can be switched off. **⏻ Switch off** is on the remote panel and next to the selected chip when the Pi says it can. A TV that
   is already in standby is sent nothing, because a second `turnOff` might switch it on. Since 30 Dec 2026 it also stands in every list
   of devices, waits longer for the TV, tries twice, and then asks the TV through a stick shown on it (HDMI-CEC). When nothing says
-  whether the TV is off, it says so.
+  whether the TV is off, it says so. When a stick plays on that TV, it asks first.
 - **Asking before a wake** ([ADR 359](../adr/0359-a-phone-that-is-not-at-home-asks-before-it-wakes-a-device.md), 30 Dec 2026). When the
   phone is not surely at home, everything that would bring a sleeping device on asks "😴 *TV* is asleep. Wake it up?" first: 💡 Wake it,
   📋 Only open its queue, or Cancel. With the kid lock on nothing wakes from away. After a wake, a row on every tab offers 🔌 Switch it off
   again for 10 minutes, also when another device is chosen by then and also while the TV is still coming on. Woken from away with nothing
-  playing 10 minutes later, one silent notification has the same button. What somebody set up to happen by itself, such as a treat, asks
+  playing 10 minutes later, one silent notification has the same button, which counts for 5 minutes after the tap. What somebody set up to happen by itself, such as a treat, asks
   nothing.
 - **Sleep timer.** A checkbox under the timer, off by default, switches the device off after the fade, the pause and the
   volume being put back. Since [ADR 246](../adr/0246-switch-off-when-the-timer-ends-is-kept-per-target-and-a-tick-changes-the-armed-timer.md)

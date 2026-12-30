@@ -53,6 +53,7 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.VolumeWording
 import com.dewijones92.totum.data.targets.connection
 import com.dewijones92.totum.data.targets.noneBecause
+import com.dewijones92.totum.data.targets.offersSwitchOff
 import com.dewijones92.totum.data.targets.volumeWording
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.SendingInFull
@@ -209,7 +210,7 @@ private fun TargetPowerLine(targets: TargetsRepository, state: TargetState) {
 
 @Composable
 private fun TargetSwitchOffButton(targets: TargetsRepository, state: TargetState) {
-    if (state.canSwitchOff && state.power != TargetPower.ASLEEP) {
+    if (state.offersSwitchOff) {
         TextButton(onClick = { targets.switchOff(state.target.id) }) {
             Text(stringResource(R.string.target_switch_off))
         }

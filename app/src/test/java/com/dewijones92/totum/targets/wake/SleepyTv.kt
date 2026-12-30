@@ -25,6 +25,7 @@ import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.targets.InMemoryPlayOn
 import com.dewijones92.totum.targets.InMemoryTargetColours
 import com.dewijones92.totum.targets.TargetsRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -54,6 +55,15 @@ internal class SleepyTv(loaded: List<String> = emptyList()) : TargetsApi {
         canSwitchOff = true,
     )
 
+    /** Other devices of the same house. */
+    var others = emptyList<TargetState>()
+
+    /** What the home server says instead of doing it. */
+    var refusal: HomeAnswer.No? = null
+
+    /** What a switch off waits for. */
+    var switchesOffAfter: CompletableDeferred<Unit>? = null
+
     /** What was sent, in order. */
     val sent = mutableListOf<String>()
     var reads = 0
@@ -63,11 +73,12 @@ internal class SleepyTv(loaded: List<String> = emptyList()) : TargetsApi {
 
     override suspend fun targets(): HomeAnswer<TargetsAnswer> {
         reads++
-        return HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+        return HomeAnswer.Ok(TargetsAnswer(listOf(tv) + others))
     }
 
     override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> {
         sent += "${request.mode} ${request.items.joinToString { it.itemId }}"
+        refusal?.let { return it }
         val added = request.items.map { TargetEntry(it) }
         if (request.needsTheDeviceOn(tv)) {
             comesOn()
@@ -81,7 +92,10 @@ internal class SleepyTv(loaded: List<String> = emptyList()) : TargetsApi {
     override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {
         sent += control.action.name
         if (control.needsTheDeviceOn) comesOn()
-        if (control.action == TargetAction.SWITCH_OFF) tv = afterSwitchOff(tv)
+        if (control.action == TargetAction.SWITCH_OFF) {
+            switchesOffAfter?.await()
+            tv = afterSwitchOff(tv)
+        }
         return HomeAnswer.Ok(tv)
     }
 

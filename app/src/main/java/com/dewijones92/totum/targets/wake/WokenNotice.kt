@@ -48,8 +48,10 @@ internal class WorkManagerLaterLook(private val context: Context) : LaterLook {
 
     override fun notNeeded(id: String) {
         WorkManager.getInstance(context).cancelUniqueWork(nameOf(id))
-        WokenNotice(context).clear(id)
+        clearNotice(id)
     }
+
+    override fun clearNotice(id: String) = WokenNotice(context).clear(id)
 
     private fun nameOf(id: String) = "woken:$id"
 }
@@ -57,10 +59,10 @@ internal class WorkManagerLaterLook(private val context: Context) : LaterLook {
 class WokenLookWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val (id, label) = inputData.device() ?: return Result.failure()
-        val idle = (applicationContext as TotumApplication).container.targets.isOnForNothing(id)
-        Diag.log(TAG, "$id: looked at some minutes after it was woken from away: on for nothing=${idle ?: "not known"}")
-        if (idle == null && runAttemptCount < LOOKS_AT_MOST - 1) return Result.retry()
-        if (idle == true) WokenNotice(applicationContext).stillOn(id, label)
+        val onFor = (applicationContext as TotumApplication).container.targets.whatItIsOnFor(id)
+        Diag.log(TAG, "$id: looked at some minutes after it was woken from away: on for ${onFor ?: "not known"}")
+        if (onFor == null && runAttemptCount < LOOKS_AT_MOST - 1) return Result.retry()
+        if (onFor == OnFor.NOTHING) WokenNotice(applicationContext).stillOn(id, label)
         return Result.success()
     }
 
@@ -73,8 +75,15 @@ class WokenLookWorker(context: Context, params: WorkerParameters) : CoroutineWor
 class SwitchOffWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val (id, label) = inputData.device() ?: return Result.failure()
-        val why = (applicationContext as TotumApplication).container.targets.switchOffNow(id)
-        WokenNotice(applicationContext).answered(id, label, why)
+        val tappedMsAgo = System.currentTimeMillis() - inputData.getLong(TAPPED_AT, 0)
+        val targets = (applicationContext as TotumApplication).container.targets
+        val notice = WokenNotice(applicationContext)
+        when (val came = targets.switchOffFromItsNotice(id, tappedMsAgo)) {
+            OffFromTheNotice.Off -> notice.off(id, label)
+            is OffFromTheNotice.NotOff -> notice.notOff(id, label, came.why)
+            OffFromTheNotice.InUse -> notice.inUse(id, label)
+            OffFromTheNotice.AskAgain -> notice.stillOn(id, label)
+        }
         return Result.success()
     }
 }
@@ -88,7 +97,7 @@ class SwitchOffReceiver : BroadcastReceiver() {
         val work = OneTimeWorkRequestBuilder<SwitchOffWorker>()
             .setConstraints(NEEDS_THE_NET)
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .setInputData(about(id, label))
+            .setInputData(about(id, label, tappedAtMs = System.currentTimeMillis()))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork("switch-off:$id", ExistingWorkPolicy.KEEP, work)
     }
@@ -107,19 +116,24 @@ internal class WokenNotice(private val context: Context) {
     fun switchingOff(id: String, label: String) = show(id) {
         setContentTitle(context.getString(R.string.ops_switch_off_target, label))
         setProgress(0, 0, true)
-        setTimeoutAfter(SWITCHING_FOR_AT_MOST_MS)
+        setTimeoutAfter(A_TAP_COUNTS_FOR_MS)
     }
 
-    fun answered(id: String, label: String, why: String?) = show(id) {
-        if (why == null) {
-            setContentTitle(context.resources.getQuantityString(R.plurals.ops_switch_off_done, 1, 1, label))
-            setTimeoutAfter(SAID_FOR_MS)
-        } else {
-            setContentTitle(context.getString(R.string.woken_notice_title, label))
-            setContentText(why)
-            setStyle(NotificationCompat.BigTextStyle().bigText(why))
-            addAction(0, context.getString(R.string.woken_notice_off), offIntent(id, label))
-        }
+    fun off(id: String, label: String) = show(id) {
+        setContentTitle(context.resources.getQuantityString(R.plurals.ops_switch_off_done, 1, 1, label))
+        setTimeoutAfter(SAID_FOR_MS)
+    }
+
+    fun notOff(id: String, label: String, why: String) = show(id) {
+        setContentTitle(context.getString(R.string.woken_notice_title, label))
+        setContentText(why)
+        setStyle(NotificationCompat.BigTextStyle().bigText(why))
+        addAction(0, context.getString(R.string.woken_notice_off), offIntent(id, label))
+    }
+
+    fun inUse(id: String, label: String) = show(id) {
+        setContentTitle(context.getString(R.string.woken_notice_title, label))
+        setContentText(context.getString(R.string.woken_notice_in_use))
     }
 
     fun clear(id: String) = manager.clear(keyOf(id))
@@ -169,16 +183,17 @@ internal class WokenNotice(private val context: Context) {
     private companion object {
         const val CHANNEL = "woken_devices"
         const val SAID_FOR_MS = 60_000L
-        const val SWITCHING_FOR_AT_MOST_MS = 5 * 60_000L
     }
 }
 
 private val NEEDS_THE_NET = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-private fun about(id: String, label: String): Data = Data.Builder().putString(ID, id).putString(LABEL, label).build()
+private fun about(id: String, label: String, tappedAtMs: Long = 0): Data =
+    Data.Builder().putString(ID, id).putString(LABEL, label).putLong(TAPPED_AT, tappedAtMs).build()
 
 private fun Data.device(): Pair<String, String>? = getString(ID)?.let { it to (getString(LABEL) ?: it) }
 
 private const val ID = "id"
 private const val LABEL = "label"
+private const val TAPPED_AT = "tappedAt"
 private const val TAG = "wake"

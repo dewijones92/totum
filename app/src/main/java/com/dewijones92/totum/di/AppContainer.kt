@@ -1374,8 +1374,9 @@ class DefaultAppContainer(
                 childHasIt = { kidLock.locked.value },
                 words = ContextWakeWords(context),
                 tell = { teller.failed(it, "targets") },
+                nowMs = SystemClock::elapsedRealtime,
             ),
-            WayBack(WorkManagerLaterLook(context)),
+            WayBack(WorkManagerLaterLook(context), SystemClock::elapsedRealtime),
         )
     }
 
@@ -1397,6 +1398,7 @@ class DefaultAppContainer(
             resumePointMs = ::resumePointFor,
             handOver = resolveHandOver::offer,
             phoneFiles = homeWifi,
+            nowMs = SystemClock::elapsedRealtime,
             playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
             playCursor = PrefsPlayCursor(context, appPreferences.settings.value.homeServerBase),
             known = KnownItems.inOrder(

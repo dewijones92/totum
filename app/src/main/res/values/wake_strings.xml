@@ -30,5 +30,6 @@
     <string name="woken_channel">Devices you woke from away</string>
     <string name="woken_notice_title">💡 %1$s is still on</string>
     <string name="woken_notice_text">⏱️ You woke it a while ago, and nothing plays on it.</string>
+    <string name="woken_notice_in_use">▶️ Something plays on it now, so it was left on.</string>
     <string name="woken_notice_off">🔌 Switch it off</string>
 </resources>

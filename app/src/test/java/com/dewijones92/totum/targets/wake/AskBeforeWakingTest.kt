@@ -3,11 +3,20 @@ package com.dewijones92.totum.targets.wake
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.targets.QueueMode
+import com.dewijones92.totum.data.targets.SleepKind
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetPower
+import com.dewijones92.totum.data.targets.TargetSleepAsk
+import com.dewijones92.totum.domain.PhoneMediaEntry
+import com.dewijones92.totum.domain.PhoneMediaIds
+import com.dewijones92.totum.domain.PhoneMediaKind
+import com.dewijones92.totum.domain.toPlayableOrNull
+import com.dewijones92.totum.treat.TreatContent
+import com.dewijones92.totum.treat.playTreat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -49,6 +58,9 @@ class AskBeforeWakingTest {
         Way("Previous", "PREVIOUS", WakeReason.Plays("Episode a")) { targets.command(TV, TargetAction.PREVIOUS) },
         Way("a tap on an item of its queue", "JUMP", WakeReason.Plays("Episode b")) {
             targets.act(TV, TargetControl(TargetAction.JUMP, itemId = "b"))
+        },
+        Way("shown on it from the photo viewer", "REPLACE c", WakeReason.Plays("Episode c")) {
+            test.backgroundScope.launch { targets.playOnly(TV, listOf(sleepyItem("c")), null, "a photo") }
         },
         Way("play this one now", "EDIT", WakeReason.Plays("Episode b")) {
             targets.act(TV, TargetControl(TargetAction.EDIT, edit = QueueEdit.PlayInstead("b")))
@@ -98,6 +110,7 @@ class AskBeforeWakingTest {
 
             assertEquals(way.name, emptyList<String>(), pi.sent)
             assertEquals(way.name, TargetPower.ASLEEP, targets.targets.value.single().power)
+            assertEquals("${way.name}: its queue is the one in view", TV, targets.selected.value)
             assertEquals(way.name, emptyList<String>(), playedHere)
             assertNull(way.name, question)
             assertNull(way.name, targets.problem.value)
@@ -134,10 +147,33 @@ class AskBeforeWakingTest {
         val phone = PhoneByASleepyTv()
         phone.test.runTest {
             phone.targets.refresh("test")
-            phone.targets.playOnly(TV, listOf(sleepyItem("c")), null, "a treat")
+            val treat = TreatContent("A treat", listOf(sleepyItem("c")), null, null)
+            phone.targets.playTreat(TV, treat, TargetSleepAsk(SleepKind.AFTER_TIME, seconds = 60))
 
             assertNull(phone.question)
             assertEquals(listOf("REPLACE c"), phone.pi.sent)
+        }
+    }
+
+    @Test
+    fun `a file of this phone that no device can fetch from here is refused before anything is asked or woken`() {
+        val file = PhoneMediaEntry(
+            kind = PhoneMediaKind.VIDEO,
+            key = PhoneMediaIds.keyOf("42", "/storage/emulated/0/Movies/a.mp4"),
+            title = "a",
+            path = "/storage/emulated/0/Movies/a.mp4",
+            uri = "content://media/external/video/media/42",
+        ).toPlayableOrNull()!!
+        val phone = PhoneByASleepyTv()
+        phone.test.runTest {
+            phone.targets.refresh("test")
+            phone.targets.restoreLastUsed(TV)
+            phone.targets.take(listOf(sleepyItem("c"), file), QueueMode.PLAY, null, null)
+
+            assertNull(phone.question)
+            assertEquals(emptyList<String>(), phone.pi.sent)
+            assertEquals(emptyList<String>(), phone.offered)
+            assertEquals("it plays here instead", listOf("c", file.item.id.value), phone.playedHere)
         }
     }
 

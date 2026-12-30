@@ -58,6 +58,7 @@ import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.connection
 import com.dewijones92.totum.data.targets.markLabel
+import com.dewijones92.totum.data.targets.offersSwitchOff
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbyDropdownItems
@@ -133,7 +134,7 @@ private fun InUseTargetChips(
     val power = states.associate { it.target.id to it.power }
     val connection = states.associate { it.target.id to it.connection }
     val chipStates = stateLines(states)
-    val switchable = states.filter { it.canSwitchOff && it.power != TargetPower.ASLEEP }.map { it.target.id }.toSet()
+    val switchable = states.filter { it.offersSwitchOff }.map { it.target.id }.toSet()
     inUse.forEach { target ->
         ColouredChip(
             targets = targets,

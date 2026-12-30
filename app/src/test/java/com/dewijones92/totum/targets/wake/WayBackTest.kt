@@ -13,12 +13,18 @@ class WayBackTest {
 
     private val later = object : LaterLook {
         val planned = mutableSetOf<String>()
+        val cleared = mutableListOf<String>()
         override fun lookLater(woken: Woken) {
             planned += woken.id
         }
 
         override fun notNeeded(id: String) {
             planned -= id
+            clearNotice(id)
+        }
+
+        override fun clearNotice(id: String) {
+            cleared += id
         }
     }
     private var now = 0L
@@ -54,10 +60,70 @@ class WayBackTest {
     }
 
     @Test
-    fun `something that plays there ends it, and the later look with it`() {
+    fun `something that plays there ends it, and the later look stands, as it may stop again soon`() {
         wokenAndAwake()
 
         wayBack.seen(listOf(on.copy(playing = true)))
+
+        assertFalse(offeredWith(null))
+        assertEquals(setOf("tv"), later.planned)
+    }
+
+    @Test
+    fun `what plays on a stick shown on it plays there too`() {
+        val stick = TargetState(Target("stick", "The stick", TargetKind.TV), playing = true, shownOn = "tv")
+        wokenAndAwake()
+
+        wayBack.seen(listOf(on, stick))
+
+        assertFalse(offeredWith(null))
+    }
+
+    @Test
+    fun `woken for something that is starting it is not offered on its own page yet, and is when that failed`() {
+        wayBack.sent(asleep, fromAway = true)
+        wayBack.seen(listOf(on.copy(starting = true)))
+        assertFalse(offeredWith("tv"))
+        assertTrue("somebody who left it can take it back all the time", offeredWith(null))
+
+        wayBack.seen(listOf(on))
+
+        assertTrue(offeredWith("tv"))
+        assertEquals(setOf("tv"), later.planned)
+    }
+
+    @Test
+    fun `a notice that outlived its way back goes with a switch off in the app`() {
+        wokenAndAwake()
+        now = WayBack.SHOWN_FOR_MS + 1
+        wayBack.seen(listOf(on))
+        assertEquals(emptyList<String>(), later.cleared)
+
+        wayBack.switchedOff("tv")
+
+        assertEquals(listOf("tv"), later.cleared)
+    }
+
+    @Test
+    fun `a notice goes once when the device sleeps or something plays there, also in a new process`() {
+        listOf(asleep, on.copy(playing = true)).forEach { untrue ->
+            later.cleared.clear()
+            val newProcess = WayBack(later) { now }
+
+            repeat(2) { newProcess.seen(listOf(untrue)) }
+            assertEquals(listOf("tv"), later.cleared)
+
+            newProcess.seen(listOf(on))
+            assertEquals("still true, so it stays", listOf("tv"), later.cleared)
+        }
+    }
+
+    @Test
+    fun `what was refused is forgotten, and a wake sent again is not a new one`() {
+        assertTrue(wayBack.sent(asleep, fromAway = true))
+        assertFalse(wayBack.sent(asleep, fromAway = true))
+
+        wayBack.refused("tv")
 
         assertFalse(offeredWith(null))
         assertEquals(emptySet<String>(), later.planned)

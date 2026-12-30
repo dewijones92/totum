@@ -142,29 +142,42 @@ class SendToTargetTest {
         assertTrue(pi.queued.isEmpty())
     }
 
+    private suspend fun TestScope.sentToASleepingTvAndAnswered(answer: WakeAnswer) {
+        atHome = false
+        val asleep = TargetState(Target("lg-tv", "LG TV", TargetKind.TV), power = TargetPower.ASLEEP)
+        pi.reads += listOf(asleep, asleep)
+        targets.refresh("test")
+        backgroundScope.launch { targets.wakes.gate.question.collect {} }
+        queue.playAll(listOf(episode("a"), episode("b")))
+        runCurrent()
+
+        send.send("lg-tv")
+        runCurrent()
+        val asked = checkNotNull(targets.wakes.gate.question.value)
+        assertEquals(WakeReason.Plays("Episode a"), asked.reason)
+        assertTrue("no strip says it is being sent", operations.running.value.isEmpty())
+        targets.wakes.gate.answer(asked, answer)
+        runCurrent()
+
+        assertTrue(pi.queued.isEmpty())
+        assertEquals(listOf("a", "b"), queued())
+        assertTrue("it plays on here", controller.state.value?.wantsToPlay == true)
+    }
+
     @Test
     fun `a device that sleeps is asked about before anything leaves the phone, and a no keeps all of it here`() =
         runTest(dispatcher) {
-            atHome = false
-            val asleep = TargetState(Target("lg-tv", "LG TV", TargetKind.TV), power = TargetPower.ASLEEP)
-            pi.reads += listOf(asleep, asleep)
-            targets.refresh("test")
-            backgroundScope.launch { targets.wakes.gate.question.collect {} }
-            queue.playAll(listOf(episode("a"), episode("b")))
-            runCurrent()
+            sentToASleepingTvAndAnswered(WakeAnswer.CANCEL)
 
-            send.send("lg-tv")
-            runCurrent()
-            val asked = checkNotNull(targets.wakes.gate.question.value)
-            assertEquals(WakeReason.Plays("Episode a"), asked.reason)
-            assertTrue("no strip says it is being sent", operations.running.value.isEmpty())
-            targets.wakes.gate.answer(asked, WakeAnswer.CANCEL)
-            runCurrent()
-
-            assertTrue(pi.queued.isEmpty())
-            assertEquals(listOf("a", "b"), queued())
-            assertTrue("it plays on here", controller.state.value?.wantsToPlay == true)
+            assertNull(targets.selected.value)
         }
+
+    @Test
+    fun `only its queue opens the queue of the device, and everything stays and plays here`() = runTest(dispatcher) {
+        sentToASleepingTvAndAnswered(WakeAnswer.ONLY_OPEN)
+
+        assertEquals("lg-tv", targets.selected.value)
+    }
 
     @Test
     fun `what plays and the rest of its group go to the target from the second it was at, and leave the phone`() =
