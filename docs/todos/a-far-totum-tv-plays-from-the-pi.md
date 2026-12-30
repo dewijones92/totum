@@ -1,11 +1,11 @@
 ---
 title: A far Totum TV plays its own queue from the Pi
 kind: todo
-status: open — step 1 is being built; the gate and the Pi's part are written, nothing is deployed
+status: open — step 1 is being built; the gate and the Pi's part run, and no phone can let a TV in yet
 area: casting/pi
 priority: high
 requested: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # A far Totum TV plays its own queue from the Pi
@@ -15,10 +15,10 @@ The decisions are in [ADR 332](../adr/0332-a-totum-tv-away-from-home-plays-its-o
 
 1. **Sound from the Pi with the tablet off**
    - ✅ The gate: a TV's own token, which opens only its own calls and streams.
-   - ✅ The Pi: `/tv/<id>/…`, the TV as a target, patience for a line that drops. Not deployed.
-   - ✅ Mine or a visit, on the gate and the Pi: a visit ends by itself after 24 hours, or 6 quiet ones. Not deployed.
-   - ⏳ The same for today's pairing without the Pi, on the phone and on the TV: the question with two answers, the end, the TV that clears
-     itself, and "👋 Forget everything here" on the TV.
+   - ✅ The Pi: `/tv/<id>/…`, the TV as a target, patience for a line that drops.
+   - ✅ Mine or a visit, on the gate and the Pi: a visit ends by itself after 24 hours, or 6 quiet ones.
+   - ✅ The same for today's pairing without the Pi, on the phone and on the TV: the question with two answers, the end, the TV that clears
+     itself, and "👋 Forget everything here" on the TV ([ADR 353](../adr/0353-a-visited-tv-forgets-the-phone-by-itself.md)).
    - ⏳ Totum TV: the home line beside the phone's session, and more sound kept in hand.
    - ⏳ Handing address and token from the phone to the TV, sealed.
    - ⏳ The phone: one row for the TV, also away from home; the TVs that were let in as rows of "📱 My devices" (ADR 341), with "Stay longer" and
@@ -28,7 +28,7 @@ The decisions are in [ADR 332](../adr/0332-a-totum-tv-away-from-home-plays-its-o
    the film's sound and says why.
 4. Later: photos, and a receiver that is not ours.
 
-## To do on the Pi, after asking Dewi
+## On the Pi
 
-- nginx needs no change (its running settings were read on 29 Dec 2026).
-- Back up `/var/lib/totum-auth`, then update and restart `totum-auth`. `totum-fetch` updates itself.
+- ✅ `totum-auth` was updated on 30 Dec 2026, after a backup of its data and Dewi's yes. A made-up TV could open its own door and
+  nothing else, and was refused everywhere once it was removed. `totum-fetch` updated itself, and nginx needed no change.
