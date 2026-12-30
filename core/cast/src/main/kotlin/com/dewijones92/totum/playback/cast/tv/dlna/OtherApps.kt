@@ -127,6 +127,11 @@ public class OtherApps internal constructor(
         if (held?.sender?.address == sender.address) letGo()
     }
 
+    internal fun forgetAll() {
+        memory.allowed().forEach(::forget)
+        letGo()
+    }
+
     public fun letGo() {
         halt(shown = false)
         synchronized(lock) { held = null }

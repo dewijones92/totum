@@ -3,7 +3,6 @@ package com.dewijones92.totum.cli.serve.targets
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.targets.KeepAwake
 import com.dewijones92.totum.data.targets.NoCaptions
-import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
@@ -14,6 +13,7 @@ import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.VolumeMode
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.SendingRecorder
 

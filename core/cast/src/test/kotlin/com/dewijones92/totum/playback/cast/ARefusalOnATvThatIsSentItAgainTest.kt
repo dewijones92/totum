@@ -118,4 +118,17 @@ class ARefusalOnATvThatIsSentItAgainTest {
         assertEquals(Reason.ADDRESS_RAN_OUT, server.sourceTrouble("yt")?.reason)
         assertNull("and no refusal", server.refusedThere("yt"))
     }
+
+    @Test
+    fun `sent again for a boost its sound still goes alone, and started afresh it has a picture again`() {
+        while (sentAndAskedFor().isNotEmpty() && server.refusedThere("yt") != "sound only") Unit
+        assertFalse("mimeType=\"video/" in sentAndAskedFor())
+
+        repeat(2) {
+            server.sameAgain("yt")
+            assertFalse("boost $it", "mimeType=\"video/" in sentAndAskedFor())
+        }
+
+        assertTrue("mimeType=\"video/" in sentAndAskedFor())
+    }
 }
