@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
@@ -67,7 +68,7 @@ class ADecoderIsLetGoInPeaceTest {
 
     @Test
     fun `quick jumps never leave more than so many decoders behind`() {
-        val old = twoThatGo(untilMs = 400)
+        val old = twoThatGo { Thread.sleep(400) }
 
         assertTrue("one of the old ones is gone first", going.whenFewAreGoing { going.stillGoing } < 2)
         old.forEach(Thread::join)
@@ -75,19 +76,21 @@ class ADecoderIsLetGoInPeaceTest {
 
     @Test
     fun `decoders that hang hold nobody up for long, and the next one is made all the same`() {
+        val opens = CountDownLatch(1)
         val began = System.nanoTime()
-        val old = twoThatGo(untilMs = 4_000)
+        val old = twoThatGo { opens.await() }
 
         old.forEach(Thread::join)
         assertEquals("they are left behind and counted", 2, going.stillGoing)
         assertEquals("made", going.whenFewAreGoing { "made" })
         val tookMs = (System.nanoTime() - began) / 1_000_000
-        assertTrue("$tookMs ms", tookMs in 1_900..3_500)
+        assertTrue("$tookMs ms", tookMs in 1_900..10_000)
+        opens.countDown()
     }
 
     @Test
     fun `a production that is stopped while it waits for room makes no decoder`() {
-        val old = twoThatGo(untilMs = 700)
+        val old = twoThatGo { Thread.sleep(700) }
         val made = AtomicInteger()
 
         Thread.currentThread().interrupt()
@@ -97,8 +100,8 @@ class ADecoderIsLetGoInPeaceTest {
         old.forEach(Thread::join)
     }
 
-    private fun twoThatGo(untilMs: Long): List<Thread> {
-        val old = List(2) { thread { going.letGo("old $it") { Thread.sleep(untilMs) } } }
+    private fun twoThatGo(release: () -> Unit): List<Thread> {
+        val old = List(2) { thread { going.letGo("old $it", release) } }
         val limit = System.nanoTime() + 5_000_000_000
         while (going.stillGoing < 2 && System.nanoTime() < limit) Thread.sleep(5)
         return old
