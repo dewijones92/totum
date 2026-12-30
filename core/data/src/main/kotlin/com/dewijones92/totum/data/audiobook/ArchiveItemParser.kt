@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.audiobook
 
+import com.dewijones92.totum.common.ClockText
 import com.dewijones92.totum.common.NaturalOrder
 import com.dewijones92.totum.data.rss.ParsedEpisode
 import com.dewijones92.totum.data.rss.ParsedFeed
@@ -17,7 +18,6 @@ public object ArchiveItemParser {
 
     private val SPEECH_FORMATS = listOf("64Kbps MP3", "VBR MP3", "128Kbps MP3", "MP3", "Ogg Vorbis")
 
-    private const val SECONDS_A_MINUTE = 60
 
     private class File(val name: String, val format: String?, val title: String?, val track: Int?, val length: String?)
 
@@ -67,17 +67,7 @@ public object ArchiveItemParser {
         )
     }
 
-    private fun lengthOf(text: String): Duration? {
-        val parts = text.split(':')
-        val seconds = if (parts.size == 1) {
-            text.toDoubleOrNull()
-        } else {
-            parts.map { it.toDoubleOrNull() ?: return null }.fold(
-                0.0
-            ) { total, part -> total * SECONDS_A_MINUTE + part }
-        }
-        return seconds?.takeIf { it > 0 }?.seconds
-    }
+    private fun lengthOf(text: String): Duration? = ClockText.seconds(text)?.takeIf { it > 0 }?.seconds
 
     private fun JsonObject.toFile(): File? = File(
         name = archiveText("name") ?: return null,

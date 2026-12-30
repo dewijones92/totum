@@ -105,6 +105,13 @@ class TranscriptParserTest {
     }
 
     @Test
+    fun `signs for the direction of writing are not shown as words`() {
+        val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n&rlm;A boat&lrm;\n"
+
+        assertEquals("A boat", TranscriptParser.parse(vtt, TranscriptFormat.VTT).single().text)
+    }
+
+    @Test
     fun `a malformed json transcript gives no lines rather than crashing, and lines are put in time order`() {
         assertEquals(
             emptyList<Cue>(),

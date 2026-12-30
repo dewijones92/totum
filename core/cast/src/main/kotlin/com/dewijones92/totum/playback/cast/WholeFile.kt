@@ -85,5 +85,3 @@ private class OnTheWeb(
         }
     }
 }
-
-internal fun isYouTubes(address: String): Boolean = address.contains("googlevideo.com")

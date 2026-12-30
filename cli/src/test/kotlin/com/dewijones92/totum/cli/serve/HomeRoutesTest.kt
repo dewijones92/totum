@@ -147,6 +147,17 @@ class HomeRoutesTest {
         assertEquals(404, call("GET", "/files?id=other").statusCode())
     }
 
+    @Test
+    fun `an odd way to ask for a part is answered as everywhere else, and an empty file is never a finished one`() {
+        val loud = call("GET", "/files?id=canonical-id", range = "Bytes = 10-19")
+        assertEquals(206, loud.statusCode())
+        assertArrayEquals(file.readBytes().copyOfRange(10, 20), loud.body())
+        assertEquals(200, call("GET", "/files?id=canonical-id", range = "bytes=20-10").statusCode())
+
+        file.writeBytes(ByteArray(0))
+        assertEquals(416, call("GET", "/files?id=canonical-id").statusCode())
+    }
+
     @Test(timeout = 10_000)
     fun `a file being read slowly does not hold up anything else`() {
         file.writeBytes(ByteArray(64 * 1024 * 1024))

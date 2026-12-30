@@ -13,6 +13,7 @@ import android.telephony.TelephonyManager
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.data.home.DeviceFacts
 import com.dewijones92.totum.downloads.freeSpaceForDownloads
+import com.dewijones92.totum.playback.cast.WifiLanNetwork
 import java.net.Inet4Address
 import java.util.Locale
 import java.util.TimeZone
@@ -63,13 +64,7 @@ private fun networkOf(context: Context): String {
 /** Its address on the Wi-Fi it is on. A VPN's own address is not one, and neither is one that the internet can see. */
 private fun homeAddressOf(context: Context): String {
     val networks = context.getSystemService(ConnectivityManager::class.java) ?: return ""
-
-    @Suppress("DEPRECATION")
-    val wifi = networks.allNetworks.firstOrNull { network ->
-        val can = networks.getNetworkCapabilities(network)
-        can?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
-            !can.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-    } ?: return ""
+    val wifi = WifiLanNetwork.activeWifiNetwork(context) ?: return ""
     return networks.getLinkProperties(wifi)?.linkAddresses.orEmpty().map { it.address }
         .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress.orEmpty()
 }

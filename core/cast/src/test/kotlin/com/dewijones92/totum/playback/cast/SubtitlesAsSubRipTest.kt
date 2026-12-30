@@ -36,4 +36,11 @@ class SubtitlesAsSubRipTest {
             SubtitleFiles.subRipOf(vtt),
         )
     }
+
+    @Test
+    fun `an apostrophe written as a number reaches the TV as an apostrophe`() {
+        val vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\nIt&#39;s &quot;here&quot;&lrm;\n"
+
+        assertEquals("1\n00:00:01,000 --> 00:00:02,000\nIt's \"here\"\n", SubtitleFiles.subRipOf(vtt))
+    }
 }

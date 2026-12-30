@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.transcript
 
+import com.dewijones92.totum.common.MarkupText
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.Timed
 import com.dewijones92.totum.common.indexAt
@@ -48,7 +49,7 @@ public object TranscriptParser {
             val text = StringBuilder()
             i++
             while (continuesCue(lines, i)) {
-                val clean = decode(lines[i].replace(tags, "")).trim()
+                val clean = MarkupText.plain(lines[i].replace(tags, "")).trim()
                 if (clean.isNotEmpty()) text.append(if (text.isEmpty()) clean else " $clean")
                 i++
             }
@@ -59,10 +60,6 @@ public object TranscriptParser {
 
     private fun continuesCue(lines: List<String>, i: Int): Boolean =
         i < lines.size && lines[i].isNotEmpty() && timing.find(lines[i]) == null && !isCueNumber(lines, i)
-
-    private fun decode(text: String): String = ENTITIES.entries.fold(
-        text
-    ) { acc, (entity, char) -> acc.replace(entity, char) }
 
     private fun isCueNumber(lines: List<String>, i: Int): Boolean =
         lines[i].trim().all { it.isDigit() } && lines.getOrNull(i + 1)?.let { timing.find(it) } != null
@@ -114,14 +111,6 @@ public object TranscriptParser {
     }
 
     private const val MS = 1_000.0
-    private val ENTITIES = linkedMapOf(
-        "&lt;" to "<",
-        "&gt;" to ">",
-        "&quot;" to "\"",
-        "&#39;" to "'",
-        "&nbsp;" to " ",
-        "&amp;" to "&",
-    )
     private const val ROLLING_MS = 3_000L
     private const val HMS_PARTS = 3
     private const val SECONDS_PER_HOUR = 3_600

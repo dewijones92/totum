@@ -661,8 +661,8 @@ public class CastStreamServer(
             try {
                 when {
                     !url.startsWith("http") -> localFile(File(pathOf(url)))
-                    AddressSays.isYouTubes(url) && chooseRung(url) -> Unit
-                    AddressSays.isYouTubes(url) ->
+                    isYouTubes(url) && chooseRung(url) -> Unit
+                    isYouTubes(url) ->
                         layout = StreamLayouts.probe { span -> Upstream.bytes(url, span) }
                             .takeIf { shows(it.codecs, it.height, it.container) }
                     else -> remoteFile(url)

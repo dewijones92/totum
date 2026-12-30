@@ -1,5 +1,7 @@
 package com.dewijones92.totum.innertube.player
 
+import com.dewijones92.totum.common.MarkupText
+
 public data class LiveHead(val sequence: Long, val streamMs: Long)
 
 public object LiveDash {
@@ -62,7 +64,7 @@ $representations
         append("</SegmentTemplate>\n</Representation>")
     }
 
-    private fun xml(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
+    private fun xml(s: String): String = MarkupText.escape(s)
 
     private val CODECS = Regex("""codecs="([^"]+)"""")
     private const val MICROS = 1_000_000L

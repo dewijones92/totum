@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.control
 
+import com.dewijones92.totum.common.MarkupText
 import com.dewijones92.totum.common.SafeXml
 import org.w3c.dom.Document
 import org.w3c.dom.Element
@@ -113,18 +114,7 @@ public object UpnpXml {
         (0 until from.childNodes.length).map { from.childNodes.item(it) }.filter { it.nodeType == Node.ELEMENT_NODE }
             .map { it as Element }
 
-    public fun escape(text: String): String = buildString {
-        text.forEach {
-            when (it) {
-                '&' -> append("&amp;")
-                '<' -> append("&lt;")
-                '>' -> append("&gt;")
-                '"' -> append("&quot;")
-                '\'' -> append("&apos;")
-                else -> append(it)
-            }
-        }
-    }
+    public fun escape(text: String): String = MarkupText.escape(text)
 }
 
 public class UpnpSoap(private val http: UpnpHttp) {

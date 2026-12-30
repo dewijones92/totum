@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.MarkupText
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -129,8 +130,7 @@ internal class LiveAsHls private constructor(
         }
 
         private fun String.value(name: String): String? =
-            Regex("""\b$name="([^"]*)"""").find(this)?.groupValues?.get(1)?.replace("&quot;", "\"")
-                ?.replace("&lt;", "<")?.replace("&amp;", "&")
+            Regex("""\b$name="([^"]*)"""").find(this)?.groupValues?.get(1)?.let(MarkupText::plain)
     }
 }
 

@@ -136,7 +136,7 @@ class ArchiveBooksTest {
     fun `chapters with no track numbers anywhere play in natural name order`() {
         val body = """{"metadata": {"identifier": "x", "title": "X"}, "files": [
             {"name": "part 10.mp3", "format": "VBR MP3", "length": "61"},
-            {"name": "part 2.mp3", "format": "VBR MP3", "length": "1:01:01"},
+            {"name": "part 2.mp3", "format": "VBR MP3", "length": " 1:01:01 "},
             {"name": "part 1.mp3", "format": "VBR MP3"}
         ]}"""
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.ShortSound
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -73,6 +74,7 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
     private val plays = MutableStateFlow(false)
     override val saying: StateFlow<Clip?> = said.asStateFlow()
     override val sounding: StateFlow<Boolean> = plays.asStateFlow()
+    private val sound = ShortSound(SPOKEN)
     private val turns = SoundsInTurn(::play, ::made, MediaPlayer::release, said, plays)
 
     override fun say(clips: List<Clip>, after: ShortArray?) = turns.say(clips, after)
@@ -104,23 +106,14 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
         }.onFailure { Diag.warn(KidsCorner.TAG, "could not play the clip ${clip.key}", it) }.getOrNull()
     }
 
-    private fun started(what: String, open: MediaPlayer.() -> Unit): Result<MediaPlayer> {
-        val made = MediaPlayer()
-        return runCatching {
-            made.apply {
-                setAudioAttributes(SPOKEN)
-                open()
-                setOnCompletionListener(turns::over)
-                setOnErrorListener { stopped, error, extra ->
-                    Diag.warn(KidsCorner.TAG, "$what stopped: what=$error extra=$extra")
-                    turns.over(stopped)
-                    true
-                }
-                prepare()
-                start()
-            }
-        }.onFailure { made.release() }
-    }
+    private fun started(what: String, open: MediaPlayer.() -> Unit): Result<MediaPlayer> = sound.start(
+        open,
+        over = turns::over,
+        broken = { stopped, error, extra ->
+            Diag.warn(KidsCorner.TAG, "$what stopped: what=$error extra=$extra")
+            turns.over(stopped)
+        },
+    )
 
     companion object {
         val SPOKEN: AudioAttributes = AudioAttributes.Builder()

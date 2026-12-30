@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.MarkupText
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -16,7 +17,7 @@ internal class LiveRelay(
     private val heads = ConcurrentHashMap<Int, ByteArray>()
 
     val manifest: String = MEDIA.replace(manifest) { found ->
-        bases += found.groupValues[1].replace("&amp;", "&")
+        bases += MarkupText.plain(found.groupValues[1])
         "media=\"live/${bases.size - 1}/\$Number\$\""
     }
 

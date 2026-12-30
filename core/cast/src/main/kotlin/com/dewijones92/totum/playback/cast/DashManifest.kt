@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.MarkupText
 import com.dewijones92.totum.domain.LinkCarries
 
 public sealed interface CastAudio {
@@ -126,7 +127,7 @@ $template
 
     public fun duration(ms: Long): String = "PT%d.%03dS".format(ms / Http.MILLIS, ms % Http.MILLIS)
 
-    private fun xml(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
+    private fun xml(s: String): String = MarkupText.escape(s)
 
     private const val XML_HEAD = "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
     private const val PROFILES = "urn:mpeg:dash:profile:isoff-on-demand:2011,urn:mpeg:dash:profile:isoff-live:2011"

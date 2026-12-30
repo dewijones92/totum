@@ -6,11 +6,11 @@ import com.dewijones92.totum.data.home.AccountHandover
 import com.dewijones92.totum.data.home.HomeJobRequest
 import com.dewijones92.totum.data.home.HomeJobs
 import com.dewijones92.totum.data.home.JobListTally
+import com.dewijones92.totum.playback.cast.LocalRanges
 import com.sun.net.httpserver.HttpExchange
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.serializer
 import java.io.File
-import java.io.RandomAccessFile
 
 internal class HomeRoutes(
     private val home: Home,
@@ -113,39 +113,13 @@ internal class HomeRoutes(
         )
     }
 
+    /** An empty file is refused: the phone would keep it as a finished download. */
     private fun serve(exchange: HttpExchange, file: File) {
         val length = file.length()
-        val range = RANGE.find(exchange.requestHeaders.getFirst("Range").orEmpty())
-        val first = range?.groupValues?.get(1)?.toLongOrNull()
-        val last = range?.groupValues?.get(2)?.toLongOrNull()
-        val start = first ?: last?.let { (length - it).coerceAtLeast(0) } ?: 0L
-        val end = (if (first == null) null else last)?.coerceAtMost(length - 1) ?: (length - 1)
-        if (start > end || start >= length) {
-            exchange.responseHeaders.add("Content-Range", "bytes */$length")
-            exchange.sendResponseHeaders(RANGE_NOT_SATISFIABLE, -1)
-            return
-        }
-        val count = end - start + 1
-        exchange.responseHeaders.add("Accept-Ranges", "bytes")
-        exchange.responseHeaders.add("Content-Type", "application/octet-stream")
-        if (range != null) exchange.responseHeaders.add("Content-Range", "bytes $start-$end/$length")
-        Diag.log("home", "serving ${file.name} bytes $start-$end of $length${if (range == null) "" else " (ranged)"}")
-        exchange.sendResponseHeaders(if (range == null) OK else PARTIAL, count)
-        RandomAccessFile(file, "r").use { input ->
-            input.seek(start)
-            exchange.responseBody.use { out -> copy(input, out, count) }
-        }
-    }
-
-    private fun copy(input: RandomAccessFile, out: java.io.OutputStream, count: Long) {
-        val buffer = ByteArray(BUFFER)
-        var left = count
-        while (left > 0) {
-            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), left).toInt())
-            if (read < 0) return
-            out.write(buffer, 0, read)
-            left -= read
-        }
+        val range = exchange.requestHeaders.getFirst("Range")
+        Diag.log("home", "serving ${file.name}, ${range ?: "all"} of $length bytes")
+        if (length == 0L) return exchange.sendResponseHeaders(RANGE_NOT_SATISFIABLE, -1)
+        exchange.answer(LocalRanges.reply(file, range, "application/octet-stream"))
     }
 
     private fun idOf(exchange: HttpExchange): String? =
@@ -154,14 +128,11 @@ internal class HomeRoutes(
     private companion object {
         const val OK = 200
         const val ACCEPTED = 202
-        const val PARTIAL = 206
         const val BAD_REQUEST = 400
         const val NOT_FOUND = 404
         const val LENGTH_REQUIRED = 411
         const val RANGE_NOT_SATISFIABLE = 416
         const val INSUFFICIENT_STORAGE = 507
-        const val BUFFER = 64 * 1024
-        val RANGE = Regex("""bytes=(\d*)-(\d*)""")
         val PATHS = setOf("/jobs", "/jobs/retry", "/files", "/account")
         const val ACCOUNT_ID = "account"
         const val CONFLICT = 409

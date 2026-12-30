@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaPlayer
 import androidx.annotation.RawRes
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.ShortSound
 
 sealed interface Utterance {
     data class Clip(@param:RawRes val resId: Int, val name: String) : Utterance
@@ -19,6 +20,7 @@ class AlarmVoice(
     private val queue = ArrayDeque<Pair<Utterance, Float>>()
     private var player: MediaPlayer? = null
     private val attributes = alarmSpeech
+    private val sound = ShortSound(attributes)
     private val speech = AlarmSpeech(tag) { onReady -> AndroidSpeechEngine(context, tag, attributes, onReady) }
 
     val busy: Boolean get() = player != null || speech.speaking
@@ -52,22 +54,18 @@ class AlarmVoice(
     }
 
     private fun playClip(@RawRes clip: Int, name: String, volume: Float) {
-        val started = runCatching {
-            val afd = context.resources.openRawResourceFd(clip)
-            MediaPlayer().apply {
-                setAudioAttributes(attributes)
-                afd.use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+        val started = sound.start(
+            open = {
+                context.resources.openRawResourceFd(clip)
+                    .use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
                 setVolume(volume, volume)
-                setOnCompletionListener { done() }
-                setOnErrorListener { _, what, extra ->
-                    Diag.warn(tag, "dewidebug voice error what=$what extra=$extra")
-                    done()
-                    true
-                }
-                prepare()
-                start()
-            }
-        }.onFailure { Diag.warn(tag, "dewidebug voice could not play clip $name", it) }.getOrNull()
+            },
+            over = { done() },
+            broken = { _, what, extra ->
+                Diag.warn(tag, "dewidebug voice error what=$what extra=$extra")
+                done()
+            },
+        ).onFailure { Diag.warn(tag, "dewidebug voice could not play clip $name", it) }.getOrNull()
         player = started
         if (started == null) next()
     }

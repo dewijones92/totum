@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.MarkupText
 import java.io.File
 
 internal object SubtitleFiles {
@@ -89,9 +90,7 @@ internal object SubtitleFiles {
         return if (times.size < 2 || text.isEmpty()) null else "${times[0]} --> ${times[1]}\n$text"
     }
 
-    private fun String.plain(): String =
-        listOf("&lt;" to "<", "&gt;" to ">", "&nbsp;" to " ", "&lrm;" to "", "&rlm;" to "", "&amp;" to "&")
-            .fold(this) { text, (from, to) -> text.replace(from, to) }
+    private fun String.plain(): String = MarkupText.plain(this)
 
     const val SUB_RIP = "text/srt"
     private val BLANK_LINES = Regex("\n{2,}")

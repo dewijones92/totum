@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.importexport
 
+import com.dewijones92.totum.common.MarkupText
 import com.dewijones92.totum.data.bbc.BbcProgrammes
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.youTubeChannelId
@@ -49,11 +50,7 @@ public class OpmlExporter {
         append("/>")
     }
 
-    private fun escape(value: String): String = value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
+    private fun escape(value: String): String = MarkupText.escape(value)
 
     private companion object {
         const val DEFAULT_TITLE = "Totum subscriptions"

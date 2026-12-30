@@ -173,6 +173,16 @@ class YtDlpLiveHlsTest {
         assertTrue(gate.slowDown.value != null)
     }
 
+    @Test
+    fun `a 429 is heeded however much yt-dlp says after it`() {
+        val said = "ERROR: HTTP Error 429: Too Many Requests\n" + "See the wiki. ".repeat(40)
+        val lookup = hls(CommandOutput(1, "", said))
+
+        lookup.urlFor("Dx5qFachd3A")
+
+        assertTrue(gate.slowDown.value != null)
+    }
+
     private companion object {
         const val NOW_MS = 1_800_000_000_000L
     }

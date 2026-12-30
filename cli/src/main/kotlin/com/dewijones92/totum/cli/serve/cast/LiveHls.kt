@@ -4,7 +4,7 @@ import com.dewijones92.totum.common.BotBackOff
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.OutsideProgram
 import com.dewijones92.totum.common.PoliteGate
-import com.dewijones92.totum.common.toldToWait
+import com.dewijones92.totum.polite.heedRefusal
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -64,10 +64,7 @@ internal class YtDlpLiveHls(
             val said = output.err.trim().takeLast(ERROR_CHARS).ifEmpty { "no address printed" }
             lastFailure = "yt-dlp exit ${output.exit}: $said"
             Diag.warn("live", "$videoId: no HLS manifest after ${took}ms: $lastFailure")
-            when {
-                toldToWait(output.err) -> botBackOff.refused(what)
-                TOO_MANY.containsMatchIn(said) -> gate.tooManyRequests(what, retryAfterMs = null)
-            }
+            heedRefusal(what, output.err, gate, botBackOff)
             return null
         }
         botBackOff.served(what)
@@ -90,7 +87,6 @@ internal class YtDlpLiveHls(
     private companion object {
         val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
         val EXPIRE = Regex("""[/?&]expire[/=](\d{9,11})""")
-        val TOO_MANY = Regex("""HTTP Error 429|Too Many Requests""", RegexOption.IGNORE_CASE)
         const val ERROR_CHARS = 300
         const val MS_PER_S = 1_000L
         const val EXPIRY_MARGIN_MS = 10 * 60 * MS_PER_S

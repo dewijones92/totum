@@ -19,8 +19,9 @@ class EpisodeCodeTest {
 
     @Test
     fun `a name with no episode in it has no code`() {
-        listOf("", "x", "1x", "e1", "Season 2", "1x4", "2x4y3", "Exeter 1 x 2", "123x456", "Jobs2 E03", "S02 E2021").forEach {
+        listOf("", "x", "1x", "e1", "Season 2", "1x4", "2x4y3", "Exeter 1 x 2", "123x456").forEach {
             assertNull(it, episodeCodeOf(it))
         }
+        listOf("Jobs2 E03", "S02 E2021", "S02 and E03").forEach { assertNull(it, episodeCodeOf(it)) }
     }
 }

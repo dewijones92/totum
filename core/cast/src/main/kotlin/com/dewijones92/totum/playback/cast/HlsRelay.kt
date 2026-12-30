@@ -197,7 +197,7 @@ internal class HlsRelay(
 
         fun serves(url: String): Boolean = url.substringBefore('?').endsWith("/$ENTRY")
 
-        fun needs(url: String): Boolean = url.contains("googlevideo.com") && isHlsAddress(url)
+        fun needs(url: String): Boolean = isYouTubes(url) && isHlsAddress(url)
 
         private fun isHlsAddress(url: String): Boolean {
             val path = url.substringBefore('?').lowercase()

@@ -3,12 +3,11 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.pictureAt
 
+internal fun isYouTubes(url: String): Boolean = url.contains("googlevideo.com")
+
 /** What can be told of an item by its address alone. */
 internal object AddressSays {
-    private const val YOUTUBE_STREAMS = "googlevideo.com"
     private val MANIFEST_HINTS = listOf(".m3u8", ".mpd", "/manifest/")
-
-    fun isYouTubes(url: String): Boolean = url.contains(YOUTUBE_STREAMS)
 
     class PictureVerdict(val mayCarry: Boolean, val why: String)
 

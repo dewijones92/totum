@@ -1,7 +1,6 @@
 package com.dewijones92.totum.polite
 
 import com.dewijones92.totum.common.BotBackOff
-import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.toldToWait
@@ -84,22 +83,12 @@ class PoliteYtDlpEngine(
         return if (toldToWait(said)) failed.copy(askAgainAtMs = botBackOff.until.value) else failed
     }
 
-    private fun noteRefusal(what: String, said: String) {
-        when {
-            toldToWait(said) -> {
-                Diag.log("polite", "dewidebug $what was told to wait by YouTube: ${said.take(SAID_CHARS)}")
-                botBackOff.refused(what)
-            }
-            TOO_MANY.containsMatchIn(said) -> gate.tooManyRequests(what, retryAfterMs = null)
-        }
-    }
+    private fun noteRefusal(what: String, said: String) = heedRefusal(what, said, gate, botBackOff)
 
     private fun videoIdOf(url: HttpUrl) = url.value.substringAfter("watch?v=").take(VIDEO_ID_LENGTH)
 
     companion object {
         const val BACKING_OFF = "anonymous YouTube is backing off after a bot check"
         private const val VIDEO_ID_LENGTH = 11
-        private const val SAID_CHARS = 300
-        private val TOO_MANY = Regex("""HTTP Error 429|Too Many Requests""", RegexOption.IGNORE_CASE)
     }
 }
