@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.sending.Extra
@@ -92,12 +93,32 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         says(text(R.string.boost_not_heard_on_player, "Plain player", text(R.string.boost_even_out)))
     }
 
+    @Test
+    fun aSongSaysWhetherItHasOneLevel() {
+        val song = state.copy(kind = MediaKind.PODCAST, contentKind = MediaContentKind.MUSIC, songLufs = -22.0)
+        state = song
+        show()
+        says(text(R.string.boost_one_level_for_the_song))
+        TestShots.take("boost-one-level-for-the-song")
+
+        state = song.copy(songLufs = null)
+        says(text(R.string.boost_song_as_for_talk, text(R.string.boost_even_out)))
+        TestShots.take("boost-song-as-for-talk")
+
+        state = song.copy(volumeBoost = VolumeBoost.OFF)
+        says(text(R.string.boost_off))
+
+        state = song.copy(castDeviceName = "Plain TV")
+        says(text(R.string.boost_even_out))
+    }
+
     private fun show(around: @Composable (@Composable () -> Unit) -> Unit = { it() }) {
         val tile = @Composable {
             BoostTile(
                 state.volumeBoost,
                 onSetBoost = { state = state.copy(volumeBoost = it) },
                 notHeardOn = state.boostNotHeardOn(),
+                onThisSong = state.boostOnThisSong(),
             )
         }
         compose.setContent { TotumTheme { around(tile) } }

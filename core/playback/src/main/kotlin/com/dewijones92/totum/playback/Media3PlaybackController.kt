@@ -41,9 +41,11 @@ import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SegmentSkip
 import com.dewijones92.totum.domain.SegmentSkipDecider
 import com.dewijones92.totum.domain.SkipSegment
+import com.dewijones92.totum.domain.SongLoudness
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.SourceSkips
 import com.dewijones92.totum.domain.describe
+import com.dewijones92.totum.domain.heldFor
 import com.dewijones92.totum.domain.inWords
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.showKey
@@ -107,6 +109,7 @@ public class Media3PlaybackController(
     captionStore: CaptionStore = InMemoryCaptionStore(),
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val shield: ItemShield = NoShield,
+    private val songLoudness: SongLoudness = SongLoudness.Unknown,
 ) : PlaybackController {
 
     private val _state = MutableStateFlow<PlaybackState?>(null)
@@ -558,7 +561,7 @@ public class Media3PlaybackController(
         // auto-advance) whose async loads resume out of order and would otherwise
         // leave the player on one item with another's source/segments/chapters.
         val generation = ++playGeneration
-        requestedContext = ItemContext.of(item, kind, skipSegments, subtitles)
+        requestedContext = ItemContext.of(item, kind, skipSegments, subtitles, songLoudness.heldFor(item))
         val follows = followsThePlayer(item.id.value, uri, audioUrl, startPositionMs)
         val media3Item = media3ItemFor(item, kind, uri, audioUrl, subtitles, 0, audioOnly, pinnedPicture, picture)
             .withLadder(videoLadder)
@@ -724,6 +727,7 @@ public class Media3PlaybackController(
             putBoolean(EXTRA_SKIP_SILENCE, skipsSilence(item.contentKind, userSpeed, skipSilence))
             audioUrl?.let { putString(EXTRA_AUDIO_URL, it.value) }
             if (startMs > 0) putLong(EXTRA_START_MS, startMs)
+            songLoudness.heldFor(item)?.let { putDouble(EXTRA_SONG_LUFS, it) }
         }
         val requestMetadata = Media3MediaItem.RequestMetadata.Builder()
             .setExtras(extras.takeUnless { it.isEmpty })
@@ -1071,7 +1075,7 @@ public class Media3PlaybackController(
                     else -> {
                         dropAfterCurrent(controller)
                         controller.addMediaItem(media3Item)
-                        val context = ItemContext.of(item, kind, skipSegments, subtitles)
+                        val context = ItemContext.of(item, kind, skipSegments, subtitles, songLoudness.heldFor(item))
                         nextInLine.arm(NextInLine.Armed(context, uri, audioUrl?.value))
                         Diag.log("gapless", "${item.id.value} waits behind $playing, starting at ${startMs}ms")
                         Diag.log(
@@ -1921,6 +1925,7 @@ public class Media3PlaybackController(
             chapters = itemContext.chapters,
             showKey = itemContext.showKey,
             contentKind = itemContext.contentKind,
+            songLufs = itemContext.songLufs,
             playReason = playReason?.takeIf { it.first == current.mediaId }?.second,
             reasonsGiven = reasonsGiven.get(),
         )

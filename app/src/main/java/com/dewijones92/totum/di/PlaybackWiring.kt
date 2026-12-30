@@ -34,4 +34,5 @@ internal fun playbackControllerOf(
     silentTailEnds = c.appPreferences.setting(c.applicationScope) { it.silentTailEnds },
     captionStore = AppPreferencesCaptionStore(c.appPreferences),
     shield = c.aiFeatures.spoilerShield,
+    songLoudness = c.songLoudness,
 )

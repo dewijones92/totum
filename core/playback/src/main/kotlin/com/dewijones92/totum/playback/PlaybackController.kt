@@ -359,6 +359,7 @@ public data class PlaybackState(
     val subtitleLanguage: String? = null,
     val showKey: SourceId? = null,
     val contentKind: MediaContentKind = MediaContentKind.STANDARD,
+    val songLufs: Double? = null,
     val playReason: PlayReason? = null,
     val reasonsGiven: Int = 0,
     val realTitle: String? = null,
