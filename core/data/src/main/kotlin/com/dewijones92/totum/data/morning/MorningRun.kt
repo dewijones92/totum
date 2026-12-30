@@ -35,7 +35,8 @@ public class MorningRun(
         val (picks, picksFailed) = if (state.forYou) forYou() else null to null
         val (lines, news, fromAi) = if (state.digest) digest() else Triple(null, 0, false)
         return MorningResult(picks, picksFailed, lines, news, fromAi).also {
-            Diag.log(TAG, "morning job done: $it")
+            val failed = it.picksFailed?.let { why -> AskOutcome.Failed(why).forTheLog }
+            Diag.log(TAG, "morning job done: ${it.copy(picksFailed = failed)}")
         }
     }
 
@@ -53,8 +54,13 @@ public class MorningRun(
             ForYouRequest.serializer(),
             ForYouAnswer.serializer(),
         )
-        val answer = (outcome as? AskOutcome.Answered)?.value
-            ?: return null to (outcome as AskOutcome.Failed).reason.also { Diag.warn(TAG, "for you failed: $it") }
+        val answer = when (outcome) {
+            is AskOutcome.Answered -> outcome.value
+            is AskOutcome.Failed -> {
+                Diag.warn(TAG, "for you failed: ${outcome.forTheLog}")
+                return null to outcome.reason
+            }
+        }
         val tidy = MorningRules.tidyForYou(request, answer)
         val items = mutableListOf<PlayableItem>()
         val found = mutableListOf<String>()
@@ -120,7 +126,7 @@ public class MorningRun(
 
     private fun because(outcome: AskOutcome<*>?): String = when (outcome) {
         null -> "there is no home server"
-        is AskOutcome.Failed -> outcome.reason
+        is AskOutcome.Failed -> "the AI gave no answer (${outcome.forTheLog})"
         is AskOutcome.Answered -> "the AI gave no usable line"
     }
 

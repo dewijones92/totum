@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.ask
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.Dispatcher
@@ -9,9 +10,11 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class HttpAskServiceTest {
 
@@ -62,6 +65,22 @@ class HttpAskServiceTest {
         server.enqueue(job("running"))
         server.enqueue(job("failed", ""","error":"claude said no""""))
         assertEquals(AskOutcome.Failed("❌ claude said no"), service().ask(request))
+    }
+
+    @Test
+    fun `why an ask failed is on the screen and not in the log, because it can quote what was asked`() = runTest {
+        val before = Diag.sink
+        val logged = CopyOnWriteArrayList<String>()
+        Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
+        val outcome = try {
+            server.enqueue(job("failed", ""","error":"no structured answer: a Grumbark film""""))
+            service().ask(request)
+        } finally {
+            Diag.sink = before
+        }
+        assertEquals("❌ no structured answer: a Grumbark film", (outcome as AskOutcome.Failed).reason)
+        assertTrue(logged.toString(), logged.any { "ask job j1 FAILED: 39 characters" in it })
+        assertFalse("$logged $outcome", "Grumbark" in "$logged $outcome")
     }
 
     @Test

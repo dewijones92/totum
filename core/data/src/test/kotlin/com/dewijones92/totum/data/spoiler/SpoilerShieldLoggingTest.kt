@@ -106,4 +106,18 @@ class SpoilerShieldLoggingTest {
             assertTrue(verdicts, "replaced by the neutral title 1" in verdicts)
         }
     }
+
+    @Test
+    fun `why the AI gave no safe titles is not logged, because it can quote the titles`() = runTest {
+        capturingSpoilerLines { lines ->
+            val shield = shield()
+            shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Some Channel"), on = true)
+            reply = AskOutcome.Failed("❌ no structured answer: Alcobar beats Sollner")
+            shield.face(item("one", "Alcobar beats Sollner"))
+            advanceUntilIdle()
+
+            assertTrue(lines.toString(), lines.any { "not received (45 characters)" in it })
+            assertTrue(lines.toString(), lines.none { "Alcobar" in it })
+        }
+    }
 }

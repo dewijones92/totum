@@ -23,7 +23,13 @@ public const val JOB_LOST_MESSAGE: String = "⚠️ The home server restarted; a
 
 public sealed interface AskOutcome<out T> {
     public data class Answered<T>(val value: T, val elapsedMs: Long) : AskOutcome<T>
-    public data class Failed(val reason: String) : AskOutcome<Nothing>
+
+    /** [reason] is for the screen: what an AI got wrong can quote what it was asked. A log says [forTheLog] instead. */
+    public data class Failed(val reason: String) : AskOutcome<Nothing> {
+        public val forTheLog: String get() = "${reason.length} characters"
+
+        override fun toString(): String = "Failed($forTheLog)"
+    }
 }
 
 public class HttpAskService(
@@ -95,8 +101,9 @@ public class HttpAskService(
         return when {
             job.state == JobState.DONE && value != null -> AskOutcome.Answered(value, job.elapsedMs)
             else -> {
-                Diag.warn("ask", "$path job ${job.id} ${job.state}: ${job.error}")
-                AskOutcome.Failed("❌ ${job.error ?: "No answer"}")
+                val failed = AskOutcome.Failed("❌ ${job.error ?: "No answer"}")
+                Diag.warn("ask", "$path job ${job.id} ${job.state}: ${failed.forTheLog}")
+                failed
             }
         }
     }

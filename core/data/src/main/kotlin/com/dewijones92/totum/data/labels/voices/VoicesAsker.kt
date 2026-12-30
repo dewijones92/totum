@@ -186,7 +186,7 @@ public class VoicesAsker(
         return when (val answered = sources.ask(VoicesRequest(piece.text))) {
             is AskOutcome.Failed -> {
                 val givesUp = UNKNOWN_TASK !in answered.reason && notes.failed(item.item.id)
-                if (!givesUp) return stopAfter(answered.reason)
+                if (!givesUp) return stopAfter(answered)
                 unanswered.remove(item.item.id)
                 noted(item, VoicesOutcome.NO_ANSWER, piece.from)
             }
@@ -200,14 +200,11 @@ public class VoicesAsker(
         }
     }
 
-    /**
-     * A home server from before this question is no fault, and it is asked again the next day. What it says went wrong
-     * can quote the words it was sent, so only the length of that is logged.
-     */
-    private fun stopAfter(reason: String): Step {
-        val tooOld = UNKNOWN_TASK in reason
+    /** A home server from before this question is no fault, and it is asked again the next day. */
+    private fun stopAfter(failed: AskOutcome.Failed): Step {
+        val tooOld = UNKNOWN_TASK in failed.reason
         restUntil = now() + (if (tooOld) 1.days else REST).inWholeMilliseconds
-        val why = "no answer (${reason.length} characters)"
+        val why = "no answer (${failed.forTheLog})"
         return Step.Stop(if (tooOld) "the home server does not know this question yet" else why)
     }
 

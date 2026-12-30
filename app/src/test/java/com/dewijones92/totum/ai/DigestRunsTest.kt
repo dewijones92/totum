@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ai
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.digest.DigestSubject
 import com.dewijones92.totum.data.digest.TranscriptAnswer
@@ -14,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DigestRunsTest {
@@ -62,6 +64,25 @@ class DigestRunsTest {
         testScheduler.runCurrent()
 
         assertEquals(DigestRuns.Summary.Failed("❌ The home server is busy"), runs.summaries.value["talk"])
+    }
+
+    @Test
+    fun `the page says why it failed, and the log does not, because it can quote the transcript`() = runTest {
+        val before = Diag.sink
+        val logged = CopyOnWriteArrayList<String>()
+        Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
+        val runs = runs()
+        try {
+            runs.startSummary(talk, emptyList(), "Summarising", again = true)
+            summary.complete(AskOutcome.Failed("❌ no structured answer: the lamp keeper said"))
+            testScheduler.runCurrent()
+        } finally {
+            Diag.sink = before
+        }
+        val said = DigestRuns.Summary.Failed("❌ no structured answer: the lamp keeper said")
+        assertEquals(said, runs.summaries.value["talk"])
+        assertTrue(logged.toString(), logged.any { "Failed(why=44 characters)" in it })
+        assertTrue(logged.toString(), logged.none { "lamp keeper" in it })
     }
 
     @Test

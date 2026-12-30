@@ -79,7 +79,7 @@ class HttpAiJobsTest {
         } finally {
             Diag.sink = before
         }
-        assertTrue(logged.toString(), logged.any { "FAILED: 43 characters" in it })
+        assertTrue(logged.toString(), logged.any { "FAILED: 45 characters" in it })
         assertFalse(logged.toString(), logged.any { "Alcobar" in it })
     }
 
