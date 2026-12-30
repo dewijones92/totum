@@ -25,6 +25,8 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.operations.OperationEnd
+import com.dewijones92.totum.targets.wake.WakeGate
+import com.dewijones92.totum.targets.wake.Wakes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -76,6 +78,7 @@ class OwnDevicesInPlayOnTest {
     private val playedHere = mutableListOf<String>()
     private val logged = mutableListOf<String>()
     private var onForMs = 0L
+    private var atHome = true
     private val playOnTheTablet =
         Redirected("tablet", "Example Tablet", listOf(item("x")), QueueMode.PLAY, null, null)
     private val targets = TargetsRepository(
@@ -88,6 +91,7 @@ class OwnDevicesInPlayOnTest {
         playLog = { item, _, _ -> logged += item.item.id.value },
         karaoke = KaraokeOnDevices(page = { KaraokePageAsk("https://songs.example/sing") }),
         elapsed = { onForMs },
+        wakes = Wakes(WakeGate({ atHome })),
     )
 
     @Test
@@ -115,6 +119,20 @@ class OwnDevicesInPlayOnTest {
         onForMs = 600 * MINUTE_MS
         assertEquals("Example TV", targets.elsewhere())
         assertEquals("tv", kept.load())
+    }
+
+    @Test
+    fun `away from home it is sent what it is sent, and nobody is asked whether to wake it`() = runTest {
+        atHome = false
+        home.states = listOf(tablet.copy(playing = false, power = TargetPower.ASLEEP, alsoWakes = "Example TV"), tv)
+        targets.refresh("test")
+
+        targets.redirect(playOnTheTablet)
+        targets.control("tablet", TargetControl(TargetAction.PLAY))
+
+        assertEquals(listOf("x"), home.sent.flatMap { it.items }.map { it.itemId })
+        assertEquals(listOf(TargetAction.PLAY), home.ordered.map { it.action })
+        assertTrue("no way back is offered either", targets.wakes.wayBack.woken.value.isEmpty())
     }
 
     @Test
