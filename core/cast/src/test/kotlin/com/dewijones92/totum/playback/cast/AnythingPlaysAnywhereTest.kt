@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
@@ -12,6 +13,7 @@ import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.Sounds
 import com.dewijones92.totum.playback.cast.control.Takes
 import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,6 +61,15 @@ class AnythingPlaysAnywhereTest {
             val goes = !converted && !isSeldomShown
             assertEquals("${media.name} on ${there.name}", goes, ended.tries.first().file != null)
         }
+
+    @Test
+    fun `what turned out to be only sound is cut up as that, so its silences can go`() {
+        val takesNoFile = TakesFiles { TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) }
+        val tv = There("TV", CastFormat.HLS, takesNoFile, { false }, setOf(VideoCodecFamily.AVC))
+
+        assertEquals(Picture.NO, sendTo(tv, Media("talk", FileKind("audio/ogg"))).ways.cutUp?.picture)
+        assertEquals(Picture.UNKNOWN, sendTo(tv, Media("film", FileKind("video/mp4", "avc1"))).ways.cutUp?.picture)
+    }
 
     @Test
     fun `a film with a sound that is often not heard keeps its picture, and the card offers the original sound`() {

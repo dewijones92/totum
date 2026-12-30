@@ -8,6 +8,7 @@ import com.dewijones92.totum.playback.cast.tv.TvCalls
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvKey
+import com.dewijones92.totum.playback.cast.tv.TvPairing
 import com.dewijones92.totum.playback.cast.tv.TvRefusal
 import com.dewijones92.totum.playback.cast.tv.eventually
 import org.junit.After
@@ -44,7 +45,28 @@ class OtherAppsPlayHereTest {
         phone.connect(calls, secret)
     }
 
+    private fun aPhoneIsPaired() {
+        val calls = TvCalls("127.0.0.1", tv.ownPort)
+        val pin = (calls.startPairing(phone.id, phone.name) as TvAnswer.Yes).value
+        assertTrue(calls.finishPairing(pin, phone.id, TvAmongOtherApps.PIN) is TvAnswer.Yes)
+        tv.later(TvPairing.NOTE_LASTS_MS)
+    }
+
     private fun answer(yes: Boolean) = tv.receiver.others.answer(asked, yes)
+
+    @Test
+    fun `forgetting everything ends every phone and every other app, and stops what plays`() {
+        aPhoneIsPaired()
+        friend.plays()
+        assertEquals(phone.name, tv.pairedPhone())
+
+        tv.receiver.forgetEverything()
+
+        assertEquals(emptyList<Sender>(), tv.senders.allowed())
+        assertNull(tv.pairedPhone())
+        assertEquals("stop", tv.player.told.last())
+        assertEquals(TvFace.Waiting("A test TV"), tv.face)
+    }
 
     @Test
     fun `an allowed device plays at once, and the TV says what and from whom`() {

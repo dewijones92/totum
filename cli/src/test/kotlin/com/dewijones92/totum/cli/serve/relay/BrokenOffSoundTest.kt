@@ -6,7 +6,7 @@ import com.dewijones92.totum.cli.serve.cast.doneWith
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.speakers.MpvPlayer
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
-import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -134,18 +134,19 @@ class BrokenOffSoundTest {
         setExecutable(true)
     }.path
 
-    private fun play(case: Case): Outcome = hostOf(case).use { host ->
+    private fun soundOf(case: Case) = File(dir, "${case.name}.pcm")
+
+    private fun play(case: Case, mpv: String): Outcome = hostOf(case).use { host ->
         val relay = StreamRelay(
             ordinary = OrdinarySounds(SourceFetch({ true }, readTimeoutMs = 1_000)),
             soundOf = { label, mayAskAgain -> RelayedSound(label, sleep = {}, mayAskAgain = mayAskAgain) },
         )
         val processed = ProcessedSound(weights = { null })
         val streams = PiStreams(processed, null, 0, relay)
-        val out = File(dir, "${case.name}.pcm")
         val player = MpvPlayer(
             case.name,
             dir,
-            mpvInto(out),
+            mpv,
             processed,
             streams::forSpeaker,
             lengthMsOf = { null },
@@ -157,7 +158,7 @@ class BrokenOffSoundTest {
         player.play(PlayRequest(host.url("tone.${case.kind}"), "none", sound, 0, picture = false, title = "Tone"))
         try {
             val failed = ended.completeOnTimeout(null, LONGEST_S, TimeUnit.SECONDS).get()
-            Outcome(case, failed, out.length() / BYTES_PER_SECOND, player, streams.relayed)
+            Outcome(case, failed, soundOf(case).length() / BYTES_PER_SECOND, player, streams.relayed)
         } finally {
             player.stop()
         }
@@ -170,9 +171,11 @@ class BrokenOffSoundTest {
                 Source.entries.map { Case(kind, it, piped) }.filter { it.makesSense }
             }
         }
+        // A process that starts while a script is being written holds it open, and Linux does not run it then.
+        val players = cases.associateWith { mpvInto(soundOf(it)) }
         val pool = Executors.newFixedThreadPool(AT_ONCE)
 
-        val outcomes = pool.invokeAll(cases.map { Callable { play(it) } }).map { it.get() }
+        val outcomes = pool.invokeAll(cases.map { Callable { play(it, players.getValue(it)) } }).map { it.get() }
         pool.shutdown()
 
         val table = outcomes.joinToString("\n")

@@ -5,7 +5,7 @@ import com.dewijones92.totum.cli.serve.cast.PiCastTvs
 import com.dewijones92.totum.cli.serve.cast.piMediaTools
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.common.testing.TestPorts
-import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.SoundSettings
 import com.dewijones92.totum.playback.cast.AudioEngine
 import com.dewijones92.totum.playback.cast.AudioProbe
 import com.dewijones92.totum.playback.cast.AudioRequest

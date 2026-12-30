@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.cli.serve.power.OffAnswer
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.SleepKind
 import com.dewijones92.totum.data.targets.Target
@@ -40,9 +41,9 @@ class TargetDeckTreatEndsEarlyTest {
             events += "release"
         }
 
-        override suspend fun switchOff(): String? {
+        override suspend fun switchOff(): OffAnswer {
             events += "switch off"
-            return null
+            return OffAnswer.Off
         }
     }
 
