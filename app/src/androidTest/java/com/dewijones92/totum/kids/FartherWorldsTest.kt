@@ -99,6 +99,7 @@ class FartherWorldsTest {
         games.pass(ENDS_MS)
         assertEquals(own, games.voyage.melody)
         assertDone(Stop.PIANO)
+        games.untilItEnds()
         games.touch(KIDS_TO_THE_ALBUM_TAG)
         TestShots.take("kids-album-meadow-tablet")
         games.touch("${KIDS_KEPT_TAG}1")

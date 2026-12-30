@@ -125,7 +125,7 @@ class KidsVoyageTest {
         assertEquals(Stop.PATCH, games.voyage.train)
         assertEquals(emptyList<Passenger>(), games.voyage.luggage.friends)
         PumpkinSize.entries.forEach { games.touch("$KIDS_PUMPKIN_TAG${it.name}") }
-        games.pass(ms = 2_000)
+        games.untilItEnds()
         theMapIsBack()
         assertEquals(Stop.BAKERY, games.voyage.train)
         assertEquals(friends, games.voyage.luggage.friends)
@@ -196,7 +196,7 @@ class KidsVoyageTest {
         }
         TestShots.take("kids-bakery-candles")
         assertEquals("the oven rings once in a whole baking", 1, bells())
-        games.pass(ms = 3_000)
+        games.untilItEnds()
         theMapIsBack()
         val made = games.voyage.luggage.cake
         assertEquals(Stop.FLIGHT, games.voyage.train)

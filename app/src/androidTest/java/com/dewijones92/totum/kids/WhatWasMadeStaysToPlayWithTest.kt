@@ -5,10 +5,12 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.FIRST_POINTS_MS
+import com.dewijones92.totum.ui.kids.KIDS_CAKE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_DRUM_TAG
 import com.dewijones92.totum.ui.kids.KIDS_GO_ON_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HAND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HEIGHT_TAG
+import com.dewijones92.totum.ui.kids.KIDS_HERO_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_KEY_TAG
 import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
@@ -34,6 +36,8 @@ class WhatWasMadeStaysToPlayWithTest {
     private fun toys() = compose.onAllNodesWithTag(KIDS_TOY_TAG, useUnmergedTree = true)
 
     private val playsItself = mapOf(
+        Stop.BAKERY to KIDS_CAKE_TAG,
+        Stop.TRACE to KIDS_HERO_TAG,
         Stop.PIANO to "${KIDS_KEY_TAG}2",
         Stop.ECHO to "${KIDS_DRUM_TAG}0",
         Stop.GUITAR to KIDS_STRINGS_TAG,

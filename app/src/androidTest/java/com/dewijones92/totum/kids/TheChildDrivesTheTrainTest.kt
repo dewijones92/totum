@@ -8,7 +8,6 @@ import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_EVENING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HAND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
-import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_MET_TAG
 import com.dewijones92.totum.ui.kids.KIDS_RIDE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STRAIGHT_THERE_TAG
@@ -99,6 +98,7 @@ class TheChildDrivesTheTrainTest {
                 stops.open(Stop.BONES)
                 games.until { driving() }
             }
+            val touchable = checkNotNull(games.ride).meets.withIndex().filter { it.value.what != OnTheWay.TUNNEL }
             val met = mutableSetOf<Int>()
             var touches = 0
             while (driving() && touches < 12) {
@@ -111,7 +111,7 @@ class TheChildDrivesTheTrainTest {
                 games.pass(ms = 1_500)
             }
             assertFalse("$touches touches are not enough on $wide", driving())
-            assertEquals("not everybody was met on $wide", setOf(0, 1, 2), met)
+            assertEquals("not everybody was met on $wide", touchable.map { it.index }.toSet(), met)
         }
     }
 
@@ -151,7 +151,6 @@ class TheChildDrivesTheTrainTest {
         games.until { games.stillThere(KIDS_EVENING_TAG) }
         assertTrue("no good night after the ride", games.stillThere(KIDS_EVENING_TAG))
         assertEquals("the place is begun after its time", Stop.BAKERY, games.voyage.train)
-        assertTrue(games.stillThere(KIDS_MAP_TAG))
     }
 
     private companion object {

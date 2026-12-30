@@ -131,7 +131,7 @@ internal class Travels(
         this.chosen = chosen
         language = chosen ?: others.firstOrNull() ?: language
         asked = emptyList()
-        voyage = voyage.setsOff().also(keep)
+        voyage = voyage.setsOff().also(::stores)
         val way = road.meets.joinToString { it.what.name.lowercase() }
         Diag.log(KidsCorner.TAG, "the train sets off for ${road.to.name.lowercase()} in ${language.englishName}: $way")
         ride = road
@@ -150,7 +150,7 @@ internal class Travels(
     }
 
     fun changes(to: (Voyage) -> Voyage) {
-        voyage = to(voyage).also(keep)
+        voyage = to(voyage).also(::stores)
     }
 
     fun lay(over: Aside) {
@@ -163,7 +163,7 @@ internal class Travels(
         voice.stop()
         aside = null
         when (story) {
-            is Aside.Opens -> voyage = voyage.toldOf(story.chapter).also(keep)
+            is Aside.Opens -> voyage = voyage.toldOf(story.chapter).also(::stores)
             is Aside.Closes -> turnTo(voyage.train.chapter)
         }
     }
@@ -194,15 +194,21 @@ internal class Travels(
 
     fun keep(luggage: Luggage) {
         val at = stop ?: return
-        voyage = voyage.keeping(at, luggage).also(keep)
+        voyage = voyage.keeping(at, luggage).also(::stores)
     }
 
     fun makes(luggage: Luggage) {
         val at = stop ?: return
         if (made != null) return
         made = luggage
-        keep(voyage.finished(at, luggage))
+        stores(voyage)
         grows.finish(at)
+    }
+
+    private fun stores(now: Voyage) {
+        val at = stop
+        val done = made
+        keep(if (at == null || done == null) now else now.finished(at, done))
     }
 
     fun finish(luggage: Luggage, drivesOn: Boolean = false) {

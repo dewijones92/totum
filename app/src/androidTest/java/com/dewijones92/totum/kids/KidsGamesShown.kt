@@ -233,6 +233,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     fun stillThere(tag: String): Boolean = shown(tag, inside = true).isNotEmpty()
 
+    val ride: Ride? get() = travels?.ride
+
     fun rides() {
         checkNotNull(travels).roads = { Ride.of(it) }
     }
