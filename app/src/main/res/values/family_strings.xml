@@ -19,6 +19,7 @@
     <string name="family_there_title">🎮 Control it from here</string>
     <string name="family_there_start">🎮 Control it from this phone</string>
     <string name="family_there_yes">✅ This phone can change what plays there. Choose it in Play on… to see its queue.</string>
+    <string name="family_there_no_more">🔒 It does not take orders from this phone any more. Another phone may control it now. Ask it again, or stop controlling it.</string>
     <string name="family_there_stop">🛑 Stop controlling it</string>
     <string name="family_there_no_id">⬆️ It has not told who it is yet. Open the newest Totum there once.</string>
     <string name="family_there_how">On that device, open Settings, then 📲 Let a phone control this device, and touch 👋 Let a phone ask. Then touch Ask here.</string>

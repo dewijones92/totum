@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.family
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -12,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -22,6 +22,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.jobs.agoText
 import com.dewijones92.totum.targets.TargetsRepository
 import kotlinx.coroutines.delay
 
@@ -41,8 +42,7 @@ internal fun OwnDeviceLines(targets: TargetsRepository, state: TargetState) {
 private fun asleepWords(heardAgoMs: Long?): String {
     val ago = heardAgoMs ?: return stringResource(R.string.family_asleep)
     val now = System.currentTimeMillis()
-    val seen = DateUtils.getRelativeTimeSpanString(now - ago, now, DateUtils.MINUTE_IN_MILLIS)
-    return stringResource(R.string.family_asleep_seen, seen.toString())
+    return stringResource(R.string.family_asleep_seen, LocalContext.current.agoText(now - ago, now))
 }
 
 /** For as long as this is on the screen, plays keep going to that device (ADR 344). */

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.family
 
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
@@ -9,6 +10,8 @@ import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.domain.PhoneMediaIds
+import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import org.junit.Assert.assertEquals
@@ -147,6 +150,50 @@ class ControlledDeviceTest {
 
         assertEquals(FamilyOutcome.NOTHING_PLAYABLE, send(QueueMode.PLAY, item("y", PlayHandle.LocalVideo("/phone/y"))))
         assertTrue(player.sounds.isEmpty())
+    }
+
+    @Test
+    fun `a file only this device has can be played next or now from its row on the phone`() {
+        val here = PlayHandle.LocalVideo("/tablet/film.mp4")
+        val rows = listOf(item("a"), item("b"), item("own", here)).map { QueueEntry(it) }
+        val own = PretendPlayer(QueueSnapshot(rows, currentIndex = 0))
+        val row = item("own", here).forElsewhere().toBackup()
+
+        val next = ControlledDevice(own).carryOut(TargetQueueRequest(listOf(row), QueueMode.NEXT))
+        assertEquals(Arrived(FamilyOutcome.DONE, items = 1), next)
+        assertEquals(listOf("a", "own", "b"), own.ids)
+        assertEquals(here, own.now().queue.entries[1].item.handle)
+
+        ControlledDevice(own).carryOut(TargetQueueRequest(listOf(row), QueueMode.PLAY))
+        assertEquals("own", own.current)
+        assertEquals(here, own.now().queue.current?.item?.handle)
+    }
+
+    @Test
+    fun `a photo is not put in the queue, though the phone has an address for it`() {
+        val photo = item(
+            PhoneMediaIds.id(PhoneMediaKind.PHOTO, "1").value,
+            PlayHandle.Podcast(audioUrl = HttpUrl.of("http://phone.test/1.jpg")),
+        )
+
+        assertEquals(FamilyOutcome.NOTHING_PLAYABLE, send(QueueMode.REPLACE, photo))
+        assertEquals(start, player.ids)
+        assertTrue(player.sounds.isEmpty())
+    }
+
+    @Test
+    fun `only a file that is here and nowhere else is said to be only there`() {
+        val id = PhoneMediaIds.id(PhoneMediaKind.AUDIO, "1").value
+        val shared = PlayHandle.Podcast(audioUrl = HttpUrl.of("http://phone.test/1.mp3"))
+        fun onlyThere(handle: PlayHandle, itemId: String = id): Boolean {
+            val queue = QueueSnapshot(listOf(QueueEntry(item(itemId, handle))))
+            val picture = FamilyPicture({ FamilyId("tablet", "Tablet") }, { 0L })
+            return picture.of(ControlledNow(queue)).rows.entries.single().onlyThere
+        }
+
+        assertFalse("sent by the phone", onlyThere(shared))
+        assertTrue("its own", onlyThere(PlayHandle.Podcast(localPath = "/tablet/1.mp3")))
+        assertFalse("a download", onlyThere(PlayHandle.Podcast(localPath = "/tablet/x.mp3"), itemId = "x"))
     }
 
     @Test

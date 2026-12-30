@@ -9,6 +9,12 @@ import kotlinx.coroutines.sync.Mutex
 internal class FamilySeen(val secret: String, private val elapsed: () -> Long) {
     val turn = Mutex()
 
+    /** What was told before this can be from before they agreed, in words of another secret. */
+    val sinceMs = elapsed()
+
+    @Volatile
+    var refusesUs = false
+
     @Volatile
     var once = ""
 
@@ -45,7 +51,13 @@ internal class FamilySeen(val secret: String, private val elapsed: () -> Long) {
 
     fun shownAs(target: Target): TargetState {
         val power = power()
-        val now = now ?: return TargetState(target, power = power, switchedOnByHand = true, heardAgoMs = heardAgoMs())
+        val now = now.takeUnless { refusesUs } ?: return TargetState(
+            target,
+            problem = if (refusesUs) REFUSES_US else null,
+            power = power,
+            switchedOnByHand = true,
+            heardAgoMs = heardAgoMs(),
+        )
         val playing = now.state.playing && power == TargetPower.ON
         val at = now.state.positionMs + if (playing) (elapsed() - toldAtMs).coerceAtLeast(0) else 0
         return now.state.copy(
@@ -72,6 +84,8 @@ internal class FamilySeen(val secret: String, private val elapsed: () -> Long) {
         /** A device that waits for orders while nobody looks says so every [FamilyWire.IDLE_LISTEN_MS]. */
         const val AWAKE_WITHIN_MS = FamilyWire.IDLE_LISTEN_MS + 15_000
         const val MOST_RUNS = 20
+        const val REFUSES_US =
+            "🔒 It does not take orders from this phone any more. Ask it again in 📱 My devices, or stop controlling it"
         const val TOO_LONG = "📦 Its list is too long to be shown here"
     }
 }

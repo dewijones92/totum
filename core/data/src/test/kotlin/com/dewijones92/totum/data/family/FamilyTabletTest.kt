@@ -40,6 +40,7 @@ class FamilyTabletTest {
         var calls = 0
         var bytes = 0L
         var tooLarge = 0
+        var toldAgoMs = 0L
 
         private fun <T> count(body: T, serializer: KSerializer<T>): Boolean {
             val size = TargetsJson.encodeToString(serializer, body).length
@@ -89,7 +90,7 @@ class FamilyTabletTest {
         override suspend fun look(look: FamilyLook): HomeAnswer<FamilySights> {
             val asked = look.devices.single()
             val sent = rows?.takeIf { it.mark != asked.holds }
-            return HomeAnswer.Ok(FamilySights(listOf(FamilySight(asked.device, 0, 0, true, once, now, sent))))
+            return HomeAnswer.Ok(FamilySights(listOf(FamilySight(asked.device, 0, toldAgoMs, true, once, now, sent))))
         }
     }
 
@@ -227,6 +228,44 @@ class FamilyTabletTest {
 
         tablet.end()
         assertTrue(two.phone.look().isEmpty())
+        listening.cancel()
+    }
+
+    @Test
+    fun `a phone whose place another one took is told so, in the place of a queue that stands still`() = runTest {
+        val two = Two(this)
+        val listening = launch { two.tablet(this@runTest).run(two.player.state) }
+        advanceTimeBy(1_000)
+        assertEquals(two.player.ids, two.phone.look().single().entries.map { it.item.itemId })
+
+        two.controllers.forget("phone")
+        two.controllers.keep(Adopted("other", "Other", "another secret"))
+        two.player.next()
+        advanceTimeBy(10_000)
+
+        val seen = two.phone.look().single()
+        assertTrue("${seen.problem}", seen.problem.orEmpty().startsWith("🔒"))
+        assertTrue(seen.entries.isEmpty())
+        assertFalse(seen.playing)
+        assertTrue(two.phone.isRefusedBy("tablet"))
+        assertTrue("whoever is signed in can tell nonsense", two.phone.controls("tablet"))
+        listening.cancel()
+    }
+
+    @Test
+    fun `what was told before they agreed says nothing, and an order that is refused does`() = runTest {
+        val two = Two(this)
+        val listening = launch { two.tablet(this@runTest).run(two.player.state) }
+        advanceTimeBy(1_000)
+        val stranger = two.phoneNamed("phone", "a guess", this)
+
+        two.table.toldAgoMs = 500
+        assertNull(stranger.look().single().problem)
+        stranger.order("tablet") { FamilyOrder.Control(TargetControl(TargetAction.PAUSE)) }
+        assertTrue(stranger.isRefusedBy("tablet"))
+
+        two.table.toldAgoMs = 0
+        assertNull(two.phone.look().single().problem)
         listening.cancel()
     }
 

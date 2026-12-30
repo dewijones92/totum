@@ -35,6 +35,7 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -72,14 +73,21 @@ class APhoneComesToControlADeviceTest {
         waitFor(WAITING_TAG)
         TestShots.take("family-waiting")
 
+        runBlocking { phone.family.pairing.askToControl("own-tablet") }
+        waitFor(PIN_TAG)
+        val shown = tablet.family.here.shown.value as TvPairingShown.Pin
+        assertEquals("Example Phone", shown.phone)
+        rule.onNodeWithTag(PIN_TAG).performScrollTo().assertIsDisplayed().assertTextContains(shown.pin)
+        TestShots.take("family-number")
+
         rule.runOnIdle { onThePhone = true }
         rule.onNodeWithTag(START_CONTROLLING_TAG).performClick()
         rule.onNodeWithTag(ASK_TAG).performClick()
         waitFor(NUMBER_TAG)
-        val shown = tablet.family.here.shown.value as TvPairingShown.Pin
-        assertEquals("Example Phone", shown.phone)
-        TestShots.take("family-number")
-
+        rule.onNodeWithTag(NUMBER_TAG).performTextInput(if (shown.pin == "000000") "000001" else "000000")
+        rule.onNodeWithTag(ASK_TAG).performClick()
+        waitFor(WHY_NOT_TAG)
+        waitFor(NUMBER_TAG)
         rule.onNodeWithTag(NUMBER_TAG).performTextInput(shown.pin)
         rule.onNodeWithTag(ASK_TAG).performClick()
         waitFor(CONTROLLED_TAG)

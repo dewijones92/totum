@@ -14,6 +14,7 @@ import com.dewijones92.totum.playback.cast.tv.TvMemory
 import com.dewijones92.totum.playback.cast.tv.TvPairingShown
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -153,8 +154,10 @@ public class FamilyTablet(
         if (!heard.holdsState) startAgain()
         watched.value = heard.watched
         heard.asks.forEach { passed ->
-            val answer = if (passed.ask.kind == FamilyWire.PAIR) paired(passed) else obey(passed)
-            val sent = relay.answer(answer)
+            // Seen through, for the order that ends it all also ends [run], and the phone waits for its answer.
+            val sent = withContext(NonCancellable) {
+                relay.answer(if (passed.ask.kind == FamilyWire.PAIR) paired(passed) else obey(passed))
+            }
             if (sent is HomeAnswer.No) Diag.warn(TAG, "dewidebug the answer to an order was not taken: ${sent.reason}")
         }
         if (told == null || heard.asks.isNotEmpty()) tell(onlyWhatMatters = false)

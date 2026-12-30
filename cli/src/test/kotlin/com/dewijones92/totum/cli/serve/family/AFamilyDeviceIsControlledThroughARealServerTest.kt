@@ -152,7 +152,7 @@ class AFamilyDeviceIsControlledThroughARealServerTest {
             tablet.listens()
             val asked = eventually("a PIN") { pairing.askToControl(tablet.id) as? TvAnswer.Yes }.value
             val answer = pairing.finish(asked, FamilyId(tablet.id, "The ${tablet.id}"), "s-${tablet.id}", tablet.pin!!)
-            assertEquals(TvAnswer.Yes(Unit), answer)
+            assertEquals(TvAnswer.Yes(Unit), answer.answer)
             tablet.family.door.shut()
         }
 
@@ -235,7 +235,7 @@ class AFamilyDeviceIsControlledThroughARealServerTest {
         val wrong = if (tablet.pin == "000000") "000001" else "000000"
 
         val refused = phone.pairing.finish(asked, FamilyId("tablet", "The tablet"), null, wrong)
-        assertEquals(TvRefusal.WRONG_PIN, (refused as TvAnswer.No).why)
+        assertEquals(TvRefusal.WRONG_PIN, (refused.answer as TvAnswer.No).why)
         tablet.family.door.shut()
         assertTrue(phone.pairing.askToControl("tablet") !is TvAnswer.Yes)
 
@@ -243,6 +243,35 @@ class AFamilyDeviceIsControlledThroughARealServerTest {
         assertTrue(phone.family.devices().isEmpty())
         val stranger = relay(with = "not-a-token").ask(FamilyAsk("tablet", "phone", "pair", parts = emptyList()))
         assertEquals(401, (stranger as HomeAnswer.No).httpCode)
+    }
+
+    @Test
+    fun `after a wrong number the right one still counts, until there were three`() = runBlocking {
+        val tablet = Tablet("tablet")
+        val phone = Phone()
+        val there = FamilyId("tablet", "The tablet")
+        tablet.family.door.open()
+        tablet.listens()
+        val asked = eventually("a PIN") { phone.pairing.askToControl("tablet") as? TvAnswer.Yes }.value
+        val right = tablet.pin!!
+        val wrong = if (right == "000000") "000001" else "000000"
+
+        val first = phone.pairing.finish(asked, there, null, wrong)
+        assertEquals(TvAnswer.No(TvRefusal.WRONG_PIN, triesLeft = 2), first.answer)
+        assertEquals("the same number is still shown", right, tablet.pin)
+        val second = phone.pairing.finish(first.again!!, there, null, right)
+        assertEquals(TvAnswer.Yes(Unit), second.answer)
+        assertNull(second.again)
+        assertEquals("phone", tablet.family.controller?.id)
+
+        tablet.family.door.open()
+        val again = eventually("a new PIN") { phone.pairing.askToControl("tablet") as? TvAnswer.Yes }.value
+        val bad = if (tablet.pin == "000000") "000001" else "000000"
+        val tries = generateSequence(phone.pairing.finish(again, there, null, bad)) { tried ->
+            tried.again?.let { runBlocking { phone.pairing.finish(it, there, null, bad) } }
+        }.toList()
+        assertEquals(3, tries.size)
+        assertEquals("no try is left", 0, (tries.last().answer as TvAnswer.No).triesLeft)
     }
 
     @Test

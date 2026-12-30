@@ -31,6 +31,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.TargetAction
+import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.PhoneMediaEntry
 import com.dewijones92.totum.domain.toStillOrNull
 import com.dewijones92.totum.operations.Operations
@@ -94,7 +95,8 @@ internal class PhotoScreens(
 }
 
 internal fun screensWithDevices(screens: ScreenTargets, offered: List<PlayOnOption>): ScreenTargets {
-    val shown = offered.filter { !it.isPhone && it.target.kind.hasPicture }
+    val shown = offered
+        .filter { !it.isPhone && it.target.kind.hasPicture && it.target.kind != TargetKind.OWN_DEVICE }
         .map { ScreenTarget(it.id, it.target.label) }
         .filter { it.name != screens.nearby?.name }
     return screens.copy(present = screens.present + listOfNotNull(screens.nearby) + shown)

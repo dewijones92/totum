@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.isOnThisPhone
+import com.dewijones92.totum.domain.isStill
 
 /** What a device plays, as far as whoever controls it needs to know. */
 public data class ControlledNow(
@@ -106,7 +107,9 @@ public class ControlledDevice(private val player: ControlledPlayer) {
 
     public fun carryOut(request: TargetQueueRequest): Arrived {
         val now = player.now()
-        val items = request.items.mapNotNull { it.toPlayable()?.fromElsewhere() }.distinctBy { it.item.id }
+        val here = now.queue.entries.map { it.item }.filter { it.isAFileHere }.associateBy { it.item.id.value }
+        val items = request.items.mapNotNull { here[it.itemId] ?: it.toPlayable()?.fromElsewhere() }
+            .distinctBy { it.item.id }
         val asked = if (request.shuffle) items.shuffled() else items
         val starts = request.mode == QueueMode.PLAY || request.mode == QueueMode.REPLACE
         val outcome = when {
@@ -212,6 +215,13 @@ public class ControlledDevice(private val player: ControlledPlayer) {
     }
 }
 
+internal val PlayableItem.isAFileHere: Boolean
+    get() = when (val handle = handle) {
+        is PlayHandle.LocalVideo -> true
+        is PlayHandle.Podcast -> handle.localPath != null
+        is PlayHandle.Video, is PlayHandle.External, is PlayHandle.Karaoke -> false
+    }
+
 /** A path means nothing on another device, and a file only this one has is said to be that. */
 internal fun PlayableItem.forElsewhere(): PlayableItem = when (val handle = handle) {
     is PlayHandle.LocalVideo -> copy(handle = PlayHandle.LocalVideo(""))
@@ -219,12 +229,18 @@ internal fun PlayableItem.forElsewhere(): PlayableItem = when (val handle = hand
     is PlayHandle.Video, is PlayHandle.External, is PlayHandle.Karaoke -> this
 }
 
-/** A path on the phone that sent it leads nowhere here, or to another file. Null when nothing else is left. */
-internal fun PlayableItem.fromElsewhere(): PlayableItem? = when (val handle = handle) {
-    is PlayHandle.LocalVideo, is PlayHandle.External -> null
-    is PlayHandle.Podcast -> {
-        val address = handle.audioUrl ?: item.mediaUrl
-        if (item.isOnThisPhone && address == null) null else copy(handle = handle.copy(localPath = null))
+/**
+ * A path on the phone that sent it leads nowhere here, or to another file. Null when nothing else is left, and for a
+ * photo, which no queue of ours can show.
+ */
+internal fun PlayableItem.fromElsewhere(): PlayableItem? {
+    if (isStill) return null
+    return when (val handle = handle) {
+        is PlayHandle.LocalVideo, is PlayHandle.External -> null
+        is PlayHandle.Podcast -> {
+            val address = handle.audioUrl ?: item.mediaUrl
+            if (item.isOnThisPhone && address == null) null else copy(handle = handle.copy(localPath = null))
+        }
+        is PlayHandle.Video, is PlayHandle.Karaoke -> this
     }
-    is PlayHandle.Video, is PlayHandle.Karaoke -> this
 }

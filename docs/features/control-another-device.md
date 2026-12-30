@@ -20,11 +20,15 @@ changes what plays there, from any network, also while that device plays on a TV
 One phone controls a device. A second one that types the number takes the place of the first. Once a phone has agreed no other can ask,
 until somebody taps **Let a phone ask** again.
 
+After a wrong number the same number still counts, for three tries in all. **🛑 Stop controlling it** counts on the phone at once, also when the
+device cannot be told.
+
 ## What the phone can do
 
 - See the queue and what plays: play, pause, next, previous, jump to an item, move within it, add, play next, reorder, remove, and put a
   removed row back.
 - Send anything to it that this phone can play, with the same buttons as for any device in Play on….
+- A photo cannot be shown there, so the photo viewer does not offer it.
 - Not yet: volume, undo of other changes, repeat, the sleep timer.
 
 ## What it says
@@ -36,6 +40,7 @@ until somebody taps **Let a phone ask** again.
 | It plays on a TV or a speaker | 📺 It plays on … |
 | It is set to play on a device of the home server, which has a queue of its own | 📤 New plays there go to …, with a button to that queue |
 | A file that only it has | 📁 Only on that device |
+| Another phone took this one's place | 🔒 It does not take orders from this phone any more, with the way to ask again on its page in My devices |
 
 The controlled device shows **📱 What plays here can be changed by …** all the time, under the top of every tab and in Settings. It says each
 change there and then (⏸️ Paused by …), also over a full-screen film and under the kid lock. In a kids' game nothing is shown. After the

@@ -30,7 +30,7 @@ internal class FamilyPicture(private val me: () -> FamilyId, private val clock: 
             if (now.queue.entries != entries) {
                 val told = now.queue.entries.map { entry ->
                     entry.copy(item = entry.item.forElsewhere()).toTargetEntry()
-                        .copy(onlyThere = entry.item.item.isOnThisPhone)
+                        .copy(onlyThere = entry.item.item.isOnThisPhone && entry.item.isAFileHere)
                 }
                 if (rows.revision > 0) before += rows
                 if (before.size > MOST_BEFORE) before.removeFirst()

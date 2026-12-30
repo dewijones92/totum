@@ -41,10 +41,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,7 +101,7 @@ class APhoneControlsThisQueueTest {
                 tells::hear,
             )
         }
-        private val phone = FamilyPhone(
+        val phone = FamilyPhone(
             me = { FamilyId("phone", "Example Phone") },
             relay = table,
             adopted = AdoptedInMemory(listOf(Adopted("tablet", "Example Tablet", SECRET))),
@@ -217,6 +219,18 @@ class APhoneControlsThisQueueTest {
         assertTrue(world.here.end())
         advanceTimeBy(1_000)
         assertNull(world.here.controller.value)
+    }
+
+    @Test
+    fun `ended on the phone it counts there at once, and the device lets go and says so`() = inAWorld { world ->
+        val ending = world.work.launch { world.phone.end("tablet") }
+        runCurrent()
+        assertTrue("the phone waits for nobody", world.phone.devices().isEmpty())
+
+        advanceTimeBy(1_000)
+        assertNull(world.here.controller.value)
+        assertTrue("it was answered", ending.isCompleted)
+        assertTrue(world.told.single() is FromAfar.LetGo)
     }
 
     @Test

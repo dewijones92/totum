@@ -32,7 +32,10 @@ does not tell its services which device is calling. So a token cannot be that re
   TV (`TvPairing`), carried by the home server: two minutes, three wrong tries. It leaves both with a secret that never travels. The PIN is
   proven by SRP, so a server in between learns nothing from it, and cannot try PINs by itself afterwards.
 - **One controller.** A new yes takes the place of the old one, so nobody else can ask once a phone has agreed, until it is let in again on
-  the tablet. Either side can end it.
+  the tablet. Either side can end it: that counts at once on the side that ends it, and the other is told when it can be.
+- **A phone whose place was taken is told so.** It cannot open what the tablet tells any more, or its order is refused. It then shows "🔒 It does
+  not take orders from this phone any more" in the place of the queue. It does not end the agreement by itself, for any signed-in device can
+  tell nonsense in the tablet's name.
 - **Every order is sealed with that secret** (AES-GCM, `FamilySeal`), together with a number that the tablet gave out. A number is good once
   and for half a minute by how long the tablet has been on, asleep or not. So a changed, repeated, late
   or misdirected order does nothing. The answer is sealed too.
@@ -58,7 +61,8 @@ does not tell its services which device is calling. So a token cannot be that re
   Pause works, and so does everything while the sound comes from another room.
 - **Orders never unlock, lock, open or leave a page.** There is no such order.
 - **Files stay where they are.** A path is taken out before a queue travels. What only the tablet has is marked, and what only the phone has
-  is refused when nothing else can play it.
+  is refused when nothing else can play it. A row of the tablet's own file that comes back in an order means that file. A photo is never sent:
+  no queue of ours shows one, and it would stop what plays there.
 - **A karaoke song goes there with its name, sealed, and never with the page's address.** The home server gets only an id for its own devices
   ([ADR 330](0330-the-pi-plays-karaoke-songs-and-keeps-neither-their-names-nor-the-page.md)). A tablet looks the song up on its own page, or says that it has
   none.
@@ -83,7 +87,7 @@ does not tell its services which device is calling. So a token cannot be that re
 
 - A device that is signed in to the home server can get in the way. It can take a tablet's place among the listeners, fill the room for letters
   or all the places to wait, and so stop orders from arriving. An order that it kept back for less than half a minute can still be
-  delivered by it. It can show the phone an older picture of the tablet. It cannot read an order or make one.
+  delivered by it. It can show the phone an older picture of the tablet, or make it say that the tablet takes no orders from it. It cannot read an order or make one.
 - The reason: the home server does not check that the id in a letter is that of the device that sent it
   ([to do](../todos/the-home-server-knows-which-device-sends-a-letter.md)). There is no limit on how often a device calls either.
 - Eight requests can wait at once. While eight or more devices listen or wait, every order is answered with "busy", not only the ninth. That is

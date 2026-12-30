@@ -49,22 +49,32 @@ public class FamilyPhone(
     /** How long ago it was heard. Null when the home server has not heard it since it started. */
     public fun heardAgoMs(id: String): Long? = seen[id]?.heardAgoMs()
 
+    /** It obeys another phone now, or none, and did not say so in words this phone can read. */
+    public fun isRefusedBy(id: String): Boolean = seen[id]?.refusesUs == true
+
     public suspend fun order(id: String, order: (holds: Long) -> FamilyOrder): HomeAnswer<TargetState> {
         val device = adopted.all().firstOrNull { it.id == id } ?: return FamilyNos.NOT_OURS
         val view = seenOf(device)
         return view.turn.withLock {
             if (view.once.isEmpty()) look()
             val wanted = order(view.rows?.revision ?: 0)
-            val first = post.send(device, view, wanted)
-            finished(device, if (first is Said.TooLate) post.send(device, view, wanted) else first)
+            finished(device, sent(device, view, wanted))
         }
     }
 
-    /** Taken back on this phone. The device is told when it can be, and does not have to be. */
+    private suspend fun sent(device: Adopted, view: FamilySeen, order: FamilyOrder): Said {
+        val first = post.send(device, view, order)
+        return if (first is Said.TooLate) post.send(device, view, order) else first
+    }
+
+    /** Taken back on this phone, at once. Only then is the device told, if it can be. */
     public suspend fun end(id: String) {
-        val answer = order(id) { FamilyOrder.Over }
+        val device = adopted.all().firstOrNull { it.id == id } ?: return
+        val view = seenOf(device)
         forget(id)
-        Diag.log(TAG, "dewidebug this phone controls $id no more: ended here [told=${answer is HomeAnswer.Ok}]")
+        Diag.log(TAG, "dewidebug this phone controls $id no more: ended here")
+        val said = view.turn.withLock { sent(device, view, FamilyOrder.Over) }
+        Diag.log(TAG, "dewidebug $id was told that it is over: ${said is Said.Done}")
     }
 
     public fun forget(id: String) {
@@ -73,10 +83,14 @@ public class FamilyPhone(
     }
 
     private suspend fun finished(device: Adopted, said: Said): HomeAnswer<TargetState> = when (said) {
-        is Said.No -> said.no
+        is Said.No -> {
+            if (said.no == FamilyNos.DOES_NOT_KNOW_US) seenOf(device).refusesUs = true
+            said.no
+        }
         Said.TooLate -> FamilyNos.TOO_LATE
         is Said.Done -> {
             val view = seenOf(device)
+            view.refusesUs = false
             val rows = withContext(working) { said.done.rowsAfter(view.rows) }
             if (rows == null) {
                 look()
@@ -102,6 +116,9 @@ public class FamilyPhone(
         if (sight.once.isNotEmpty()) view.once = sight.once
         val seal = FamilySeal(device.secret)
         val told = sight.now ?: return
+        val toldSinceWeLook = sight.toldAgoMs?.let { at - it >= view.sinceMs } == true
+        val opens = withContext(working) { seal.open(FamilySeal.Of.STATE, told.once, told.parts) } != null
+        if (opens || toldSinceWeLook) view.refusesUs = !opens
         val now = withContext(working) { seal.read(FamilySeal.Of.STATE, told, FamilyNow.serializer()) } ?: return
         if (view.isOld(now)) return
         val rows = sight.rows?.let {

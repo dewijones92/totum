@@ -1,18 +1,16 @@
 package com.dewijones92.totum.ui.family
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -20,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
@@ -30,6 +27,7 @@ import com.dewijones92.totum.family.FamilyControl
 import com.dewijones92.totum.playback.cast.tv.TvAnswer
 import com.dewijones92.totum.playback.cast.tv.TvCalls
 import com.dewijones92.totum.playback.cast.tv.TvRefusal
+import com.dewijones92.totum.ui.common.PinField
 import com.dewijones92.totum.ui.devices.Line
 import com.dewijones92.totum.ui.devices.SectionTitle
 import kotlinx.coroutines.launch
@@ -40,23 +38,36 @@ internal fun ControlFromHere(container: AppContainer, device: FamilyId, signIn: 
     val family = container.family
     val devices by family.devices.agreed.collectAsStateWithLifecycle()
     var asking by remember { mutableStateOf(false) }
+    val refused by produceState(false, device.id, devices) {
+        if (devices.any { it.id == device.id }) family.phone.look()
+        value = family.phone.isRefusedBy(device.id)
+    }
     val space = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
     SectionTitle(stringResource(R.string.family_there_title))
     when {
         devices.any { it.id == device.id } -> {
-            Line(stringResource(R.string.family_there_yes), Modifier.testTag(CONTROLLED_TAG))
+            if (refused) {
+                Line(stringResource(R.string.family_there_no_more), Modifier.testTag(REFUSED_TAG))
+                AskButton(space) { asking = true }
+            } else {
+                Line(stringResource(R.string.family_there_yes), Modifier.testTag(CONTROLLED_TAG))
+            }
             OutlinedButton(
                 onClick = { container.applicationScope.launch { family.phone.end(device.id) } },
                 modifier = space.testTag(STOP_CONTROLLING_TAG),
             ) { Text(stringResource(R.string.family_there_stop)) }
         }
         device.id.isBlank() -> Line(stringResource(R.string.family_there_no_id))
-        else -> Button(onClick = { asking = true }, modifier = space.testTag(START_CONTROLLING_TAG)) {
-            Text(stringResource(R.string.family_there_start))
-        }
+        else -> AskButton(space) { asking = true }
     }
     if (asking) AskDialog(family, device, signIn, title) { asking = false }
 }
+
+@Composable
+private fun AskButton(modifier: Modifier, onAsk: () -> Unit) =
+    Button(onClick = onAsk, modifier = modifier.testTag(START_CONTROLLING_TAG)) {
+        Text(stringResource(R.string.family_there_start))
+    }
 
 @Composable
 private fun AskDialog(
@@ -81,9 +92,9 @@ private fun AskDialog(
                 asked = (answer as? TvAnswer.Yes)?.value
                 no = answer.takeIf { it !is TvAnswer.Yes }
             } else {
-                val answer = family.pairing.finish(waiting, device, signIn, pin)
-                if (answer is TvAnswer.Yes) onDone() else no = answer
-                if (!answer.canTryAgain) asked = null
+                val tried = family.pairing.finish(waiting, device, signIn, pin)
+                if (tried.answer is TvAnswer.Yes) onDone() else no = tried.answer
+                asked = tried.again
                 pin = ""
             }
             busy = false
@@ -97,13 +108,12 @@ private fun AskDialog(
                 if (asked == null) {
                     Text(stringResource(R.string.family_there_how))
                 } else {
-                    OutlinedTextField(
-                        value = pin,
-                        onValueChange = { pin = it.filter(Char::isDigit) },
-                        label = { Text(stringResource(R.string.family_there_number)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth().testTag(NUMBER_TAG),
+                    PinField(
+                        pin,
+                        onPinChange = { pin = it },
+                        onSubmit = { if (!busy) go() },
+                        stringResource(R.string.family_there_number),
+                        Modifier.testTag(NUMBER_TAG),
                     )
                 }
                 if (busy) Text(stringResource(R.string.family_there_asking))
@@ -121,9 +131,6 @@ private fun AskDialog(
     )
 }
 
-private val TvAnswer<*>.canTryAgain: Boolean
-    get() = this is TvAnswer.Silent || (this is TvAnswer.No && why == TvRefusal.WRONG_PIN && triesLeft > 0)
-
 @Composable
 private fun whyNot(answer: TvAnswer<*>): String = when (answer) {
     is TvAnswer.Yes -> ""
@@ -140,6 +147,7 @@ private fun whyNot(answer: TvAnswer<*>): String = when (answer) {
 }
 
 internal const val CONTROLLED_TAG = "family-controlled"
+internal const val REFUSED_TAG = "family-refused"
 internal const val START_CONTROLLING_TAG = "family-start-controlling"
 internal const val STOP_CONTROLLING_TAG = "family-stop-controlling"
 internal const val NUMBER_TAG = "family-number"
