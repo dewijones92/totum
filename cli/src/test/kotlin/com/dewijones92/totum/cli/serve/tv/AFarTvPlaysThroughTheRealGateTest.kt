@@ -2,18 +2,9 @@ package com.dewijones92.totum.cli.serve.tv
 
 import com.dewijones92.totum.cli.serve.AskServer
 import com.dewijones92.totum.cli.serve.Brain
-import com.dewijones92.totum.cli.serve.cast.CastFixtures
-import com.dewijones92.totum.cli.serve.cast.FakeOrigin
-import com.dewijones92.totum.cli.serve.cast.PiStreams
-import com.dewijones92.totum.cli.serve.sound.ProcessedSound
-import com.dewijones92.totum.cli.serve.targets.TargetDecks
-import com.dewijones92.totum.cli.serve.targets.TargetSounds
 import com.dewijones92.totum.cli.serve.targets.podcastItem
 import com.dewijones92.totum.cli.serve.targets.youtubeItem
 import com.dewijones92.totum.cli.testsupport.OwnedScope
-import com.dewijones92.totum.cli.testsupport.RealGate
-import com.dewijones92.totum.common.HomeServerAuth
-import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.ask.AskAnswer
 import com.dewijones92.totum.data.ask.AskRequest
@@ -24,9 +15,7 @@ import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
-import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.playback.cast.HttpReply
-import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.control.CanPlay
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvStay
@@ -50,85 +39,11 @@ import java.io.InputStream
 import java.net.Socket
 import java.net.URI
 import java.net.URLEncoder
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.util.Collections
 import kotlin.concurrent.thread
 
 /** A made-up TV that calls as a real one does, the real `totum-auth`, the server as it runs on the Pi, and sound. */
-class AFarTvPlaysThroughTheRealGateTest {
-
-    @get:Rule
-    val tmp = TemporaryFolder()
-
-    @Volatile private var ahead = 0L
-    private val clock = { System.currentTimeMillis() + ahead }
-    private val phone = "e".repeat(64)
-    private val scope = OwnedScope()
-    private val fixtures = CastFixtures()
-    private val tones = listOf("one", "two").associateWith { fixtures.tone("$it.wav", 3) }
-    private val film by lazy { fixtures.film("reel.mp4", "libx264") }
-    private val castPort = TestPorts.free()
-    private val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$castPort", castPort)
-    private val tvs by lazy { FarTvs(File(tmp.root, "far-tvs.json"), clock, pollWaitMs = 500) }
-    private val queues by lazy { tmp.newFolder() }
-    private val gateKeeps by lazy { tmp.newFolder() }
-    private var lookEveryMs = 300L
-    private val site = FakeOrigin(emptyMap())
-    private val live by lazy {
-        val pieces = "http://127.0.0.1:${site.port}/live-0?host=googlevideo.com&amp;sq=${'$'}Number${'$'}"
-        LocalManifests.publish(
-            "far-live",
-            """<MPD type="dynamic"><Period><AdaptationSet><Representation id="1"><SegmentTemplate media="$pieces"/>""" +
-                "</Representation></AdaptationSet></Period></MPD>",
-        ).value
-    }
-    private val decks by lazy {
-        val sounds = TargetSounds { item, _ ->
-            when (val id = item.item.id.value) {
-                "live" -> live
-                "film" -> film.path
-                "list", "list-at-the-end" -> "http://127.0.0.1:${site.port}/$id.m3u8"
-                else -> tones[id]?.path
-            }
-        }
-        TargetDecks(queues, scope, sounds, listOf(FarTvSource(tvs, streams)), clock = clock)
-    }
-    private val gate: RealGate by lazy { RealGate(gateKeeps, phone, cutsOff = "/fetch") { pi.address.port } }
-    private val door = TvDoor()
-    private val pi by lazy {
-        val standing = TotumAuthStanding(gate.auths)
-        val routes = scope.farTvRoutes(tvs, decks, streams, standing, door, lookEveryMs)
-        AskServer(NoBrain, scope, more = listOf(routes)).start(0)
-    }
-    private val http = HttpClient.newHttpClient()
-
-    @After
-    fun tidy() {
-        gate.stop()
-        pi.stop(0)
-        site.close()
-        scope.shutDown()
-    }
-
-    private class Got(val status: Int, val body: ByteArray) {
-        val text: String get() = body.toString(Charsets.UTF_8)
-    }
-
-    private fun call(path: String, token: String?, said: String? = null, port: Int = gate.port): Got {
-        val ask = HttpRequest.newBuilder(URI("http://localhost:$port$path"))
-        token?.let { ask.header(HomeServerAuth.HEADER, it) }
-        said?.let { ask.POST(HttpRequest.BodyPublishers.ofString(it)) }
-        val answer = http.send(ask.build(), HttpResponse.BodyHandlers.ofByteArray())
-        return Got(answer.statusCode(), answer.body())
-    }
-
-    private fun letIn(id: String): String {
-        val answer = call("/auth/tv", phone, "id=$id&name=Attic")
-        assertEquals(answer.text, 200, answer.status)
-        return Json.parseToJsonElement(answer.text).jsonObject.getValue("token").jsonPrimitive.content
-    }
+internal class AFarTvPlaysThroughTheRealGateTest : WithTheRealGate() {
 
     private inner class MadeUpTv(val id: String = TV) {
         val token = letIn(id)
@@ -162,16 +77,6 @@ class AFarTvPlaysThroughTheRealGateTest {
     }
 
     private fun JsonObject.text(name: String) = getValue(name).jsonPrimitive.content
-
-    private suspend fun deck() = checkNotNull(decks.deck(TV)) { "the TV is no target" }
-
-    private suspend fun eventually(what: String, isSo: (TargetState) -> Boolean): TargetState {
-        repeat(TRIES * 2) {
-            deck().state().takeIf(isSo)?.let { return it }
-            Thread.sleep(TRY_AGAIN_MS)
-        }
-        error("never: $what; it is ${deck().state()}")
-    }
 
     private fun MadeUpTv.fetchesItsSound(load: JsonObject) {
         val address = load.text("url")
@@ -403,24 +308,8 @@ class AFarTvPlaysThroughTheRealGateTest {
 
     private fun standsAt(auths: String) = (TotumAuthStanding(auths).of(TV) as Standing.LetIn).stay
 
-    private fun waitUntil(what: String, isSo: () -> Boolean) {
-        repeat(TRIES * 2) {
-            if (isSo()) return
-            Thread.sleep(TRY_AGAIN_MS)
-        }
-        error("never: $what")
-    }
-
-    private object NoBrain : Brain {
-        override suspend fun suggest(request: AskRequest) = AskAnswer(emptyList())
-        override suspend fun vet(request: VetRequest) = VetAnswer(emptyList())
-    }
-
     private companion object {
-        const val TV = "tv-0a1b2c3d-1111-4222-8333-444455556666"
         const val OTHER = "tv-0a1b2c3d-1111-4222-8333-444455556667"
-        const val TRIES = 60
-        const val TRY_AGAIN_MS = 100L
     }
 }
 
