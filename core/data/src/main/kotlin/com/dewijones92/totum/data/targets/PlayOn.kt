@@ -18,6 +18,7 @@ public data class PlayOnOption(
             plays == TargetPlays.JELLYFIN_ONLY ->
                 if (power == TargetPower.ASLEEP) PlayOnHint.JELLYFIN_NOT_OPEN else PlayOnHint.JELLYFIN_ONLY
             power != TargetPower.ASLEEP -> PlayOnHint.NONE
+            target.kind == TargetKind.OWN_DEVICE -> PlayOnHint.OPEN_TOTUM_THERE
             switchedOnByHand -> PlayOnHint.SWITCH_ON_BY_HAND
             startsApp -> PlayOnHint.STARTS_WHEN_PICKED
             else -> PlayOnHint.WAKES_WHEN_PICKED
@@ -31,6 +32,7 @@ public enum class PlayOnHint {
     SWITCH_ON_BY_HAND,
     JELLYFIN_ONLY,
     JELLYFIN_NOT_OPEN,
+    OPEN_TOTUM_THERE,
 }
 
 public object PlayOn {

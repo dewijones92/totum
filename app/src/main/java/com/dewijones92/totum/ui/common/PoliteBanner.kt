@@ -27,6 +27,7 @@ import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.queue.DownloadRoom
+import com.dewijones92.totum.ui.family.WhoControlsThis
 import com.dewijones92.totum.ui.queue.PlayOnRow
 import com.dewijones92.totum.video.PlatformVideoCodecSupport
 import com.dewijones92.totum.video.reach
@@ -181,6 +182,7 @@ fun ShellBanners(
     selected: TopLevelDestination,
     banners: BannerVisibility = rememberBannerVisibility(),
 ) {
+    val controller by container.family.here.controller.collectAsStateWithLifecycle()
     val update by container.appUpdate.status.collectAsStateWithLifecycle()
     val signedIn by container.accountSubscriptions.signedIn.collectAsStateWithLifecycle()
     val all by container.operations.running.collectAsStateWithLifecycle()
@@ -214,8 +216,10 @@ fun ShellBanners(
         )
         val aboveIsEmpty = running.isEmpty() && !politeIsUp && !roomIsUp
         StatusBanner(homeContent, HOME_PROBLEMS_BANNER_TAG, padStatusBar = first && aboveIsEmpty, banners = banners)
+        val atTheTop = first && aboveIsEmpty && !homeIsUp
+        controller?.let { WhoControlsThis(it, padStatusBar = atTheTop) }
         if (!selected.hasItsOwnDevicePicker) {
-            PlayOnRow(container.targets, padStatusBar = first && aboveIsEmpty && !homeIsUp)
+            PlayOnRow(container.targets, padStatusBar = atTheTop && controller == null)
         }
     }
 }

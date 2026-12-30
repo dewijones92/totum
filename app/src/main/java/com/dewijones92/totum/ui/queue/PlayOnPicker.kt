@@ -287,6 +287,7 @@ internal fun PlayOnHintLine(option: PlayOnOption) {
         PlayOnHint.SWITCH_ON_BY_HAND -> R.string.play_on_by_hand_hint
         PlayOnHint.JELLYFIN_ONLY -> R.string.play_on_jellyfin_only_hint
         PlayOnHint.JELLYFIN_NOT_OPEN -> R.string.play_on_jellyfin_not_open_hint
+        PlayOnHint.OPEN_TOTUM_THERE -> R.string.family_asleep
     }
     Text(stringResource(hint), style = MaterialTheme.typography.bodySmall)
 }

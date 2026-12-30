@@ -17,6 +17,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.data.targets.TargetConnection
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.connection
 import com.dewijones92.totum.data.targets.doingLine
 import com.dewijones92.totum.data.targets.stateLine
 import com.dewijones92.totum.data.targets.toQueueEntry
@@ -37,6 +38,15 @@ internal fun TargetState.statusRes(): Int = when {
     playing -> R.string.target_status_playing
     else -> R.string.target_status_paused
 }
+
+/** A TV that is asleep is off. A device that somebody holds is not. */
+@Composable
+internal fun TargetState.connectionWords(): String =
+    if (target.kind == TargetKind.OWN_DEVICE && connection == TargetConnection.ASLEEP) {
+        stringResource(R.string.family_asleep_short)
+    } else {
+        connection.words()
+    }
 
 @Composable
 internal fun TargetConnection.words(): String = stringResource(

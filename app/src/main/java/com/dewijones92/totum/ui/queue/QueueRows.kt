@@ -34,6 +34,7 @@ import com.dewijones92.totum.domain.unavailableOfflineNow
 import com.dewijones92.totum.ui.common.EqualiserSize
 import com.dewijones92.totum.ui.common.HeldAtTheTop
 import com.dewijones92.totum.ui.common.LocalItemActions
+import com.dewijones92.totum.ui.common.LocalKeptOnlyThere
 import com.dewijones92.totum.ui.common.LocalRowSelection
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.PlayingEqualiser
@@ -177,7 +178,10 @@ internal fun QueueRow(
             menuOpen = true
         }
     }
-    CompositionLocalProvider(LocalRowSelection provides if (actions.orderPicks.active) null else selection) {
+    CompositionLocalProvider(
+        LocalRowSelection provides if (actions.orderPicks.active) null else selection,
+        LocalKeptOnlyThere provides actions.surface.onlyThere,
+    ) {
         Column(Modifier.groupPanel(place.takeUnless { drag?.isDragging == true })) {
             if (index == queue.currentIndex) {
                 NowPlayingLabel(

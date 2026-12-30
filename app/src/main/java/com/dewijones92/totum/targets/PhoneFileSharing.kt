@@ -42,14 +42,15 @@ internal sealed interface Prepared {
 internal suspend fun PhoneFileSharing.prepared(
     label: String,
     asked: TargetQueueRequest,
-    karaoke: KaraokeOnDevices,
+    /** Null for a device that the home server does not play for. */
+    karaoke: KaraokeOnDevices?,
 ): Prepared {
-    val noKaraoke = if (asked.items.any { it.isKaraoke }) karaoke.whyNot() else null
+    val noKaraoke = if (asked.items.any { it.isKaraoke }) karaoke?.whyNot() else null
     if (noKaraoke != null) {
         Diag.warn("targets", "dewidebug $label: refusing karaoke songs: $noKaraoke")
         return Prepared.Refuse(noKaraoke)
     }
-    val request = karaoke.asTold(asked)
+    val request = karaoke?.asTold(asked) ?: asked
     val files = request.items.count { PhoneFiles.localPathOf(it) != null }
     if (files == 0) return Prepared.Send(request)
     val onHomeWifi = onHomeWifi()

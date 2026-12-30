@@ -48,6 +48,7 @@ internal fun DevicePage(
     onSignOut: () -> Unit,
     onRename: () -> Unit,
     onMark: (DeviceMark) -> Unit,
+    more: @Composable () -> Unit = {},
 ) {
     val known = about.known[device.id]
     val mark = about.marks[device.id]
@@ -62,6 +63,7 @@ internal fun DevicePage(
             allFacts(device, known, latest, about.known.values).forEach { Line(it) }
             Line(stringResource(R.string.devices_internet_address))
             WhyNoFacts(about, hasFacts = known != null)
+            more()
             MarkEditor(mark ?: DeviceMark(), onMark)
             stayed?.let { Line(it, Modifier.testTag(STAYED_TAG)) }
             if (going) Line(stringResource(R.string.devices_signing_out))

@@ -27,6 +27,7 @@ internal class QueueSurface(
     val known: Boolean = true,
     /** It plays, or loads to play: what is not is paused. */
     val underWay: State<Boolean> = isPlaying,
+    val onlyThere: Set<MediaItemId> = emptySet(),
 ) {
     val plays: Boolean get() = snapshot.currentIndex in snapshot.entries.indices
 }
