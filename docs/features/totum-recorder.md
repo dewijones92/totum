@@ -3,7 +3,7 @@ title: Totum recorder
 kind: feature
 status: built 2026-11-06, Batch A (pure-rule tests written 2026-11-07; not yet run on a device)
 area: app
-updated: 2026-12-24
+updated: 2026-12-30
 ---
 
 # 🎥 Totum recorder
@@ -27,7 +27,8 @@ the original brief, the tests written and the tests still owed: [the todo](../to
 
 ## Seam
 
-- `app/…/recorder/RecorderActivity.kt`: the dialog, permissions, consent, hand-over to the service.
+- `app/…/recorder/RecorderActivity.kt`: the dialog, permissions, consent, hand-over to the service. The dialog is drawn in the page's own
+  window by the shared `ui/common/TotumDialog.kt`, as for a report and for the clock's restart.
 - `RecorderService.kt`: the foreground service (`mediaProjection|microphone|camera`), the start plan, stop and save.
 - `ScreenRecording.kt`: `MediaProjection` callback, `MediaRecorder`, virtual display; `captureSize` is in `RecordingFile.kt`
   with the MediaStore row (`Movies/Totum`, pending until published).

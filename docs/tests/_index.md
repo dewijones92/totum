@@ -2888,3 +2888,9 @@ chain, from the download manager down, over a site that has only films.
 | The padlock keeps each change once | JVM unit | `:app` `PadlockTest` |
 | The big view in each phase, upright, sideways, on a tablet and with the largest letters; one big Start; the end and a tap that stops the sound; locked, 25 taps and back change nothing and a 3-second hold unlocks; 💡 and 🌙 are remembered; the number shown is the length that starts; a timer too many says so and keeps what was typed; the page; pictures `big-*`, `page-*` | instrumented | `:app` `TheBigClockTest` |
 | With the real app and the screen off a timer ends on time, sounds as an alarm, turns the screen on, opens itself and goes quiet by itself; a paused one does not; picture `end-after-screen-off` | instrumented | `:app` `ATimerEndsWithTheScreenOffTest` |
+
+## A page that is nothing but a dialog (30 Dec 2026, ADR 135)
+
+| What | Kind | Where |
+|---|---|---|
+| The recorder's options, a report and the clock's restart are a dialog with a title in the page's own window; a tap beside it and Back close it, a tap on it does not; what was typed stays over a turn; the buttons of a report can be reached above the keyboard with the largest letters; pictures `one-window-*` | instrumented | `:app` `ADialogActivityHasOneWindowTest` (5; 4 red with a second window put back) |
