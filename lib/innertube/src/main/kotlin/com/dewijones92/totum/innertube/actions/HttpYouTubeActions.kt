@@ -6,9 +6,11 @@ import com.dewijones92.totum.innertube.auth.YouTubeAccount
 import com.dewijones92.totum.innertube.browse.InnerTubeClient
 import com.dewijones92.totum.innertube.browse.InnerTubeResponse
 import com.dewijones92.totum.innertube.browse.parsed
+import com.dewijones92.totum.innertube.music.collectEach
 import com.dewijones92.totum.innertube.music.firstObject
 import com.dewijones92.totum.innertube.music.parseMusicRoot
 import com.dewijones92.totum.innertube.music.str
+import kotlinx.serialization.json.JsonElement
 
 /**
  * Write actions against InnerTube as the authenticated TV client. Endpoints
@@ -32,6 +34,7 @@ public class HttpYouTubeActions(
         val createComment: String = InnerTubeClient.CREATE_COMMENT_URL,
         val editPlaylist: String = InnerTubeClient.EDIT_PLAYLIST_URL,
         val next: String = InnerTubeClient.NEXT_URL,
+        val playlistsHolding: String = InnerTubeClient.PLAYLISTS_HOLDING_URL,
     )
 
     override suspend fun setSubscribed(channelId: String, subscribed: Boolean): ActionResult {
@@ -54,9 +57,7 @@ public class HttpYouTubeActions(
         }
 
     override suspend fun rating(videoId: String): VideoRating? {
-        val token = (account.accessToken() as? AccessTokenResult.Available)?.token ?: return null
-        val answer = innerTube.action(endpoints.next, """"videoId":"${escape(videoId)}"""", token)
-        val root = (answer as? InnerTubeResponse.Success)?.parsed { parseMusicRoot(it) } ?: return null
+        val root = read(endpoints.next, """"videoId":"${escape(videoId)}"""") ?: return null
         val status = root.firstObject("likeButtonRenderer")?.str("likeStatus")
             ?: root.firstObject("likeStatusEntity")?.str("likeStatus")
         return when (status) {
@@ -67,13 +68,32 @@ public class HttpYouTubeActions(
         }
     }
 
+    override suspend fun savedToWatchLater(videoId: String): Boolean? {
+        val root = read(endpoints.playlistsHolding, """"videoIds":["${escape(videoId)}"]""") ?: return null
+        var held: String? = null
+        root.collectEach("playlistAddToOptionRenderer") { option ->
+            if (option.str("playlistId") == WATCH_LATER) held = option.str("containsSelectedVideos")
+        }
+        return when (held) {
+            "ALL" -> true
+            "NONE" -> false
+            else -> null
+        }
+    }
+
+    private suspend fun read(url: String, fields: String): JsonElement? {
+        val token = (account.accessToken() as? AccessTokenResult.Available)?.token ?: return null
+        val answer = innerTube.action(url, fields, token)
+        return (answer as? InnerTubeResponse.Success)?.parsed { parseMusicRoot(it) }
+    }
+
     override suspend fun setSavedToWatchLater(videoId: String, saved: Boolean): ActionResult {
         val action = if (saved) {
             """{"action":"ACTION_ADD_VIDEO","addedVideoId":"${escape(videoId)}"}"""
         } else {
             """{"action":"ACTION_REMOVE_VIDEO","removedVideoId":"${escape(videoId)}"}"""
         }
-        return act(endpoints.editPlaylist) { """"playlistId":"WL","actions":[$action]""" }
+        return act(endpoints.editPlaylist) { """"playlistId":"$WATCH_LATER","actions":[$action]""" }
     }
 
     override suspend fun postComment(videoId: String, text: String): ActionResult =
@@ -120,6 +140,7 @@ public class HttpYouTubeActions(
         Regex(""""message"\s*:\s*"([^"]{1,160})"""").find(this)?.groupValues?.getOrNull(1)
 
     private companion object {
+        const val WATCH_LATER = "WL"
         const val STATUS_FAILED = "STATUS_FAILED"
         const val ERROR_OBJECT = "\"error\""
     }

@@ -469,6 +469,15 @@
     <string name="liked">👍 Liked</string>
     <string name="dislike">Dislike</string>
     <string name="watch_later_save">Save to Watch Later</string>
+    <string name="watch_later_take_out">Take out of Watch Later</string>
+    <string name="watch_later_not_known">not known whether it is saved</string>
+    <string name="account_refused_like">❌ YouTube did not take your like of: %1$s</string>
+    <string name="account_refused_unlike">❌ YouTube did not take back your like of: %1$s</string>
+    <string name="account_refused_dislike">❌ YouTube did not take your dislike of: %1$s</string>
+    <string name="account_refused_undislike">❌ YouTube did not take back your dislike of: %1$s</string>
+    <string name="account_refused_save">❌ Not saved to Watch Later: %1$s</string>
+    <string name="account_refused_unsave">❌ Still in Watch Later: %1$s</string>
+    <string name="account_refused_unnamed">this video</string>
     <string name="listen">🎧 Listen (sound only)</string>
     <string name="watch_video">📺 Watch video</string>
     <string name="sponsor_segments_title">SponsorBlock skips</string>
@@ -603,6 +612,7 @@
     <string name="comment_post">Post</string>
     <string name="comment_failed">❌ Couldn\'t post</string>
     <string name="error_not_a_channel">❌ That URL doesn\'t look like a channel.</string>
+    <string name="error_channel_refused">❌ YouTube did not take the subscription. Try again.</string>
     <string name="error_already_subscribed_channel">👍 You\'re already subscribed to this channel.</string>
     <string name="channel_subscribe">➕ Subscribe</string>
     <string name="channel_tab_videos">Videos</string>

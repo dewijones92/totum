@@ -502,6 +502,8 @@ class FakeAppContainer(
     /** Without a page to show it a message is lost here: there is no phone to make a toast on. */
     override val teller: com.dewijones92.totum.tell.Teller =
         com.dewijones92.totum.tell.Teller(applicationScope, toast = {})
+    override val refusals: com.dewijones92.totum.tell.TellsTakenBack =
+        com.dewijones92.totum.tell.TellsTakenBack { _, _ -> }
     override val homeAhead: com.dewijones92.totum.downloads.home.HomeAhead by lazy {
         com.dewijones92.totum.downloads.home.HomeAhead(null, applicationScope)
     }

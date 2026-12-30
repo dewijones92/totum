@@ -80,4 +80,5 @@ private fun Subscribing.Error.messageRes(): Int = when (this) {
     Subscribing.Error.Network -> R.string.error_network
     Subscribing.Error.NotAChannel -> R.string.error_not_a_channel
     Subscribing.Error.AlreadySubscribed -> R.string.error_already_subscribed_channel
+    Subscribing.Error.Refused -> R.string.error_channel_refused
 }

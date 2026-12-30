@@ -23,6 +23,7 @@ import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceGroup
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.atChannelId
 import com.dewijones92.totum.domain.containsChannel
 import com.dewijones92.totum.domain.findChannel
@@ -32,7 +33,10 @@ import com.dewijones92.totum.innertube.channel.ChannelPlaylists
 import com.dewijones92.totum.innertube.channel.ChannelVideos
 import com.dewijones92.totum.innertube.channel.YouTubeChannel
 import com.dewijones92.totum.innertube.playlists.Playlist
+import com.dewijones92.totum.innertube.subscriptions.SubscribedChannel
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.tell.AccountChange
+import com.dewijones92.totum.tell.TellsTakenBack
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.common.toMediaItemPage
 import com.dewijones92.totum.ui.group.GroupActions
@@ -68,6 +72,7 @@ class ChannelViewModel(
     private val downloads: DownloadManager,
     private val groups: GroupServices,
     private val now: () -> Long = System::currentTimeMillis,
+    private val refusals: TellsTakenBack = TellsTakenBack { _, _ -> },
 ) : ViewModel() {
 
     /**
@@ -593,7 +598,19 @@ class ChannelViewModel(
 
     fun toggleSubscribed() {
         val target = !uiState.value.subscribed
-        viewModelScope.launch { accountSubscriptions.setSubscribed(source, target) }
+        viewModelScope.launch {
+            val channel = withItsId()
+            val taken = channel != null && accountSubscriptions.setSubscribed(channel, target)
+            Diag.log("channel", "subscribed=$target for ${channel?.id?.value ?: "a channel with no id yet"}: $taken")
+            if (!taken) refusals.takenBack(AccountChange.subscribing(target), source.title)
+        }
+    }
+
+    /** YouTube takes a channel by its id only. A channel opened by its handle has one as soon as its page is read. */
+    private fun withItsId(): MediaSource.VideoChannel? {
+        if (channelId != null) return source
+        val url = knownId?.let(SubscribedChannel::channelUrlFor) ?: return null
+        return source.copy(id = SourceId(url.value), channelUrl = url)
     }
 
     fun deleteDownload(video: MediaItem) {
@@ -622,6 +639,7 @@ class ChannelViewModel(
                         accountSubscriptions = container.accountSubscriptions,
                         downloads = container.downloadManager,
                         groups = GroupServices(container.sourceGroupStore, container.groupFeed, container.teller),
+                        refusals = container.refusals,
                     )
                 }
             }

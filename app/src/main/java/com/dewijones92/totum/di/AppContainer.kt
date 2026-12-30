@@ -514,7 +514,9 @@ import com.dewijones92.totum.targets.startOnADevice
 import com.dewijones92.totum.targets.tallestWhereItPlays
 import com.dewijones92.totum.targets.withPlayOn
 import com.dewijones92.totum.targets.withTargetColours
+import com.dewijones92.totum.tell.TakenBackAloud
 import com.dewijones92.totum.tell.Teller
+import com.dewijones92.totum.tell.TellsTakenBack
 import com.dewijones92.totum.treat.Treat
 import com.dewijones92.totum.treat.treatFor
 import com.dewijones92.totum.treat.withTreat
@@ -628,6 +630,9 @@ interface AppContainer {
 
     /** The one way to tell something in passing, whether or not a page is open. */
     val teller: Teller
+
+    /** Says that YouTube did not take a change of the account that a page had shown already. */
+    val refusals: TellsTakenBack
 
     /**
      * Whether we are LISTENING right now, resolving [PlaybackMode.AUTO] against the network.
@@ -1108,6 +1113,7 @@ class DefaultAppContainer(
     )
 
     override val teller: Teller = Teller.onThePhone(context, applicationScope)
+    override val refusals: TellsTakenBack = TakenBackAloud(context, teller)
 
     override val playbackProgressStore: PlaybackProgressStore by lazy {
         RoomPlaybackProgressStore(database.playbackProgressDao())

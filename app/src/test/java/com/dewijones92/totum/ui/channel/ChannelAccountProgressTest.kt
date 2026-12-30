@@ -14,6 +14,7 @@ import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.di.GroupServices
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.innertube.actions.ActionResult
 import com.dewijones92.totum.innertube.actions.fake.FakeYouTubeActions
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
@@ -29,6 +30,7 @@ import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.innertube.subscriptions.fake.FakeYouTubeSubscriptions
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.tell.AccountChange
 import com.dewijones92.totum.video.AccountSubscriptions
 import com.dewijones92.totum.video.ChannelAccountProgress
 import com.dewijones92.totum.video.VideoPlaybackLauncher
@@ -82,6 +84,8 @@ class ChannelAccountProgressTest {
 
     private var clockMs = 0L
     private val asked = mutableListOf<String>()
+    private val actions = FakeYouTubeActions()
+    private val told = mutableListOf<Pair<AccountChange, String?>>()
 
     private fun viewModel(
         scope: CoroutineScope,
@@ -115,14 +119,39 @@ class ChannelAccountProgressTest {
             queue = queue,
             accountSubscriptions = AccountSubscriptions(
                 FakeYouTubeSubscriptions(),
-                FakeYouTubeActions(),
+                actions,
                 account,
                 scope,
             ),
             downloads = FakeDownloadManager(),
             groups = GroupServices(FakeSourceGroupStore(emptyList()), GroupFeed { emptyList() }, { _, _ -> }),
             now = { clockMs },
+            refusals = { change, name -> told += change to name },
         )
+    }
+
+    @Test
+    fun `a Subscribe that YouTube does not take is told with the name of the channel`() = runTest(dispatcher) {
+        val model = viewModel(backgroundScope, channel)
+        testScheduler.advanceUntilIdle()
+        actions.result = ActionResult.Failure("HTTP 500")
+
+        model.toggleSubscribed()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf<Pair<AccountChange, String?>>(AccountChange.SUBSCRIBE to "A channel"), told)
+    }
+
+    @Test
+    fun `Subscribe on a channel reached by its handle goes to YouTube with its id`() = runTest(dispatcher) {
+        val model = viewModel(backgroundScope, handleOnly)
+        testScheduler.advanceUntilIdle()
+
+        model.toggleSubscribed()
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(actions.subscribeCalls.single().first.isYouTubeChannelId())
+        assertEquals(emptyList<Pair<AccountChange, String?>>(), told)
     }
 
     @Test

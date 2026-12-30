@@ -107,6 +107,7 @@ class VideosViewModel(
             data object Network : Error
             data object NotAChannel : Error
             data object AlreadySubscribed : Error
+            data object Refused : Error
         }
     }
 
@@ -501,8 +502,8 @@ class VideosViewModel(
         val canonical = SubscribedChannel.channelUrlFor(result.channelId) ?: fallback
         val source = MediaSource.VideoChannel(SourceId(canonical.value), result.title, canonical)
         if (accountSubscriptions.isSubscribed(source.id)) return Subscribing.Error.AlreadySubscribed
-        accountSubscriptions.setSubscribed(source, subscribed = true)
-        return Subscribing.Done
+        val taken = accountSubscriptions.setSubscribed(source, subscribed = true)
+        return if (taken) Subscribing.Done else Subscribing.Error.Refused
     }
 
     fun resetSubscribing() {
