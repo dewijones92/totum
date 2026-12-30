@@ -403,14 +403,17 @@ class VoicesAskerTest {
     fun `the log and the report have numbers and no word, title or id`() = runTest {
         val asking = Asking(this)
         asking.asker.round { items(2) }
+        outside.says = AskOutcome.Failed("❌ no structured answer (voices): this is what the lamp keeper told")
+        asking.asker.round { items(3) }
         val report = asking.asker.summary()
 
         assertTrue(logged.toString(), logged.any { "asked who talks in 2 of 2" in it })
+        assertTrue(logged.toString(), logged.any { "stopped: no answer (" in it })
         assertTrue(logged.toString(), logged.any { "several (auto_captions)=2" in it })
         (logged + report).forEach { line ->
             listOf("made-up-", "lamp keeper").forEach { assertFalse("\"$it\" in: $line", it in line) }
         }
-        assertTrue(report, "2 several (auto_captions)" in report && "2 piece(s)" in report)
+        assertTrue(report, "2 several (auto_captions)" in report && "3 piece(s)" in report)
     }
 
     @Test
