@@ -130,19 +130,19 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         Kind.UPRIGHT_VIDEO -> request("upright", "upright.mp4", at)
         Kind.FILM_IN_PIECES -> request("pieces", "pieces.mp4", at)
         Kind.PIECES_WITH_NO_INDEX -> request("no index", "noindex.mp4", at)
-        Kind.YOUTUBE -> request("youtube", "", at).copy(url = web("$PLAYS_YOUTUBE/picture.mp4"), cast = asYouTube())
-        Kind.YOUTUBE_SOUND -> requestFor(Kind.YOUTUBE, at).copy(
-            picture = false,
-            cast = asYouTube().copy(listening = true),
-        )
-        Kind.SONG_WITH_A_VIDEO -> requestFor(Kind.YOUTUBE, at).copy(
-            picture = aSongWithAVideo.picture != Picture.NO,
-            cast = asYouTube().copy(listening = aSongWithAVideo.picture == Picture.NO),
-        )
+        Kind.YOUTUBE -> youTube(at, picture = true)
+        Kind.YOUTUBE_SOUND -> youTube(at, picture = false)
+        Kind.SONG_WITH_A_VIDEO -> youTube(at, picture = aSongWithAVideo.picture != Picture.NO)
         Kind.LIVE -> request("live", "", at).copy(url = web("live/live.m3u8"))
         Kind.PODCAST -> request("podcast", "", at).copy(url = web("podcast.mp3"), picture = false)
         Kind.PHOTO -> request("photo", "", at).copy(url = web("photo.jpg"), still = true)
     }
+
+    private fun youTube(at: Long, picture: Boolean) = request("youtube", "", at).copy(
+        url = web("$PLAYS_YOUTUBE/picture.mp4"),
+        picture = picture,
+        cast = asYouTube().copy(listening = !picture),
+    )
 
     private fun web(path: String) = "http://$host:${FileWeb.PORT}/$path"
 

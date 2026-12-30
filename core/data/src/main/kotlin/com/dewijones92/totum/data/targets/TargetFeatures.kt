@@ -63,15 +63,17 @@ public fun Sending.unavailable(feature: PlayerFeature, speed: Float = 1f): Unava
         else -> null
     }
     PlayerFeature.BOOST -> Unavailable.GETS_THE_ORIGINAL.takeIf { without.any { it.extra == Extra.BOOST } }
-    PlayerFeature.CAPTIONS -> when {
-        !to.way.showsCaptions -> Unavailable.NOT_OFFERED_BY_DEVICE
-        picture is Part.LeftOut -> Unavailable.PLAYS_ONLY_THE_SOUND
-        without.any { it.extra == Extra.CAPTIONS } -> Unavailable.CAPTIONS_ARE_NOT_SENT
-        else -> null
-    }
+    PlayerFeature.CAPTIONS -> captionsUnavailable()
     PlayerFeature.AUTO_PLAY_NEXT, PlayerFeature.FAST_START, PlayerFeature.EXPLORE,
     PlayerFeature.RELATED, PlayerFeature.COMMENTS,
     -> null
+}
+
+private fun Sending.captionsUnavailable(): Unavailable? = when {
+    !to.way.showsCaptions -> Unavailable.NOT_OFFERED_BY_DEVICE
+    picture is Part.LeftOut -> Unavailable.PLAYS_ONLY_THE_SOUND
+    without.any { it.extra == Extra.CAPTIONS } -> Unavailable.CAPTIONS_ARE_NOT_SENT
+    else -> null
 }
 
 public fun TargetState.unavailableFeatures(): Map<PlayerFeature, Unavailable> =

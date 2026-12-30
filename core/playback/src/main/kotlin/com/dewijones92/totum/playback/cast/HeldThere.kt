@@ -145,10 +145,11 @@ internal class HeldThere(
 
     override fun wantedNow(mediaId: String): MadeWith =
         wanted().withSilencesCut(sent.soundOf(mediaId)?.cuts?.let { silences.of(mediaId) ?: it })
-            .copy(caption = sent.captionsOf(mediaId)?.let(::captionWanted))
-
-    private fun captionWanted(given: CaptionsGiven): Int? =
-        if (captionsAreSeen) given.shownFor(captions.language) else given.shown
+            .copy(
+                caption = sent.captionsOf(mediaId)?.let { given ->
+                    if (captionsAreSeen) given.shownFor(captions.language) else given.shown
+                },
+            )
 
     /** Silences and captions are settled when the item is sent, and all the rest when a piece is made. */
     private fun asItWasSent(mediaId: String): MadeWith = wanted().withSilencesCut(sent.soundOf(mediaId)?.cuts)
