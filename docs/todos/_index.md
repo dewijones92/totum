@@ -37,6 +37,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [An item finished on a TV may end a second time on the phone](an-item-finished-on-a-tv-may-end-again-on-the-phone.md) | casting | low | open 2026-12-26 (read in the code) |
 | [One answer to "has the item moved on this device?"](one-answer-to-has-it-moved-on-a-device.md) | casting | low | open 2026-12-26 |
 | [A very wide film's quality name needs its width](a-wide-films-quality-name-needs-its-width.md) | downloads | low | open 2026-12-26 (a schema change) |
+| [The home server knows which device sends a letter](the-home-server-knows-which-device-sends-a-letter.md) | home-server | low | open 2026-12-29 (ADR 344; needs a line in nginx on the Pi) |
 | [📡 A new home-server address reaches everything only after a restart](a-new-home-server-address-reaches-everything-only-after-a-restart.md) | home-server | medium | open 2026-12-25 (read in the code; waits for January) |
 | [📺 A long MP4 with many runs of chunks is slow to get ready for a TV](a-long-mp4-with-many-runs-is-slow-to-get-ready-for-a-tv.md) | casting | low | open 2026-12-25 (read in the code, not measured; waits for January) |
 | [📺 A start delay written in an MP4 may not be kept on a TV](a-start-delay-in-an-mp4-is-not-kept-on-a-tv.md) | casting | low | open 2026-12-25 (not certain: try a file first; waits for January) |
