@@ -20,6 +20,26 @@ class CaptionPickTest {
     }
 
     @Test
+    fun `what is shown is the one that was asked for, or else its cousin, however the codes are written`() {
+        assertEquals(1, CaptionPick.shown(listOf("en", "en-orig"), "en-orig"))
+        assertEquals(1, CaptionPick.shown(listOf("cy", "en-orig"), "en"))
+        assertEquals(0, CaptionPick.shown(listOf("eng"), "en-GB"))
+        assertEquals(1, CaptionPick.shown(listOf("en", "und"), "und"))
+        assertNull(CaptionPick.shown(listOf("cy", "und"), "en"))
+    }
+
+    /** As Media3's own selector scores them, or the button names another one than the phone shows. */
+    @Test
+    fun `of two cousins the nearer one is shown, and the first of two that are equally near`() {
+        assertEquals(1, CaptionPick.shown(listOf("en-GB", "en"), "en-US"))
+        assertEquals(1, CaptionPick.indexOf(listOf("en-gb", "en"), listOf("en-us")))
+        assertEquals(0, CaptionPick.shown(listOf("en-GB", "en-orig"), "en"))
+        assertEquals(0, CaptionPick.shown(listOf("en-GB", "en-AU"), "en-US"))
+        assertEquals(1, CaptionPick.shown(listOf("en-GB", "eng"), "en"))
+        assertEquals("another language, and yet the one on the screen", 0, CaptionPick.shown(listOf("fil"), "fi"))
+    }
+
+    @Test
     fun `codes are normalised the way the phone's selector does it, three letters to two and the region kept`() {
         assertEquals("en", CaptionPick.normal("en"))
         assertEquals("en", CaptionPick.normal("eng"))

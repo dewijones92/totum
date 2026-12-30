@@ -1,10 +1,13 @@
 package com.dewijones92.totum.playback
 
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.SubtitleFormat
+import com.dewijones92.totum.common.SubtitleTrack
+import com.dewijones92.totum.domain.SkipSegment
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 class NextInLineTest {
 
@@ -35,8 +38,22 @@ class NextInLineTest {
         line.arm(armed("b", audio = "https://x/b-audio"))
         line.crossedTo("b")
 
-        assertTrue(line.adopt("b", "https://x/b", "https://x/b-audio"))
-        assertFalse(line.adopt("b", "https://x/b", "https://x/b-audio"))
+        assertEquals("b", line.adopt("b", "https://x/b", "https://x/b-audio")?.id)
+        assertNull(line.adopt("b", "https://x/b", "https://x/b-audio"))
+    }
+
+    @Test
+    fun `an item that follows without a gap goes on with what it was put in line with`() {
+        val welsh = SubtitleTrack("cy", "Cymraeg", HttpUrl.of("https://x/cy.vtt"), false, SubtitleFormat.VTT)
+        val sponsor = listOf(SkipSegment(10.seconds, 30.seconds))
+        val newer = listOf(SkipSegment(10.seconds, 31.seconds))
+        val inLine = ItemContext.NONE.copy(id = "b", skipSegments = sponsor)
+        val asked = ItemContext.NONE.copy(id = "b", subtitles = listOf(welsh))
+
+        assertEquals("the player has none", emptyList<SubtitleTrack>(), asked.asPutInLine(inLine).subtitles)
+        assertEquals("known already", sponsor, asked.asPutInLine(inLine).skipSegments)
+        assertEquals("newer ones count", newer, asked.copy(skipSegments = newer).asPutInLine(inLine).skipSegments)
+        assertEquals("one that is built again has what was asked for", asked, asked.asPutInLine(null))
     }
 
     @Test
@@ -45,7 +62,7 @@ class NextInLineTest {
         line.arm(armed("b"))
         line.crossedTo("b")
 
-        assertFalse(line.adopt("b", "https://x/b-720p", null))
+        assertNull(line.adopt("b", "https://x/b-720p", null))
     }
 
     @Test
@@ -53,7 +70,7 @@ class NextInLineTest {
         val line = NextInLine()
         line.arm(armed("b"))
 
-        assertFalse(line.adopt("b", "https://x/b", null))
+        assertNull(line.adopt("b", "https://x/b", null))
     }
 
     @Test

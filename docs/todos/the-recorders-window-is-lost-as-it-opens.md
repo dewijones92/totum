@@ -3,8 +3,8 @@ title: 🎥 The recorder's window is now and then lost as it opens
 kind: todo
 area: recorder
 priority: high
-status: open 2026-12-29 (a cure is written, not yet proven)
-updated: 2026-12-29
+status: done 2026-12-30 (ADR 135 amended; not seen on a real phone)
+updated: 2026-12-30
 ---
 
 # 🎥 The recorder's window is now and then lost as it opens
@@ -28,10 +28,12 @@ while the window manager still calls it shown and drawn. The activity's own wind
 **What it is not.** Not a Back pressed too early, and not the way in: it was lost from a link with Totum's page moved to the back, and from
 one without. From the icon it was not lost in 160 tries, which is too few to say that it cannot be.
 
-**Not known:** why Android loses the window, and whether a real phone does.
+**The cure** (ADR 135, amendment of 30 December): the options are drawn in the activity's own window, so there is no second one to lose.
+Reports and the clock's restart, which were made the same way, too. Counted side by side in one
+[run](https://github.com/dewijones92/totum/actions/runs/52641939945), 872 openings each way, half of them beside busy processors: the second window was lost
+6 times, the own window never. Straight after the HOME key it was 2 of 233 and 0 of 300.
 
-**To do:** draw the options in the activity's own window, so that there is no second one to lose, and count old against new over some
-thousand tries. `SendReportActivity` and `RestartClockActivity` are see-through and show a dialog the same way.
-
-`APartOpensLikeItsOwnAppTest.aLinkToAPartWithItsOwnScreenGoesBackToWhereTheLinkWas` can be red because of this. Those two log lines, one
-after the other, tell it from anything else.
+**Still not known:** why Android loses the window, and whether a real phone does. Totum now logs it itself (`dialog-page`), so a report from a
+phone shows it: `RecorderActivity has the focus: true` is missing after `options opened from`, or a `false` follows at once and no `true`
+comes after it. Android's own two lines (`Focus entering`, then `reason=NO_WINDOW`) are in no report, because an app reads only its own log;
+they are in `adb logcat -b all`.
