@@ -9,6 +9,7 @@ import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.TargetDecks
 import com.dewijones92.totum.cli.serve.targets.TargetSounds
 import com.dewijones92.totum.cli.serve.targets.podcastItem
+import com.dewijones92.totum.cli.serve.targets.youtubeItem
 import com.dewijones92.totum.cli.testsupport.OwnedScope
 import com.dewijones92.totum.cli.testsupport.RealGate
 import com.dewijones92.totum.common.HomeServerAuth
@@ -38,6 +39,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -66,6 +68,7 @@ class AFarTvPlaysThroughTheRealGateTest {
     private val scope = OwnedScope()
     private val fixtures = CastFixtures()
     private val tones = listOf("one", "two").associateWith { fixtures.tone("$it.wav", 3) }
+    private val film by lazy { fixtures.film("reel.mp4", "libx264") }
     private val castPort = TestPorts.free()
     private val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$castPort", castPort)
     private val tvs by lazy { FarTvs(File(tmp.root, "far-tvs.json"), clock, pollWaitMs = 500) }
@@ -85,6 +88,7 @@ class AFarTvPlaysThroughTheRealGateTest {
         val sounds = TargetSounds { item, _ ->
             when (val id = item.item.id.value) {
                 "live" -> live
+                "film" -> film.path
                 "list", "list-at-the-end" -> "http://127.0.0.1:${site.port}/$id.m3u8"
                 else -> tones[id]?.path
             }
@@ -254,6 +258,27 @@ class AFarTvPlaysThroughTheRealGateTest {
         tv.reports(whole, atMs = 0, more = "error=${URLEncoder.encode(refusal, "UTF-8")}")
 
         tv.fetchesItsSound(tv.nextCommand("load"))
+    }
+
+    @Test
+    fun `a film gives its sound alone, and a person is told so until the next item`(): Unit = runBlocking {
+        val tv = MadeUpTv()
+        tv.hello()
+        deck().accept(TargetQueueRequest(listOf(youtubeItem("film"), podcastItem("one")), QueueMode.REPLACE))
+        decks.startInBackground(deck())
+
+        val reel = tv.nextCommand("load")
+        assertEquals("Pimmy film", reel.text("title"))
+        tv.fetchesItsSound(reel)
+        val sent = tv.fetch(reel.text("url")).text
+        assertFalse(sent, "video/" in sent)
+        tv.reports(reel, atMs = 1_000)
+        assertEquals(FarTvControl.SOUND_ONLY, eventually("the film plays") { it.playing && !it.starting }.problem)
+
+        tv.reports(reel, atMs = 4_000, more = "ended=1")
+        val song = tv.nextCommand("load")
+        tv.reports(song, atMs = 500)
+        assertNull(eventually("the song plays") { it.playing && it.at == 1 && !it.starting }.problem)
     }
 
     @Test

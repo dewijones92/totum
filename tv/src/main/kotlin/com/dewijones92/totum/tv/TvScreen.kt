@@ -47,7 +47,8 @@ internal fun TvScreen(
     ready: TvReady,
     others: TvOthers,
     onAllow: () -> Unit,
-    onForgetPhones: () -> Unit,
+    onForgetEverything: () -> Unit,
+    onForgetPhone: (id: String) -> Unit,
     onForget: (Sender) -> Unit,
     onAnswer: (Sender, Boolean) -> Unit,
 ) {
@@ -57,7 +58,9 @@ internal fun TvScreen(
         when (face) {
             is TvFace.Waiting -> when {
                 ask != null -> Ask(ask, ready)
-                settings -> Settings(face.phones, ready, others, onForgetPhones, onForget) { settings = false }
+                settings -> Settings(face.phones, ready, others, onForgetEverything, onForgetPhone, onForget) {
+                    settings = false
+                }
                 else -> Waiting(face, network, others.wanted, onAllow) { settings = true }
             }
             is TvFace.Asking -> Asking(face.sender, onAnswer)

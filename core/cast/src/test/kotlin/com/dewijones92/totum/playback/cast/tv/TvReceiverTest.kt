@@ -47,6 +47,8 @@ class TvReceiverTest {
     private fun connect(phone: PretendPhone = phone(), secret: String = pair(phone)): PretendPhone =
         phone.also { it.connect(calls, secret) }
 
+    private fun known(phone: PretendPhone) = listOf(KnownPhone(phone.id, phone.name, TvStay.Mine))
+
     private fun PretendPhone.stream(number: Long, path: String = "/c/token/manifest.mpd", direct: Boolean = false) =
         load(number, path, positionMs = 5_000, direct = direct)
 
@@ -228,7 +230,7 @@ class TvReceiverTest {
         receiver.leave()
 
         eventually("the phone hears it") { phone.link.screen(TV_ID)!!.byeAtMs != 0L }
-        assertEquals(TvFace.Waiting("A test TV", 1), face)
+        assertEquals(TvFace.Waiting("A test TV", known(phone)), face)
         assertEquals("stop", player.told.last())
     }
 
@@ -237,7 +239,7 @@ class TvReceiverTest {
         val phone = connect()
         phone.gone()
 
-        eventually("the TV gives up") { face == TvFace.Waiting("A test TV", 1, lost = phone.name) }
+        eventually("the TV gives up") { face == TvFace.Waiting("A test TV", known(phone), lost = phone.name) }
     }
 
     @Test
@@ -281,7 +283,7 @@ class TvReceiverTest {
         val phone = phone()
         val secret = pair(phone)
 
-        receiver.forgetPhones()
+        receiver.forgetEverything()
 
         assertEquals(TvAnswer.No(TvRefusal.NOT_PAIRED), calls.invite(phone.id, secret, phone.port) {})
     }

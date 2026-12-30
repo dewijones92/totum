@@ -14,7 +14,7 @@ class WhenTheScreenGoesBackTest {
 
     @Test
     fun `at once when the phone lets go`() {
-        assertEquals(0L, restsAfterMs(TvFace.Waiting("A TV", 1)))
+        assertEquals(0L, restsAfterMs(TvFace.Waiting("A TV")))
     }
 
     @Test
