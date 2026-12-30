@@ -3,7 +3,7 @@ title: Search results arrive per section
 kind: feature
 status: shipped
 area: search
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # Search results arrive per section
@@ -187,3 +187,23 @@ source as unanswered before the test could answer for it.
 
 A BBC tab (Everything scope) holds `SearchHit.Programme` results from the iPlayer metadata API, one request per query, programmes
 only. Each row is the podcast row (open the programme's page, ➕ follow). See [bbc-programmes.md](bbc-programmes.md).
+
+## Flexible query operators across remote search (2026-12-30, [ADR 360](../adr/0360-one-flexible-fuzzy-query-engine-for-local-filters-and-remote-search.md))
+
+One shared planner (`FuzzyQuery.remotePlan` / `SearchQueryPlan` in `:core:domain`) serves every remote search catalogue:
+
+- Plain queries pass through verbatim (`PassThrough`) with zero extra requests and no local filtering.
+- Queries with operators (`OR`, `|`, `-exclude`, `"phrase"`, `(…)`, `<5gb`) send one clean base query when a
+  distinctive base exists (`amber flux 2024 hevc OR 265 -cam` → `amber flux 2024`), or expand pure top-level `OR`
+  into up to 3 merged, deduplicated branches (`"amber flux" OR "slow otters"`), then filter locally with the full
+  `FuzzyQuery`.
+- `PlannedSearchSource` wraps the remote `SearchSource`s in `SearchViewModel` (keeping pagination tokens intact for
+  single-base queries), `TorrentSearchSource` plans and filters before `limit`, and `YoursSearchSource` plans Jellyfin
+  queries and evaluates size filters against home jobs.
+- When remote hits arrive but local operators exclude all of them, the empty tab shows an emoji-prefixed note
+  (`🔍 N result(s) arrived, but none matched your extra filter`) under `📭 No … for “…”`.
+- A compact `?` button beside Search opens a scrollable `💡 Search tips` sheet (`SearchTips.kt`).
+- Logs (`search`, `torrent`): `dewidebug query plan (N chars): <shape> -> K remote query(ies)` — never raw query words.
+- Tests: `SearchQueryPlanTest` (`:core:domain`), `PlannedSearchSourceTest`, `TorrentSearchSourceTest`,
+  `YoursSearchSourceTest` (`:core:data`), `SearchViewModelTest` (`:app` JVM), and `WhatTheSearchPageShowsTest`
+  (instrumented: tips sheet and empty-filter note).
