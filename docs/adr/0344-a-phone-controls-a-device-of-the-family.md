@@ -76,6 +76,8 @@ does not tell its services which device is calling. So a token cannot be that re
 - **It is chosen for a while only.** For a TV, Play on… keeps the last choice (ADR 169). Here somebody else holds the device, and a forgotten
   choice would start a sound in their hands. So ten minutes after the last order or the last look at its queue or player, and at a
   restart, plays go to this phone again. What was not delivered is never played on this phone in its place.
+- **Nobody is asked whether to wake it.** ADR 359 asks before a sleeping device of the home server comes on. Nothing this phone sends
+  can wake a tablet, so `wouldWake` is nothing for `OWN_DEVICE`, whatever the tablet says of itself. An order to a sleeping one is refused.
 - **It listens while Totum is in front or plays, and for ten minutes after that.** Listening all day would need a service of its own and its
   notification. The phone shows "😴 Asleep, open Totum there" with when it was last seen.
 - **The kid lock covers the agreement.** The page with the PIN and the way to end it are behind the lock, and both refuse while it is on.
