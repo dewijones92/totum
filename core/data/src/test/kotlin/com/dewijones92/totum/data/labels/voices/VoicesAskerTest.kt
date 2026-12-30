@@ -334,7 +334,8 @@ class VoicesAskerTest {
         var others = 1
         onlyTheFirstFails()
         suspend fun startAgain() {
-            Asking(this@runTest).asker.round { items(1) + item("other-${others++}") }
+            val queue = items(1) + item("other-${others++}")
+            Asking(this@runTest).asker.round { queue }
             later += 3_600_000
         }
         fun asksOfTheFirst() = outside.sent.count { "silent" in it }
