@@ -108,7 +108,9 @@ class HowItIsGoingOnThePageTest {
         assertTrue(size().held)
         compose.onNodeWithTag(carry).performScrollTo().assertTextContains("a castle of 4 floors", substring = true)
         compose.onNodeWithText("📌 Stays as you set it").assertExists()
-        TestShots.take(picture)
+        compose.onNodeWithTag("${KIDS_SIZE_TAG}wipe").performScrollTo()
+        compose.onNodeWithTag("$carry-hold").assertIsDisplayed().assertIsSelected()
+        TestShots.take(picture, withoutToasts = true)
         corner.follows { goes -> goes.entering(Stop.TOWER, corner.settings.value.languages) }
         repeat(3) {
             corner.follows { it.during(Stop.TOWER, InPlace.MISS, corner.settings.value.languages) }
@@ -121,6 +123,19 @@ class HowItIsGoingOnThePageTest {
     fun aSizeOfTheStoryIsSetAndHeldByHand() {
         show()
         setsASize("kids-page-sizes")
+    }
+
+    @Test
+    fun everyKindOfMovementHasItsRow() {
+        show()
+        compose.openThePageAt(PageGroup.GOING)
+        Movement.entries.forEach { movement ->
+            val row = "$KIDS_SIZE_TAG${movement.name.lowercase()}"
+            compose.scrollThePageTo(row)
+            listOf(row, "$row-down", "$row-up", "$row-hold").forEach {
+                compose.onNodeWithTag(it).performScrollTo().assertIsDisplayed()
+            }
+        }
     }
 
     @Test
