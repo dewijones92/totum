@@ -27,6 +27,12 @@ public enum class Unavailable {
     /** The file or the stream goes as it is, so nothing of ours is worked into its sound. */
     GETS_THE_ORIGINAL,
     MADE_AT_HOME,
+
+    /** There is no picture there that captions could be shown on. */
+    PLAYS_ONLY_THE_SOUND,
+
+    /** This way of sending the item has no place for them. */
+    CAPTIONS_ARE_NOT_SENT,
     NOT_THAT_SPEED,
     PHONE_ONLY_SETTING,
     LOADS_ON_THIS_PHONE_ONLY,
@@ -57,7 +63,12 @@ public fun Sending.unavailable(feature: PlayerFeature, speed: Float = 1f): Unava
         else -> null
     }
     PlayerFeature.BOOST -> Unavailable.GETS_THE_ORIGINAL.takeIf { without.any { it.extra == Extra.BOOST } }
-    PlayerFeature.CAPTIONS -> Unavailable.NOT_OFFERED_BY_DEVICE.takeUnless { to.way.showsCaptions }
+    PlayerFeature.CAPTIONS -> when {
+        !to.way.showsCaptions -> Unavailable.NOT_OFFERED_BY_DEVICE
+        picture is Part.LeftOut -> Unavailable.PLAYS_ONLY_THE_SOUND
+        without.any { it.extra == Extra.CAPTIONS } -> Unavailable.CAPTIONS_ARE_NOT_SENT
+        else -> null
+    }
     PlayerFeature.AUTO_PLAY_NEXT, PlayerFeature.FAST_START, PlayerFeature.EXPLORE,
     PlayerFeature.RELATED, PlayerFeature.COMMENTS,
     -> null

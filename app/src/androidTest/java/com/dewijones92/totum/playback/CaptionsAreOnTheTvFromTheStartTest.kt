@@ -4,12 +4,14 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.TotumApplication
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.SubtitleFormat
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.sending.inOneLine
 import com.dewijones92.totum.playback.cast.control.FakeRenderer
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
@@ -17,11 +19,13 @@ import com.dewijones92.totum.playback.cast.tv.eventually
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.net.URL
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** Through the real service, with a TV that is given a film from this phone and reads what it was given. */
 class CaptionsAreOnTheTvFromTheStartTest {
@@ -79,6 +83,9 @@ class CaptionsAreOnTheTvFromTheStartTest {
         play("a-talk")
 
         assertSentOnceMore(tv, before = 1, words = "en")
+        eventually("the button knows that the TV took them", SLOW_MS) {
+            controller.state.value?.sending?.captions.let { it?.language == "en" && it.fetched }
+        }
     }
 
     @Test
@@ -161,6 +168,32 @@ class CaptionsAreOnTheTvFromTheStartTest {
         instrumentation.runOnMainSync { controller.player!!.seekToNextMediaItem() }
 
         assertSentOnceMore(tv, before = 2, words = null)
+    }
+
+    @Test
+    fun anotherVolumeWritesNoLineAboutTheCastAndHowItWasSentStays() {
+        val tv = aTv(READS_SUBTITLES)
+        play("a-film")
+        assertSentOnceMore(tv, before = 0, words = "en")
+        val before = Diag.sink
+        val said = CopyOnWriteArrayList<String>()
+        Diag.sink = Diag.Sink { level, tag, message, error ->
+            before.write(level, tag, message, error)
+            said += message
+        }
+        try {
+            for (percent in 41..45) {
+                controller.setNearbyVolume(percent)
+                eventually("the volume is $percent there", SLOW_MS) { tv.volume == percent }
+            }
+            Thread.sleep(LONGER_THAN_A_SECOND_SENDING_MS)
+        } finally {
+            Diag.sink = before
+        }
+
+        assertEquals(emptyList<String>(), said.filter { it.startsWith("cast status") })
+        val sending = controller.state.value?.sending?.inOneLine().orEmpty()
+        assertTrue(sending, "captions en beside it" in sending)
     }
 
     private fun itemsInThePlayer(): Int {

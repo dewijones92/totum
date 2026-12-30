@@ -21,6 +21,8 @@ public data class Sending(
     val fetched: Fetched? = null,
     val tried: List<Tried> = emptyList(),
     val without: List<Without> = emptyList(),
+    /** The ones that are switched on, when the device was given them. */
+    val captions: Captions? = null,
     val startedAtMs: Long = 0,
     val playedAfterMs: Long? = null,
     val saidAtMs: Long = 0,
@@ -160,7 +162,15 @@ public data class Tried(
 public data class Without(val extra: Extra = Extra.UNKNOWN, val why: Why = Why())
 
 @Serializable
-public enum class Extra { BOOST, SILENCE_SKIPPING, SPEED, SEGMENT_SKIPS, UNKNOWN }
+public enum class Extra { BOOST, SILENCE_SKIPPING, SPEED, SEGMENT_SKIPS, CAPTIONS, UNKNOWN }
+
+/** They lie [beside] the film in a file of their own, or in its pieces. What was not [fetched] is not shown. */
+@Serializable
+public data class Captions(
+    val language: String? = null,
+    val beside: Boolean = false,
+    val fetched: Boolean = false,
+)
 
 @Serializable
 public data class Why(val reason: Reason = Reason.UNKNOWN, val said: Said? = null)

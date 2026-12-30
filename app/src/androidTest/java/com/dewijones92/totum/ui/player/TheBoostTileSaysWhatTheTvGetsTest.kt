@@ -181,6 +181,14 @@ class TheBoostTileSaysWhatTheTvGetsTest {
         state = state.copy(sending = Sending(to = tv))
         says(text(R.string.control_on))
         says("Cymraeg")
+
+        val without = listOf(Without(Extra.CAPTIONS, Why(Reason.THIS_WAY_CANNOT_CARRY_IT)))
+        state = state.copy(sending = film.copy(to = tv, without = without))
+        says(notThere(R.string.player_unavailable_captions, "Cymraeg"))
+        TestShots.take("captions-not-on-this-tv")
+        val listening = Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR))
+        state = state.copy(sending = Sending(to = tv, picture = listening))
+        says(notThere(R.string.player_unavailable_only_sound, "Cymraeg"))
     }
 
     @Test

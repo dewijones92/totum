@@ -127,6 +127,18 @@ class SendingTest {
     }
 
     @Test
+    fun `a report says which captions were sent, how, and whether the device took them`() {
+        val beside = sending().copy(captions = Captions("cy", beside = true, fetched = true))
+        val inThePieces = sending().copy(captions = Captions("en"))
+        val none = sending().copy(without = listOf(Without(Extra.CAPTIONS, Why(Reason.THIS_WAY_CANNOT_CARRY_IT))))
+
+        assertTrue(beside.inOneLine(), "captions cy beside it, fetched" in beside.inOneLine())
+        assertTrue(inThePieces.inOneLine(), "captions en in its pieces, not fetched" in inThePieces.inOneLine())
+        assertTrue(none.inOneLine(), "without: CAPTIONS (THIS_WAY_CANNOT_CARRY_IT)" in none.inOneLine())
+        assertEquals(beside, SendingText.read(SendingText.write(beside)))
+    }
+
+    @Test
     fun `an older Totum says less, and what is no message is nothing`() {
         assertEquals(Sending(to = Receiver("TV")), SendingText.read("""{"to":{"name":"TV"}}"""))
         assertNull(SendingText.read("""{"steps":[]}"""))

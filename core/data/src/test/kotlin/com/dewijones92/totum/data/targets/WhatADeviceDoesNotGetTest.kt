@@ -60,6 +60,20 @@ class WhatADeviceDoesNotGetTest {
     }
 
     @Test
+    fun `captions are there only when they were sent, and where there is a picture to show them on`() {
+        fun captions(sending: Sending) = sending.unavailable(PlayerFeature.CAPTIONS)
+        val film = talk.copy(picture = Part.Sent(Shape("AVC")))
+        val without = listOf(Without(Extra.CAPTIONS, Why(Reason.THE_ORIGINAL_IS_SENT)))
+
+        assertNull(captions(film))
+        assertEquals(Unavailable.CAPTIONS_ARE_NOT_SENT, captions(film.copy(without = without)))
+        assertNull("the boost says nothing about them", captions(film.copy(without = listOf(Without(Extra.BOOST)))))
+        val listening = film.copy(picture = Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR)))
+        assertEquals(Unavailable.PLAYS_ONLY_THE_SOUND, captions(listening))
+        assertNull("nothing is known yet", captions(Sending(to = Receiver("Plain TV"))))
+    }
+
+    @Test
     fun `only the app on the TV shows no captions`() {
         val without = SendWay.entries.filter { by(it).unavailable(PlayerFeature.CAPTIONS) != null }
 

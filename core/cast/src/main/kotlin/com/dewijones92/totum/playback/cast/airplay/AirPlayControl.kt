@@ -334,6 +334,9 @@ public class AirPlayControl(
 
     override fun takes(file: FileKind): TakesFile = AirPlayFiles.takes(file)
 
+    /** It is told one address and no more, so subtitles only come in the pieces. */
+    override val readsSubtitlesBeside: Takes get() = Takes.NO
+
     private val sessionLock = Any()
     private val generation = AtomicInteger(0)
     private val msgId = AtomicInteger(0)

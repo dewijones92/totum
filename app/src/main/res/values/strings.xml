@@ -1870,6 +1870,8 @@
     <string name="player_unavailable_picture">🎬 %1$s plays the picture, so silences aren\'t cut</string>
     <string name="player_unavailable_original">🔇 Not on %1$s: it gets the original</string>
     <string name="player_unavailable_made_at_home">🏠 Not on %1$s: the home server makes the sound and cuts no silences</string>
+    <string name="player_unavailable_only_sound">🎧 Only the sound plays on %1$s, so no captions are shown</string>
+    <string name="player_unavailable_captions">💬 Not on %1$s: the captions could not be sent with this</string>
     <string name="player_unavailable_that_speed">⏩ %1$s plays at 2x at the most</string>
     <string name="player_unavailable_phone_setting">📱 A setting for this phone, not for %1$s</string>
     <string name="player_unavailable_phone_loaded">📱 Only loaded for what this phone plays, not %1$s</string>
@@ -2107,6 +2109,7 @@
     <string name="sending_extra_silence">⏩ Skipping silence</string>
     <string name="sending_extra_speed">🏃 Playing faster or slower</string>
     <string name="sending_extra_segments">⏭️ Skipping sponsored parts</string>
+    <string name="sending_extra_captions">💬 Captions</string>
     <string name="sending_extra_unknown">❔ Something this version of Totum does not know</string>
 
     <string name="sending_it_answered">The answer was: “%1$s”.</string>
