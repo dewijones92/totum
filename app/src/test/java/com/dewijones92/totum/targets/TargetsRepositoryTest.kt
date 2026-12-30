@@ -147,7 +147,9 @@ class TargetsRepositoryTest {
             { karaokePage.takeIf { hasThePage } },
             { id -> tinBoat.takeIf { it.item.id == id } },
         ),
+        soundOnly = SoundOnlyQuestion { toldOnlySound += it.label }.apply { isSeen = true },
     )
+    private val toldOnlySound = mutableListOf<String>()
     private var hasThePage = true
     private val karaokePage = KaraokePageAsk("https://songs.example/sing", singer = false)
     private val tinBoat =
@@ -320,6 +322,64 @@ class TargetsRepositoryTest {
         repository.take(listOf(item("a-podcast")), QueueMode.PLAY, null, null)
         assertNull(repository.soundOnly.ask.value)
         assertEquals("a-podcast", api.queued.last().second.items.single().itemId)
+        assertEquals("who was asked is not told again", emptyList<String>(), toldOnlySound)
+    }
+
+    private fun playsOnTheFarTv() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(far)))
+        repository.refresh("test")
+        repository.select("far")
+    }
+
+    @Test
+    fun `a film anywhere in what is to play is asked about, and all of it can play from this phone instead`() {
+        playsOnTheFarTv()
+        val chosen = listOf(item("a-song"), item("b-song"), film("a-film"))
+        val group = QueueGroup("shuffle:tin-boat", "Tin boat")
+
+        repository.take(chosen, QueueMode.PLAY, group, MediaItemId("b-song"))
+
+        val ask = repository.soundOnly.ask.value!!
+        assertEquals(0, api.queued.size)
+        assertEquals(chosen, ask.run!!.items)
+        assertEquals(group, ask.run!!.group)
+        assertEquals("b-song", ask.start.item.id.value)
+        assertTrue("it is known by the item on its way", ask.run!!.start === ask.start)
+    }
+
+    @Test
+    fun `what waits in the queue, and what is chosen with no page to ask on, is sent at once and told`() {
+        playsOnTheFarTv()
+        api.queueAnswer = HomeAnswer.Ok(far)
+
+        repository.take(listOf(film("next")), QueueMode.NEXT, null, null)
+        repository.take(listOf(item("a-podcast"), film("later")), QueueMode.END, null, null)
+        assertEquals(listOf("A test TV", "A test TV"), toldOnlySound)
+        repository.soundOnly.isSeen = false
+        repository.take(listOf(film("from-a-tile")), QueueMode.PLAY, null, null)
+
+        assertNull(repository.soundOnly.ask.value)
+        assertEquals(listOf("next", "later", "from-a-tile"), api.queued.map { it.second.items.last().itemId })
+        assertEquals(3, toldOnlySound.size)
+        repository.take(listOf(item("a-podcast")), QueueMode.PLAY, null, null)
+        assertEquals("sound is nothing to tell", 3, toldOnlySound.size)
+    }
+
+    @Test
+    fun `of two plays in a row the newer one counts, asked about or not`() {
+        playsOnTheFarTv()
+        repository.take(listOf(film("first")), QueueMode.PLAY, null, null)
+        val first = repository.soundOnly.ask.value!!
+        repository.take(listOf(film("second")), QueueMode.PLAY, null, null)
+        val second = repository.soundOnly.ask.value!!
+        assertEquals("second", second.start.item.id.value)
+
+        repository.soundOnly.answer(first, soundIsEnough = true)
+        repository.take(listOf(item("a-podcast")), QueueMode.PLAY, null, null)
+        repository.soundOnly.answer(second, soundIsEnough = true)
+
+        assertNull(repository.soundOnly.ask.value)
+        assertEquals(listOf("a-podcast"), api.queued.map { it.second.items.single().itemId })
     }
 
     @Test

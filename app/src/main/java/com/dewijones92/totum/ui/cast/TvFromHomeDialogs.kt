@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.cast.LetTvInQuestion
@@ -69,12 +70,16 @@ private fun howLongAVisitLasts(untilMs: Long): String {
 /** Before a film goes to a TV that gets only its sound from home. */
 @Composable
 internal fun SoundOnlyDialog(question: SoundOnlyQuestion, nearby: NearbyDeviceController) {
+    LifecycleStartEffect(question) {
+        question.isSeen = true
+        onStopOrDispose { question.isSeen = false }
+    }
     val ask by question.ask.collectAsStateWithLifecycle()
     val now = ask ?: return
     val devices by nearby.devices.collectAsStateWithLifecycle()
     val here = devices.flatMap { it.allOptions }.firstOrNull {
         it.protocol == DiscoveredProtocol.TOTUM_TV && it.deviceId == now.target.id && !it.remembered
-    }.takeIf { now.startsAtOnce }
+    }
     SoundOnlyDialog(
         tv = now.target.label,
         onSound = { question.answer(now, soundIsEnough = true) },
@@ -83,7 +88,7 @@ internal fun SoundOnlyDialog(question: SoundOnlyQuestion, nearby: NearbyDeviceCo
             {
                 question.answer(now, soundIsEnough = false)
                 nearby.tvNotes.went(now.target.id, PlaysFrom.THIS_PHONE)
-                nearby.connect(device, now.item)
+                nearby.connect(device, now.start, now.run)
             }
         },
     )

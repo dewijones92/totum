@@ -557,6 +557,9 @@ class FakeAppContainer(
             scope = applicationScope,
             tvs = pairedTvs,
             fromHome = tvFromHome,
+            playRunOnPhone = { run ->
+                playbackQueue.playAll(run.items, run.group, startAt = run.start.item.id, local = true)
+            },
         )
     }
     val pairedTvs: PairedTvsInMemory = PairedTvsInMemory("this-phone", "This phone")

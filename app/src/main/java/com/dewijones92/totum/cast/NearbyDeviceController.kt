@@ -9,6 +9,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.tv.PairedTvs
 import com.dewijones92.totum.playback.cast.tv.StayChoice
 import com.dewijones92.totum.playback.cast.tv.TvNotes
+import com.dewijones92.totum.targets.PhoneRun
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,13 +33,14 @@ class NearbyDeviceController(
     credentials: AirPlayCredentialStore,
     private val playbackController: PlaybackController,
     selectPhoneTarget: () -> Unit,
-    playOnPhone: suspend (PlayableItem) -> Unit,
+    private val playOnPhone: suspend (PlayableItem) -> Unit,
     ports: DeviceSendPorts,
     scope: CoroutineScope,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val tvs: PairedTvs,
     /** Null where no home server can be asked. */
     val fromHome: TvFromHome? = null,
+    private val playRunOnPhone: suspend (PhoneRun) -> Unit = { playOnPhone(it.start) },
     pairingFactory: (DiscoveredDevice) -> NearbyPairing = { nearbyPairing(it, tvs) },
 ) {
     private val pins = PinPairing(credentials, tvs, scope, ioDispatcher, pairingFactory, onNewTv = {
@@ -50,7 +52,7 @@ class NearbyDeviceController(
         ports,
         playbackController,
         selectPhoneTarget,
-        playOnPhone,
+        ::playChosen,
         scope,
     )
 
@@ -70,8 +72,19 @@ class NearbyDeviceController(
 
     fun isPaired(device: DiscoveredDevice): Boolean = pins.isPaired(device)
 
-    fun connect(device: DiscoveredDevice, item: PlayableItem? = null) {
+    /** All that was chosen with an item on its way: played when that very item arrives, also after Try again. */
+    @Volatile private var runOnItsWay: PhoneRun? = null
+
+    /** [run] is all that was chosen with [item], where that is more than the item alone. */
+    fun connect(device: DiscoveredDevice, item: PlayableItem? = null, run: PhoneRun? = null) {
+        run?.let { runOnItsWay = it }
         selectOrConnect(device, pendingItem = item)
+    }
+
+    private suspend fun playChosen(item: PlayableItem) {
+        val run = runOnItsWay?.takeIf { it.start === item } ?: return playOnPhone(item)
+        runOnItsWay = null
+        playRunOnPhone(run)
     }
 
     fun playItemOnNearby(item: MediaItem, device: DiscoveredDevice) {

@@ -132,11 +132,14 @@ class ATvIsLetInOnThePhoneTest {
         picture("phone-tv-way-of-last-time")
         compose.onNodeWithTag(NEARBY_OPTION_PREFIX + ID).performClick()
 
-        compose.runOnIdle { assertTrue(container.targets.take(listOf(film), QueueMode.PLAY, null, null)) }
+        compose.runOnIdle { assertTrue(container.targets.take(films, QueueMode.PLAY, null, null)) }
         compose.waitForNode(hasTestTag(SOUND_ONLY_DIALOG_TAG), WAIT_MS)
         picture("phone-tv-film-only-sound")
         compose.onNodeWithTag(SOUND_ONLY_PHONE_TAG).performClick()
         compose.waitUntil(WAIT_MS) { controller.nearbyConnects.size == 2 }
+        compose.waitUntil(WAIT_MS) {
+            container.playbackQueue.state.value.entries.map { it.item.item.id } == films.map { it.item.id }
+        }
     }
 
     @Test
@@ -154,10 +157,12 @@ class ATvIsLetInOnThePhoneTest {
         compose.waitForNode(hasTestTag(LET_TV_IN_DIALOG_TAG), WAIT_MS)
     }
 
-    private val film = PlayableItem(
-        MediaItem(MediaItemId("a-film"), SourceId("films"), "A test film", publishedAt = null, duration = null),
-        PlayHandle.Video(HttpUrl.of("https://example.com/watch/a-film")),
-    )
+    private val films = listOf("a-film", "b-film").map { id ->
+        PlayableItem(
+            MediaItem(MediaItemId(id), SourceId("films"), "A test film", publishedAt = null, duration = null),
+            PlayHandle.Video(HttpUrl.of("https://example.com/watch/$id")),
+        )
+    }
 
     private companion object {
         const val TV = "A test TV"

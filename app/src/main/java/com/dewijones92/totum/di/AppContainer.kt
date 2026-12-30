@@ -507,6 +507,7 @@ import com.dewijones92.totum.targets.PrefsPlayOn
 import com.dewijones92.totum.targets.PrefsTargetColours
 import com.dewijones92.totum.targets.RequesterIdentity
 import com.dewijones92.totum.targets.SendToTarget
+import com.dewijones92.totum.targets.SoundOnlyQuestion
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.targets.castTo
 import com.dewijones92.totum.targets.phoneNow
@@ -1417,6 +1418,9 @@ class DefaultAppContainer(
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
             karaoke = KaraokeOnDevices(page = { karaoke.page() }, known = { karaoke.known(it) }),
             wakes = wakes,
+            soundOnly = SoundOnlyQuestion { target ->
+                teller.wentWell(context.getString(R.string.sending_now_sound_only, target.label), "targets")
+            },
         )
     }
 
@@ -1470,6 +1474,9 @@ class DefaultAppContainer(
             scope = applicationScope,
             tvs = pairedTvs,
             fromHome = tvFromHome,
+            playRunOnPhone = { run ->
+                playbackQueue.playAll(run.items, run.group, startAt = run.start.item.id, local = true)
+            },
         )
     }
 
