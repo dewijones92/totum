@@ -113,7 +113,7 @@ private fun TheMap(board: Board, world: Chapter, travels: Travels, visit: Visit,
 private fun ShowsWhereToGo(next: Stop, map: MapPlan.MapOn, board: Board, sign: Dot?) {
     val here = map.middle(next).let { Dot(it.x / board.wide, it.y / board.high + 0.04f) }
     val at = if (next.chapter == map.chapter) here else sign ?: return
-    Helping(next, board, at, at, Act.MAP, help = null)
+    Helping(next, board, at, at, Act.MAP, around = null, help = null)
 }
 
 @Composable

@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
@@ -69,7 +70,7 @@ internal fun RainbowStop(travels: Travels, look: Look) {
                 Rides(board, sky, share.coerceAtLeast(0f), aboard, nth) { Hopping(guest.drawn, it, aboard, look) }
             }
         }
-        Rides(board, sky, ride.along, aboard = false, nth = 0) { side ->
+        Rides(board, sky, ride.along, aboard = false, nth = 0, Modifier.testTag(KIDS_HERO_TAG)) { side ->
             Drawn("🚂", side * 1.25f, Modifier.graphicsLayer { scaleX = -1f })
         }
         val spoken = Words.written(travels.clip("train"))
@@ -79,7 +80,7 @@ internal fun RainbowStop(travels: Travels, look: Look) {
         if (ride.done) return@WholeStop
         val from = board.dot(sky.at(ride.along))
         val to = board.dot(sky.at(ride.onward().along))
-        Helping(ride.aboard, board, from, to, Act.CLIMB) { now(ride.onward()) }
+        Helping(ride.aboard, board, from, to, Act.CLIMB, Ringed(from, board.share(TRAIN))) { now(ride.onward()) }
     }
 }
 
@@ -115,11 +116,13 @@ private fun Rides(
     along: Float,
     aboard: Boolean,
     nth: Int,
+    modifier: Modifier = Modifier,
     content: @Composable (Dp) -> Unit,
 ) {
-    val side = board.share(0.16f)
+    val side = board.share(TRAIN)
     val leans = Modifier.graphicsLayer { rotationZ = (along - 0.5f) * LEANS }
-    Box(Modifier.standing(board, side) { board.dot(sky.at(along)) }.then(leans), Alignment.BottomCenter) {
+    val place = Modifier.standing(board, side) { board.dot(sky.at(along)) }
+    Box(place.then(modifier).then(leans), Alignment.BottomCenter) {
         content(side * if (aboard) 0.8f else 1f)
         if (aboard) Spacer(Modifier.fillMaxSize().drawBehind { wagon(nth) })
     }
@@ -180,7 +183,7 @@ internal fun FireworksStop(travels: Travels, look: Look) {
         ) { from, to -> if (from == to) fire(board.dot(to)) }
         if (done) return@WholeStop
         val at = SPOTS[fired.size % SPOTS.size]
-        Helping(fired.size, board, at, at, Act.LIGHT) { fire(at) }
+        Helping(fired.size, board, at, at, Act.LIGHT, Ringed(at, board.share(0.2f), stands = false)) { fire(at) }
     }
 }
 
@@ -247,6 +250,7 @@ private val MADE = listOf(
 )
 internal const val KIDS_BOW_TAG = "kids-bow"
 internal const val KIDS_NIGHT_SKY_TAG = "kids-night-sky"
+private const val TRAIN = 0.16f
 private const val WAGON = 0.075f
 private const val LEANS = 110f
 private const val RAYS = 12

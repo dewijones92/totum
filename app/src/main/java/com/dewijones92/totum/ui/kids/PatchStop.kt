@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Find
+import com.dewijones92.totum.kids.Goal
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Loading
 import com.dewijones92.totum.kids.Noise
@@ -131,7 +132,7 @@ private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, spoken
         val way = if (right) 1f else -1f
         val hitch = Offset(way * board.side * 0.27f, 0f)
         Hitched(field.aboard, side, Modifier.standing(board, side) { board.dot(at.value - hitch) }, way)
-        val turned = Modifier.standing(board, side) { board.dot(at.value) }
+        val turned = Modifier.standing(board, side) { board.dot(at.value) }.testTag(KIDS_HERO_TAG)
         Box(turned) {
             Drawn("🚜", side, Modifier.graphicsLayer { scaleX = -way })
             DriverInWindow(
@@ -148,7 +149,7 @@ private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, spoken
                 from = tractor,
                 to = asked.at,
                 act = Act.DRIVE,
-                glow = board.middleOf(tractor, 0.3f),
+                around = Ringed(tractor, side),
             ) { onward() }
         }
     }
@@ -190,6 +191,7 @@ private fun Wagons(board: Board, loading: Loading, travels: Travels, onPut: (Pum
             Spacer(Modifier.fillMaxSize().drawBehind { openWagon(KidsWagons[size.ordinal]) })
         }
     }
+    val wagons = PumpkinSize.entries.map { Goal(Dot(it.across, 0.88f), open = it !in loading.placed) }
     PumpkinSize.entries.filter { it !in loading.placed }.forEach { size ->
         key(size) {
             val side = board.share(size.share)
@@ -199,16 +201,21 @@ private fun Wagons(board: Board, loading: Loading, travels: Travels, onPut: (Pum
                 side = maxOf(side, 64.dp),
                 spoken = Words.written(travels.clip(size.spoken)),
                 tag = "$KIDS_PUMPKIN_TAG${size.name}",
-                onDrop = { there -> onPut(size, PumpkinSize.entries.minBy { abs(it.across - there.x) }) },
+                lands = Landing(wagons, 0.2f, ::wagonUnder) { wagon, _ -> onPut(size, PumpkinSize.entries[wagon]) },
                 onTap = { onPut(size, size) },
             ) { Drawn("pumpkin", side) }
         }
     }
     loading.asked?.let { size ->
         val middle = board.middleOf(size.waits, size.share)
-        Helping(loading.placed.size, board, middle, Dot(size.across, 0.88f), Act.LOAD) { onPut(size, size) }
+        val side = maxOf(board.share(size.share), 64.dp)
+        val around = Ringed(size.waits, side, thing = "$KIDS_PUMPKIN_TAG${size.name}")
+        Helping(loading.placed.size, board, middle, Dot(size.across, 0.88f), Act.LOAD, around) { onPut(size, size) }
     }
 }
+
+private fun wagonUnder(foot: Dot): Int? =
+    PumpkinSize.entries.firstOrNull { foot.y > 0.76f && abs(it.across - foot.x) < 0.14f }?.ordinal
 
 private fun DrawScope.openWagon(colours: List<Color>) {
     val brush = Brush.verticalGradient(colours, startY = size.height * 0.5f, endY = size.height * 0.85f)
