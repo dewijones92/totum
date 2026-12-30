@@ -13,6 +13,7 @@ import com.dewijones92.totum.data.podcast.PodcastRepository
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.search.HistorySlot
+import com.dewijones92.totum.data.search.PlannedSearchSource
 import com.dewijones92.totum.data.search.SearchHistoryStore
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchOutcome
@@ -122,6 +123,17 @@ class SearchViewModel(
     private val books: BookPlayer? = null,
     private val placementChooser: PlacementChooser? = null,
 ) : TrackedViewModel("search") {
+
+    private val plannedSources: SearchSources = SearchSources(
+        podcasts = PlannedSearchSource(sources.podcasts),
+        videos = PlannedSearchSource(sources.videos),
+        music = PlannedSearchSource(sources.music),
+        albums = PlannedSearchSource(sources.albums),
+        artists = PlannedSearchSource(sources.artists),
+        books = PlannedSearchSource(sources.books),
+        bbc = PlannedSearchSource(sources.bbc),
+        yours = sources.yours,
+    )
 
     data class UiState(
         val results: Results = Results.Idle,
@@ -387,7 +399,7 @@ class SearchViewModel(
             launch {
                 run.section<List<SearchHit.Podcast>>(
                     name = "podcasts",
-                    updates = { sources.podcasts.updates(query, RESULTS_PER_SECTION) },
+                    updates = { plannedSources.podcasts.updates(query, RESULTS_PER_SECTION) },
                     into = { loaded, s -> loaded.copy(podcasts = s) },
                     select = { it.page.items.filterIsInstance<SearchHit.Podcast>() },
                 )
@@ -395,7 +407,7 @@ class SearchViewModel(
             launch {
                 run.section<Page<SearchHit.Video>>(
                     name = "videos",
-                    updates = { sources.videos.updates(query, RESULTS_PER_SECTION) },
+                    updates = { plannedSources.videos.updates(query, RESULTS_PER_SECTION) },
                     into = { loaded, s -> loaded.copy(videos = s) },
                     select = { it.page.videosOnly() },
                 )
@@ -404,7 +416,7 @@ class SearchViewModel(
         launch {
             run.section<Page<SearchHit.Song>>(
                 name = "songs",
-                updates = { sources.music.updates(query, MUSIC_PAGE) },
+                updates = { plannedSources.music.updates(query, MUSIC_PAGE) },
                 into = { loaded, s -> loaded.copy(songs = s) },
                 select = { it.page.only<SearchHit.Song>() },
             )
@@ -413,7 +425,7 @@ class SearchViewModel(
             launch {
                 run.section<Page<SearchHit.Album>>(
                     name = "albums",
-                    updates = { sources.albums.updates(query, MUSIC_PAGE) },
+                    updates = { plannedSources.albums.updates(query, MUSIC_PAGE) },
                     into = { loaded, s -> loaded.copy(albums = s) },
                     select = { it.page.only<SearchHit.Album>() },
                 )
@@ -421,7 +433,7 @@ class SearchViewModel(
             launch {
                 run.section<Page<SearchHit.Artist>>(
                     name = "artists",
-                    updates = { sources.artists.updates(query, MUSIC_PAGE) },
+                    updates = { plannedSources.artists.updates(query, MUSIC_PAGE) },
                     into = { loaded, s -> loaded.copy(artists = s) },
                     select = { it.page.only<SearchHit.Artist>() },
                 )
@@ -444,7 +456,7 @@ class SearchViewModel(
         launch {
             run.section<List<SearchHit.Book>>(
                 name = "audiobooks",
-                updates = { sources.books.updates(query, BOOK_RESULTS) },
+                updates = { plannedSources.books.updates(query, BOOK_RESULTS) },
                 into = { loaded, s -> loaded.copy(books = s) },
                 select = { it.page.items.filterIsInstance<SearchHit.Book>() },
             )
@@ -452,7 +464,7 @@ class SearchViewModel(
         launch {
             run.section<List<SearchHit.Programme>>(
                 name = "BBC iPlayer",
-                updates = { sources.bbc.updates(query, BBC_RESULTS) },
+                updates = { plannedSources.bbc.updates(query, BBC_RESULTS) },
                 into = { loaded, s -> loaded.copy(programmes = s) },
                 select = { it.page.items.filterIsInstance<SearchHit.Programme>() },
             )
@@ -665,7 +677,7 @@ class SearchViewModel(
         val token = current.videos.itemsOrNull?.next ?: return
         live.update { it.copy(loadingMore = true, nextPageFailed = false) }
         viewModelScope.launch {
-            val outcome = sources.videos.search(query, RESULTS_PER_SECTION, token)
+            val outcome = plannedSources.videos.search(query, RESULTS_PER_SECTION, token)
             // Re-read: a new query may have landed while this page was in flight, and
             // appending page two of the old search to it would be worse than dropping it.
             if (activeQuery != query || loaded !== live) return@launch
@@ -722,7 +734,7 @@ class SearchViewModel(
         if (current.loadingMore) return
         live.update { it.copy(loadingMore = true, moreFailed = null) }
         viewModelScope.launch {
-            val outcome = sources.of(shelf).search(query, MUSIC_PAGE, token)
+            val outcome = plannedSources.of(shelf).search(query, MUSIC_PAGE, token)
             if (activeQuery != query || loaded !== live) return@launch
             when (outcome) {
                 is SearchOutcome.Success -> {

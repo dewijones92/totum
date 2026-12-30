@@ -407,6 +407,35 @@ class YoursSearchSourceTest {
         assertTrue("took ${tookMs}ms", tookMs < 2_000)
     }
 
+    @Test
+    fun `operator query sends clean base to Jellyfin and filters phone, home sizes and Jellyfin locally`() = runTest {
+        val jelly = answering(
+            film("j1", "Amber Flux 2024 HEVC", 2024),
+            film("j2", "Amber Flux 2024 CAM", 2024),
+        )
+        val answer = source(
+            phone = listOf(
+                download("p1", "Amber Flux 2024 x265"),
+                download("p2", "Amber Flux 2024 x264"),
+            ),
+            home = {
+                HomeHoldings.Read(
+                    listOf(
+                        job("h1", "Amber Flux 2024 H.265").copy(totalBytes = 2_000_000_000L),
+                        job("h2", "Amber Flux 2024 4K HEVC").copy(totalBytes = 9_000_000_000L),
+                    ),
+                )
+            },
+            jellyfin = jelly,
+        ).last("amber flux 2024 hevc OR 265 -cam <5gb")
+
+        assertEquals(listOf("amber flux 2024"), jelly.asked)
+        assertEquals(
+            setOf("Amber Flux 2024 x265", "Amber Flux 2024 H.265", "Amber Flux 2024 HEVC"),
+            answer.rows().map { it.title }.toSet(),
+        )
+    }
+
     private companion object {
         const val LIMIT = 200
     }

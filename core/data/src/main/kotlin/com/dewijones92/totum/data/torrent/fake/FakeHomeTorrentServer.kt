@@ -25,8 +25,14 @@ public class FakeHomeTorrentServer(
 
     public val searchedCategories: MutableList<TorrentCategory> = mutableListOf()
 
+    public val searchedQueries: MutableList<String> = mutableListOf()
+
+    public var searchHandler: ((String, TorrentCategory) -> TorrentSearchResult)? = null
+
     override suspend fun search(query: String, category: TorrentCategory): TorrentSearchResult {
+        searchedQueries += query
         searchedCategories += category
+        searchHandler?.let { return it(query, category) }
         return failure?.let { TorrentSearchResult.Failure(it, slow) } ?: TorrentSearchResult.Success(results)
     }
 

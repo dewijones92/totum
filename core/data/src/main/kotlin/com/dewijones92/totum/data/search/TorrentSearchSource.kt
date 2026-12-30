@@ -12,9 +12,19 @@ import com.dewijones92.totum.data.torrent.TorrentSearchResult
 import com.dewijones92.totum.data.torrent.TorrentTrust
 import com.dewijones92.totum.data.torrent.Uploader
 import com.dewijones92.totum.data.torrent.withSharedPosters
+import com.dewijones92.totum.domain.FuzzyMatch
+import com.dewijones92.totum.domain.FuzzyQuery
+import com.dewijones92.totum.domain.SearchQueryPlan
 import com.dewijones92.totum.domain.formatBytes
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.time.Instant
 
 /**
@@ -38,16 +48,73 @@ public class TorrentSearchSource(
         // No paging to continue: a second page would repeat the first, so an empty one is the
         // honest answer rather than searching the same thing again.
         if (after != null) return SearchOutcome.Success(Page.last(emptyList()))
-        return server.search(query.value, category).asOutcome(limit)
+        return when (val plan = FuzzyMatch.query(query.value).remotePlan()) {
+            is SearchQueryPlan.PassThrough -> server.search(query.value, category).asOutcome(limit)
+            is SearchQueryPlan.Planned -> searchPlanned(query, plan, limit)
+        }
     }
 
     override fun updates(query: SearchQuery, limit: Int): Flow<SearchOutcome> =
-        server.searchUpdates(query.value, category).map { it.asOutcome(limit) }
+        when (val plan = FuzzyMatch.query(query.value).remotePlan()) {
+            is SearchQueryPlan.PassThrough ->
+                server.searchUpdates(query.value, category).map { it.asOutcome(limit) }
+            is SearchQueryPlan.Planned -> updatesPlanned(query, plan, limit)
+        }
 
-    private fun TorrentSearchResult.asOutcome(limit: Int): SearchOutcome = when (this) {
+    private suspend fun searchPlanned(
+        original: SearchQuery,
+        plan: SearchQueryPlan.Planned,
+        limit: Int,
+    ): SearchOutcome {
+        logPlan("torrent", original.value.length, plan)
+        if (plan.remoteQueries.isEmpty()) return SearchOutcome.Success(Page.last(emptyList()))
+        if (plan.remoteQueries.size == 1) {
+            return server.search(plan.remoteQueries.single(), category).asOutcome(limit, plan.filter)
+        }
+        val results = coroutineScope {
+            plan.remoteQueries.map { branch -> async { server.search(branch, category) } }.awaitAll()
+        }
+        return mergeTorrentResults(results, pendingBranches = 0).asOutcome(limit, plan.filter)
+    }
+
+    private fun updatesPlanned(
+        original: SearchQuery,
+        plan: SearchQueryPlan.Planned,
+        limit: Int,
+    ): Flow<SearchOutcome> {
+        logPlan("torrent", original.value.length, plan)
+        if (plan.remoteQueries.isEmpty()) return flowOf(SearchOutcome.Success(Page.last(emptyList())))
+        if (plan.remoteQueries.size == 1) {
+            return server.searchUpdates(plan.remoteQueries.single(), category)
+                .map { it.asOutcome(limit, plan.filter) }
+        }
+        return channelFlow {
+            val state = TorrentBranchState(plan.remoteQueries.size, limit, plan.filter)
+            plan.remoteQueries.forEachIndexed { index, branch ->
+                launch { collectBranch(index, branch, state, this@channelFlow) }
+            }
+        }
+    }
+
+    private suspend fun collectBranch(
+        index: Int,
+        branch: String,
+        state: TorrentBranchState,
+        out: ProducerScope<SearchOutcome>,
+    ) {
+        server.searchUpdates(branch, category).collect { update ->
+            out.send(state.onUpdate(index, update).asOutcome(state.limit, state.filter))
+        }
+        state.onComplete(index)?.let { out.send(it.asOutcome(state.limit, state.filter)) }
+    }
+
+    private fun TorrentSearchResult.asOutcome(limit: Int, filter: FuzzyQuery? = null): SearchOutcome = when (this) {
         is TorrentSearchResult.Failure -> SearchOutcome.Failure(detail, slow)
-        is TorrentSearchResult.Success ->
-            SearchOutcome.Success(Page.last(results.toHits(limit, final = stillWaitingFor.isEmpty())), stillWaitingFor)
+        is TorrentSearchResult.Success -> {
+            val final = stillWaitingFor.isEmpty()
+            val (hits, notes) = results.toHits(limit, final, filter)
+            SearchOutcome.Success(Page.last(hits), stillWaitingFor, notes)
+        }
     }
 
     /**
@@ -58,11 +125,24 @@ public class TorrentSearchSource(
      * decision, so it lives with the other presentation decisions instead of being re-derived by
      * every implementation of the port.
      */
-    private fun List<TorrentResult>.toHits(limit: Int, final: Boolean): List<SearchHit> {
+    private fun List<TorrentResult>.toHits(
+        limit: Int,
+        final: Boolean,
+        filter: FuzzyQuery?,
+    ): Pair<List<SearchHit>, List<String>> {
         val books = if (category == TorrentCategory.ANY) count { it.audiobook } else 0
         if (final && books > 0) Diag.log("torrent", "$books audiobook result(s) left to the audiobook section")
-        val judged = withSharedPosters(filter { category != TorrentCategory.ANY || !it.audiobook })
-            .map { it to TorrentTrust.of(it, now()) }
+        val withPosters = withSharedPosters(filter { category != TorrentCategory.ANY || !it.audiobook })
+        val matched = if (filter == null) {
+            withPosters
+        } else {
+            withPosters.filter { it.matches(filter) }.also { kept ->
+                if (final) {
+                    Diag.log("torrent", "dewidebug query filter kept ${kept.size} of ${withPosters.size} result(s)")
+                }
+            }
+        }
+        val judged = matched.map { it to TorrentTrust.of(it, now()) }
         val tenBitFirst = prefersTenBitHevc()
         val shown = judged.sortedWith(
             compareBy<Pair<TorrentResult, TorrentTrust>> { it.second.flagged }
@@ -80,7 +160,12 @@ public class TorrentSearchSource(
         }
         if (final) logTrust(judged, shown)
         if (final) logPosters(judged.map { it.first })
-        return shown.map { (torrent, trust) ->
+        val notes = if (filter != null) {
+            extraFilterNotes(withPosters.size, matched.size, final, emptyList())
+        } else {
+            emptyList()
+        }
+        val hits = shown.map { (torrent, trust) ->
             SearchHit.Torrent(
                 title = torrent.title,
                 subtitle = torrent.describe(),
@@ -96,6 +181,7 @@ public class TorrentSearchSource(
                 category = category,
             )
         }
+        return hits to notes
     }
 
     private fun logTrust(judged: List<Judged>, shown: List<Judged>) {
@@ -120,12 +206,6 @@ public class TorrentSearchSource(
 
     private fun healthBand(seeders: Int): Int = HEALTH_BANDS.count { seeders >= it }
 
-    private companion object {
-        val HEALTH_BANDS = listOf(1, 5, 20)
-        const val FLAGGED_NAMED = 3
-        val TRUSTED = setOf(Uploader.VIP, Uploader.TRUSTED, Uploader.OFFICIAL)
-    }
-
     private fun logPosters(results: List<TorrentResult>) {
         val own = results.count { it.posterUrl != null }
         val byImdb = results.count { it.posterUrl == null && it.imdbId != null }
@@ -136,6 +216,17 @@ public class TorrentSearchSource(
                 "(some borrowed from a copy of the same work), $none without",
         )
     }
+
+    private companion object {
+        val HEALTH_BANDS = listOf(1, 5, 20)
+        const val FLAGGED_NAMED = 3
+        val TRUSTED = setOf(Uploader.VIP, Uploader.TRUSTED, Uploader.OFFICIAL)
+    }
 }
+
+private fun TorrentResult.matches(filter: FuzzyQuery): Boolean = FuzzyMatch.matches(
+    filter,
+    FuzzyMatch.text(listOf(title, indexer, uploaderName), sizeBytes = sizeBytes.takeIf { it > 0L }),
+)
 
 private typealias Judged = Pair<TorrentResult, TorrentTrust>

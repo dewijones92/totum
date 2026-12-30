@@ -17,6 +17,7 @@ import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.FuzzyMatch
 import com.dewijones92.totum.domain.FuzzyQuery
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SearchQueryPlan
 import com.dewijones92.totum.domain.searchableText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -70,8 +71,13 @@ public class YoursSearchSource(
         val done = jobs.orEmpty().filter { it.state == HomeJobState.DONE }
         val parsed = FuzzyMatch.query(query.value)
         val matches = jobs?.let {
-            done.mapNotNull { it.item.toPlayable() }
-                .filter { FuzzyMatch.matches(parsed, FuzzyMatch.text(it.item.searchableText)) }
+            done.mapNotNull { job ->
+                val playable = job.item.toPlayable() ?: return@mapNotNull null
+                val size = job.totalBytes ?: job.bytes.takeIf { it > 0L }
+                playable.takeIf {
+                    FuzzyMatch.matches(parsed, FuzzyMatch.text(it.item.searchableText, sizeBytes = size))
+                }
+            }
         }
         val outcome = when {
             matches != null -> "${matches.size} of ${done.size} finished download(s) at home match"
@@ -87,9 +93,19 @@ public class YoursSearchSource(
     }
 
     private suspend fun jellyfinChange(query: SearchQuery, api: JellyfinApi): Parts.() -> Unit {
-        val answer = withTimeoutOrNull(networkTimeoutMs) { api.search(query.value) }
-        val listing = (answer as? HomeAnswer.Ok)?.value
-        val answered = listing?.takeIf { it.search != null }?.items.orEmpty()
+        val parsed = FuzzyMatch.query(query.value)
+        val (answer, listing) = searchJellyfin(parsed.remotePlan(), api)
+        val rawAnswered = listing?.takeIf { it.search != null }?.items.orEmpty()
+        val answered = if (parsed.hasOperators) {
+            rawAnswered.filter { item ->
+                FuzzyMatch.matches(
+                    parsed,
+                    FuzzyMatch.text(listOf(item.name, item.seriesName, item.year?.toString())),
+                )
+            }
+        } else {
+            rawAnswered
+        }
         val found = answered.filter { it.kind.playable }
         val folders = answered.filter { it.kind == JellyfinKind.SERIES }
         val note = noteFor(answer, listing)
@@ -104,6 +120,35 @@ public class YoursSearchSource(
             waiting = waiting - JELLYFIN
             note?.let(::addNote)
         }
+    }
+
+    private suspend fun searchJellyfin(
+        plan: SearchQueryPlan,
+        api: JellyfinApi,
+    ): Pair<HomeAnswer<JellyfinListing>?, JellyfinListing?> = when (plan) {
+        is SearchQueryPlan.PassThrough -> {
+            val answer = withTimeoutOrNull(networkTimeoutMs) { api.search(plan.query) }
+            answer to (answer as? HomeAnswer.Ok)?.value
+        }
+        is SearchQueryPlan.Planned -> {
+            if (plan.remoteQueries.isEmpty()) {
+                val empty = JellyfinListing(null, "", emptyList(), 0, null, search = "")
+                HomeAnswer.Ok(empty) to empty
+            } else {
+                val answers = plan.remoteQueries.map { branch ->
+                    withTimeoutOrNull(networkTimeoutMs) { api.search(branch) }
+                }
+                val okListings = answers.mapNotNull { (it as? HomeAnswer.Ok)?.value }
+                answers.firstOrNull { it != null } to combineListings(okListings)
+            }
+        }
+    }
+
+    private fun combineListings(listings: List<JellyfinListing>): JellyfinListing? {
+        val head = listings.firstOrNull() ?: return null
+        val unique = linkedMapOf<String, JellyfinItem>()
+        listings.filter { it.search != null }.flatMap { it.items }.forEach { unique.putIfAbsent(it.id, it) }
+        return head.copy(items = unique.values.toList(), total = unique.size)
     }
 
     private fun noteFor(answer: HomeAnswer<JellyfinListing>?, listing: JellyfinListing?): String? = when {

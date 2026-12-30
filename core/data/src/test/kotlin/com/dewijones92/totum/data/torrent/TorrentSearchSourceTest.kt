@@ -180,6 +180,119 @@ class TorrentSearchSourceTest {
         )
         assertEquals(null, hits.getValue("Dorn unknown").artworkUrl)
     }
+
+    @Test
+    fun `operator query sends clean base to server and filters by OR, exclusion and size`() = runTest {
+        server.results = listOf(
+            result("Amber Flux 2024 1080p HEVC", seeders = 40, size = 2_400_000_000),
+            result("Amber Flux 2024 1080p x265", seeders = 30, size = 3_100_000_000),
+            result("Amber Flux 2024 1080p H.265", seeders = 20, size = 1_800_000_000),
+            result("Amber Flux 2024 1080p x264", seeders = 80, size = 2_000_000_000),
+            result("Amber Flux 2024 HDCAM x265", seeders = 90, size = 1_500_000_000),
+            result("Amber Flux 2024 2160p HEVC", seeders = 50, size = 8_000_000_000),
+        )
+
+        val outcome = source.search(
+            SearchQuery("amber flux 2024 hevc OR 265 -cam <5gb"),
+            limit = 10,
+            after = null,
+        ) as SearchOutcome.Success
+
+        assertEquals(listOf("amber flux 2024"), server.searchedQueries)
+        assertEquals(
+            listOf(
+                "Amber Flux 2024 1080p HEVC",
+                "Amber Flux 2024 1080p x265",
+                "Amber Flux 2024 1080p H.265",
+            ),
+            outcome.page.items.map { it.title },
+        )
+    }
+
+    @Test
+    fun `local operator filtering runs before limit so non-matching hits never crowd out matches`() = runTest {
+        server.results = (1..5).map { n ->
+            result("Amber Flux 2024 1080p x264 copy $n", seeders = 100 + n, size = 2_000_000_000)
+        } + listOf(
+            result("Amber Flux 2024 1080p HEVC", seeders = 15, size = 2_000_000_000),
+            result("Amber Flux 2024 1080p x265", seeders = 10, size = 2_000_000_000),
+        )
+
+        val outcome = source.search(
+            SearchQuery("amber flux 2024 hevc OR 265"),
+            limit = 2,
+            after = null,
+        ) as SearchOutcome.Success
+
+        assertEquals(
+            listOf("Amber Flux 2024 1080p HEVC", "Amber Flux 2024 1080p x265"),
+            outcome.page.items.map { it.title },
+        )
+    }
+
+    @Test
+    fun `pure top-level OR queries each branch, merges duplicates and applies exclusions`() = runTest {
+        val sharedHash = "A".repeat(40)
+        server.searchHandler = { query, _ ->
+            when (query) {
+                "amber flux" -> TorrentSearchResult.Success(
+                    listOf(
+                        TorrentResult(
+                            "Amber Flux 2024 1080p WEB",
+                            TorrentLink.Magnet("magnet:?xt=urn:btih:$sharedHash"),
+                            seeders = 40,
+                            sizeBytes = 2_000_000_000,
+                            indexer = "TPB",
+                        ),
+                        result("Amber Flux 2024 HDCAM", seeders = 90),
+                    ),
+                )
+                "slow otters" -> TorrentSearchResult.Success(
+                    listOf(
+                        TorrentResult(
+                            "Amber Flux 2024 1080p WEB",
+                            TorrentLink.Magnet("magnet:?xt=urn:btih:$sharedHash"),
+                            seeders = 25,
+                            sizeBytes = 2_000_000_000,
+                            indexer = "YTS",
+                        ),
+                        result("Slow Otters 2023 1080p WEB", seeders = 30),
+                    ),
+                )
+                else -> TorrentSearchResult.Success(emptyList())
+            }
+        }
+
+        val outcome = source.search(
+            SearchQuery("""("amber flux" OR "slow otters") -cam"""),
+            limit = 10,
+            after = null,
+        ) as SearchOutcome.Success
+
+        assertEquals(setOf("amber flux", "slow otters"), server.searchedQueries.toSet())
+        assertEquals(
+            listOf("Amber Flux 2024 1080p WEB", "Slow Otters 2023 1080p WEB"),
+            outcome.page.items.map { it.title },
+        )
+    }
+
+    @Test
+    fun `when server hits arrive but local operators exclude them all, a note explains why`() = runTest {
+        server.results = listOf(
+            result("Amber Flux 2024 1080p x264", seeders = 40, size = 2_000_000_000),
+            result("Amber Flux 2024 720p x264", seeders = 20, size = 1_000_000_000),
+        )
+
+        val outcome = source.search(
+            SearchQuery("amber flux 2024 hevc OR 265"),
+            limit = 10,
+            after = null,
+        ) as SearchOutcome.Success
+
+        assertEquals(emptyList<SearchHit>(), outcome.page.items)
+        assertEquals(1, outcome.notes.size)
+        assertTrue(outcome.notes.single(), outcome.notes.single().startsWith("🔍 2 result(s) arrived"))
+    }
 }
 
 /**
