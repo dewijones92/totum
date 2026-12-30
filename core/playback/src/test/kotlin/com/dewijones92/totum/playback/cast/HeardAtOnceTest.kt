@@ -278,7 +278,9 @@ class HeardAtOnceTest {
     fun `a device that never asks for a new piece is said not to have it, and not to be waited for for ever`() {
         chooses(VolumeBoost.AUTO)
         passes(HeardAtOnce.QUIET_MS)
-        passes(HeardAtOnce.TOO_LATE_MS)
+        passes(HeardAtOnce.TOO_LATE_MS - 1)
+        assertEquals("not a moment too early", Comes.ON_ITS_WAY, news?.comes)
+        passes(1)
         assertEquals(NewChoice(Comes.NOT_TAKEN, boost = true), news)
         heard.playerSays()
         assertEquals(Comes.NOT_TAKEN, news?.comes)
