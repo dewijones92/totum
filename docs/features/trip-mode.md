@@ -3,7 +3,7 @@ title: Trip mode: fill the phone before you leave
 kind: feature
 area: downloads
 status: built 2026-11-07, Batch A (tests written; not run on a device)
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # 🧳 Trip mode
@@ -13,10 +13,10 @@ Decision: [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-d
 
 ## What a person sees
 
-- **Library → the 🧳 Trip mode tile** (under Kid TV). Off, it reads "🧳 Leaving soon? Get the phone ready". It opens the
-  page.
+- **Library → 🧰 Everything in Totum → 🧳 Trip mode** opens the page ([ADR 342](../adr/0342-one-list-of-totums-parts-each-one-like-its-own-app.md)).
+  Off, the icon says nothing more.
 - **The page:** "When are you leaving?" (In 1, 2, 4 or 8 hours; 2 is chosen) and "How many from each group?" (3, 5 or
-  10; 5 is chosen), then **🧳 Get ready**. Armed, the page and the tile say "🧳 Leaving 17:30" and, as it goes,
+  10; 5 is chosen), then **🧳 Get ready**. Armed, the page and the icon say "🧳 Leaving 17:30" and, as it goes,
   "✅ 12 of 18 queued items are on this phone", "⬇️ 4 more on the way", "🏠 2 files from the Pi are being copied",
   "⚠️ 1 item skipped: a film, a torrent, or one that cannot be fetched", "❌ 1 item failed and will not be asked for
   again", "📶 Waiting for Wi-Fi: the phone fetches nothing on mobile data" and "⚠️ Under 2 GB is free, so nothing more
