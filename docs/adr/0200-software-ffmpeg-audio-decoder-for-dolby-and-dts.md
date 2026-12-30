@@ -100,7 +100,7 @@ audio decoding at runtime.
 ## Amendment (2026-12-30, a decoder is let go in peace)
 
 - **Seen:** Totum ended with a SIGSEGV in `avcodec_send_packet` on the thread `ExoPlayer:SimpleDecoder`, 14 ms after one production of a DTS
-  sound for a TV was stopped and the next one began (once, on an emulator in CI).
+  sound for a TV was stopped and the next one began (once, on an emulator in CI). Without the cure the device test ends the app within 0.6 s, for a sound and for a picture.
 - **Read**, in Media3 1.11.1 (`SimpleDecoder`) and `nextlib-media3ext` 1.11.1-0.19.0 (`DrainingDecoder` for pictures): `release()` waits for the
   decoding thread with a `join()`, an interrupt ends that wait, and the library then frees the memory the thread still works in. Casting stops
   a production with an interrupt, so a jump, a new boost or the end of casting could end the app.
