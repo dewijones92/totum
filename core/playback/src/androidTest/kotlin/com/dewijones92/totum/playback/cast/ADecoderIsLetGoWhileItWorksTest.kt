@@ -27,17 +27,18 @@ class ADecoderIsLetGoWhileItWorksTest {
     private val context = instrumentation.targetContext
 
     @Test(timeout = 180_000)
-    fun aSoundThatIsStoppedWhileItsPacketsAreDecodedEndsNothingElse() = stoppedAgainAndAgain("tone-dts.mka", "audio/") {
-        val decoder = CastSoundDecoders.of(it, "a sound that is stopped")
-        assertEquals(BUNDLED_FFMPEG, decoder.name)
-        Works(decoder, decoder::close)
-    }
+    fun aSoundThatIsStoppedWhileItsPacketsAreDecodedEndsNothingElse() =
+        stoppedAgainAndAgain("tone-dts.mka", "audio/", SOUNDS) {
+            val decoder = CastSoundDecoders.of(it, "a sound that is stopped")
+            assertEquals(BUNDLED_FFMPEG, decoder.name)
+            Works(decoder, decoder::close)
+        }
 
     @Test(timeout = 180_000)
     fun aPictureThatIsStoppedWhileItsPacketsAreDecodedEndsNothingElse() {
         val texture = SurfaceTexture(0)
         val paper = Surface(texture)
-        stoppedAgainAndAgain("odd-h264-10bit.mp4", "video/") {
+        stoppedAgainAndAgain("odd-h264-10bit.mp4", "video/", PICTURES) {
             val decoder = BundledPictureDecoder.of(it, paper, LARGEST_PACKET)
             Works(decoder, decoder::close)
         }
@@ -45,20 +46,27 @@ class ADecoderIsLetGoWhileItWorksTest {
         texture.release()
     }
 
-    private fun stoppedAgainAndAgain(asset: String, kind: String, decoderFor: (MediaFormat) -> Works) {
+    private fun stoppedAgainAndAgain(asset: String, kind: String, times: Int, decoderFor: (MediaFormat) -> Works) {
         val (format, packets) = readFrom(asset, kind)
-        repeat(TIMES) {
+        repeat(times) { round ->
             val works = decoderFor(format)
             for (packet in packets) {
                 val room = works.packets.room() ?: break
                 room.put(packet.bytes)
                 works.packets.queue(packet.bytes.size, packet.timeUs)
             }
+            workFor(micros = round % MOST_MICROS)
             Thread.currentThread().interrupt()
             works.close()
             assertTrue("the interrupt is not lost", Thread.interrupted())
         }
         assertEquals("all are gone", 0, DecodersGoing.ofTheApp.stillGoing)
+    }
+
+    /** One packet of sound takes some micros, too few for a sleep. Each round stops at another place in it. */
+    private fun workFor(micros: Int) {
+        val until = System.nanoTime() + micros * 1_000L
+        while (System.nanoTime() < until) Thread.onSpinWait()
     }
 
     private fun readFrom(asset: String, kind: String): Pair<MediaFormat, List<Packet>> {
@@ -86,7 +94,9 @@ class ADecoderIsLetGoWhileItWorksTest {
     }
 
     private companion object {
-        const val TIMES = 200
+        const val SOUNDS = 4_000
+        const val PICTURES = 200
+        const val MOST_MICROS = 1_000
         const val PACKETS = 8
         const val LARGEST_PACKET = 4 * 1024 * 1024
     }
