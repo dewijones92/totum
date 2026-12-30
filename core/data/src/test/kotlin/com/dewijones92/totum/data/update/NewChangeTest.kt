@@ -124,10 +124,11 @@ class NewChangeTest {
         val asked = mutableListOf<String>()
         var answer: FetchResult = FetchResult.Success(list(told("A clock")))
         val file = File(folder.root, "news/whats-new.json")
-        val lists = WhatsNewLists(HttpTextFetcher {
+        val fetcher = HttpTextFetcher {
             asked += it.value
             answer
-        }, file, "o/r")
+        }
+        val lists = WhatsNewLists(fetcher, file, "o/r")
         assertNull(lists.kept())
 
         assertEquals("✨ A clock", (lists.of(installed) as NewsLookup.Found).list.changes.single().title)

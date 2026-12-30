@@ -716,10 +716,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          files=(totum.apk totum-mapping.txt totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh)
-          if [ -f whats-new.json ]; then files+=(whats-new.json); fi
+          set -- totum.apk totum-mapping.txt totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh
+          if [ -f whats-new.json ]; then set -- "$@" whats-new.json; fi
           gh release create "v0.1.${GITHUB_RUN_NUMBER}" \
-            "${files[@]}" \
+            "$@" \
             --target "${GITHUB_SHA}" \
             --title "Totum main tip (0.1.${GITHUB_RUN_NUMBER})" \
             --notes-file release-notes.md \
