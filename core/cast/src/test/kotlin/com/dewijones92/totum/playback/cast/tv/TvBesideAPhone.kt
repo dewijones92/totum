@@ -5,6 +5,7 @@ import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.ScreenLink
 import java.net.InetAddress
+import java.net.ServerSocket
 
 internal class TvBesideAPhone : AutoCloseable {
     val memory = FakeMemory()
@@ -81,7 +82,9 @@ internal class TvBesideAPhone : AutoCloseable {
         startsAgain()
     }
 
+    /** A port is free only a moment after the one who listened has let go of it. */
     fun startsAgain() {
+        eventually("the TV's port is free again") { runCatching { ServerSocket(tvPort).close() }.isSuccess }
         receiver = newReceiver()
         check(receiver.start(tvPort) == tvPort) { "the TV came back at another port" }
     }

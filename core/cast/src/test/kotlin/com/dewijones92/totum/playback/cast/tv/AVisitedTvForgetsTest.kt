@@ -75,13 +75,16 @@ class AVisitedTvForgetsTest {
     fun `a phone that is only connected does not keep a visit from being quiet, and pressing something does`() {
         home.pair(StayChoice.VISIT)
         val control = plays()
-        home.hoursGoBy(5.0)
         control.pause(true)
         eventually("the TV pauses") { home.player.told.lastOrNull() == "pause" }
         home.hoursGoBy(0.0)
+        home.hoursGoBy(3.0)
+        control.seek(60_000)
+        eventually("the TV jumps") { home.player.told.lastOrNull() == "seek 60000" }
+        home.hoursGoBy(0.0)
 
         home.hoursGoBy(5.9)
-        assertEquals("the pause was use", listOf("phone-1"), known)
+        assertEquals("the jump was use, with nothing playing", listOf("phone-1"), known)
         home.hoursGoBy(0.2)
         assertNothingIsLeft()
     }
@@ -94,8 +97,8 @@ class AVisitedTvForgetsTest {
         control.release()
         waits()
 
-        home.hoursGoBy(5.95)
-        assertEquals(listOf("phone-1"), known)
+        home.isOffFor(hours = 5.95)
+        assertEquals("written down, so a TV that was off knows it too", listOf("phone-1"), known)
         home.hoursGoBy(0.1)
         assertNothingIsLeft()
     }
