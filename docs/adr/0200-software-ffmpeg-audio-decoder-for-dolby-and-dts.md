@@ -110,5 +110,5 @@ audio decoding at runtime.
   hangs is left behind, counted and logged. A new decoder is made all the same after 3 s. A refusal there would be taken for "this phone cannot
   decode it" and remembered for the device.
 - The player on the phone and Totum TV release theirs on ExoPlayer's own thread, which Totum never interrupts. The Pi uses the `ffmpeg` program.
-- Tests: `ADecoderIsLetGoInPeaceTest` (JVM) and `ADecoderIsLetGoWhileItWorksTest` (200 sounds and 200 pictures stopped while they are decoded).
+- Tests: `ADecoderIsLetGoInPeaceTest` (JVM) and `ADecoderIsLetGoWhileItWorksTest` (4,000 sounds and 200 pictures stopped while they are decoded).
 - In a report: `… is let go after …ms [going at once=… of 4 stopped by an interrupt=…]`.
