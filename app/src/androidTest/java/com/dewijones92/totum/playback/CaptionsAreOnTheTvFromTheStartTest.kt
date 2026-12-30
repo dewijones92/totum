@@ -79,9 +79,10 @@ class CaptionsAreOnTheTvFromTheStartTest {
     fun aTvThatReadsSubtitlesGetsThemWhenTheItemGoesFromListenToWatch() = fromListenToWatch(READS_SUBTITLES)
 
     @Test
-    fun aTvThatReadsNoneGetsThemInThePiecesWhenTheItemGoesFromListenToWatch() = fromListenToWatch(READS_NONE)
+    fun aTvThatReadsNoneGetsThemInThePiecesWhenTheItemGoesFromListenToWatch() =
+        fromListenToWatch(READS_NONE, beside = false)
 
-    private fun fromListenToWatch(sink: String) {
+    private fun fromListenToWatch(sink: String, beside: Boolean = true) {
         val tv = aTv(sink)
         play("a-talk", listening = true)
         eventually("the TV is sent its sound", SLOW_MS) { tv.sent() == 1 }
@@ -89,8 +90,14 @@ class CaptionsAreOnTheTvFromTheStartTest {
         play("a-talk")
 
         assertSentOnceMore(tv, before = 1, words = "en")
+        val load = tv.loads().last().args
+        val hasSidecar = "subtitles.srt" in load["CurrentURIMetaData"].orEmpty()
+        assertEquals("sidecar beside the film", beside, hasSidecar)
+        if (!beside) assertTrue("sent in pieces (HLS)", load.getValue("CurrentURI").endsWith(".m3u8"))
         eventually("the button knows that the TV took them", SLOW_MS) {
-            controller.state.value?.sending?.captions.let { it?.language == "en" && it.fetched }
+            controller.state.value?.sending?.captions.let {
+                it?.language == "en" && it.fetched && it.beside == beside
+            }
         }
     }
 
