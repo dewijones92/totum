@@ -1,0 +1,64 @@
+name: Scratch visited TV
+on:
+  push:
+    branches: [scratch/visited-tv]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-visited-tv
+  cancel-in-progress: true
+env:
+  EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+jobs:
+  style:
+    name: Style
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/gate-tools
+        timeout-minutes: 10
+      - run: python3 tools/ci/preflight.py
+      - if: always()
+        run: ./gradlew detekt cpdCheck --no-daemon --continue
+  unit:
+    name: Unit
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/gate-tools
+        timeout-minutes: 10
+      - run: for i in 1 2 3; do ./gradlew :core:cast:test --rerun --tests "*AVisitedTvForgetsTest" --no-daemon || exit 1; done; ./gradlew :core:cast:test --no-daemon --continue
+      - if: always()
+        run: ./gradlew :cli:test --tests "*.serve.tv.*" --no-daemon --continue
+      - name: What was red
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          cases = [c for f in glob.glob("**/build/test-results/**/*.xml", recursive=True) + glob.glob("**/build/outputs/androidTest-results/**/*.xml", recursive=True) for c in E.parse(f).getroot().iter("testcase")]
+          print("RAN", len(cases), "SKIPPED", sum(1 for c in cases if c.findall("skipped")))
+          for c in cases:
+              for x in c.findall("failure") + c.findall("error"): print("RED |", c.get("classname").split(".")[-1], "|", c.get("name"), "|", (x.get("message") or x.text or "")[:400].replace("\n", " "))
+          PY
+
+  holes:
+    name: Planted faults (${{ matrix.part }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/gate-tools
+        timeout-minutes: 10
+      - run: python3 .github/workflows/holes.py ${{ matrix.part }}
