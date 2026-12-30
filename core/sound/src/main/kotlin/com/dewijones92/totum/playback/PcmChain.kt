@@ -22,6 +22,9 @@ public class PcmChain(
 
     public val skippedFrames: Long get() = cutter?.skippedFrames ?: 0L
 
+    /** Ask with places that only go on. The chain itself is further than what was given out. */
+    public fun skippedBefore(outputFrames: Long): Long = cutter?.heard?.skippedBy(outputFrames) ?: 0L
+
     public fun process(input: ShortArray, samples: Int = input.size): ShortArray {
         val frames = samples / channels
         val cut = cutter?.let { it.process(input, frames).copyOf(it.outputSamples) }

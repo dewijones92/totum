@@ -7,7 +7,11 @@ import com.dewijones92.totum.playback.cast.control.UpnpAnswer
 import com.dewijones92.totum.playback.cast.control.UpnpHttp
 
 internal interface TvWay {
+    val phoneId: String
+
     val toWhom: String
+
+    val inLogs: String
 
     val base: String
 
@@ -23,7 +27,11 @@ internal class PhoneWay(
     private val polls: UpnpHttp = JdkUpnpHttp(POLL_READ_MS, CONNECT_MS, followsRedirects = false),
     private val calls: UpnpHttp = JdkUpnpHttp(CALL_READ_MS, CONNECT_MS, followsRedirects = false),
 ) : TvWay {
+    override val phoneId: String get() = invitation.phone.id
+
     override val toWhom: String get() = invitation.phone.name
+
+    override val inLogs: String get() = invitation.phone.inLogs
 
     override val base: String get() = invitation.base
 

@@ -64,6 +64,27 @@ class SkipSegmentsOnDiskTest {
     }
 
     @Test
+    fun `asked again, a stream is looked up, a copy is renewed, and a cut one is left alone`() = runTest {
+        val asked = mutableListOf<String>()
+        fun on(store: InMemoryDownloadStore) = SkipSegmentsOnDisk({ id ->
+            asked += id
+            SegmentLookup.Answered(fresh)
+        }, store)
+
+        assertEquals("a stream", fresh, on(InMemoryDownloadStore()).again(video))
+        val (store, _) = stored(cut = false, segments = old)
+        assertEquals("a copy", fresh, on(store).again(video))
+        assertEquals(fresh, store.observeDownloaded().first().single().skipSegments)
+        assertEquals(listOf("abc123def45", "abc123def45"), asked)
+
+        val (cut, _) = stored(cut = true, segments = emptyList())
+        assertNull("its times are not those of the video", on(cut).again(video))
+        val failing = SkipSegmentsOnDisk({ SegmentLookup.Unavailable("offline") }, InMemoryDownloadStore())
+        assertNull("nothing new is known", failing.again(video))
+        assertEquals(2, asked.size)
+    }
+
+    @Test
     fun `offline, the stored segments are kept`() = runTest {
         val (store, copy) = stored(cut = false, segments = old)
         assertEquals(old, SkipSegmentsOnDisk({ SegmentLookup.Unavailable("offline") }, store).refresh(copy))

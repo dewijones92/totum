@@ -536,8 +536,13 @@
     <string name="boost_off">⚪ Off</string>
     <string name="boost_auto">🔊 Auto</string>
     <string name="boost_even_out">🎚️ Even out</string>
-    <string name="boost_not_heard_there">🔇 Not on %1$s: it gets the original. On this phone: %2$s</string>
-    <string name="boost_not_heard_on_player">🔇 Not on %1$s: it gets the original. Set to: %2$s</string>
+    <!-- %1$s is one of the player_unavailable_ sentences, %2$s the setting. -->
+    <string name="choice_left_out_there">%1$s. On this phone: %2$s</string>
+    <string name="choice_left_out_on_player">%1$s. Set to: %2$s</string>
+    <string name="choice_on_its_way">⏳ On its way to %1$s: %2$s</string>
+    <string name="choice_when_it_plays_on">⏸️ %1$s gets this when you press play: %2$s</string>
+    <string name="choice_with_the_next_item">⏭️ This one is nearly over, so %1$s gets it with the next: %2$s</string>
+    <string name="choice_not_taken">⚠️ %1$s did not take this yet. Set to: %2$s</string>
     <string name="settings_downloads_section">Downloads</string>
     <string name="settings_diagnostics_section">Diagnostics</string>
     <string name="settings_check_content">Check for new content now</string>
@@ -657,7 +662,7 @@
     <string name="home_storage">🏠 Using %1$s on the Pi</string>
     <string name="home_storage_with_free">🏠 Using %1$s on the Pi · %2$s free</string>
     <string name="settings_skip_section">Skip in videos</string>
-    <string name="settings_skip_supporting">SponsorBlock segments to jump while playing, downloaded copies included.</string>
+    <string name="settings_skip_supporting">SponsorBlock segments to jump while playing, downloaded copies included. A change counts at once here, and from the next item on what the Pi plays.</string>
     <string name="skip_sponsor">Sponsor</string>
     <string name="skip_self_promo">Self-promotion</string>
     <string name="skip_interaction">Subscribe reminders</string>
@@ -1888,6 +1893,9 @@
     <string name="player_destination_badge">%1$s %2$s</string>
     <string name="player_unavailable_not_offered">⚠️ %1$s can\'t do this</string>
     <string name="player_unavailable_picture">🎬 %1$s plays the picture, so silences aren\'t cut</string>
+    <string name="player_unavailable_original">🔇 Not on %1$s: it gets the original</string>
+    <string name="player_unavailable_made_at_home">🏠 Not on %1$s: the home server makes the sound and cuts no silences</string>
+    <string name="player_unavailable_that_speed">⏩ %1$s plays at 2x at the most</string>
     <string name="player_unavailable_phone_setting">📱 A setting for this phone, not for %1$s</string>
     <string name="player_unavailable_phone_loaded">📱 Only loaded for what this phone plays, not %1$s</string>
     <string name="target_chip_phone">📱 This phone</string>
@@ -1933,6 +1941,14 @@
     <string name="nearby_pin_pair">🔗 Pair</string>
     <string name="nearby_pin_retry">🔄 Try again</string>
     <string name="nearby_pin_cancel">Cancel</string>
+    <string name="whose_tv_question">Whose TV is it?</string>
+    <string name="whose_tv_title">📺 Whose TV is %1$s?</string>
+    <string name="whose_tv_once">Until you answer, everything works as before.</string>
+    <string name="whose_tv_mine">🏠 My TV</string>
+    <string name="whose_tv_mine_means">It knows this phone until you forget it there.</string>
+    <string name="whose_tv_visit">👋 Just visiting</string>
+    <string name="whose_tv_visit_means">It forgets this phone by itself: after 24 hours, or after 6 hours without use.</string>
+    <string name="whose_tv_later">⏭️ Not now</string>
     <string name="no_captions_picture_only">💬 No subtitles: this film only has picture ones, which %1$s can\'t show</string>
     <string name="no_captions_none">💬 No subtitles: this film has none</string>
     <string name="no_captions_not_answered">💬 No subtitles: Jellyfin didn\'t answer when asked for them</string>

@@ -42,6 +42,7 @@ import com.dewijones92.totum.playback.cast.CastStatus
 import com.dewijones92.totum.playback.cast.CastStreams
 import com.dewijones92.totum.playback.cast.CodecRefusals
 import com.dewijones92.totum.playback.cast.GoneDevice
+import com.dewijones92.totum.playback.cast.HeardAtOnce
 import com.dewijones92.totum.playback.cast.NearbyCastSession
 import com.dewijones92.totum.playback.cast.OnlyWaitsHere
 import com.dewijones92.totum.playback.cast.PcScreens
@@ -53,6 +54,7 @@ import com.dewijones92.totum.playback.cast.ScreenPage
 import com.dewijones92.totum.playback.cast.ScreenSession
 import com.dewijones92.totum.playback.cast.SendingMemory
 import com.dewijones92.totum.playback.cast.SendingWatch
+import com.dewijones92.totum.playback.cast.SilencesChosen
 import com.dewijones92.totum.playback.cast.SourceQuestions
 import com.dewijones92.totum.playback.cast.StepDownWatches
 import com.dewijones92.totum.playback.cast.TimeMappedCastPlayer
@@ -61,6 +63,7 @@ import com.dewijones92.totum.playback.cast.TotumCastTrackSelector
 import com.dewijones92.totum.playback.cast.WhyOnlySound
 import com.dewijones92.totum.playback.cast.WifiLanNetwork
 import com.dewijones92.totum.playback.cast.cachedHttpFactory
+import com.dewijones92.totum.playback.cast.follow
 import com.dewijones92.totum.playback.cast.goesOnElsewhere
 import com.dewijones92.totum.playback.cast.publicCastRoute
 import com.dewijones92.totum.playback.cast.serveFrom
@@ -137,6 +140,9 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     private var nearby: NearbyCastSession? = null
+
+    private var heardAtOnce: HeardAtOnce? = null
+    private val silencesChosen = SilencesChosen()
 
     @UnstableApi
     private val castStatus = CastStatus { controllers.tellTheApp(mediaSession, it) }
@@ -436,7 +442,11 @@ public class PlaybackService : MediaSessionService() {
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             if (customCommand.customAction == ACTION_SILENCE_MODE) {
-                silenceCutter.mode = SilenceMode.fromStoredName(args.getString(EXTRA_SILENCE_MODE))
+                val mode = SilenceMode.fromStoredName(args.getString(EXTRA_SILENCE_MODE))
+                if (mode != silenceCutter.mode) {
+                    silenceCutter.mode = mode
+                    heardAtOnce?.changed("silences are cut the ${mode.name} way now")
+                }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             if (customCommand.customAction == ACTION_REWIND_TO) {
@@ -452,6 +462,9 @@ public class PlaybackService : MediaSessionService() {
                 skipSilenceEnabled = enabled
                 player?.skipSilenceEnabled = enabled
                 Diag.log("playback", "skip-silence -> $enabled (player now ${player?.skipSilenceEnabled})")
+                if (silencesChosen.choose(args.getString(EXTRA_SKIP_SILENCE_ITEM), enabled)) {
+                    heardAtOnce?.changed("skip-silence is ${if (enabled) "on" else "off"} for it now")
+                }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             return super.onCustomCommand(session, controller, customCommand, args)
@@ -477,7 +490,7 @@ public class PlaybackService : MediaSessionService() {
         val changed = booster.level != boost
         booster.level = boost
         if (!changed) return
-        screens?.freshSound("the boost is ${boost.name} now")
+        heardAtOnce?.changed("the boost is ${boost.name} now")
         currentPlayer?.currentMediaItem?.let { castStreams?.boostSwitched(it.mediaId) }
     }
 
@@ -509,6 +522,8 @@ public class PlaybackService : MediaSessionService() {
                     speechWeights = silenceCutter.speechWeights
                 }
             },
+            silenceMode = { silenceCutter.mode },
+            silences = silencesChosen,
             host = host,
             tvs = castStatus,
             refusals = CodecRefusals(PrefsRefusalStore(this)),
@@ -519,6 +534,10 @@ public class PlaybackService : MediaSessionService() {
         WhyOnlySound.listen(castStatus::onlySound)
         val source = SourceQuestions(streams, castStatus, castMain)
         val watches = StepDownWatches(streams, source, castMain) { currentPlayer }
+        val heard = HeardAtOnce(streams.held, watches::playsAndHolds, castStatus::sendings)
+        streams.held.onNewPieceGiven = { id -> castMain.post { heard.newPieceGiven(id) } }
+        streams.held.onChosen = heard::changed
+        heardAtOnce = heard
         val sessionHooks = ScreenSession(
             phone = localPlayer,
             switchTo = ::switchTo,
@@ -534,7 +553,8 @@ public class PlaybackService : MediaSessionService() {
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen ->
-            val watch = watches.on(screen)
+            val watch = watches.on(screen, fetchSoundAgain = { why -> screens?.fetchSoundAgain(why) })
+            heard.follow(screen)
             screens?.onRefused = watch::refused
             screens?.onBroke = watch::broke
             screen.addListener(SendingWatch(castStatus::sendings))
@@ -549,7 +569,14 @@ public class PlaybackService : MediaSessionService() {
         )
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
         nearbySession.player.addListener(SendingWatch(castStatus::sendings))
-        watches.whenTooSlow(nearbySession.player, nearbySession::phoneFellBehind)
+        watches.add(
+            StepDownWatches.Sender(
+                nearbySession.player,
+                whenTooSlow = nearbySession::phoneFellBehind,
+                forItsSound = nearbySession::sendForItsSound,
+            ),
+        )
+        heard.follow(nearbySession.player)
         nearbySession.player.addListener(outsideJumps)
         screens?.observe(nearbySession.player)
         nearby = nearbySession
@@ -576,6 +603,7 @@ public class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(SeekSteps.FORWARD_MS)
             .build()
         val cast = TimeMappedCastPlayer(remote, streams::timelineFor)
+        heardAtOnce?.follow(cast)
         cast.addListener(watchTheTv(cast))
         val end = RemoteEnd(standIn = { handoff.item?.mediaId })
         end.onEnded = { if (currentPlayer === cast) handoff.over(it.itemId.value) }
@@ -1023,6 +1051,7 @@ internal const val EXTRA_VOLUME_BOOST_LEVEL: String = "boost_level"
 internal const val ACTION_USER_SPEED: String = "com.dewijones92.totum.USER_SPEED"
 internal const val EXTRA_USER_SPEED: String = "user_speed"
 internal const val EXTRA_SKIP_SILENCE_ENABLED: String = "enabled"
+internal const val EXTRA_SKIP_SILENCE_ITEM: String = "item_id"
 
 /**
  * Wraps the default source factory: when a [MediaItem] carries a separate audio

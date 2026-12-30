@@ -11,6 +11,7 @@ internal object TestShots {
 
     /** [withoutToasts] waits for the toasts of earlier tests to go, where one would lie over what the picture shows. */
     fun take(name: String, withoutToasts: Boolean = false) {
+        mustBeAGoodName(name)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val arguments = InstrumentationRegistry.getArguments()
         val asked = arguments.getString(ARGUMENT) ?: return
@@ -26,7 +27,14 @@ internal object TestShots {
 
     /** For a picture of something bigger than the screen, which the test draws itself. */
     fun keep(name: String, draw: () -> Bitmap) {
+        mustBeAGoodName(name)
         if (InstrumentationRegistry.getArguments().getString(ARGUMENT) != null) save(name, draw())
+    }
+
+    /** Also when no pictures are asked for: else only the evidence step refuses it, after all the tests have run. */
+    private fun mustBeAGoodName(name: String) = require(GOOD_NAME.matches(name)) {
+        "\"$name\" cannot be the name of a picture: the evidence step takes lower case letters and digits only, " +
+            "in words with one \"-\" between them, such as lock-badge"
     }
 
     private fun save(name: String, bitmap: Bitmap) {
@@ -56,6 +64,8 @@ internal object TestShots {
         return pixels.all { it == pixels.first() }
     }
 
+    /** As `lib/evidence.mjs` of semel-scriptum-ubique-valet has it, which is what refuses a wrong one. */
+    private val GOOD_NAME = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
     private const val TAG = "TestShots"
     private const val ARGUMENT = "shots"
     private const val WITHOUT_HEADS_UPS = "no-heads-ups"

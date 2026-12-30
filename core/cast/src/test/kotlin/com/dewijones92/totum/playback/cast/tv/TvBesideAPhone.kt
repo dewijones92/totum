@@ -5,10 +5,15 @@ import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.ScreenLink
 import java.net.InetAddress
+import java.net.ServerSocket
 
 internal class TvBesideAPhone : AutoCloseable {
-    private val memory = FakeMemory()
+    val memory = FakeMemory()
     val player = FakeTvPlayer()
+
+    @Volatile private var goneByMs = 0L
+
+    @Volatile private var ticksAheadMs = 0L
 
     @Volatile var face: TvFace? = null
         private set
@@ -16,7 +21,7 @@ internal class TvBesideAPhone : AutoCloseable {
     @Volatile var receiver = newReceiver()
         private set
     val tvPort = receiver.start(0)
-    val paired = PairedTvsInMemory("phone-1", "A phone")
+    val paired = PairedTvsInMemory("phone-1", "A phone", clock = ::today)
     val guests = TvGuests()
 
     @Volatile private var aheadMs = 0L
@@ -47,12 +52,32 @@ internal class TvBesideAPhone : AutoCloseable {
         memory = memory,
         facts = { TvFacts(TV_ID, "A test TV", "AVC:1080", 1080) },
         player = player,
-        timings = TvTimings(reportMs = 50, retryMs = 50, lostAfterMs = 60_000),
+        timings = TvTimings(reportMs = 50, retryMs = 50, lostAfterMs = 6_000_000),
+        clock = { System.nanoTime() / NANOS_PER_MS + ticksAheadMs },
+        today = ::today,
         newPin = { PIN },
         onFace = { face = it },
     )
 
+    private fun today() = System.currentTimeMillis() + goneByMs
+
+    /** Hours go by at once on both clocks, and the TV looks at its visits. */
+    fun hoursGoBy(hours: Double) {
+        goneByMs += (hours * MS_PER_HOUR).toLong()
+        ticksAheadMs += TvVisits.LOOKS_MS
+        receiver.tick()
+    }
+
+    fun isOffFor(hours: Double, meanwhile: () -> Unit = {}) {
+        receiver.stop()
+        meanwhile()
+        goneByMs += (hours * MS_PER_HOUR).toLong()
+        startsAgain()
+    }
+
+    /** A port is free only a moment after the one who listened has let go of it. */
     fun startsAgain() {
+        eventually("the TV's port is free again") { runCatching { ServerSocket(tvPort).close() }.isSuccess }
         receiver = newReceiver()
         check(receiver.start(tvPort) == tvPort) { "the TV came back at another port" }
     }
@@ -67,11 +92,11 @@ internal class TvBesideAPhone : AutoCloseable {
         hearsNothing = false
     }
 
-    fun pair() {
+    fun pair(choice: StayChoice? = null) {
         val calls = TvCalls("127.0.0.1", tvPort)
         val asked = (calls.startPairing(paired.phoneId, paired.phoneName) as TvAnswer.Yes).value
-        val secret = (calls.finishPairing(asked, paired.phoneId, PIN) as TvAnswer.Yes).value
-        paired.keep(TV_ID, secret)
+        val secret = (calls.finishPairing(asked, paired.phoneId, PIN, choice) as TvAnswer.Yes).value
+        paired.keep(TV_ID, secret, choice)
     }
 
     fun control(helloWithinMs: Long = 5_000) =
@@ -86,5 +111,7 @@ internal class TvBesideAPhone : AutoCloseable {
         const val PIN = "246810"
         const val UNAVAILABLE = 503
         const val UNDER_WAY_MS = 500L
+        const val NANOS_PER_MS = 1_000_000L
+        const val MS_PER_HOUR = 3_600_000L
     }
 }

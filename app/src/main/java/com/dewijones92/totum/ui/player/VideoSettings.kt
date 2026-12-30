@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui.player
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.outlined.ClosedCaptionOff
@@ -85,9 +86,9 @@ internal fun VideoSettingsControls(settings: VideoSettings, modifier: Modifier =
  * where the thumb already is rather than at the bottom of a list of languages.
  */
 @Composable
-internal fun SubtitleMenu(settings: VideoSettings) {
+internal fun SubtitleMenu(settings: VideoSettings, there: ChoiceThere? = null) {
     var open by remember { mutableStateOf(false) }
-    val on = settings.subtitleLanguage != null
+    val on = settings.subtitleLanguage != null && there.counts
     IconButton(onClick = { open = true }) {
         Icon(
             if (on) Icons.Filled.ClosedCaption else Icons.Outlined.ClosedCaptionOff,
@@ -96,6 +97,23 @@ internal fun SubtitleMenu(settings: VideoSettings) {
     }
     SubtitleChoices(settings, expanded = open, onDismiss = { open = false })
 }
+
+/** The page beside a TV has the captions as an icon, so what stands between the choice and the TV is said below it. */
+@Composable
+internal fun WhereTheCaptionsAre(settings: VideoSettings, there: ChoiceThere?, modifier: Modifier = Modifier) {
+    if (there == null || settings.subtitles.isEmpty()) return
+    val chosen = settings.chosenCaptions()
+    LogWhatItSays("captions", chosen, there)
+    Text(
+        text = "${stringResource(R.string.subtitles)} · ${there.words(chosen)}",
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+internal fun VideoSettings.chosenCaptions(): String =
+    subtitles.firstOrNull { it.languageCode == subtitleLanguage }?.label ?: stringResource(R.string.subtitles_off)
 
 @Composable
 internal fun SubtitleChoices(settings: VideoSettings, expanded: Boolean, onDismiss: () -> Unit) {
