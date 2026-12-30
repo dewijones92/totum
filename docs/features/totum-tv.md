@@ -57,9 +57,12 @@ The home server keeps this TV's queue, and the TV fetches from it by itself ([AD
 2. 🏡 In the TV's row, choose **From home** or **From this phone**. A tap on the row takes the way used last, and says which that is.
 3. 😴 Now the phone can go away or be switched off: the TV goes on with its queue.
 
-- **Only the sound for now.** Before a film is sent the phone says so, and offers to send it from the phone.
-- **The remote** works as always, and Back twice pauses the queue at home.
+- **Only the sound for now.** Before a film plays, the phone says so and offers to send all of it from the phone. For what only goes into the queue, or was started from a
+  notification or a tile, it does not ask: a message says it.
+- **The remote** works as always, and Back twice pauses the queue at home. Pause works at once, also while the home server is silent.
 - **A phone that sends something** takes over. What came from home waits at its place.
+- **Another app that wants to play** is asked about over a paused song from home. "Not now" brings the song back.
+- **A TV that lost its power** in a song: the queue waits at home at the last place it heard. Press play on the phone.
 - **It ends** for a visit by itself, as above, and for your own TV with "Sign out" in 📱 My devices, or by forgetting the phone on the TV.
 - **No connection between phone and TV:** some guest networks keep devices apart. The phone says so when it sees that. A TV can then not be let in.
 

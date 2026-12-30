@@ -173,7 +173,8 @@ TV's token travels in it. It is general, so that later messages between the two 
    and none is left lying at home.
 3. **The home server makes the token**, for that TV's id only, as "mine" or as a visit, as the person said when it was paired.
 4. **It goes to the TV sealed** (`giveHome`): address and token together, with the number that the TV has just given. The TV accepts an address only when it is plain `https`.
-5. **When it could not be handed over, the token is ended again.** When the home server cannot be reached for that, the phone notes that it owes a sign-out, says so to
+5. **When it could not be handed over, the token is ended again.** The phone notes that it owes a sign-out before it asks for the token, and takes the note back when the TV
+   holds it or the home server clearly refused. So it is ended also when the app is closed in between, or when the answer got lost on the way. When the home server cannot be reached for that, the phone notes that it owes a sign-out, says so to
    the person, and tells it as soon as the home server answers. When it answers all along, that is at once. What it refuses is told again after half a minute, then after
    pauses that double, up to an hour. The same goes for a TV that is forgotten on the phone: forgetting it signs it out.
 
@@ -188,8 +189,16 @@ TV deletes the key and says so. Any other answer can pass, so the TV keeps the k
 **Both lines are open at once, and what was started last plays** (`TvFloor`). What it took the place of rests at its place and starts there when it is told to play again. So a phone in the
 room can take the TV over, and the queue at home is neither lost nor moved on. It does not start again by itself.
 
-**Home stays in charge.** The remote asks the home server, as it asks a phone, so there is still one queue. Leaving on the TV pauses the queue at home at its place.
+**Home stays in charge.** The remote asks the home server, as it asks a phone, so there is still one queue. **Only a pause does not wait for home:** the TV pauses at once, also while home
+is silent, and the queue at home follows what the TV reports, as it does for any device that is paused by its own remote. What was paused that way, the remote also plays on by itself.
+Home would otherwise be asked to turn round something it may not know of yet. Leaving on the TV pauses the queue at home at its place.
 The TV is back a moment later, ready for the next play, so the goodbye itself counts and not that the TV stays away.
+
+**A TV that starts anew without a goodbye**, after a crash or a pulled plug, has nothing to play any more. It calls with a new number, so the queue at home waits at the last place it heard.
+A line that only drops comes back with the same number, and stops nothing.
+
+**A phone that only came stays** while home goes on to its next song. It hears goodbye when home takes the player from it. And when another app asks to play over a paused song from home,
+the question is on the screen and the remote answers it; after a no the song is there again.
 
 **A silence at home stops nothing.** The TV plays what it has, says "The home server doesn't answer", and goes on trying. It says hello again when it is back.
 
@@ -199,8 +208,15 @@ The TV is back a moment later, ready for the next play, so the goodbye itself co
 and "🏡 From home". A tap on the row takes the way used last on this TV, and the row says which one that is. The first time there is no last way, so the buttons
 are the choice. Away from the TV only "From home" is there, and it says why.
 
-**Only the sound is said before it is sent, never after.** For a film the phone asks first: "🔈 Only the sound for now", with "📱 Send it from this phone" beside it when the TV is near. It does not ask
-for a song, or where Listen was chosen for that TV. The home server tells the phone which TV this goes for (`fromAnywhere` and `soundOnly` on a target), so the phone never guesses.
+**Only the sound is said before it plays** (the choices are Claude's). For a film the phone asks first: "🔈 Only the sound for now", with "📱 Send it from this phone" beside it when the TV is near. That
+sends all that was chosen, not the film alone. It does not ask for a song, or where Listen was chosen for that TV.
+
+- **It asks only about what is to play at once, and only while Totum is on the screen.** A film anywhere in the list counts, not only the first item.
+- **Everything else is sent at once, and a message says that only the sound plays:** what waits in the queue, and what is played from a notification, a tile or a shortcut, where nobody would see a question.
+- **A newer play takes the place of a question that has no answer yet.** Of two plays, only the newer one is sent.
+- **When what plays on the phone is sent, it goes from where the phone is after the answer,** since the phone played on while it asked.
+
+The home server tells the phone which TV this goes for (`fromAnywhere` and `soundOnly` on a target), so the phone never guesses.
 
 **A Wi-Fi that keeps devices apart is named only when that is what was seen:** the phone hears the TV announce itself, and no connection comes about.
 
