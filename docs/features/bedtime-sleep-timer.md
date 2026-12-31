@@ -3,7 +3,7 @@ title: Bedtime sleep timer — the sleep timer arms itself at night, and every s
 kind: feature
 area: player
 status: built 2026-11-06, Batch A (tests written 2026-11-07) — ships switched off; the fade is on (20 s) for every sleep timer
-updated: 2026-12-25
+updated: 2026-12-31
 ---
 
 # 🌙 Bedtime sleep timer
@@ -108,3 +108,16 @@ the state it saw. Tests: `SleepTimerWhileBufferingTest`, and a rescue under way 
 The next item used to play on with no timer. The timer now waits up to a minute, at 0:00, for what follows: an item that starts by itself is paused, one
 you start yourself is left alone. That holds for "repeat this one" (auto-play on or off) and for the only item of a repeated queue or group too. In a report: `[sleep] … the countdown ended between two items`, then what it did. Tests: `SleepTimerBetweenItemsTest`,
 `ASleepCountdownBetweenTwoItemsStopsTheNextTest`. Not heard on a phone.
+
+## Goodnight farewell screen (2026-12-31)
+
+When any sleep timer finishes naturally (countdown, end of current item/group, or end of chapter — never on manual cancel)
+while Totum is in the foreground and the kid lock is off, a calm dark full-screen overlay (`SleepFarewellOverlay`, driven by
+`SleepFarewell` collecting `SleepTimer.finished`) shows big readable letters (`🌙` + **Goodnight** / **👋 Goodbye**) with
+`safeDrawingPadding()` and soft fade transitions.
+
+- After ~4.5 seconds it dismisses cleanly, collapses any fullscreen player or Shorts reel, and clears `keepScreenOn` through
+  `HoldScreen(keepOn = false)` so Android's normal screen timeout turns the screen off naturally (even while plugged in).
+- Tapping anywhere, pressing Back, or starting playback dismisses the overlay immediately.
+- Logged under `sleep` with `dewidebug`: shown, skipped (backgrounded or kid lock), dismissed (reason), and timed out.
+- Tests: `SleepTimerTest`, `SleepFarewellTest` (JVM), `SleepFarewellOverlayTest` (instrumented, screenshot `sleep-timer-goodbye.png`).
