@@ -1,15 +1,20 @@
 package com.dewijones92.totum.playback
 
+import com.dewijones92.totum.domain.Chapter
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SleepTimerTest {
@@ -96,4 +101,44 @@ class SleepTimerTest {
 
         assertFalse(timer.firesAfter(MediaItemId("ep1")))
     }
+
+    @Test
+    fun `natural completion emits finished for countdown, item end, and chapter end, but cancel never does`() =
+        runTest {
+            controller.emitState(playing("ep1"))
+            val timer = timer()
+            val events = mutableListOf<SleepTimerFinished>()
+            val collectJob = backgroundScope.launch { timer.finished.collect { events += it } }
+            runCurrent()
+
+            timer.start(3.seconds)
+            advanceTimeBy(3.seconds)
+            runCurrent()
+            assertEquals(listOf("the countdown ended"), events.map { it.reason })
+
+            timer.start(10.seconds)
+            runCurrent()
+            timer.cancel()
+            runCurrent()
+            assertEquals(1, events.size)
+
+            controller.emitState(playing("ep2"))
+            timer.stopAfterCurrentItem()
+            runCurrent()
+            assertTrue(timer.firesAfter(MediaItemId("ep2")))
+            runCurrent()
+            assertEquals(listOf("the countdown ended", "item ep2 ended"), events.map { it.reason })
+
+            val chapters = listOf(Chapter(0.minutes, "Opening"), Chapter(1.minutes, "Part two"))
+            controller.emitState(playing("ep3").copy(chapters = chapters, positionMs = 10_000L))
+            assertTrue(timer.stopAtEndOfChapter())
+            runCurrent()
+            controller.emitState(playing("ep3").copy(chapters = chapters, positionMs = 59_500L))
+            runCurrent()
+            assertEquals(
+                listOf("the countdown ended", "item ep2 ended", "the chapter ended"),
+                events.map { it.reason },
+            )
+            collectJob.cancel()
+        }
 }

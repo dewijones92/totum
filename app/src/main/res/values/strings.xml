@@ -213,6 +213,10 @@
     <string name="show_less">Show less</string>
 
     <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_farewell_title">Goodnight</string>
+    <string name="sleep_farewell_goodbye">👋 Goodbye</string>
+    <string name="sleep_farewell_detail">💤 Sleep timer finished · Tap anywhere to close</string>
+    <string name="sleep_farewell_dismiss_description">Dismiss goodbye screen</string>
 
     <string name="fold_show">Show more</string>
     <string name="fold_hide">Show less</string>

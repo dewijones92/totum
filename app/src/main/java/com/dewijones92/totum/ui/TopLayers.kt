@@ -11,10 +11,17 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.kidlock.KidLockedStage
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.ui.kids.KidsCornerStage
+import com.dewijones92.totum.ui.player.SleepFarewellHost
 
 @Composable
-internal fun TopLayers(container: AppContainer, still: Boolean, onLock: () -> Unit) {
+internal fun TopLayers(
+    container: AppContainer,
+    still: Boolean,
+    onLock: () -> Unit,
+    onSleepSettled: () -> Unit = {},
+) {
     BusyBar(still = still, modifier = Modifier.safeDrawingPadding())
+    SleepFarewellHost(container, onTimedOut = onSleepSettled)
     val locked by container.kidLock.locked.collectAsStateWithLifecycle()
     LaunchedEffect(locked) { if (locked) onLock() }
     val over by container.kidLock.over.collectAsStateWithLifecycle()
