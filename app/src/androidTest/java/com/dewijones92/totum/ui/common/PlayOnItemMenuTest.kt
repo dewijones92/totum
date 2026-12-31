@@ -238,6 +238,7 @@ class PlayOnItemMenuTest {
                 }
             }
         }
+        compose.waitUntil(WAIT_MS) { repo.homeUnreachable.value && repo.options.value.size == 1 }
         compose.onNodeWithContentDescription(context.getString(R.string.queue_menu)).performClick()
         compose.waitForIdle()
 
