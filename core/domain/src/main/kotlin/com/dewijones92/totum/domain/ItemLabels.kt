@@ -1,5 +1,9 @@
 package com.dewijones92.totum.domain
 
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.youTubeVideoId
+import com.dewijones92.totum.common.youTubeWatchUrl
+
 /** Who says it, the strongest first. [AI] is the one at home, which read a piece of the transcript. */
 public enum class LabelSource { YOU, SHOW, DESCRIPTION, AI }
 
@@ -39,6 +43,7 @@ public data class ItemLabels(val voices: Told<Voices>? = null, val clip: Told<Cl
         )
 
     public val isConversation: Boolean get() = voices?.answer == Voices.SEVERAL
+    public val isOnePerson: Boolean get() = voices?.answer == Voices.ONE
     public val isClip: Boolean get() = clip?.answer is Clip.Of
 
     public companion object {
@@ -50,6 +55,33 @@ public data class ItemLabels(val voices: Told<Voices>? = null, val clip: Told<Cl
 
 public val MediaItem.canHaveLabels: Boolean
     get() = contentKind != MediaContentKind.MUSIC && contentKind != MediaContentKind.AUDIOBOOK && !isKaraoke
+
+/** Something that is only the owner's own: a torrent, a Jellyfin file, a phone file or karaoke. */
+public val MediaItem.isTheOwnersOwn: Boolean
+    get() = keptOnTheHomeServer || isOnThisPhone || isKaraoke
+
+/** Whether the AI at home can read a transcript of this item to tell who talks (ADR 343). */
+public fun MediaItem.canAskWhoTalks(pillar: MediaKind = this.pillar): Boolean {
+    if (!canHaveLabels || isTheOwnersOwn) return false
+    if (opensExternally || contentKind == MediaContentKind.LIVE) return false
+    return when (pillar) {
+        MediaKind.VIDEO ->
+            mediaUrl?.youTubeVideoId() != null ||
+                HttpUrl.parse(id.value)?.youTubeVideoId() != null ||
+                youTubeWatchUrl(id.value) != null
+        MediaKind.PODCAST -> statedFeed() != null
+    }
+}
+
+/** Whether the AI at home can read a transcript of this playable item to tell who talks (ADR 343). */
+public fun PlayableItem.canAskWhoTalks(): Boolean {
+    if (!item.canHaveLabels || item.isTheOwnersOwn) return false
+    if (item.opensExternally || item.contentKind == MediaContentKind.LIVE) return false
+    return when (handle.pillar) {
+        MediaKind.VIDEO -> (handle as? PlayHandle.Video)?.watchUrl?.youTubeVideoId() != null
+        MediaKind.PODCAST -> item.statedFeed() != null
+    }
+}
 
 /**
  * The channel or show that made it, where the item itself says which. Null for what came in a list of many makers, such

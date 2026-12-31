@@ -50,8 +50,8 @@ public class VoicesTerms(
 )
 
 /**
- * Asks the AI at home whether several people talk in what comes next in the queue, one item after the other (ADR 343).
- * Only "several" is ever shown; everything else stays unsaid, with the reason in [VoicesNotes].
+ * Asks the AI at home whether several people talk or one person speaks alone in what comes next in the queue,
+ * one item after the other (ADR 343). "Unsure" and every failure reason stay in [VoicesNotes].
  */
 public class VoicesAsker(
     public val notes: VoicesNotes,
@@ -192,9 +192,17 @@ public class VoicesAsker(
             }
             is AskOutcome.Answered -> {
                 unanswered.remove(item.item.id)
-                val several = answered.value.says == VoicesSaid.SEVERAL
-                book.saidByTheAi(item.item.id, several)
-                val outcome = if (several) VoicesOutcome.SEVERAL else VoicesOutcome.NOT_SAID
+                val voices = when (answered.value.says) {
+                    VoicesSaid.SEVERAL -> Voices.SEVERAL
+                    VoicesSaid.ONE -> Voices.ONE
+                    VoicesSaid.UNSURE -> null
+                }
+                book.saidByTheAi(item.item.id, voices)
+                val outcome = when (answered.value.says) {
+                    VoicesSaid.SEVERAL -> VoicesOutcome.SEVERAL
+                    VoicesSaid.ONE -> VoicesOutcome.ONE
+                    VoicesSaid.UNSURE -> VoicesOutcome.NOT_SAID
+                }
                 noted(item, outcome, piece.from, answered.value.version)
             }
         }
@@ -228,8 +236,11 @@ public class VoicesAsker(
             (sources.whyNotNow()?.let { "not now: $it" } ?: "may ask")
     }
 
-    private fun isCorrected(id: MediaItemId, note: VoicesNote): Boolean =
-        note.outcome == VoicesOutcome.SEVERAL && book.known.value.ofItems[id]?.byHand?.voices == Voices.ONE
+    private fun isCorrected(id: MediaItemId, note: VoicesNote): Boolean {
+        val byHand = book.known.value.ofItems[id]?.byHand?.voices ?: return false
+        return (note.outcome == VoicesOutcome.SEVERAL && byHand == Voices.ONE) ||
+            (note.outcome == VoicesOutcome.ONE && byHand == Voices.SEVERAL)
+    }
 
     private companion object {
         const val TAG = "labels"

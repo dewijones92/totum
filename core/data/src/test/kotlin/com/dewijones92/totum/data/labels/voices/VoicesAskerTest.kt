@@ -117,16 +117,19 @@ class VoicesAskerTest {
     }
 
     @Test
-    fun `one person and not sure both say nothing, and neither is asked again`() = runTest {
+    fun `one person becomes an AI label and unsure says nothing, and neither is asked again`() = runTest {
         val asking = Asking(this)
         outside.says = answer(VoicesSaid.ONE)
         asking.asker.round { items(1) }
         outside.says = answer(VoicesSaid.UNSURE)
         asking.asker.round { items(2) }
+        later = 300.days.inWholeMilliseconds
+        asking.asker.round { items(2) }
 
-        assertNull(asking.labelOf("made-up-1"))
+        assertEquals(Told(Voices.ONE, LabelSource.AI), asking.labelOf("made-up-1"))
         assertNull(asking.labelOf("made-up-2"))
-        assertEquals(VoicesOutcome.NOT_SAID, outcomeOf("made-up-1"))
+        assertEquals(VoicesOutcome.ONE, outcomeOf("made-up-1"))
+        assertEquals(VoicesOutcome.NOT_SAID, outcomeOf("made-up-2"))
         assertEquals(2, outside.sent.size)
     }
 
@@ -427,15 +430,21 @@ class VoicesAskerTest {
     }
 
     @Test
-    fun `the report counts what a hand corrected, by whose words were read`() = runTest {
+    fun `the report counts what a hand corrected in either direction, by whose words were read`() = runTest {
         val asking = Asking(this)
         val episodes = (1..3).map { item("episode-$it").copy(handle = PlayHandle.Podcast()) }
         asking.asker.round { items(2) + episodes }
+        outside.says = answer(VoicesSaid.ONE)
+        val solo = item("episode-4").copy(handle = PlayHandle.Podcast())
+        asking.asker.round { listOf(solo) }
         asking.book.setByHand(episodes[0].item) { Said(voices = Voices.ONE) }
         asking.book.setByHand(episodes[1].item) { Said(voices = Voices.SEVERAL) }
+        asking.book.setByHand(solo.item) { Said(voices = Voices.SEVERAL) }
         delay(1.seconds)
         val report = asking.asker.summary()
-        assertTrue(report, "2 several (auto_captions), 3 several (show) [1 corrected by hand]" in report)
+        assertTrue(report, "2 several (auto_captions)" in report)
+        assertTrue(report, "3 several (show) [1 corrected by hand]" in report)
+        assertTrue(report, "1 one (show) [1 corrected by hand]" in report)
     }
 
     private companion object {

@@ -78,9 +78,9 @@ public class LabelBook(
     /** As it is stored now; [known] is empty for a moment after the start. */
     public suspend fun knownNow(): KnownLabels = store.observe().first()
 
-    /** What the AI at home answered. It is never written down that it said "one person" (ADR 343). */
-    public suspend fun saidByTheAi(id: MediaItemId, several: Boolean): Unit =
-        store.say(LabelSource.AI, mapOf(id to Said(voices = Voices.SEVERAL.takeIf { several })))
+    /** What the AI at home answered. Null takes back an older AI label when a new check could not tell. */
+    public suspend fun saidByTheAi(id: MediaItemId, voices: Voices?): Unit =
+        store.say(LabelSource.AI, mapOf(id to Said(voices = voices)))
 
     /** Changes what a person says of [item]: [change] gets what they said before. Empty lets Totum decide again. */
     public fun setByHand(item: MediaItem, change: (Said) -> Said): Unit = byHand { now ->
@@ -128,7 +128,8 @@ public class LabelBook(
         val judged = items.filter { it.canHaveLabels }
         val labels = judged.map(now::of)
         fun by(source: LabelSource) = labels.count { it.voices?.by == source || it.clip?.by == source }
-        return "${judged.size} to judge: ${labels.count { it.voices != null }} know who talks, " +
+        return "${judged.size} to judge: ${labels.count { it.voices != null }} know who talks " +
+            "(${labels.count { it.isConversation }} conversation, ${labels.count { it.isOnePerson }} one person), " +
             "${labels.count { it.clip?.answer is Clip.Of }} clips; " +
             LabelSource.entries.joinToString { "${by(it)} by ${it.name.lowercase()}" } +
             "; ${now.ofSources.size} channel(s) by hand"

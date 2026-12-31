@@ -19,7 +19,7 @@ public fun VoicesNotes.soundWithoutASureAnswer(onPhone: List<MediaItem>, known: 
 private fun whyNoAnswer(outcome: VoicesOutcome?): String = when (outcome) {
     null -> "not asked"
     VoicesOutcome.NO_TRANSCRIPT, VoicesOutcome.NO_TRANSCRIPT_YET, VoicesOutcome.NOT_ENGLISH -> "no English transcript"
-    VoicesOutcome.NOT_SAID, VoicesOutcome.SEVERAL -> "the AI was not sure"
+    VoicesOutcome.NOT_SAID, VoicesOutcome.SEVERAL, VoicesOutcome.ONE -> "the AI was not sure"
     VoicesOutcome.TOO_SHORT, VoicesOutcome.NEARLY_ALL_SKIPPED -> "too little to read"
     VoicesOutcome.TRANSCRIPT_NOT_FETCHED, VoicesOutcome.NO_ANSWER, VoicesOutcome.SECTIONS_NOT_FETCHED ->
         "tried again later"
