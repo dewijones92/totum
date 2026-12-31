@@ -31,6 +31,7 @@ import com.dewijones92.totum.domain.ItemFilters
 import com.dewijones92.totum.domain.KindFilter
 import com.dewijones92.totum.domain.LengthFilter
 import com.dewijones92.totum.domain.PublishedWithin
+import com.dewijones92.totum.domain.VoicesFilter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,8 +103,8 @@ internal fun FilterSections(filters: ItemFilters, onFilters: (ItemFilters) -> Un
     ChoiceRow(R.string.filter_published, PublishedWithin.entries, filters.within, ::withinLabel) {
         set(filters.copy(within = it))
     }
-    ChoiceRow(R.string.filter_voices, listOf(false, true), filters.onlyConversations, ::conversationsLabel) {
-        set(filters.copy(onlyConversations = it))
+    ChoiceRow(R.string.filter_voices, VoicesFilter.entries, filters.voices, ::voicesLabel) {
+        set(filters.copy(voices = it))
     }
     ChoiceRow(R.string.filter_clips, listOf(false, true), filters.hideClips, ::clipsLabel) {
         set(filters.copy(hideClips = it))
@@ -153,7 +154,11 @@ private fun kindLabel(value: KindFilter): Int = when (value) {
     KindFilter.LIVE -> R.string.filter_live
 }
 
-private fun conversationsLabel(only: Boolean) = if (only) R.string.filter_conversations else R.string.filter_any
+private fun voicesLabel(value: VoicesFilter): Int = when (value) {
+    VoicesFilter.ANY -> R.string.filter_any
+    VoicesFilter.CONVERSATIONS -> R.string.filter_conversations
+    VoicesFilter.ONE_PERSON -> R.string.filter_one_person
+}
 
 private fun clipsLabel(hide: Boolean) = if (hide) R.string.filter_hide_clips else R.string.filter_any
 

@@ -15,6 +15,7 @@ import com.dewijones92.totum.domain.LengthFilter
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PublishedWithin
+import com.dewijones92.totum.domain.VoicesFilter
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.playsWithNoSignal
 import com.dewijones92.totum.video.LiveTag
@@ -24,7 +25,7 @@ import com.dewijones92.totum.video.videoIdOf
 private val ItemFiltersSaver = Saver<MutableState<ItemFilters>, List<String>>(
     save = {
         with(it.value) {
-            listOf(downloaded.name, length.name, kind.name, within.name, "$onlyConversations", "$hideClips")
+            listOf(downloaded.name, length.name, kind.name, within.name, voices.name, "$hideClips")
         }
     },
     restore = { saved ->
@@ -34,12 +35,18 @@ private val ItemFiltersSaver = Saver<MutableState<ItemFilters>, List<String>>(
                 LengthFilter.valueOf(saved[1]),
                 KindFilter.valueOf(saved[2]),
                 PublishedWithin.valueOf(saved[3]),
-                onlyConversations = saved.getOrNull(4).toBoolean(),
+                voices = parseVoicesFilter(saved.getOrNull(4)),
                 hideClips = saved.getOrNull(5).toBoolean(),
             ),
         )
     },
 )
+
+private fun parseVoicesFilter(saved: String?): VoicesFilter = when (saved) {
+    "true" -> VoicesFilter.CONVERSATIONS
+    "false", null -> VoicesFilter.ANY
+    else -> VoicesFilter.entries.find { it.name == saved } ?: VoicesFilter.ANY
+}
 
 @Composable
 fun rememberItemFilters(place: String): MutableState<ItemFilters> =

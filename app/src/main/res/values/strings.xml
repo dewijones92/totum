@@ -242,12 +242,14 @@
     <string name="filter_live">🔴 Live now</string>
     <string name="filter_voices">👥 Who talks</string>
     <string name="filter_conversations">👥 Only known conversations</string>
+    <string name="filter_one_person">👤 Only one person</string>
     <string name="filter_clips">✂️ Clips of longer ones</string>
     <string name="filter_hide_clips">✂️ Hide known clips</string>
     <string name="label_conversation">👥 Conversation</string>
     <string name="label_clip">✂️ Clip</string>
     <string name="label_several">👥 Several people</string>
     <string name="label_one">👤 One person</string>
+    <string name="label_waiting">⏳ Waiting to check</string>
     <string name="label_whole">🎬 Not a clip</string>
     <string name="label_cannot_tell">❔ Cannot tell</string>
     <string name="label_by_you">✋ You said so</string>
@@ -265,7 +267,7 @@
     <string name="settings_labels_waits_battery">🪫 It waits until the battery is fuller.</string>
     <string name="settings_labels_waits_you">⏸️ It goes on within the hour when you leave Totum and nothing plays.</string>
     <string name="settings_ask_who_talks">👥 Ask the AI at home who talks</string>
-    <string name="settings_ask_who_talks_summary">Haiku, the AI on your home server, reads about 1,000 characters from the middle of a transcript and says whether several people talk. At most 100 pieces a day, never from the parts SponsorBlock marks, and never of your own files.</string>
+    <string name="settings_ask_who_talks_summary">Haiku, the AI on your home server, reads about 1,000 characters from the middle of a transcript and says whether several people talk or one person speaks alone. At most 100 pieces a day, never from the parts SponsorBlock marks, and never of your own files.</string>
     <string name="label_by_ai">🤖 The AI at home read a piece of what is said</string>
     <string name="label_why_not_sure">🤖 The AI at home was not sure</string>
     <string name="label_why_not_english">🗣️ What is said is not in English, and only that was tested</string>

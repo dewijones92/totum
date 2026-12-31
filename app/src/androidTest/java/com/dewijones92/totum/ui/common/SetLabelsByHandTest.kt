@@ -1,6 +1,8 @@
 package com.dewijones92.totum.ui.common
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,10 +34,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.labels.LabelBook
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
+import com.dewijones92.totum.data.labels.voices.VoicesNote
+import com.dewijones92.totum.data.labels.voices.VoicesNotebook
 import com.dewijones92.totum.data.labels.voices.VoicesOutcome
 import com.dewijones92.totum.data.labels.voices.VoicesQuestion
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.ItemFilters
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
@@ -218,8 +223,13 @@ class SetLabelsByHandTest {
         rowsSaying("Tide tables unknown", 0)
         rowsSaying("Tide tables talk", 1)
 
-        listOf(R.string.filter_voices, R.string.filter_conversations, R.string.filter_clips, R.string.filter_hide_clips)
-            .forEach { assertReadsInFull(words(it)) }
+        listOf(
+            R.string.filter_voices,
+            R.string.filter_conversations,
+            R.string.filter_one_person,
+            R.string.filter_clips,
+            R.string.filter_hide_clips,
+        ).forEach { assertReadsInFull(words(it)) }
         TestShots.take("labels-filters-largest-letters")
 
         val several = words(R.string.label_several) + "\n" + words(R.string.label_by_you)
@@ -238,7 +248,7 @@ class SetLabelsByHandTest {
         val silent = item("silent")
         val container = FakeAppContainer()
         runBlocking {
-            book.saidByTheAi(talk.id, several = true)
+            book.saidByTheAi(talk.id, Voices.SEVERAL)
             container.voicesNotes.note(silent.id, VoicesOutcome.NO_TRANSCRIPT, VoicesQuestion.VERSION)
         }
         showOnASmallScreen {
@@ -258,6 +268,63 @@ class SetLabelsByHandTest {
         TestShots.take("labels-from-the-ai-at-home-largest-letters")
         assertReadsInFull(words(R.string.label_cannot_tell) + "\n" + words(R.string.label_why_no_transcript))
         TestShots.take("labels-why-the-ai-could-not-tell-largest-letters")
+    }
+
+    @Test
+    fun rowsShowConversationOnePersonWaitingAndCannotTellClearly() {
+        val conversation = item("talk").copy(title = "Tide tables conversation")
+        val onePerson = item("solo").copy(title = "Lighthouse solo log")
+        val waiting = item("waiting").copy(title = "Harbour forecast")
+        val unclear = item("unclear").copy(title = "Old radio signal")
+        val song = item("song").copy(title = "Harbour ballad", contentKind = MediaContentKind.MUSIC)
+        runBlocking {
+            book.saidByTheAi(conversation.id, Voices.SEVERAL)
+            book.saidByTheAi(onePerson.id, Voices.ONE)
+        }
+        val notebook = mutableStateOf(
+            VoicesNotebook(
+                notes = mapOf(unclear.id.value to VoicesNote(VoicesOutcome.NO_TRANSCRIPT, VoicesQuestion.VERSION, 1L)),
+            ),
+        )
+        val askEnabled = mutableStateOf(true)
+        compose.setContent {
+            val known = book.known.collectAsState()
+            CompositionLocalProvider(
+                LocalItemLabels provides known,
+                LocalLabelBook provides book,
+                LocalVoicesNotebook provides notebook,
+                LocalAskWhoTalks provides askEnabled,
+            ) {
+                TotumTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize().safeDrawingPadding().testTag(SCREEN)) {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            listOf(conversation, onePerson, waiting, unclear, song).forEach { row ->
+                                MediaItemRow(row, rowFacts(row, MediaKind.PODCAST), MediaKind.PODCAST, onPlay = {})
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        listOf(
+            R.string.label_conversation,
+            R.string.label_one,
+            R.string.label_waiting,
+            R.string.label_cannot_tell,
+        ).forEach { id ->
+            val text = words(id)
+            compose.waitUntil(TIMEOUT_MS) {
+                compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().size == 1
+            }
+        }
+        TestShots.take("conversation-labels", withoutToasts = true)
+
+        listOf(
+            R.string.label_conversation,
+            R.string.label_one,
+            R.string.label_waiting,
+            R.string.label_cannot_tell,
+        ).forEach { assertReadsInFull(words(it)) }
     }
 
     private companion object {

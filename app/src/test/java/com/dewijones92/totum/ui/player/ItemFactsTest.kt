@@ -81,16 +81,22 @@ class ItemFactsTest {
 
     @Test
     fun `an item nobody can label says how asking the AI at home ended, and a song says nothing of it`() {
-        fun whoTalksIn(item: MediaItem) = itemFacts(
-            item,
-            state,
-            DownloadState.NotDownloaded,
-            null,
-            labels = ItemLabels(),
-            askedAtHome = VoicesOutcome.TOO_SHORT,
-        ).filterIsInstance<ItemFact.WhoTalks>()
+        fun whoTalksIn(item: MediaItem, asked: VoicesOutcome? = VoicesOutcome.TOO_SHORT, waiting: Boolean = false) =
+            itemFacts(
+                item,
+                state,
+                DownloadState.NotDownloaded,
+                null,
+                labels = ItemLabels(),
+                askedAtHome = asked,
+                waitingForVoices = waiting,
+            ).filterIsInstance<ItemFact.WhoTalks>()
 
         assertEquals(listOf(ItemFact.WhoTalks(null, VoicesOutcome.TOO_SHORT)), whoTalksIn(listed))
+        assertEquals(
+            listOf(ItemFact.WhoTalks(null, null, waiting = true)),
+            whoTalksIn(listed, asked = null, waiting = true),
+        )
         assertEquals(emptyList<ItemFact>(), whoTalksIn(listed.copy(contentKind = MediaContentKind.MUSIC)))
     }
 

@@ -10,8 +10,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.labels.willAskWhoTalks
 import com.dewijones92.totum.ui.player.LocalDigests
 import com.dewijones92.totum.ui.player.LocalTranscripts
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -41,6 +44,10 @@ internal fun ProvidePlayStates(
     val liveStates = remember(container) { container.liveStates.states }.collectAsStateWithLifecycle()
     val playedFrom = remember(container) { container.playbackQueue.playedFrom }.collectAsStateWithLifecycle()
     val labels = remember(container) { container.labelBook.known }.collectAsStateWithLifecycle()
+    val voicesNotebook = remember(container) { container.voicesNotes.book }.collectAsStateWithLifecycle()
+    val askWhoTalks = remember(container) {
+        container.appPreferences.settings.map { it.willAskWhoTalks }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = container.appPreferences.settings.value.willAskWhoTalks)
     val scope = rememberCoroutineScope()
     val setPlayed = remember(container, scope) {
         {
@@ -80,7 +87,8 @@ internal fun ProvidePlayStates(
         LocalAlbumYears provides container.albumYears,
         LocalItemLabels provides labels,
         LocalLabelBook provides container.labelBook,
-        LocalVoicesNotes provides container.voicesNotes,
+        LocalVoicesNotebook provides voicesNotebook,
+        LocalAskWhoTalks provides askWhoTalks,
         LocalLengthBackfill provides container.lengthBackfill,
     ) {
         ProvideSpoilerShield(container) {

@@ -180,6 +180,7 @@ class WhoTalksAtHomeTest {
     @Test
     fun `nothing is asked when it is switched off, on mobile data, offline or without a home server`() {
         assertNull(atHome.whyNotNow())
+        assertTrue(prefs.settings.value.willAskWhoTalks)
         link = LinkHealth(LinkQuality.GOOD, metered = true)
         assertEquals("on mobile data", atHome.whyNotNow())
         link = LinkHealth(LinkQuality.NONE, metered = false)
@@ -187,20 +188,23 @@ class WhoTalksAtHomeTest {
         link = LinkHealth(LinkQuality.GOOD, metered = false)
         prefs.setAskWhoTalks(false)
         assertEquals("switched off", atHome.whyNotNow())
+        assertFalse(prefs.settings.value.willAskWhoTalks)
         prefs.setAskWhoTalks(true)
         prefs.setHomeServerToken("")
         assertEquals("not signed in to a home server", atHome.whyNotNow())
+        assertFalse(prefs.settings.value.willAskWhoTalks)
     }
 
     @Test
     fun `only what is still to come and can have a transcript is asked about`() {
         val live = video("made-up-003", MediaContentKind.LIVE)
+        val song = video("made-up-004", MediaContentKind.MUSIC)
         val noFeed = PlayableItem(
             episode.item.copy(id = MediaItemId("file"), sourceId = SourceId("torrent")),
             PlayHandle.Podcast(),
         )
         val queue = QueueSnapshot(
-            listOf(video("made-up-001"), video("made-up-002"), live, noFeed, episode).map { QueueEntry(it) },
+            listOf(video("made-up-001"), video("made-up-002"), live, song, noFeed, episode).map { QueueEntry(it) },
             currentIndex = 1,
         )
         assertEquals(listOf("made-up-002", "ep-1"), queue.toAskWhoTalks().map { it.item.id.value })

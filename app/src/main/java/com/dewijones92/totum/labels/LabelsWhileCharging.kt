@@ -18,6 +18,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.canHaveLabels
+import com.dewijones92.totum.domain.isTheOwnersOwn
 import com.dewijones92.totum.innertube.related.YouTubeRelated
 import com.dewijones92.totum.jobs.JobOutcome
 import com.dewijones92.totum.queue.learning
@@ -101,7 +102,7 @@ class LabelsWhileCharging(
     private suspend fun count(note: VoicesNote) {
         if (note.from == null) return
         notes.count {
-            val more = if (note.outcome == VoicesOutcome.SEVERAL) 1 else 0
+            val more = if (note.outcome == VoicesOutcome.SEVERAL || note.outcome == VoicesOutcome.ONE) 1 else 0
             it.copy(transcripts = it.transcripts + 1, labelled = it.labelled + more)
         }
     }
