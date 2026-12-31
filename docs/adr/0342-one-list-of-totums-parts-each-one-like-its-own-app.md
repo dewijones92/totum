@@ -2,7 +2,7 @@
 title: One list of Totum's parts, and each one opens like its own app
 kind: adr
 status: accepted
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 342. One list of Totum's parts, and each one opens like its own app
@@ -26,7 +26,7 @@ is found by, its place in the Library and whether it opens under the kid lock. T
 the tests read that list. A new part is one entry; a page of the Library that no part opens fails a test.
 
 **2. The Library shows them as a grid of round icons**, "🧰 Everything in Totum". A part has one place, `GRID` or `CARD`, so it cannot
-stand there twice. Cards are left for what acts or shows a lot: Downloads, Kid TV, Treat and the kids' corner. What a tile used to say
+stand there twice. Cards are left for what acts or shows a lot: Downloads, Kid TV, Treat, the browser and the kids' corner. What a tile used to say
 ("ends at 17:30", "7 ready") is a line under the icon; the clock also says a timer that is paused or has ended. 🐞 Send a report stays the first thing on the page,
 above Carry on and the grid; it is a button and no part.
 
@@ -42,6 +42,9 @@ What plays goes on.
 **5. `totum://part/<key>` opens a page and does no more.** Any app and any web page can send it. It never starts a recording, a cast or a
 timer, and it never locks. Back goes to where the link was, also from a part with a screen of its own: Totum's page, which took the link,
 steps aside for it. An unknown key is refused in words, because an icon of a later version can outlive a downgrade.
+
+The browser ([ADR 334](0334-totum-browser-is-an-app-of-its-own-with-ublock-origin-in-it.md)) is the one part that is another app. Where it
+is not installed, its icon and its link show the Library and say that the card there gets it. They fetch nothing.
 
 **6. "Locked as it opens" belongs to our own icon.** The kids' corner can be put on the home screen so that it starts the games with the
 phone locked to them. That icon starts `HomeIconActivity`, which is not exported: Android opens a pinned shortcut with the rights of the

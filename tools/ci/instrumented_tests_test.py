@@ -5,12 +5,14 @@ import importlib.util
 import io
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
 spec = importlib.util.spec_from_file_location("instrumented_tests", HERE / "instrumented-tests.py")
 instrumented_tests = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(instrumented_tests)
@@ -49,15 +51,23 @@ def results(tests):
 
 class ModulesTest(unittest.TestCase):
 
-    def test_the_tv_app_is_counted_on_a_tv_and_not_here(self):
+    def test_a_module_with_a_workflow_of_its_own_is_not_counted_here_and_every_other_one_is(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            for module in ("app", "tv", "core/playback"):
+            for module in ("app", "tv", "browser", "brand-new", "core/browser", "core/playback"):
                 folder = root / module / "src/androidTest/kotlin"
                 folder.mkdir(parents=True)
                 (folder / "ATest.kt").write_text("@Test\nfun works() = Unit\n", encoding="utf-8")
             found = [str(module.relative_to(root)) for module in instrumented_tests.modules_with_tests(root)]
-        self.assertEqual(["app", "core/playback"], found)
+        self.assertEqual(["app", "brand-new", "core/browser", "core/playback"], found)
+
+    def test_the_workflow_named_for_each_module_left_out_runs_its_tests(self):
+        for module, workflow in instrumented_tests.IN_THEIR_OWN_WORKFLOW.items():
+            with self.subTest(module):
+                lines = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8").splitlines()
+                task = re.compile(rf":{re.escape(module)}:connected\w*AndroidTest\b")
+                runs = [line for line in lines if task.search(line) and not line.lstrip().startswith("#")]
+                self.assertTrue(runs, f"{workflow} does not run the tests of {module}")
 
 
 class CompareTest(unittest.TestCase):
