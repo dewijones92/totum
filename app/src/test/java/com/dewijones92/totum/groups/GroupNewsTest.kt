@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.IOException
 import java.time.Instant
 
 class GroupNewsTest {
@@ -55,6 +56,28 @@ class GroupNewsTest {
         news.check(listOf(group))
         assertEquals(listOf("fresh"), notified)
         assertEquals(1, news.newCount(group.id))
+    }
+
+    @Test
+    fun `a check says what it found, a video in two groups once, and what could not be read`() = runTest {
+        val shut = MediaSource.VideoChannel(
+            SourceId("shut"),
+            "Shut",
+            HttpUrl.of("https://www.youtube.com/channel/UCshut"),
+        )
+        val two = GroupNews(
+            InMemoryGroupNewsStore(),
+            latest = { if (it.id == shut.id) throw IOException("no answer") else uploads.toList() },
+            notify = { _, _ -> true },
+            clock = { now },
+        )
+        val groups = listOf(group, SourceGroup(SourceGroupId("trains"), "Trains", listOf(ben, shut)))
+        upload("old", "2026-10-20T10:00:00Z")
+        assertEquals("nothing new", two.check(groups).inWords())
+        upload("fresh", "2026-10-29T15:00:00Z")
+        now = Instant.parse("2026-10-29T16:00:00Z")
+        assertEquals("1 new, could not be read: 1", two.check(groups).inWords())
+        assertEquals("nothing new, could not be read: 1", two.check(groups).inWords())
     }
 
     @Test

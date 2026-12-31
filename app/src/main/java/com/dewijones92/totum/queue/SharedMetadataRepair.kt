@@ -5,7 +5,6 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.history.PlayHistoryStore
-import com.dewijones92.totum.data.labels.LabelBook
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.torrent.HomeTorrentServer
@@ -15,14 +14,12 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.PublishedAge
 import com.dewijones92.totum.domain.TorrentIds
 import com.dewijones92.totum.domain.hasPlaceholderTitle
 import com.dewijones92.totum.domain.wantsALength
 import com.dewijones92.totum.domain.withLength
 import com.dewijones92.totum.durations.LengthBackfill
 import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
-import com.dewijones92.totum.innertube.related.RelatedResult
 import com.dewijones92.totum.innertube.related.YouTubeRelated
 import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.settings.NetworkStatus
@@ -42,15 +39,12 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
 import java.util.EnumMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.pow
 import kotlin.random.Random
 import kotlin.time.Duration
-
-internal class WatchFacts(val publishedAt: Instant?, val viewsText: String?, val description: String? = null)
 
 internal class SavedRows(
     private val playlists: LocalPlaylistStore,
@@ -239,14 +233,12 @@ internal class SharedMetadataRepair(
         val facts = off { factsOf(item.item.id) } ?: return null
         val row = item.item
         facts.description?.let { onWords(row.copy(description = it)) }
-        val dated = if (row.saysNoDate && facts.publishedAt != null) row.copy(publishedAt = facts.publishedAt) else row
-        val viewed = if (dated.viewsText == null && facts.viewsText != null) {
-            dated.copy(viewsText = facts.viewsText)
-        } else {
-            dated
-        }
-        tally.watchPage(gaveDate = dated !== row, gaveViews = viewed !== dated)
-        return viewed.takeIf { it != row }
+        val learned = row.learning(facts)
+        tally.watchPage(
+            gaveDate = learned.publishedAt != row.publishedAt,
+            gaveViews = learned.viewsText != row.viewsText,
+        )
+        return learned.takeIf { it != row }
     }
 
     private suspend fun learnLength(item: PlayableItem): MediaItem? =
@@ -405,7 +397,7 @@ internal class MetadataLookups(
     val related: YouTubeRelated,
     val music: YouTubeMusicCatalogue,
     val lengths: LengthBackfill,
-    val labels: LabelBook,
+    val learnWords: suspend (MediaItem, String) -> Unit,
     val torrents: () -> HomeTorrentServer? = { null },
 )
 
@@ -424,17 +416,12 @@ internal fun CoroutineScope.startSharedMetadataRepair(
         },
         onResolved = { resolved ->
             queue.adoptFacts(resolved)
-            launch { lookups.labels.read(resolved, "a resolved video") }
+            launch { lookups.learnWords(resolved, "a resolved video") }
         },
         awaitNetwork = network::awaitOnline,
         scope = this,
-        factsOf = { id ->
-            (lookups.related.relatedTo(id.value) as? RelatedResult.Success)?.let {
-                val published = PublishedAge.best(it.publishedOn, it.publishedAgo, Instant.now())
-                WatchFacts(published, it.viewsText, it.description)
-            }
-        },
-        onWords = { lookups.labels.read(it, "a watch page") },
+        factsOf = lookups.related::watchFactsOf,
+        onWords = { lookups.learnWords(it, "a watch page") },
         artistOf = ArtistLookup(lookups.music)::of,
         posterOf = { item -> item.item.author?.let { lookups.torrents()?.posterFor(it) } },
         lengthOf = { item -> lookups.lengths.lengthOf(item.item) },

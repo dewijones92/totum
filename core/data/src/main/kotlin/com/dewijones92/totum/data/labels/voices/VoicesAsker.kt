@@ -41,12 +41,20 @@ public data class VoicesLimits(
     val betweenMs: Long = 20_000,
 )
 
+/** What is different in one round: how many transcripts the day may have by its end, and who listens. */
+public class VoicesTerms(
+    public val transcriptsADay: Int,
+    /** One more reason to stop, looked at before each item. */
+    public val whyNotNow: () -> String? = { null },
+    public val onNote: suspend (VoicesNote) -> Unit = {},
+)
+
 /**
  * Asks the AI at home whether several people talk in what comes next in the queue, one item after the other (ADR 343).
  * Only "several" is ever shown; everything else stays unsaid, with the reason in [VoicesNotes].
  */
 public class VoicesAsker(
-    private val notes: VoicesNotes,
+    public val notes: VoicesNotes,
     private val book: LabelBook,
     private val sources: VoicesSources,
     private val limits: VoicesLimits = VoicesLimits(),
@@ -60,7 +68,7 @@ public class VoicesAsker(
     /** Pieces the home server did not answer for, so that asking again fetches no captions again. Never on disk. */
     private val unanswered = HashMap<MediaItemId, Piece>()
 
-    private class Piece(val text: String, val from: WordsFrom, var failures: Int = 0)
+    private class Piece(val text: String, val from: WordsFrom)
 
     private sealed interface Step {
         data class Noted(val note: VoicesNote) : Step
@@ -84,16 +92,19 @@ public class VoicesAsker(
      * Goes through what [queued] says, the nearest first, until all are known or the day is used up. It is read again
      * after each wait, because a round can last ten minutes and the queue can be another one by then.
      */
-    public suspend fun round(queued: () -> List<PlayableItem>) {
+    public suspend fun round(
+        terms: VoicesTerms = VoicesTerms(limits.transcriptsADay),
+        queued: () -> List<PlayableItem>,
+    ) {
         if (!running.tryLock()) return
         try {
-            goThrough(queued)
+            goThrough(terms, queued)
         } finally {
             running.unlock()
         }
     }
 
-    private suspend fun goThrough(queued: () -> List<PlayableItem>) {
+    private suspend fun goThrough(terms: VoicesTerms, queued: () -> List<PlayableItem>) {
         val began = now()
         val ended = LinkedHashMap<String, Int>()
         val tried = HashSet<MediaItemId>()
@@ -102,7 +113,7 @@ public class VoicesAsker(
         if (due.isEmpty()) return
         while (due.isNotEmpty()) {
             val item = due.first()
-            val step = whyRest()?.let(Step::Stop) ?: step(item)
+            val step = (whyRest() ?: terms.whyNotNow())?.let(Step::Stop) ?: step(item, terms)
             if (step is Step.Stop) {
                 stopped = step.why
                 break
@@ -110,6 +121,7 @@ public class VoicesAsker(
             tried += item.item.id
             due = if (step is Step.Noted) {
                 ended.merge(step.note.told, 1, Int::plus)
+                terms.onNote(step.note)
                 delay(limits.betweenMs)
                 dueOf(queued(), tried)
             } else {
@@ -121,18 +133,19 @@ public class VoicesAsker(
             TAG,
             "dewidebug labels: asked who talks in ${ended.values.sum()} of ${tried.size + due.size} item(s) not " +
                 "known yet, in ${now() - began}ms: $ended; stopped: $stopped; today ${today.transcripts} of " +
-                "${limits.transcriptsADay} transcript(s), ${today.pieces} of ${limits.piecesADay} piece(s)",
+                "${terms.transcriptsADay} transcript(s), ${today.pieces} of ${limits.piecesADay} piece(s)",
         )
     }
 
     /** The nearest first. A piece without an answer twice goes behind the others: the server may be well. */
     private suspend fun dueOf(items: List<PlayableItem>, tried: Set<MediaItemId>): List<PlayableItem> {
         val known = book.knownNow()
+        val failed = notes.today().unanswered.filterValues { it.failures >= ENOUGH_FAILURES }
         return items.filter {
             val saidBy = known.of(it.item).voices?.by
             it.item.id !in tried && it.item.canHaveLabels && (saidBy == null || saidBy == LabelSource.AI) &&
                 notes.isDue(it.item.id)
-        }.sortedBy { item -> unanswered[item.item.id]?.failures?.takeIf { it >= ENOUGH_FAILURES } ?: 0 }
+        }.sortedBy { failed[it.item.id.value]?.failures ?: 0 }
     }
 
     private suspend fun whyRest(): String? = when {
@@ -142,10 +155,10 @@ public class VoicesAsker(
         else -> sources.whyNotNow()
     }
 
-    private suspend fun step(item: PlayableItem): Step {
+    private suspend fun step(item: PlayableItem, terms: VoicesTerms): Step {
         unanswered[item.item.id]?.let { return ask(item, it) }
         val saved = sources.saved(item)
-        if (saved == null && notes.today().transcripts >= limits.transcriptsADay) return Step.Passed
+        if (saved == null && notes.today().transcripts >= terms.transcriptsADay) return Step.Passed
         val sections = when (val looked = sources.sections(item)) {
             is SegmentLookup.Answered -> looked.segments
             is SegmentLookup.Unavailable -> return noted(item, VoicesOutcome.SECTIONS_NOT_FETCHED)
@@ -172,8 +185,10 @@ public class VoicesAsker(
         unanswered[item.item.id] = piece
         return when (val answered = sources.ask(VoicesRequest(piece.text))) {
             is AskOutcome.Failed -> {
-                piece.failures++
-                stopAfter(answered.reason)
+                val givesUp = UNKNOWN_TASK !in answered.reason && notes.failed(item.item.id)
+                if (!givesUp) return stopAfter(answered)
+                unanswered.remove(item.item.id)
+                noted(item, VoicesOutcome.NO_ANSWER, piece.from)
             }
             is AskOutcome.Answered -> {
                 unanswered.remove(item.item.id)
@@ -185,14 +200,11 @@ public class VoicesAsker(
         }
     }
 
-    /**
-     * A home server from before this question is no fault, and it is asked again the next day. What it says went wrong
-     * can quote the words it was sent, so only the length of that is logged.
-     */
-    private fun stopAfter(reason: String): Step {
-        val tooOld = UNKNOWN_TASK in reason
+    /** A home server from before this question is no fault, and it is asked again the next day. */
+    private fun stopAfter(failed: AskOutcome.Failed): Step {
+        val tooOld = UNKNOWN_TASK in failed.reason
         restUntil = now() + (if (tooOld) 1.days else REST).inWholeMilliseconds
-        val why = "no answer (${reason.length} characters)"
+        val why = "no answer (${failed.forTheLog})"
         return Step.Stop(if (tooOld) "the home server does not know this question yet" else why)
     }
 

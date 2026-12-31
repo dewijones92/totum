@@ -6,6 +6,8 @@ import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.content.ContentRefresher
 import com.dewijones92.totum.data.content.SourceUpdate
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.jobs.JobOutcome
+import com.dewijones92.totum.jobs.foundInWords
 import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.operations.OperationEnd
 import kotlinx.coroutines.CancellationException
@@ -106,6 +108,20 @@ internal fun NewContentCheck.Outcome.end(said: String): OperationEnd = when (thi
     is NewContentCheck.Outcome.AlertsOff -> OperationEnd.NothingBecause(said)
     is NewContentCheck.Outcome.Notified -> OperationEnd.Done(items, partial = failedSources > 0)
     is NewContentCheck.Outcome.Undelivered, is NewContentCheck.Outcome.Failed -> OperationEnd.Failed(said)
+}
+
+internal fun NewContentCheck.Outcome.asJob(): JobOutcome = when (this) {
+    is NewContentCheck.Outcome.NothingNew -> JobOutcome.Done(foundInWords(0, failedSources))
+    is NewContentCheck.Outcome.AlertsOff -> JobOutcome.Done(foundInWords(items, failedSources) + ", alerts off")
+    is NewContentCheck.Outcome.Notified ->
+        JobOutcome.Done(
+            foundInWords(items, failedSources) + if (alertsOff == 0) "" else ", $alertsOff more with alerts off",
+        )
+    // Both leave the items unseen deliberately, so the next run finds them again.
+    is NewContentCheck.Outcome.Undelivered ->
+        JobOutcome.Failed("$items new, but no notification could be shown", retry = true)
+    is NewContentCheck.Outcome.Failed ->
+        JobOutcome.Failed(error.message ?: error.javaClass.simpleName, retry = true)
 }
 
 /** The one check behind the six-hourly job and "Check for new content now". */

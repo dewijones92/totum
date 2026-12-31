@@ -6,6 +6,7 @@ import com.dewijones92.totum.audiobooks.BookPlayer
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.bedtime.Bedtime
 import com.dewijones92.totum.bedtime.InMemoryBedtimeStore
+import com.dewijones92.totum.browser.BrowserApp
 import com.dewijones92.totum.cast.CastStarts
 import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.EmptyNearbyScanner
@@ -49,8 +50,9 @@ import com.dewijones92.totum.data.home.PiKnowledge
 import com.dewijones92.totum.data.importexport.OpmlExporter
 import com.dewijones92.totum.data.importexport.SubscriptionImportParser
 import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.NotebookInMemory
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
-import com.dewijones92.totum.data.labels.voices.InMemoryVoicesNotes
+import com.dewijones92.totum.data.labels.voices.VoicesNotebook
 import com.dewijones92.totum.data.labels.voices.VoicesNotes
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
@@ -235,6 +237,7 @@ import java.io.File
 class FakeAppContainer(
     override val appUpdate: AppUpdateCheck = AppUpdateCheck("0.1.0-dev", { ReleaseLookup.Unavailable("fake") }),
     override val appInstaller: AppUpdateInstaller? = null,
+    override val browser: BrowserApp? = null,
     override val whatsNew: WhatsNew? = null,
     override val homeReports: com.dewijones92.totum.diagnostics.HomeReports =
         com.dewijones92.totum.diagnostics.NoHomeReports,
@@ -646,7 +649,7 @@ class FakeAppContainer(
     }
     override val groupDownloads: GroupDownloads = GroupDownloads(null, applicationScope)
     override val labelBook: LabelBook by lazy { LabelBook(InMemoryItemLabelStore(), applicationScope) }
-    override val voicesNotes: VoicesNotes by lazy { VoicesNotes(InMemoryVoicesNotes()) }
+    override val voicesNotes: VoicesNotes by lazy { VoicesNotes(NotebookInMemory(VoicesNotebook())) }
     override val albumYears: AlbumYears by lazy { AlbumYears(musicCatalogue, applicationScope, null) }
     override val stars: Stars by lazy {
         Stars(localPlaylistStore) { id, title, liked -> musicFavourites.setSongLiked(id, title, liked) }

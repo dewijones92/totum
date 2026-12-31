@@ -62,7 +62,7 @@ class DigestRuns(
                 val end = operations.tracking("digest:$id", OperationKind.TASK, label) {
                     when (val outcome = summarise(subject, cues, again)) {
                         is AskOutcome.Answered -> OperationEnd.Done(outcome.value.chapters.size)
-                        is AskOutcome.Failed -> OperationEnd.Failed(outcome.reason)
+                        is AskOutcome.Failed -> OperationEnd.Failed(outcome)
                     }
                 }
                 failed = (end as? OperationEnd.Failed)?.let { Summary.Failed(it.why) }
@@ -89,7 +89,7 @@ class DigestRuns(
                             answer = Answer.Given(outcome.value.answer, outcome.value.shortened)
                             OperationEnd.Done(outcome.value.answer.moments.size)
                         }
-                        is AskOutcome.Failed -> OperationEnd.Failed(outcome.reason)
+                        is AskOutcome.Failed -> OperationEnd.Failed(outcome)
                     }
                 }
                 if (end is OperationEnd.Failed) answer = Answer.Failed(end.why)

@@ -20,6 +20,10 @@ public fun List<MediaItem>.shortsToldInWords(): String {
     return "${tagged.size} titles say #shorts: $asShort count as shorts, $waiting have no length yet"
 }
 
+/** Its title says "#shorts" and nothing says how long it is, so only its length can tell. */
+public val MediaItem.isAShortIfShortEnough: Boolean
+    get() = contentKind == MediaContentKind.STANDARD && wantsALength && SHORTS_TAG in title
+
 private val MediaItem.isAShort: Boolean
     get() {
         val link = mediaUrl ?: return false

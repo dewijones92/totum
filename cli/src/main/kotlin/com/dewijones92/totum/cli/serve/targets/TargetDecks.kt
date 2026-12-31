@@ -35,7 +35,11 @@ internal class TargetDecks(
     private val decks = ConcurrentHashMap<String, TargetDeck>()
     private val lock = Mutex()
     private var known: List<FoundTarget> = emptyList()
-    private var looks = 0
+
+    /** The first one only learns what plays already. */
+    @Volatile
+    var looks = 0
+        private set
 
     @Volatile
     private var lookedAt = 0L
@@ -99,7 +103,7 @@ internal class TargetDecks(
     }
 
     private fun lookForThe(journal: PlayJournalKeeper) {
-        journal.noteWholeLook(decks.values.map { it.look() }, "the Pi looking on its own")
+        journal.noteWholeLook("the Pi looking on its own") { decks.values.map { it.look() } }
         if (++looks % LOOKS_PER_LOG != 0) return
         Diag.log(
             "targets",
@@ -109,8 +113,8 @@ internal class TargetDecks(
         )
     }
 
-    fun noteAnswered(state: TargetState) {
-        plays?.noteOne(state)
+    fun noteAnswered(deck: TargetDeck) {
+        plays?.noteOne("a request was answered") { deck.look() }
     }
 
     fun playsAfter(after: Long?, places: DevicePlacesAsk? = null): TargetPlaysAnswer? =

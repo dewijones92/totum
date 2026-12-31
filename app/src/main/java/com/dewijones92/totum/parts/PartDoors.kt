@@ -40,7 +40,14 @@ internal fun AppContainer.has(part: TotumPart): Boolean = when (part) {
     TotumPart.KID_TV -> kidTv != null
     TotumPart.TREAT -> treat != null
     TotumPart.WHATS_NEW -> whatsNew != null
+    TotumPart.BROWSER -> browser != null
     else -> true
+}
+
+internal fun AppContainer.leavesTotumsPage(part: TotumPart): Boolean = when (part.opens) {
+    is PartOpens.Screen -> true
+    PartOpens.Browser -> browser?.isInstalled == true
+    else -> false
 }
 
 class PartDoors(private val container: AppContainer) {
@@ -76,7 +83,8 @@ class PartDoors(private val container: AppContainer) {
     }
 
     private fun makeWay(activity: Activity, key: String?) {
-        if (TotumPart.of(key)?.opens !is PartOpens.Screen || container.kidLock.locked.value) return
+        val part = TotumPart.of(key) ?: return
+        if (!container.leavesTotumsPage(part) || container.kidLock.locked.value) return
         activity.stepAside("$key has its own screen, so Totum's page goes back to where the link was")
     }
 
@@ -94,7 +102,14 @@ class PartDoors(private val container: AppContainer) {
                 } else {
                     PartRequests.open(LibraryPage.HOME)
                 }
+            PartOpens.Browser -> openTheBrowser(context, way)
         }
+    }
+
+    private fun openTheBrowser(context: Context, way: PartWay) {
+        if (container.browser?.open(context, way.words) == true) return
+        PartRequests.open(LibraryPage.HOME)
+        container.teller.wentWell(context.getString(R.string.part_browser_get), TAG)
     }
 
     private fun startTheGames() {

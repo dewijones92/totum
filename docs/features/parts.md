@@ -3,7 +3,7 @@ title: The parts of Totum, each like its own app
 kind: feature
 status: built
 area: app
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # The parts of Totum, each like its own app
@@ -22,8 +22,10 @@ Decision: [ADR 342](../adr/0342-one-list-of-totums-parts-each-one-like-its-own-a
   Totum by its own icon.
 - **Settings search** finds every part by its name and by other words for it.
 - **`totum://part/<key>`** opens a part from another app or a web page. It only opens, and back goes to where the link was.
-- Karaoke needs an address and Jellyfin the home server: they have no icon in the Library until that is set up. All other parts are
-  always there.
+- Karaoke needs an address and Jellyfin the home server: they have no icon in the Library until that is set up. The other parts of the
+  grid are always there.
+- **🌐 Browser** is a card, and an app of its own ([Totum Browser](totum-browser.md)). Its icon, a link and the settings search open that
+  app. Where it is not installed they show the Library and say that its card gets it; they fetch nothing.
 - **Kid lock on:** only the kids' corner and the clock open. Anything else says "🔒 … stays shut".
 
 ## A new part
@@ -49,7 +51,7 @@ Logged under `parts`: which key was asked for, by which way, and whether it open
 ## Tests
 
 `TotumPartTest` (the list), `EveryPartOpensTest` (every page from its key, the Library, the kid lock, pictures),
-`APartOpensLikeItsOwnAppTest` (icons and links with no page of Totum open), `WhatThePartIconsLookLikeTest`,
+`APartOpensLikeItsOwnAppTest` (icons and links with no page of Totum open), `TheBrowserIsAPartOfTotumTest`, `WhatThePartIconsLookLikeTest`,
 `ASettingsSearchPickLandsOnItsRowTest`.
 
 Not checked: a real home screen, and how each one shapes and colours the icons.

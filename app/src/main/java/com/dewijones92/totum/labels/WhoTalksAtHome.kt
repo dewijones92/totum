@@ -7,6 +7,7 @@ import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.data.ai.AiTasks
 import com.dewijones92.totum.data.ai.HttpAiJobs
 import com.dewijones92.totum.data.ask.AskOutcome
+import com.dewijones92.totum.data.ask.WhoseWords
 import com.dewijones92.totum.data.labels.voices.VoicesAnswer
 import com.dewijones92.totum.data.labels.voices.VoicesAsker
 import com.dewijones92.totum.data.labels.voices.VoicesNotes
@@ -110,14 +111,14 @@ class WhoTalksAtHome(
 
     override suspend fun ask(request: VoicesRequest): AskOutcome<VoicesAnswer> =
         jobs()?.run(AiTasks.VOICES, request, VoicesRequest.serializer(), VoicesAnswer.serializer())
-            ?: AskOutcome.Failed("no home server is set up")
+            ?: AskOutcome.Failed("no home server is set up", WhoseWords.Totums)
 }
 
 /** What can have a transcript, from the place in the queue on. What is only the owner's own is never among it. */
 internal fun QueueSnapshot.toAskWhoTalks(): List<PlayableItem> =
     entries.drop(maxOf(place, 0)).map { it.item }.filter { it.canHaveATranscript() }
 
-private val MediaItem.isTheOwnersOwn: Boolean get() = keptOnTheHomeServer || isOnThisPhone || isKaraoke
+internal val MediaItem.isTheOwnersOwn: Boolean get() = keptOnTheHomeServer || isOnThisPhone || isKaraoke
 
 private fun PlayableItem.canHaveATranscript(): Boolean = !item.isTheOwnersOwn && when (handle.pillar) {
     MediaKind.VIDEO ->

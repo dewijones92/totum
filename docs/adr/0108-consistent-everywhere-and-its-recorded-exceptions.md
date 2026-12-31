@@ -61,6 +61,10 @@ Recorded exceptions (kept on purpose):
 - **The Shorts reel and the "new content" notification show the title only**: a full-screen reel and a
   notification line are not rows.
 - **The cast strip keeps its own spinner**: it is the TV's live status, not a task with an end.
+- **Checks in the background show nothing while they run** (2026-12-29): neither the strip nor a notification. This goes for new uploads, group news,
+  saved pictures, and labels worked out while the phone charges ([ADR 343](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md)). Nobody waits
+  for them, and nobody could act on a notice every hour. In return Settings say what such a check did last and why it waits: labels in their own row, the
+  other three and the check for new content each in a line of one shared row ([periodic jobs](../features/periodic-jobs.md)).
 - **The queue's sort sheet ticks "As listed" after a sort**: a queue sort reorders the queue (ADR 66).
 - **`canonicalItemId` only rewrites exact watch URLs**: it mirrors the v26 database migration, so widening it would
   stop restored ids matching stored rows.

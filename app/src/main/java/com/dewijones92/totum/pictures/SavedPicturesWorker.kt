@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.NetworkType
 import androidx.work.WorkerParameters
 import com.dewijones92.totum.TotumApplication
+import com.dewijones92.totum.jobs.BackgroundCheck
 import com.dewijones92.totum.jobs.JobOutcome
 import com.dewijones92.totum.jobs.PeriodicJob
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,7 +28,7 @@ class SavedPicturesWorker(context: Context, params: WorkerParameters) : Coroutin
         private const val MS_PER_MINUTE = 60_000L
         private const val LONGEST_MS = 8 * MS_PER_MINUTE
         private val JOB = PeriodicJob(
-            "saved-pictures",
+            BackgroundCheck.SAVED_PICTURES.job,
             Duration.ofHours(INTERVAL_HOURS),
             NetworkType.UNMETERED,
             skipsUnderInstrumentation = true,

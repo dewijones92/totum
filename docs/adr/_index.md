@@ -337,6 +337,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 330 | [The Pi plays karaoke songs, and keeps neither their names nor the page](0330-the-pi-plays-karaoke-songs-and-keeps-neither-their-names-nor-the-page.md) | Accepted |
 | 331 | [A jump made during a rescue is kept](0331-a-jump-made-during-a-rescue-is-kept.md) | Accepted |
 | 332 | [A Totum TV away from home plays its own queue, straight from the Pi](0332-a-totum-tv-away-from-home-plays-its-own-queue-from-the-pi.md) | Accepted |
+| 334 | [Totum Browser is an app of its own, with uBlock Origin in it](0334-totum-browser-is-an-app-of-its-own-with-ublock-origin-in-it.md) | Accepted |
 | 335 | [The speech-aware settings go, and Even out stays as it is](0335-the-speech-aware-settings-go-and-even-out-stays.md) | Accepted |
 | 336 | [A device that goes away by itself leaves the item paused on the phone](0336-a-device-that-goes-away-by-itself-leaves-the-item-paused-on-the-phone.md) | Accepted |
 | 337 | [A clock that can be read across a table](0337-a-clock-that-can-be-read-across-a-table.md) | Accepted |
@@ -345,7 +346,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 343 | [A label says who talks and what is a clip, and who says so](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) | Accepted |
 | 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |
 | 346 | [A download says what it is, in the same words everywhere](0346-a-download-says-what-it-is.md) | Accepted |
-| 347 | [Extras come when they are wanted, and their list is signed with the key of the app](0347-extras-come-when-they-are-wanted-and-their-list-is-signed.md) | Accepted, not built yet |
+| 347 | [Extras come when they are wanted, and the app knows their sums](0347-extras-come-when-they-are-wanted-and-the-app-knows-their-sums.md) | Accepted, not built: waits for a first extra that passes |
 | 348 | [An update fetches only what is new in it, and the rest comes from the installed app](0348-an-update-fetches-only-what-is-new-in-it.md) | Accepted |
 | 351 | [A new choice is heard on the TV at once](0351-a-new-choice-is-heard-on-the-tv-at-once.md) | Accepted |
 | 352 | [The kids' story grows with the child, for each kind of movement by itself](0352-the-kids-story-grows-with-the-child.md) | Accepted |

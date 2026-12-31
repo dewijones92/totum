@@ -65,6 +65,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 KEY_REPORT_GESTURE to reportGesture.toString(),
                 KEY_COPY_HOME_ON_WIFI to copyHomeOnWifi.toString(),
                 KEY_ASK_WHO_TALKS to askWhoTalks.toString(),
+                KEY_LABELS_WHILE_CHARGING to labelsWhileCharging.toString(),
                 KEY_SHARE_PLAYLISTS to sharePlaylists.toString(),
                 KEY_DOWNLOAD_CHOICE to (downloadChoice?.stored ?: ASK),
                 KEY_DOWNLOAD_PLACE to (downloadPlace?.stored ?: ASK),
@@ -166,6 +167,7 @@ private fun AppPreferences.restoreHome(restore: SettingsRestore) {
     restore.key(KEY_REPORT_GESTURE, String::flag, ::setReportGesture)
     restore.key(KEY_COPY_HOME_ON_WIFI, String::flag, ::setCopyHomeOnWifi)
     restore.key(KEY_ASK_WHO_TALKS, String::flag, ::setAskWhoTalks)
+    restore.key(KEY_LABELS_WHILE_CHARGING, String::flag, ::setLabelsWhileCharging)
     restore.key(KEY_SHARE_PLAYLISTS, String::flag, ::setSharePlaylists)
     restore.key(KEY_SWITCH_OFF_TARGETS, { it.lines().filter(String::isNotBlank) }) { targets ->
         targets.forEach { setSwitchOffWhenTimerEnds(it, true) }
@@ -294,6 +296,7 @@ private const val KEY_SEND_REPORTS_HOME = "sendReportsToHome"
 private const val KEY_REPORT_GESTURE = "reportGesture"
 private const val KEY_COPY_HOME_ON_WIFI = "copyHomeOnWifi"
 private const val KEY_ASK_WHO_TALKS = "askWhoTalks"
+private const val KEY_LABELS_WHILE_CHARGING = "labelsWhileCharging"
 private const val KEY_SHARE_PLAYLISTS = "sharePlaylists"
 private const val KEY_DOWNLOAD_CHOICE = "downloadChoice"
 private const val KEY_DOWNLOAD_PLACE = "downloadPlace"

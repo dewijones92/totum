@@ -129,7 +129,7 @@ private fun MainSettings(
     val prefs = container.appPreferences
     Column {
         QualitySection(settings, prefs, container)
-        FeedAndQueueSettings(settings, prefs, container.lastRuns)
+        FeedAndQueueSettings(settings, prefs, container.lastRuns, container.labelsWhileCharging)
         NewUploadsSettings(container, settings)
         SkipSilenceSection(container, settings.silenceMode, prefs::setSilenceMode)
         CaptionSettings(settings, prefs)
@@ -174,6 +174,7 @@ private fun MainSettings(
         AnchoredRow(SettingsRow.SHARE_PLAYLISTS) { SharePlaylistsRow(settings, prefs) }
         AnchoredRow(SettingsRow.KARAOKE) { KaraokeRow(container.karaoke) }
         AnchoredRow(SettingsRow.CHECK_CONTENT) { CheckForContentRow(container) }
+        AnchoredRow(SettingsRow.BACKGROUND_CHECKS) { BackgroundChecksRow(container) }
         AnchoredRow(SettingsRow.SEND_DIAGNOSTICS) { SendReportRow(container, ReportPlace.SETTINGS) }
         AnchoredRow(SettingsRow.REPORT_GESTURE) {
             SwitchRow(

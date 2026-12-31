@@ -1,18 +1,12 @@
 package com.dewijones92.totum.data.labels.voices
 
-import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.common.writeTextReplacing
-import com.dewijones92.totum.data.ask.AskJson
+import com.dewijones92.totum.data.labels.Notebook
+import com.dewijones92.totum.data.labels.NotebookFile
+import com.dewijones92.totum.data.labels.noted
 import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -36,6 +30,9 @@ public enum class VoicesOutcome(public val again: Duration? = null) {
     NO_TRANSCRIPT_YET(1.days),
     TRANSCRIPT_NOT_FETCHED(1.days),
 
+    /** The home server answered for others, and again and again not for this one. The wait grows: [VoicesNotes]. */
+    NO_ANSWER(1.days),
+
     /** Not the same as "it has none": sending the adverts along could give a wrong answer. */
     SECTIONS_NOT_FETCHED(1.days),
 }
@@ -50,10 +47,16 @@ public data class VoicesNote(
     val version: Int,
     val at: Long,
     val from: WordsFrom? = null,
+    /** How often in a row it was given up without an answer. */
+    val givenUp: Int = 0,
 ) {
     /** For the log and a report: how it ended and whose words, and nothing of the item. */
     public val told: String get() = outcome.name.lowercase() + from?.let { " (${it.name.lowercase()})" }.orEmpty()
 }
+
+/** A piece without an answer: how often, and how many others had been answered when it first failed. */
+@Serializable
+public data class Unanswered(val failures: Int, val answeredBefore: Int)
 
 /** What was asked, by item, and how much was asked on [day]. No word of a transcript is kept. */
 @Serializable
@@ -63,75 +66,38 @@ public data class VoicesNotebook(
     val transcripts: Int = 0,
     val pieces: Int = 0,
     val refusedAt: Long = 0,
+    val answered: Int = 0,
+    val unanswered: Map<String, Unanswered> = emptyMap(),
 )
 
-public interface VoicesNotesFile {
-    public fun load(): VoicesNotebook
-
-    public fun save(book: VoicesNotebook)
-}
-
-public class InMemoryVoicesNotes(private var held: VoicesNotebook = VoicesNotebook()) : VoicesNotesFile {
-    override fun load(): VoicesNotebook = held
-
-    override fun save(book: VoicesNotebook) {
-        held = book
-    }
-}
-
-public class VoicesNotesOnDisk(private val file: File) : VoicesNotesFile {
-    override fun load(): VoicesNotebook = runCatching {
-        if (file.exists()) AskJson.decodeFromString(VoicesNotebook.serializer(), file.readText()) else VoicesNotebook()
-    }.getOrElse {
-        Diag.warn(TAG, "dewidebug labels: the notes of what was asked could not be read, starting afresh: $it")
-        VoicesNotebook()
-    }
-
-    override fun save(book: VoicesNotebook) {
-        runCatching { file.writeTextReplacing(AskJson.encodeToString(VoicesNotebook.serializer(), book)) }
-            .onFailure { Diag.warn(TAG, "dewidebug labels: the notes of what was asked could not be saved: $it") }
-    }
-}
-
-/**
- * Its file can hold thousands of notes, so it is read and written on [io], and never by looking at [book]. All that
- * needs the notes waits until they are read, so that an early one cannot take the place of those in the file.
- */
 public class VoicesNotes(
-    private val file: VoicesNotesFile,
+    file: NotebookFile<VoicesNotebook>,
     private val now: () -> Long = System::currentTimeMillis,
-    private val io: CoroutineContext = Dispatchers.IO,
+    io: CoroutineContext = Dispatchers.IO,
 ) {
-    private val oneAtATime = Mutex()
-
-    @Volatile
-    private var isRead = false
-    private val held = MutableStateFlow(VoicesNotebook())
+    private val notebook = Notebook(file, VoicesNotebook(), io)
 
     /** What is known by now: empty until the file is read. */
-    public val book: StateFlow<VoicesNotebook> get() = held.asStateFlow()
+    public val book: StateFlow<VoicesNotebook> get() = notebook.book
 
     /** Reads the file, the first time. */
     public suspend fun read() {
-        if (!isRead) withContext(io) { oneAtATime.withLock { readOnce() } }
+        notebook.read()
     }
 
     /** Whether [id] was never asked, was asked an older question, or had something in the way that can be over now. */
     public suspend fun isDue(id: MediaItemId): Boolean {
-        read()
-        val note = held.value.notes[id.value] ?: return true
+        val note = notebook.read().notes[id.value] ?: return true
         val since = (now() - note.at).milliseconds
         if (note.version < VoicesQuestion.VERSION) return since >= 1.days
-        return note.outcome.again?.let { since >= it } == true
+        val wait = if (note.givenUp > 0) WAITS[(note.givenUp - 1).coerceIn(WAITS.indices)] else note.outcome.again
+        return wait != null && since >= wait
     }
 
-    public suspend fun today(): VoicesNotebook {
-        read()
-        return held.value.on(day())
-    }
+    public suspend fun today(): VoicesNotebook = notebook.read().on(day())
 
     /** For a report, which cannot wait: null while the file was not read. */
-    public fun ifRead(): VoicesNotebook? = if (isRead) held.value.on(day()) else null
+    public fun ifRead(): VoicesNotebook? = notebook.ifRead()?.on(day())
 
     public suspend fun note(
         id: MediaItemId,
@@ -139,12 +105,29 @@ public class VoicesNotes(
         version: Int = VoicesQuestion.VERSION,
         from: WordsFrom? = null,
     ): VoicesNote {
-        val note = VoicesNote(outcome, version, now(), from)
+        val before = notebook.read().notes[id.value]?.givenUp ?: 0
+        val note = VoicesNote(outcome, version, now(), from, if (outcome == VoicesOutcome.NO_ANSWER) before + 1 else 0)
+        val answered = outcome == VoicesOutcome.SEVERAL || outcome == VoicesOutcome.NOT_SAID
         change {
-            val all = it.notes + (id.value to note)
-            it.copy(notes = if (all.size <= KEEP) all else all.latest())
+            it.copy(
+                notes = it.notes.noted(id.value, note) { old -> old.at },
+                answered = it.answered + if (answered) 1 else 0,
+                unanswered = it.unanswered - id.value,
+            )
         }
         return note
+    }
+
+    /** One more try without an answer. True when it is the piece and not the server: others were answered meanwhile. */
+    public suspend fun failed(id: MediaItemId): Boolean {
+        val book = notebook.read()
+        val before = book.unanswered[id.value] ?: Unanswered(failures = 0, book.answered)
+        val now = before.copy(failures = before.failures + 1)
+        change {
+            val all = (it.unanswered - id.value + (id.value to now)).entries.toList()
+            it.copy(unanswered = all.takeLast(MOST_UNANSWERED).associate { (key, value) -> key to value })
+        }
+        return now.failures >= GIVE_UP_AFTER && book.answered > now.answeredBefore
     }
 
     public suspend fun countTranscript(): Unit = change { it.copy(transcripts = it.transcripts + 1) }
@@ -153,43 +136,31 @@ public class VoicesNotes(
 
     /** YouTube said "slow down" or "not a bot" at [at]. Written at once, so that an app that is killed keeps it. */
     public suspend fun refused(at: Long) {
-        read()
-        if (at > held.value.refusedAt) change { it.copy(refusedAt = at) }
+        if (at > notebook.read().refusedAt) change { it.copy(refusedAt = at) }
     }
 
     /** YouTube is left alone for a day after it refused. A moment to come, of a clock set back since, becomes now. */
     public suspend fun restsFromYouTube(): Boolean {
-        read()
-        val at = held.value.refusedAt
-        if (at > now()) change { it.copy(refusedAt = now()) }
-        return at > 0 && now() - at < 1.days.inWholeMilliseconds
+        val book = notebook.read()
+        if (book.refusedAt > now()) change { it.copy(refusedAt = now()) }
+        return isRefusedIn(book)
     }
 
-    private suspend fun change(how: (VoicesNotebook) -> VoicesNotebook) = withContext(io) {
-        oneAtATime.withLock {
-            readOnce()
-            held.value = how(held.value.on(day()))
-            file.save(held.value)
-        }
-    }
+    public fun isRefusedIn(book: VoicesNotebook): Boolean =
+        book.refusedAt > 0 && now() - book.refusedAt < 1.days.inWholeMilliseconds
 
-    private fun readOnce() {
-        if (isRead) return
-        held.value = file.load()
-        isRead = true
-    }
+    private suspend fun change(how: (VoicesNotebook) -> VoicesNotebook) = notebook.change { how(it.on(day())) }
 
     private fun day(): Long = now().milliseconds.inWholeDays
 
     private fun VoicesNotebook.on(today: Long) =
         if (day == today) this else copy(day = today, transcripts = 0, pieces = 0)
 
-    private fun Map<String, VoicesNote>.latest(): Map<String, VoicesNote> =
-        entries.sortedBy { it.value.at }.takeLast(KEEP).associate { it.toPair() }
-
     private companion object {
-        const val KEEP = 5_000
+        const val GIVE_UP_AFTER = 3
+        const val MOST_UNANSWERED = 100
+
+        /** After it was given up once, twice, and each time from the third on. */
+        val WAITS = listOf(1.days, 3.days, 7.days)
     }
 }
-
-private const val TAG = "labels"

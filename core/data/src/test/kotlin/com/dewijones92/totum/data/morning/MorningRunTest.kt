@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.morning
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.ai.HttpAiJobs
 import com.dewijones92.totum.data.ask.Suggestion
@@ -20,6 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class MorningRunTest {
 
@@ -168,8 +170,29 @@ class MorningRunTest {
         server.enqueue(job("done", ""","result":{"picks":[${pick("youtube", "X")}]}"""))
         val result = run(find = { null }).run()
         assertEquals(0, result.picks)
-        assertEquals("❌ Nothing it picked could be found (1 looked for)", result.picksFailed)
+        assertEquals("❌ Nothing it picked could be found (1 looked for)", result.picksFailed?.reason)
         assertTrue(replaced.isEmpty())
+    }
+
+    @Test
+    fun `why the AI failed is told and not logged, because it can quote what was asked`() = runTest {
+        store.setForYou(true)
+        store.setDigest(true)
+        store.addToInbox(entry("Tennis", "b", "Frotz v Fols Highlights"))
+        repeat(2) { server.enqueue(job("failed", ""","error":"no structured answer: In Our Tent"""")) }
+        val before = Diag.sink
+        val logged = CopyOnWriteArrayList<String>()
+        Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
+        val result = try {
+            run().run()
+        } finally {
+            Diag.sink = before
+        }
+        assertEquals("❌ no structured answer: In Our Tent", result.picksFailed?.reason)
+        assertTrue(logged.toString(), logged.any { "for you failed: job FAILED, 35 characters" in it })
+        assertTrue(logged.toString(), logged.any { "because the AI gave no answer (job FAILED, 35 characters)" in it })
+        assertTrue(logged.toString(), logged.any { "morning job done" in it })
+        assertTrue(logged.toString(), logged.none { "In Our Tent" in it })
     }
 
     @Test
@@ -177,7 +200,7 @@ class MorningRunTest {
         store.setForYou(true)
         val result = run(withPi = false).run()
         assertNull(result.picks)
-        assertEquals("❌ No home server", result.picksFailed)
+        assertEquals("❌ No home server", result.picksFailed?.forTheLog)
     }
 
     @Test

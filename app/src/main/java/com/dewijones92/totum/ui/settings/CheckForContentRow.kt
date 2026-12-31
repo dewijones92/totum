@@ -21,7 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.jobs.BackgroundCheck
 import com.dewijones92.totum.notifications.NewContentCheck
+import com.dewijones92.totum.notifications.asJob
 import com.dewijones92.totum.notifications.end
 import com.dewijones92.totum.notifications.newContentCheckOf
 import com.dewijones92.totum.operations.OperationKind
@@ -68,6 +70,7 @@ internal fun CheckForContentRow(
                     var worked = false
                     container.operations.tracking(CHECK_CONTENT_KEY, OperationKind.TASK, label) {
                         val outcome = check.run()
+                        container.lastRuns.note(BackgroundCheck.NEW_CONTENT.job, outcome.asJob())
                         said = context.describe(outcome)
                         worked = outcome.worked
                         outcome.end(said)

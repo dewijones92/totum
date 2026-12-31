@@ -1,6 +1,7 @@
 package com.dewijones92.totum.operations
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.ask.AskOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -63,7 +64,14 @@ sealed interface OperationEnd {
     data class Done(val count: Int, val partial: Boolean = false, val note: String? = null) : OperationEnd
     data object Nothing : OperationEnd
     data class NothingBecause(val why: String) : OperationEnd
-    data class Failed(val why: String) : OperationEnd
+
+    /** [logged] is what the log says in place of a [why] that can quote what an AI was asked. */
+    data class Failed(val why: String, val logged: String = why) : OperationEnd {
+        constructor(failed: AskOutcome.Failed) : this(failed.reason, failed.forTheLog)
+
+        override fun toString(): String = "Failed(why=$logged)"
+    }
+
     data class Cancelled(val playing: Boolean) : OperationEnd
     data object Replaced : OperationEnd
 }

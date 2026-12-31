@@ -9,6 +9,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.HttpDownloadStrategy
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.Release
+import com.dewijones92.totum.data.update.ReleasedApp
 import com.dewijones92.totum.data.update.SmallerUpdate
 import com.dewijones92.totum.data.update.UpdateFiles
 import com.dewijones92.totum.data.update.UpdateSize
@@ -26,13 +27,16 @@ class AppUpdateInstaller(
     operations: Operations,
     scope: CoroutineScope,
     check: AppUpdateCheck,
+    app: ReleasedApp = ReleasedApp.TOTUM,
+    packageName: String = context.packageName,
     notices: UpdateNews = UpdateNotices(context),
 ) {
     private val files = UpdateFiles(
-        folder = { File(context.cacheDir, FOLDER).also { it.mkdirs() } },
-        judge = ApkInspector(context)::inspect,
+        folder = { File(context.cacheDir, app.key).also { it.mkdirs() } },
+        app = app,
+        judge = ApkInspector(context, packageName)::inspect,
     )
-    private val smaller = SmallerUpdate(client, { File(context.packageCodePath) }, HttpDownloadStrategy(client))
+    private val smaller = SmallerUpdate(client, { installedApkOf(context, packageName) }, HttpDownloadStrategy(client))
     private val fetcher = UpdateFetcher(check, files, smaller, operations, notices, scope)
     private val mutableSize = MutableStateFlow<UpdateSize?>(null)
 
@@ -81,7 +85,6 @@ class AppUpdateInstaller(
     companion object {
         const val PROVIDER_SUFFIX = ".updates"
         private const val TAG = "update"
-        private const val FOLDER = "app-update"
         private const val APK_MIME = "application/vnd.android.package-archive"
     }
 }

@@ -2,7 +2,7 @@
 title: The Pi keeps the play log of its targets and the phone collects it into History
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # 224. The Pi keeps the play log of its targets and the phone collects it into History
@@ -36,6 +36,8 @@ looking at.
   Stopped and paused devices are still looked at, or a resume would be a new play. For a speaker "no network call" did not mean
   free: every place and every length is a question to mpv over its socket. A look now asks one while something plays, and
   two while it is paused; it was three. Once an hour a line says how many looks there were and how many rows were built.
+  Since 30 Dec 2026 a look that a phone's request overtook is taken again, at most three times, then left to the next one. Before, an older look
+  noted after a newer one counted both items a second time.
 - **A bounded, persisted journal.** `TargetPlayJournal` (`:core:data`, pure) holds entries `{seq, targetId, label, item,
   atMs}`: `seq` is monotonic, `label` is `Target.markLabel()` (the label ADR 220 stores, so a device renamed later still
   reads as it did), `item` is the item as the phone sent it (`BackupItem`, so it round-trips into a `PlayableItem`). It

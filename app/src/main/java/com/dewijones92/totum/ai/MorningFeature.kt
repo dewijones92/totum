@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.ask.AskCopies
 import com.dewijones92.totum.data.ask.AskKind
 import com.dewijones92.totum.data.ask.Suggestion
 import com.dewijones92.totum.data.ask.Taste
+import com.dewijones92.totum.data.ask.WhoseWords
 import com.dewijones92.totum.data.ask.squashed
 import com.dewijones92.totum.data.morning.MorningResult
 import com.dewijones92.totum.data.morning.MorningRun
@@ -26,6 +27,13 @@ import com.dewijones92.totum.ui.common.toMediaItem
 val FOR_YOU_PLAYLIST: PlaylistId = PlaylistId("for-you")
 private val FOR_YOU_SOURCE = SourceId("for-you")
 private const val TAG = "morning"
+
+/** The last run's line is logged and part of a report, so [forYouFailed] stands in for words not Totum's own. */
+internal fun detailOf(result: MorningResult, forYouFailed: String): String = listOfNotNull(
+    result.picks?.let { "$it picks" },
+    result.picksFailed?.let { if (it.whose == WhoseWords.Totums) it.reason else forYouFailed },
+    result.digestLines?.let { "${result.news} new" },
+).joinToString(" · ").ifEmpty { "nothing switched on" }
 
 class MorningJob(
     private val context: Context,
@@ -49,11 +57,8 @@ class MorningJob(
         return result
     }
 
-    fun detail(result: MorningResult): String = listOfNotNull(
-        result.picks?.let { "$it picks" },
-        result.picksFailed,
-        result.digestLines?.let { "${result.news} new" },
-    ).joinToString(" · ").ifEmpty { "nothing switched on" }
+    fun detail(result: MorningResult): String =
+        detailOf(result, context.getString(R.string.settings_morning_for_you_failed))
 
     private fun notificationLines(result: MorningResult): List<String> {
         val news = result.digestLines.orEmpty().map { "🆕 ${it.removePrefix("🆕 ")}" }
@@ -62,7 +67,7 @@ class MorningJob(
         val failed = result.picksFailed?.let {
             context.getString(
                 R.string.morning_picks_failed_line,
-                it.removePrefix("❌ ")
+                it.reason.removePrefix("❌ ")
             )
         }
         return news + listOfNotNull(picks, failed)

@@ -34,6 +34,8 @@ sealed interface PartOpens {
     data object Ask : PartOpens
 
     data object Treat : PartOpens
+
+    data object Browser : PartOpens
 }
 
 class PartLook(@param:DrawableRes val icon: Int, @param:DrawableRes val homeIcon: Int, val colour: Color)
@@ -242,6 +244,15 @@ enum class TotumPart(
         PartLook(R.drawable.ic_part_treat, R.drawable.home_treat, PartPurple),
         PartOpens.Treat,
         "television tv",
+        PartPlace.CARD,
+    ),
+    BROWSER(
+        "browser",
+        R.string.browser_tile,
+        R.string.part_browser_line,
+        PartLook(R.drawable.ic_part_browser, R.drawable.home_browser, PartBlue),
+        PartOpens.Browser,
+        "web internet page site ad blocker ublock",
         PartPlace.CARD,
     ),
     KIDS_CORNER(

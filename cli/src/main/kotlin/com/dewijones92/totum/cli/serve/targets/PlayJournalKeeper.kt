@@ -7,7 +7,7 @@ import com.dewijones92.totum.data.targets.TargetPlayEntry
 import com.dewijones92.totum.data.targets.TargetPlayJournal
 import com.dewijones92.totum.data.targets.TargetPlayTracker
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
-import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.TargetPlaysNoted
 import java.io.File
 
 internal class PlayJournalKeeper private constructor(
@@ -17,26 +17,44 @@ internal class PlayJournalKeeper private constructor(
 ) {
     private val tracker = TargetPlayTracker("pi")
     private var quietAnswers = 0
+    private var looksNoted = 0L
 
-    fun noteWholeLook(looks: List<TargetLook>, why: String) = noted(tracker.noteWholeLook(looks, why).began, why)
+    fun noteWholeLook(why: String, look: () -> List<TargetLook>) =
+        newestOnly(why, look) { tracker.noteWholeLook(it, why) }
 
-    fun noteOne(state: TargetState) = noted(tracker.noteOne(state).began, "state of ${state.target.label}")
+    fun noteOne(why: String, look: () -> TargetLook) = newestOnly(why, look) { tracker.noteOne(it) }
 
-    private fun noted(began: List<TargetPlayBegan>, why: String) {
-        if (began.isEmpty()) return
-        synchronized(this) {
-            val added = journal.append(began)
-            log.append(added, orElse = ::rewrite)
-            added.forEach {
-                Diag.log(
-                    "targets",
-                    "dewidebug plays journal: #${it.seq} ${it.item.itemId} began playing on ${it.label} " +
-                        "(${it.targetId}) at ${it.atMs}; appended ($why) " +
-                        "[holds ${journal.size}, epoch ${journal.epoch}]",
-                )
+    /**
+     * The Pi's own look and a request of a phone can meet. [look] asks the players, so it runs outside the lock, and
+     * what was noted meanwhile is newer than what it saw. Noted after that, it would count both items a second time.
+     */
+    private fun <T> newestOnly(why: String, look: () -> T, note: (T) -> TargetPlaysNoted) {
+        repeat(LOOKS_AT_MOST) {
+            val before = synchronized(this) { looksNoted }
+            val seen = look()
+            synchronized(this) {
+                if (looksNoted == before) {
+                    looksNoted++
+                    return append(note(seen).began, why)
+                }
             }
-            prune()
         }
+        Diag.log("targets", "dewidebug plays journal: overtaken $LOOKS_AT_MOST times ($why); left to the next look")
+    }
+
+    private fun append(began: List<TargetPlayBegan>, why: String) {
+        if (began.isEmpty()) return
+        val added = journal.append(began)
+        log.append(added, orElse = ::rewrite)
+        added.forEach {
+            Diag.log(
+                "targets",
+                "dewidebug plays journal: #${it.seq} ${it.item.itemId} began playing on ${it.label} " +
+                    "(${it.targetId}) at ${it.atMs}; appended ($why) " +
+                    "[holds ${journal.size}, epoch ${journal.epoch}]",
+            )
+        }
+        prune()
     }
 
     @Synchronized
@@ -71,6 +89,7 @@ internal class PlayJournalKeeper private constructor(
     companion object {
         private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val QUIET_LOG_EVERY = 30
+        private const val LOOKS_AT_MOST = 3
 
         fun open(file: File, clock: () -> Long = System::currentTimeMillis): PlayJournalKeeper {
             val log = EpochLog(file, TargetPlayEntry.serializer(), "plays journal", ownerOnly = true)

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.parts
 
+import com.dewijones92.totum.browser.BrowserApp
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.JellyfinApi
@@ -49,6 +50,7 @@ internal class EverythingSetUp(fake: FakeAppContainer) : AppContainer by fake {
         lengths = VideoLengths(File(files, "lengths.json"), ask = { LengthCheck.Unknown("nobody is asked here") }),
     )
     override val phoneInbox: PhoneInboxHub = noPhones()
+    override val browser: BrowserApp = aBrowserCalled("com.example.not.installed")
     override val jellyfin: JellyfinApi = object : JellyfinApi {
         override suspend fun browse(parent: String?, start: Int): HomeAnswer<JellyfinListing> =
             HomeAnswer.Ok(JellyfinListing(title = "Jellyfin", items = emptyList()))

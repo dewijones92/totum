@@ -23,7 +23,9 @@ import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.iPlayerUrl
+import com.dewijones92.totum.jobs.BackgroundCheck
 import com.dewijones92.totum.jobs.JobOutcome
+import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.PeriodicJob
 import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.notifications.NoticeKey
@@ -115,14 +117,13 @@ class GroupNewsWorker(context: Context, params: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         val container = (applicationContext as TotumApplication).container
         return JOB.run(container.lastRuns) {
-            container.groupNews.check(container.sourceGroupStore.observeGroups().first())
-            JobOutcome.Done()
+            JobOutcome.Done(container.groupNews.check(container.sourceGroupStore.observeGroups().first()).inWords())
         }
     }
 
     companion object {
         private val JOB = PeriodicJob(
-            "group-news",
+            BackgroundCheck.GROUP_NEWS.job,
             Duration.ofMinutes(60),
             NetworkType.CONNECTED,
             skipsUnderInstrumentation = true,
@@ -131,5 +132,8 @@ class GroupNewsWorker(context: Context, params: WorkerParameters) : CoroutineWor
         fun schedule(context: Context) = JOB.schedule(context, GroupNewsWorker::class.java)
     }
 }
+
+internal fun LastRuns.groupsOnOpening(found: GroupNewsFound) =
+    lookedOnOpening(BackgroundCheck.GROUP_NEWS.job, found.inWords(), isNew = found.new.isNotEmpty())
 
 private const val TAG = "group"
