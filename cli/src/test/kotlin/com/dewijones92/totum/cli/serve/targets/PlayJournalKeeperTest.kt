@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.targets
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.data.targets.TargetLook
 import com.dewijones92.totum.data.targets.TargetPlayEntry
 import com.dewijones92.totum.data.targets.TargetPlayJournal
 import com.dewijones92.totum.data.targets.TargetState
@@ -27,6 +28,10 @@ class PlayJournalKeeperTest {
 
     private fun playing(id: String, target: Target = tv) =
         TargetState(target, entries = listOf(TargetEntry(podcastItem(id))), at = 0, playing = true)
+
+    private fun PlayJournalKeeper.noteOne(state: TargetState) = noteOne("a test") { state.toLook() }
+
+    private fun PlayJournalKeeper.noteWholeLook(looks: List<TargetLook>, why: String) = noteWholeLook(why) { looks }
 
     private fun ids(keeper: PlayJournalKeeper, after: Long = 0) = keeper.answer(after).plays.map { it.item.itemId }
 
@@ -65,6 +70,45 @@ class PlayJournalKeeperTest {
         keeper.noteWholeLook(listOf(playing("b").toLook()), "third")
 
         assertEquals(listOf("b"), ids(keeper))
+    }
+
+    @Test
+    fun `a look that a request overtook is taken again, so neither item is counted twice`() {
+        val keeper = open()
+        keeper.noteWholeLook(emptyList(), "first")
+        keeper.noteOne(playing("a"))
+
+        var plays = "a"
+        keeper.noteWholeLook("the Pi") {
+            listOf(playing(plays).toLook()).also {
+                if (plays == "a") {
+                    plays = "b"
+                    keeper.noteOne(playing("b"))
+                }
+            }
+        }
+        keeper.noteWholeLook(listOf(playing("b").toLook()), "the next one")
+
+        assertEquals(listOf("a", "b"), ids(keeper))
+    }
+
+    @Test
+    fun `a look at a device from before a request took hold does not make it forget what plays`() {
+        val keeper = open()
+        keeper.noteWholeLook(emptyList(), "first")
+
+        var held = emptyList<TargetLook>()
+        keeper.noteWholeLook("the Pi") {
+            held.also {
+                if (held.isEmpty()) {
+                    held = listOf(playing("a").toLook())
+                    keeper.noteOne(playing("a"))
+                }
+            }
+        }
+        keeper.noteWholeLook(held, "the next one")
+
+        assertEquals(listOf("a"), ids(keeper))
     }
 
     @Test

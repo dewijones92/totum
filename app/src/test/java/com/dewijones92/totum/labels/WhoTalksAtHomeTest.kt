@@ -5,8 +5,8 @@ import com.dewijones92.totum.common.SubtitleFormat
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.NotebookInMemory
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
-import com.dewijones92.totum.data.labels.voices.InMemoryVoicesNotes
 import com.dewijones92.totum.data.labels.voices.VoicesAnswer
 import com.dewijones92.totum.data.labels.voices.VoicesAsker
 import com.dewijones92.totum.data.labels.voices.VoicesNote
@@ -222,7 +222,7 @@ class WhoTalksAtHomeTest {
             }
         }
         val before = VoicesNotebook(mapOf("made-up-old" to VoicesNote(VoicesOutcome.SEVERAL, version = 1, at = 0)))
-        val notes = VoicesNotes(InMemoryVoicesNotes(before), io = beside)
+        val notes = VoicesNotes(NotebookInMemory(before), io = beside)
         val asker = VoicesAsker(notes, LabelBook(InMemoryItemLabelStore(), backgroundScope), sources)
 
         val queue = MutableStateFlow(QueueSnapshot(listOf(QueueEntry(episode))))
@@ -249,7 +249,7 @@ class WhoTalksAtHomeTest {
                 return AskOutcome.Failed("made up")
             }
         }
-        val notes = VoicesNotes(InMemoryVoicesNotes(), now, beside)
+        val notes = VoicesNotes(NotebookInMemory(VoicesNotebook()), now, beside)
         val book = LabelBook(InMemoryItemLabelStore(), backgroundScope)
         val queue = MutableStateFlow(QueueSnapshot(listOf(QueueEntry(video("made-up-000")))))
         val looks = MutableStateFlow(0)
@@ -278,7 +278,7 @@ class WhoTalksAtHomeTest {
 
     @Test
     fun `a refusal of YouTube is noted as it happens, also when it serves again before anybody looks`() = runTest {
-        val notes = VoicesNotes(InMemoryVoicesNotes(), io = StandardTestDispatcher(testScheduler))
+        val notes = VoicesNotes(NotebookInMemory(VoicesNotebook()), io = StandardTestDispatcher(testScheduler))
         val polite = Politeness()
         notes.noteRefusals(polite.refusals, backgroundScope, StandardTestDispatcher(testScheduler))
         delay(1.seconds)

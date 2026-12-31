@@ -5,6 +5,8 @@ import androidx.core.content.edit
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -70,11 +72,32 @@ class LastRuns(
 
     fun snapshot(): Map<String, LastRun> = all.value
 
+    fun observeAll(): StateFlow<Map<String, LastRun>> = all.asStateFlow()
+
     fun observe(name: String): Flow<LastRun?> = all.map { it[name] }.distinctUntilChanged()
 
     fun succeeded(name: String, detail: String = "") = record(name, true, detail)
 
     fun failed(name: String, reason: String) = record(name, false, reason)
+
+    /**
+     * What a look on opening the app [found]. Android can have started the app for the same check a moment ago: then
+     * this one sees nothing new, and would write that over what the check found.
+     */
+    fun lookedOnOpening(name: String, found: String, isNew: Boolean) {
+        val ago = get(name)?.takeIf { it.succeeded }?.let { now() - it.ranAtMs }
+        if (!isNew && ago != null && ago in 0 until SAME_LOOK_MS) {
+            return Diag.log("jobs", "dewidebug $name on opening: $found; the look ${ago}ms before it stays")
+        }
+        succeeded(name, found)
+    }
+
+    /** A check that was skipped looked at nothing, so it leaves the last one standing. */
+    fun note(name: String, outcome: JobOutcome) = when (outcome) {
+        is JobOutcome.Done -> succeeded(name, outcome.detail)
+        is JobOutcome.Failed -> failed(name, outcome.reason)
+        is JobOutcome.Skipped -> Diag.log("jobs", "$name skipped: ${outcome.why}")
+    }
 
     private fun record(name: String, succeeded: Boolean, detail: String) {
         val at = now()
@@ -88,6 +111,10 @@ class LastRuns(
                 "[previous=${before?.let { if (it.succeeded) "ok" else "failed" } ?: "never ran"} " +
                 "lastSucceeded=${run.lastSucceededAtMs ?: "never"}]",
         )
+    }
+
+    private companion object {
+        const val SAME_LOOK_MS = 10 * MS_PER_MINUTE
     }
 }
 

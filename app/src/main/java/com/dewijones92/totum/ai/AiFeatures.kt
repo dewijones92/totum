@@ -7,6 +7,7 @@ import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.data.ai.AiTasks
 import com.dewijones92.totum.data.ai.HttpAiJobs
 import com.dewijones92.totum.data.ask.AskOutcome
+import com.dewijones92.totum.data.ask.WhoseWords
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.digest.DigestService
@@ -50,7 +51,7 @@ class AiFeatures(
             return AiFeatures(
                 SpoilerShield(
                     store = InMemoryShieldStore(),
-                    check = { AskOutcome.Failed("no home server in this container") },
+                    check = { AskOutcome.Failed("no home server in this container", WhoseWords.Totums) },
                     watched = { false },
                     scope = scope,
                 ),
@@ -115,7 +116,7 @@ internal fun aiFeaturesOf(
             val jobs = homeAiJobs(c, client)
             if (jobs == null) {
                 Diag.warn("spoiler", "no home server is set up, so ${batch.size} title(s) cannot be checked")
-                AskOutcome.Failed("❌ No home server")
+                AskOutcome.Failed("❌ No home server", WhoseWords.Totums)
             } else {
                 jobs.run(
                     AiTasks.SPOILER,

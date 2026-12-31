@@ -15,13 +15,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.jobs.LastRuns
+import com.dewijones92.totum.labels.LabelsWhileCharging
 import com.dewijones92.totum.settings.AppPreferences
 
 internal val EXPLORE_CAPS = listOf(0, 3, 5, 10)
 internal const val EXPLORE_CAP_TAG = "exploreCap"
 
 @Composable
-internal fun FeedAndQueueSettings(settings: AppPreferences.Settings, prefs: AppPreferences, lastRuns: LastRuns) {
+internal fun FeedAndQueueSettings(
+    settings: AppPreferences.Settings,
+    prefs: AppPreferences,
+    lastRuns: LastRuns,
+    labels: LabelsWhileCharging?,
+) {
     SectionTitle(stringResource(R.string.settings_feed_section))
     AnchoredRow(SettingsRow.FEED_HIDDEN) {
         SwitchRow(
@@ -31,14 +37,7 @@ internal fun FeedAndQueueSettings(settings: AppPreferences.Settings, prefs: AppP
             onCheckedChange = prefs::setFeedHiddenUntilAsked,
         )
     }
-    AnchoredRow(SettingsRow.ASK_WHO_TALKS) {
-        SwitchRow(
-            label = stringResource(R.string.settings_ask_who_talks),
-            summary = stringResource(R.string.settings_ask_who_talks_summary),
-            checked = settings.askWhoTalks,
-            onCheckedChange = prefs::setAskWhoTalks,
-        )
-    }
+    LabelsSettings(settings, prefs, labels)
     SectionTitle(stringResource(R.string.settings_queue_section))
     AnchoredRow(SettingsRow.REWIND) {
         SwitchRow(

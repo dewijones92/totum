@@ -95,6 +95,7 @@ interface AppPreferences {
     fun setShuffleRandomStarts(randomStarts: Boolean)
     fun setCopyHomeOnWifi(enabled: Boolean)
     fun setAskWhoTalks(enabled: Boolean)
+    fun setLabelsWhileCharging(enabled: Boolean)
 
     fun setSharePlaylists(enabled: Boolean)
     fun setPlaybackMode(mode: PlaybackMode)
@@ -183,6 +184,8 @@ interface AppPreferences {
         val copyHomeOnWifi: Boolean = false,
         /** The AI at home may read short pieces of transcripts, to tell whether several people talk (ADR 343). */
         val askWhoTalks: Boolean = true,
+        /** Descriptions and more transcripts are read while it charges and nobody uses it (ADR 343). */
+        val labelsWhileCharging: Boolean = true,
         val sharePlaylists: Boolean = true,
         /**
          * Which items feeds show, by progress. Global rather than per-feed: "hide what I have
@@ -272,6 +275,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             shuffleRandomStarts = prefs.getBoolean(KEY_SHUFFLE_RANDOM_STARTS, false),
             copyHomeOnWifi = prefs.getBoolean(KEY_COPY_HOME_ON_WIFI, false),
             askWhoTalks = prefs.getBoolean(KEY_ASK_WHO_TALKS, true),
+            labelsWhileCharging = prefs.getBoolean(KEY_LABELS_WHILE_CHARGING, true),
             sharePlaylists = prefs.getBoolean(KEY_SHARE_PLAYLISTS, true),
             playbackMode = prefs.getString(KEY_PLAYBACK_MODE, null)
                 ?.let { name -> runCatching { PlaybackMode.valueOf(name) }.getOrNull() }
@@ -412,6 +416,11 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
 
     override fun setAskWhoTalks(enabled: Boolean): Unit =
         change("askWhoTalks", enabled, { putBoolean(KEY_ASK_WHO_TALKS, enabled) }) { it.copy(askWhoTalks = enabled) }
+
+    override fun setLabelsWhileCharging(enabled: Boolean): Unit =
+        change("labelsWhileCharging", enabled, { putBoolean(KEY_LABELS_WHILE_CHARGING, enabled) }) {
+            it.copy(labelsWhileCharging = enabled)
+        }
 
     override fun setCopyHomeOnWifi(enabled: Boolean): Unit =
         change("copyHomeOnWifi", enabled, { putBoolean(KEY_COPY_HOME_ON_WIFI, enabled) }) {
@@ -583,6 +592,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         const val KEY_SHUFFLE_RANDOM_STARTS = "shuffle_random_starts"
         const val KEY_COPY_HOME_ON_WIFI = "copy_home_on_wifi"
         const val KEY_ASK_WHO_TALKS = "ask_who_talks"
+        const val KEY_LABELS_WHILE_CHARGING = "labels_while_charging"
         const val KEY_SHARE_PLAYLISTS = "share_playlists"
         const val KEY_MEDIA_FILTER = "media_filter"
         const val KEY_SKIP_CATEGORIES = "skip_categories"
@@ -641,6 +651,7 @@ class InMemoryAppPreferences : AppPreferences {
     override fun setCopyHomeOnWifi(enabled: Boolean) = _settings.update { it.copy(copyHomeOnWifi = enabled) }
 
     override fun setAskWhoTalks(enabled: Boolean) = _settings.update { it.copy(askWhoTalks = enabled) }
+    override fun setLabelsWhileCharging(enabled: Boolean) = _settings.update { it.copy(labelsWhileCharging = enabled) }
 
     override fun setSharePlaylists(enabled: Boolean) = _settings.update { it.copy(sharePlaylists = enabled) }
     override fun setSkipCategories(categories: Set<SkipCategory>) =

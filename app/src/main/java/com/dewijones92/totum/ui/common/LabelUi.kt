@@ -80,6 +80,7 @@ private fun VoicesOutcome.why(): Int? = when (this) {
     VoicesOutcome.NO_TRANSCRIPT -> R.string.label_why_no_transcript
     VoicesOutcome.NO_TRANSCRIPT_YET -> R.string.label_why_no_transcript_yet
     VoicesOutcome.TRANSCRIPT_NOT_FETCHED -> R.string.label_why_transcript_later
+    VoicesOutcome.NO_ANSWER -> R.string.label_why_no_answer
     VoicesOutcome.SECTIONS_NOT_FETCHED -> R.string.label_why_adverts_later
 }
 

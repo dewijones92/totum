@@ -265,6 +265,11 @@ internal enum class SettingsRow(
         R.string.settings_check_content_summary,
         "refresh new episodes uploads",
     ),
+    BACKGROUND_CHECKS(
+        R.string.settings_checks,
+        R.string.settings_diagnostics_section,
+        keywords = "background last looked uploads groups pictures wifi",
+    ),
     SEND_DIAGNOSTICS(
         R.string.settings_diagnostics_send,
         R.string.settings_diagnostics_section,
@@ -317,5 +322,11 @@ internal enum class SettingsRow(
         R.string.settings_feed_section,
         R.string.settings_ask_who_talks_summary,
         "label conversation interview several people monologue transcript ai home server",
+    ),
+    LABELS_WHILE_CHARGING(
+        R.string.settings_labels_charging,
+        R.string.settings_feed_section,
+        R.string.settings_labels_charging_summary,
+        "label conversation clip shorts night charger battery description transcript",
     ),
 }

@@ -58,8 +58,9 @@ import com.dewijones92.totum.data.home.PiKnowledge
 import com.dewijones92.totum.data.importexport.OpmlExporter
 import com.dewijones92.totum.data.importexport.SubscriptionImportParser
 import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.NotebookInMemory
 import com.dewijones92.totum.data.labels.fake.InMemoryItemLabelStore
-import com.dewijones92.totum.data.labels.voices.InMemoryVoicesNotes
+import com.dewijones92.totum.data.labels.voices.VoicesNotebook
 import com.dewijones92.totum.data.labels.voices.VoicesNotes
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
@@ -676,7 +677,7 @@ class FakeAppContainer(
     }
     override val groupDownloads: GroupDownloads = GroupDownloads(null, applicationScope)
     override val labelBook: LabelBook by lazy { LabelBook(InMemoryItemLabelStore(), applicationScope) }
-    override val voicesNotes: VoicesNotes by lazy { VoicesNotes(InMemoryVoicesNotes()) }
+    override val voicesNotes: VoicesNotes by lazy { VoicesNotes(NotebookInMemory(VoicesNotebook())) }
     override val albumYears: AlbumYears by lazy { AlbumYears(musicCatalogue, applicationScope, null) }
     override val stars: Stars by lazy {
         Stars(localPlaylistStore) { id, title, liked -> musicFavourites.setSongLiked(id, title, liked) }
