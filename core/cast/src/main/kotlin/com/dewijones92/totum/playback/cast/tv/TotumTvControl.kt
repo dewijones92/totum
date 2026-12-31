@@ -152,6 +152,9 @@ public class TotumTvControl private constructor(
         private const val LOOK_AGAIN_MS = 50L
         public const val SILENT: String = "it does not answer. Open Totum TV on the TV, and try again"
 
+        private const val NOTHING_GETS_THROUGH: String = "it is on this Wi-Fi, but nothing gets through to it. " +
+            "This Wi-Fi keeps devices apart, as guest networks do, or the TV was just switched off"
+
         private val here get() = DeviceWord.thisDevice
         private val notPaired get() = "$here is not paired with it. Tap it again, and type the PIN it shows"
         private val clockBehind get() =
@@ -170,6 +173,10 @@ public class TotumTvControl private constructor(
             TvRefusal.CLOCK_BEHIND -> clockBehind
             TvRefusal.NOT_UNDERSTOOD -> "it did not understand $here. Is Totum up to date on both?"
         }
+
+        /** [isHeard]: the TV announces itself on this network right now, and is not only remembered. */
+        public fun wordsFor(silent: TvAnswer.Silent, isHeard: Boolean): String =
+            if (isHeard && silent.outOfReach) NOTHING_GETS_THROUGH else SILENT
 
         private fun tooMany(waitS: Int) = "too many wrong PINs. Try again in $waitS seconds"
 

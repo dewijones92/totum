@@ -3,7 +3,10 @@ package com.dewijones92.totum.cast
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
@@ -11,6 +14,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.cast.tv.StayChoice
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.targets.PhoneRun
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -59,6 +63,7 @@ class AnItemForASlowTvTest {
     private inner class Rig(private val test: TestScope) {
         val playback = FakePlaybackController().apply { nearbyAnswersAtOnce = false }
         val played = mutableListOf<String>()
+        val playedRuns = mutableListOf<Pair<List<String>, String>>()
         val pairedTvs = PairedTvsInMemory("phone-1", "A phone").apply { keep("tv-1", "a secret", StayChoice.MINE) }
         val operations = Operations()
         var phoneSelected = 0
@@ -81,6 +86,7 @@ class AnItemForASlowTvTest {
             playbackController = playback,
             selectPhoneTarget = { phoneSelected++ },
             playOnPhone = { played += it.item.id.value },
+            playRunOnPhone = { run -> playedRuns += run.items.map { it.item.id.value } to run.start.item.id.value },
             ports = DeviceSendPorts(
                 starts,
                 operations = operations,
@@ -379,6 +385,20 @@ class AnItemForASlowTvTest {
     }
 
     @Test
+    fun `an item whose address only its play handle knows is sent as well`() = rigged {
+        val film = PlayableItem(
+            film("a").copy(mediaUrl = null),
+            PlayHandle.Video(HttpUrl.of("https://example.com/watch/a")),
+        )
+
+        controller.connect(totumTv, film)
+        waits(1_000)
+        answers(totumTv)
+
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
     fun `a Totum TV that is found and does not come says why, and plays nothing`() = rigged {
         val why = "❌ Totum TV: it does not answer. Open Totum TV on the TV, and try again"
         chooses("a", on = totumTv)
@@ -614,6 +634,38 @@ class AnItemForASlowTvTest {
         theChromecastConnects("Slow TV")
 
         assertEquals(listOf("a"), played)
+    }
+
+    private fun aRunFrom(id: String): PhoneRun {
+        val items = listOf("a", "b", "c").map { film(it).toPlayableOrNull()!! }
+        return PhoneRun(items, items.single { it.item.id.value == id }, group = null)
+    }
+
+    @Test
+    fun `all that was chosen with an item plays, from that item, also when the TV failed at first`() = rigged {
+        val run = aRunFrom("b")
+        controller.connect(slowTv, run.start, run)
+        waits(1_000)
+        playback.nearbyFails(slowTv, "❌ Slow TV: could not reach Slow TV")
+        waits(1_000)
+        controller.sends.tryAgain(starts.toSay.value!!)
+        waits(1_000)
+        answers()
+
+        assertEquals(listOf(listOf("a", "b", "c") to "b"), playedRuns)
+        assertEquals(emptyList<String>(), played)
+    }
+
+    @Test
+    fun `an item chosen after such a run for the same slow TV plays alone`() = rigged {
+        val run = aRunFrom("b")
+        controller.connect(slowTv, run.start, run)
+        waits(1_000)
+        chooses("b")
+        answers()
+
+        assertEquals(listOf("b"), played)
+        assertEquals(emptyList<Pair<List<String>, String>>(), playedRuns)
     }
 
     @Test

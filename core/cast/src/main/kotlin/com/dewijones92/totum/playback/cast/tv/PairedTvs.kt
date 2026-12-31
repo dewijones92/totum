@@ -31,7 +31,15 @@ public abstract class PairedTvs(private val clock: () -> Long) {
 
     public abstract fun remember(tv: RememberedTv)
 
-    public abstract fun forget(tvId: String)
+    protected abstract fun erase(tvId: String)
+
+    /** What is kept about a TV when it is forgotten, too. */
+    public abstract val notes: TvNotes
+
+    public fun forget(tvId: String) {
+        notes.isForgotten(tvId)
+        erase(tvId)
+    }
 
     public fun secretFor(tvId: String): String? = known(tvId)?.secret
 
@@ -83,6 +91,7 @@ public class PairedTvsInMemory(
 ) : PairedTvs(clock) {
     private val tvs = ConcurrentHashMap<String, PairedTv>()
     private val places = ConcurrentHashMap<String, RememberedTv>()
+    override val notes: TvNotes = TvNotesInMemory()
 
     override fun read(tvId: String): PairedTv? = tvs[tvId]
 
@@ -90,7 +99,7 @@ public class PairedTvsInMemory(
         tvs[tvId] = tv
     }
 
-    override fun forget(tvId: String) {
+    override fun erase(tvId: String) {
         tvs.remove(tvId)
         places.remove(tvId)
     }

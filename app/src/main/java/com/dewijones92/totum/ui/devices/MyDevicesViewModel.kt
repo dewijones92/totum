@@ -206,14 +206,20 @@ class MyDevicesViewModel(
                     told.update { it.copy(known = it.known - id) }
                 }
                 is HomeAnswer.No -> {
+                    val reason = laterFor(id).takeIf { answer.unreachable } ?: answer.reason
                     if (answer.unreachable || answer.httpCode == HTTP_UNAUTHORIZED) noUseGoingOn = answer
-                    firstReason = firstReason ?: answer.reason
-                    change { it.copy(ending = it.ending - id, stayed = it.stayed + (id to answer.reason)) }
+                    firstReason = firstReason ?: reason
+                    change { it.copy(ending = it.ending - id, stayed = it.stayed + (id to reason)) }
                 }
             }
         }
         Diag.log(TAG, "dewidebug asked for ${ids.size} sign-out(s): ${firstReason ?: "all gone"}")
         return firstReason
+    }
+
+    private fun laterFor(id: String): String? {
+        val isTv = (shown.value as? UiState.Listed)?.others.orEmpty().any { it.id == id && it.isTv }
+        return if (isTv) mine.signOutTvLater(id) else null
     }
 
     private fun list(found: List<SignedInDevice>) {

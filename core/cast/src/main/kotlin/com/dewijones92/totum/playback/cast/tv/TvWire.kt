@@ -17,6 +17,7 @@ public object TvWire {
     internal const val PAIR_FINISH = "/totum-tv/pair/finish"
     internal const val ONCE = "/totum-tv/once"
     internal const val COME = "/totum-tv/come"
+    internal const val HOME = "/totum-tv/home"
     internal const val SIGNATURE = "&sig="
     internal const val STAY = "stay"
 
@@ -42,7 +43,14 @@ public object TvWire {
 }
 
 @Serializable
-public data class TvAbout(val id: String, val name: String, val version: Int = 1, val oldest: Int = 1)
+public data class TvAbout(
+    val id: String,
+    val name: String,
+    val version: Int = 1,
+    val oldest: Int = 1,
+    /** It can be let in to play from the home server with no phone there. */
+    val home: Boolean = false,
+)
 
 @Serializable
 internal data class TvPairingOffer(val attempt: String, val salt: String, val key: String)

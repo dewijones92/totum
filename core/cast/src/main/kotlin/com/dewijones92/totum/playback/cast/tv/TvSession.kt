@@ -23,7 +23,20 @@ public class TvTimings(
     public val reportMs: Long = 1_000L,
     public val retryMs: Long = 1_000L,
     public val lostAfterMs: Long = 60_000L,
-)
+    /** Each try that fails waits twice as long as the one before it, up to this. */
+    public val longestRetryMs: Long = retryMs,
+    public val reportsWhenIdle: Boolean = true,
+) {
+    public companion object {
+        /** The home server is far away and the TV may be on all day, so a silence only means trying less often. */
+        public val HOME: TvTimings = TvTimings(
+            reportMs = 5_000L,
+            lostAfterMs = Long.MAX_VALUE,
+            longestRetryMs = 60_000L,
+            reportsWhenIdle = false,
+        )
+    }
+}
 
 @Serializable
 internal data class TvPhoneNow(
@@ -62,7 +75,7 @@ internal enum class TvOver { LEFT, LOST, SENT_AWAY }
 
 internal class TvSession(
     private val line: TvLine,
-    private val player: TvPlayer,
+    val player: TvPlayer,
     private val timings: TvTimings,
     private val clock: () -> Long,
     private val onChange: () -> Unit,
@@ -70,6 +83,10 @@ internal class TvSession(
 ) {
     val phoneId: String get() = line.phoneId
     val phone: String get() = line.phone
+    val homeKey: HomeKey? get() = line.homeKey
+
+    @Volatile var inTouch: Boolean = false
+        private set
 
     @Volatile var phoneNow: TvPhoneNow? = null
         private set
@@ -86,6 +103,9 @@ internal class TvSession(
     /** Somebody did something since this was last put back: on the phone, or with the remote. */
     val asked = AtomicBoolean()
 
+    /** The remote paused it here, and nobody else has said play or pause since: so the remote may play it on here. */
+    @Volatile var isPausedHere: Boolean = false
+
     private val over = AtomicBoolean()
     private val reportWaits = AtomicBoolean()
     private val desk = Executors.newSingleThreadScheduledExecutor { r ->
@@ -97,9 +117,15 @@ internal class TvSession(
     @Volatile private var heardAtMs = clock()
 
     private var after: Long? = null
+    private var failuresInARow = 0
 
-    fun start() {
-        Thread(::follow, "tv-follow").apply { isDaemon = true }.start()
+    /** [after] says goodbye first: one that came later than this hello would not count. */
+    fun start(after: TvSession? = null) {
+        val follow = Runnable {
+            after?.desk?.awaitTermination(GOODBYE_MS, TimeUnit.MILLISECONDS)
+            follow()
+        }
+        Thread(follow, "tv-follow").apply { isDaemon = true }.start()
         desk.scheduleWithFixedDelay(::beat, timings.reportMs, timings.reportMs, TimeUnit.MILLISECONDS)
     }
 
@@ -155,12 +181,14 @@ internal class TvSession(
 
     private fun heard(answer: UpnpAnswer) {
         heardAtMs = clock()
+        failuresInARow = 0
+        isInTouch(true)
         try {
             if (greeted) {
                 TvWire.json.decodeFromString<List<TvNumbered>>(answer.body).forEach(::obey)
             } else {
                 val said = TvWire.json.decodeFromString<TvHelloAnswer>(answer.body)
-                if (after == null) after = said.after
+                after = minOf(after ?: said.after, said.after)
                 phoneNow = said.now
                 greeted = true
                 Diag.log(TAG, "dewidebug ${line.inLogs} answered the hello [after=$after]")
@@ -178,6 +206,7 @@ internal class TvSession(
         after = numbered.n
         val command = numbered.command
         Diag.log(TAG, "dewidebug #${numbered.n} from ${line.inLogs}: ${command.what} [load=${command.load}]")
+        if (command.what in PLAYS_OR_NOT) isPausedHere = false
         when (command.what) {
             "load" -> load(command)
             "play" -> player.play()
@@ -206,6 +235,7 @@ internal class TvSession(
             command.rate,
             command.title,
             playWhatYouCan = command.anyway,
+            home = line.homeKey,
         )
         loaded = load
         if (address == null) {
@@ -219,7 +249,10 @@ internal class TvSession(
     }
 
     private fun beat() {
-        if (clock() - heardAtMs >= timings.lostAfterMs) finish(TvOver.LOST) else report()
+        when {
+            clock() - heardAtMs >= timings.lostAfterMs -> finish(TvOver.LOST)
+            timings.reportsWhenIdle || loaded != null -> report()
+        }
     }
 
     private fun report() {
@@ -247,10 +280,24 @@ internal class TvSession(
         onChange()
     }
 
-    private fun pauseBeforeTrying() = Thread.sleep(timings.retryMs)
+    private fun pauseBeforeTrying() {
+        isInTouch(false)
+        val waitMs = timings.retryMs shl failuresInARow.coerceAtMost(MOST_DOUBLED)
+        failuresInARow++
+        Thread.sleep(waitMs.coerceAtMost(timings.longestRetryMs))
+    }
+
+    private fun isInTouch(now: Boolean) {
+        if (inTouch == now) return
+        inTouch = now
+        onChange()
+    }
 
     private companion object {
         const val TAG = "tv-receiver"
+        val PLAYS_OR_NOT = setOf("load", "play", "pause", "stop")
         const val PERCENT = 100
+        const val MOST_DOUBLED = 10
+        const val GOODBYE_MS = 30_000L
     }
 }

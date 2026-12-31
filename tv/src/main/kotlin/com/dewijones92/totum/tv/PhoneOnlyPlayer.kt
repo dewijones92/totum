@@ -16,9 +16,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.extractors.totumExtractors
 import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.tv.HomeKey
 import com.dewijones92.totum.playback.cast.tv.TvLoad
 import okhttp3.OkHttpClient
 import java.io.IOException
@@ -28,7 +30,7 @@ import java.util.concurrent.TimeUnit
 internal fun phoneOnlyPlayer(
     context: Context,
     decoders: RenderersFactory,
-    phone: () -> String?,
+    phone: () -> WhereFrom?,
 ): ExoPlayer = ExoPlayer.Builder(context, decoders)
     .setMediaSourceFactory(filesFrom(phoneOnly(phone)))
     .setLoadControl(
@@ -64,14 +66,21 @@ internal class AnyWebAddress {
     }
 }
 
+/** The one place that a load may be fetched from. What opens home is said there and nowhere else. */
+internal class WhereFrom(val authority: String?, val home: HomeKey?)
+
 internal class NotFromThePhone(host: String?) : IOException("not an address of the phone: $host")
 
 @OptIn(UnstableApi::class)
-private fun phoneOnly(phone: () -> String?): DataSource.Factory {
+private fun phoneOnly(phone: () -> WhereFrom?): DataSource.Factory {
     val client = client().followRedirects(false).followSslRedirects(false).build()
     return ResolvingDataSource.Factory(OkHttpDataSource.Factory(client)) { asked ->
-        if (asked.uri.encodedAuthority != phone()) throw NotFromThePhone(asked.uri.host)
-        asked
+        val from = phone()
+        if (from?.authority == null || asked.uri.encodedAuthority != from.authority) {
+            throw NotFromThePhone(asked.uri.host)
+        }
+        val key = from.home?.takeIf { asked.uri.toString().startsWith("${it.address}/") }
+        if (key == null) asked else asked.withAdditionalHeaders(mapOf(HomeServerAuth.HEADER to key.token))
     }
 }
 

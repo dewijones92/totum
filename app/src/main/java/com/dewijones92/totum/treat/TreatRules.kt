@@ -44,7 +44,7 @@ object TreatRules {
         else -> false
     }
 
-    fun canBeChosen(state: TargetState): Boolean = state.target.kind != TargetKind.PHONE && state.target.kind.hasPicture
+    fun canBeChosen(state: TargetState): Boolean = state.target.kind != TargetKind.PHONE && state.target.showsPictures
 
     fun minutesLeft(leftMs: Long): Int = ((leftMs + MS_PER_MINUTE - 1) / MS_PER_MINUTE).toInt().coerceAtLeast(0)
 

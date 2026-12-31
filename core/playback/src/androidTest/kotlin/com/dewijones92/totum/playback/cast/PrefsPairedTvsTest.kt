@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.playback.cast.tv.PlaysFrom
 import com.dewijones92.totum.playback.cast.tv.RememberedTv
 import com.dewijones92.totum.playback.cast.tv.StayChoice
 import com.dewijones92.totum.playback.cast.tv.TvStay
@@ -45,6 +46,22 @@ class PrefsPairedTvsTest {
         assertEquals(emptyList<RememberedTv>(), openedAgain().remembered())
         assertEquals(null, openedAgain().secretFor("visited"))
         assertEquals(setOf("tv_mine", "stay_mine"), prefs.all.keys)
+    }
+
+    @Test
+    fun whatIsNotedOutlivesTheAppAndWhatIsOwedOutlivesTheTv() {
+        openedAgain().keep("tv", "a secret", StayChoice.MINE)
+        openedAgain().notes.went("tv", PlaysFrom.HOME)
+        openedAgain().notes.wasLetIn("tv")
+        assertEquals(PlaysFrom.HOME, openedAgain().notes.lastWay("tv"))
+        assertEquals(emptySet<String>(), openedAgain().notes.owed())
+
+        openedAgain().forget("tv")
+
+        assertEquals(null, openedAgain().notes.lastWay("tv"))
+        assertEquals(setOf("tv"), openedAgain().notes.owed())
+        openedAgain().notes.wasSignedOut("tv")
+        assertEquals(emptySet<String>(), prefs.all.keys)
     }
 
     @Test

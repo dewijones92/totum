@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.edit
@@ -9,6 +10,8 @@ import com.dewijones92.totum.playback.cast.tv.PairedTv
 import com.dewijones92.totum.playback.cast.tv.PairedTvs
 import com.dewijones92.totum.playback.cast.tv.RememberedTv
 import com.dewijones92.totum.playback.cast.tv.StayChoice
+import com.dewijones92.totum.playback.cast.tv.TvNote
+import com.dewijones92.totum.playback.cast.tv.TvNotes
 import com.dewijones92.totum.playback.cast.tv.TvStay
 import java.util.UUID
 
@@ -18,6 +21,8 @@ public class PrefsPairedTvs(
     clock: () -> Long = System::currentTimeMillis,
 ) : PairedTvs(clock) {
     private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+
+    override val notes: TvNotes = PrefsTvNotes(prefs)
 
     override val phoneId: String
         get() = synchronized(PrefsPairedTvs) {
@@ -47,7 +52,7 @@ public class PrefsPairedTvs(
         putString(SAID + tvId, tv.said?.name)
     }
 
-    override fun forget(tvId: String) {
+    override fun erase(tvId: String) {
         prefs.edit {
             remove(TV + tvId)
             remove(PLACE + tvId)
@@ -81,4 +86,20 @@ public class PrefsPairedTvs(
         const val PLACE_PARTS = 3
         const val TAG = "tv-receiver"
     }
+}
+
+private class PrefsTvNotes(private val prefs: SharedPreferences) : TvNotes() {
+    override fun note(what: TvNote, tvId: String, said: String?): Unit = prefs.edit {
+        if (said == null) remove(what.key + tvId) else putString(what.key + tvId, said)
+    }
+
+    override fun noted(what: TvNote): Map<String, String> = prefs.all.filterKeys { it.startsWith(what.key) }
+        .entries.associate { (key, said) -> key.removePrefix(what.key) to said.toString() }
+
+    private val TvNote.key: String
+        get() = when (this) {
+            TvNote.LET_IN -> "let_in_"
+            TvNote.OWED -> "owed_"
+            TvNote.LAST_WAY -> "last_way_"
+        }
 }

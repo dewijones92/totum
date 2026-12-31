@@ -228,6 +228,7 @@ dependencies {
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(testFixtures(project(":core:data")))
+  testImplementation(testFixtures(project(":core:cast")))
   // The fast player path is HTTP-shaped, so its tests drive a real InnerTubeClient against a
   // local server rather than faking the client and proving nothing about the parsing.
   testImplementation(libs.okhttp.mockwebserver)

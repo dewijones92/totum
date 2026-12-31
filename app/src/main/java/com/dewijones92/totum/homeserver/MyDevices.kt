@@ -24,6 +24,8 @@ class MyDevices(
     val seen: SeenSignIns,
     val labels: DeviceLabelStore,
     val words: PrivateDeviceWords = PrivateDeviceWords { labels.labels.value.words },
+    /** For a TV that is to be signed out while the server does not answer. Says to the person what comes of it. */
+    val signOutTvLater: (id: String) -> String? = { null },
 )
 
 /** The sign-ins that were on the page before, or null when it was never opened: nothing is new to a first look. */

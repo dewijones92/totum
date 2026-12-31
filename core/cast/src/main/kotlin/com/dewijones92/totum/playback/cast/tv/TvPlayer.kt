@@ -13,6 +13,7 @@ public data class TvLoad(
     val mime: String? = null,
     val anyAddress: Boolean = false,
     val playWhatYouCan: Boolean = false,
+    val home: HomeKey? = null,
 )
 
 public data class TvPlayerNow(

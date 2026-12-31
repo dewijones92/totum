@@ -49,6 +49,8 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbyDropdownItems
+import com.dewijones92.totum.ui.cast.NearbyPick
+import com.dewijones92.totum.ui.cast.eachDeviceOnce
 import com.dewijones92.totum.ui.cast.rememberVpnSearchGuard
 
 private data class PlayOnRowState(
@@ -154,8 +156,14 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
     val doing = doingLines(state.listed)
     val chipStates = stateLines(state.listed)
     var open by remember { mutableStateOf(false) }
+    val once = eachDeviceOnce(state.nearby, state.options, state.nearbyDevices)
+    val currentId = current.id.takeIf { state.castingTo == null || state.selected != null }
     val vpnActive = state.nearby?.vpnActive?.collectAsStateWithLifecycle()?.value == true
     val searchGuard = rememberVpnSearchGuard("play-on-row", vpnActive) { open = true }
+    val close = {
+        open = false
+        searchGuard.onClosed()
+    }
     Box {
         TargetChip(
             label = stringResource(R.string.play_on_current, chipLabel),
@@ -168,15 +176,12 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
         )
         DropdownMenu(
             expanded = open,
-            onDismissRequest = {
-                open = false
-                searchGuard.onClosed()
-            },
+            onDismissRequest = close,
         ) {
             PlayOnMenuItems(
-                options = state.options,
+                options = once.fromHome,
                 colours = state.colours,
-                currentId = current.id.takeIf { state.castingTo == null || state.selected != null },
+                currentId = currentId,
                 doing = doing,
                 onSwitchOff = {
                     open = false
@@ -184,30 +189,36 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
                     state.targets.switchOffFromAList(it)
                 },
             ) { option ->
-                open = false
-                searchGuard.onClosed()
+                close()
                 if (option.isPhone && state.nearbyConnected != null) state.nearby?.disconnect()
                 state.targets.choose(option)
             }
             state.address?.let {
                 AddBrowserEntry({
-                    open = false
-                    searchGuard.onClosed()
+                    close()
                     onAddBrowser()
                 })
             }
             val vpnBlocking = state.nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
             NearbyDropdownItems(
-                devices = state.nearbyDevices,
+                rows = once.nearby,
                 connectedName = state.nearbyConnected,
-                isPaired = { state.nearby?.isPaired(it) == true },
                 showDivider = true,
+                pick = NearbyPick(
+                    nearby = state.nearby,
+                    chosenAtHome = currentId,
+                    onHome = {
+                        close()
+                        state.targets.choose(it)
+                    },
+                    onPhone = {
+                        close()
+                        state.nearby?.connect(it)
+                    },
+                    onLetIn = close,
+                ),
                 vpnBlocking = vpnBlocking,
-            ) { device ->
-                open = false
-                searchGuard.onClosed()
-                state.nearby?.connect(device)
-            }
+            )
         }
     }
 }

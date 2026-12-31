@@ -106,6 +106,7 @@ class TargetsRepository(
     private val phonePicked: () -> Unit = {},
     private val karaoke: KaraokeOnDevices = KaraokeOnDevices(),
     val wakes: Wakes = Wakes(),
+    val soundOnly: SoundOnlyQuestion = SoundOnlyQuestion(),
     working: CoroutineDispatcher = Dispatchers.Default,
 ) : QueueDestination, TargetDeck {
 
@@ -161,16 +162,21 @@ class TargetsRepository(
         found.takeIf { atHome }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    val options: StateFlow<List<PlayOnOption>> = combine(live, homeNow) { states, atHome ->
-        PlayOn.options(states, atHome)
+    private val answering = MutableStateFlow(false)
+
+    /** Whether the home server answers, on any network. */
+    val homeAnswers: StateFlow<Boolean> = answering.asStateFlow()
+
+    val options: StateFlow<List<PlayOnOption>> = combine(live, homeNow, answering) { states, atHome, answers ->
+        PlayOn.options(states, atHome, answers)
     }.stateIn(scope, SharingStarted.Eagerly, PlayOn.options(emptyList(), false))
 
     val selected: StateFlow<String?> = combine(chosen, options) { last, offered ->
         PlayOn.destination(last, offered)
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    val playingOn: StateFlow<Map<String, Target>> = combine(live, homeNow) { states, atHome ->
-        if (atHome) PlayOn.playingNow(states) else emptyMap()
+    val playingOn: StateFlow<Map<String, Target>> = combine(live, homeNow, answering) { states, atHome, answers ->
+        PlayOn.playingNow(PlayOn.reachable(states, atHome, answers))
     }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     private val chosenColours = MutableStateFlow(colourStore.load())
@@ -248,7 +254,9 @@ class TargetsRepository(
         select(null)
     }
 
-    private fun destinationNow(): String? = PlayOn.destination(chosen.value, PlayOn.options(live.value, homeNow.value))
+    private fun offeredNow() = PlayOn.options(live.value, homeNow.value, answering.value)
+
+    private fun destinationNow(): String? = PlayOn.destination(chosen.value, offeredNow())
 
     fun troubleLine(state: TargetState): String? {
         val trouble = state.trouble
@@ -327,6 +335,7 @@ class TargetsRepository(
                 troubleFromRead = true
                 failures++
                 noteOutage()
+                if (failures >= HOME_LOST_AFTER) answering.value = false
                 if (failures >= HOME_LOST_AFTER && homeNow.value) {
                     Diag.log("targets", "home server not answering for $failures reads in a row; no longer at home")
                     homeNow.value = false
@@ -564,6 +573,7 @@ class TargetsRepository(
         placesToSend?.of(items, starting)
 
     private fun markHome(why: String) {
+        answering.value = true
         val metered = !unmetered()
         val now = PlayOn.atHome(homeServerAnswered = true, onUnmeteredNetwork = !metered)
         if (now != homeNow.value) {
@@ -578,7 +588,7 @@ class TargetsRepository(
         val id = destinationNow()
         if (id == null) {
             if (items.isNotEmpty()) {
-                val offered = PlayOn.options(live.value, homeNow.value)
+                val offered = offeredNow()
                 Diag.log("targets", "play on this phone: ${PlayOn.why(chosen.value, offered, homeNow.value)}")
             }
             return false
@@ -595,6 +605,24 @@ class TargetsRepository(
             return false
         }
         if (items.isEmpty()) return true
+        val first = items.firstOrNull { it.item.id == startAt } ?: items.first()
+        val send = { sendTo(id, items, mode, group, startAt) }
+        when (mode) {
+            QueueMode.PLAY, QueueMode.REPLACE ->
+                soundOnly.beforePlaying(heldOf(id), items, first, PhoneRun(items, first, group), send)
+            QueueMode.NEXT, QueueMode.END -> soundOnly.beforeQueueing(heldOf(id), items, send)
+        }
+        return true
+    }
+
+    private fun sendTo(
+        id: String,
+        items: List<PlayableItem>,
+        mode: QueueMode,
+        group: QueueGroup?,
+        startAt: MediaItemId?,
+    ) {
+        val label = targetOf(id)?.label ?: id
         if (mode == QueueMode.PLAY) picks.update { it + 1 }
         Diag.log("targets", "redirecting $mode of ${items.size} to $label (the one being looked at)")
         val sent = items.mapTo(HashSet()) { it.item.id.value }
@@ -613,7 +641,6 @@ class TargetsRepository(
             val run: suspend (Operations.Progress?) -> OperationEnd = { redirect(play, it) }
             operations?.track("target:$id", OperationKind.SEND_TO_TARGET, label) { run(it) } ?: run(null)
         }
-        return true
     }
 
     private fun startingItem(play: Redirected): PlayableItem? {
@@ -1069,8 +1096,7 @@ class TargetsRepository(
 
     private fun powerOf(id: String): TargetPower? = live.value.firstOrNull { it.target.id == id }?.power
 
-    private fun optionOf(id: String): PlayOnOption? =
-        PlayOn.options(live.value, homeNow.value).firstOrNull { it.id == id }
+    private fun optionOf(id: String): PlayOnOption? = offeredNow().firstOrNull { it.id == id }
 
     private fun replace(state: TargetState, seq: Long) {
         if (!order.admitsAnswer(state, seq)) return

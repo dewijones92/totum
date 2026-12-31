@@ -37,6 +37,7 @@ public enum class TvTeller(internal val tv: String) {
     THE_PHONE("the TV"),
     THE_TV_ABOUT_ANOTHER_APP("this TV"),
     THE_HOME_SERVER("the TV"),
+    THE_TV_ABOUT_HOME("this TV"),
     ;
 
     internal val phone: String
@@ -44,22 +45,23 @@ public enum class TvTeller(internal val tv: String) {
             THE_TV -> "the phone"
             THE_PHONE -> DeviceWord.thisDevice
             THE_TV_ABOUT_ANOTHER_APP -> "the device that sent it"
-            THE_HOME_SERVER -> "your phone"
+            THE_HOME_SERVER, THE_TV_ABOUT_HOME -> "your phone"
         }
 
     internal val source: String
         get() = when (this) {
             THE_TV_ABOUT_ANOTHER_APP -> "the place it comes from"
-            THE_HOME_SERVER -> "the home server"
+            THE_HOME_SERVER, THE_TV_ABOUT_HOME -> "the home server"
             THE_TV, THE_PHONE -> phone
         }
 
-    internal val owner: String get() = if (this == THE_HOME_SERVER) source else phone
+    internal val owner: String get() = if (this == THE_HOME_SERVER || this == THE_TV_ABOUT_HOME) source else phone
 
     internal val reaches: String
         get() = when (this) {
             THE_TV_ABOUT_ANOTHER_APP -> "Is this TV online, and is $phone on the same Wi-Fi?"
             THE_HOME_SERVER -> "Is the TV online?"
+            THE_TV_ABOUT_HOME -> "Is this TV online?"
             THE_TV, THE_PHONE -> "Are both on the same Wi-Fi, and is no VPN on $phone in the way?"
         }
 }

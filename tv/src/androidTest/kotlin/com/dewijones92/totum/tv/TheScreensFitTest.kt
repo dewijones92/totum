@@ -13,8 +13,10 @@ import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.control.CannotPlay.Part
 import com.dewijones92.totum.playback.cast.control.CannotPlay.Why
 import com.dewijones92.totum.playback.cast.tv.KnownPhone
+import com.dewijones92.totum.playback.cast.tv.TvAtHome
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFailure
+import com.dewijones92.totum.playback.cast.tv.TvFrom
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
 import com.dewijones92.totum.playback.cast.tv.TvStay
 import com.dewijones92.totum.playback.cast.tv.dlna.Sender
@@ -24,6 +26,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 class TheScreensFitTest {
@@ -33,12 +37,17 @@ class TheScreensFitTest {
         .firstOrNull { it.isVisibleToUser && it.text?.contains(words) == true }
         ?.let { node -> Rect().also(node::getBoundsInScreen) }
 
+    private fun isWhole(words: String): Boolean {
+        val screen = instrumentation.targetContext.resources.displayMetrics.heightPixels
+        return whereIs(words)?.let { it.top > 0 && it.bottom < screen } == true
+    }
+
     private fun theRemoteMoves(name: String, buttons: List<String>) {
         if (buttons.isEmpty()) return assertEquals("nothing to choose on $name", emptyList<String>(), chosen())
         eventually("only \"${buttons.first()}\" is chosen at the start of $name") { isChosen(buttons.first()) }
         buttons.drop(1).forEach { next ->
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-            eventually("then only \"$next\" is chosen on $name") { isChosen(next) }
+            eventually("then only \"$next\" is chosen, and whole, on $name") { isChosen(next) && isWhole(next) }
             shot("$name-next-button")
         }
     }
@@ -54,11 +63,9 @@ class TheScreensFitTest {
             activity.setContent { TotumTheme(darkTheme = true) { key(name) { content(home) } } }
         }
         shot(name)
-        val screen = instrumentation.targetContext.resources.displayMetrics.heightPixels
         words.forEach {
             eventually("\"$it\" is on the screen of $name") { whereIs(it) != null }
-            val at = whereIs(it)!!
-            assertTrue("\"$it\" at $at fits in $screen on $name", at.top > 0 && at.bottom < screen)
+            assertTrue("\"$it\" at ${whereIs(it)} is whole on $name", isWhole(it))
         }
         theRemoteMoves(name, buttons)
     }
@@ -78,13 +85,14 @@ class TheScreensFitTest {
     ) = shows(name, listOf(words, "From $LONG_PHONE")) {
         val now = TvPlayerNow(failure = why)
         val title = "A film made for this test"
-        Screen(it, TvFace.Playing(LONG_PHONE, title, "Totum", now, fromAnotherApp = another))
+        val from = if (another) TvFrom.ANOTHER_APP else TvFrom.PHONE
+        Screen(it, TvFace.Playing(LONG_PHONE, title, "Totum", now, from = from))
     }
 
     private fun ActivityScenario<TvActivity>.misses(name: String, part: Part, why: Why, kind: String, words: String) =
         shows(name, listOf(words, "From $LONG_PHONE")) {
             val now = TvPlayerNow(playing = true, durationMs = 60_000L, cannot = listOf(CannotPlay(part, why, kind)))
-            Screen(it, TvFace.Playing(LONG_PHONE, "A film made for this test", "Totum", now, fromAnotherApp = true))
+            Screen(it, TvFace.Playing(LONG_PHONE, "A film made for this test", "Totum", now, from = TvFrom.ANOTHER_APP))
         }
 
     private fun ActivityScenario<TvActivity>.settings(name: String) {
@@ -93,7 +101,8 @@ class TheScreensFitTest {
         try {
             senders.forEach(others::allow)
             val switches = listOf("Always ready", "Other apps may send")
-            val phones = listOf("Forget A phone", "a visit, over by itself on")
+            val over = SimpleDateFormat("EEE h:mm", Locale.US).format(VISIT_IS_OVER_MS)
+            val phones = listOf("Forget A phone", "a visit, over by itself on $over")
             val buttons = switches + "Forget everything here" + phones + listOf("A laptop", "10.0.0.6", "Back")
             shows(name, switches + SETTINGS, buttons) {
                 Settings(PHONES, it.ready, it.others, {}, {}, {}, {})
@@ -108,6 +117,10 @@ class TheScreensFitTest {
         tv.waits("tv-waiting-everything$size", TvFace.Waiting(LONG, PHONES, LONG_PHONE), TvNetwork.THERE)
         tv.waits("tv-waiting-everything-chinese$size", TvFace.Waiting(CHINESE, PHONES, CHINESE), TvNetwork.THERE)
         tv.waits("tv-waiting-long-name$size", TvFace.Waiting(LONG, PHONES), TvNetwork.THERE)
+        TvAtHome.entries.forEach {
+            val face = TvFace.Waiting(LONG, PHONES, LONG_PHONE, it)
+            tv.waits("tv-waiting-home-${it.name.lowercase()}$size", face, TvNetwork.THERE)
+        }
         tv.waits("tv-waiting-not-heard$size", TvFace.Waiting(LONG, PHONES), TvNetwork.NOT_HEARD)
         val answers = listOf("Open that page", "Not now")
         tv.shows("tv-ask$size", answers + "May Totum TV open by itself", answers) {
@@ -189,9 +202,10 @@ class TheScreensFitTest {
         const val SETTINGS = "Settings"
         const val LONG = "The big television in the living room upstairs, beside the window"
         const val LONG_PHONE = "The telephone with the longest name of all"
+        const val VISIT_IS_OVER_MS = 1_798_592_700_000L
         val PHONES = listOf(
             KnownPhone("a", "A phone", TvStay.Mine),
-            KnownPhone("b", LONG_PHONE, TvStay.Visit(untilMs = 1_798_592_700_000L)),
+            KnownPhone("b", LONG_PHONE, TvStay.Visit(VISIT_IS_OVER_MS)),
         )
         const val CHINESE = "樓上客廳窗戶旁邊那台最大的電視機樓上客廳窗戶旁邊那台最大的電視機"
     }

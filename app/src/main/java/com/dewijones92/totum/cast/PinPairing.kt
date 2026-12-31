@@ -34,6 +34,7 @@ internal class PinPairing(
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
     private val pairingFactory: (DiscoveredDevice) -> NearbyPairing,
+    private val onNewTv: (DiscoveredDevice) -> Unit = {},
 ) {
     private class Said(val pin: String = "", val choice: StayChoice? = null)
 
@@ -54,7 +55,10 @@ internal class PinPairing(
 
     suspend fun paired(device: DiscoveredDevice): HapCredentials? {
         when {
-            !isPaired(device) -> askFor(device)
+            !isPaired(device) -> {
+                askFor(device)
+                if (device.protocol == DiscoveredProtocol.TOTUM_TV) onNewTv(device)
+            }
             device.protocol == DiscoveredProtocol.TOTUM_TV && tvs.choiceFor(device.deviceId.orEmpty()) == null ->
                 askWhoseTv(device)
         }

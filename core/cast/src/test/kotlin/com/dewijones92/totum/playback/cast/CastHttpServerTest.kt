@@ -69,6 +69,25 @@ class CastHttpServerTest {
         }
     }
 
+    @Test
+    fun `once it is stopped it answers nobody, not even who calls at that very moment`() {
+        val loopback = InetAddress.getLoopbackAddress()
+        repeat(MOMENTS) { round ->
+            val port = serving { HttpReply.Bytes(200, "text/plain", ByteArray(0)) }
+            server?.stop()
+
+            val answer = runCatching {
+                Socket(loopback, port).use { caller ->
+                    caller.getOutputStream().write("GET / HTTP/1.1\r\n\r\n".toByteArray())
+                    caller.getInputStream().read()
+                }
+            }
+
+            assertTrue("round $round: ${answer.getOrNull()}", answer.getOrDefault(-1) == -1)
+        }
+        assertEquals(0, seen.size)
+    }
+
     private class Raw(val head: String, val body: ByteArray) {
         val status: Int get() = head.lineSequence().first().split(' ')[1].toInt()
         fun header(name: String): String? = head.lineSequence().drop(1)
@@ -275,5 +294,6 @@ class CastHttpServerTest {
 
     private companion object {
         const val STOPS = 5
+        const val MOMENTS = 500
     }
 }

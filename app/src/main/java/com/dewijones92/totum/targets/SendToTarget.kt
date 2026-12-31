@@ -3,6 +3,7 @@ package com.dewijones92.totum.targets
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.queue.QueueEdit
+import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.targets.SendPlan
 import com.dewijones92.totum.data.targets.SendTo
 import com.dewijones92.totum.data.targets.TargetState
@@ -29,18 +30,34 @@ class SendToTarget(
 
     fun send(targetId: String) {
         val snapshot = queue.state.value
-        val position = controller.state.value?.positionMs ?: 0
-        val plan = SendTo.plan(snapshot, position)
+        val plan = planFrom(snapshot)
         val label = targets.targetOf(targetId)?.label ?: targetId
         if (plan == null) {
             Diag.log("targets", "send to $label: nothing is playing from the queue, nothing to send")
             return
         }
+        val sent = plan.toRemove.map { snapshot.entries[it].item }
+        val state = targets.targets.value.firstOrNull { it.target.id == targetId }
+        targets.soundOnly.beforePlaying(state, sent, sent.first(), run = null) { sendWhatPlaysNow(targetId, label) }
+    }
+
+    private fun planFrom(snapshot: QueueSnapshot): SendPlan? =
+        SendTo.plan(snapshot, controller.state.value?.positionMs ?: 0)
+
+    /** The phone played on while the person was asked, so the place is read again. */
+    private fun sendWhatPlaysNow(targetId: String, label: String) {
+        val snapshot = queue.state.value
+        val plan = planFrom(snapshot)
+            ?: return Diag.log("targets", "send to $label: nothing plays from the queue any more, nothing is sent")
         Diag.log(
             "targets",
             "send to $label: ${plan.items.size} item(s) from ${plan.startItemId} at ${plan.startAtMs}ms " +
                 "group=${plan.groupTitle}; the phone pauses and lets them go once the target has them",
         )
+        sendTo(targetId, label, plan, snapshot)
+    }
+
+    private fun sendTo(targetId: String, label: String, plan: SendPlan, snapshot: QueueSnapshot) {
         scope.launch {
             if (targets.leavesAsleep(targetId, plan.request(targets.requesterNow()))) return@launch
             operations.track("send:$targetId", OperationKind.SEND_TO_TARGET, label) {

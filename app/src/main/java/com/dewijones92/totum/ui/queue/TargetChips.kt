@@ -62,6 +62,8 @@ import com.dewijones92.totum.data.targets.offersSwitchOff
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbyDropdownItems
+import com.dewijones92.totum.ui.cast.NearbyPick
+import com.dewijones92.totum.ui.cast.eachDeviceOnce
 import com.dewijones92.totum.ui.cast.rememberVpnSearchGuard
 
 internal fun Long.asColour(): Color = Color(toInt())
@@ -198,39 +200,49 @@ private fun MoreDevices(
         },
     ) {
         val idleIds = idle.map { it.id }.toSet()
+        val once = eachDeviceOnce(nearby, offered, nearbyDevices)
+        val close = {
+            picking = false
+            searchGuard.onClosed()
+        }
         PlayOnMenuItems(
-            offered.filter { it.id in idleIds },
+            once.fromHome.filter { it.id in idleIds },
             colours,
             selected,
             doing,
             onSwitchOff = {
-                picking = false
-                searchGuard.onClosed()
+                close()
                 targets.switchOffFromAList(it)
             },
         ) {
-            picking = false
-            searchGuard.onClosed()
+            close()
             targets.choose(it)
         }
         address?.let {
             AddBrowserEntry({
-                picking = false
-                searchGuard.onClosed()
+                close()
                 onAddBrowser()
             })
         }
         NearbyDropdownItems(
-            devices = nearbyDevices,
+            rows = once.nearby,
             connectedName = nearbyConnected,
-            isPaired = { nearby?.isPaired(it) == true },
             showDivider = idle.isNotEmpty() || address != null,
+            pick = NearbyPick(
+                nearby = nearby,
+                chosenAtHome = selected,
+                onHome = {
+                    close()
+                    targets.choose(it)
+                },
+                onPhone = {
+                    close()
+                    nearby?.connect(it)
+                },
+                onLetIn = close,
+            ),
             vpnBlocking = vpnBlocking,
-        ) { device ->
-            picking = false
-            searchGuard.onClosed()
-            nearby?.connect(device)
-        }
+        )
     }
 }
 

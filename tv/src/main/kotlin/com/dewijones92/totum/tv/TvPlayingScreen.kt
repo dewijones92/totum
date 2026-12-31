@@ -39,6 +39,7 @@ import com.dewijones92.totum.domain.CodecWords
 import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFailure
+import com.dewijones92.totum.playback.cast.tv.TvFrom
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
 import com.dewijones92.totum.playback.cast.tv.TvTeller
 import com.dewijones92.totum.playback.cast.tv.words
@@ -124,7 +125,11 @@ private fun About(
         Progress(face.now)
     }
     Text(
-        stringResource(if (face.fromAnotherApp) R.string.playing_from_another else R.string.playing_from, face.phone),
+        when (face.from) {
+            TvFrom.PHONE -> stringResource(R.string.playing_from, face.phone)
+            TvFrom.HOME -> stringResource(R.string.playing_from_home)
+            TvFrom.ANOTHER_APP -> stringResource(R.string.playing_from_another, face.phone)
+        },
         color = quiet,
         style = MaterialTheme.typography.titleLarge,
         textAlign = align,
@@ -183,7 +188,11 @@ private fun Why(failure: TvFailure, teller: TvTeller, align: TextAlign) {
 }
 
 private val TvFace.Playing.teller: TvTeller
-    get() = if (fromAnotherApp) TvTeller.THE_TV_ABOUT_ANOTHER_APP else TvTeller.THE_TV
+    get() = when (from) {
+        TvFrom.PHONE -> TvTeller.THE_TV
+        TvFrom.HOME -> TvTeller.THE_TV_ABOUT_HOME
+        TvFrom.ANOTHER_APP -> TvTeller.THE_TV_ABOUT_ANOTHER_APP
+    }
 
 private fun String.asASentence() = replaceFirstChar(Char::uppercase)
 

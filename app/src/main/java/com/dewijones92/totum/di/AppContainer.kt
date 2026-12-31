@@ -31,6 +31,8 @@ import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.cast.RememberingScanner
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
+import com.dewijones92.totum.cast.TvFromHome
+import com.dewijones92.totum.cast.homeAddressForTvs
 import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.cast.settleCastHandOver
 import com.dewijones92.totum.clock.ClockCodec
@@ -517,6 +519,7 @@ import com.dewijones92.totum.targets.PrefsPlayOn
 import com.dewijones92.totum.targets.PrefsTargetColours
 import com.dewijones92.totum.targets.RequesterIdentity
 import com.dewijones92.totum.targets.SendToTarget
+import com.dewijones92.totum.targets.SoundOnlyQuestion
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.targets.castTo
 import com.dewijones92.totum.targets.phoneNow
@@ -1396,7 +1399,9 @@ class DefaultAppContainer(
                 .copy(waiting = playbackQueue.state.value.upNext.size, playsOn = playsOn.orEmpty())
         })
         val words = PrivateDeviceWords(modelOfThisDevice()) { deviceLabels.labels.value.words }
-        MyDevices(signedIn, book, teller, PrefsSeenSignIns(context), deviceLabels, words)
+        MyDevices(signedIn, book, teller, PrefsSeenSignIns(context), deviceLabels, words) { id ->
+            tvFromHome.signOutLater(id)
+        }
     }
     override val torrentsSeen: TorrentsSeen? by lazy { TorrentsSeen(File(context.filesDir, "torrents-seen.json")) }
 
@@ -1468,10 +1473,33 @@ class DefaultAppContainer(
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
             karaoke = KaraokeOnDevices(page = { karaoke.page() }, known = { karaoke.known(it) }),
             wakes = wakes,
+            soundOnly = SoundOnlyQuestion { target ->
+                teller.wentWell(context.getString(R.string.sending_now_sound_only, target.label), "targets")
+            },
         )
     }
 
     private val pairedTvs by lazy { PrefsPairedTvs(context) }
+
+    private val tvFromHome: TvFromHome by lazy {
+        TvFromHome(
+            tvs = pairedTvs,
+            server = myDevices.signedIn,
+            home = {
+                val settings = appPreferences.settings.value
+                homeAddressForTvs(
+                    kidLocked = kidLock.locked.value,
+                    token = settings.homeServerToken,
+                    homeAnswers = targets.homeAnswers.value,
+                    homeServerBase = settings.homeServerBase,
+                )
+            },
+            operations = operations,
+            scope = applicationScope,
+            signedOutLater = { context.getString(R.string.tv_signed_out_later) },
+            onLetIn = { targets.refresh("a TV was let in") },
+        )
+    }
 
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(
@@ -1504,6 +1532,10 @@ class DefaultAppContainer(
             ),
             scope = applicationScope,
             tvs = pairedTvs,
+            fromHome = tvFromHome,
+            playRunOnPhone = { run ->
+                playbackQueue.playAll(run.items, run.group, startAt = run.start.item.id, local = true)
+            },
         )
     }
 
@@ -2476,6 +2508,10 @@ class DefaultAppContainer(
         startHomeAhead(this)
         trail.start()
         KidMode(kidLock, playbackController, applicationScope).start()
+        applicationScope.launch {
+            targets.homeAnswers.first { it }
+            tvFromHome.tellWhatIsOwed(targets.homeAnswers)
+        }
         bedtime.start()
         tripMode.start()
         startActiveModes(this)

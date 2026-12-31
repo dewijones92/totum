@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.playback.cast.tv.HomeKey
 import com.dewijones92.totum.playback.cast.tv.PairedPhone
 import com.dewijones92.totum.playback.cast.tv.TvVisit
 import org.junit.After
@@ -38,13 +39,26 @@ class PrefsTvMemoryTest {
         openedAgain().keep(PairedPhone("b", "B phone", "secret b"))
         assertEquals(listOf(TvVisit(1, 2), null), openedAgain().phones().map { it.visit })
 
-        openedAgain().renew(PairedPhone("a", "A phone", "secret a", TvVisit(beganMs = 1, usedMs = 9)))
+        openedAgain().renew("a") { PairedPhone("a", "A phone", "secret a", TvVisit(beganMs = 1, usedMs = 9)) }
         assertEquals("the use of a visit starts nothing on the TV", 2, changes)
         openedAgain().forget("a")
-        openedAgain().renew(PairedPhone("a", "A phone", "secret a", TvVisit(1)))
+        openedAgain().renew("a") { PairedPhone("a", "A phone", "secret a", TvVisit(1)) }
 
         assertEquals(listOf("b"), openedAgain().phones().map { it.id })
         assertEquals(3, changes)
+    }
+
+    @Test
+    fun whatOpensHomeIsKeptWithThePhoneAndGoesWithIt() {
+        openedAgain().keep(PairedPhone("a", "A phone", "secret a"))
+        val key = HomeKey.of("https://home.test", "a-token-made-for-this-test")!!
+        openedAgain().renew("a") { PairedPhone(it.id, it.name, it.secret, it.visit, key) }
+
+        val kept = openedAgain().phones().single().home!!
+        assertEquals(key.address to key.token, kept.address to kept.token)
+
+        openedAgain().forget("a")
+        assertEquals(false, "a-token-made-for-this-test" in prefs.all.toString())
     }
 
     @Test

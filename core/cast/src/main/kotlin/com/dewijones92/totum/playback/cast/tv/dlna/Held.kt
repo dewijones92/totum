@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast.tv.dlna
 
 import com.dewijones92.totum.playback.cast.tv.TvFace
+import com.dewijones92.totum.playback.cast.tv.TvFrom
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
 
 internal data class Held(
@@ -21,7 +22,7 @@ internal data class Held(
 
     fun face(now: TvPlayerNow): TvFace? = when (step) {
         Step.ASKING -> TvFace.Asking(sender)
-        Step.STOPPED -> TvFace.Ready(sender.name, fromAnotherApp = true)
+        Step.STOPPED -> TvFace.Ready(sender.name, from = TvFrom.ANOTHER_APP)
         Step.GIVEN -> playing(now.takeIf { it.load == load } ?: coming())
         Step.REFUSED -> item.trouble?.let { playing(TvPlayerNow(failure = it)) }
     }
@@ -29,7 +30,7 @@ internal data class Held(
     private fun coming() = TvPlayerNow(load, startAtMs, playing = true, buffering = true)
 
     private fun playing(now: TvPlayerNow) =
-        TvFace.Playing(sender.name, item.title, item.by, now, fromAnotherApp = true)
+        TvFace.Playing(sender.name, item.title, item.by, now, from = TvFrom.ANOTHER_APP)
 }
 
 internal enum class Transport {

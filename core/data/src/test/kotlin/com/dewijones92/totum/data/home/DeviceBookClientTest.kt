@@ -98,6 +98,9 @@ class DeviceBookClientTest {
         }
 
         override suspend fun signOut(id: String): HomeAnswer<Unit> = HomeAnswer.Ok(Unit)
+
+        override suspend fun letATvIn(id: String, name: String, visit: Boolean): HomeAnswer<TvToken> =
+            HomeAnswer.No(HomePiCall.NEEDS_UPDATING)
     }
 
     @Test

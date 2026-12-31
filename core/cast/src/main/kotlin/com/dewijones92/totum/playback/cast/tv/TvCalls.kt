@@ -9,6 +9,8 @@ import com.dewijones92.totum.playback.cast.control.UpnpHttp
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import java.io.IOException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.security.MessageDigest
 
 public sealed interface TvAnswer<out T> {
@@ -16,7 +18,8 @@ public sealed interface TvAnswer<out T> {
 
     public data class No(val why: TvRefusal, val waitS: Int = 0, val triesLeft: Int = 0) : TvAnswer<Nothing>
 
-    public data class Silent(val reason: String) : TvAnswer<Nothing>
+    /** [outOfReach]: no connection came about at all. A device that is there and refuses one is not out of reach. */
+    public data class Silent(val reason: String, val outOfReach: Boolean = false) : TvAnswer<Nothing>
 }
 
 public class TvCalls(
@@ -28,6 +31,12 @@ public class TvCalls(
     private val base = "http://${if (':' in host) "[$host]" else host}:$port"
 
     public class PinAsked internal constructor(internal val offer: TvPairingOffer, internal val tvId: String)
+
+    public class HomeAsked internal constructor(
+        internal val phoneId: String,
+        internal val secret: String,
+        internal val once: String,
+    )
 
     public fun about(): TvAnswer<TvAbout> = ask(TvWire.ABOUT, TvAbout.serializer())
 
@@ -86,6 +95,27 @@ public class TvCalls(
             ask(signed, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
         }
 
+    /**
+     * The first half of letting the TV play from home with no phone there. It has proved that it is the one of this
+     * pairing and that it knows what to do with a key, so that none is made for nothing.
+     */
+    public fun askForHome(phoneId: String, secret: String): TvAnswer<HomeAsked> =
+        aboutOneWeUnderstand()
+            .then { if (it.home) TvAnswer.Yes(it) else TvAnswer.No(TvRefusal.TV_TOO_OLD) }
+            .then { provenBy(secret, phoneId) }
+            .then { TvAnswer.Yes(HomeAsked(phoneId, secret, it.once)) }
+
+    public fun giveHome(asked: HomeAsked, key: HomeKey): TvAnswer<Unit> {
+        val seal = TvSeal(asked.secret, SealedTo.THE_TV, SealedFor.HOME_KEY)
+        val path = TvWire.path(
+            TvWire.HOME,
+            "phone" to asked.phoneId,
+            "once" to asked.once,
+            "sealed" to seal.seal(asked.once, key.written()),
+        )
+        return ask(path, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
+    }
+
     private fun StayChoice?.said(): List<Pair<String, String>> = listOfNotNull(this?.let { TvWire.STAY to it.word })
 
     private fun provenBy(secret: String, phoneId: String): TvAnswer<TvOnce> {
@@ -133,7 +163,13 @@ public class TvCalls(
 
     private fun silent(path: String, e: Exception): TvAnswer.Silent {
         Diag.warn(TAG, "dewidebug the TV at $base did not answer ${path.substringBefore('?')}", e)
-        return TvAnswer.Silent(e.message ?: e.javaClass.simpleName)
+        return TvAnswer.Silent(e.message ?: e.javaClass.simpleName, outOfReach = e.isOutOfReach())
+    }
+
+    private fun Exception.isOutOfReach(): Boolean = when (this) {
+        is NoRouteToHostException -> true
+        is SocketTimeoutException -> message.orEmpty().contains("connect", ignoreCase = true)
+        else -> false
     }
 
     private fun <A, B> TvAnswer<A>.then(next: (A) -> TvAnswer<B>): TvAnswer<B> = when (this) {

@@ -12,6 +12,9 @@
     <string name="waiting_not_heard">📡 This TV cannot announce itself on the network just now, so a phone may not find it. Trying again…</string>
     <string name="waiting_not_allowed">🔒 Totum TV may not use the local network, so no phone can find it.</string>
     <string name="waiting_others">🏠 Other apps can also send to this TV, over DLNA</string>
+    <string name="waiting_home">🏡 It also plays from home, with no phone here</string>
+    <string name="waiting_home_silent">🏡 The home server does not answer just now. Trying again…</string>
+    <string name="waiting_home_over">🏡 The home server no longer lets this TV in. Let it in again from the phone.</string>
     <string name="waiting_allow">🔓 Allow it</string>
 
     <string name="settings_open">⚙️ Settings</string>
@@ -68,6 +71,7 @@
     <string name="playing_no_sound">🔇 No sound: this TV cannot play %1$s</string>
     <string name="playing_too_slow">🐢 This TV is too slow for this picture (%1$s), so it may stutter</string>
     <string name="playing_from">📱 From %1$s</string>
+    <string name="playing_from_home">🏡 From home</string>
     <string name="playing_from_another">🏠 From %1$s</string>
     <string name="playing_back_again">⏹️ Press Back again to stop</string>
 </resources>

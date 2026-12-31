@@ -55,6 +55,11 @@ internal class FarTvs private constructor(
 
     private var kept: List<FarTv> = read()
 
+    init {
+        link.onBye = { id, _ -> listeners.closed(id) }
+        link.onNewTab = listeners::closed
+    }
+
     private val given = HashMap<String, List<String>>()
 
     /** The ones that the gate said are let in. */

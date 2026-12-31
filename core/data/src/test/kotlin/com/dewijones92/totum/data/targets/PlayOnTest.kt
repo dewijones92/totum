@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.targets
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -40,6 +41,30 @@ class PlayOnTest {
         val options = PlayOn.options(listOf(lg, bar, browser), atHome = false)
 
         assertEquals(listOf("phone"), options.map { it.id })
+    }
+
+    @Test
+    fun `a TV with its own line home is offered away from home too, for as long as the home server answers`() {
+        val far = TargetState(Target("far", "A test TV", TargetKind.TV, fromAnywhere = true, soundOnly = true))
+
+        val away = PlayOn.options(listOf(lg, far), atHome = false, homeServerAnswers = true)
+        val silent = PlayOn.options(listOf(lg, far), atHome = false, homeServerAnswers = false)
+
+        assertEquals(listOf("phone", "far"), away.map { it.id })
+        assertEquals(listOf("phone"), silent.map { it.id })
+        assertFalse("its screen gets no pictures from home", far.target.showsPictures)
+    }
+
+    @Test
+    fun `an older home server and an older phone understand each other about a TV`() {
+        val far = Target("far", "A test TV", TargetKind.TV, fromAnywhere = true, soundOnly = true)
+        val old = AskJson.decodeFromString(Target.serializer(), """{"id":"tv","label":"TV","kind":"TV","new":[1]}""")
+
+        fun written(target: Target) = AskJson.encodeToString(Target.serializer(), target)
+
+        assertEquals(far, AskJson.decodeFromString(Target.serializer(), written(far)))
+        assertEquals(Target("tv", "TV", TargetKind.TV), old)
+        assertFalse("a TV at home is written as before", "soundOnly" in written(old))
     }
 
     @Test

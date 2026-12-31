@@ -46,7 +46,15 @@ public data class Target(
     val kind: TargetKind = TargetKind.SPEAKER,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val host: String? = null,
-)
+    /** It has its own line to the home server, so it is there for a phone that is not at home too (ADR 332). */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val fromAnywhere: Boolean = false,
+    /** It has a screen, but the home server sends it no pictures. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val soundOnly: Boolean = false,
+) {
+    public val showsPictures: Boolean get() = kind.hasPicture && !soundOnly
+}
 
 @Serializable
 public data class Requester(val id: String, val label: String)

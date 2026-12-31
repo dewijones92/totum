@@ -206,6 +206,32 @@ class SendToTargetTest {
         }
 
     @Test
+    fun `a film further on is asked about, and it goes from where the phone is after the answer`() =
+        runTest(dispatcher) {
+            pi.reads += TargetState(Target("far", "A test TV", TargetKind.TV, fromAnywhere = true, soundOnly = true))
+            targets.refresh("test")
+            targets.soundOnly.isSeen = true
+            val watch = PlayHandle.Video(HttpUrl.of("https://example.com/watch/b"))
+            val film = PlayableItem(episode("b").item.copy(mediaUrl = null), watch)
+            queue.playAll(listOf(episode("a"), film), QueueGroup("g", "Blonk"))
+            advanceUntilIdle()
+            controller.seekTo(45_000)
+
+            send.send("far")
+            advanceUntilIdle()
+            val ask = targets.soundOnly.ask.value!!
+            assertTrue(pi.queued.isEmpty())
+            assertNull("the phone has all of it in its own queue", ask.run)
+            controller.seekTo(75_000)
+            targets.soundOnly.answer(ask, soundIsEnough = true)
+            advanceUntilIdle()
+
+            val request = pi.queued.single().second
+            assertEquals(listOf("a", "b"), request.items.map { it.itemId })
+            assertEquals(75_000L, request.startAtMs)
+        }
+
+    @Test
     fun `the later items go with their places, and the one that plays with where the phone is`() =
         runTest(dispatcher) {
             rows.put("a", PlayState.InProgress(20_000, 3_600_000))

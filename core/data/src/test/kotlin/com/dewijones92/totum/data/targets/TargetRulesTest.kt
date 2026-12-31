@@ -175,6 +175,10 @@ class TargetRulesTest {
             at = if (item == null) -1 else 0,
         )
 
+        val getsOnlySound = state(tv.copy(soundOnly = true), video("aaaaaaaaaaa"))
+        assertFalse(getsOnlySound.showsPicture)
+        assertFalse("there is no picture to choose", getsOnlySound.offersListenOrWatch)
+        assertTrue(getsOnlySound.offersSkipSilence)
         assertTrue(state(tv, video("aaaaaaaaaaa")).showsPicture)
         assertTrue(state(tv, video("aaaaaaaaaaa")).offersListenOrWatch)
         assertFalse(state(tv, video("aaaaaaaaaaa")).copy(sound = SoundSettings(audioOnly = true)).showsPicture)

@@ -311,10 +311,6 @@ class ADeviceThatGoesAwayPausesHereTest {
         assertEquals(device, controller.wentAway.value?.device)
         assertEquals(item.id, controller.wentAway.value?.itemId)
         until("the phone has the item") { controller.castDevice.value == null && controller.state.value != null }
-        until("the player says that it is paused, as the app says already", SETTLES_MS) {
-            assertEquals("the app says that it plays. ${trail()}", false, controller.state.value?.isPlaying)
-            controller.player?.playWhenReady == false
-        }
         assertStaysPausedAt(THERE_MS)
         val saved = container.playbackProgressStore.resumePositionMs(item.id)
         assertNotNull("no place saved. ${trail()}", saved)
@@ -323,7 +319,12 @@ class ADeviceThatGoesAwayPausesHereTest {
 
     private fun source() = controller.player?.currentMediaItem?.localConfiguration?.uri?.toString()
 
+    /** The app shows it as paused a moment before the player says so, as at [playThatIsPressedAtOncePlaysItHere]. */
     private suspend fun assertStaysPausedAt(thereMs: Long) {
+        until("the player says that it is paused, as the app says already", SETTLES_MS) {
+            assertEquals("the app says that it plays. ${trail()}", false, controller.state.value?.isPlaying)
+            controller.player?.playWhenReady == false
+        }
         repeat(LISTEN_S) {
             val now = controller.state.value
             assertEquals("it plays aloud. ${trail()}", false, now?.isPlaying)

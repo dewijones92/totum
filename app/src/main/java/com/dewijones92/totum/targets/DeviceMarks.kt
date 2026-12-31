@@ -122,13 +122,20 @@ object DeviceMarkRules {
 }
 
 internal class DeviceMarkInputs(
-    val targets: Flow<List<TargetState>>,
-    val atHome: Flow<Boolean>,
+    val reachable: Flow<List<TargetState>>,
     val options: Flow<List<PlayOnOption>>,
     val colours: Flow<Map<String, Long>>,
     val phone: Flow<PhoneNow?>,
     val playedOn: Flow<Map<String, PlayedOn>>,
 )
+
+internal fun reachableNow(
+    targets: Flow<List<TargetState>>,
+    atHome: Flow<Boolean>,
+    homeAnswers: Flow<Boolean>,
+): Flow<List<TargetState>> = combine(targets, atHome, homeAnswers) { listed, home, answers ->
+    PlayOn.reachable(listed, home, answers)
+}
 
 internal fun deviceMarksFlow(
     inputs: DeviceMarkInputs,
@@ -140,14 +147,12 @@ internal fun deviceMarksFlow(
         Map<String, PlayedOn>,
     ) -> Map<String, DeviceMark> = DeviceMarkRules::marks,
 ): Flow<Map<String, DeviceMark>> = combine(
-    inputs.targets,
-    inputs.atHome,
+    inputs.reachable,
     inputs.options,
     inputs.colours,
     combine(inputs.phone.distinctUntilChanged(), inputs.playedOn) { now, played -> now to played },
-) { listed, atHome, options, colours, (now, played) ->
-    val onDevices = if (atHome) TargetPlacement.itemsOnDevices(listed) else emptyMap()
-    compute(onDevices, options, colours, now, played)
+) { reachable, options, colours, (now, played) ->
+    compute(TargetPlacement.itemsOnDevices(reachable), options, colours, now, played)
 }.distinctUntilChanged()
 
 class DeviceMarks(
@@ -157,7 +162,13 @@ class DeviceMarks(
     scope: CoroutineScope,
 ) {
     val marks: StateFlow<Map<String, DeviceMark>> = deviceMarksFlow(
-        DeviceMarkInputs(targets.targets, targets.atHome, targets.options, targets.colours, phone, playedOn),
+        DeviceMarkInputs(
+            reachable = reachableNow(targets.targets, targets.atHome, targets.homeAnswers),
+            options = targets.options,
+            colours = targets.colours,
+            phone = phone,
+            playedOn = playedOn,
+        ),
     ).onEach { Diag.log("targets", "dewidebug device marks now ${summary(it)}") }
         .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 

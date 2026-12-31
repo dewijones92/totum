@@ -50,7 +50,7 @@ internal class TvVisits(
     private fun note(phone: PairedPhone, atLeastMs: Long) {
         val before = phone.visit ?: return
         val visit = asUsed(phone) ?: return
-        if (visit.usedMs - before.usedMs >= atLeastMs) memory.renew(phone.with(visit))
+        if (visit.usedMs - before.usedMs >= atLeastMs) memory.renew(phone.id) { it.with(visit) }
     }
 
     internal companion object {

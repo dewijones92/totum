@@ -20,6 +20,7 @@ internal class TvLine(
     val phoneId: String get() = way.phoneId
     val phone: String get() = way.toWhom
     val inLogs: String get() = way.inLogs
+    val homeKey: HomeKey? get() = way.homeKey
 
     fun hello(): UpnpAnswer? = call(
         "hello",

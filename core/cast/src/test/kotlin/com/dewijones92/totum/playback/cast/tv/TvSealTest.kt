@@ -112,6 +112,14 @@ class TvSealTest {
     }
 
     @Test
+    fun `a pairing belongs to one phone and one TV`() {
+        val names = listOf("phone" to "tv-a", "phone" to "tv-b", "other" to "tv-a", "phonet" to "v-a")
+        val secrets = names.map { (phone, tv) -> TvKeys.secret(ByteArray(64), phone, tv) }
+
+        assertEquals(names.size, secrets.toSet().size)
+    }
+
+    @Test
     fun `another pairing's message is refused`() {
         val once = numbers.give()
         val stranger = TvSeal("another secret", SealedTo.THE_TV, SealedFor.HOME_KEY)

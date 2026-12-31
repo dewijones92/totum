@@ -85,6 +85,10 @@ public class ScreenLink(
     @Volatile
     public var onBye: (id: String, atMs: Long) -> Unit = { _, _ -> }
 
+    /** A screen that never said goodbye came anew: what the one before it played is not playing any more. */
+    @Volatile
+    public var onNewTab: (id: String) -> Unit = {}
+
     @Volatile
     public var onWatch: (String) -> Unit = {}
 
@@ -263,6 +267,7 @@ public class ScreenLink(
             val older = before.tab.ifEmpty { "an unnumbered tab" }
             Diag.log(TAG, "screen ${now.id}: a newer tab (${now.tab}) took over from $older")
             lock.withLock { arrived.signalAll() }
+            if (before.byeAtMs == 0L) onNewTab(now.id)
         }
         when {
             before == null -> Diag.log(

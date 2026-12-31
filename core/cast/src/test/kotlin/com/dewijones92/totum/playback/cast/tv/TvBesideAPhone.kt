@@ -53,6 +53,13 @@ internal class TvBesideAPhone : AutoCloseable {
         facts = { TvFacts(TV_ID, "A test TV", "AVC:1080", 1080) },
         player = player,
         timings = TvTimings(reportMs = 50, retryMs = 50, lostAfterMs = 6_000_000),
+        homeTimings = TvTimings(
+            reportMs = 50,
+            retryMs = 50,
+            lostAfterMs = Long.MAX_VALUE,
+            longestRetryMs = 200,
+            reportsWhenIdle = false,
+        ),
         clock = { System.nanoTime() / NANOS_PER_MS + ticksAheadMs },
         today = ::today,
         newPin = { PIN },
