@@ -66,6 +66,7 @@ import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountScreen
+import com.dewijones92.totum.ui.browser.BrowserTile
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.DownloadDetailsButton
@@ -210,6 +211,7 @@ private fun LibraryHome(
         buttons = {
             KidTvTile(container, onSetUp = { openPart(TotumPart.KID_TV) })
             TreatTile(container)
+            BrowserTile(container.browser, onOpen = { openPart(TotumPart.BROWSER) })
         },
         kidsCorner = { KidsCornerTile(container.kidsCorner, onOpen = { openPart(TotumPart.KIDS_CORNER) }) },
         downloads = downloadsSummary(downloaded.size, inProgress, failed, homeView.liveJobs),

@@ -16,6 +16,8 @@
     <string name="part_downloads_line">⬇️ What is kept on this phone and on its way</string>
     <string name="part_kid_tv_line">👶 Choose a playlist and a TV, and start it there</string>
     <string name="part_treat_line">🧸 One tap puts something nice on the TV</string>
+    <string name="part_browser_line">🌐 Web pages, with uBlock Origin in it against advertising</string>
+    <string name="part_browser_get">🌐 The browser is not on this phone yet. Its card in the Library gets it.</string>
     <string name="part_home">Put on my home screen</string>
     <string name="part_home_locked">👶 Put on my home screen, locked as it opens</string>
     <string name="part_home_not">⚠️ This home screen takes no icons from apps.</string>

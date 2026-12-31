@@ -787,6 +787,8 @@ SIGNING_MENTION = re.compile(r"\bSIGNING_", re.IGNORECASE)
 SIGNATURE_SCRIPT = "tools/ci/release-signature.py"
 UNPACKED_KEY = "totum-release.jks"
 GATE_JOB = "build"
+KEY_JOBS = {"ci.yml": "signed", "browser.yml": "signed"}
+PUBLISHES = re.compile(r"gh release (?:create|upload)")
 
 
 def signing_key_problems(workflows: dict[str, dict]) -> list[str]:
@@ -798,23 +800,29 @@ def signing_key_problems(workflows: dict[str, dict]) -> list[str]:
         holders += [
             (file, name) for name, job in (workflow.get("jobs") or {}).items() if SIGNING_MENTION.search(str(job))
         ]
-    if len(holders) != 1:
+    allowed = [(file, name) for file, name in KEY_JOBS.items() if file in workflows]
+    if sorted(holders) != sorted(allowed):
         named = ", ".join(f"{file}: {name}" for file, name in holders) or "none"
-        return [*problems, f"exactly one job may mention the release's signing key (SIGNING_*), but these do: {named}"]
-    file, holder = holders[0]
-    jobs = workflows[file]["jobs"]
-    problems += push_to_main_problems(
+        only = " and ".join(f"{name} of {file}" for file, name in allowed)
+        return [*problems, f"exactly {only} may mention the release's signing key (SIGNING_*), but these do: {named}"]
+    for file, holder in holders:
+        problems += key_job_problems(holder, workflows[file]["jobs"])
+    return problems
+
+
+def key_job_problems(holder: str, jobs: dict) -> list[str]:
+    problems = push_to_main_problems(
         holder, jobs[holder].get("if"), f"{holder} is given the signing key and must be limited to a push to main"
     )
     if "continue-on-error" in jobs[holder]:
         problems.append(f"{holder} must not have continue-on-error:, which reports a failed job as a success")
     problems += signing_step_problems(holder, jobs[holder].get("steps") or [])
     for name, job in jobs.items():
-        if any(RELEASE_CREATE.search(step.get("run") or "") for step in job.get("steps") or []):
+        if any(PUBLISHES.search(step.get("run") or "") for step in job.get("steps") or []):
             for needed in (GATE_JOB, holder):
                 passed = f"needs.{needed}.result == 'success'"
                 if needed not in job_needs(job) or passed not in (and_terms(job.get("if")) or []):
-                    problems.append(f"{name} creates a release, so it must need {needed} and have {passed!r} in its if:")
+                    problems.append(f"{name} publishes a release, so it must need {needed} and have {passed!r} in its if:")
     return problems
 
 
@@ -843,7 +851,7 @@ def check_signing_key() -> int:
     for message in problems:
         fail(message)
     if not problems:
-        print("  ok: one job has the signing key, and nothing is published unless its signature check passed")
+        print("  ok: only the jobs that sign have the signing key, and nothing is published unless its signature check passed")
     return len(problems)
 
 
@@ -1132,6 +1140,43 @@ def check_audio_quality_paths() -> int:
         fail(f"{path} is used by the audio-quality suite but a change to it would not trigger audio-quality.yml")
     if not missing:
         print("  ok: every source the audio-quality suite uses triggers its workflow")
+    return len(missing)
+
+
+BROWSER_WORKFLOW = ROOT / ".github/workflows/browser.yml"
+BUILT_WITH = ["build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradle/libs.versions.toml",
+              "gradle/wrapper/gradle-wrapper.properties", "config/detekt/detekt.yml", "config/cpd/baseline.txt"]
+OTHER_MODULE = re.compile(r'project\("(:[^"]+)"\)')
+
+
+def made_of(module: str, build_file_of) -> list[str]:
+    found, left = [], [module]
+    while left:
+        now = left.pop()
+        if now not in found:
+            found.append(now)
+            left += [other for other in OTHER_MODULE.findall(build_file_of(now)) if other not in found]
+    return sorted(found)
+
+
+def files_of(module: str) -> list[str]:
+    folder = module.strip(":").replace(":", "/")
+    return [f"{folder}/build.gradle.kts", f"{folder}/src/main/Any.kt"]
+
+
+def check_browser_paths() -> int:
+    workflow = yaml.safe_load(BROWSER_WORKFLOW.read_text())
+    on = workflow.get(True) or workflow.get("on") or {}
+    modules = made_of(":browser", lambda module: (ROOT / files_of(module)[0]).read_text())
+    needed = BUILT_WITH + [file for module in modules for file in files_of(module)]
+    missing = uncovered_by(needed, on.get("pull_request", {}).get("paths", []))
+    for path in missing:
+        fail(f"the browser is built from {path}, but a change to it would not start browser.yml")
+    if not on.get("schedule"):
+        missing.append("schedule")
+        fail("browser.yml must also run by itself every night: the phone's gate does not build the browser")
+    if not missing:
+        print("  ok: everything the browser is built from starts its workflow, and it runs every night")
     return len(missing)
 
 
@@ -1787,6 +1832,7 @@ def main() -> int:
     problems += check_real_app_tests_leave_the_app_as_found()
     problems += check_audio_quality_paths()
     problems += check_exsurge_paths()
+    problems += check_browser_paths()
     problems += check_metered_reads_go_through_network_health()
     problems += check_session_getters_are_asked_on_the_main_thread()
     problems += check_toasts_are_made_in_one_place()

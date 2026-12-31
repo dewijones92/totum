@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The release's signing key is in one job, and nothing is published unless that job passed (ADR 202)."""
+"""One job of each workflow that publishes an app has the signing key, and nothing goes out unless that job passed (ADR 202)."""
 import copy
 import importlib.util
 import pathlib
@@ -58,6 +58,16 @@ class SigningKeyTest(unittest.TestCase):
         self.assert_caught(
             "other.yml: look", lambda workflows, _: workflows["other.yml"]["jobs"]["look"]["steps"][0].update(env=KEY),
         )
+
+    def test_the_browser_has_its_own_job_under_the_same_rules(self):
+        both = {**copy.deepcopy(GOOD), "browser.yml": copy.deepcopy(GOOD["ci.yml"])}
+        publish = both["browser.yml"]["jobs"]["publish"]
+        publish["steps"][0]["run"] = "gh release upload browser totum-browser-arm64.apk --clobber"
+        self.assertEqual([], preflight.signing_key_problems(both))
+        publish["needs"].remove("signed")
+        self.assertTrue(any("must need signed" in problem for problem in preflight.signing_key_problems(both)))
+        del both["browser.yml"]["jobs"]["signed"]
+        self.assertTrue(any("signed of browser.yml" in problem for problem in preflight.signing_key_problems(both)))
 
     def test_the_key_given_to_a_whole_workflow_is_caught(self):
         self.assert_caught("outside its jobs", lambda workflows, _: workflows["other.yml"].update(env=KEY))

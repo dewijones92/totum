@@ -3,7 +3,6 @@ package com.dewijones92.totum.update
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.update.ApkVerdict
 import com.dewijones92.totum.data.update.FetchReason
-import com.dewijones92.totum.data.update.RELEASE_APK_NAME
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.UpdateChoice
 import com.dewijones92.totum.data.update.UpdateDownload
@@ -31,7 +30,11 @@ internal class UpdateDelivery(
         val release = choice.release
         val item = release.apkDownload()
         if (item == null) {
-            fail(release, "the release has no $RELEASE_APK_NAME to download", inHand)
+            if (release.app.isReplacedInPlace) {
+                beingReplaced(release, "its file is not there", inHand)
+            } else {
+                fail(release, "the release has no ${release.app.apkName} to download", inHand)
+            }
             return true
         }
         val onDisk = withContext(disk) {
@@ -61,6 +64,7 @@ internal class UpdateDelivery(
         when {
             failure == null -> settle(release, inHand)
             choice.reason == FetchReason.FINISHING && saysTheFileIsGone(failure) -> return false
+            release.app.isReplacedInPlace && saysTheFileIsGone(failure) -> beingReplaced(release, failure, inHand)
             else -> fail(release, failure, inHand)
         }
         return true
@@ -69,7 +73,7 @@ internal class UpdateDelivery(
     private suspend fun download(downloading: UpdateInstall.Downloading, item: PlayableItem): String? {
         val release = downloading.release
         var failure: String? = null
-        val end = operations.track(KEY, OperationKind.UPDATE, item.item.title) { progress ->
+        val end = operations.track(release.app.key, OperationKind.UPDATE, item.item.title) { progress ->
             progress.report(step = 0, steps = PERCENT)
             progress.detail(news.why(downloading.reason))
             var lastPercent = -1
@@ -98,6 +102,10 @@ internal class UpdateDelivery(
             ?: ApkVerdict.Refused("the downloaded file is not there")
         when (verdict) {
             ApkVerdict.Genuine -> ready(release)
+            is ApkVerdict.BeingReplaced -> {
+                withContext(disk) { files.apkOf(release).delete() }
+                beingReplaced(release, "its file is already v${verdict.found}", inHand)
+            }
             is ApkVerdict.Refused -> {
                 withContext(disk) { files.apkOf(release).delete() }
                 Diag.warn(TAG, "download: v${release.version} REFUSED, not handed to Android: ${verdict.why}")
@@ -120,10 +128,16 @@ internal class UpdateDelivery(
         news.failed(release, why)
     }
 
+    private fun beingReplaced(release: Release, how: String, inHand: Release?) {
+        Diag.warn(TAG, "dewidebug v${release.version} is being replaced just now: $how; nothing to install")
+        state.value = UpdateInstall.Failed(release, BEING_REPLACED, inHand, isBeingReplaced = true)
+        news.failed(release, BEING_REPLACED)
+    }
+
     private companion object {
         const val TAG = "update"
-        const val KEY = "app-update"
         const val PERCENT = 100
         const val BYTES_IN_MB = 1_000_000L
+        const val BEING_REPLACED = "a newer one is being put up just now, try again in a few minutes"
     }
 }

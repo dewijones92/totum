@@ -14,9 +14,9 @@ class HomeIconActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val key = PartDoors.keyIn(intent.data)
-        val doors = PartDoors((application as TotumApplication).container)
-        val opened = doors.open(this, key, PartWay.OWN_ICON, intent.getBooleanExtra(EXTRA_LOCK, false))
-        val hasItsOwnScreen = opened && TotumPart.of(key)?.opens is PartOpens.Screen
+        val container = (application as TotumApplication).container
+        val opened = PartDoors(container).open(this, key, PartWay.OWN_ICON, intent.getBooleanExtra(EXTRA_LOCK, false))
+        val hasItsOwnScreen = opened && TotumPart.of(key)?.let(container::leavesTotumsPage) == true
         if (!hasItsOwnScreen) startActivity(MainActivity.intent(this, openPlayer = false))
         finish()
     }
