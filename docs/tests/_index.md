@@ -24,6 +24,13 @@ an order of magnitude out.
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
 
+## Menu & action leading emoji (30 Dec 2026, ADR 43)
+
+| What | Test |
+|---|---|
+| Every Queue group menu item, Queue header menu item, item action sheet row, pin menu item, notification queue action, and playlist/group dropdown item starts with an emoji, while `contentDescription` and spoken counterparts stay plain | JVM `:app` `MenuEmojiStringsTest` (3) |
+| `startsWithEmoji()` recognises emoji with the `U+FE0F` presentation selector (such as `ℹ️`) | JVM `:app` `LeadingEmojiTest` |
+
 ## Totum Browser (29 Dec 2026, ADR 334)
 
 `:core:browser` and `:browser` are run by `.github/workflows/browser.yml`. `:app`, `:core:data` and `tools/ci/` are run by Totum's own `ci.yml`. "Twice" means once with uBlock Origin and once without it, where the same advert

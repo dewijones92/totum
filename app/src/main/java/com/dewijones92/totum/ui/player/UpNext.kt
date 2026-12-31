@@ -233,7 +233,7 @@ private fun UpNextRow(
             }
         }
         IconButton(onClick = onRemove) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.queue_remove))
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.queue_remove_description))
         }
     }
 }

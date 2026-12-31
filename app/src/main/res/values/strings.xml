@@ -51,7 +51,7 @@
     <string name="groups_title">Groups</string>
     <string name="groups_none_yet">📭 No groups yet. Name one below to start.</string>
     <string name="groups_create">Create</string>
-    <string name="groups_rename">Rename</string>
+    <string name="groups_rename">✏️ Rename</string>
 
     <string name="groups_add_to">Add to group</string>
 
@@ -78,7 +78,7 @@
     <string name="history_empty">📭 Nothing played yet.</string>
     <string name="history_clear">🧹 Clear all</string>
     <string name="queue_title">Queue</string>
-    <string name="queue_peek">Play once, don\u2019t queue it</string>
+    <string name="queue_peek">👀 Play once, don\u2019t queue it</string>
     <string name="download_video">🎬 Download the video too</string>
     <string name="watching_this_one">📺 Watching this one \u2014 audio mode kept</string>
     <string name="mode_audio_on">🎧 Listen mode on</string>
@@ -95,7 +95,7 @@
     <string name="queue_row_in_group">📂 In %1$s</string>
     <string name="queue_row_in_group_spoken">In the group %1$s</string>
     <string name="queue_clear_all">🧹 Clear all</string>
-    <string name="queue_put_in_order">Put in order</string>
+    <string name="queue_put_in_order">🔢 Put in order</string>
     <string name="queue_put_in_order_from_here">🔢 Put in order from here</string>
     <plurals name="queue_in_order_count">
         <item quantity="one">🔢 %1$d in order</item>
@@ -136,13 +136,13 @@
     </plurals>
     <string name="queue_group_playing_now">🔊 Playing now</string>
     <string name="queue_group_paused_here">⏸️ Paused here</string>
-    <string name="queue_remove_group">Remove these</string>
+    <string name="queue_remove_group">🗑️ Remove these</string>
     <string name="queue_reorder">Drag to reorder</string>
     <string name="queue_group_reorder">Drag %1$s to reorder</string>
     <string name="queue_group_menu">More for %1$s</string>
-    <string name="queue_row_group_menu">Group: %1$s</string>
-    <string name="queue_group_shuffle">Shuffle this group</string>
-    <string name="queue_group_sort">Sort this group…</string>
+    <string name="queue_row_group_menu">📁 Group: %1$s</string>
+    <string name="queue_group_shuffle">🔀 Shuffle this group</string>
+    <string name="queue_group_sort">↕️ Sort this group…</string>
     <string name="queue_undo_refused">⚠️ Can\'t undo: the queue changed after that</string>
     <string name="queue_sorted">🔃 Sorted: %1$s</string>
     <string name="queue_group_shuffle_play">Shuffle and play %1$s</string>
@@ -151,7 +151,7 @@
     <string name="queue_group_radio_idle">📻 Radio · not topping up</string>
     <string name="queue_group_discover_idle">🔭 Discover · not topping up</string>
     <string name="queue_group_discover">🔭 Discover: more songs from artists near the seed arrive as you listen</string>
-    <string name="queue_group_stop_download">Stop downloading this group</string>
+    <string name="queue_group_stop_download">⏹️ Stop downloading this group</string>
     <string name="group_download_title">🎧 Download the sound of “%1$s” for offline?</string>
     <plurals name="group_download_body">
         <item quantity="one">1 item, audio only, so it plays without a connection. You can change this from the group\'s ⋮.</item>
@@ -159,12 +159,12 @@
     </plurals>
     <string name="group_download_yes">🎧 Download the sound</string>
     <string name="group_download_no">Not now</string>
-    <string name="queue_shuffle_groups">Shuffle the order of groups</string>
-    <string name="go_to_channel">Go to channel</string>
-    <string name="go_to_podcast">Go to podcast</string>
-    <string name="group_add_channel">Add channel to group</string>
-    <string name="group_add_show">Add show to group</string>
-    <string name="go_to_artist">Go to artist</string>
+    <string name="queue_shuffle_groups">🔀 Shuffle the order of groups</string>
+    <string name="go_to_channel">📺 Go to channel</string>
+    <string name="go_to_podcast">🎙️ Go to podcast</string>
+    <string name="group_add_channel">📂 Add channel to group</string>
+    <string name="group_add_show">📂 Add show to group</string>
+    <string name="go_to_artist">🎤 Go to artist</string>
     <string name="row_no_channel">🔍 Couldn\'t find the channel of “%1$s”</string>
     <string name="row_no_podcast">🔍 Couldn\'t find the podcast of “%1$s”</string>
     <string name="row_nothing_to_play">❌ There is nothing to play in “%1$s”</string>
@@ -172,7 +172,7 @@
         <item quantity="one">❌ %1$d left out: nothing to play in it</item>
         <item quantity="other">❌ %1$d left out: nothing to play in them</item>
     </plurals>
-    <string name="go_to_album">Go to album</string>
+    <string name="go_to_album">💿 Go to album</string>
     <string name="music_see_all_songs">See all songs</string>
     <string name="music_see_all_albums">See all albums</string>
     <string name="music_see_all_singles">See all singles and EPs</string>
@@ -220,7 +220,8 @@
     <string name="more_item_on">On</string>
     <string name="more_item_off">Off</string>
     <string name="sort_label">Sort</string>
-    <string name="sort_and_filter">Sort and filter</string>
+    <string name="sort_and_filter">↕️ Sort and filter</string>
+    <string name="sort_and_filter_description">Sort and filter</string>
     <string name="sort_by">🔃 Sort by</string>
     <string name="filter_show_only">🔍 Show only</string>
     <string name="filters_clear">Clear filters</string>
@@ -315,8 +316,8 @@
     <string name="item_action_moment_saved">🔖 Saved: %1$s</string>
     <string name="item_action_moment_held">🔖 Already saved: %1$s</string>
     <string name="item_action_nothing_found">⚠️ That item could not be found</string>
-    <string name="item_action_play_next">Play next</string>
-    <string name="item_action_add_to_queue">Add to queue</string>
+    <string name="item_action_play_next">⏭️ Play next</string>
+    <string name="item_action_add_to_queue">➕ Add to queue</string>
     <string name="moment_default_label">Moment at %1$s</string>
     <string name="moment_save">🔖 Save this moment</string>
     <string name="moment_save_short">🔖 Moment</string>
@@ -477,13 +478,14 @@
     <string name="filter_unplayed">🆕 Unplayed</string>
     <string name="filter_in_progress">⏯️ In progress</string>
     <string name="filter_hides_everything">🔍 Nothing matches this filter</string>
-    <string name="queue_play_next">Play next</string>
-    <string name="queue_play_instead">Play now, then back to what\'s playing</string>
+    <string name="queue_play_next">⏭️ Play next</string>
+    <string name="queue_play_instead">▶️ Play now, then back to what\'s playing</string>
     <!-- Transport control, distinct from queue_play_next which ADDS an item to the queue. -->
     <string name="skip_to_next">Skip to next</string>
     <string name="skip_to_previous">Back to the previous item</string>
-    <string name="queue_add">Add to queue</string>
-    <string name="queue_remove">Remove from queue</string>
+    <string name="queue_add">➕ Add to queue</string>
+    <string name="queue_remove">🗑️ Remove from queue</string>
+    <string name="queue_remove_description">Remove from queue</string>
     <string name="queue_removed">🗑️ Removed from the queue</string>
     <string name="queue_undo">Undo</string>
     <string name="shorts_title">Shorts</string>
@@ -617,13 +619,13 @@
     <string name="local_playlists_empty">📭 No playlists yet. Create one to mix podcasts and videos.</string>
     <string name="playlist_new">New playlist</string>
     <string name="playlist_new_name">Playlist name</string>
-    <string name="playlist_add_to">Add to playlist</string>
-    <string name="playlist_remove_from">Remove from playlist</string>
+    <string name="playlist_add_to">📃 Add to playlist</string>
+    <string name="playlist_remove_from">🗑️ Remove from playlist</string>
     <string name="playlist_create_add">Create &amp; add</string>
     <string name="playlist_play_all">Play all</string>
     <string name="playlist_empty">📭 This playlist is empty.</string>
-    <string name="playlist_rename">Rename</string>
-    <string name="playlist_delete">Delete</string>
+    <string name="playlist_rename">✏️ Rename</string>
+    <string name="playlist_delete">🗑️ Delete</string>
     <plurals name="playlist_item_count">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
@@ -820,8 +822,8 @@
     </plurals>
     <string name="status_played">Played</string>
     <string name="status_unplayed">Not played yet</string>
-    <string name="mark_played">Mark as played</string>
-    <string name="mark_unplayed">Mark as unplayed, back to 0:00</string>
+    <string name="mark_played">✅ Mark as played</string>
+    <string name="mark_unplayed">↩️ Mark as unplayed, back to 0:00</string>
     <string name="download_channel_name">Downloads</string>
     <string name="download_channel_description">Progress and results for offline downloads.</string>
     <plurals name="download_progress_title">
@@ -858,10 +860,13 @@
     <string name="repeat_group">🔁 This group</string>
     <string name="repeat_group_shuffled">🔀 This group, reshuffled each round</string>
     <string name="repeat_one">🔂 This one</string>
-    <string name="queue_shuffle_up_next">Shuffle up next</string>
-    <string name="pin_pin">Pin</string>
-    <string name="pin_unpin">Unpin</string>
-    <string name="pin_home">Add to home screen</string>
+    <string name="queue_shuffle_up_next">🔀 Shuffle up next</string>
+    <string name="pin_pin">📌 Pin</string>
+    <string name="pin_unpin">📍 Unpin</string>
+    <string name="pin_pin_description">Pin</string>
+    <string name="pin_unpin_description">Unpin</string>
+    <string name="pin_home">📱 Add to home screen</string>
+    <string name="pin_home_button">Add to home screen</string>
     <string name="pin_home_locked">👶 Add to home screen, locked for a child</string>
     <string name="kid_lock">👶 Kid lock</string>
     <string name="kid_mode_badge">👶 Kid mode</string>
@@ -911,7 +916,7 @@
     <string name="music_add_to_end">Add to end</string>
     <string name="music_download_album">🎧 Download the songs</string>
     <string name="music_radio">Radio</string>
-    <string name="music_start_radio">Start radio</string>
+    <string name="music_start_radio">📻 Start radio</string>
     <string name="music_discover">🔭 Discover</string>
     <string name="music_start_discover">🔭 Discover from this</string>
     <string name="music_mix">Mix</string>
@@ -965,7 +970,7 @@
     <string name="subtitles_off">⚪ Off</string>
     <string name="status_offline_audio">Sound on this phone</string>
     <string name="status_offline_video">Video on this phone</string>
-    <string name="queue_move_to_top">Move to top</string>
+    <string name="queue_move_to_top">⬆️ Move to top</string>
     <string name="queue_shuffle_together">🔀 Shuffle together</string>
     <string name="download_lock">🔒 Lock this download</string>
     <string name="download_unlock">🔓 Unlock this download</string>
@@ -983,7 +988,7 @@
     <string name="download_keep_locked">Keep</string>
     <string name="shuffle_all_of_these">🔀 Shuffle all of these</string>
     <string name="queue_shuffled_together_group">🔀 Shuffled together</string>
-    <string name="queue_move_to_bottom">Move to bottom</string>
+    <string name="queue_move_to_bottom">⬇️ Move to bottom</string>
     <!-- Named rather than a bare count: the fix differs per cause, so "could not be reached"
          (network or a moved feed) and "would not parse" (the publisher's problem) must not
          collapse into one message. -->
@@ -1132,8 +1137,8 @@
     </plurals>
     <string name="out_of_date_title">Totum is out of date</string>
     <string name="queue_jump_to_playing">Jump to what\'s playing</string>
-    <string name="queue_collapse_all">Collapse all groups</string>
-    <string name="queue_expand_all">Expand all groups</string>
+    <string name="queue_collapse_all">🔽 Collapse all groups</string>
+    <string name="queue_expand_all">🔼 Expand all groups</string>
     <string name="copied">✅ Copied the %1$s</string>
     <string name="copy_what">Copy the %1$s</string>
     <string name="account_code_noun">sign-in code</string>
@@ -1296,7 +1301,10 @@
     <string name="settings_rewind_summary">Talk picks up a few seconds back when you resume: 2 s after a short pause, up to 20 s after an hour or more. Never for music.</string>
     <string name="explore_on">🧭 Explore on: related videos play next, your queue waits</string>
     <string name="explore_off">📋 Explore off: back to your queue</string>
-    <string name="explore_toggle">Explore: play related videos next</string>
+    <string name="explore_toggle">🧭 Explore: play related videos next</string>
+    <string name="explore_toggle_description">Explore: play related videos next</string>
+    <string name="switch_to_music">🎵 Switch to music</string>
+    <string name="switch_to_talk">🎙️ Switch to talk</string>
     <string name="mode_repeat_one">🔂 Repeating this one</string>
     <string name="mode_repeat_group">🔁 Repeating the group</string>
     <string name="mode_repeat_queue">🔁 Repeating the queue</string>
@@ -1334,23 +1342,23 @@
     <string name="up_next_skip_playing">▶️ Playing now · skipped</string>
     <string name="player_up_next_empty">📭 Nothing queued after this. With Explore on, a related video plays next.</string>
     <string name="link_no_app">⚠️ No app on this phone can open that link</string>
-    <string name="pin_menu_play">Play</string>
-    <string name="pin_menu_shuffle">Shuffle</string>
-    <string name="pin_menu_radio">Start radio</string>
+    <string name="pin_menu_play">▶️ Play</string>
+    <string name="pin_menu_shuffle">🔀 Shuffle</string>
+    <string name="pin_menu_radio">📻 Start radio</string>
     <string name="pin_menu_discover">🔭 Discover from this</string>
-    <string name="pin_menu_go_album">Go to album</string>
-    <string name="pin_menu_go_artist">Go to artist</string>
-    <string name="pin_menu_go_playlist">Go to playlist</string>
-    <string name="pin_menu_go_source">Go to channel or show</string>
-    <string name="pin_menu_seed">Play the song it started from</string>
-    <string name="pin_menu_save">Save or unsave the album</string>
-    <string name="pin_menu_follow">Follow or unfollow</string>
-    <string name="pin_menu_shuffle_songs">Shuffle all songs</string>
-    <string name="pin_menu_artist_radio">Artist radio</string>
-    <string name="pin_menu_restart_radio">Restart the radio</string>
+    <string name="pin_menu_go_album">💿 Go to album</string>
+    <string name="pin_menu_go_artist">🎤 Go to artist</string>
+    <string name="pin_menu_go_playlist">📃 Go to playlist</string>
+    <string name="pin_menu_go_source">📺 Go to channel or show</string>
+    <string name="pin_menu_seed">🌱 Play the song it started from</string>
+    <string name="pin_menu_save">💾 Save or unsave the album</string>
+    <string name="pin_menu_follow">➕ Follow or unfollow</string>
+    <string name="pin_menu_shuffle_songs">🔀 Shuffle all songs</string>
+    <string name="pin_menu_artist_radio">📻 Artist radio</string>
+    <string name="pin_menu_restart_radio">📻 Restart the radio</string>
     <string name="pin_menu_restart_discover">🔭 Discover again</string>
-    <string name="pin_menu_shuffle_again">Shuffle again</string>
-    <string name="pin_menu_forget">Remove from Recently</string>
+    <string name="pin_menu_shuffle_again">🔀 Shuffle again</string>
+    <string name="pin_menu_forget">🧹 Remove from Recently</string>
     <plurals name="album_download_confirm">
         <item quantity="one">Download 1 song of “%2$s” for offline?</item>
         <item quantity="other">Download %1$d songs of “%2$s” for offline?</item>
@@ -1471,8 +1479,8 @@
     <string name="dailyalarm_today_answer_off">⏸️ It is switched off. Tap a time to turn it on for today.</string>
     <string name="dailyalarm_set_today_gone">⌛ That time has already gone today</string>
     <string name="shuffle_all">Shuffle all</string>
-    <string name="details_show">Details</string>
-    <string name="details_hide">Hide details</string>
+    <string name="details_show">ℹ️ Details</string>
+    <string name="details_hide">ℹ️ Hide details</string>
     <string name="shuffle_ask_title">Shuffle?</string>
     <string name="shuffle_ask_go">Shuffle</string>
     <string name="shuffle_ask_cancel">Cancel</string>
@@ -1574,10 +1582,10 @@
     <string name="queue_stays">⏹️ Auto-play next is off, so the queue stays here</string>
     <string name="queue_stays_go_on">Turn on and go on</string>
     <string name="library_starred">Starred</string>
-    <string name="star">Star</string>
-    <string name="unstar">Unstar</string>
-    <string name="star_all">Star every file</string>
-    <string name="unstar_all">Unstar every file</string>
+    <string name="star">⭐ Star</string>
+    <string name="unstar">☆ Unstar</string>
+    <string name="star_all">⭐ Star every file</string>
+    <string name="unstar_all">☆ Unstar every file</string>
     <plurals name="star_list_done">
         <item quantity="one">⭐ Starred %1$d file of “%2$s”</item>
         <item quantity="other">⭐ Starred %1$d files of “%2$s”</item>
@@ -1771,7 +1779,8 @@
         <item quantity="other">✅ %1$d picks ready to confirm: %2$s</item>
     </plurals>
     <string name="ask_title">✨ Ask</string>
-    <string name="ask_action">Ask for anything to play or download</string>
+    <string name="ask_action">✨ Ask for anything to play or download</string>
+    <string name="ask_action_description">Ask for anything to play or download</string>
     <string name="ask_hint">What would you like? A happy funk radio, my latest vlogs, a funny old film… or ask about your own app</string>
     <string name="ask_refine_hint">Reply: more 70s, something newer, shorter…</string>
     <string name="ask_speak">Speak</string>

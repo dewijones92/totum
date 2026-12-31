@@ -18,6 +18,7 @@ class LeadingEmojiTest {
             "❌ Google gave no file for this item",
             "⚠️ Something odd",
             "⬇️ Importing",
+            "ℹ️ Details",
         ).forEach { assertTrue(it, it.startsWithEmoji()) }
     }
 

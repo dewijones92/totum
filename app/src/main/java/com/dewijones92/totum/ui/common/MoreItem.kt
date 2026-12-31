@@ -45,6 +45,7 @@ class MoreItem(
     val on: Boolean? = null,
     val whyNot: String? = null,
     val choices: List<MoreItem> = emptyList(),
+    val description: String = label,
     val onClick: () -> Unit = {},
 )
 
@@ -61,7 +62,7 @@ internal fun MoreAction(items: List<MoreItem>) {
 @Composable
 internal fun MoreItemIcon(item: MoreItem, modifier: Modifier = Modifier) {
     IconButton(onClick = item.onClick, modifier = modifier.testTag(item.tag)) {
-        BadgedBox(badge = { CountBadge(item.count) }) { Icon(item.icon, contentDescription = item.label) }
+        BadgedBox(badge = { CountBadge(item.count) }) { Icon(item.icon, contentDescription = item.description) }
     }
 }
 

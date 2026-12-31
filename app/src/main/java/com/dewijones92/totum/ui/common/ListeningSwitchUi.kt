@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.playback.R as PlaybackR
@@ -28,11 +29,12 @@ internal fun switchListeningItem(from: String): MoreItem? {
     val ui = LocalListeningSwitch.current ?: return null
     val toMusic = (ui.target ?: return null) == Listening.MUSIC
     return MoreItem(
-        label = stringResource(
-            if (toMusic) PlaybackR.string.playback_switch_to_music else PlaybackR.string.playback_switch_to_talk,
-        ),
+        label = stringResource(if (toMusic) R.string.switch_to_music else R.string.switch_to_talk),
         icon = if (toMusic) Icons.Filled.MusicNote else Icons.Filled.Mic,
         tag = switchListeningTag(from),
+        description = stringResource(
+            if (toMusic) PlaybackR.string.playback_switch_to_music else PlaybackR.string.playback_switch_to_talk,
+        ),
     ) { ui.onTap(from) }
 }
 
