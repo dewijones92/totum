@@ -31,6 +31,7 @@ import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.cast.RememberingScanner
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.cast.TvFromHome
+import com.dewijones92.totum.cast.homeAddressForTvs
 import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.cast.settleCastHandOver
 import com.dewijones92.totum.clock.ClockCodec
@@ -1436,8 +1437,12 @@ class DefaultAppContainer(
             server = myDevices.signedIn,
             home = {
                 val settings = appPreferences.settings.value
-                val open = !kidLock.locked.value && settings.homeServerToken.isNotBlank() && targets.homeAnswers.value
-                settings.homeServerBase.takeIf { open && it.isNotBlank() }?.let { "https://${HomeServerHosts.app(it)}" }
+                homeAddressForTvs(
+                    kidLocked = kidLock.locked.value,
+                    token = settings.homeServerToken,
+                    homeAnswers = targets.homeAnswers.value,
+                    homeServerBase = settings.homeServerBase,
+                )
             },
             operations = operations,
             scope = applicationScope,

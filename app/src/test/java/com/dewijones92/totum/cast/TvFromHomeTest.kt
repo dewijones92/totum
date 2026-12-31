@@ -74,13 +74,13 @@ class TvFromHomeTest {
         tvs.keep(TV_ID, (calls.finishPairing(asked, tvs.phoneId, PIN, choice) as TvAnswer.Yes).value, choice)
     }
 
-    private fun TestScope.fromHome(): TvFromHome {
+    private fun TestScope.fromHome(home: HomeForTvs = HomeForTvs { address }): TvFromHome {
         val operations = Operations()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { operations.ended.collect { ends += it } }
         return TvFromHome(
             tvs = tvs,
             server = server,
-            home = { address },
+            home = home,
             operations = operations,
             scope = this,
             signedOutLater = { LATER },
@@ -168,20 +168,39 @@ class TvFromHomeTest {
 
     @Test
     fun `it is not offered under the kid lock, signed out, for a stranger or for a TV that is not found`() = runTest {
-        val fromHome = fromHome()
+        var kidLocked = false
+        var token = "a-token"
+        var homeAnswers = true
+        var homeServerBase = "home.example"
+        val fromHome = fromHome { homeAddressForTvs(kidLocked, token, homeAnswers, homeServerBase) }
+
         assertFalse("not paired", fromHome.canLetIn(tv))
         pair(null)
         tvs.answer(TV_ID, StayChoice.VISIT)
         assertFalse("the TV has not heard that it is visited", fromHome.canLetIn(tv))
         pair(StayChoice.VISIT)
-        assertTrue(fromHome.canLetIn(tv))
+        assertTrue("unlocked and signed in", fromHome.canLetIn(tv))
         assertFalse("only remembered", fromHome.canLetIn(tv.copy(remembered = true)))
         assertFalse("not a Totum TV", fromHome.canLetIn(tv.copy(protocol = DiscoveredProtocol.DLNA)))
 
-        address = null
+        kidLocked = true
+        assertFalse("under the kid lock", fromHome.canLetIn(tv))
         fromHome.ask(tv, "a test")
-
         assertNull(fromHome.question.value)
+
+        kidLocked = false
+        token = ""
+        assertFalse("signed out", fromHome.canLetIn(tv))
+        fromHome.ask(tv, "a test")
+        assertNull(fromHome.question.value)
+
+        token = "a-token"
+        homeAnswers = false
+        assertFalse("home silent", fromHome.canLetIn(tv))
+
+        homeAnswers = true
+        homeServerBase = ""
+        assertFalse("no home address", fromHome.canLetIn(tv))
     }
 
     @Test

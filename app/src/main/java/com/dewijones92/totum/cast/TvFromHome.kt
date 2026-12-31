@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomePiCall
 import com.dewijones92.totum.data.home.SignedInDevicesApi
@@ -38,6 +39,17 @@ data class LetTvInQuestion(val device: DiscoveredDevice, val endsAtMs: Long?)
 /** The home server as this phone is signed in to it: null while it is not, or while the kid lock is on. */
 fun interface HomeForTvs {
     fun address(): String?
+}
+
+/** The home server address a TV may be given, or null under the kid lock, signed out, or while home is silent. */
+fun homeAddressForTvs(
+    kidLocked: Boolean,
+    token: String,
+    homeAnswers: Boolean,
+    homeServerBase: String,
+): String? {
+    val open = !kidLocked && token.isNotBlank() && homeAnswers
+    return homeServerBase.takeIf { open && it.isNotBlank() }?.let { "https://${HomeServerHosts.app(it)}" }
 }
 
 /**
