@@ -47,22 +47,6 @@ import com.dewijones92.totum.ui.queue.SWITCH_OFF_PREFIX
 import com.dewijones92.totum.ui.queue.asColour
 import com.dewijones92.totum.ui.queue.chipLabel
 
-internal enum class PlayOnSheetEmptyReason {
-    HOME_UNREACHABLE,
-    VPN_BLOCKING,
-    NO_TVS_FOUND,
-}
-
-internal fun playOnSheetEmptyReason(
-    canUseHome: Boolean,
-    homeUnreachable: Boolean,
-    vpnBlockingLan: Boolean,
-): PlayOnSheetEmptyReason = when {
-    canUseHome && homeUnreachable -> PlayOnSheetEmptyReason.HOME_UNREACHABLE
-    vpnBlockingLan -> PlayOnSheetEmptyReason.VPN_BLOCKING
-    else -> PlayOnSheetEmptyReason.NO_TVS_FOUND
-}
-
 @Composable
 internal fun PlayOnSheetAction(item: MediaItem?, onDismiss: () -> Unit) {
     if (item == null) return
