@@ -110,16 +110,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         startCastScreens(container, this)
         startRemoteSession(container, this)
         startFamilyControl(container, screens.shown)
-        // Periodically check every subscription (both pillars) and notify on new content.
-        NewContentWorker.schedule(this)
-        NewUploadsWorker.schedule(this)
-        GroupNewsWorker.schedule(this)
-        QueueTidyWorker.schedule(this)
-        BackupCheckWorker.schedule(this)
-        TripWorker.schedule(this)
-        SavedPicturesWorker.schedule(this)
-        LabelsWorker.schedule(this)
-        MorningWorker.schedule(this)
+        scheduleBackgroundWorkers()
         container.applicationScope.launch { container.groupNews.warm() }
         val metered = { container.networkHealth.now().metered }
         container.applicationScope.launch {
@@ -157,6 +148,19 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         warmTheEngineSoon()
         collectThePiPlaysSoon()
         if (warmEngineAfterLaunch) warmTheSubtitlesSoon()
+    }
+
+    private fun scheduleBackgroundWorkers() {
+        // Periodically check every subscription (both pillars) and notify on new content.
+        NewContentWorker.schedule(this)
+        NewUploadsWorker.schedule(this)
+        GroupNewsWorker.schedule(this)
+        QueueTidyWorker.schedule(this)
+        BackupCheckWorker.schedule(this)
+        TripWorker.schedule(this)
+        SavedPicturesWorker.schedule(this)
+        LabelsWorker.schedule(this)
+        MorningWorker.schedule(this)
     }
 
     private fun warmTheSubtitlesSoon() {
