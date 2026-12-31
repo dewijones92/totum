@@ -216,7 +216,7 @@ fun AppShell(
                 // any overlay: "is the app doing something" is a question worth answering
                 // from whatever screen the user is on.
                 val clear = { uncover("sleep timer ended") }
-                TopLayers(container, showFullPlayer || shortsReel != null, { showFullPlayer = false }, clear)
+                TopLayers(container, showFullPlayer || shortsReel != null, clear) { showFullPlayer = false }
             }
         }
     }

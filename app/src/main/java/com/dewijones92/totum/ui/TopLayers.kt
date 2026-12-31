@@ -17,8 +17,8 @@ import com.dewijones92.totum.ui.player.SleepFarewellHost
 internal fun TopLayers(
     container: AppContainer,
     still: Boolean,
-    onLock: () -> Unit,
     onSleepSettled: () -> Unit = {},
+    onLock: () -> Unit,
 ) {
     BusyBar(still = still, modifier = Modifier.safeDrawingPadding())
     SleepFarewellHost(container, onTimedOut = onSleepSettled)
