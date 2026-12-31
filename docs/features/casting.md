@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Casting
@@ -799,3 +799,8 @@ The matrix found that on its first day: Ubuntu's Kodi played such a video as sou
 - **Subtitles on DLNA and AirPlay HLS casts.** `HlsPlaylist.master` now emits `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",…` and `SUBTITLES="subs"` on `#EXT-X-STREAM-INF` whenever subtitle tracks exist (marking the user's selected language `DEFAULT=YES,AUTOSELECT=YES` via `CaptionPick`, and omitting subtitles cleanly when none exist). `CastStreamServer` serves each track's VOD media playlist (`subtitles/N.m3u8`, also permitted through `/cast-out`) and cleaned WebVTT bytes (`subtitles/N.vtt` via `SubtitleFiles`, with CORS headers), sharing the exact same builder with `HlsRelay`. `Didl.item` and `CastLoad` support an optional standard `<res protocolInfo="http-get:*:text/vtt:*">` subtitle resource, intentionally left unset on HLS loads so DLNA renderers that only inspect one `<res>` (such as CastBay or Kodi) are never confused while HLS carries the full track group.
 
 Not yet verified on a physical phone over a live full-tunnel VPN or on a real TV; covered by JVM unit tests and the Android Compose test (`VpnDeviceSearchWarningTest`, shot `vpn-device-search-warning`).
+
+## Item menu Play on… empty state and protocol chooser reasons (2026-12-31)
+
+- **Play on… stays visible in item menus when no TVs are found** (report #394). For any playable item, `PlayOnSheetAction` no longer disappears silently away from home or on a Wi-Fi with no TVs: it shows `📺 Play on… — no TVs found on this Wi-Fi`, `🔒 Play on… — no TVs found (VPN may be blocking local TVs)` when `vpnBlockingLan` is active, or preserves `🏠 Home devices unreachable`, and logs the empty reason under `nearby-cast` (`dewidebug play-on sheet empty …`). Tests: `PlayOnSheetEmptyReasonTest`, `PlayOnItemMenuTest`.
+- **Protocol chooser explains why the top option is recommended** (report #395). Every protocol row in `NearbyProtocolChooserDialog` now states in plain English what it offers (Totum TV, Chromecast, AirPlay, DLNA), with `⭐ Recommended — …` tied to the top option's reason and scrollable content for narrow screens. Test: `NearbyProtocolChooserDialogTest` (shot `nearby-protocol-chooser`).
