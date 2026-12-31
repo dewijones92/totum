@@ -628,6 +628,66 @@ class SearchViewModelTest {
         assertEquals(emptyList<HistorySlot>(), viewModel.clearHistory())
     }
 
+    @Test
+    fun `operator search sends clean base query to remote sources and filters results locally`() =
+        runTest(dispatcher) {
+            val askedVideos = mutableListOf<String>()
+            val viewModel = viewModel(
+                videoSearch = SearchSource { query, _, _ ->
+                    askedVideos += query.value
+                    SearchOutcome.Success(
+                        Page.last(
+                            listOf(
+                                videoHit("v1").copy(title = "Amber Flux 2024 1080p HEVC"),
+                                videoHit("v2").copy(title = "Amber Flux 2024 1080p x264"),
+                                videoHit("v3").copy(title = "Amber Flux 2024 CAM x265"),
+                            ),
+                        ),
+                    )
+                },
+            )
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.search("amber flux 2024 hevc OR 265 -cam")
+            advanceUntilIdle()
+
+            assertEquals(listOf("amber flux 2024"), askedVideos)
+            assertEquals(listOf("Amber Flux 2024 1080p HEVC"), shownVideoTitles(viewModel))
+        }
+
+    @Test
+    fun `pure top-level OR in SearchViewModel merges and deduplicates branches`() = runTest(dispatcher) {
+        val askedVideos = mutableListOf<String>()
+        val viewModel = viewModel(
+            videoSearch = SearchSource { query, _, _ ->
+                askedVideos += query.value
+                val hits = when (query.value) {
+                    "amber flux" -> listOf(
+                        videoHit("shared").copy(title = "Amber Flux and Slow Otters"),
+                        videoHit("v1").copy(title = "Amber Flux 2024"),
+                    )
+                    "slow otters" -> listOf(
+                        videoHit("shared").copy(title = "Amber Flux and Slow Otters"),
+                        videoHit("v2").copy(title = "Slow Otters 2023"),
+                    )
+                    else -> emptyList()
+                }
+                SearchOutcome.Success(Page.last(hits))
+            },
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.search(""""amber flux" OR "slow otters"""")
+        advanceUntilIdle()
+
+        assertEquals(setOf("amber flux", "slow otters"), askedVideos.toSet())
+        assertEquals(
+            setOf("Amber Flux and Slow Otters", "Amber Flux 2024", "Slow Otters 2023"),
+            shownVideoTitles(viewModel)?.toSet(),
+        )
+        assertEquals(3, shownVideoTitles(viewModel)?.size)
+    }
+
     private companion object {
         const val SLOW_SECTION_MILLIS = 1_000L
         const val SEARCH_SETTLED_MILLIS = 400L

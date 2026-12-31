@@ -24,6 +24,17 @@ an order of magnitude out.
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
 
+## Flexible fuzzy search across local filters and remote search (30 Dec 2026, ADR 360)
+
+| What | Test |
+|---|---|
+| `OR` / `|` precedence, lowercase `or`, parentheses, `-exclude`, hyphenated words, quoted phrases, shared `MediaSynonyms`, `<5gb` / `>500mb` sizes, malformed inputs, privacy-safe `QueryShape`, size-aware `fuzzyFiltered` | `:core:domain` `FuzzyQueryOperatorsTest` (11) |
+| Remote query planning (`PassThrough`, shared base, pure top-level `OR` capped at 3, non-distinctive year distribution, exclusion-only) | `:core:domain` `SearchQueryPlanTest` (8) |
+| `TorrentSearchSource` operator base query, filtering before `limit`, pure-OR merge/dedup via `onePerTorrent`, empty-filter note | `:core:data` `TorrentSearchSourceTest` (+4) |
+| `PlannedSearchSource` pass-through, shared base + paging token, pure-OR dedup, empty-filter note; `YoursSearchSource` Jellyfin planning + home job sizes | `:core:data` `PlannedSearchSourceTest` (4), `YoursSearchSourceTest` (+1) |
+| End-to-end operator search and pure-OR deduplication in `SearchViewModel` | `:app` JVM `SearchViewModelTest` (+2) |
+| `💡 Search tips` sheet open/dismiss on Search and list filters, operator list filtering, and empty-tab filter note | `:app` instrumented `WhatTheSearchPageShowsTest` (+2), `ListFilterTest` (+1) |
+
 ## Totum Browser (29 Dec 2026, ADR 334)
 
 `:core:browser` and `:browser` are run by `.github/workflows/browser.yml`. `:app`, `:core:data` and `tools/ci/` are run by Totum's own `ci.yml`. "Twice" means once with uBlock Origin and once without it, where the same advert

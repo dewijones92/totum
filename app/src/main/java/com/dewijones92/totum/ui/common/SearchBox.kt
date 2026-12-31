@@ -16,6 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -79,8 +83,10 @@ fun SearchBox(
     inset: Dp = 16.dp,
     suffix: (@Composable () -> Unit)? = null,
     onClear: () -> Unit = { onQueryChange("") },
+    showTips: Boolean = false,
 ) {
     val recents = rememberRecentSearches(recentsScope)
+    var tipsOpen by rememberSaveable { mutableStateOf(false) }
     KeepWhenSettled(recents, query, worthKeeping = worthKeeping, why = why)
     Column {
         SearchPill(
@@ -91,8 +97,15 @@ fun SearchBox(
             modifier = modifier,
             inset = inset,
             suffix = suffix,
-            trailingIcon = clearButton(query, onClear),
+            trailingIcon = when {
+                query.isNotEmpty() -> clearButton(query, onClear)
+                showTips -> {
+                    { SearchTipsButton(onClick = { tipsOpen = true }) }
+                }
+                else -> null
+            },
         )
         if (query.isEmpty()) RecentSearchChips(recents, onPick = onQueryChange, inset = inset)
     }
+    if (tipsOpen) SearchTipsSheet(onDismiss = { tipsOpen = false })
 }

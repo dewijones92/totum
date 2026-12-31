@@ -3,7 +3,7 @@ title: Torrents (public-domain film & TV)
 kind: feature
 status: shipped
 area: torrent
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 
 # Torrents (public-domain film & TV)
@@ -181,6 +181,17 @@ The Pi keeps the sound it makes in memory, and a long film with a large sound do
 the room is full, the phone goes on from the same place from the film itself with the picture off, and a notification says so: about 15 MB
 a minute instead of 2 ([ADR 287](../adr/0287-a-films-sound-that-runs-out-of-room-on-the-pi-goes-on-from-the-film.md)). In the log: `a playlist
 stands still … [noMoreRoom=…]`, then `the sound-only stream of … ended at …; going on from its whole file`.
+
+## Flexible query operators (2026-12-30, [ADR 360](../adr/0360-one-flexible-fuzzy-query-engine-for-local-filters-and-remote-search.md))
+
+`TorrentSearchSource` plans operator queries through `FuzzyQuery.remotePlan()` so queries like
+`amber flux 2024 hevc OR 265 -cam <5gb` send only `amber flux 2024` to Prowlarr, Torrentio and Apibay instead of
+passing literal `OR` or `<5gb` to indexers. Local filtering runs *after* `withSharedPosters` and *before* trust-sorting
+and `limit` (so high-seeder non-matching releases cannot crowd out matching copies), matching title, indexer, uploader
+name and `sizeBytes` with shared `MediaSynonyms` (`hevc` ↔ `x265` ↔ `H.265` ↔ `265`, `avc` ↔ `x264`, `4k` ↔ `2160p` ↔
+`UHD`). Pure top-level `OR` queries fan out across up to 3 branches and deduplicate with `onePerTorrent`. When remote
+results arrive but local operators exclude them all, an emoji-prefixed note explains why on the empty Torrents tab.
+Tests: `TorrentSearchSourceTest` (base planning, filtering before `limit`, pure-OR merge/dedup, empty-filter note).
 
 ## A film is its main file (2026-11-13, [ADR 168](../adr/0168-home-torrents-hold-together-retries-shown-main-file-first-and-a-fixed-remux.md))
 

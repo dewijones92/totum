@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.search.SearchHit
+import com.dewijones92.totum.data.search.SearchSection
 import com.dewijones92.totum.data.search.asPodcast
 import com.dewijones92.totum.data.search.map
 import com.dewijones92.totum.domain.MediaItem
@@ -82,6 +83,9 @@ internal fun LazyListScope.tabFooter(info: SearchTabInfo?, view: SearchTabView) 
                 },
             )
         }
+        view.results.emptyNotesFor(info.tab).forEach { note ->
+            item { SectionMessage(note) }
+        }
     }
     nextPageFooter(
         view.results.loadingMore,
@@ -89,6 +93,19 @@ internal fun LazyListScope.tabFooter(info: SearchTabInfo?, view: SearchTabView) 
         onRetry = view.rows.more.videos,
     )
 }
+
+private fun Results.Loaded.emptyNotesFor(tab: SearchTab): List<String> = when (tab) {
+    SearchTab.YOURS -> emptyList()
+    SearchTab.VIDEOS -> (videos as? SearchSection.Found)?.notes.orEmpty()
+    SearchTab.TORRENTS -> (torrents as? SearchSection.Found)?.notes.orEmpty()
+    SearchTab.AUDIOBOOKS -> (books as? SearchSection.Found)?.notes.orEmpty() +
+        (bookTorrents as? SearchSection.Found)?.notes.orEmpty()
+    SearchTab.PODCASTS -> (podcasts as? SearchSection.Found)?.notes.orEmpty()
+    SearchTab.BBC -> (programmes as? SearchSection.Found)?.notes.orEmpty()
+    SearchTab.SONGS -> (songs as? SearchSection.Found)?.notes.orEmpty()
+    SearchTab.ALBUMS_AND_ARTISTS -> (albums as? SearchSection.Found)?.notes.orEmpty() +
+        (artists as? SearchSection.Found)?.notes.orEmpty()
+}.distinct()
 
 private fun LazyListScope.videoSection(results: Results.Loaded, state: UiState, rows: SearchRowActions) {
     hitSection(

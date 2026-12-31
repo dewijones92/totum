@@ -132,10 +132,7 @@ private fun combined(
 internal fun onePerTorrent(results: List<TorrentResult>): List<TorrentResult> {
     val best = linkedMapOf<String, TorrentResult>()
     results.forEach { result ->
-        val key = when (val link = result.link) {
-            is TorrentLink.Magnet -> INFO_HASH.find(link.uri)?.groupValues?.get(1)?.lowercase() ?: link.uri
-            is TorrentLink.ViaIndexer -> link.path
-        }
+        val key = result.link.dedupKey()
         best[key] = best[key]?.let { kept -> mergedFacts(kept, result) } ?: result
     }
     return best.values.toList()
@@ -168,5 +165,4 @@ private fun TorrentSearchResult.withoutWaiting(): TorrentSearchResult =
     if (this is TorrentSearchResult.Success) copy(stillWaitingFor = emptyList()) else this
 
 private const val HOME_SERVER = "the home server"
-private val INFO_HASH = Regex("""btih:([0-9A-Fa-f]{40})""")
 private const val TRACKER = "&tr="

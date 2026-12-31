@@ -1,7 +1,7 @@
 ---
 title: Features
 kind: index
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Features
@@ -57,7 +57,7 @@ alone until they need more.
 | Menus go where they say; every source (show / channel) has its picture | ui | shipped | [menus-and-source-pages.md](menus-and-source-pages.md) |
 | Every subscription in one list (Library), newest upload first; rows tinted by pillar | subscriptions | shipped | [all-subscriptions.md](all-subscriptions.md) |
 | Every row says whether you follow its channel / show (✅ subscribed, ➕ not subscribed, ❔ unknown); tap to subscribe, or to unsubscribe after a question | subscriptions | shipped | [ADR 22](../adr/0022-every-row-says-whether-you-follow-its-source.md) |
-| Fuzzy filter on every list (typos, abbreviations, accents) | ui | shipped | [list-filter.md](list-filter.md) |
+| Fuzzy filter on every list (typos, abbreviations, accents, `OR`/`|`, `-exclude`, `"phrases"`, media synonyms, `<5gb` sizes, `💡 Search tips`; ADR 360) | ui | shipped | [list-filter.md](list-filter.md) |
 | Sort and filter every list from one sheet; queue sorts change the play order with Undo | ui | shipped 2026-10-16 | [sort-and-filter.md](sort-and-filter.md) |
 | Player: quick strip under the title (Listen/Watch, speed, boost, skip silences, sleep) | player | shipped 2026-10-16 | [adr 62](../adr/0062-the-quick-controls-sit-under-the-title.md) |
 | Listen offers the picture: starting something with a picture while listening shows 🎬 Watch / 🎧 Keep listening over the mini player for 8 s | player | shipped 2026-10-23 | [adr 84](../adr/0084-listen-offers-the-picture-when-you-start-it.md) |

@@ -3,7 +3,7 @@ title: Fuzzy filter on every list
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-24
+updated: 2026-12-30
 ---
 
 # Fuzzy filter on every list
@@ -141,3 +141,26 @@ the same field. One helper per kind of list (`ListTools` for items, `NamedListTo
 `DownloadsTools` for downloads) so a screen does not rebuild the filter and sort itself. The group edit sheet and the
 transcript search match with `FuzzyMatch`. See [ADR 108](../adr/0108-consistent-everywhere-and-its-recorded-exceptions.md)
 for the lists that keep their own order.
+
+## 2026-12-30: flexible operators, media synonyms, size filters and search tips ([ADR 360](../adr/0360-one-flexible-fuzzy-query-engine-for-local-filters-and-remote-search.md))
+
+`FuzzyMatch` / `FuzzyQuery` now supports the same query language in every list filter and in remote search:
+
+- **Alternatives (`OR` / `|`):** uppercase `OR` (lowercase `or` stays an ordinary word) or `|` binds tighter than
+  space-AND at top level (`amber flux 2024 hevc OR 265`). Explicit parentheses `(…)` group multi-word branches
+  (`(red boat OR blue train) -cam`).
+- **Exclusions (`-term`, `-"phrase"`, `-(a OR b)`):** hyphenated words like `sci-fi` and bare `-` still match
+  normally.
+- **Quoted exact phrases (`"amber flux"`):** consecutive normalised words inside a single field; unclosed quotes,
+  unmatched parentheses and dangling `OR` degrade gracefully.
+- **Media synonyms (`MediaSynonyms`):** `hevc` ↔ `x265` ↔ `H.265` ↔ `265`, `avc` ↔ `x264` ↔ `H.264` ↔ `264`,
+  `4k` ↔ `2160p` ↔ `UHD`, `1080p` ↔ `FHD`, and `hd` matching `720p` (while `720p` stays narrow).
+- **Size filters (`<5gb`, `<=2.5gb`, `>500mb`, `>=1gb`):** applied wherever an item carries `sizeBytes` (phone
+  downloads, Pi home downloads, in-progress downloads, torrents) and transparent on lists without sizes.
+- **UI tips (`SearchTips.kt`):** an empty filter field offers a compact `?` button opening a scrollable
+  `💡 Search tips` sheet; once typing starts it gives way to ✕ and the `"N of M"` count so narrow screens never
+  squeeze.
+- **Diagnostics:** `[filter]` logs query length and privacy-safe operator shape (`terms=… or=… exclude=… size=…`),
+  never raw query text.
+- **Tests:** `FuzzyQueryOperatorsTest`, `SearchQueryPlanTest` (JVM `:core:domain`), and `ListFilterTest`
+  (instrumented: operators + `?` tips sheet).

@@ -353,4 +353,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 353 | [A visited TV forgets the phone by itself](0353-a-visited-tv-forgets-the-phone-by-itself.md) | Accepted |
 | 356 | [What is new is told in plain words, from the pull requests, on one card and one page](0356-what-is-new-is-told-in-plain-words-from-the-pull-requests.md) | Accepted |
 | 359 | [A phone that is not at home asks before it wakes a device, and a wake can be taken back](0359-a-phone-that-is-not-at-home-asks-before-it-wakes-a-device.md) | Accepted |
+| 360 | [One flexible fuzzy query engine for local filters and remote search](0360-one-flexible-fuzzy-query-engine-for-local-filters-and-remote-search.md) | Accepted |
 | 361 | [The captions go with the item, and the button says what was sent](0361-the-captions-go-with-the-item.md) | Accepted |

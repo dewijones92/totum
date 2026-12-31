@@ -7,17 +7,14 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.domain.ItemFilters
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.ui.common.FilterField
-import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.filterOutcome
 
 /**
@@ -62,9 +59,7 @@ internal fun DownloadsActions(
 
 @Composable
 internal fun OnThePhoneTools(
-    filter: ListFilter,
-    itemFilters: MutableState<ItemFilters>,
-    shown: Int,
+    filter: DownloadedFilter,
     total: Int,
     sort: DownloadSort,
     addedKnown: Boolean,
@@ -73,15 +68,15 @@ internal fun OnThePhoneTools(
     if (total == 0) return
     DownloadsListHeader(
         title = stringResource(R.string.downloads_on_the_phone),
-        filter = filter,
+        filter = filter.listFilter,
         total = total,
         sorts = DownloadSort.offered(addedKnown),
         current = DownloadSort.effective(sort, addedKnown),
         onSelect = onSetSort,
-        filters = itemFilters.value,
-        onFilters = { itemFilters.value = it },
+        filters = filter.itemFilters.value,
+        onFilters = { filter.itemFilters.value = it },
     )
-    FilterField(filter, shown, total, hosted = true)
+    FilterField(filter.listFilter, filter.shown.size, total, hosted = true)
 }
 
 @Composable

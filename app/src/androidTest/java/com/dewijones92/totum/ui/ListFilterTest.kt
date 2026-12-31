@@ -64,6 +64,8 @@ import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.FilterableList
 import com.dewijones92.totum.ui.common.ProvidePlayStates
+import com.dewijones92.totum.ui.common.SEARCH_TIPS_BUTTON_TAG
+import com.dewijones92.totum.ui.common.SEARCH_TIPS_SHEET_TAG
 import com.dewijones92.totum.ui.common.filterField
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
@@ -564,6 +566,35 @@ class ListFilterTest {
 
         composeTestRule.onNodeWithText("Brighton sensational").assertExists()
         composeTestRule.onAllNodesWithText("Chelsea collapse").assertCountEquals(0)
+    }
+
+    @Test
+    fun `operators narrow a filterable list and the tips button explains them`() {
+        val titles = listOf(
+            "Amber Flux 2024 1080p HEVC",
+            "Amber Flux 2024 1080p x265",
+            "Amber Flux 2024 1080p x264",
+            "Amber Flux 2024 HDCAM x265",
+        )
+        composeTestRule.setContent {
+            TotumTheme {
+                FilterableList("test", titles, { listOf(it) }) { shown, _ ->
+                    LazyColumn { items(shown) { Text(it) } }
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag(SEARCH_TIPS_BUTTON_TAG).performClick()
+        composeTestRule.onNodeWithTag(SEARCH_TIPS_SHEET_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.search_tips_done)).performScrollTo().performClick()
+
+        type("amber flux 2024 hevc OR 265 -cam")
+
+        composeTestRule.onNodeWithText("Amber Flux 2024 1080p HEVC").assertExists()
+        composeTestRule.onNodeWithText("Amber Flux 2024 1080p x265").assertExists()
+        composeTestRule.onAllNodesWithText("Amber Flux 2024 1080p x264").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Amber Flux 2024 HDCAM x265").assertCountEquals(0)
+        composeTestRule.onNodeWithText(context.getString(R.string.filter_count, 2, 4)).assertExists()
     }
 
     private companion object {

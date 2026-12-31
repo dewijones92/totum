@@ -26,7 +26,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +45,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.Folded
-import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.CleanupGroup
@@ -57,7 +55,6 @@ import com.dewijones92.totum.domain.StorageUsage
 import com.dewijones92.totum.domain.carryOn
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.isPaused
-import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.downloads.AnswerDownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.parts.AnswerPartRequests
@@ -75,7 +72,6 @@ import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.DownloadDetailsButton
 import com.dewijones92.totum.ui.common.DownloadDetailsIcon
 import com.dewijones92.totum.ui.common.DownloadFactsLine
-import com.dewijones92.totum.ui.common.ListPlace
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.LocalOpensDetails
 import com.dewijones92.totum.ui.common.LocalPlayStates
@@ -85,13 +81,9 @@ import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.TrackPlace
 import com.dewijones92.totum.ui.common.downloadFactsOf
 import com.dewijones92.totum.ui.common.fileLineOf
-import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filterOutcome
-import com.dewijones92.totum.ui.common.filteredByItems
 import com.dewijones92.totum.ui.common.headersSlide
 import com.dewijones92.totum.ui.common.isDownloadLocked
-import com.dewijones92.totum.ui.common.rememberItemFilters
-import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rowCard
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.common.scrollsAway
@@ -391,28 +383,16 @@ internal fun DownloadsContent(
     val stoppedAll = failed.filter { it.retry == null }
     val stopped = stoppedAll.size
     val running = remember(inProgress, failed, home.live) { runningDownloads(inProgress, failed, home.live) }
-    val active = running.active
-    val retryRows = running.retrying
     val runningCount = running.count
     val atHomeIdle = home.listed.size + home.waiting.size
-    val finishedByHash = remember(downloaded, home.jobs, active, retryRows) {
-        val finished = downloaded.map { it.item.id.value } +
-            home.jobs.filter { it.state == HomeJobState.DONE }.map { it.id }
-        finishedOutside(finished, active.map { it.id.value } + retryRows.map { it.id.value })
-    }
     val listState = rememberLazyListState()
-    val place = remember(listState) { ListPlace(listState) }
-    val groups = GroupContext(rememberOpenGroups(), finishedByHash, place)
-    val openNow = groups.open.keys()
-    SideEffect { place.drawn(openNow) }
+    val groups = rememberDownloadGroups(downloaded, home.jobs, running, listState)
     var chosen by rememberSaveable(sections.current) { mutableStateOf(sections.current?.name) }
     val current = chosen?.let { name -> DownloadsSection.entries.firstOrNull { it.name == name } }
         ?: defaultSection(runningCount, stopped, downloaded.size)
     var reviewing by rememberSaveable { mutableStateOf<CleanupGroup?>(null) }
-    val listFilter = rememberListFilter("downloads")
-    val itemFilters = rememberItemFilters("downloads")
-    val shown = listFilter.filter(downloaded.filteredByItems(itemFilters.value) { it.item }, { it.item.searchableText })
-    val lists = activeLists(active, retryRows, stoppedAll, home, groups)
+    val onThePhone = rememberDownloadedFilter(downloaded)
+    val lists = activeLists(running.active, running.retrying, stoppedAll, home, groups)
     val slides = headersSlide()
     val actions: @Composable () -> Unit = {
         DownloadsActions(
@@ -422,7 +402,7 @@ internal fun DownloadsContent(
             sections,
             onThePhone = {
                 val addedKnown = downloaded.addedKnown { it.media.downloadedAt }
-                OnThePhoneTools(listFilter, itemFilters, shown.size, downloaded.size, sort, addedKnown, onSetSort)
+                OnThePhoneTools(onThePhone, downloaded.size, sort, addedKnown, onSetSort)
             },
         ) {
             chosen = it.name
@@ -434,7 +414,7 @@ internal fun DownloadsContent(
     val opened = rememberOpenedDetails()
     CompositionLocalProvider(LocalOpensDetails provides opened.open) {
         Column(modifier = modifier.fillMaxSize()) {
-            SelectableMediaList("downloads", downloaded, shown, { it.item }, Modifier.weight(1f)) {
+            SelectableMediaList("downloads", downloaded, onThePhone.shown, { it.item }, Modifier.weight(1f)) {
                 Column(Modifier.fillMaxSize()) {
                     BackHeader(stringResource(R.string.library_downloads), onBack)
                     if (slides) Column(Modifier.scrollsAway().fillMaxWidth()) { actions() }
@@ -454,8 +434,10 @@ internal fun DownloadsContent(
                         } else {
                             item { StorageSummary(storage) }
                             cleanupSection(cleanup) { reviewing = it }
-                            filterOutcome(listFilter, shown.size, downloaded.size)
-                            finishedRows(shown, groups) { FinishedRow(it, onPlay, onDelete, onAddToPlaylist) }
+                            filterOutcome(onThePhone.listFilter, onThePhone.shown.size, downloaded.size)
+                            finishedRows(onThePhone.shown, groups) {
+                                FinishedRow(it, onPlay, onDelete, onAddToPlaylist)
+                            }
                         }
                     }
                 }

@@ -25,6 +25,8 @@ import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.SectionHeaderWithSortOptions
 import com.dewijones92.totum.ui.common.filter
+import com.dewijones92.totum.ui.common.filteredByItems
+import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 
 internal val DownloadSortSaver = Saver<MutableState<DownloadSort?>, Int>(
@@ -62,10 +64,17 @@ internal fun <T> DownloadsTools.applyTo(
     item: (T) -> MediaItem,
     size: (T) -> Long = { 0L },
     added: ((T) -> Long?)? = null,
-): List<T> = filter.filter(current.sortedBy(items, item, size, added), fields = { item(it).searchableText })
+): List<T> = filter.filter(
+    current.sortedBy(items, item, size, added),
+    fields = { item(it).searchableText },
+    sizeBytes = { size(it).takeIf { bytes -> bytes > 0L } },
+)
 
 internal fun <T> DownloadsTools.alsoApply(items: List<T>, item: (T) -> MediaItem, size: (T) -> Long = { 0L }): List<T> =
-    current.sortedBy(items, item, size).fuzzyFiltered(filter.query) { item(it).searchableText }
+    current.sortedBy(items, item, size).fuzzyFiltered(
+        filter.query,
+        sizeBytes = { size(it).takeIf { bytes -> bytes > 0L } },
+    ) { item(it).searchableText }
 
 internal fun <T> List<T>.addedKnown(time: (T) -> Any?): Boolean = isEmpty() || any { time(it) != null }
 
@@ -74,11 +83,33 @@ internal fun DownloadSort.sortedHomeJobs(jobs: List<HomeJob>): List<HomeJob> =
 
 @Composable
 internal fun DownloadsTools.applyToHomeJobs(jobs: List<HomeJob>): List<HomeJob> =
-    filter.filter(current.sortedHomeJobs(jobs), fields = { it.mediaItem().searchableText })
+    filter.filter(
+        current.sortedHomeJobs(jobs),
+        fields = { it.mediaItem().searchableText },
+        sizeBytes = { (it.totalBytes ?: it.bytes).takeIf { bytes -> bytes > 0L } },
+    )
 
 internal fun failedSorts(): List<DownloadSort> = DownloadSort.offered(
     addedKnown = false
 ).filterIsInstance<DownloadSort.ByItem>()
+
+internal class DownloadedFilter(
+    val listFilter: ListFilter,
+    val itemFilters: MutableState<ItemFilters>,
+    val shown: List<LibraryViewModel.Entry>,
+)
+
+@Composable
+internal fun rememberDownloadedFilter(downloaded: List<LibraryViewModel.Entry>): DownloadedFilter {
+    val listFilter = rememberListFilter("downloads")
+    val itemFilters = rememberItemFilters("downloads")
+    val shown = listFilter.filter(
+        downloaded.filteredByItems(itemFilters.value) { it.item },
+        { it.item.searchableText },
+        sizeBytes = { it.sizeBytes.takeIf { bytes -> bytes > 0L } },
+    )
+    return DownloadedFilter(listFilter, itemFilters, shown)
+}
 
 internal class SectionView(val tools: DownloadsTools, val total: Int, val shown: Int, val title: String)
 
