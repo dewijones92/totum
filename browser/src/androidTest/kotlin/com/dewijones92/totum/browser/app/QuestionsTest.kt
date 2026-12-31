@@ -1,12 +1,14 @@
 package com.dewijones92.totum.browser.app
 
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,12 +29,7 @@ internal class QuestionsTest : BrowserTest(withUBlock = true) {
         val field = hasSetTextAction() and hasAnyAncestor(isDialog())
         listOf(TabKind.ORDINARY, TabKind.PRIVATE).forEach { kind ->
             ask(kind, Question.Write("news.example", "Your made-up name?", null, "", {}, {}))
-            press(field)
-            compose.waitUntil(PAGE_MS) {
-                val asked = whatTheKeyboardWasAsked()
-                val forgets = asked.any { it and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 }
-                asked.isNotEmpty() && forgets == (kind == TabKind.PRIVATE)
-            }
+            focusAndWaitForKeyboard(field, expectPrivate = kind == TabKind.PRIVATE)
             onMain { page.answered(page.questions.first()) }
         }
     }
@@ -63,6 +60,29 @@ internal class QuestionsTest : BrowserTest(withUBlock = true) {
         onMain { page.ask(question) }
     }
 
+    private fun focusAndWaitForKeyboard(field: SemanticsMatcher, expectPrivate: Boolean) {
+        compose.waitUntil(PAGE_MS) { compose.onAllNodes(field).fetchSemanticsNodes().size == 1 }
+        val deadline = SystemClock.uptimeMillis() + PAGE_MS
+        var nextTapAt = 0L
+        var lastAsked: List<Int> = emptyList()
+        while (SystemClock.uptimeMillis() < deadline) {
+            compose.waitForIdle()
+            val now = SystemClock.uptimeMillis()
+            val focused = compose.onAllNodes(field and isFocused()).fetchSemanticsNodes().isNotEmpty()
+            if (!focused || now >= nextTapAt) {
+                compose.onNode(field).performClick()
+                compose.waitForIdle()
+                nextTapAt = SystemClock.uptimeMillis() + RETRY_FOCUS_MS
+            }
+            val asked = whatTheKeyboardWasAsked()
+            lastAsked = asked
+            val forgets = asked.any { it and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 }
+            if (asked.isNotEmpty() && forgets == expectPrivate) return
+            Thread.sleep(POLL_MS)
+        }
+        throw AssertionError("keyboard imeOptions did not match private=$expectPrivate: $lastAsked")
+    }
+
     private fun press(what: SemanticsMatcher) {
         compose.waitUntil(PAGE_MS) { compose.onAllNodes(what).fetchSemanticsNodes().size == 1 }
         compose.onNode(what).performClick()
@@ -76,6 +96,8 @@ internal class QuestionsTest : BrowserTest(withUBlock = true) {
 
     private companion object {
         const val HEX = 16
+        const val RETRY_FOCUS_MS = 1_000L
+        const val POLL_MS = 200L
         val OPTIONS = Regex("imeOptions=0x([0-9a-f]+)")
     }
 }
