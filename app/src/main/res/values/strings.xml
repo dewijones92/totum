@@ -1931,6 +1931,8 @@
     <string name="play_on_jellyfin_only_hint">🎞️ Jellyfin films and episodes only</string>
     <string name="play_on_jellyfin_not_open_hint">🔌 Jellyfin is closed · open it by hand · Jellyfin films and episodes only</string>
     <string name="play_on_item">📡 Play on…</string>
+    <string name="play_on_no_tvs_found">📺 Play on… — no TVs found on this Wi-Fi</string>
+    <string name="play_on_no_tvs_vpn">🔒 Play on… — no TVs found (VPN may be blocking local TVs)</string>
     <string name="play_on_add_browser">🖥️ Add a browser…</string>
     <string name="play_on_add_browser_how">🌐 On the browser, open %1$s while it is on the home Wi-Fi. It shows up here as soon as it is connected, and then you can play on it.</string>
     <string name="play_on_copy_address">📋 Copy address</string>
