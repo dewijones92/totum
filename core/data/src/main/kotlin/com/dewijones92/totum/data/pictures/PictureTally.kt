@@ -72,7 +72,7 @@ internal class PictureTally(private val limits: PictureLimits, private val now: 
 
     @Synchronized
     fun facts(maxBytes: Long): Map<String, String> = mapOf(
-        "pictures.downloadedItems" to "$items item(s) downloaded, ${withPicture()} with a saved picture, ${lacking()}",
+        "pictures.downloadedItems" to "$items downloaded, ${withPicture()} with a saved picture, ${lacking()}",
         "pictures.saved" to
             "${usage.count} picture(s), ${formatBytes(usage.bytes)} of at most ${formatBytes(maxBytes)}",
         "pictures.sinceStart" to work(),

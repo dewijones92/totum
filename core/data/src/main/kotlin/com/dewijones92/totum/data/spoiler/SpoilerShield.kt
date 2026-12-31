@@ -239,7 +239,7 @@ public class SpoilerShield(
         )
         when (val outcome = check(batch)) {
             is AskOutcome.Answered -> settle(batch, outcome.value)
-            is AskOutcome.Failed -> giveBackLater(batch, outcome.reason)
+            is AskOutcome.Failed -> giveBackLater(batch, outcome)
         }
         if (synchronized(lock) { pending.isNotEmpty() }) scheduleFlush()
     }
@@ -286,7 +286,7 @@ public class SpoilerShield(
         }
     }
 
-    private fun giveBackLater(batch: List<SpoilerQuery>, reason: String) {
+    private fun giveBackLater(batch: List<SpoilerQuery>, failed: AskOutcome.Failed) {
         val now = clock()
         synchronized(lock) {
             batch.forEach {
@@ -296,7 +296,7 @@ public class SpoilerShield(
         }
         Diag.warn(
             TAG,
-            "safe titles for ${batch.size} item(s) not received ($reason); they stay hidden, " +
+            "safe titles for ${batch.size} item(s) not received (${failed.forTheLog}); they stay hidden, " +
                 "retry in ${RETRY_MS / MINUTE} min",
         )
     }

@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.ai.AiTasks
 import com.dewijones92.totum.data.ai.HttpAiJobs
 import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.ask.AskOutcome
+import com.dewijones92.totum.data.ask.WhoseWords
 import com.dewijones92.totum.data.transcript.Cue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -92,7 +93,7 @@ public class DigestService(
         }
         val blocks = TranscriptText.blocks(cues)
         val rendered = TranscriptText.render(blocks)
-        val client = jobs() ?: return AskOutcome.Failed("❌ No home server to summarise with").also {
+        val client = jobs() ?: return noHomeServer("❌ No home server to summarise with").also {
             Diag.warn(TAG, "${subject.itemId}: no home server is set up")
         }
         Diag.log(
@@ -116,7 +117,7 @@ public class DigestService(
     public suspend fun ask(subject: DigestSubject, cues: List<Cue>, question: String): AskOutcome<TranscriptReply> {
         val blocks = TranscriptText.blocks(cues)
         val rendered = TranscriptText.forQuestion(blocks, question)
-        val client = jobs() ?: return AskOutcome.Failed("❌ No home server to ask")
+        val client = jobs() ?: return noHomeServer("❌ No home server to ask")
         val shortened = rendered.length < TranscriptText.render(blocks, Int.MAX_VALUE).length
         Diag.log(
             TAG,
@@ -135,6 +136,8 @@ public class DigestService(
             is AskOutcome.Failed -> outcome
         }
     }
+
+    private fun noHomeServer(said: String) = AskOutcome.Failed(said, WhoseWords.Totums)
 
     private fun remember(itemId: String, stored: StoredDigest) {
         _digests.update { held ->

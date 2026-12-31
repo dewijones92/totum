@@ -14,6 +14,17 @@
         <item quantity="other">%d days ago</item>
     </plurals>
 
+    <string name="settings_checks">🔎 What Totum looks for by itself</string>
+    <string name="check_new_content">🔔 New episodes and videos</string>
+    <string name="check_new_uploads">📥 New uploads for the queue</string>
+    <string name="check_group_news">👥 News in your groups</string>
+    <string name="check_saved_pictures">🖼️ Pictures of downloads</string>
+    <string name="check_never">not looked yet.</string>
+    <string name="check_looked">last looked %1$s.</string>
+    <string name="check_found">last looked %1$s: %2$s.</string>
+    <string name="check_failed">❌ failed %1$s: %2$s.</string>
+    <string name="check_waits_wifi">📶 It waits for Wi-Fi.</string>
+
     <string name="housekeeping_channel_name">Housekeeping</string>
     <string name="housekeeping_channel_description">Tells you when Totum has tidied up or found a problem with your backup</string>
 

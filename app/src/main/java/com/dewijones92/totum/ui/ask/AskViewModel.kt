@@ -191,7 +191,7 @@ class AskViewModel(
             when (val answer = askService.ask(AskRequest(turns, owned, known, stateId))) {
                 is AskOutcome.Failed -> {
                     updateLast { it.copy(stage = Stage.FAILED, error = answer.reason) }
-                    return@track OperationEnd.Failed(answer.reason)
+                    return@track OperationEnd.Failed(answer)
                 }
                 is AskOutcome.Answered -> {
                     val picks = answer.value.suggestions.joinToString("; ") { s ->
@@ -293,7 +293,7 @@ class AskViewModel(
                 snapshot.id
             }
             is AskOutcome.Failed -> {
-                Diag.warn("ask", "state ${snapshot.id} not sent (${sent.reason}); asking without it")
+                Diag.warn("ask", "state ${snapshot.id} not sent (${sent.forTheLog}); asking without it")
                 null
             }
         }
@@ -310,7 +310,7 @@ class AskViewModel(
         when (val vetted = askService.vet(withCopies.map(cards::get).vetRequest())) {
             is AskOutcome.Failed -> Diag.warn(
                 "ask",
-                "copies not checked (${vetted.reason}); the app's own order stands"
+                "copies not checked (${vetted.forTheLog}); the app's own order stands"
             )
             is AskOutcome.Answered -> {
                 Diag.log(

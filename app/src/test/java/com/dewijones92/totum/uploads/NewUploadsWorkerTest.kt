@@ -25,8 +25,12 @@ class NewUploadsWorkerTest {
     private val job = PeriodicJob("new-uploads", Duration.ofHours(2), NetworkType.UNMETERED)
     private val steps = mutableListOf<String>()
 
+    private fun found(new: Int, vararg failed: String) =
+        UploadsReport(emptyMap(), new, failed.toList())
+
     private fun TestScope.stoppedDuring(freshen: suspend () -> Unit, longOnes: suspend () -> LongOnesRun?) {
-        val run = launch { job.run(lastRuns) { newUploadsRun({ steps += "check" }, freshen, longOnes) } }
+        val check = suspend { found(1).also { steps += "check" } }
+        val run = launch { job.run(lastRuns) { newUploadsRun(check, freshen, longOnes) } }
         runCurrent()
         run.cancel()
         runCurrent()
@@ -66,16 +70,17 @@ class NewUploadsWorkerTest {
     @Test
     fun `channels that cannot be read do not keep the long ones from being chosen`() = runTest {
         val outcome = newUploadsRun(
-            check = {},
+            check = { found(3) },
             freshen = { throw IOException("no network") },
             longOnes = { LongOnesRun.Done(chosen = 4, lookedUp = 0, elapsedMs = 1) },
         )
 
-        assertEquals(JobOutcome.Done("4 long one(s) ready"), outcome)
+        assertEquals(JobOutcome.Done("3 new, 🧘 long ones ready: 4"), outcome)
     }
 
     @Test
-    fun `long ones that fail leave the run done with nothing to say`() = runTest {
-        assertEquals(JobOutcome.Done(), newUploadsRun({}, {}, { throw IOException("no network") }))
+    fun `long ones that fail leave the run done, and it says what was found and what could not be read`() = runTest {
+        val run = newUploadsRun({ found(0, "Lamp Room") }, {}, { throw IOException("no network") })
+        assertEquals(JobOutcome.Done("nothing new, could not be read: 1"), run)
     }
 }

@@ -116,7 +116,7 @@ internal class TargetRoutes(
         val deck = decks.deck(id) ?: return exchange.reply(NOT_FOUND, """{"error":"❌ No target $id"}""")
         try {
             val answered = act(deck, body)
-            decks.noteAnswered(answered)
+            decks.noteAnswered(deck)
             exchange.reply(OK, stateFor(exchange, answered))
         } catch (stale: StaleEdit) {
             val state = if (id in marksOf(exchange)) "" else ""","state":""" + stateFor(exchange, stale.state)

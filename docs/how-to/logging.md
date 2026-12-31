@@ -1,7 +1,7 @@
 ---
 title: Logging and diagnostics: log generously, provable in the wild
 kind: reference
-updated: 2026-12-22
+updated: 2026-12-30
 ---
 
 # Logging and diagnostics
@@ -66,6 +66,11 @@ The rule itself is in `CLAUDE.md` ("Log every decision a user would notice"), wh
   inputs in the line so a change of any of them changes it, and keep the running count somewhere a report reads
   (`SafeXml.diagnostics()` in the state block; `Vitals`). Do not drop the line: "the counts were 3 of 40 from 10:02 to 10:41" is
   the answer a report needs. A line that is chatty by nature is still counted and logged periodically (`SILENCE_LOG_EVERY`).
+- **What an AI got wrong is logged as a length.** Its error can quote what it was asked: a transcript, a title. The words
+  are for the screen; a log line takes `AskOutcome.Failed.forTheLog`, and the end of a job is made with
+  `OperationEnd.Failed(outcome)`, never from the words (30 Dec 2026). Totum's own fixed sentences are logged in full, so
+  that a missing token and a busy server stay apart. Whose words they are is said where the `Failed` is made
+  (`WhoseWords`); when nobody says it, they count as quoted. An HTTP body always does.
 - **A seek says which control asked** (17 Dec 2026). A seek to a place from the player screen goes through
   `SeekAsk(source, toMs, detail)` and `rememberSeekAsks` (`ui/player/SeekAsk.kt`) (the relative skip buttons do not; ADR
   249 says why), which logs it once under `[seek]` with the source in words, the

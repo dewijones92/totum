@@ -6,6 +6,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.SourceGroupId
+import com.dewijones92.totum.jobs.foundInWords
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +39,11 @@ data class GroupNewsState(
     val fresh: List<String> get() = freshBy.values.flatten().distinct()
 }
 
+/** The videos nobody was told of before, and the members that could not be read; each once, in however many groups. */
+data class GroupNewsFound(val new: Set<String> = emptySet(), val unread: Set<String> = emptySet()) {
+    fun inWords(): String = foundInWords(new.size, unread.size)
+}
+
 class GroupNews(
     private val store: GroupNewsStore,
     private val latest: suspend (MediaSource) -> List<MediaItem>?,
@@ -50,10 +56,14 @@ class GroupNews(
     val states: StateFlow<Map<String, GroupNewsState>> = _states.asStateFlow()
     private var loaded = false
 
-    suspend fun check(groups: List<SourceGroup>) {
+    suspend fun check(groups: List<SourceGroup>): GroupNewsFound {
         Diag.log(TAG, "checking ${groups.size} group(s) for new videos")
         forgetAllBut(groups)
-        groups.forEach { group -> check(group) }
+        val looks = groups.map { group -> check(group) }
+        return GroupNewsFound(
+            new = looks.flatMap { it.new }.toSet(),
+            unread = looks.flatMap { it.unread }.toSet(),
+        )
     }
 
     suspend fun opened(id: SourceGroupId): Instant? = lock.withLock {
@@ -86,7 +96,7 @@ class GroupNews(
         }
     }
 
-    private suspend fun check(group: SourceGroup) {
+    private suspend fun check(group: SourceGroup): GroupNewsFound {
         val first = lock.withLock {
             val state = states()[group.id.value]
             if (state?.seenAt == null) {
@@ -106,11 +116,14 @@ class GroupNews(
                 false
             }
         }
-        if (first) return Diag.log(TAG, "\"${group.name}\": first look; only videos after now will count as new")
+        if (first) {
+            Diag.log(TAG, "\"${group.name}\": first look; only videos after now will count as new")
+            return GroupNewsFound()
+        }
         val read = withContext(PoliteGate.background()) {
             group.members.associate { member -> member.id.value to readOrNull(member) }
         }
-        lock.withLock { settle(group, read) }
+        return lock.withLock { settle(group, read) }
     }
 
     private suspend fun readOrNull(member: MediaSource): List<MediaItem>? = try {
@@ -122,9 +135,9 @@ class GroupNews(
         null
     }
 
-    private suspend fun settle(group: SourceGroup, read: Map<String, List<MediaItem>?>) {
-        val state = states()[group.id.value] ?: return
-        val seen = state.seenAt ?: return
+    private suspend fun settle(group: SourceGroup, read: Map<String, List<MediaItem>?>): GroupNewsFound {
+        val state = states()[group.id.value] ?: return GroupNewsFound()
+        val seen = state.seenAt ?: return GroupNewsFound()
         val now = clock().toEpochMilli()
         val joining = group.members.filter { it.id.value !in state.joined }
         val joinedAt = if (state.joined.isEmpty()) seen else now
@@ -154,13 +167,14 @@ class GroupNews(
         Diag.log(TAG, "\"${group.name}\": announce check: ${tally.summary(read.values.sumOf { it?.size ?: 0 })}")
         val next = state.copy(freshBy = freshBy, notified = told.takeLast(KEEP), joined = joined)
         put(states() + (group.id.value to next))
-        val unreadable = read.count { it.value == null }
+        val unread = read.filterValues { it == null }.keys
         Diag.log(
             TAG,
             "\"${group.name}\": ${freshBy.values.sumOf { it.size }} new since ${Instant.ofEpochMilli(seen)} " +
-                "($unreadable of ${read.size} member(s) unreadable, ${joining.size} joined at " +
+                "(${unread.size} of ${read.size} member(s) unreadable, ${joining.size} joined at " +
                 "${Instant.ofEpochMilli(joinedAt)}${if (joinedAt == seen) ", the time the group was seen" else ""})",
         )
+        return GroupNewsFound(candidates.mapTo(mutableSetOf()) { it.id.value }, unread)
     }
 
     private suspend fun states(): Map<String, GroupNewsState> {

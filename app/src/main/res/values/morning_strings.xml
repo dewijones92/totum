@@ -10,6 +10,7 @@
     <string name="settings_morning_run_now">▶️ Run the morning job now</string>
     <string name="settings_morning_never">⏳ Not run yet</string>
     <string name="settings_morning_last_ok">✅ Last ran %1$s: %2$s</string>
+    <string name="settings_morning_for_you_failed">❌ For you failed; the morning notification said why</string>
     <string name="settings_morning_last_failed">⚠️ Last run failed: %1$s</string>
     <string name="morning_notification_title">🌅 Your morning</string>
     <plurals name="morning_picks_line">

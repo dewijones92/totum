@@ -3,8 +3,11 @@ package com.dewijones92.totum.data.ai
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.ask.AskOutcome
-import com.dewijones92.totum.data.ask.JOB_LOST_MESSAGE
+import com.dewijones92.totum.data.ask.JOB_LOST
 import com.dewijones92.totum.data.ask.JobState
+import com.dewijones92.totum.data.ask.TOOK_TOO_LONG
+import com.dewijones92.totum.data.ask.failed
+import com.dewijones92.totum.data.ask.failedJob
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomePiCall
 import kotlinx.coroutines.delay
@@ -46,7 +49,7 @@ public class HttpAiJobs(
     private val giveUpMs: Long = GIVE_UP_MS,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val pi = HomePiCall(client, token, "ai-job")
+    private val pi = HomePiCall(client, token, "ai-job", quotesAnswers = false)
 
     public suspend fun <Q, A> run(
         task: String,
@@ -65,23 +68,26 @@ public class HttpAiJobs(
             )
         ) {
             is HomeAnswer.Ok -> posted.value
-            is HomeAnswer.No -> return AskOutcome.Failed(posted.reason)
+            is HomeAnswer.No -> return posted.failed()
         }
         Diag.log("ai-job", "$task job ${first.id} started")
         val last = when (val ended = settled(task, first, progress)) {
-            Ended.TimedOut -> return AskOutcome.Failed("❌ The home server took too long")
-            Ended.Lost -> return AskOutcome.Failed(JOB_LOST_MESSAGE)
+            Ended.TimedOut -> return TOOK_TOO_LONG
+            Ended.Lost -> return JOB_LOST
             is Ended.Settled -> ended.status
         }
         val answer = last.result?.takeIf { last.state == JobState.DONE }?.let {
             runCatching { AskJson.decodeFromJsonElement(answerSerializer, it) }
-                .onFailure { e -> Diag.warn("ai-job", "$task job ${last.id}: the answer did not fit", e) }
+                .onFailure { e ->
+                    // Not the exception itself: its message can hold a piece of the answer.
+                    Diag.warn("ai-job", "$task job ${last.id}: the answer did not fit (${e.javaClass.simpleName})")
+                }
                 .getOrNull()
         }
         if (answer != null) return AskOutcome.Answered(answer, last.elapsedMs)
-        // The error can quote what was asked or answered. The home server's own log says which kind it was.
-        Diag.warn("ai-job", "$task job ${last.id} ${last.state}: ${last.error?.length ?: 0} characters")
-        return AskOutcome.Failed("❌ ${last.error ?: "No answer"}")
+        return failedJob(last.state, last.error).also {
+            Diag.warn("ai-job", "$task job ${last.id}: ${it.forTheLog}")
+        }
     }
 
     private sealed interface Ended {

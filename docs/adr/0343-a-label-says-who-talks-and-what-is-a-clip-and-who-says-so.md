@@ -2,7 +2,7 @@
 title: A label says who talks and what is a clip, and who says so
 kind: adr
 status: accepted
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # 343. A label says who talks and what is a clip, and who says so
@@ -126,7 +126,9 @@ thread.
 - **YouTube's "slow down" or "not a bot"**, to whatever Totum asked, ends it for a day from that moment. The gate can wait a short pause out
   within one call, so the moment is written down as it happens (`PoliteGate.refusedAt`, `BotBackOff.refusedAt`) and an app that starts again knows it.
 - **A home server that gives no answer** is left alone for an hour, and then a round starts by itself. The piece stays in memory, so that no
-  captions are fetched twice. A piece without an answer twice goes behind the others. One that does not know the question yet is asked the next day.
+  captions are fetched twice. A piece without an answer twice goes behind the others. After three times, when the server did answer others, it is
+  given up for a day, then for three, then for seven, and the item page says so. The count is in the file, so a new start of the app keeps it.
+  A home server that does not know the question yet is asked the next day.
 - **An item without a transcript** is looked at again after 14 days, or after one when it came out in the last two: automatic captions can be late.
 
 **What is shown**: only "several". "One person" and "unsure" are noted as asked (`VoicesNotes`), and the item page says why there is no label: not
@@ -200,12 +202,48 @@ podcasts are often corrected by hand; a report counts those corrections by whose
 guest's turns alone), and an answer for 62 in 100. That is above the bar too, so a show's own transcript is asked about as well. The wording had been
 changed with these same recordings in view, as captions, so this number is a weaker proof than the second half is.
 
+## While the phone charges (29 Dec 2026)
+
+By day only the rows next to the playing one are looked up, so most of a long queue has no description on the phone, and nothing says of those rows
+whether they are clips. The rest is done while nobody needs the phone or YouTube.
+
+**When.** One periodic job, `labels`, at most every hour and 8 minutes long. Android starts it only on the charger, with a battery that is not low, on
+Wi-Fi. Totum itself adds: not while it is on the screen and not while it plays. It looks again before every item, so opening Totum ends it after the
+question that is under way. All its calls are on the background lane of the one gate, behind taps and feeds.
+
+**What.** The watch page of each video from the place in the queue on, once: for its description, and for a date and views that the row lacks. The channel
+with the most left to read goes first, and in it what comes next. A page that was read for another reason counts. One that failed is asked again after 1
+day, then 7, then every 30, and always behind all that was never tried: 200 pages that are gone must not keep the others waiting. An answer without the video in
+it (no date, no views, no description) is such a failure, not a page without a description. A video with "#shorts" in its title and no length gets its length asked
+for, because only that can tell ([the rule](../features/shorts-in-the-feed.md)). A length that does not come has the same waits, counted apart from its page.
+After a page that YouTube refused, or during which Totum was opened, the length waits for a later run. Nothing is ever taken out of the queue. Transcripts
+go on as by day, with 100 instead of 30.
+
+**How much.** 200 questions a night for pages and lengths, one every 20 seconds, and 100 transcripts a day; the 100 pieces a day for the AI at home stay. A
+night goes from noon to noon, so midnight does not double it. What a night did not use is gone: after ten days without a charger there are 200 and not 2,000.
+
+**A refusal** ("slow down" or "not a bot") ends it for 24 hours from that moment, for descriptions and transcripts, by night and by day, also when
+something else ran into it. There is one such moment, in the notes of who was asked about (`VoicesNotes.restsFromYouTube`, above).
+
+**What is kept**: the count of the night, and which pages were read, all in one file, so a new start of the app changes nothing. It has ids, times
+and counts, and no words, and is in neither the backup nor a state dump. It is written twice an item: the questions before they are asked, so that the limit
+holds when the app is killed, and how it ended.
+
+**It shows in Settings and nowhere else**: how many descriptions are read, why it is not going on right now, and what the last night brought. The rule
+is that work shows in the progress strip, and in a notification when it outlives the screen. Checks in the background are a recorded exception
+([ADR 108](0108-consistent-everywhere-and-its-recorded-exceptions.md)): this one never runs while Totum is on the screen, so the strip has nothing to show,
+and a notification every hour of the night would tell nobody anything that they could act on.
+
 ## Considered
 
 - **Three pieces of 350 characters, and 3,000 characters.** Both answer more often (table above). The shortest was asked for and passes.
+- **A model that listens to the sound**, for what has no transcript. Not measured: it needs the sound on the phone, and nobody knows how many items that would be. A report
+  counts them now. "No English transcript" and "the AI was not sure" count together, "not asked" never does: with fewer than about 20 it is dropped. Only our own
+  Kotlin could run it: a ready-made engine makes the app too big for everybody.
 - **A small model on the phone.** GLiClass small was right for 26 in 100, took 1.6 s a text and 559 MB. Jeff needs a graphics card. Neither
   is used.
 - **Two hosts named in the feed or in the text**: a feed names both every week, also when one is on holiday.
+- **To tell which video a clip is from** by comparing transcripts. It is a job of its own, and only worth it if the counts show many clips.
 - **The number of people**: wrong 3 times in 11, so it is not said.
 
 ## Consequences
@@ -214,4 +252,6 @@ changed with these same recordings in view, as captions, so this number is a wea
   answered to an older one is then asked again, within the limits of a day. A label stays in sight until the new answer is there.
 - A change of a rule raises `LabelJudge.RULES`, which is part of the feeds' `PARSE_GENERATION`: every feed is then read in full once.
 - A clip does not say of what, and "Play the full one" is not offered: the words do not say it well enough. Comparing the videos themselves could.
+- Each device reads for its own queue. Two devices with the same videos read them twice, because nothing that devices share today carries labels. A label set by
+  hand travels only with a backup.
 - The filters say "known": "👥 Only known conversations" leaves out what nobody can tell, "✂️ Hide known clips" keeps it.

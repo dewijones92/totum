@@ -25,6 +25,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
@@ -47,6 +48,10 @@ class TargetPlaysRouteTest {
     private val main = ask.start(0)
     private val loopback = ask.startLoopback(0, routes)
     private val http = OkHttpClient()
+
+    /** Until then the Pi only learns what plays already, so a play that begins meanwhile is not a new one. */
+    @Before
+    fun waitForTheFirstLook() = eventually("the first look") { decks.looks > 0 }
 
     @After
     fun stop() {
@@ -140,7 +145,7 @@ class TargetPlaysRouteTest {
     @Test
     fun `a play that begins with nobody reading and nobody sending is logged by the Pi's own look`() = runBlocking {
         val deck = decks.deck("bar") ?: error("no bar")
-        letThePiLookAtTheIdleDeck()
+        letThePiLook()
 
         deck.enqueue(TargetQueueRequest(listOf(podcastItem("a")), QueueMode.REPLACE))
 
@@ -150,7 +155,7 @@ class TargetPlaysRouteTest {
     @Test
     fun `the next item of a queue that moves on by itself is a play of its own`() = runBlocking {
         val deck = decks.deck("bar") ?: error("no bar")
-        letThePiLookAtTheIdleDeck()
+        letThePiLook()
         deck.enqueue(TargetQueueRequest(listOf(podcastItem("a"), podcastItem("b")), QueueMode.REPLACE))
         eventually("the first item to be logged") { keeper.answer(0).plays.size == 1 }
 
@@ -163,7 +168,7 @@ class TargetPlaysRouteTest {
 
     private suspend fun playAndBeLogged(): TargetDeck {
         val deck = decks.deck("bar") ?: error("no bar")
-        letThePiLookAtTheIdleDeck()
+        letThePiLook()
         deck.enqueue(TargetQueueRequest(listOf(podcastItem("a")), QueueMode.REPLACE))
         eventually("the play to be logged") { logged() == listOf("a") }
         return deck
@@ -176,9 +181,9 @@ class TargetPlaysRouteTest {
 
         listOf(TargetAction.STOP, TargetAction.PAUSE).forEach { halt ->
             deck.control(TargetControl(halt))
-            letThePiLookAtTheIdleDeck()
+            letThePiLook()
             deck.control(TargetControl(TargetAction.PLAY))
-            letThePiLookAtTheIdleDeck()
+            letThePiLook()
 
             assertEquals("after $halt", listOf("a"), logged())
         }
@@ -189,17 +194,20 @@ class TargetPlaysRouteTest {
         val deck = playAndBeLogged()
         player.positionMs = 59_900
         deck.control(TargetControl(TargetAction.PAUSE))
-        letThePiLookAtTheIdleDeck()
+        letThePiLook()
 
         deck.control(TargetControl(TargetAction.PLAY))
 
         eventually("the second play to be logged") { logged() == listOf("a", "a") }
     }
 
-    private fun letThePiLookAtTheIdleDeck() = Thread.sleep(LOOKS_TO_SEED * LOOK_EVERY_MS)
+    /** One look can be under way already, so the second from now on has seen all of it. */
+    private fun letThePiLook() {
+        val soFar = decks.looks
+        eventually("two more looks") { decks.looks >= soFar + 2 }
+    }
 
     private companion object {
         const val LOOK_EVERY_MS = 20L
-        const val LOOKS_TO_SEED = 10L
     }
 }

@@ -5,7 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.NetworkType
 import androidx.work.WorkerParameters
 import com.dewijones92.totum.TotumApplication
-import com.dewijones92.totum.jobs.JobOutcome
+import com.dewijones92.totum.jobs.BackgroundCheck
 import com.dewijones92.totum.jobs.PeriodicJob
 import java.time.Duration
 
@@ -23,29 +23,12 @@ public class NewContentWorker(
     override suspend fun doWork(): Result {
         val container = (applicationContext as TotumApplication).container
         return JOB.run(container.lastRuns) {
-            val check = newContentCheckOf(container, applicationContext)
-            // Both leave the items unseen deliberately, so the next run finds them again.
-            when (val outcome = check.run()) {
-                is NewContentCheck.Outcome.NothingNew -> JobOutcome.Done("nothing new" + unread(outcome.failedSources))
-                is NewContentCheck.Outcome.AlertsOff ->
-                    JobOutcome.Done("${outcome.items} new item(s), alerts off" + unread(outcome.failedSources))
-                is NewContentCheck.Outcome.Notified -> JobOutcome.Done(
-                    "${outcome.items} new item(s) notified" +
-                        (if (outcome.alertsOff == 0) "" else ", ${outcome.alertsOff} more with alerts off") +
-                        unread(outcome.failedSources),
-                )
-                is NewContentCheck.Outcome.Undelivered ->
-                    JobOutcome.Failed("${outcome.items} new item(s) could not be notified", retry = true)
-                is NewContentCheck.Outcome.Failed ->
-                    JobOutcome.Failed(outcome.error.message ?: outcome.error.javaClass.simpleName, retry = true)
-            }
+            newContentCheckOf(container, applicationContext).run().asJob()
         }
     }
 
-    private fun unread(sources: Int) = if (sources == 0) "" else ", but $sources source(s) could not be read"
-
     public companion object {
-        internal val JOB = PeriodicJob("new-content-refresh", Duration.ofHours(6), NetworkType.CONNECTED)
+        internal val JOB = PeriodicJob(BackgroundCheck.NEW_CONTENT.job, Duration.ofHours(6), NetworkType.CONNECTED)
 
         /** Schedules the periodic refresh, keeping any already-scheduled instance. */
         public fun schedule(context: Context) = JOB.schedule(context, NewContentWorker::class.java)

@@ -113,9 +113,14 @@ import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.inbox.PhoneInboxClient
 import com.dewijones92.totum.data.inbox.PhoneInboxSync
 import com.dewijones92.totum.data.labels.LabelBook
+import com.dewijones92.totum.data.labels.NotebookOnDisk
+import com.dewijones92.totum.data.labels.pages.PagesNotebook
+import com.dewijones92.totum.data.labels.pages.PagesNotes
+import com.dewijones92.totum.data.labels.pages.WatchPageReader
 import com.dewijones92.totum.data.labels.voices.VoicesAsker
+import com.dewijones92.totum.data.labels.voices.VoicesNotebook
 import com.dewijones92.totum.data.labels.voices.VoicesNotes
-import com.dewijones92.totum.data.labels.voices.VoicesNotesOnDisk
+import com.dewijones92.totum.data.labels.voices.soundWithoutASureAnswer
 import com.dewijones92.totum.data.moments.FileMomentStore
 import com.dewijones92.totum.data.moments.Moments
 import com.dewijones92.totum.data.net.HttpTextFetcher
@@ -347,7 +352,10 @@ import com.dewijones92.totum.kidlock.withKidTv
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.kidsCornerFor
 import com.dewijones92.totum.kids.withKidsCorner
+import com.dewijones92.totum.labels.ChargingRules
+import com.dewijones92.totum.labels.LabelsWhileCharging
 import com.dewijones92.totum.labels.SpokenWords
+import com.dewijones92.totum.labels.WatchPages
 import com.dewijones92.totum.labels.WhoTalksAtHome
 import com.dewijones92.totum.labels.followQueue
 import com.dewijones92.totum.labels.noteRefusals
@@ -967,6 +975,7 @@ interface AppContainer {
     val albumYears: AlbumYears
     val labelBook: LabelBook
     val voicesNotes: VoicesNotes
+    val labelsWhileCharging: LabelsWhileCharging? get() = null
 }
 
 // The count is the app's whole integration surface — every start*/install* entry point the
@@ -1017,7 +1026,8 @@ class DefaultAppContainer(
     }
 
     override val voicesNotes: VoicesNotes by lazy {
-        VoicesNotes(VoicesNotesOnDisk(File(context.filesDir, "who-talks-asked.json")))
+        val file = File(context.filesDir, "who-talks-asked.json")
+        VoicesNotes(NotebookOnDisk(file, VoicesNotebook.serializer(), VoicesNotebook()))
     }
 
     private val voicesAsker: VoicesAsker by lazy {
@@ -1029,6 +1039,39 @@ class DefaultAppContainer(
             link = networkHealth::now,
         )
         VoicesAsker(voicesNotes, labelBook, sources)
+    }
+
+    private val pagesNotes: PagesNotes by lazy {
+        val file = File(context.filesDir, "watch-pages-read.json")
+        PagesNotes(NotebookOnDisk(file, PagesNotebook.serializer(), PagesNotebook()))
+    }
+
+    /** The words of one video that was looked up anyway, so that its page is not read a second time for them. */
+    private suspend fun learnWords(item: MediaItem, via: String) {
+        labelBook.read(item, via)
+        if (!item.description.isNullOrBlank()) pagesNotes.readAnyway(item.id)
+    }
+
+    override val labelsWhileCharging: LabelsWhileCharging by lazy {
+        val rules = ChargingRules(
+            switchedOn = { appPreferences.settings.value.labelsWhileCharging },
+            inUse = { screenShown.value || playbackController.state.value?.isPlaying == true },
+            metered = { networkHealth.now().metered },
+        )
+        val refused = voicesNotes::restsFromYouTube
+        val sources = WatchPages(youTubeRelated, lengthBackfill::lengthOf, rules, refused) { learned ->
+            withContext(Dispatchers.Main) {
+                playbackQueue.adoptFacts(learned)
+                downloadManager.learnFacts(learned)
+            }
+        }
+        LabelsWhileCharging(
+            WatchPageReader(pagesNotes, labelBook, sources),
+            voicesAsker,
+            labelBook,
+            playbackQueue.state,
+            rules,
+        )
     }
 
     override val channelRepository: ChannelRepository by lazy {
@@ -2275,7 +2318,12 @@ class DefaultAppContainer(
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
-                labels = { labelBook.summaryOf(it) + "; the AI at home: " + voicesAsker.summary() },
+                labels = {
+                    val onPhone = it.filter { item -> latestDownloadStates[item.id] is DownloadState.Downloaded }
+                    labelBook.summaryOf(it) + "; the AI at home: " + voicesAsker.summary() +
+                        "; " + voicesAsker.notes.soundWithoutASureAnswer(onPhone, labelBook.known.value) +
+                        "; while charging: " + labelsWhileCharging.summary()
+                },
                 songTracksBytes = { songTracksDir(context).listFiles().orEmpty().sumOf { it.length() } },
                 features = {
                     featureDiagnostics(
@@ -2416,7 +2464,7 @@ class DefaultAppContainer(
                 youTubeRelated,
                 musicCatalogue,
                 lengthBackfill,
-                labelBook,
+                ::learnWords,
             ) { homeTorrentServer },
             SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
@@ -2839,7 +2887,7 @@ class DefaultAppContainer(
             choices = streamChoices,
             onResolved = { resolved ->
                 playbackQueue.adoptFacts(resolved)
-                applicationScope.launch { labelBook.read(resolved, "a resolved video") }
+                applicationScope.launch { learnWords(resolved, "a resolved video") }
             },
             background = applicationScope,
             onPlayBegun = { applicationScope.launch { accountResumePositions.refreshAhead() } },

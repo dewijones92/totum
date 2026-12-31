@@ -14,8 +14,10 @@ public class TargetPlayTracker(private val who: String) {
     public fun noteWholeLook(looks: List<TargetLook>, why: String): TargetPlaysNoted =
         note(looks, why, wholeRead = true)
 
-    public fun noteOne(state: TargetState): TargetPlaysNoted =
-        note(listOf(state.toLook()), "state of ${state.target.label}", wholeRead = false)
+    public fun noteOne(state: TargetState): TargetPlaysNoted = noteOne(state.toLook())
+
+    public fun noteOne(look: TargetLook): TargetPlaysNoted =
+        note(listOf(look), "state of ${look.target.label}", wholeRead = false)
 
     @Synchronized
     private fun note(looks: List<TargetLook>, why: String, wholeRead: Boolean): TargetPlaysNoted {

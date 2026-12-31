@@ -68,6 +68,39 @@ class LastRunsTest {
     }
 
     @Test
+    fun `a look on opening does not write over what the job found a moment ago, and later it counts`() {
+        val runs = runs()
+        runs.succeeded("uploads", "3 new")
+        clock += 40_000
+        runs.lookedOnOpening("uploads", "nothing new", isNew = false)
+        assertEquals("3 new", runs.get("uploads")?.detail)
+
+        clock += 11 * 60_000
+        runs.lookedOnOpening("uploads", "nothing new", isNew = false)
+        assertEquals(LastRun(clock, true, "nothing new", clock), runs.get("uploads"))
+    }
+
+    @Test
+    fun `a look on opening that finds something counts at once, also right after the job`() {
+        val runs = runs()
+        runs.succeeded("groups", "nothing new")
+        clock += 5 * 60_000
+        runs.lookedOnOpening("groups", "2 new", isNew = true)
+        assertEquals(LastRun(clock, true, "2 new", clock), runs.get("groups"))
+    }
+
+    @Test
+    fun `a look on opening counts at once when the job failed or never ran`() {
+        val runs = runs()
+        runs.lookedOnOpening("groups", "nothing new", isNew = false)
+        assertEquals("nothing new", runs.get("groups")?.detail)
+
+        runs.failed("uploads", "no network")
+        runs.lookedOnOpening("uploads", "nothing new", isNew = false)
+        assertEquals("nothing new", runs.get("uploads")?.detail)
+    }
+
+    @Test
     fun `each job keeps its own record`() {
         val runs = runs()
         runs.succeeded("morning")
