@@ -1466,6 +1466,16 @@
     <string name="browser_tile_nothing">📡 There is no browser to get just now. Tap to look again.</string>
     <string name="browser_tile_update">🆕 A newer browser is out, which closes holes in the old one.</string>
     <string name="browser_tile_update_button">⬇️ Get version %1$s</string>
+    <string name="companion_prompt_missing_title">%1$s %2$s is ready to download</string>
+    <string name="companion_prompt_update_title">%1$s %2$s has an update</string>
+    <string name="companion_prompt_missing_body">Version %1$s is a separate download. Get it now so it is ready offline.</string>
+    <string name="companion_prompt_missing_body_size">Version %1$s (%2$s) is a separate download. Get it now so it is ready offline.</string>
+    <string name="companion_prompt_update_body">Version %1$s is available (you have %2$s). Get it now so it is ready offline.</string>
+    <string name="companion_prompt_update_body_size">Version %1$s (%2$s) is available (you have %3$s). Get it now so it is ready offline.</string>
+    <string name="companion_prompt_download">⬇️ Download</string>
+    <string name="companion_prompt_update">⬇️ Update</string>
+    <string name="companion_prompt_install">📲 Install</string>
+    <string name="companion_prompt_later">Later</string>
     <string name="update_notice_downloading">⬇️ Downloading %1$s v%2$s</string>
     <string name="update_notice_ready">✅ %1$s v%2$s is ready: tap to install it</string>
     <string name="update_notice_refused">❌ %1$s v%2$s was not installed: %3$s</string>

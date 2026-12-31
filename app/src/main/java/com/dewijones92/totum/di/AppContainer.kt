@@ -549,6 +549,9 @@ import com.dewijones92.totum.ui.player.sharedPrefsGestureLockStore
 import com.dewijones92.totum.ui.queue.OrderPicksOfQueues
 import com.dewijones92.totum.ui.settings.signedInToHome
 import com.dewijones92.totum.update.AppUpdateInstaller
+import com.dewijones92.totum.update.BrowserCompanionAsset
+import com.dewijones92.totum.update.CompanionAssetPrompts
+import com.dewijones92.totum.update.PrefsCompanionAssetPromptStore
 import com.dewijones92.totum.update.PrefsLastSeenVersion
 import com.dewijones92.totum.update.WhatsNew
 import com.dewijones92.totum.uploads.LatestUploads
@@ -934,6 +937,8 @@ interface AppContainer {
 
     val browser: BrowserApp?
 
+    val companionAssetPrompts: CompanionAssetPrompts
+
     val whatsNew: WhatsNew?
 
     val polite: Politeness
@@ -1149,6 +1154,14 @@ class DefaultAppContainer(
 
     override val browser: BrowserApp? by lazy {
         BrowserApp.forThisChip(context, transferClient, operations, applicationScope)
+    }
+
+    override val companionAssetPrompts: CompanionAssetPrompts by lazy {
+        CompanionAssetPrompts(
+            assets = listOfNotNull(browser?.let(::BrowserCompanionAsset)),
+            store = PrefsCompanionAssetPromptStore(context),
+            checkOnLaunch = !runningUnderInstrumentation(),
+        )
     }
 
     override val whatsNew: WhatsNew by lazy {
@@ -2304,7 +2317,12 @@ class DefaultAppContainer(
                         listCounts() + kidTv.diagnostics + kidsCorner.diagnostics + treat.diagnostics +
                         tripMode.diagnostics
                 },
-                appUpdate = { appUpdate.diagnostics() + appInstaller.diagnostics() + whatsNew.diagnostics() },
+                appUpdate = {
+                    appUpdate.diagnostics() +
+                        appInstaller.diagnostics() +
+                        whatsNew.diagnostics() +
+                        companionAssetPrompts.diagnostics()
+                },
                 polite = { polite.diagnostics() + ("explore.on" to exploreMode.on.value.toString()) },
                 backup = { driveBackup.diagnostics() + groupNews.diagnostics() },
                 screen = { screenReadiness?.diagnostics().orEmpty() },
