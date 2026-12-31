@@ -13,8 +13,6 @@ import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.labels.willAskWhoTalks
 import com.dewijones92.totum.ui.player.LocalDigests
 import com.dewijones92.totum.ui.player.LocalTranscripts
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -45,9 +43,8 @@ internal fun ProvidePlayStates(
     val playedFrom = remember(container) { container.playbackQueue.playedFrom }.collectAsStateWithLifecycle()
     val labels = remember(container) { container.labelBook.known }.collectAsStateWithLifecycle()
     val voicesNotebook = remember(container) { container.voicesNotes.book }.collectAsStateWithLifecycle()
-    val askWhoTalks = remember(container) {
-        container.appPreferences.settings.map { it.willAskWhoTalks }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = container.appPreferences.settings.value.willAskWhoTalks)
+    val settings = remember(container) { container.appPreferences.settings }.collectAsStateWithLifecycle()
+    val askWhoTalks = remember(settings) { derivedStateOf { settings.value.willAskWhoTalks } }
     val scope = rememberCoroutineScope()
     val setPlayed = remember(container, scope) {
         {
