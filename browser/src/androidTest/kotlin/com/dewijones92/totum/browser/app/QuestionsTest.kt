@@ -64,7 +64,7 @@ internal class QuestionsTest : BrowserTest(withUBlock = true) {
         compose.waitUntil(PAGE_MS) { compose.onAllNodes(field).fetchSemanticsNodes().size == 1 }
         val deadline = SystemClock.uptimeMillis() + PAGE_MS
         var nextTapAt = 0L
-        var lastAsked: List<Int> = emptyList()
+        var lastAsked: Int? = null
         while (SystemClock.uptimeMillis() < deadline) {
             compose.waitForIdle()
             val now = SystemClock.uptimeMillis()
@@ -74,10 +74,12 @@ internal class QuestionsTest : BrowserTest(withUBlock = true) {
                 compose.waitForIdle()
                 nextTapAt = SystemClock.uptimeMillis() + RETRY_FOCUS_MS
             }
-            val asked = whatTheKeyboardWasAsked()
+            val asked = currentKeyboardImeOptions()
             lastAsked = asked
-            val forgets = asked.any { it and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 }
-            if (asked.isNotEmpty() && forgets == expectPrivate) return
+            if (focused && asked != null) {
+                val forgets = asked and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+                if (forgets == expectPrivate) return
+            }
             Thread.sleep(POLL_MS)
         }
         throw AssertionError("keyboard imeOptions did not match private=$expectPrivate: $lastAsked")
@@ -88,16 +90,23 @@ internal class QuestionsTest : BrowserTest(withUBlock = true) {
         compose.onNode(what).performClick()
     }
 
-    private fun whatTheKeyboardWasAsked(): List<Int> {
+    /**
+     * Reads only the live EditorInfo (`mCurAttribute` / `mInputEditorInfo`), ignoring `StartInputHistory`
+     * entries left behind by earlier tests in the same run (which caused Android 8 to report old private-tab
+     * `imeOptions` during ordinary-tab checks).
+     */
+    private fun currentKeyboardImeOptions(): Int? {
         val told = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("dumpsys input_method")
         val text = ParcelFileDescriptor.AutoCloseInputStream(told).bufferedReader().use { it.readText() }
-        return OPTIONS.findAll(text).map { it.groupValues[1].toLong(HEX).toInt() }.toList()
+        val match = CURRENT_OPTIONS.findAll(text).lastOrNull() ?: OPTIONS.findAll(text).lastOrNull()
+        return match?.groupValues?.get(1)?.toLong(HEX)?.toInt()
     }
 
     private companion object {
         const val HEX = 16
         const val RETRY_FOCUS_MS = 1_000L
         const val POLL_MS = 200L
+        val CURRENT_OPTIONS = Regex("(?:mCurAttribute|mInputEditorInfo)[^\\n]*\\n?[^\\n]*imeOptions=0x([0-9a-f]+)")
         val OPTIONS = Regex("imeOptions=0x([0-9a-f]+)")
     }
 }
