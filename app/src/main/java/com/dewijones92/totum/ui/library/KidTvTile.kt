@@ -25,6 +25,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.kidlock.KidTvStatus
+import com.dewijones92.totum.parts.PartPinButton
 import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.pins.titleThrough
 import com.dewijones92.totum.ui.common.LocalItemShield
@@ -71,6 +72,7 @@ internal fun KidTvTile(container: AppContainer, onSetUp: () -> Unit) {
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+            PartPinButton(TotumPart.KID_TV, tint = scheme.onTertiaryContainer)
             IconButton(onClick = onSetUp) {
                 Icon(
                     Icons.Outlined.Settings,

@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.parts.PartPinButton
 import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.ui.common.BuildInfoFooter
 import com.dewijones92.totum.ui.common.ScreenHeader
@@ -80,14 +81,15 @@ private fun DownloadsCard(downloads: DownloadsSummary, onOpen: () -> Unit) {
                     onLongClickLabel = stringResource(R.string.part_home),
                     onLongClick = showMenu,
                 )
-                .padding(16.dp)
+                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)
                 .testTag(DOWNLOADS_TILE_TAG),
         ) {
             Icon(Icons.Outlined.DownloadForOffline, contentDescription = null, modifier = Modifier.size(28.dp))
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.library_downloads), style = MaterialTheme.typography.titleMedium)
                 Text(downloads.describe(), style = MaterialTheme.typography.bodyMedium)
             }
+            PartPinButton(TotumPart.DOWNLOADS, tint = scheme.onSurface)
         }
     }
 }
