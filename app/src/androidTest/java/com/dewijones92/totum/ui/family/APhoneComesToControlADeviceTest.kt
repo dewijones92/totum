@@ -2,9 +2,11 @@ package com.dewijones92.totum.ui.family
 
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -65,7 +67,7 @@ class APhoneComesToControlADeviceTest {
         rule.runOnUiThread { tablet.family.here.start(flowOf(true), tablet.playbackQueue.state) }
         rule.setContent {
             TotumTheme {
-                ControlledHereScreen(tablet, onBack = {})
+                ControlledHereScreen(tablet, onBack = {}, modifier = Modifier.safeDrawingPadding())
                 if (onThePhone) ControlFromHere(phone, tablet.familyId, signIn = "s2", title = "Example Tablet")
             }
         }
@@ -105,7 +107,11 @@ class APhoneComesToControlADeviceTest {
 
     @Test
     fun aDoorShutFromElsewhereIsNotSaidToBeWaitingAndCanBeOpenedAgain() {
-        rule.setContent { TotumTheme { ControlledHereScreen(tablet, onBack = {}) } }
+        rule.setContent {
+            TotumTheme {
+                ControlledHereScreen(tablet, onBack = {}, modifier = Modifier.safeDrawingPadding())
+            }
+        }
         rule.onNodeWithTag(LET_ASK_TAG).performScrollTo().performClick()
         waitFor(WAITING_TAG)
 

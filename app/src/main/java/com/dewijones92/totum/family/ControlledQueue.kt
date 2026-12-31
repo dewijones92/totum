@@ -46,7 +46,10 @@ class ControlledQueue(
         waits.value = id
         scope.launch {
             withTimeoutOrNull(STARTS_WITHIN_MS) {
-                merge(controller.state.filter { it?.itemId == id && it.goes }, queue.refusedTaps).first()
+                merge(
+                    controller.state.filter { it?.itemId == id && it.goes },
+                    queue.refusedTaps.filter { it.item == null || it.item.item.id == id },
+                ).first()
             }
             waits.compareAndSet(id, null)
         }
@@ -57,9 +60,10 @@ class ControlledQueue(
     override fun now(): ControlledNow {
         val player = controller.state.value
         val snapshot = queue.state.value
+        val currentId = snapshot.current?.item?.item?.id
         return ControlledNow(
             queue = snapshot,
-            playing = player != null && player.goes,
+            playing = player != null && player.goes && (currentId == null || player.itemId == currentId),
             starting = waits.value != null || queue.starting.value != null,
             positionMs = player?.positionMs ?: 0,
             durationMs = player?.durationMs,
