@@ -1,5 +1,9 @@
 package com.dewijones92.totum.ui.queue
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -62,7 +66,13 @@ class TheQueueOfADeviceSomebodyHoldsTest {
         val container = FakeAppContainer(targetsApi = EditingPi(state))
         runBlocking { container.targets.refresh("test") }
         container.targets.select("tablet")
-        compose.setContent { TotumTheme { QueueScreen(container) } }
+        compose.setContent {
+            TotumTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    QueueScreen(container, Modifier.safeDrawingPadding())
+                }
+            }
+        }
         compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(QUEUE_LIST_TAG).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
     }

@@ -100,8 +100,8 @@ fun TargetChips(targets: TargetsRepository, modifier: Modifier = Modifier) {
     val scroll = rememberScrollState()
     Box(modifier) {
         Row(
-            modifier = Modifier.horizontalScroll(scroll).padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(scroll).padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             ColouredChip(
                 targets = targets,
@@ -330,7 +330,7 @@ internal fun TargetChip(
                     onLongClickLabel = longClickLabel,
                 )
                 .semantics { if (role == Role.Tab) this.selected = selected }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 8.dp, vertical = 7.dp),
         ) {
             connection?.let { link ->
                 Box(Modifier.size(DOT).background(link.dotColour(), CircleShape).testTag(CHIP_DOT_TAG))
