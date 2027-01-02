@@ -62,7 +62,7 @@ internal fun QueueHeader(
     )
     ActionsHeader(title = stringResource(R.string.queue_title), more = more) {
         FilterToggle(listFilter, entries.size)
-        if (surface.plays) JumpToPlayingButton(onJump)
+        if (surface.canJumpToCurrent) JumpToPlayingButton(onJump)
     }
 }
 

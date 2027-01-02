@@ -84,7 +84,7 @@ internal fun rememberDeviceSurface(
         progress = remember(state) { derivedStateOf { state.value?.progressOrNull() } },
         onPlay = { _, item -> state.value?.let { targets.playRow(it, item) } },
         empty = { EmptyDeviceQueue(targets, id, state, colour) },
-        jumpsOnOpen = snapshot.current != null,
+        jumpsOnOpen = snapshot.current != null || snapshot.place in snapshot.entries.indices,
         startingId = snapshot.current?.item?.item?.id?.takeIf { deck?.starting == true },
         top = {
             Column {

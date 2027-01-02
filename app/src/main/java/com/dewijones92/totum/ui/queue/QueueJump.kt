@@ -92,16 +92,16 @@ internal fun rememberJumpToPlaying(
     collapsed: Set<String>,
     onCollapsedChange: (Set<String>) -> Unit,
 ): () -> Unit {
-    val latest by rememberUpdatedState(surface.snapshot to collapsed)
+    val latest by rememberUpdatedState(Triple(surface.snapshot, surface.jumpTargetIndex, collapsed))
     return rememberJumpToPlayingRow(
         listState,
         surface.queue.name,
         jumpWhenOpened = true,
         ready = surface.jumpsOnOpen,
-        playing = { latest.first.current?.item?.item?.id },
+        playing = { latest.first.entries.getOrNull(latest.second)?.item?.item?.id },
     ) {
-        val (snapshot, hidden) = latest
-        val entry = snapshot.current
+        val (snapshot, targetIndex, hidden) = latest
+        val entry = snapshot.entries.getOrNull(targetIndex)
         if (entry == null) {
             null
         } else {
@@ -110,7 +110,7 @@ internal fun rememberJumpToPlaying(
                 onCollapsedChange(shown)
                 Diag.log("queue", "expanded \"${entry.group?.title}\" to show the playing item")
             }
-            PlayingSpot(playingRowIndex(snapshot.entries, snapshot.currentIndex, shown), entry.item.item.id.value)
+            PlayingSpot(playingRowIndex(snapshot.entries, targetIndex, shown), entry.item.item.id.value)
         }
     }
 }
