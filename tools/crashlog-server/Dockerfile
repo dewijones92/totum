@@ -1,4 +1,4 @@
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 # No build toolchain needed: every dependency ships pure-Python wheels (see
 # requirements.txt), which keeps arm64 builds on the Pi fast and boring.
