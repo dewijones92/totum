@@ -76,6 +76,8 @@ internal class CastControlBridge<T>(
     private val leaveItsPieces: (mediaId: String, tvMs: Long) -> Long = { _, tvMs -> tvMs },
     private val startsAfresh: (mediaId: String) -> Unit = {},
     private val sendings: (mediaId: String) -> SendingRecorder? = { null },
+    private val releaseItem: (mediaId: String) -> Unit = {},
+    private val clearBuffers: (mediaId: String?) -> Unit = {},
     onPhotoFailed: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val io: Executor = defaultIoExecutor(),
@@ -170,9 +172,13 @@ internal class CastControlBridge<T>(
 
     fun setMediaItems(newItems: List<T>, startIndex: Int, startPositionMs: Long) {
         val shouldLoad: Boolean
+        val previousId: String?
+        val nextId: String?
         synchronized(lock) {
+            previousId = items.getOrNull(index)?.let(itemMeta)?.mediaId
             items = newItems.toList()
             index = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+            nextId = items.getOrNull(index)?.let(itemMeta)?.mediaId
             place.askFor(startPositionMs)
             startsAfreshLocked()
             reading = null
@@ -183,6 +189,7 @@ internal class CastControlBridge<T>(
             shouldLoad = prepared && !anotherFollows
             followLocked()
         }
+        if (previousId != null && previousId != nextId) releaseItem(previousId)
         if (shouldLoad) loadCurrent() else onStateChanged()
     }
 
@@ -259,6 +266,8 @@ internal class CastControlBridge<T>(
         val sendsAnew: Boolean
         val controlToSeek: CastControl?
         val wasMissed: Boolean
+        val previousId: String?
+        val nextId: String?
         synchronized(lock) {
             pauses.asked()
             wasMissed = startWasMissed
@@ -269,15 +278,18 @@ internal class CastControlBridge<T>(
             ended = false
             failed = false
             val switchesItem = mediaItemIndex != index && mediaItemIndex in items.indices
+            previousId = items.getOrNull(index)?.let(itemMeta)?.mediaId.takeIf { switchesItem }
             if (switchesItem) {
                 index = mediaItemIndex
                 startsAfreshLocked()
             }
+            nextId = items.getOrNull(index)?.let(itemMeta)?.mediaId.takeIf { switchesItem }
             if (isNotThere && !switchesItem && !wantsToPlay) waitHereLocked(targetPos)
             sendsAnew = switchesItem || isNotThere && wantsToPlay
             controlToSeek = activeControl.takeUnless { waiting || sendsAnew }
             followLocked()
         }
+        if (previousId != null && previousId != nextId) releaseItem(previousId)
         if (wasMissed) onStoppedThere(false)
         if (sendsAnew) {
             Diag.log(TAG, "dewidebug nearby: a jump to ${targetPos}ms sends the item anew")
@@ -323,6 +335,7 @@ internal class CastControlBridge<T>(
             controlToStop = activeControl
             nothingIsThereLocked()
         }
+        clearBuffers(null)
         controlToStop?.isToldLater("stop()") { stop() }
         onStateChanged()
     }
@@ -559,6 +572,7 @@ internal class CastControlBridge<T>(
         val stoppedAtMs: Long?
         val refusal: NearbyRefusal?
         val byOurClock: Boolean
+        val finishedItem: Boolean
         if (photo.isWhatEnded(control, didFail)) return
         val whyFailed = control.whyFailed
         synchronized(lock) {
@@ -572,11 +586,13 @@ internal class CastControlBridge<T>(
             stoppedAtMs = short.takeIf { refusal == null }
             stoppedAtMs?.let(::waitHereLocked)
             ended = refusal == null && stoppedAtMs == null
+            finishedItem = ended
             if (ended && byOurClock) tries.played()
             loadedOn = null
             unheard.heard(now())
             followLocked()
         }
+        if (finishedItem) current?.mediaId?.let(clearBuffers)
         val how = "item=${current?.mediaId ?: "?"} failed=$didFail placeByOurClock=$byOurClock"
         tellHowItEnded(how, refusal, whyFailed, stoppedAtMs)
         if (stoppedAtMs != null) onStoppedThere(true)
@@ -780,6 +796,8 @@ internal class CastControlPlayer(
     leaveItsPieces: (mediaId: String, tvMs: Long) -> Long = { _, tvMs -> tvMs },
     startsAfresh: (mediaId: String) -> Unit = {},
     sendings: (mediaId: String) -> SendingRecorder? = { null },
+    releaseItem: (mediaId: String) -> Unit = {},
+    clearBuffers: (mediaId: String?) -> Unit = {},
     /** The language that a person chose. While only the sound plays none are shown, and that is not a choice. */
     private val onSubtitleLanguageChanged: (String?) -> Unit = {},
     onPhotoFailed: () -> Unit = {},
@@ -809,6 +827,8 @@ internal class CastControlPlayer(
         leaveItsPieces = leaveItsPieces,
         startsAfresh = startsAfresh,
         sendings = sendings,
+        releaseItem = releaseItem,
+        clearBuffers = clearBuffers,
         onPhotoFailed = onPhotoFailed,
         now = now,
     )

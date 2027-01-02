@@ -521,6 +521,39 @@ class CastControlPlayerTest {
     }
 
     @Test
+    fun `switching items releases the previous item and ending or stopping clears relay buffers`() {
+        val released = mutableListOf<String>()
+        val cleared = mutableListOf<String?>()
+        val control = FakeCastControl()
+        val player = bridge(
+            releaseItem = { released += it },
+            clearBuffers = { cleared += it },
+        )
+        player.attach(control)
+        player.setPlayWhenReady(true)
+        player.setMediaItems(
+            listOf(FakeItem("first", "First", durationMs = 10_000L), FakeItem("second", "Second")),
+            startIndex = 0,
+            startPositionMs = 0L,
+        )
+        player.prepare()
+        control.currentReading = CastReading(positionMs = 9_500L, durationMs = 10_000L, playing = true, atMs = 10_000L)
+        player.pollOnce()
+
+        control.onEnded(false)
+        assertEquals(listOf<String?>("first"), cleared)
+
+        player.seek(mediaItemIndex = 1, positionMs = 0L)
+        assertEquals(listOf("first"), released)
+
+        player.setMediaItems(listOf(FakeItem("third", "Third")), startIndex = 0, startPositionMs = 0L)
+        assertEquals(listOf("first", "second"), released)
+
+        player.stop()
+        assertEquals(listOf<String?>("first", null), cleared)
+    }
+
+    @Test
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun `NearbyCastSession defaultControlFor creates DlnaControl and AirPlayControl cleanly`() {
         val dlna = DiscoveredDevice(

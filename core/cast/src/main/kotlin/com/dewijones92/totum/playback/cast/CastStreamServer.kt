@@ -120,6 +120,7 @@ public class CastStreamServer(
     /** The source itself, never what is held of it here. */
     atTheSource: (String, String?) -> UpstreamReply = upstream,
     pictures: PictureEngines? = null,
+    private val relayLimits: RelayLimits = RelayLimits(),
 ) : WhatWasSent {
     private val conversions = Conversions(pictures, now)
 
@@ -451,8 +452,19 @@ public class CastStreamServer(
     }
 
     private fun beat() {
-        sessions.values.forEach { it.relay.noteInFlight() }
+        sessions.values.forEach {
+            it.relay.trimStale()
+            it.relay.noteInFlight()
+        }
         if (sessions.isEmpty()) heartbeating.set(false) else later(HEARTBEAT_MS) { beat() }
+    }
+
+    public fun heldRelayBytes(): Long = sessions.values.sumOf { it.relay.heldBytes() }
+
+    public fun clearRelayBuffers(mediaId: String? = null) {
+        sessions.values.forEach { session ->
+            if (mediaId == null || session.item.mediaId == mediaId) session.relay.clearHeld()
+        }
     }
 
     private val random = SecureRandom()
@@ -508,7 +520,12 @@ public class CastStreamServer(
 
         @Volatile var videoRequests = 0
 
-        val relay = VideoRelay(upstream, RelayLog(item.mediaId, sink = { Diag.log("cast", it) }))
+        val relay = VideoRelay(
+            upstream,
+            RelayLog(item.mediaId, sink = { Diag.log("cast", it) }),
+            clock = now,
+            limits = relayLimits,
+        )
 
         @Volatile var layout: StreamLayout? = null
 
@@ -1267,6 +1284,9 @@ public class CastStreamServer(
         facts.opened(item.mediaId, sources.pictureSoFar(item), again)
         sessions[token] = session
         latest[item.mediaId] = session
+        sessions.values.forEach { other ->
+            if (other !== session && other.item.mediaId == item.mediaId) other.relay.clearHeld()
+        }
         kept.opened(token).mapNotNull { sessions.remove(it) }.forEach { left ->
             Diag.log("cast", "dewidebug ${left.item.mediaId}/${left.token}: closed to make room, not asked for lately")
             left.close()
@@ -1412,24 +1432,30 @@ public class CastStreamServer(
         }
     }
 
-    private fun videoPart(session: Session, what: String, range: String?, head: Boolean): HttpReply? = when {
-        what.startsWith("video/r") -> rungNumber(what)?.let { i ->
-            session.ready()
-            session.rungs.urlOf(i)?.let { url ->
-                session.rungs.fetched(i)
-                session.relay.serve(url, range, head)
+    private fun videoPart(session: Session, what: String, range: String?, head: Boolean): HttpReply? {
+        sessions.values.forEach { other -> if (other !== session) other.relay.clearHeld() }
+        return when {
+            what.startsWith("video/r") -> rungNumber(what)?.let { i ->
+                session.ready()
+                session.rungs.urlOf(i)?.let { url ->
+                    session.rungs.fetched(i)
+                    session.relay.serve(url, range, head)
+                }
             }
-        }
-        what.startsWith("video/") -> session.remuxedPart(what.removePrefix("video/"))
-        isWholePicture(what) -> session.videoFile?.let { file ->
-            val n = ++session.videoRequests
-            if (n <= VIDEO_LOG_FIRST || n % VIDEO_LOG_EVERY == 0) {
-                Diag.log("cast", "video request #$n ($range) from the file ${file.name} (${file.length() / Http.KB}KB)")
+            what.startsWith("video/") -> session.remuxedPart(what.removePrefix("video/"))
+            isWholePicture(what) -> session.videoFile?.let { file ->
+                val n = ++session.videoRequests
+                if (n <= VIDEO_LOG_FIRST || n % VIDEO_LOG_EVERY == 0) {
+                    Diag.log(
+                        "cast",
+                        "video request #$n ($range) from the file ${file.name} (${file.length() / Http.KB}KB)",
+                    )
+                }
+                LocalRanges.reply(file, range)
             }
-            LocalRanges.reply(file, range)
+                ?: session.videoUrl?.let { session.relay.serve(it, range, head) }
+            else -> null
         }
-            ?: session.videoUrl?.let { session.relay.serve(it, range, head) }
-        else -> null
     }
 
     public companion object {

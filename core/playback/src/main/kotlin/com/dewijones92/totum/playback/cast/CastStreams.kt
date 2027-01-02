@@ -223,6 +223,10 @@ internal class CastStreams(
         }
     }
 
+    fun release(mediaId: String) = server.release(mediaId)
+
+    fun clearRelayBuffers(mediaId: String? = null) = server.clearRelayBuffers(mediaId)
+
     fun stopAll() {
         server.stopAll()
         held.forgetAll()

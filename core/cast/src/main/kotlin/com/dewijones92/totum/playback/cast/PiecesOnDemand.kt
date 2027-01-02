@@ -97,6 +97,7 @@ internal class PiecesOnDemand(
             closed = true
             generation = null
             producer?.interrupt()
+            store.forgetAll()
             lock.notifyAll()
         }
     }

@@ -4,10 +4,12 @@ import com.dewijones92.totum.common.Diag
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 
 public sealed interface RangeAsk {
     public data object Whole : RangeAsk
@@ -46,12 +48,12 @@ public class RelayLimits(
 ) {
     public companion object {
         private const val MB = 1024 * 1024
-        public const val READ_AHEAD_BYTES: Int = 8 * MB
+        public const val READ_AHEAD_BYTES: Int = 2 * MB
         public const val PREFETCH_MIN_BYTES: Long = 256L * 1024
-        public const val PREFETCH_MAX_BYTES: Long = 16L * MB
-        public const val HELD_MAX_BYTES: Long = 32L * MB
+        public const val PREFETCH_MAX_BYTES: Long = 4L * MB
+        public const val HELD_MAX_BYTES: Long = 8L * MB
         public const val WAIT_FOR_PREFETCH_MS: Long = 20_000L
-        public const val DROP_AFTER_MS: Long = 120_000L
+        public const val DROP_AFTER_MS: Long = 30_000L
     }
 }
 
@@ -72,12 +74,20 @@ public class VideoRelay(
         val last: Long,
         val startedAt: Long,
         val result: CompletableFuture<Held?>,
+        val cancelled: AtomicBoolean = AtomicBoolean(false),
     ) {
         val bytes: Long get() = last - first + 1
+
+        fun cancel() {
+            cancelled.set(true)
+            result.cancel(true)
+        }
     }
 
     private val lock = Any()
+    private val closed = AtomicBoolean(false)
     private val prefetches = mutableListOf<Prefetch>()
+    private val activeStreams = ConcurrentHashMap.newKeySet<ReadAheadStream>()
 
     public fun serve(url: String, range: String?, head: Boolean = false): HttpReply {
         val ask = RangeAsk.parse(range)
@@ -104,7 +114,9 @@ public class VideoRelay(
 
     private fun bodyOf(reply: UpstreamReply, request: RelayLog.Request, sourceEnded: () -> Unit): InputStream {
         val ahead = ReadAheadStream(reply.body(), limits.readAheadBytes, pool, onSourceEnded = sourceEnded)
+        activeStreams += ahead
         return CountedStream(ahead) { bytes, ended ->
+            activeStreams -= ahead
             val expected = reply.contentLength
             request.done(bytes, aborted = !ended && (expected == null || bytes < expected), expected = expected)
         }
@@ -133,14 +145,14 @@ public class VideoRelay(
 
     private fun takeHeld(url: String, ask: RangeAsk.Closed): Held? {
         val entry = synchronized(lock) {
-            dropStale()
+            trimStale()
             prefetches.firstOrNull { it.url == url && it.first == ask.first && ask.last <= it.last }
                 ?.also { prefetches.remove(it) }
         } ?: return null
         return try {
             entry.result.get(limits.waitForPrefetchMs, TimeUnit.MILLISECONDS)
         } catch (e: TimeoutException) {
-            entry.result.cancel(true)
+            entry.cancel()
             note("read-ahead of ${entry.first}-${entry.last} not ready in ${limits.waitForPrefetchMs}ms: ${e.message}")
             null
         } catch (e: java.util.concurrent.ExecutionException) {
@@ -150,18 +162,19 @@ public class VideoRelay(
     }
 
     private fun prefetchAfter(url: String, ask: RangeAsk, total: Long?) {
-        if (ask !is RangeAsk.Closed || ask.bytes < limits.prefetchMinBytes) return
+        if (closed.get() || ask !is RangeAsk.Closed || ask.bytes < limits.prefetchMinBytes) return
         val first = ask.last + 1
         if (total != null && first >= total) return
         val size = minOf(ask.bytes, limits.prefetchMaxBytes)
         val last = first + size - 1
         val entry = synchronized(lock) {
-            dropStale()
+            if (closed.get()) return
+            trimStale()
             if (prefetches.any { it.url == url && it.first == first }) return
             if (size > limits.heldMaxBytes) return
             while (prefetches.sumOf { it.bytes } + size > limits.heldMaxBytes && prefetches.isNotEmpty()) {
                 prefetches.removeAt(0).also {
-                    it.result.cancel(true)
+                    it.cancel()
                     note("read-ahead of ${it.first}-${it.last} dropped to stay under ${limits.heldMaxBytes / MB}MB")
                 }
             }
@@ -172,16 +185,26 @@ public class VideoRelay(
 
     @Suppress("TooGenericExceptionCaught")
     private fun run(entry: Prefetch) {
+        if (closed.get() || entry.cancelled.get()) {
+            entry.result.complete(null)
+            return
+        }
         try {
             val reply = fetch(entry.url, "bytes=${entry.first}-${entry.last}")
-            if (reply.status != Http.PARTIAL) {
+            if (reply.status != Http.PARTIAL || closed.get() || entry.cancelled.get()) {
                 runCatching { reply.body().close() }
                 entry.result.complete(null)
-                note("read-ahead of ${entry.first}-${entry.last}: the source answered ${reply.status}, not 206")
+                if (reply.status != Http.PARTIAL) {
+                    note("read-ahead of ${entry.first}-${entry.last}: the source answered ${reply.status}, not 206")
+                }
                 return
             }
             val wanted = entry.bytes.toInt()
-            val bytes = reply.body().use { readUpTo(it, wanted) }
+            val bytes = reply.body().use { readUpTo(it, wanted, entry.cancelled) }
+            if (closed.get() || entry.cancelled.get()) {
+                entry.result.complete(null)
+                return
+            }
             val total = reply.totalLength
             val complete = bytes.size == wanted || (total != null && entry.first + bytes.size >= total)
             entry.result.complete(if (complete) Held(bytes, reply.contentType, total) else null)
@@ -195,23 +218,33 @@ public class VideoRelay(
         }
     }
 
-    private fun readUpTo(input: InputStream, wanted: Int): ByteArray {
+    private fun readUpTo(input: InputStream, wanted: Int, cancelled: AtomicBoolean): ByteArray {
         val out = ByteArray(wanted)
         var have = 0
         while (have < wanted) {
-            val got = input.read(out, have, wanted - have)
+            if (closed.get() || cancelled.get()) return ByteArray(0)
+            val step = minOf(READ_STEP_BYTES, wanted - have)
+            val got = input.read(out, have, step)
             if (got < 0) break
             have += got
         }
         return if (have == wanted) out else out.copyOf(have)
     }
 
-    private fun dropStale() {
+    public fun trimStale(): Long = synchronized(lock) {
         val now = clock()
         prefetches.removeAll {
             val stale = now - it.startedAt > limits.dropAfterMs
-            if (stale) it.result.cancel(true)
+            if (stale) it.cancel()
             stale
+        }
+        prefetches.sumOf { it.bytes }
+    }
+
+    public fun clearHeld() {
+        synchronized(lock) {
+            prefetches.forEach { it.cancel() }
+            prefetches.clear()
         }
     }
 
@@ -222,9 +255,11 @@ public class VideoRelay(
     public fun measuredKbps(): Int? = log.measuredKbps()
 
     override fun close() {
-        synchronized(lock) {
-            prefetches.forEach { it.result.cancel(true) }
-            prefetches.clear()
+        closed.set(true)
+        clearHeld()
+        activeStreams.toList().forEach { stream ->
+            activeStreams -= stream
+            runCatching { stream.close() }
         }
     }
 
@@ -256,6 +291,7 @@ public class VideoRelay(
 
     private companion object {
         const val MB = 1024 * 1024L
+        const val READ_STEP_BYTES = 64 * 1024
         val SHARED_POOL: Executor = Executors.newCachedThreadPool { r ->
             Thread(r, "cast-relay").apply { isDaemon = true }
         }

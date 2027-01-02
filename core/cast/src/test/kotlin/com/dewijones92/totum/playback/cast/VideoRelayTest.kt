@@ -259,6 +259,63 @@ class VideoRelayTest {
         assertFalse(lines.any { it.contains("note:") })
     }
 
+    @Test
+    fun `default relay limits stay bounded well below a 256MB heap`() {
+        val defaults = RelayLimits()
+        val mb = 1024L * 1024L
+
+        assertTrue("readAheadBytes=${defaults.readAheadBytes}", defaults.readAheadBytes <= 2 * mb)
+        assertTrue("prefetchMaxBytes=${defaults.prefetchMaxBytes}", defaults.prefetchMaxBytes <= 4 * mb)
+        assertTrue("heldMaxBytes=${defaults.heldMaxBytes}", defaults.heldMaxBytes <= 8 * mb)
+        assertTrue("dropAfterMs=${defaults.dropAfterMs}", defaults.dropAfterMs <= 30_000L)
+    }
+
+    @Test
+    fun `clearHeld and close release held buffers and stop further read-ahead`() {
+        val r = relay()
+        r.serve("u", "bytes=0-999").readAll()
+        waitFor("the read-ahead to be queued") { r.heldBytes() == 1_000L }
+
+        r.clearHeld()
+        assertEquals(0L, r.heldBytes())
+
+        r.serve("u", "bytes=1000-1999").readAll()
+        waitFor("the second read-ahead to be queued") { r.heldBytes() == 1_000L }
+
+        r.close()
+        assertEquals(0L, r.heldBytes())
+
+        val callsBefore = calls.size
+        r.serve("u", "bytes=2000-2999").readAll()
+        Thread.sleep(150)
+        assertEquals(callsBefore + 1, calls.size)
+        assertEquals(0L, r.heldBytes())
+    }
+
+    @Test
+    fun `trimStale drops expired read-ahead buffers without waiting for another request`() {
+        var nowMs = 1_000L
+        val r = VideoRelay(
+            fetch = fake,
+            log = RelayLog("test", clock = { nowMs }, sink = { lines += it }),
+            clock = { nowMs },
+            pool = pool,
+            limits = RelayLimits(prefetchMinBytes = 0, dropAfterMs = 5_000L, waitForPrefetchMs = 3_000L),
+            note = { lines += "note: $it" },
+        )
+
+        r.serve("u", "bytes=0-999").readAll()
+        waitFor("the read-ahead to be held") { r.heldBytes() == 1_000L }
+
+        nowMs += 4_000L
+        assertEquals(1_000L, r.trimStale())
+
+        nowMs += 2_000L
+        assertEquals(0L, r.trimStale())
+        assertEquals(0L, r.heldBytes())
+        r.close()
+    }
+
     private companion object {
         const val PARTIAL = 206
         const val WAIT_MS = 5_000L
