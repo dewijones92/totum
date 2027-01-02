@@ -64,6 +64,7 @@ import com.dewijones92.totum.ui.common.MediaItemActions
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.RecentChips
+import com.dewijones92.totum.ui.common.RevealHeaderWhen
 import com.dewijones92.totum.ui.common.ScreenHeader
 import com.dewijones92.totum.ui.common.SearchPill
 import com.dewijones92.totum.ui.common.SelectableMediaList
@@ -300,6 +301,7 @@ internal fun SearchContent(
                 actions,
                 onGoToChannel,
                 more,
+                modifier = Modifier.weight(1f),
                 submitted = submitted,
                 onDownloadTorrent = onDownloadTorrent,
                 onPlayBook = onPlayBook,
@@ -429,10 +431,9 @@ private fun ResultsList(
     LaunchedEffect(summary) {
         Diag.log("search", "tabs: $summary; showing ${selected?.name} (chosen=${chosen?.name ?: "nothing yet"})")
     }
-    val listStates = SearchTab.entries.associateWith { rememberLazyListState() }
+    val listStates = key(submitted) { SearchTab.entries.associateWith { rememberLazyListState() } }
     val shelf = rememberTorrentShelf(query)
     val bookShelf = rememberTorrentShelf("books:$query")
-    // The same scroll trigger the account feeds and channel tabs use.
     val shownVideos = results.videos.itemsOrNull?.items?.size ?: 0
     LoadMoreOnScrollToEnd(
         listStates.getValue(SearchTab.VIDEOS),
@@ -440,6 +441,7 @@ private fun ResultsList(
         shownVideos,
         more.videos,
     )
+    RevealHeaderWhen(selected, "search tab changed")
     val selectable = remember(results) { results.selectableItems() }
     val selectableHere = remember(results, selected) { results.selectableOn(selected) }
     Column(modifier.fillMaxSize()) {
@@ -457,12 +459,14 @@ private fun ResultsList(
             Modifier.weight(1f).fillMaxWidth(),
             key = submitted,
         ) {
-            val listState = listStates.getValue(selected ?: SearchTab.VIDEOS)
-            val reach = rememberActionsInReach(listState)
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                val view = SearchTabView(results, state, rows, shelf, bookShelf, reach)
-                tabSections(selected, view)
-                tabFooter(tabs.firstOrNull { it.tab == selected }, view)
+            key(selected) {
+                val listState = listStates.getValue(selected ?: SearchTab.VIDEOS)
+                val reach = rememberActionsInReach(listState)
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    val view = SearchTabView(results, state, rows, shelf, bookShelf, reach)
+                    tabSections(selected, view)
+                    tabFooter(tabs.firstOrNull { it.tab == selected }, view)
+                }
             }
         }
     }

@@ -27,8 +27,14 @@ import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchSection
+import com.dewijones92.totum.data.search.YourPlace
 import com.dewijones92.totum.data.torrent.TorrentLink
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.music.MusicAlbumRef
 import com.dewijones92.totum.innertube.music.MusicReleaseKind
 import com.dewijones92.totum.innertube.music.MusicSong
@@ -221,5 +227,55 @@ class WhatTheSearchPageShowsTest {
         val two = context.resources.getQuantityString(R.plurals.selected_count, 2, 2)
         composeTestRule.onNodeWithText(two).assertIsDisplayed()
         TestShots.take("search-select-all-is-this-tab")
+    }
+
+    @Test
+    fun yoursTabScrollsThroughAllElevenItemsAfterSwitchingFromVideos() {
+        fun owned(n: Int) = SearchHit.Yours(
+            PlayableItem(
+                MediaItem(
+                    id = MediaItemId("owned-$n"),
+                    sourceId = SourceId("downloads"),
+                    title = "Owned item $n",
+                    publishedAt = null,
+                    duration = null,
+                    mediaUrl = HttpUrl.of("https://example.test/owned-$n.mp4"),
+                ),
+                PlayHandle.Podcast(),
+            ),
+            setOf(YourPlace.PHONE),
+        )
+        val firstVideo = SearchHit.Video(
+            title = "Video 1",
+            subtitle = null,
+            artworkUrl = null,
+            watchUrl = HttpUrl.of("https://www.youtube.com/watch?v=video000001"),
+            durationSeconds = 60,
+        )
+        show(
+            nothingFound.copy(
+                query = "owned",
+                yours = SearchSection.Searching,
+                videos = SearchSection.Found(Page.last(listOf(firstVideo))),
+            ),
+        )
+        composeTestRule.onNodeWithText("Video 1").assertIsDisplayed()
+
+        composeTestRule.runOnIdle {
+            results = nothingFound.copy(
+                query = "owned",
+                yours = SearchSection.Found((1..11).map(::owned)),
+                videos = SearchSection.Found(Page.last(listOf(firstVideo))),
+            )
+        }
+        composeTestRule.onNodeWithText("Owned item 1").assertIsDisplayed()
+        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Owned item 11"))
+        composeTestRule.onNodeWithText("Owned item 11").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag(SEARCH_TAB_TAG + SearchTab.VIDEOS.name).performClick()
+        composeTestRule.onNodeWithText("Video 1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag(SEARCH_TAB_TAG + SearchTab.YOURS.name).performClick()
+        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Owned item 1"))
+        composeTestRule.onNodeWithText("Owned item 1").assertIsDisplayed()
     }
 }
