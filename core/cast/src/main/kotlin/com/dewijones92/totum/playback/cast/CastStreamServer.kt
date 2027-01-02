@@ -458,7 +458,7 @@ public class CastStreamServer(
 
     public fun heldRelayBytes(): Long = sessions.values.sumOf { it.relay.heldBytes() }
 
-    public fun clearRelayBuffers(mediaId: String? = null) =
+    public fun clearRelayBuffers(mediaId: String? = null): Unit =
         sessions.values.forEach { if (mediaId == null || it.item.mediaId == mediaId) it.relay.clearHeld() }
 
     private val random = SecureRandom()
