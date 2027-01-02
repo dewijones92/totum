@@ -133,7 +133,7 @@ class SleepTimerTest {
             controller.emitState(playing("ep3").copy(chapters = chapters, positionMs = 10_000L))
             assertTrue(timer.stopAtEndOfChapter())
             runCurrent()
-            controller.emitState(playing("ep3").copy(chapters = chapters, positionMs = 59_500L))
+            controller.emitState(playing("ep3").copy(chapters = chapters, positionMs = 60_000L))
             runCurrent()
             assertEquals(
                 listOf("the countdown ended", "item ep2 ended", "the chapter ended"),

@@ -1468,10 +1468,10 @@
     <string name="browser_tile_update_button">⬇️ Get version %1$s</string>
     <string name="companion_prompt_missing_title">%1$s %2$s is ready to download</string>
     <string name="companion_prompt_update_title">%1$s %2$s has an update</string>
-    <string name="companion_prompt_missing_body">Version %1$s is a separate download. Get it now so it is ready offline.</string>
-    <string name="companion_prompt_missing_body_size">Version %1$s (%2$s) is a separate download. Get it now so it is ready offline.</string>
-    <string name="companion_prompt_update_body">Version %1$s is available (you have %2$s). Get it now so it is ready offline.</string>
-    <string name="companion_prompt_update_body_size">Version %1$s (%2$s) is available (you have %3$s). Get it now so it is ready offline.</string>
+    <string name="companion_prompt_missing_body">Version %1$s is a separate download. Get it now so it is ready whenever you need it.</string>
+    <string name="companion_prompt_missing_body_size">Version %1$s (%2$s) is a separate download. Get it now so it is ready whenever you need it.</string>
+    <string name="companion_prompt_update_body">Version %1$s is available (you have %2$s). Get it now so it is ready whenever you need it.</string>
+    <string name="companion_prompt_update_body_size">Version %1$s (%2$s) is available (you have %3$s). Get it now so it is ready whenever you need it.</string>
     <string name="companion_prompt_download">⬇️ Download</string>
     <string name="companion_prompt_update">⬇️ Update</string>
     <string name="companion_prompt_install">📲 Install</string>
