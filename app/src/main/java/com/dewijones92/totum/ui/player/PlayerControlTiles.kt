@@ -119,7 +119,6 @@ private fun RenderPlaybackToolControl(
         PlaybackToolControl.TRAIL -> TrailTiles(modifier)
         PlaybackToolControl.AUTO_PLAY_NEXT,
         PlaybackToolControl.REPEAT,
-        PlaybackToolControl.FAST_START,
         PlaybackToolControl.KID_LOCK,
         -> RenderSecondaryToolTile(control, controls.toggles, modifier, onCloseSheet)
     }
@@ -137,8 +136,6 @@ internal fun RenderSecondaryToolTile(
             AutoPlayNextTile(toggles.autoPlayNext, toggles.onSetAutoPlayNext, modifier)
         PlaybackToolControl.REPEAT ->
             RepeatTile(toggles.repeatMode, toggles.onSetRepeatMode, modifier, toggles.repeatOptions)
-        PlaybackToolControl.FAST_START ->
-            FastStartTile(toggles.sabrPlayback, toggles.onSetSabrPlayback, modifier)
         PlaybackToolControl.KID_LOCK -> toggles.onKidLock?.let { lock ->
             KidLockTile(
                 onLock = {

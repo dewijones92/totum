@@ -67,6 +67,8 @@ internal class NearbyCastSession(
         onRefused = status::nearbyRefused,
         onStartMissed = { mediaId, wantedMs -> status.nearbyProblem(startMissed(mediaId, wantedMs)) },
         sendings = status::sendings,
+        releaseItem = streams::release,
+        clearBuffers = streams::clearRelayBuffers,
         leaveItsPieces = streams::leaveItsPieces,
         startsAfresh = streams::startsAfresh,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },

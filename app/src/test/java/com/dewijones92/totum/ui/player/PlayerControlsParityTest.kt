@@ -65,6 +65,10 @@ class PlayerControlsParityTest {
         WindowedSecondaryControls.forEach { control ->
             assertTrue("$control must be in the fullscreen controls sheet", control in inSheet)
         }
+        assertEquals(
+            listOf(PlaybackToolControl.AUTO_PLAY_NEXT, PlaybackToolControl.REPEAT, PlaybackToolControl.KID_LOCK),
+            WindowedSecondaryControls,
+        )
         assertTrue(SoundSpeedControl.SKIP_SILENCE in inSheet)
     }
 
@@ -192,7 +196,6 @@ class PlayerControlsParityTest {
         controls.quality.onListen()
         controls.onSeekTo(SeekAsk(SeekSource.CHAPTER_LIST, 300_000L, "chapter tapped"))
         controls.toggles.onSetAutoPlayNext(false)
-        controls.toggles.onSetSabrPlayback(true)
         controls.toggles.onKidLock?.invoke()
         controls.toggles.singer?.onSet?.invoke(false)
         controls.toggles.volumes?.onSet?.invoke(TrackVolumes(1f, 0.25f, 0f))
@@ -212,7 +215,6 @@ class PlayerControlsParityTest {
             listOf(
                 "listen",
                 "autoplay:false",
-                "sabr:true",
                 "kidlock",
                 "singer:false",
                 "volumes:0.25",
@@ -274,8 +276,6 @@ class PlayerControlsParityTest {
                     onSetSkipSilence = actions::setSkipSilence,
                     autoPlayNext = true,
                     onSetAutoPlayNext = { events += "autoplay:$it" },
-                    sabrPlayback = false,
-                    onSetSabrPlayback = { events += "sabr:$it" },
                     onSetVolumeBoost = actions::setVolumeBoost,
                     repeatMode = RepeatMode.OFF,
                     onSetRepeatMode = actions::setRepeatMode,

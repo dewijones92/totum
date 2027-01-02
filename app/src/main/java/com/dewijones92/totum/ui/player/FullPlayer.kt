@@ -73,6 +73,7 @@ import com.dewijones92.totum.innertube.comments.CommentSort
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.isLoading
+import com.dewijones92.totum.playback.showsPause
 import com.dewijones92.totum.queue.SkipWhy
 import com.dewijones92.totum.ui.cast.CastStrip
 import com.dewijones92.totum.ui.common.KeepScreenOnForVideo
@@ -676,7 +677,7 @@ internal fun TransportControls(
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
             val loading = state.isLoading()
             FilledIconButton(onClick = onTogglePlayPause, modifier = Modifier.size(72.dp)) {
-                val showsPause = state.isPlaying || loading
+                val showsPause = state.showsPause()
                 val icon = if (showsPause) Icons.Filled.Pause else Icons.Filled.PlayArrow
                 val desc = if (showsPause) R.string.pause else R.string.play
                 Icon(icon, contentDescription = stringResource(desc), modifier = Modifier.size(40.dp))

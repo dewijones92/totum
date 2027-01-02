@@ -91,10 +91,12 @@ internal fun gaplessNotNow(
     lastOfItsGroup: Boolean = false,
     kidLocked: Boolean = false,
     playingGroup: String? = null,
+    returningFromPeek: Boolean = false,
 ): String? {
     val repeat = KidRules.repeat(kidLocked, playingGroup, settings.repeatMode)
     return when {
         !settings.gaplessQueue -> "gapless queue is off in Settings"
+        returningFromPeek -> "a peeked item is playing, so the interrupted queue item resumes when it finishes"
         exploring && KidRules.explores(kidLocked) -> "Explore is on: a related video follows, not the queue's next"
         !KidRules.autoPlay(kidLocked, settings.autoPlayNext) -> "auto-play next is off"
         repeat == RepeatMode.ONE -> "repeat one is on"
@@ -120,6 +122,7 @@ internal fun startGapless(container: AppContainer, metered: () -> Boolean) {
                     ?.let { groupRestartIndex(queue.state.value, it) != null } == true,
                 kidLocked = container.kidLock.playsForKids.value,
                 playingGroup = queue.state.value.current?.group?.id,
+                returningFromPeek = queue.hasInterruptedPeek,
             )
         }
         override fun metered() = metered()

@@ -188,16 +188,15 @@ class PreferenceBackupTest {
     }
 
     @Test
-    fun `the home server token, the prowlarr key and the sabr experiment never reach a backup`() {
+    fun `the home server token and the prowlarr key never reach a backup`() {
         val phone = InMemoryAppPreferences().apply {
             setHomeServer("home.example.test", "prowlarr-secret-value")
             setHomeServerToken("token-secret-value")
-            setSabrPlayback(true)
         }
 
         val exported = phone.asBackupSettings().export()
 
-        listOf("homeServerToken", "prowlarrApiKey", "sabrPlayback").forEach { key ->
+        listOf("homeServerToken", "prowlarrApiKey").forEach { key ->
             assertTrue("$key was exported", exported.keys.none { it.equals(key, ignoreCase = true) })
         }
         assertTrue("a key mentions sabr: ${exported.keys}", exported.keys.none { "sabr" in it.lowercase() })
@@ -250,13 +249,13 @@ class PreferenceBackupTest {
 
         assertEquals(
             "a setting is neither backed up nor left out by decision (docs/features/drive-backup.md)",
-            setOf("homeServerToken", "prowlarrApiKey", "sabrPlayback"),
+            setOf("homeServerToken", "prowlarrApiKey"),
             leftOut,
         )
     }
 
     @Test
-    fun `a backup that somehow carries the secrets or the sabr switch restores none of them`() {
+    fun `a backup that somehow carries the secrets restores none of them`() {
         val other = InMemoryAppPreferences().apply { setHomeServer("home.example.test", "kept-key") }
 
         other.asBackupSettings().restore(
@@ -265,7 +264,6 @@ class PreferenceBackupTest {
 
         assertEquals("", other.settings.value.homeServerToken)
         assertEquals("kept-key", other.settings.value.prowlarrApiKey)
-        assertEquals(false, other.settings.value.sabrPlayback)
     }
 
     @Test

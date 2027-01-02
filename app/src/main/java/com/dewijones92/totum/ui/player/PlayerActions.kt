@@ -17,6 +17,7 @@ import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.playback.SkipDirection
 import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.showsPause
 import com.dewijones92.totum.targets.TargetDeck
 import com.dewijones92.totum.ui.player.WatchViewModel.CommentsState
 import com.dewijones92.totum.ui.player.WatchViewModel.RelatedState
@@ -25,6 +26,8 @@ import kotlin.time.Duration
 @Suppress("TooManyFunctions")
 interface PlayerActions {
     fun togglePlayPause()
+
+    fun setPlaying(wanted: Boolean) = togglePlayPause()
 
     fun seekTo(positionMs: Long)
 
@@ -85,7 +88,7 @@ fun FullPlayerOverlay(
     onStartSleep = actions::startSleep,
     onStopSleepAfterItem = actions::stopSleepAfterItem,
     onCancelSleep = actions::cancelSleep,
-    onTogglePlayPause = actions::togglePlayPause,
+    onTogglePlayPause = { actions.setPlaying(!state.showsPause()) },
     onSeekTo = rememberSeekAsks(actions::seekTo),
     onSeekBackward = actions::seekBackward,
     onSeekForward = actions::seekForward,
@@ -99,6 +102,7 @@ fun FullPlayerOverlay(
 
 class PhoneSleep(val start: (Duration) -> Unit, val stopAfterItem: () -> Unit, val cancel: () -> Unit)
 
+@Suppress("TooManyFunctions")
 class PhonePlayerActions(
     private val controller: PlaybackController,
     private val skip: (SkipDirection) -> Unit,
@@ -106,6 +110,8 @@ class PhonePlayerActions(
     private val sleep: PhoneSleep,
 ) : PlayerActions {
     override fun togglePlayPause() = controller.togglePlayPause()
+
+    override fun setPlaying(wanted: Boolean) = controller.setPlaying(wanted)
 
     override fun seekTo(positionMs: Long) = controller.seekTo(positionMs)
 
@@ -146,6 +152,10 @@ class TargetPlayerActions(
     override fun togglePlayPause() {
         val playing = latest().playing
         send(TargetControl(if (playing) TargetAction.PAUSE else TargetAction.PLAY))
+    }
+
+    override fun setPlaying(wanted: Boolean) {
+        send(TargetControl(if (wanted) TargetAction.PLAY else TargetAction.PAUSE))
     }
 
     override fun seekTo(positionMs: Long) = send(TargetControl(TargetAction.SEEK, positionMs = positionMs))

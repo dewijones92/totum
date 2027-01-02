@@ -125,6 +125,22 @@ class PlayerActionsTest {
     }
 
     @Test
+    fun `explicit setPlaying does not flip an already playing item to paused`() {
+        controller.emitState(phonePlaying(isPlaying = true))
+
+        phone.setPlaying(true)
+        assertEquals(true, controller.state.value?.wantsToPlay)
+
+        phone.setPlaying(false)
+        assertEquals(false, controller.state.value?.wantsToPlay)
+
+        targetState = deckState(playing = true)
+        target.setPlaying(true)
+        target.setPlaying(false)
+        assertEquals(listOf(TargetAction.PLAY, TargetAction.PAUSE), sent().map { it.action })
+    }
+
+    @Test
     fun `the seek steps are the shared ones on both destinations`() {
         controller.emitState(phonePlaying())
 

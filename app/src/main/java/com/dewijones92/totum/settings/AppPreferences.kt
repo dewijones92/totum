@@ -77,9 +77,6 @@ interface AppPreferences {
     fun setCellularMaxHeight(height: Int)
     fun setAutoPlayNext(enabled: Boolean)
 
-    /** Experimental: resolve and stream over SABR instead of extracting. Off by default. */
-    fun setSabrPlayback(enabled: Boolean)
-
     /** Another address drops the token of the one before: no other server is to see it. */
     fun setHomeServer(base: String, prowlarrApiKey: String)
 
@@ -132,17 +129,6 @@ interface AppPreferences {
         val cellularMaxHeight: Int = DEFAULT_CELLULAR_MAX_HEIGHT,
         /** Whether the queue advances when an item ends. On by default. */
         val autoPlayNext: Boolean = true,
-        /**
-         * Resolve and stream over YouTube's own SABR protocol instead of extracting with
-         * yt-dlp. **Off by default and experimental.**
-         *
-         * The prize is real — a `/player` call answers in ~150ms where an extraction costs 2-4
-         * seconds on a phone — but SABR is asked for a media TIME rather than a byte offset, so
-         * this cannot seek yet. Off by default because a fast start that cannot scrub is a
-         * worse app, and behind a switch because the only way to find the next problem is to
-         * use it.
-         */
-        val sabrPlayback: Boolean = false,
         /**
          * The home server's domain, e.g. `333133333.xyz`, from which `prowlarr.` and
          * `torrserver.` are derived.
@@ -257,7 +243,6 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             wifiMaxHeight = prefs.getInt(KEY_WIFI, AppPreferences.DEFAULT_WIFI_MAX_HEIGHT),
             cellularMaxHeight = prefs.getInt(KEY_CELLULAR, AppPreferences.DEFAULT_CELLULAR_MAX_HEIGHT),
             autoPlayNext = prefs.getBoolean(KEY_AUTOPLAY, true),
-            sabrPlayback = prefs.getBoolean(KEY_SABR, false),
             // Falls back to the host baked in at build time, so torrents need no setup at all:
             // install, sign in with Google, done. A value typed in Settings still wins, which is
             // what makes a different server testable without a rebuild.
@@ -342,9 +327,6 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
 
     override fun setAutoPlayNext(enabled: Boolean): Unit =
         change("autoPlayNext", enabled, { putBoolean(KEY_AUTOPLAY, enabled) }) { it.copy(autoPlayNext = enabled) }
-
-    override fun setSabrPlayback(enabled: Boolean): Unit =
-        change("sabrPlayback", enabled, { putBoolean(KEY_SABR, enabled) }) { it.copy(sabrPlayback = enabled) }
 
     /**
      * Set together, because half of it is useless: an address without a key cannot search, and a
@@ -577,7 +559,6 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         const val KEY_WIFI = "wifi_max_height"
         const val KEY_CELLULAR = "cellular_max_height"
         const val KEY_AUTOPLAY = "auto_play_next"
-        const val KEY_SABR = "sabr_playback"
         const val KEY_HOME_SERVER = "home_server_base"
         const val KEY_PROWLARR_KEY = "prowlarr_api_key"
         const val KEY_HOME_TOKEN = "home_server_token"
@@ -631,8 +612,6 @@ class InMemoryAppPreferences : AppPreferences {
     override fun setWifiMaxHeight(height: Int) = _settings.update { it.copy(wifiMaxHeight = height) }
     override fun setCellularMaxHeight(height: Int) = _settings.update { it.copy(cellularMaxHeight = height) }
     override fun setAutoPlayNext(enabled: Boolean) = _settings.update { it.copy(autoPlayNext = enabled) }
-
-    override fun setSabrPlayback(enabled: Boolean) = _settings.update { it.copy(sabrPlayback = enabled) }
     override fun setHomeServer(base: String, prowlarrApiKey: String) =
         _settings.update { it.withHomeServer(base, prowlarrApiKey) }
     override fun setHomeServerToken(token: String) = _settings.update { it.copy(homeServerToken = token) }

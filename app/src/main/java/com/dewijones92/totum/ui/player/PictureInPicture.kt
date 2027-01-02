@@ -44,6 +44,8 @@ import com.dewijones92.totum.common.Diag
  * button they must remember to press.
  */
 internal const val PIP_ACTION = "com.dewijones92.totum.PIP_TOGGLE_PLAY"
+internal const val PIP_ACTION_PLAY = "com.dewijones92.totum.PIP_PLAY"
+internal const val PIP_ACTION_PAUSE = "com.dewijones92.totum.PIP_PAUSE"
 
 /**
  * Where the video currently sits on screen, so the system can animate *from* the picture
@@ -86,22 +88,31 @@ internal fun PictureInPictureEffect(
     aspectRatio: Float?,
     bounds: VideoBounds,
     onTogglePlayPause: () -> Unit,
+    onSetPlaying: (Boolean) -> Unit = { onTogglePlayPause() },
 ) {
     val context = LocalContext.current
     val activity = context.findActivity()
 
     DisposableEffect(activity, hasVideo, isPlaying, aspectRatio, bounds.onScreen) {
-        // No API guard: minSdk is 34, so auto-enter and seamless resize always exist.
         if (activity == null) return@DisposableEffect onDispose {}
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == PIP_ACTION) onTogglePlayPause()
+                when (intent?.action) {
+                    PIP_ACTION_PLAY -> onSetPlaying(true)
+                    PIP_ACTION_PAUSE -> onSetPlaying(false)
+                    PIP_ACTION -> onTogglePlayPause()
+                }
             }
+        }
+        val filter = IntentFilter().apply {
+            addAction(PIP_ACTION)
+            addAction(PIP_ACTION_PLAY)
+            addAction(PIP_ACTION_PAUSE)
         }
         ContextCompat.registerReceiver(
             activity,
             receiver,
-            IntentFilter(PIP_ACTION),
+            filter,
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         runCatching {
@@ -135,10 +146,12 @@ private fun Activity.pipParams(enabled: Boolean, isPlaying: Boolean, aspectRatio
 private fun Activity.playPauseAction(isPlaying: Boolean): RemoteAction {
     val label = getString(if (isPlaying) R.string.pause else R.string.play)
     val icon = if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+    val action = if (isPlaying) PIP_ACTION_PAUSE else PIP_ACTION_PLAY
+    val requestCode = if (isPlaying) PIP_REQUEST_PAUSE else PIP_REQUEST_PLAY
     val intent = PendingIntent.getBroadcast(
         this,
-        0,
-        Intent(PIP_ACTION).setPackage(packageName),
+        requestCode,
+        Intent(action).setPackage(packageName),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     return RemoteAction(Icon.createWithResource(this, icon), label, label, intent)
@@ -156,6 +169,8 @@ private fun Float.toSafeRational(): Rational {
 private const val MIN_PIP_ASPECT = 0.42f
 private const val MAX_PIP_ASPECT = 2.39f
 private const val RATIONAL_SCALE = 1000
+private const val PIP_REQUEST_PLAY = 1
+private const val PIP_REQUEST_PAUSE = 2
 
 /**
  * Whether the app is currently in the floating window. The shell uses it to render the

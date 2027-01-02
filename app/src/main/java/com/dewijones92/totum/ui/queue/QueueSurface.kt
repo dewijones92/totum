@@ -28,8 +28,18 @@ internal class QueueSurface(
     /** It plays, or loads to play: what is not is paused. */
     val underWay: State<Boolean> = isPlaying,
     val onlyThere: Set<MediaItemId> = emptySet(),
+    val activeItemId: MediaItemId? = null,
 ) {
     val plays: Boolean get() = snapshot.currentIndex in snapshot.entries.indices
+
+    val jumpTargetIndex: Int
+        get() = snapshot.currentIndex.takeIf { it in snapshot.entries.indices }
+            ?: activeItemId?.let { id -> snapshot.entries.indexOfFirst { it.item.item.id == id } }
+                ?.takeIf { it in snapshot.entries.indices }
+            ?: snapshot.place.takeIf { it in snapshot.entries.indices }
+            ?: QueueSnapshot.NOTHING_PLAYING
+
+    val canJumpToCurrent: Boolean get() = jumpTargetIndex in snapshot.entries.indices
 }
 
 internal data class TimeLeftRule(val speed: Float = 1f, val counts: (PlayableItem) -> Boolean = { true })

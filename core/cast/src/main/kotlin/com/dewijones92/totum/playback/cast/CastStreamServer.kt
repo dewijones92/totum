@@ -94,7 +94,7 @@ public interface CastHostPort {
     public fun hold(active: Boolean)
 }
 
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 public class CastStreamServer(
     private val engines: AudioEngines,
     private val skipSilence: () -> Boolean,
@@ -120,6 +120,7 @@ public class CastStreamServer(
     /** The source itself, never what is held of it here. */
     atTheSource: (String, String?) -> UpstreamReply = upstream,
     pictures: PictureEngines? = null,
+    private val relayLimits: RelayLimits = RelayLimits(),
 ) : WhatWasSent {
     private val conversions = Conversions(pictures, now)
 
@@ -451,9 +452,17 @@ public class CastStreamServer(
     }
 
     private fun beat() {
-        sessions.values.forEach { it.relay.noteInFlight() }
+        sessions.values.forEach {
+            it.relay.trimStale()
+            it.relay.noteInFlight()
+        }
         if (sessions.isEmpty()) heartbeating.set(false) else later(HEARTBEAT_MS) { beat() }
     }
+
+    public fun heldRelayBytes(): Long = sessions.values.sumOf { it.relay.heldBytes() }
+
+    public fun clearRelayBuffers(mediaId: String? = null): Unit =
+        sessions.values.forEach { if (mediaId == null || it.item.mediaId == mediaId) it.relay.clearHeld() }
 
     private val random = SecureRandom()
     private val reach = CastReach(tvs, vpnInTheWay = { host.vpnInTheWay })
@@ -508,7 +517,12 @@ public class CastStreamServer(
 
         @Volatile var videoRequests = 0
 
-        val relay = VideoRelay(upstream, RelayLog(item.mediaId, sink = { Diag.log("cast", it) }))
+        val relay = VideoRelay(
+            upstream,
+            RelayLog(item.mediaId, sink = { Diag.log("cast", it) }),
+            clock = now,
+            limits = relayLimits,
+        )
 
         @Volatile var layout: StreamLayout? = null
 
@@ -1267,6 +1281,7 @@ public class CastStreamServer(
         facts.opened(item.mediaId, sources.pictureSoFar(item), again)
         sessions[token] = session
         latest[item.mediaId] = session
+        sessions.values.forEach { if (it !== session && it.item.mediaId == item.mediaId) it.relay.clearHeld() }
         kept.opened(token).mapNotNull { sessions.remove(it) }.forEach { left ->
             Diag.log("cast", "dewidebug ${left.item.mediaId}/${left.token}: closed to make room, not asked for lately")
             left.close()
@@ -1417,7 +1432,7 @@ public class CastStreamServer(
             session.ready()
             session.rungs.urlOf(i)?.let { url ->
                 session.rungs.fetched(i)
-                session.relay.serve(url, range, head)
+                serveRelay(session, url, range, head)
             }
         }
         what.startsWith("video/") -> session.remuxedPart(what.removePrefix("video/"))
@@ -1428,8 +1443,13 @@ public class CastStreamServer(
             }
             LocalRanges.reply(file, range)
         }
-            ?: session.videoUrl?.let { session.relay.serve(it, range, head) }
+            ?: session.videoUrl?.let { serveRelay(session, it, range, head) }
         else -> null
+    }
+
+    private fun serveRelay(session: Session, url: String, range: String?, head: Boolean): HttpReply {
+        sessions.values.forEach { if (it !== session) it.relay.clearHeld() }
+        return session.relay.serve(url, range, head)
     }
 
     public companion object {

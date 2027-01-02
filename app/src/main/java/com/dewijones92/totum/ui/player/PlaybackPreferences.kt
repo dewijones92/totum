@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.ChildCare
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
@@ -86,21 +85,6 @@ internal fun AutoPlayNextTile(checked: Boolean, onChange: (Boolean) -> Unit, mod
         onChange,
         modifier,
         disabledReason = unavailableReason(PlayerFeature.AUTO_PLAY_NEXT),
-    )
-}
-
-// Experimental, and labelled as such: a ~150ms start against 2-4s, but SABR is asked for a
-// media time rather than a byte offset so it cannot seek yet.
-@Composable
-internal fun FastStartTile(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    ToggleTile(
-        Icons.Outlined.Bolt,
-        stringResource(R.string.sabr_playback),
-        checked,
-        onChange,
-        modifier,
-        detail = stringResource(R.string.sabr_playback_detail),
-        disabledReason = unavailableReason(PlayerFeature.FAST_START),
     )
 }
 

@@ -49,6 +49,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.isLoading
+import com.dewijones92.totum.playback.showsPause
 import com.dewijones92.totum.queue.Starting
 import com.dewijones92.totum.ui.cast.CastStrip
 import com.dewijones92.totum.ui.cast.hasCastStrip
@@ -208,7 +209,7 @@ private fun PlayPauseOrBuffering(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
         ) {
-            if (state.isPlaying) {
+            if (state.showsPause()) {
                 Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.pause))
             } else {
                 Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.play))

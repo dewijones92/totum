@@ -23,6 +23,7 @@ internal fun rememberPhoneSurface(container: AppContainer): QueueSurface {
     val snapshot by queue.state.collectAsStateWithLifecycle()
     val starting by queue.starting.collectAsStateWithLifecycle()
     val speed by container.chosenSpeed.collectAsStateWithLifecycle()
+    val activeItemId by container.playbackController.rememberField { it?.itemId }
     return QueueSurface(
         queue = remember(queue) { PhoneQueueEdits(queue) },
         snapshot = snapshot,
@@ -34,6 +35,7 @@ internal fun rememberPhoneSurface(container: AppContainer): QueueSurface {
         timeLeft = remember(queue, speed) { TimeLeftRule(speed) { queue.passOver(it) == null } },
         phone = rememberPhoneTools(container),
         underWay = container.playbackController.rememberField { it != null && (it.isPlaying || it.isLoading()) },
+        activeItemId = activeItemId,
     )
 }
 

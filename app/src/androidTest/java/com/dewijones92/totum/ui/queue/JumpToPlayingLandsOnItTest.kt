@@ -24,6 +24,8 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.theme.TotumTheme
 import kotlinx.coroutines.flow.first
@@ -135,6 +137,38 @@ class JumpToPlayingLandsOnItTest {
 
         composeTestRule.onNodeWithText("item-1").assertIsDisplayed()
         composeTestRule.onNodeWithText("item-$FAR").assertDoesNotExist()
+    }
+
+    @Test
+    fun theJumpButtonStaysVisibleAndWorksWhileCastingThisPhonesQueue() {
+        val controller = FakePlaybackController()
+        val container = FakeAppContainer(playbackController = controller)
+        val queue = container.playbackQueue
+        queue.enqueueAll((1..MANY).map { playable("item-$it") })
+        controller.nearbyDeviceFlow.value = "Living Room TV"
+        controller.emitState(
+            PlaybackState(
+                itemId = MediaItemId("item-$FAR"),
+                title = "item-$FAR",
+                artist = null,
+                artworkUrl = null,
+                isPlaying = true,
+                wantsToPlay = true,
+                positionMs = 1_000L,
+                durationMs = 60_000L,
+                speed = 1f,
+                onCastDevice = true,
+                castDeviceName = "Living Room TV",
+            ),
+        )
+        composeTestRule.setContent { TotumTheme { QueueScreen(container) } }
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToIndex(0)
+
+        composeTestRule.onNodeWithTag(JUMP_TO_PLAYING_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("item-$FAR").assertIsDisplayed()
     }
 
     private companion object {

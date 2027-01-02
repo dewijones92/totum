@@ -230,7 +230,6 @@ class FullscreenControlsParityTest {
             R.string.sleep_timer,
             R.string.repeat,
             R.string.auto_play_next,
-            R.string.sabr_playback,
             R.string.kid_lock,
             R.string.moment_save,
             R.string.like,
