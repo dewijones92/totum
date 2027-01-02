@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.labels.voices
 
+import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.labels.NotebookFile
 import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.test.runTest
@@ -81,5 +82,23 @@ class VoicesNotesTest {
         assertNotEquals(caller, file.readBy)
         assertEquals(setOf("made-up-old"), notes.book.value.notes.keys)
         assertEquals(7, notes.ifRead()?.pieces)
+    }
+
+    @Test
+    fun `saved notes from before ONE still decode and ONE counts as answered`() = runTest {
+        val legacyJson = """
+            {"notes":{"old-several":{"outcome":"SEVERAL","version":1,"at":10},
+            "old-unsure":{"outcome":"NOT_SAID","version":1,"at":20}},"day":20000,"answered":2}
+        """.trimIndent()
+        val decoded = AskJson.decodeFromString(VoicesNotebook.serializer(), legacyJson)
+        assertEquals(VoicesOutcome.SEVERAL, decoded.notes["old-several"]?.outcome)
+        assertEquals(VoicesOutcome.NOT_SAID, decoded.notes["old-unsure"]?.outcome)
+
+        file.holds = decoded
+        val notes = VoicesNotes(file, now)
+        notes.note(MediaItemId("solo"), VoicesOutcome.ONE)
+        assertEquals(3, file.holds.answered)
+        assertFalse(notes.isDue(MediaItemId("solo")))
+        assertFalse(notes.isDue(MediaItemId("old-unsure")))
     }
 }

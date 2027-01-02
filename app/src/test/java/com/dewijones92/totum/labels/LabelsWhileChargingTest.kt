@@ -30,6 +30,8 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.Told
+import com.dewijones92.totum.domain.Voices
 import com.dewijones92.totum.innertube.related.RelatedResult
 import com.dewijones92.totum.innertube.related.YouTubeRelated
 import com.dewijones92.totum.jobs.JobOutcome
@@ -67,6 +69,7 @@ class LabelsWhileChargingTest {
         }
     }
     private val transcriptsAsked = mutableListOf<String>()
+    private var voiceAnswer: VoicesSaid = VoicesSaid.SEVERAL
     private val learned = mutableListOf<MediaItem>()
     private val file = NotebookInMemory(PagesNotebook())
     private val askedFile = NotebookInMemory(VoicesNotebook())
@@ -88,7 +91,7 @@ class LabelsWhileChargingTest {
             }
             override suspend fun sections(item: PlayableItem) = SegmentLookup.Answered(emptyList())
             override suspend fun ask(request: VoicesRequest) =
-                AskOutcome.Answered(VoicesAnswer(VoicesSaid.SEVERAL, VoicesQuestion.VERSION), elapsedMs = 1)
+                AskOutcome.Answered(VoicesAnswer(voiceAnswer, VoicesQuestion.VERSION), elapsedMs = 1)
         }
         val book = LabelBook(InMemoryItemLabelStore(), scope.backgroundScope, beside)
         val queue = MutableStateFlow(QueueSnapshot(rows.map { QueueEntry(it) }, currentIndex = 0))
@@ -236,6 +239,17 @@ class LabelsWhileChargingTest {
         assertEquals(LabelsWait.TOMORROW, going.copy(metered = true, enough = true).waitsFor(plugged))
         assertEquals(LabelsWait.YOUTUBE, going.copy(refused = true, enough = true).waitsFor(plugged))
         assertEquals(LabelsWait.NOTHING, going.copy(left = 0, refused = true).waitsFor(plugged))
+    }
+
+    @Test
+    fun `one-person answers from the AI count as labelled while charging`() = runTest {
+        saysOfAVideo = RelatedResult.Success(emptyList(), description = "A quiet evening by the harbour.")
+        voiceAnswer = VoicesSaid.ONE
+        val phone = Phone(this, *videos(2))
+        phone.labels.run()
+
+        assertEquals(Told(Voices.ONE, LabelSource.AI), phone.book.knownNow().of(video("made-up-100").item).voices)
+        assertEquals(2, file.load().lastNight.labelled)
     }
 
     private companion object {

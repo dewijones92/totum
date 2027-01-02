@@ -24,13 +24,15 @@ public enum class PublishedWithin(internal val span: Duration?) {
     MONTH(30.days),
 }
 
+public enum class VoicesFilter { ANY, CONVERSATIONS, ONE_PERSON }
+
 public data class ItemFilters(
     val downloaded: DownloadedFilter = DownloadedFilter.ANY,
     val length: LengthFilter = LengthFilter.ANY,
     val kind: KindFilter = KindFilter.ANY,
     val within: PublishedWithin = PublishedWithin.ANY,
-    /** Only those that are known to be one: what nobody could tell is left out too. */
-    val onlyConversations: Boolean = false,
+    /** Only those with a known voice label: what nobody could tell is left out too. */
+    val voices: VoicesFilter = VoicesFilter.ANY,
     /** Leaves out what is known to be a clip, and nothing else. */
     val hideClips: Boolean = false,
 ) {
@@ -40,7 +42,7 @@ public data class ItemFilters(
             length != LengthFilter.ANY,
             kind != KindFilter.ANY,
             within != PublishedWithin.ANY,
-            onlyConversations,
+            voices != VoicesFilter.ANY,
             hideClips,
         ).count { it }
 
@@ -58,8 +60,14 @@ public data class ItemFilters(
             acceptsLength(item.duration) &&
             acceptsKind(item, liveNow) &&
             acceptsAge(item.publishedAt, now) &&
-            (!onlyConversations || labels.isConversation) &&
+            acceptsVoices(labels) &&
             !(hideClips && labels.isClip)
+
+    private fun acceptsVoices(labels: ItemLabels): Boolean = when (voices) {
+        VoicesFilter.ANY -> true
+        VoicesFilter.CONVERSATIONS -> labels.isConversation
+        VoicesFilter.ONE_PERSON -> labels.isOnePerson
+    }
 
     private fun acceptsDownload(onDisk: Boolean, playsOffline: Boolean): Boolean = when (downloaded) {
         DownloadedFilter.ANY -> true

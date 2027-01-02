@@ -17,7 +17,10 @@ import kotlin.time.Duration.Companion.milliseconds
 public enum class VoicesOutcome(public val again: Duration? = null) {
     SEVERAL,
 
-    /** The AI could not tell, or took it for one person, which it is wrong about too often to be shown. */
+    /** The AI at home judged that one person speaks alone, not a conversation. */
+    ONE,
+
+    /** The AI could not tell, or an older version did not separate "one person" from "unsure". */
     NOT_SAID,
     NOT_ENGLISH,
     TOO_SHORT,
@@ -107,7 +110,8 @@ public class VoicesNotes(
     ): VoicesNote {
         val before = notebook.read().notes[id.value]?.givenUp ?: 0
         val note = VoicesNote(outcome, version, now(), from, if (outcome == VoicesOutcome.NO_ANSWER) before + 1 else 0)
-        val answered = outcome == VoicesOutcome.SEVERAL || outcome == VoicesOutcome.NOT_SAID
+        val answered =
+            outcome == VoicesOutcome.SEVERAL || outcome == VoicesOutcome.ONE || outcome == VoicesOutcome.NOT_SAID
         change {
             it.copy(
                 notes = it.notes.noted(id.value, note) { old -> old.at },

@@ -107,8 +107,17 @@ class WhoTalksFromPhoneToPiTest {
     }
 
     @Test
-    fun `one person is noted as asked and is no label`() = runBlocking {
+    fun `one person becomes a one-person label from the Pi`() = runBlocking {
         answer = """{"answers":[{"n":1,"says":"one"}]}"""
+        asker.round { listOf(item) }
+
+        assertEquals(Told(Voices.ONE, LabelSource.AI), book.knownNow().of(item.item).voices)
+        assertEquals(VoicesOutcome.ONE, notes.today().notes[item.item.id.value]?.outcome)
+    }
+
+    @Test
+    fun `unsure is noted as asked and is no label`() = runBlocking {
+        answer = """{"answers":[{"n":1,"says":"unsure"}]}"""
         asker.round { listOf(item) }
 
         assertEquals(null, book.knownNow().of(item.item).voices)

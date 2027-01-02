@@ -18,18 +18,13 @@ import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.transcript.TranscriptResult
-import com.dewijones92.totum.domain.MediaContentKind
-import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
-import com.dewijones92.totum.domain.isKaraoke
-import com.dewijones92.totum.domain.isOnThisPhone
-import com.dewijones92.totum.domain.keptOnTheHomeServer
+import com.dewijones92.totum.domain.canAskWhoTalks
 import com.dewijones92.totum.domain.showKey
-import com.dewijones92.totum.domain.statedFeed
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.video.VideoResolver
 import kotlinx.coroutines.CoroutineScope
@@ -114,18 +109,13 @@ class WhoTalksAtHome(
             ?: AskOutcome.Failed("no home server is set up", WhoseWords.Totums)
 }
 
+/** Whether the phone is configured to ask the home server who talks (ADR 343). */
+internal val AppPreferences.Settings.willAskWhoTalks: Boolean
+    get() = askWhoTalks && homeServerBase.isNotBlank() && homeServerToken.isNotBlank()
+
 /** What can have a transcript, from the place in the queue on. What is only the owner's own is never among it. */
 internal fun QueueSnapshot.toAskWhoTalks(): List<PlayableItem> =
-    entries.drop(maxOf(place, 0)).map { it.item }.filter { it.canHaveATranscript() }
-
-internal val MediaItem.isTheOwnersOwn: Boolean get() = keptOnTheHomeServer || isOnThisPhone || isKaraoke
-
-private fun PlayableItem.canHaveATranscript(): Boolean = !item.isTheOwnersOwn && when (handle.pillar) {
-    MediaKind.VIDEO ->
-        item.contentKind != MediaContentKind.LIVE &&
-            (handle as? PlayHandle.Video)?.watchUrl?.youTubeVideoId() != null
-    MediaKind.PODCAST -> item.statedFeed() != null
-}
+    entries.drop(maxOf(place, 0)).map { it.item }.filter { it.canAskWhoTalks() }
 
 /**
  * Asks again when the queue moves on, when [changes] of the settings or the connection make it possible, and when the

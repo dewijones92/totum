@@ -2,7 +2,7 @@
 title: A label says who talks and what is a clip, and who says so
 kind: adr
 status: accepted
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # 343. A label says who talks and what is a clip, and who says so
@@ -245,6 +245,19 @@ and a notification every hour of the night would tell nobody anything that they 
 - **Two hosts named in the feed or in the text**: a feed names both every week, also when one is on holiday.
 - **To tell which video a clip is from** by comparing transcripts. It is a job of its own, and only worth it if the counts show many clips.
 - **The number of people**: wrong 3 times in 11, so it is not said.
+
+## Explicit labels on rows (31 Dec 2026)
+
+On the phone (Finding #396, report `20261231T023538-4e27ede4`), leaving both unprocessed items and non-conversations blank made rows look as if the back-end classifier was not working at all. The owner asked for every eligible item to show its state explicitly rather than staying blank:
+
+- **One person is stored and shown.** When the AI at home answers `"one"` (`VoicesSaid.ONE`), `VoicesAsker` now writes `Voices.ONE` to `LabelBook` under `LabelSource.AI` and records `VoicesOutcome.ONE` in `VoicesNotes`. Rows show `👤 One person` for `Voices.ONE` (whether from the AI or set by hand), and the filter sheet adds `👤 Only one person` (`VoicesFilter.ONE_PERSON`) alongside `👥 Only known conversations`. `VoicesAsker.summary()` counts hand corrections in both directions (`SEVERAL -> ONE` and `ONE -> SEVERAL`), and `LabelBook.summaryOf()` reports conversation and one-person totals separately.
+- **Waiting and cannot-tell are explicit.** One pure function, `voicesDisplay` (`:core:data`), decides what every row and the item page show:
+  - `👥 Conversation` (`VoicesDisplay.CONVERSATION`) for `Voices.SEVERAL`
+  - `👤 One person` (`VoicesDisplay.ONE_PERSON`) for `Voices.ONE`
+  - `⏳ Waiting to check` (`VoicesDisplay.WAITING`) when `askWhoTalks` is on and the phone is signed in to the home server, the item is eligible (`MediaItem.canAskWhoTalks`), and it has either never been checked or hit a retryable wait (`NO_TRANSCRIPT_YET`, `TRANSCRIPT_NOT_FETCHED`, `NO_ANSWER`, `SECTIONS_NOT_FETCHED`)
+  - `❔ Cannot tell` (`VoicesDisplay.CANNOT_TELL`) when the item was checked and could not be classified (`NOT_SAID`, `NOT_ENGLISH`, `TOO_SHORT`, `NEARLY_ALL_SKIPPED`, `NO_TRANSCRIPT`), with the item page still showing the exact reason underneath
+  - Quiet (`null`) for music, audiobooks, karaoke, live streams, external items, the owner's own local/home files, and any unprocessed item when `askWhoTalks` is off or no home server is signed in.
+- **Backwards compatible.** `VoicesQuestion.VERSION` stays `1` and the `VoicesRequest`/`VoicesAnswer` wire contract is unchanged. Existing `who-talks-asked.json` entries with `NOT_SAID` still decode cleanly, Room's `item_labels` table already stores `Voices.ONE`, and `ItemFiltersSaver` reads older boolean saved states cleanly.
 
 ## Consequences
 

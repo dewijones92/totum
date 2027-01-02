@@ -220,7 +220,7 @@ class WatchPageReaderTest {
         outside.words = "A clip from Tuesday."
         val reading = Reading(this)
         val video = video("one")
-        reading.book.saidByTheAi(video.id, several = true)
+        reading.book.saidByTheAi(video.id, Voices.SEVERAL)
         reading.reader.round(listOf(video))
         val labels = reading.book.knownNow().of(video)
         assertEquals(LabelSource.AI to LabelSource.DESCRIPTION, labels.voices?.by to labels.clip?.by)

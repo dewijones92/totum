@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.labels.voices.VoicesDisplay
+import com.dewijones92.totum.data.labels.voices.voicesDisplay
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.keptWhere
@@ -30,6 +32,7 @@ import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.targets.OtherPlace
 import com.dewijones92.totum.ui.common.FACT_SEPARATOR
 import com.dewijones92.totum.ui.common.ItemCopyActions
+import com.dewijones92.totum.ui.common.LocalAskWhoTalks
 import com.dewijones92.totum.ui.common.LocalLivePosition
 import com.dewijones92.totum.ui.common.LocalNow
 import com.dewijones92.totum.ui.common.LocalOtherPlaces
@@ -81,6 +84,13 @@ internal fun ItemFactsCard(
     val nothingHere = nothingHere(offline)
     val labels = item?.let { labelsOf(it) }
     val asked = item?.let { askedAtHomeOf(it) }
+    val waiting = item != null && labels != null && voicesDisplay(
+        item = item,
+        pillar = state.kind,
+        labels = labels,
+        asked = asked,
+        askWhoTalks = LocalAskWhoTalks.current.value,
+    ) == VoicesDisplay.WAITING
     val file = downloadFactsOf(state.itemId)
     val facts = itemFacts(
         item,
@@ -96,6 +106,7 @@ internal fun ItemFactsCard(
         labels,
         asked,
         file,
+        waiting,
     )
     val kept = keptWhere(state.itemId, offline, bytes, pi, opensElsewhere = item?.opensExternally == true)
     NoteKept(ShownOn.ITEM_PAGE, state.itemId.value, kept.answer())
@@ -172,7 +183,8 @@ private fun describe(fact: ItemFact, liveTag: LiveTag?): Pair<String, String> = 
     is ItemFact.Album -> stringResource(R.string.item_fact_album) to fact.title
     is ItemFact.Kind -> stringResource(R.string.item_fact_kind) to kindValue(fact, liveTag)
     ItemFact.MembersOnly -> stringResource(R.string.item_fact_members) to stringResource(R.string.item_fact_yes)
-    is ItemFact.WhoTalks -> stringResource(R.string.item_fact_who_talks) to whoTalks(fact.told, fact.asked)
+    is ItemFact.WhoTalks ->
+        stringResource(R.string.item_fact_who_talks) to whoTalks(fact.told, fact.asked, fact.waiting)
     is ItemFact.FromALonger -> stringResource(R.string.item_fact_clip) to fromALonger(fact.told)
     is ItemFact.Chapters -> stringResource(R.string.item_fact_chapters) to fact.count.toString()
     is ItemFact.Subtitles -> stringResource(R.string.item_fact_subtitles) to fact.languages.joinToString(", ")

@@ -22,57 +22,76 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.labels.LabelBook
-import com.dewijones92.totum.data.labels.voices.VoicesNotes
+import com.dewijones92.totum.data.labels.voices.VoicesDisplay
+import com.dewijones92.totum.data.labels.voices.VoicesNotebook
 import com.dewijones92.totum.data.labels.voices.VoicesOutcome
+import com.dewijones92.totum.data.labels.voices.voicesDisplay
 import com.dewijones92.totum.domain.Clip
 import com.dewijones92.totum.domain.ItemLabels
 import com.dewijones92.totum.domain.KnownLabels
 import com.dewijones92.totum.domain.LabelSource
 import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.Said
 import com.dewijones92.totum.domain.Told
 import com.dewijones92.totum.domain.Voices
 import com.dewijones92.totum.domain.canHaveLabels
 import com.dewijones92.totum.domain.labelledMaker
+import com.dewijones92.totum.domain.pillar
 
 internal val LocalItemLabels = compositionLocalOf<State<KnownLabels>> { mutableStateOf(KnownLabels()) }
 
 internal val LocalLabelBook = staticCompositionLocalOf<LabelBook?> { null }
 
-internal val LocalVoicesNotes = staticCompositionLocalOf<VoicesNotes?> { null }
+internal val LocalVoicesNotebook = compositionLocalOf<State<VoicesNotebook>> { mutableStateOf(VoicesNotebook()) }
+
+internal val LocalAskWhoTalks = compositionLocalOf<State<Boolean>> { mutableStateOf(false) }
 
 @Composable
 internal fun labelsOf(item: MediaItem): ItemLabels = LocalItemLabels.current.value.of(item)
 
-/** What a row says of the labels of [item]: nothing when nobody can tell. */
+/** What a row says of the labels of [item]: conversation, one person, waiting, cannot tell, and clip (ADR 343). */
 @Composable
-internal fun labelLine(item: MediaItem): String? {
+internal fun labelLine(item: MediaItem, pillar: MediaKind = item.pillar): String? {
     val labels = labelsOf(item)
+    val voices = voicesDisplay(
+        item = item,
+        pillar = pillar,
+        labels = labels,
+        asked = askedAtHomeOf(item),
+        askWhoTalks = LocalAskWhoTalks.current.value,
+    )?.let { stringResource(it.labelRes) }
     return listOfNotNull(
-        stringResource(R.string.label_conversation).takeIf { labels.isConversation },
+        voices,
         stringResource(R.string.label_clip).takeIf { labels.isClip },
     ).joinToString(" · ").ifEmpty { null }
 }
 
+private val VoicesDisplay.labelRes: Int
+    get() = when (this) {
+        VoicesDisplay.CONVERSATION -> R.string.label_conversation
+        VoicesDisplay.ONE_PERSON -> R.string.label_one
+        VoicesDisplay.WAITING -> R.string.label_waiting
+        VoicesDisplay.CANNOT_TELL -> R.string.label_cannot_tell
+    }
+
 @Composable
-internal fun whoTalks(told: Told<Voices>?, asked: VoicesOutcome? = null): String = when (told?.answer) {
-    Voices.SEVERAL -> R.string.label_several
-    Voices.ONE -> R.string.label_one
-    null -> R.string.label_cannot_tell
-}.saidBy(told) + asked?.takeIf { told == null }?.why()?.let { "\n" + stringResource(it) }.orEmpty()
+internal fun whoTalks(told: Told<Voices>?, asked: VoicesOutcome? = null, waiting: Boolean = false): String =
+    when (told?.answer) {
+        Voices.SEVERAL -> R.string.label_several
+        Voices.ONE -> R.string.label_one
+        null -> if (waiting) R.string.label_waiting else R.string.label_cannot_tell
+    }.saidBy(told) + asked?.takeIf { told == null }?.why()?.let { "\n" + stringResource(it) }.orEmpty()
 
 /** How asking the AI at home ended for [item], if it was asked. */
 @Composable
-internal fun askedAtHomeOf(item: MediaItem): VoicesOutcome? {
-    val notes = LocalVoicesNotes.current ?: return null
-    return notes.book.collectAsStateWithLifecycle().value.notes[item.id.value]?.outcome
-}
+internal fun askedAtHomeOf(item: MediaItem): VoicesOutcome? =
+    LocalVoicesNotebook.current.value.notes[item.id.value]?.outcome
 
 private fun VoicesOutcome.why(): Int? = when (this) {
-    VoicesOutcome.SEVERAL -> null
+    VoicesOutcome.SEVERAL, VoicesOutcome.ONE -> null
     VoicesOutcome.NOT_SAID -> R.string.label_why_not_sure
     VoicesOutcome.NOT_ENGLISH -> R.string.label_why_not_english
     VoicesOutcome.TOO_SHORT -> R.string.label_why_too_short

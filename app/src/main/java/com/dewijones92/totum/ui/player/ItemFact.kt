@@ -42,7 +42,11 @@ sealed interface ItemFact {
     data class Album(val title: String) : ItemFact
     data class Kind(val kind: MediaContentKind, val isVideo: Boolean) : ItemFact
     data object MembersOnly : ItemFact
-    data class WhoTalks(val told: Told<Voices>?, val asked: VoicesOutcome? = null) : ItemFact
+    data class WhoTalks(
+        val told: Told<Voices>?,
+        val asked: VoicesOutcome? = null,
+        val waiting: Boolean = false,
+    ) : ItemFact
     data class FromALonger(val told: Told<Clip>?) : ItemFact
     data class Chapters(val count: Int) : ItemFact
     data class Subtitles(val languages: List<String>) : ItemFact
@@ -76,10 +80,11 @@ fun itemFacts(
     labels: ItemLabels? = null,
     askedAtHome: VoicesOutcome? = null,
     download: DownloadFacts? = null,
+    waitingForVoices: Boolean = false,
 ): List<ItemFact> = listOfNotNull(device?.let(ItemFact::Device), reached?.fact(), elsewhere?.let(ItemFact::Elsewhere)) +
     whenAndHowLong(item, state, pagePublished) +
     whoAndWhat(item, state) +
-    labelFacts(item, labels, askedAtHome) +
+    labelFacts(item, labels, askedAtHome, waitingForVoices) +
     whatPlaybackKnows(
         item,
         state,
@@ -133,9 +138,14 @@ private fun whoAndWhat(item: MediaItem?, state: PlaybackState): List<ItemFact> =
 }
 
 /** Said here also when nobody can tell, so that it is clear that a row says nothing on purpose. */
-private fun labelFacts(item: MediaItem?, labels: ItemLabels?, asked: VoicesOutcome?): List<ItemFact> =
+private fun labelFacts(
+    item: MediaItem?,
+    labels: ItemLabels?,
+    asked: VoicesOutcome?,
+    waiting: Boolean,
+): List<ItemFact> =
     if (labels != null && item?.canHaveLabels == true) {
-        listOf(ItemFact.WhoTalks(labels.voices, asked), ItemFact.FromALonger(labels.clip))
+        listOf(ItemFact.WhoTalks(labels.voices, asked, waiting), ItemFact.FromALonger(labels.clip))
     } else {
         emptyList()
     }
