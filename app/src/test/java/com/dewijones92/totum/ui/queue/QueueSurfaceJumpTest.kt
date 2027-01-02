@@ -11,7 +11,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.queue.EditableQueue
-import com.dewijones92.totum.queue.QueueChange
+import com.dewijones92.totum.queue.EditedQueue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -37,8 +37,8 @@ class QueueSurfaceJumpTest {
         queue = object : EditableQueue {
             override val name: String = "phone"
             override fun now(): QueueSnapshot = snapshot
-            override fun edit(edit: QueueEdit): QueueChange? = null
-            override fun putBack(before: QueueSnapshot, after: QueueSnapshot): Boolean = false
+            override fun can(edit: QueueEdit): Boolean = false
+            override fun edit(edit: QueueEdit, beforePlaying: (QueueSnapshot) -> Unit): EditedQueue? = null
         },
         snapshot = snapshot,
         isPlaying = mutableStateOf(false),
