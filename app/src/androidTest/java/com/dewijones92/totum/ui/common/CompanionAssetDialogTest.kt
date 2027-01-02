@@ -74,7 +74,7 @@ class CompanionAssetDialogTest {
 
         compose.onNodeWithTag(COMPANION_ASSET_PROMPT_TAG).assertIsDisplayed()
         compose.onNodeWithText("🌐 Totum Browser is ready to download").assertIsDisplayed()
-        compose.onNodeWithText("ready offline", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("ready whenever you need it", substring = true).assertIsDisplayed()
         compose.onNodeWithText(compose.activity.getString(R.string.companion_prompt_download)).assertIsDisplayed()
         compose.onNodeWithText(compose.activity.getString(R.string.companion_prompt_later)).assertIsDisplayed()
         TestShots.take("companion-asset-prompt", withoutToasts = true)
