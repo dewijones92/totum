@@ -3,13 +3,16 @@ package com.dewijones92.totum.ui.cast
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -119,6 +122,14 @@ internal fun nearbyProtocolHint(device: DiscoveredDevice, isPaired: Boolean): St
     return labels.joinToString(" · ")
 }
 
+@StringRes
+internal fun nearbyProtocolReasonRes(protocol: DiscoveredProtocol): Int = when (protocol) {
+    DiscoveredProtocol.TOTUM_TV -> R.string.nearby_protocol_reason_totum_tv
+    DiscoveredProtocol.CHROMECAST -> R.string.nearby_protocol_reason_chromecast
+    DiscoveredProtocol.AIRPLAY -> R.string.nearby_protocol_reason_airplay
+    DiscoveredProtocol.DLNA -> R.string.nearby_protocol_reason_dlna
+}
+
 @Composable
 fun NearbyProtocolChooserDialog(controller: NearbyDeviceController) {
     val choice by controller.protocolChoiceState.collectAsStateWithLifecycle()
@@ -128,13 +139,17 @@ fun NearbyProtocolChooserDialog(controller: NearbyDeviceController) {
         modifier = Modifier.testTag(NEARBY_CHOOSER_DIALOG_TAG),
         title = { Text(stringResource(R.string.nearby_chooser_title, current.device.name)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 Text(
                     text = stringResource(R.string.nearby_chooser_body),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 current.options.forEachIndexed { index, option ->
                     val label = nearbySingleProtocolHint(option, controller.isPaired(option))
+                    val reason = stringResource(nearbyProtocolReasonRes(option.protocol))
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         tonalElevation = if (index == 0) 3.dp else 1.dp,
@@ -143,19 +158,31 @@ fun NearbyProtocolChooserDialog(controller: NearbyDeviceController) {
                             .testTag(NEARBY_CHOOSER_OPTION_PREFIX + option.protocol.name.lowercase())
                             .clickable { controller.chooseProtocol(option) },
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium,
                             )
-                            if (index == 0) {
-                                Text(
-                                    text = stringResource(R.string.nearby_chooser_recommended),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
+                            Text(
+                                text = if (index == 0) {
+                                    stringResource(R.string.nearby_chooser_recommended, reason)
+                                } else {
+                                    reason
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (index == 0) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.testTag(
+                                    NEARBY_CHOOSER_REASON_PREFIX + option.protocol.name.lowercase(),
+                                ),
+                            )
                         }
                     }
                 }
@@ -278,4 +305,5 @@ const val CAST_VPN_BANNER_TAG: String = "cast-vpn-banner"
 const val CAST_VPN_SETTINGS_TAG: String = "cast-vpn-settings"
 const val NEARBY_CHOOSER_DIALOG_TAG: String = "nearby-protocol-chooser"
 const val NEARBY_CHOOSER_OPTION_PREFIX: String = "nearby-protocol-option-"
+const val NEARBY_CHOOSER_REASON_PREFIX: String = "nearby-protocol-reason-"
 const val NEARBY_CHOOSER_CANCEL_TAG: String = "nearby-protocol-cancel"

@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Testing
@@ -23,6 +23,15 @@ an order of magnitude out.
 `:core:cast` was exempt until its tests reached 75% and is now held by the gate: 63.8% on 2026-11-07
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
+
+## Face bubble orientation, Play on… empty state, and protocol chooser reasons (31 Dec 2026)
+
+| What | Test |
+|---|---|
+| Face bubble preview applies only display-rotation compensation without double-rotating by sensor orientation or double-flipping front-camera mirroring, preserving upright aspect ratio in portrait and landscape across sensor 0, 90, 180 and 270 | `:app` `FaceBubbleTransformTest` (4) |
+| Item menu empty-state reason prioritises home unreachable, then VPN blocking, then no TVs found on Wi-Fi | `:app` `PlayOnSheetEmptyReasonTest` (3) |
+| Item menu keeps Play on… visible with the no-TVs, VPN-blocking, or home-unreachable reason for playable items while hiding it for external items | instrumented `:app` `PlayOnItemMenuTest` (6) |
+| Multi-protocol cast chooser explains in plain English why the top protocol is recommended and what each option offers, and connects with the chosen protocol (picture `nearby-protocol-chooser`) | instrumented `:app` `NearbyProtocolChooserDialogTest` (2) |
 
 ## A phone controls a device of the family (29 Dec 2026, ADR 344)
 

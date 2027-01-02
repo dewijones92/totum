@@ -1932,6 +1932,8 @@
     <string name="play_on_jellyfin_only_hint">🎞️ Jellyfin films and episodes only</string>
     <string name="play_on_jellyfin_not_open_hint">🔌 Jellyfin is closed · open it by hand · Jellyfin films and episodes only</string>
     <string name="play_on_item">📡 Play on…</string>
+    <string name="play_on_no_tvs_found">📺 Play on… — no TVs found on this Wi-Fi</string>
+    <string name="play_on_no_tvs_vpn">🔒 Play on… — no TVs found (VPN may be blocking local TVs)</string>
     <string name="play_on_add_browser">🖥️ Add a browser…</string>
     <string name="play_on_add_browser_how">🌐 On the browser, open %1$s while it is on the home Wi-Fi. It shows up here as soon as it is connected, and then you can play on it.</string>
     <string name="play_on_copy_address">📋 Copy address</string>
@@ -1948,7 +1950,11 @@
     <string name="nearby_back_to_phone">📱 Back to phone</string>
     <string name="nearby_chooser_title">Cast to %1$s</string>
     <string name="nearby_chooser_body">This device supports multiple cast protocols. Choose how to connect:</string>
-    <string name="nearby_chooser_recommended">Recommended</string>
+    <string name="nearby_chooser_recommended">⭐ Recommended — %1$s</string>
+    <string name="nearby_protocol_reason_totum_tv">Full Totum controls and original video (captions not yet supported)</string>
+    <string name="nearby_protocol_reason_chromecast">Native streaming with Totum controls and captions</string>
+    <string name="nearby_protocol_reason_airplay">Smoother video playback than DLNA; turning on captions switches to stereo HLS pieces</string>
+    <string name="nearby_protocol_reason_dlna">Broad fallback if AirPlay or Chromecast has trouble</string>
     <string name="nearby_chooser_cancel">Cancel</string>
     <string name="nearby_pin_title">🔢 Enter the PIN shown on %1$s</string>
     <string name="nearby_pin_label">PIN</string>

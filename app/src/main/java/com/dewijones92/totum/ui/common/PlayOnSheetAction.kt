@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.domain.MediaItem
@@ -48,22 +50,30 @@ import com.dewijones92.totum.ui.queue.chipLabel
 @Composable
 internal fun PlayOnSheetAction(item: MediaItem?, onDismiss: () -> Unit) {
     if (item == null) return
+    val canUseHome = item.canPlayOnADevice()
+    val canUseNearby = item.canPlayNearby()
+    if (!canUseHome && !canUseNearby) return
     val actions = LocalItemActions.current
     val devices = actions?.devices
     val nearby = LocalNearbyDevices.current
+    if (devices == null && nearby == null) return
     val nearbyDevices = nearby?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
-    if (devices == null && nearbyDevices.isEmpty()) return
     val options = devices?.options?.collectAsStateWithLifecycle()?.value.orEmpty()
     val colours = devices?.colours?.collectAsStateWithLifecycle()?.value.orEmpty()
     val address = devices?.browserAddress?.collectAsStateWithLifecycle()?.value
     val unreachable = devices?.homeUnreachable?.collectAsStateWithLifecycle()?.value == true
-    val canUseHome = item.canPlayOnADevice()
     val hasHomeOptions = canUseHome && (options.size > 1 || address != null)
-    val hasNearbyOptions = item.canPlayNearby() && nearbyDevices.isNotEmpty()
+    val hasNearbyOptions = canUseNearby && nearbyDevices.isNotEmpty()
     if (!hasHomeOptions && !hasNearbyOptions) {
-        if (canUseHome && unreachable) {
-            SheetRow(Icons.Outlined.Cast, stringResource(R.string.play_on_home_unreachable), PLAY_ON_UNREACHABLE_TAG) {}
-        }
+        val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
+        PlayOnEmptySheetRow(
+            itemId = item.id.value,
+            reason = playOnSheetEmptyReason(canUseHome, unreachable, vpnBlocking),
+            homeOptionCount = options.size,
+            nearbyCount = nearbyDevices.size,
+            unreachable = unreachable,
+            vpnBlocking = vpnBlocking,
+        )
         return
     }
     val homeOptions = options.takeIf { hasHomeOptions && actions != null }.orEmpty()
@@ -179,7 +189,32 @@ private fun PlayOnHomeSheetOption(
     }
 }
 
+@Composable
+private fun PlayOnEmptySheetRow(
+    itemId: String,
+    reason: PlayOnSheetEmptyReason,
+    homeOptionCount: Int,
+    nearbyCount: Int,
+    unreachable: Boolean,
+    vpnBlocking: Boolean,
+) {
+    LaunchedEffect(itemId, reason) {
+        Diag.log(
+            "nearby-cast",
+            "dewidebug play-on sheet empty for $itemId: reason=$reason homeOptions=$homeOptionCount " +
+                "nearby=$nearbyCount homeUnreachable=$unreachable vpnBlockingLan=$vpnBlocking",
+        )
+    }
+    val (labelRes, tag) = when (reason) {
+        PlayOnSheetEmptyReason.HOME_UNREACHABLE -> R.string.play_on_home_unreachable to PLAY_ON_UNREACHABLE_TAG
+        PlayOnSheetEmptyReason.VPN_BLOCKING -> R.string.play_on_no_tvs_vpn to PLAY_ON_EMPTY_TAG
+        PlayOnSheetEmptyReason.NO_TVS_FOUND -> R.string.play_on_no_tvs_found to PLAY_ON_EMPTY_TAG
+    }
+    SheetRow(Icons.Outlined.Cast, stringResource(labelRes), tag) {}
+}
+
 const val PLAY_ON_SHEET_TAG = "play-on-sheet"
+const val PLAY_ON_EMPTY_TAG = "play-on-empty"
 
 private fun MediaItem.canPlayOnADevice(): Boolean =
     toPlayableOrNull() != null && !opensExternally

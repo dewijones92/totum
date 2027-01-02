@@ -3,7 +3,7 @@ title: Totum recorder
 kind: feature
 status: built 2026-11-06, Batch A (pure-rule tests written 2026-11-07; not yet run on a device)
 area: app
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # 🎥 Totum recorder
@@ -55,7 +55,7 @@ much room was used.
   android.permission.WRITE_SECURE_SETTINGS`. Without it, taps are drawn only while Totum is on screen.
 - **Totum's own sound is heard through the microphone**, not captured as its own track (ADR 135).
 - **Rotation is not followed**; the recording keeps the orientation it started in.
-- Not yet run on a device or emulator: the face bubble's rotation and mirroring in particular need a look.
+- Not yet run on a device or emulator for the updated transform (report #393 showed the earlier double-rotation on a Pixel 7).
 
 ## After a killed process
 
@@ -106,3 +106,17 @@ to keep", however long it was.
 
 Logged: `encoder said info=…`, `encoder error=…`, `settling <file>: stoppedWell=… bytes=… playableMs=… -> …`. Tests:
 `RecorderPureRulesTest` (7 new), `ARecordingThatEndsBadlySaysSoTest` (instrumented).
+
+## 2026-12-31: face bubble orientation and front-camera mirroring
+
+Phone report #393 on a Pixel 7 (Android 17) showed the front-camera bubble rotated 90° counter-clockwise in portrait
+(`preview=640x480 sensorOrientation=270 displayDegrees=0 rotation=270`). Android's Camera2 `SurfaceTexture` pipeline
+(`OutputConfiguration.MIRROR_MODE_AUTO`) already applies `SENSOR_ORIENTATION` to orient the buffer upright for the
+display's natural orientation (`Surface.ROTATION_0`) and automatically mirrors `LENS_FACING_FRONT`. Adding
+`sensorOrientation` again in `TextureView.setTransform` double-rotated the preview sideways, and an extra
+`postScale(-1f, 1f)` un-mirrored it.
+
+`faceBubbleTransform` now computes the upright natural dimensions (`480x640` when `sensorOrientation` is 90° or 270°,
+`640x480` otherwise), applies only display-rotation compensation `(360 - displayDegrees) % 360`, and center-crops into
+the square bubble without squishing faces in portrait or landscape and without double-flipping. Logged with `upright=`,
+`rotation=`, `scale=` and `mirroredByCamera=true`. Tests: `FaceBubbleTransformTest` (4).

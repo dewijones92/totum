@@ -29,7 +29,50 @@ import androidx.core.content.ContextCompat
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import kotlin.math.abs
-import kotlin.math.max
+
+private const val QUARTER_TURN = 90
+private const val HALF_TURN = 180
+private const val THREE_QUARTER_TURN = 270
+private const val FULL_TURN = 360
+
+internal data class FaceBubbleTransform(
+    val uprightWidth: Int,
+    val uprightHeight: Int,
+    val rotationDegrees: Int,
+    val preScaleX: Float,
+    val preScaleY: Float,
+) {
+    fun drawnSizeIn(sidePx: Int): Pair<Float, Float> {
+        val rotatedSideways = rotationDegrees == QUARTER_TURN || rotationDegrees == THREE_QUARTER_TURN
+        val width = sidePx * if (rotatedSideways) preScaleY else preScaleX
+        val height = sidePx * if (rotatedSideways) preScaleX else preScaleY
+        return width to height
+    }
+}
+
+internal fun faceBubbleTransform(
+    bufferWidth: Int,
+    bufferHeight: Int,
+    sensorOrientation: Int,
+    displayDegrees: Int,
+): FaceBubbleTransform {
+    val sensorMod = ((sensorOrientation % FULL_TURN) + FULL_TURN) % FULL_TURN
+    val sensorSideways = sensorMod == QUARTER_TURN || sensorMod == THREE_QUARTER_TURN
+    val uprightWidth = if (sensorSideways) bufferHeight else bufferWidth
+    val uprightHeight = if (sensorSideways) bufferWidth else bufferHeight
+    val displayMod = ((displayDegrees % FULL_TURN) + FULL_TURN) % FULL_TURN
+    val rotationDegrees = (FULL_TURN - displayMod) % FULL_TURN
+    val shortSide = minOf(uprightWidth, uprightHeight).toFloat()
+    val preScaleX = if (shortSide > 0f) uprightWidth / shortSide else 1f
+    val preScaleY = if (shortSide > 0f) uprightHeight / shortSide else 1f
+    return FaceBubbleTransform(
+        uprightWidth = uprightWidth,
+        uprightHeight = uprightHeight,
+        rotationDegrees = rotationDegrees,
+        preScaleX = preScaleX,
+        preScaleY = preScaleY,
+    )
+}
 
 internal fun whyNoFace(show: () -> Boolean, hide: () -> Unit): String? = runCatching(show).fold(
     onSuccess = { shown -> if (shown) null else "${DeviceWord.thisDevice} has no front camera" },
@@ -143,12 +186,15 @@ internal class FaceBubble(private val context: Context, private val onLost: (Str
         }
         texture.setDefaultBufferSize(chosen.width, chosen.height)
         val sensor = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
-        val rotation = (sensor + displayDegrees()) % FULL_TURN
-        view.setTransform(coverMatrix(chosen.width, chosen.height, sidePx, rotation))
+        val display = displayDegrees()
+        val transform = faceBubbleTransform(chosen.width, chosen.height, sensor, display)
+        view.setTransform(coverMatrix(sidePx, transform))
         Diag.log(
             TAG,
-            "dewidebug recorder face bubble preview=${chosen.width}x${chosen.height} sensorOrientation=$sensor " +
-                "displayDegrees=${displayDegrees()} rotation=$rotation mirrored=true",
+            "dewidebug recorder face bubble preview=${chosen.width}x${chosen.height} " +
+                "upright=${transform.uprightWidth}x${transform.uprightHeight} sensorOrientation=$sensor " +
+                "displayDegrees=$display rotation=${transform.rotationDegrees} " +
+                "scale=${transform.preScaleX}x${transform.preScaleY} mirroredByCamera=true",
         )
         runCatching {
             cameras.openCamera(
@@ -242,10 +288,6 @@ internal class FaceBubble(private val context: Context, private val onLost: (Str
         const val MARGIN_DP = 12
         const val START_HEIGHT_FRACTION = 0.6
         const val MIN_PREVIEW_SIDE = 480
-        const val QUARTER_TURN = 90
-        const val HALF_TURN = 180
-        const val THREE_QUARTER_TURN = 270
-        const val FULL_TURN = 360
         const val TAP_SLOP_PX = 12f
 
         val ovalOutline = object : ViewOutlineProvider() {
@@ -254,17 +296,11 @@ internal class FaceBubble(private val context: Context, private val onLost: (Str
             }
         }
 
-        fun coverMatrix(bufferWidth: Int, bufferHeight: Int, sidePx: Int, rotation: Int): Matrix {
+        fun coverMatrix(sidePx: Int, transform: FaceBubbleTransform): Matrix {
             val centre = sidePx / 2f
-            val sideways = rotation == QUARTER_TURN || rotation == THREE_QUARTER_TURN
-            val shownWidth = if (sideways) bufferHeight else bufferWidth
-            val shownHeight = if (sideways) bufferWidth else bufferHeight
-            val cover = max(sidePx.toFloat() / shownWidth, sidePx.toFloat() / shownHeight)
             return Matrix().apply {
-                setScale(bufferWidth.toFloat() / sidePx, bufferHeight.toFloat() / sidePx, centre, centre)
-                postRotate(rotation.toFloat(), centre, centre)
-                postScale(cover, cover, centre, centre)
-                postScale(-1f, 1f, centre, centre)
+                setScale(transform.preScaleX, transform.preScaleY, centre, centre)
+                postRotate(transform.rotationDegrees.toFloat(), centre, centre)
             }
         }
     }

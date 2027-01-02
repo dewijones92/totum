@@ -6,9 +6,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
+import com.dewijones92.totum.cast.EmptyNearbyScanner
+import com.dewijones92.totum.cast.nearbyDevicesOn
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
@@ -22,6 +25,7 @@ import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
+import com.dewijones92.totum.domain.IPlayer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
@@ -31,8 +35,10 @@ import com.dewijones92.totum.targets.InMemoryTargetColours
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.mainThreadScope
 import com.dewijones92.totum.ui.queue.PLAY_ON_OPTION_PREFIX
+import com.dewijones92.totum.ui.queue.PLAY_ON_UNREACHABLE_TAG
 import com.dewijones92.totum.ui.queue.SWITCH_OFF_PREFIX
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -58,9 +64,11 @@ class PlayOnItemMenuTest {
             TargetState(Target("lg-tv", "LG TV", TargetKind.TV), power = TargetPower.ASLEEP),
             TargetState(Target("bar", "Soundbar", TargetKind.SPEAKER)),
         )
+        var down = false
         val controlled = CopyOnWriteArrayList<Pair<String, TargetAction>>()
 
-        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(targets))
+        override suspend fun targets() =
+            if (down) HomeAnswer.No("down") else HomeAnswer.Ok(TargetsAnswer(targets))
 
         override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
             HomeAnswer.No("unused")
@@ -154,7 +162,7 @@ class PlayOnItemMenuTest {
     }
 
     @Test
-    fun withOnlyThisPhoneOnOfferTheItemMenuHasNoPlayOnEntry() {
+    fun whenNoTvsAreFoundTheItemMenuShowsPlayOnWithReason() {
         val awayRepo = TargetsRepository(
             pi,
             { Requester("me", "My phone") },
@@ -176,9 +184,92 @@ class PlayOnItemMenuTest {
         }
         compose.onNodeWithContentDescription(context.getString(R.string.queue_menu)).performClick()
         compose.waitForIdle()
+
+        assertEquals(0, compose.onAllNodesWithTag(PLAY_ON_SHEET_TAG).fetchSemanticsNodes().size)
+        compose.onNodeWithTag(PLAY_ON_EMPTY_TAG).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.play_on_no_tvs_found)).assertIsDisplayed()
+    }
+
+    @Test
+    fun whenVpnBlocksLocalNetworkAndNoTvsAreFoundTheItemMenuSaysSo() {
+        val awayRepo = TargetsRepository(
+            pi,
+            { Requester("me", "My phone") },
+            InMemoryTargetColours(),
+            scope,
+            playOn = InMemoryPlayOn(),
+            unmetered = { false },
+        )
+        runBlocking { awayRepo.refresh("test") }
+        val awayActions = object : ItemActions by actions {
+            override val devices: TargetsRepository = awayRepo
+        }
+        val nearby = nearbyDevicesOn(EmptyNearbyScanner(initialVpnBlocking = true), scope)
+        compose.setContent {
+            TotumTheme {
+                CompositionLocalProvider(
+                    LocalItemActions provides awayActions,
+                    LocalNearbyDevices provides nearby,
+                ) {
+                    MediaItemRow(item = item, subtitleLines = emptyList(), pillar = MediaKind.PODCAST, onPlay = {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.queue_menu)).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(PLAY_ON_EMPTY_TAG).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.play_on_no_tvs_vpn)).assertIsDisplayed()
+    }
+
+    @Test
+    fun whenHomeIsUnreachableAndNoNearbyTvsExistTheItemMenuSaysHomeDevicesUnreachable() {
+        runBlocking { repo.refresh("test") }
+        pi.down = true
+        runBlocking {
+            repo.refresh("test: first failure")
+            repo.refresh("test: second failure")
+        }
+        compose.setContent {
+            TotumTheme {
+                CompositionLocalProvider(LocalItemActions provides actions) {
+                    MediaItemRow(item = item, subtitleLines = emptyList(), pillar = MediaKind.PODCAST, onPlay = {})
+                }
+            }
+        }
+        compose.waitUntil(WAIT_MS) { repo.homeUnreachable.value && repo.options.value.size == 1 }
+        compose.onNodeWithContentDescription(context.getString(R.string.queue_menu)).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(PLAY_ON_UNREACHABLE_TAG).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.play_on_home_unreachable)).assertIsDisplayed()
+    }
+
+    @Test
+    fun anItemThatOpensExternallyHasNoPlayOnEntry() {
+        val externalItem = item.copy(
+            id = MediaItemId("bbc:m0001234"),
+            mediaUrl = IPlayer.episodeUrl("m0001234"),
+        )
+        compose.setContent {
+            TotumTheme {
+                CompositionLocalProvider(LocalItemActions provides actions) {
+                    MediaItemRow(
+                        item = externalItem,
+                        subtitleLines = emptyList(),
+                        pillar = MediaKind.VIDEO,
+                        onPlay = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.queue_menu)).performClick()
+        compose.waitForIdle()
         Thread.sleep(SETTLE_MS)
 
         assertEquals(0, compose.onAllNodesWithTag(PLAY_ON_SHEET_TAG).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithTag(PLAY_ON_EMPTY_TAG).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithTag(PLAY_ON_UNREACHABLE_TAG).fetchSemanticsNodes().size)
     }
 
     private companion object {
