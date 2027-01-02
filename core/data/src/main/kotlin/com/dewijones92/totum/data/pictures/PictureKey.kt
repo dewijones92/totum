@@ -1,6 +1,6 @@
 package com.dewijones92.totum.data.pictures
 
-import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.youTubeThumbnailVideoId
 import java.security.MessageDigest
 
 @JvmInline
@@ -22,15 +22,8 @@ public class PictureLink(public val url: String) {
     }
 }
 
-private fun pictureNameOf(url: String): String {
-    val host = HttpUrl.parse(url)?.host?.lowercase() ?: return url
-    if (!YOUTUBE_PICTURE_HOST.matches(host)) return url
-    val video = YOUTUBE_PICTURE_PATH.find(url)?.groupValues?.get(1) ?: return url
-    return "youtube-video-picture:$video"
-}
+private fun pictureNameOf(url: String): String =
+    youTubeThumbnailVideoId(url)?.let { "youtube-video-picture:$it" } ?: url
 
 private fun hashOf(text: String): String =
     MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-
-private val YOUTUBE_PICTURE_HOST = Regex("""i\d*\.ytimg\.com|img\.youtube\.com""")
-private val YOUTUBE_PICTURE_PATH = Regex("""^https?://[^/]+/vi(?:_webp)?/([A-Za-z0-9_-]{11})/""")

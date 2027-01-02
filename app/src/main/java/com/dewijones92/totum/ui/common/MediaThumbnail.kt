@@ -30,8 +30,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.youTubeThumbnailFallback
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.pictures.isGoneForGood
 import com.dewijones92.totum.pictures.rememberPictureAttempt
 
 /**
@@ -77,17 +80,30 @@ fun MediaThumbnail(
         )
         if (url != null) {
             var portrait by remember(url) { mutableStateOf(false) }
-            val attempt = rememberPictureAttempt(url)
-            key(attempt.number) {
+            var activeUrl by remember(url) { mutableStateOf(url) }
+            val attempt = rememberPictureAttempt(activeUrl)
+            key(activeUrl, attempt.number) {
                 AsyncImage(
-                    model = url.value,
+                    model = activeUrl.value,
                     contentDescription = contentDescription,
                     contentScale = thumbnailScale(portrait),
                     onSuccess = { loaded ->
                         attempt.loaded()
                         portrait = isPortrait(loaded.result.image.width, loaded.result.image.height)
                     },
-                    onError = { attempt.failed(it.result.throwable) },
+                    onError = { error ->
+                        val fallback = if (isGoneForGood(error.result.throwable)) {
+                            activeUrl.youTubeThumbnailFallback()
+                        } else {
+                            null
+                        }
+                        if (fallback != null) {
+                            Diag.log("pictures", "dewidebug thumbnail 404/410 fallback -> hqdefault")
+                            activeUrl = fallback
+                        } else {
+                            attempt.failed(error.result.throwable)
+                        }
+                    },
                     modifier = if (blurred) Modifier.fillMaxSize().blur(SPOILER_BLUR) else Modifier.fillMaxSize(),
                 )
             }

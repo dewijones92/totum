@@ -281,6 +281,35 @@ class PictureKeeperTest {
         assertTrue(facts.values.none { "pictures.example" in it })
     }
 
+    @Test
+    fun `an expired custom youtube thumbnail falls back to hqdefault and saves under the stored link`() = runTest {
+        val expired = "https://i.ytimg.com/vi/abc123DEF_0/hq720_custom_1.jpg"
+        val fallback = "https://i.ytimg.com/vi/abc123DEF_0/hqdefault.jpg"
+        answer = { requested ->
+            if (requested == expired) PictureAnswer.No(PictureProblem.GONE) else PictureAnswer.Got(byteArrayOf(4, 5, 6))
+        }
+        needs.value = listOf(NeededPicture(expired, 0, 0))
+        keeper()
+
+        assertEquals(listOf(expired, fallback), asked)
+        val saved = store.find(expired)
+        assertNotNull(saved)
+        assertEquals(true, saved?.sameLink)
+        assertEquals(listOf<Byte>(4, 5, 6), saved?.file?.readBytes()?.toList())
+    }
+
+    @Test
+    fun `a refused custom youtube thumbnail falls back to hqdefault and stops if hqdefault also fails`() = runTest {
+        val refused = "https://i.ytimg.com/vi/xyz789UVW_1/hq720_custom_2.jpg"
+        val fallback = "https://i.ytimg.com/vi/xyz789UVW_1/hqdefault.jpg"
+        answer = { PictureAnswer.No(PictureProblem.GONE) }
+        needs.value = listOf(NeededPicture(refused, 0, 0))
+        keeper()
+
+        assertEquals(listOf(refused, fallback), asked)
+        assertNull(store.find(refused))
+    }
+
     private companion object {
         const val START_MS = 1_000_000_000L
         const val HOUR_MS = 3_600_000L
