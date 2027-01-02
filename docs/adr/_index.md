@@ -344,6 +344,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 341 | [My devices: who is signed in, and a way to end it](0341-my-devices-who-is-signed-in-and-a-way-to-end-it.md) | Accepted |
 | 342 | [One list of Totum's parts, and each one opens like its own app](0342-one-list-of-totums-parts-each-one-like-its-own-app.md) | Accepted |
 | 343 | [A label says who talks and what is a clip, and who says so](0343-a-label-says-who-talks-and-what-is-a-clip-and-who-says-so.md) | Accepted |
+| 344 | [A phone controls a device of the family](0344-a-phone-controls-a-device-of-the-family.md) | Accepted |
 | 345 | [A sound-only download never fetches a film by itself](0345-a-sound-only-download-never-fetches-a-film-by-itself.md) | Accepted |
 | 346 | [A download says what it is, in the same words everywhere](0346-a-download-says-what-it-is.md) | Accepted |
 | 347 | [Extras come when they are wanted, and the app knows their sums](0347-extras-come-when-they-are-wanted-and-the-app-knows-their-sums.md) | Accepted, not built: waits for a first extra that passes |

@@ -36,6 +36,7 @@ public enum class TargetKind(
     TV(true, "📺 TV"),
     CHROMECAST(true, "📽️ Chromecast"),
     BROWSER(true, "🖥️ Browser"),
+    OWN_DEVICE(true, "📲 Our own device", reachableAway = true),
 }
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -75,6 +76,8 @@ public data class TargetEntry(
     val reportsToYouTube: Boolean = false,
     val loop: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val addedAtMs: Long? = null,
+    /** A file that only the device holding this list has. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val onlyThere: Boolean = false,
 )
 
 @Serializable
@@ -200,6 +203,13 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val lastStart: TargetStartTimes? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val startsAt: Map<String, Long> = emptyMap(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val carriedOn: CarriedOn? = null,
+    /** The TV or speaker an [TargetKind.OWN_DEVICE] plays through. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val through: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val gameOpen: Boolean = false,
+    /** The home server's device that new plays on an [TargetKind.OWN_DEVICE] go to. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sendsTo: String? = null,
+    /** How long an [TargetKind.OWN_DEVICE] was not heard. The phone that looks fills it in. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val heardAgoMs: Long? = null,
     /** The TV this device is shown on, when that one sleeps and a start here would wake it. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val alsoWakes: String? = null,
     /** The id of the device whose screen this one is shown on, as a stick is on its TV. */

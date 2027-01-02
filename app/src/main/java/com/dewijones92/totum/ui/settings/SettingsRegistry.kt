@@ -16,6 +16,7 @@ internal enum class SettingsSubPage {
     NOT_FOR_ME,
     KID_TV,
     MY_DEVICES,
+    CONTROLLED_HERE,
 }
 
 internal enum class SettingsRow(
@@ -239,6 +240,13 @@ internal enum class SettingsRow(
         R.string.devices_row_summary,
         "sign out tablet signed in home server youtube tv",
         SettingsSubPage.MY_DEVICES,
+    ),
+    CONTROLLED_HERE(
+        R.string.family_here_title,
+        R.string.settings_diagnostics_section,
+        R.string.family_here_row_summary,
+        "tablet phone control remote queue pin number",
+        SettingsSubPage.CONTROLLED_HERE,
     ),
     SHARE_PLAYLISTS(
         R.string.settings_share_playlists,

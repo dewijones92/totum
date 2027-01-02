@@ -119,6 +119,36 @@ class WayBackTest {
     }
 
     @Test
+    fun `a notice that it was left on as something played goes too once the device sleeps`() {
+        wayBack.seen(listOf(on.copy(playing = true)))
+        later.cleared.clear()
+
+        wayBack.seen(listOf(asleep))
+
+        assertEquals(listOf("tv"), later.cleared)
+    }
+
+    @Test
+    fun `the notice about a stick goes when the TV behind it was switched off`() {
+        wayBack.seen(listOf(on))
+        assertEquals(emptyList<String>(), later.cleared)
+
+        wayBack.seen(listOf(on.copy(alsoWakes = "The TV")))
+
+        assertEquals(listOf("tv"), later.cleared)
+    }
+
+    @Test
+    fun `something that starts and fails leaves the notice, and something that then plays does not`() {
+        listOf(on, on.copy(starting = true), on).forEach { wayBack.seen(listOf(it)) }
+        assertEquals(emptyList<String>(), later.cleared)
+
+        listOf(on.copy(starting = true), on.copy(playing = true)).forEach { wayBack.seen(listOf(it)) }
+
+        assertEquals(listOf("tv"), later.cleared)
+    }
+
+    @Test
     fun `what was refused is forgotten, and a wake sent again is not a new one`() {
         assertTrue(wayBack.sent(asleep, fromAway = true))
         assertFalse(wayBack.sent(asleep, fromAway = true))

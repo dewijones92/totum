@@ -46,7 +46,7 @@ Dewi: *"I think this song is in the group but it doesn't look like it"*. Every q
 start edge, from its header to its last row on screen, with a gap before the next one. The group that is playing is orange (on a
 device, that device's colour), the others are neutral, and songs in no group sit on the plain background.
 
-- **Folded and playing:** the song is inside the panel, straight under the header, labelled "▶️ Now playing from this group".
+- **Folded and playing:** the song is inside the panel, straight under the header, labelled "▶️ Now playing from this group", or "⏸️ Paused in this group".
   "🙈 N items hidden" counts the group's songs that are not on screen.
 - **The same everywhere:** the phone's queue, a device's queue and Up next in the player (which now has group headings) share one rule
   (`groupPlaces`) and one look (`Modifier.groupPanel`).
@@ -75,8 +75,8 @@ Dewi's morning workflow, four changes that share one idea: the person says where
   chapter) ask Now / After this one / End through the one chooser. Now does what the tap always did; After and End queue the
   tapped row and the rest as one group. Single-item Play, a Jellyfin episode that plays its series and the Shorts reel's own
   binding stay direct (ADR 108 exceptions).
-- **A device's Queue page opens on what is playing**, like the phone's, and its playing row wears the same "Now playing"
-  label with the equaliser and the progress bar. Switching the device chip jumps again.
+- **A device's Queue page opens on what is playing**, like the phone's, and its playing row wears the same label
+  ("▶️ Now playing", and since 29 Dec 2026 "⏸️ Paused here", on the phone too) with the equaliser and the progress bar. Switching the device chip jumps again.
 - Logged: `dewidebug current placed after`, `dewidebug put the playing item after`, `dewidebug play-next of <id>: already
   queued, moved from #a to #b`, `dewidebug play-from-here <entry point>`, `dewidebug the jump on open for <queue> waits`.
 - Tests: `PlacingCurrentAfterTest`, `PlaceCurrentAfterOnThePhoneTest`, `PlayNextMovesWhatIsQueuedTest`, `PlayFromHereTest`,

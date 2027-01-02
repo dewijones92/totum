@@ -211,6 +211,16 @@ public sealed interface QueueEdit {
 
 public fun QueueSnapshot.applying(edit: QueueEdit, queueName: String): QueueSnapshot = edit.applyTo(this, queueName)
 
+/** Why [edit] is not made on [queue], when the one who asked saw [playingId] playing. Null when it is. */
+public fun QueueEdit.refusal(playingId: String?, queue: QueueSnapshot): String? {
+    val playingNow = queue.current?.item?.item?.id?.value
+    return if (needsTheSamePlaying && playingId != null && playingId != playingNow) {
+        "the phone saw $playingId playing but ${playingNow ?: "nothing"} is"
+    } else {
+        null
+    }
+}
+
 public fun QueueEdit.rowRemovedFrom(before: QueueSnapshot): IndexedValue<QueueEntry>? {
     val only = (this as? QueueEdit.Remove)?.ids?.singleOrNull() ?: return null
     return before.entries.withIndex().firstOrNull { it.value.item.item.id.value == only }

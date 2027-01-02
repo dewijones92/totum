@@ -34,6 +34,7 @@ import com.dewijones92.totum.domain.unavailableOfflineNow
 import com.dewijones92.totum.ui.common.EqualiserSize
 import com.dewijones92.totum.ui.common.HeldAtTheTop
 import com.dewijones92.totum.ui.common.LocalItemActions
+import com.dewijones92.totum.ui.common.LocalKeptOnlyThere
 import com.dewijones92.totum.ui.common.LocalRowSelection
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.PlayingEqualiser
@@ -65,7 +66,7 @@ internal fun LazyListScope.itemsWithGroupHeaders(
                     UngroupedHeader(
                         heading.runSize,
                         layout.playingAt in heading.index until heading.index + heading.runSize,
-                        actions.surface.isPlaying.value,
+                        actions.surface.underWay.value,
                         short,
                     )
                 }
@@ -128,7 +129,7 @@ private fun LazyItemScope.GroupHeadingRow(
                     hidden = layout.hidden[group.id] ?: 0,
                     collapsed = actions.groups.isCollapsed(group.id),
                     containsNowPlaying = layout.queue.current?.group?.id == group.id,
-                    playing = actions.surface.isPlaying.value,
+                    playing = actions.surface.underWay.value,
                     // Picking a group up folds it, and with its rows gone the list would let go of the finger.
                     draggable = row.isFirstRun && layout.blockCount > 1 && (!pinned || lifted),
                     downloading = phone?.downloading?.invoke(group.id) == true,
@@ -177,13 +178,17 @@ internal fun QueueRow(
             menuOpen = true
         }
     }
-    CompositionLocalProvider(LocalRowSelection provides if (actions.orderPicks.active) null else selection) {
+    CompositionLocalProvider(
+        LocalRowSelection provides if (actions.orderPicks.active) null else selection,
+        LocalKeptOnlyThere provides actions.surface.onlyThere,
+    ) {
         Column(Modifier.groupPanel(place.takeUnless { drag?.isDragging == true })) {
             if (index == queue.currentIndex) {
                 NowPlayingLabel(
                     actions.surface.progress,
                     actions.surface.isPlaying.value,
-                    place,
+                    paused = !actions.surface.underWay.value && actions.surface.startingId != entry.item.item.id,
+                    place = place,
                     folded = place != null && collapsedGroupOf(entry, actions.groups::isCollapsed) != null,
                 )
             }
@@ -302,6 +307,7 @@ private fun RowGrip(drag: QueueRowDrag, id: String) =
 internal fun NowPlayingLabel(
     progressState: State<Float?>,
     isPlaying: Boolean,
+    paused: Boolean = !isPlaying,
     place: GroupPlace? = null,
     folded: Boolean = false,
 ) {
@@ -320,7 +326,14 @@ internal fun NowPlayingLabel(
             modifier = Modifier.size(EqualiserSize),
         )
         Text(
-            text = stringResource(if (folded) R.string.queue_now_playing_from_group else R.string.queue_now_playing),
+            text = stringResource(
+                when {
+                    folded && paused -> R.string.queue_paused_from_group
+                    folded -> R.string.queue_now_playing_from_group
+                    paused -> R.string.queue_group_paused_here
+                    else -> R.string.queue_now_playing
+                },
+            ),
             style = MaterialTheme.typography.labelMedium,
             color = ink,
             modifier = Modifier.padding(start = 8.dp),

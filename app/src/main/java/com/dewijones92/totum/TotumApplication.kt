@@ -24,6 +24,7 @@ import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.downloads.EmbeddedSubtitleWarmer
 import com.dewijones92.totum.exsurge.ExsurgeEvent
 import com.dewijones92.totum.exsurge.FlatPhoneNudge
+import com.dewijones92.totum.family.startFamilyControl
 import com.dewijones92.totum.groups.GroupNewsWorker
 import com.dewijones92.totum.groups.groupsOnOpening
 import com.dewijones92.totum.jobs.BackupCheckWorker
@@ -108,16 +109,8 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         startGapless(container) { container.networkHealth.now().metered }
         startCastScreens(container, this)
         startRemoteSession(container, this)
-        // Periodically check every subscription (both pillars) and notify on new content.
-        NewContentWorker.schedule(this)
-        NewUploadsWorker.schedule(this)
-        GroupNewsWorker.schedule(this)
-        QueueTidyWorker.schedule(this)
-        BackupCheckWorker.schedule(this)
-        TripWorker.schedule(this)
-        SavedPicturesWorker.schedule(this)
-        LabelsWorker.schedule(this)
-        MorningWorker.schedule(this)
+        startFamilyControl(container, screens.shown)
+        scheduleBackgroundWorkers()
         container.applicationScope.launch { container.groupNews.warm() }
         val metered = { container.networkHealth.now().metered }
         container.applicationScope.launch {
@@ -155,6 +148,19 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         warmTheEngineSoon()
         collectThePiPlaysSoon()
         if (warmEngineAfterLaunch) warmTheSubtitlesSoon()
+    }
+
+    private fun scheduleBackgroundWorkers() {
+        // Periodically check every subscription (both pillars) and notify on new content.
+        NewContentWorker.schedule(this)
+        NewUploadsWorker.schedule(this)
+        GroupNewsWorker.schedule(this)
+        QueueTidyWorker.schedule(this)
+        BackupCheckWorker.schedule(this)
+        TripWorker.schedule(this)
+        SavedPicturesWorker.schedule(this)
+        LabelsWorker.schedule(this)
+        MorningWorker.schedule(this)
     }
 
     private fun warmTheSubtitlesSoon() {

@@ -11,6 +11,7 @@ import com.dewijones92.totum.data.home.DeviceFacts
 import com.dewijones92.totum.data.home.DeviceMark
 import com.dewijones92.totum.data.home.KnownDevice
 import com.dewijones92.totum.data.home.SignedInDevice
+import com.dewijones92.totum.data.home.nameOr
 import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.jobs.agoText
@@ -23,8 +24,7 @@ import java.util.Locale
 /** What it is called on the page: the label it was given here, else the name it signed in with. */
 @Composable
 internal fun titleOf(device: SignedInDevice, mark: DeviceMark?): String {
-    val label = mark?.label.orEmpty()
-    val name = label.ifBlank { sentName(device) }
+    val name = mark.nameOr(sentName(device))
     val emoji = mark?.emoji.orEmpty()
     return when {
         emoji.isNotBlank() -> "$emoji $name"

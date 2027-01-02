@@ -6,8 +6,11 @@ import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
+import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.playingOnTheScreenOf
+import com.dewijones92.totum.data.targets.wouldWake
 import com.dewijones92.totum.domain.ItemShields
 
 /** Not an answer of the home server: the send was never made, because the device sleeps and is not to be woken. */
@@ -17,6 +20,18 @@ internal val HomeAnswer.No.leftAsleep: Boolean get() = httpCode == LEFT_ASLEEP
 
 /** What a device that was woken from away is on for. */
 enum class OnFor { NOTHING, SOMETHING, NOT_ON }
+
+/** By the last look at the devices, of which the TV that a stick is shown on is one. */
+internal fun List<TargetState>.onFor(id: String): OnFor {
+    val state = firstOrNull { it.target.id == id }
+    val screen = state?.shownOn?.let { tv -> firstOrNull { it.target.id == tv } } ?: state
+    return when {
+        state == null || state.power == TargetPower.ASLEEP || screen?.power == TargetPower.ASLEEP -> OnFor.NOT_ON
+        playingOnTheScreenOf(id).isNotEmpty() || state.starting -> OnFor.SOMETHING
+        state.wouldWake != null -> OnFor.NOT_ON
+        else -> OnFor.NOTHING
+    }
+}
 
 /** What came of the button on the notice about a device that was left on. */
 sealed interface OffFromTheNotice {

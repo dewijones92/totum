@@ -44,7 +44,8 @@ object TreatRules {
         else -> false
     }
 
-    fun canBeChosen(state: TargetState): Boolean = state.target.kind != TargetKind.PHONE && state.target.kind.hasPicture
+    fun canBeChosen(state: TargetState): Boolean =
+        state.target.kind !in NOT_FOR_TREATS && state.target.kind.hasPicture
 
     fun minutesLeft(leftMs: Long): Int = ((leftMs + MS_PER_MINUTE - 1) / MS_PER_MINUTE).toInt().coerceAtLeast(0)
 
@@ -67,6 +68,7 @@ object TreatRules {
             record.ask?.let { timerLeftMs(state, it) } != null
     }
 
+    private val NOT_FOR_TREATS = setOf(TargetKind.PHONE, TargetKind.OWN_DEVICE)
     private const val MS_PER_S = 1_000L
     private const val SECONDS_PER_MINUTE = 60
     private const val MS_PER_MINUTE = 60_000L

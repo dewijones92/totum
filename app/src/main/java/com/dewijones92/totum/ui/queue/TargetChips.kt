@@ -100,8 +100,8 @@ fun TargetChips(targets: TargetsRepository, modifier: Modifier = Modifier) {
     val scroll = rememberScrollState()
     Box(modifier) {
         Row(
-            modifier = Modifier.horizontalScroll(scroll).padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(scroll).padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             ColouredChip(
                 targets = targets,
@@ -317,11 +317,11 @@ internal fun TargetChip(
         shape = MaterialTheme.shapes.small,
         color = if (selected) colour.copy(alpha = SELECTED_ALPHA) else Color.Transparent,
         border = BorderStroke(if (selected) SELECTED_BORDER else IDLE_BORDER, colour),
-        modifier = modifier.testTag(CHIP_TAG).minimumInteractiveComponentSize(),
+        modifier = modifier.testTag(CHIP_TAG).minimumInteractiveComponentSize().widthIn(min = CHIP_MIN_WIDTH),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             modifier = Modifier
                 .combinedClickable(
                     role = role,
@@ -330,7 +330,7 @@ internal fun TargetChip(
                     onLongClickLabel = longClickLabel,
                 )
                 .semantics { if (role == Role.Tab) this.selected = selected }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 8.dp, vertical = 7.dp),
         ) {
             connection?.let { link ->
                 Box(Modifier.size(DOT).background(link.dotColour(), CircleShape).testTag(CHIP_DOT_TAG))
@@ -354,6 +354,7 @@ const val CHIPS_MORE_TAG = "target-chips-more"
 const val CHIP_DOT_TAG = "target-chip-dot"
 const val CHIP_DOING_TAG = "target-chip-doing"
 const val CHIP_TAG = "target-chip"
+private val CHIP_MIN_WIDTH = 48.dp
 private val CHIP_MAX_WIDTH = 220.dp
 private val CHIP_ROW_HEIGHT = 50.dp
 private val SELECTED_BORDER = 2.dp

@@ -545,3 +545,10 @@ older file back loses nothing: stop the container, replace the file, start it, a
 `POST /devices`, `/devices/tell` and `/devices/forget` on `totum-fetch`, behind the same `X-Totum-Token`. State is
 `devices/known.json` under the data directory (600): the last facts each device told, among them its address at home. `totum-auth`
 stays the only list of who is signed in. Look for `[devices] dewidebug` in `docker logs totum-fetch`; it says how many, never what.
+
+## Letters between a phone and a device it controls (2026-12-29, ADR 344)
+
+`POST /family/ask`, `/family/listen`, `/family/answer`, `/family/tell` and `/family/look` on `totum-fetch`, behind the same `X-Totum-Token`.
+Nothing is written to disk: a restart forgets it all, and each device tells again what it plays. The bodies are sealed for the two devices, so
+nothing here can read them. Look for `[family] dewidebug` in `docker logs totum-fetch`; it says between whom, how much and what came of it.
+A device waits up to 45 seconds in `/family/listen`, and no request is over 900 KB. A web server in front has to allow both.
