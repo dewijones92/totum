@@ -21,6 +21,7 @@
     <string name="part_home">Put on my home screen</string>
     <string name="part_home_locked">👶 Put on my home screen, locked as it opens</string>
     <string name="part_home_not">⚠️ This home screen takes no icons from apps.</string>
+    <string name="part_pin_button_description">Put %1$s on my home screen</string>
     <string name="part_unknown">🤷 This Totum has no such part. A newer one may have it.</string>
     <string name="part_not_here">📭 %1$s is not set up on this phone yet</string>
     <string name="part_shut">🔒 %1$s stays shut while the kid lock is on</string>

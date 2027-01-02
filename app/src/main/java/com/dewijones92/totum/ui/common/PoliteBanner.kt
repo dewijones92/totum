@@ -199,6 +199,7 @@ fun ShellBanners(
     TellOperationResults(container.operations, container.teller)
     val openPart = rememberPartOpener(container, PartWay.WHATS_NEW_CARD)
     WhatsNewCardHost(container.whatsNew, container.kidLock) { openPart(TotumPart.WHATS_NEW) }
+    CompanionAssetPromptHost(container)
     CheckForAnUpdateAtTheFront(container)
     Column(Modifier.heightIn(min = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())) {
         // The strip below shows the update coming in, with its Cancel: one place says it, never two (ADR 312).

@@ -19,7 +19,7 @@ class BackHandlerArchitectureTest {
             listOf(
                 "ClockActivity.kt", "FullPlayer.kt", "FullscreenControlsSheet.kt", "KidLockedStage.kt",
                 "KidsCornerStage.kt", "PadlockStage.kt", "PageBackHandler.kt", "RingActivity.kt",
-                "ShortsReelScreen.kt", "TakeoverActivity.kt", "TotumDialog.kt",
+                "ShortsReelScreen.kt", "SleepFarewellOverlay.kt", "TakeoverActivity.kt", "TotumDialog.kt",
             ),
             direct,
         )

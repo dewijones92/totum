@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.browser
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.browser.BrowserApp
 import com.dewijones92.totum.data.update.Release
+import com.dewijones92.totum.parts.PartPinButton
 import com.dewijones92.totum.parts.TotumPart
 import com.dewijones92.totum.ui.library.PartMenu
 import com.dewijones92.totum.update.UpdateInstall
@@ -77,15 +80,21 @@ internal fun BrowserTile(
                 )
                 .testTag(BROWSER_TILE_TAG),
         ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(stringResource(R.string.browser_tile), style = MaterialTheme.typography.titleMedium)
-                Line(if (isInstalled) stringResource(R.string.browser_tile_open) else getting ?: offerSays(newer))
-                if (isInstalled && newer != null) {
-                    Line(getting ?: stringResource(R.string.browser_tile_update))
-                    Button(onClick = onGet, modifier = Modifier.padding(top = 8.dp)) {
-                        Text(stringResource(R.string.browser_tile_update_button, newer.version.toString()))
+            Row(
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 16.dp, end = 4.dp),
+            ) {
+                Column(Modifier.weight(1f).padding(top = 4.dp)) {
+                    Text(stringResource(R.string.browser_tile), style = MaterialTheme.typography.titleMedium)
+                    Line(if (isInstalled) stringResource(R.string.browser_tile_open) else getting ?: offerSays(newer))
+                    if (isInstalled && newer != null) {
+                        Line(getting ?: stringResource(R.string.browser_tile_update))
+                        Button(onClick = onGet, modifier = Modifier.padding(top = 8.dp)) {
+                            Text(stringResource(R.string.browser_tile_update_button, newer.version.toString()))
+                        }
                     }
                 }
+                PartPinButton(TotumPart.BROWSER, tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
     }

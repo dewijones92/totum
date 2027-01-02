@@ -25,6 +25,7 @@ public object PreferenceFiles {
     /** The files a dump carries. One in neither list is left out; `EveryPreferenceFileIsClassifiedTest` names it. */
     public val KEPT: Set<String> = setOf(
         "bedtime_sleep_timer",
+        "companion_asset_prompts",
         "daily_alarms",
         "exsurge",
         "phone_media",

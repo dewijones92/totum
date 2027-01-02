@@ -27,7 +27,10 @@ class BrowserApp(
     val installer: AppUpdateInstaller,
     private val packageName: String = KidLockQuestion.BROWSER,
 ) {
-    val isInstalled: Boolean get() = versionOf(context, packageName) != NOT_INSTALLED
+    val installedVersion: String?
+        get() = versionOf(context, packageName).takeUnless { it == NOT_INSTALLED }
+
+    val isInstalled: Boolean get() = installedVersion != null
 
     private val looks = LooksForABrowser(check) { versionOf(context, packageName) }
 

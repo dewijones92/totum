@@ -218,6 +218,8 @@ import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.InMemoryGestureLockStore
 import com.dewijones92.totum.ui.queue.OrderPicksOfQueues
 import com.dewijones92.totum.update.AppUpdateInstaller
+import com.dewijones92.totum.update.CompanionAssetPrompts
+import com.dewijones92.totum.update.InMemoryCompanionAssetPromptStore
 import com.dewijones92.totum.update.WhatsNew
 import com.dewijones92.totum.uploads.InboxSources
 import com.dewijones92.totum.uploads.NewUploads
@@ -251,6 +253,11 @@ class FakeAppContainer(
     override val appUpdate: AppUpdateCheck = AppUpdateCheck("0.1.0-dev", { ReleaseLookup.Unavailable("fake") }),
     override val appInstaller: AppUpdateInstaller? = null,
     override val browser: BrowserApp? = null,
+    override val companionAssetPrompts: CompanionAssetPrompts = CompanionAssetPrompts(
+        assets = emptyList(),
+        store = InMemoryCompanionAssetPromptStore(),
+        checkOnLaunch = false,
+    ),
     override val whatsNew: WhatsNew? = null,
     override val homeReports: com.dewijones92.totum.diagnostics.HomeReports =
         com.dewijones92.totum.diagnostics.NoHomeReports,

@@ -3,7 +3,7 @@ title: The parts of Totum, each like its own app
 kind: feature
 status: built
 area: app
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # The parts of Totum, each like its own app
@@ -14,7 +14,7 @@ Decision: [ADR 342](../adr/0342-one-list-of-totums-parts-each-one-like-its-own-a
 
 - **Library → 🧰 Everything in Totum**: a round icon for every part, as many beside each other as fit. A part with news says it under its
   name: when the next timer ends or alarm rings, how many long ones are ready, that a trip is being got ready.
-- **Put on my home screen**: a long press on an icon there, or 📌 on the part's own page (the recorder's small dialog has none). The part
+- **Put on my home screen**: a long press on an icon in the grid, a visible add-to-home-screen icon button (`PartPinButton`, shown only when the launcher supports pinned shortcuts) or long press on Library card tiles (Browser, Kids' Corner, Downloads, Kid TV, Treat), or 📌 on the part's own page (the recorder's small dialog has none). The part
   gets an icon of its own on the phone's home screen. For the kids' corner there is a second one, "locked as it opens", which starts the
   games with the phone locked to them.
 - **From that icon** the part opens at once, above whatever Totum had open, and back leaves Totum; a page opened
@@ -42,7 +42,7 @@ wraps its content in `PartOnScreen(part)`, which gives the header its 📌.
 | The one way to open a part, and the refusals | `PartDoors`, `answerTo` |
 | Which page is asked for, and whether back leaves | `PartRequests`, `PartWay` |
 | The icon on the home screen | `HomeIconActivity`, `doorOf`, `HomeScreenShortcuts` |
-| 📌 on a page | `PartOnScreen`, shown by `BackHeader` |
+| 📌 on a page and Library card tiles | `PartOnScreen` (shown by `BackHeader`) and `PartPinButton` (`PartHomePinning` over `HomeScreenShortcuts`) |
 | The line under an icon | `PartNews` |
 | The grid | `ui/library/PartsGrid.kt` |
 
@@ -52,6 +52,7 @@ Logged under `parts`: which key was asked for, by which way, and whether it open
 
 `TotumPartTest` (the list), `EveryPartOpensTest` (every page from its key, the Library, the kid lock, pictures),
 `APartOpensLikeItsOwnAppTest` (icons and links with no page of Totum open), `TheBrowserIsAPartOfTotumTest`, `WhatThePartIconsLookLikeTest`,
+`LibraryTilePinButtonTest` (visible pin buttons on Library cards, screenshot `library-tile-pin.png`),
 `ASettingsSearchPickLandsOnItsRowTest`.
 
 Not checked: a real home screen, and how each one shapes and colours the icons.

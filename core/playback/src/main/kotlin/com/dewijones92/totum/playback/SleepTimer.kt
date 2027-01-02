@@ -48,6 +48,9 @@ public class SleepTimer(
     private val _cancellations = MutableSharedFlow<SleepTimerCancelled>(extraBufferCapacity = 1)
     public val cancellations: SharedFlow<SleepTimerCancelled> = _cancellations
 
+    private val _finished = MutableSharedFlow<SleepTimerFinished>(extraBufferCapacity = 1)
+    public val finished: SharedFlow<SleepTimerFinished> = _finished
+
     private var armedBy: Any? = null
     private var castBase: Float? = null
     private var noFadeLogged = false
@@ -79,17 +82,19 @@ public class SleepTimer(
                 fadeTo(remaining)
             }
             val atZero = controller.state.value
-            if (atZero?.hasEnded == true && endedFor < BETWEEN_ITEMS && movesOnByItself()) {
+            val stopped = if (atZero?.hasEnded == true && endedFor < BETWEEN_ITEMS && movesOnByItself()) {
                 stopWhatFollows(atZero, BETWEEN_ITEMS - endedFor, reasonsWhilePlaying)
             } else {
                 stopPlayback(atZero, "the countdown ended")
+                true
             }
             restoreVolume("the countdown ended")
             _state.value = SleepTimerState.Off
+            if (stopped) _finished.tryEmit(SleepTimerFinished("the countdown ended"))
         }
     }
 
-    private suspend fun stopWhatFollows(ended: PlaybackState, within: Duration, reasonsWhilePlaying: Int) {
+    private suspend fun stopWhatFollows(ended: PlaybackState, within: Duration, reasonsWhilePlaying: Int): Boolean {
         Diag.log(
             "sleep",
             "dewidebug the countdown ended between two items: ${ended.itemId.value} has ended and something may " +
@@ -99,16 +104,24 @@ public class SleepTimer(
         val settled = withTimeoutOrNull(within) {
             controller.state.first { it == null || it.itemId != ended.itemId || it.isPlaying }
         }
-        when {
-            settled == null -> stopPlayback(controller.state.value, "nothing followed ${ended.itemId.value}")
-            settled.isAnotherPlayThan(ended, reasonsWhilePlaying) && settled.startedByItself() ->
+        return when {
+            settled == null -> {
+                stopPlayback(controller.state.value, "nothing followed ${ended.itemId.value}")
+                true
+            }
+            settled.isAnotherPlayThan(ended, reasonsWhilePlaying) && settled.startedByItself() -> {
                 stopPlayback(settled, "the countdown ended just before this item started by itself")
-            else -> Diag.log(
-                "sleep",
-                "dewidebug sleep timer done, leaving ${settled.itemId.value} alone: a person started it after " +
-                    "${ended.itemId.value} ended [reason=${settled.playReason?.describe()} " +
-                    "reasonsGiven=${settled.reasonsGiven} whilePlaying=$reasonsWhilePlaying]",
-            )
+                true
+            }
+            else -> {
+                Diag.log(
+                    "sleep",
+                    "dewidebug sleep timer done, leaving ${settled.itemId.value} alone: a person started it after " +
+                        "${ended.itemId.value} ended [reason=${settled.playReason?.describe()} " +
+                        "reasonsGiven=${settled.reasonsGiven} whilePlaying=$reasonsWhilePlaying]",
+                )
+                false
+            }
         }
     }
 
@@ -206,6 +219,7 @@ public class SleepTimer(
                         armedBy = null
                         restoreVolume("the chapter ended")
                         _state.value = SleepTimerState.Off
+                        _finished.tryEmit(SleepTimerFinished("the chapter ended"))
                         job?.cancel()
                     }
                     is ChapterStopVerdict.Retarget -> retarget(itemId, verdict.end, state, owner) { armed = it }
@@ -260,6 +274,7 @@ public class SleepTimer(
         if (stopsAfter != itemId) return false
         Diag.log("sleep", "dewidebug sleep timer fires: $itemId ended and the timer was set to stop after it")
         disarm()
+        _finished.tryEmit(SleepTimerFinished("item ${itemId.value} ended"))
         return true
     }
 
@@ -384,6 +399,8 @@ public class SleepTimer(
 }
 
 public data class SleepTimerCancelled(val owner: Any?)
+
+public data class SleepTimerFinished(val reason: String)
 
 /** Whether a sleep timer is running, and how long is left. */
 public sealed interface SleepTimerState {
