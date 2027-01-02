@@ -39,6 +39,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("LargeClass")
 class SharedMetadataRepairTest {
     private val id = MediaItemId("4kKd9-vCPts")
     private val url = HttpUrl.of("https://www.youtube.com/watch?v=${id.value}")

@@ -198,7 +198,7 @@ class LongOnes(
 
     private suspend fun fillMissingViews(why: String, round: Round) {
         val missing = round.pick.chosen.filter {
-            it.pillar == MediaKind.VIDEO && it.viewsText == null && it.id !in knownViews
+            it.pillar == MediaKind.VIDEO && it.viewsText == null && !knownViews.containsKey(it.id)
         }
         if (missing.isEmpty() || !unmetered()) return
         var learned = 0
