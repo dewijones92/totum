@@ -19,6 +19,9 @@ public sealed interface RelatedResult {
         val publishedOn: java.time.LocalDate? = null,
         val viewsText: String? = null,
         val publishedAgo: String? = null,
+        val title: String? = null,
+        val author: String? = null,
+        val channelId: String? = null,
     ) : RelatedResult
     public data class Failure(val detail: String) : RelatedResult
 }

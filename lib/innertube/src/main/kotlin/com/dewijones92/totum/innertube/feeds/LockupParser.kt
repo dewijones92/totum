@@ -2,6 +2,8 @@ package com.dewijones92.totum.innertube.feeds
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
+import com.dewijones92.totum.common.formatViewCount
+import com.dewijones92.totum.common.viewCountFromLongText
 import com.dewijones92.totum.innertube.browse.Badges
 import com.dewijones92.totum.innertube.browse.Continuations
 import com.dewijones92.totum.innertube.playlists.Playlist
@@ -67,6 +69,11 @@ internal object LockupParser {
         collect(root, "shortsLockupViewModel") { short ->
             short.toShort()?.let { out.putIfAbsent(it.videoId, it) }
         }
+        collect(root, "lockupViewModel") { lockup ->
+            if (lockup.stringAt("contentType") == SHORTS_CONTENT_TYPE) {
+                lockup.toFeedVideo()?.let { out.putIfAbsent(it.videoId, it) }
+            }
+        }
         return out.values.toList()
     }
 
@@ -131,23 +138,63 @@ internal object LockupParser {
         val watchUrl = FeedVideo.watchUrlFor(videoId) ?: return null
         val overlay = this["overlayMetadata"] as? JsonObject
         val title = (overlay?.get("primaryText") as? JsonObject)?.stringAt("content") ?: return null
+        val accessibility = stringAt("accessibilityText")
+        val secondary = (overlay?.get("secondaryText") as? JsonObject)?.stringAt("content")
+        val thumbnail = (this["thumbnailViewModel"] as? JsonObject)?.let { outer ->
+            outer.bestThumbnailUrlFromImage()
+                ?: (outer["thumbnailViewModel"] as? JsonObject)?.bestThumbnailUrlFromImage()
+        } ?: reelThumbnailUrl()
         return FeedVideo(
             videoId = videoId,
             title = title,
-            // The author is the CALLER's to fill in: a Shorts tile carries none, and the only
-            // request that returns these is for one channel, so whoever asked already knows.
             author = null,
             durationSeconds = null,
-            thumbnailUrl = (this["thumbnailViewModel"] as? JsonObject)?.bestThumbnailUrlFromImage(),
+            thumbnailUrl = thumbnail,
             watchUrl = watchUrl,
             kind = FeedVideo.Kind.SHORT,
-            publishedText = null,
-            // "3.8K views", already in the shape every other row uses. Without it a Short in a
-            // feed of videos has nothing under its title at all, which reads as broken rather
-            // than as brief.
-            viewsText = (overlay?.get("secondaryText") as? JsonObject)?.stringAt("content"),
+            publishedText = accessibility?.publishedFromAccessibility(),
+            viewsText = secondary?.takeIf { it.looksLikeViews() } ?: accessibility?.viewsFromAccessibility(),
         )
     }
+
+    private fun JsonObject.reelThumbnailUrl(): HttpUrl? {
+        var found: HttpUrl? = null
+        collect(this, "reelWatchEndpoint") { ep ->
+            if (found != null) return@collect
+            val thumbs = (ep["thumbnail"] as? JsonObject)?.get("thumbnails") as? JsonArray ?: return@collect
+            found = (thumbs.lastOrNull() as? JsonObject)?.stringAt("url")?.let(HttpUrl::parse)
+        }
+        return found
+    }
+
+    private fun String.viewsFromAccessibility(): String? {
+        if (NO_VIEWS_A11Y.containsMatchIn(this)) return "No views"
+        COMPACT_VIEWS_A11Y.find(this)?.let { match ->
+            val number = match.groupValues[1]
+            val suffix = when (match.groupValues[2].lowercase()) {
+                "thousand", "k" -> "K"
+                "million", "m" -> "M"
+                "billion", "b" -> "B"
+                else -> ""
+            }
+            return "$number$suffix views"
+        }
+        return EXACT_VIEWS_A11Y.find(this)?.value?.let(::viewCountFromLongText)?.let(::formatViewCount)
+    }
+
+    private fun String.publishedFromAccessibility(): String? =
+        PUBLISHED_A11Y.find(this)?.value
+
+    private val NO_VIEWS_A11Y = Regex("""\bno views\b""", RegexOption.IGNORE_CASE)
+    private val COMPACT_VIEWS_A11Y = Regex(
+        """(\d+(?:\.\d+)?)\s*(thousand|million|billion|[KMB])\s+views?\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val EXACT_VIEWS_A11Y = Regex("""\b\d[\d,]*\s+views?\b""", RegexOption.IGNORE_CASE)
+    private val PUBLISHED_A11Y = Regex(
+        """\b\d+\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s+ago\b""",
+        RegexOption.IGNORE_CASE,
+    )
 
     private fun JsonObject.toPlaylist(): Playlist? {
         val playlistId = stringAt("contentId") ?: return null

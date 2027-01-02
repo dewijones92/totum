@@ -20,6 +20,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.Instant
+import kotlin.time.Duration.Companion.minutes
 
 class GroupFeedKeptListsTest {
 
@@ -243,6 +244,57 @@ class GroupFeedKeptListsTest {
         assertEquals(shown.map { it.id }, back?.map { it.id })
         val dates = shown.map { it.publishedAt!! }
         assertEquals(dates.sortedDescending(), dates)
+    }
+
+    @Test
+    fun `background fetched items are persisted immediately and preserve richer cached fields`() = runTest {
+        val file = folder.root.resolve("group-feed.json")
+        val existingWithLength = item("old video", channel.id, "2026-07-01T00:00:00Z").copy(
+            duration = 15.minutes,
+            viewsText = "12K views",
+        )
+        reads[channel.id] = { listOf(existingWithLength) }
+        reads[podcast.id] = { listOf(item("new episode", podcast.id, "2026-07-29T00:00:00Z")) }
+        val feed = feedOver(file)
+        feed.itemsFor(group)
+
+        val freshFromRss = item("brand new", SourceId("https://www.youtube.com/channel/UCaaa"), "2026-08-02T00:00:00Z")
+        val updatedOldFromRss = item(
+            "old video",
+            SourceId("https://www.youtube.com/channel/UCaaa"),
+            "2026-07-01T00:00:00Z",
+        )
+        feed.mergeFetched(
+            group,
+            mapOf(
+                channel.id to listOf(freshFromRss, updatedOldFromRss),
+                podcast.id to null,
+            ),
+        )
+
+        val reopened = feedOver(file).lastKnown(group)!!
+        assertEquals(listOf("brand new", "new episode", "old video"), reopened.map { it.title })
+        assertEquals(channel.id, reopened.first().sourceId)
+        assertEquals(15.minutes, reopened.last().duration)
+        assertEquals("12K views", reopened.last().viewsText)
+    }
+
+    @Test
+    fun `refresh preserves cached publish dates when a channel RSS feed returns 503`() = runTest {
+        healthy()
+        val file = folder.root.resolve("group-feed.json")
+        val feed = feedOver(file)
+        feed.itemsFor(group)
+
+        reads[channel.id] = {
+            listOf(item("old video", channel.id, "2026-07-01T00:00:00Z").copy(publishedAt = null))
+        }
+        reads[podcast.id] = { throw GroupMemberUnreadable("HTTP 503") }
+        feed.itemsFor(group)
+
+        val kept = feedOver(file).lastKnown(group)!!
+        assertEquals(listOf("new episode", "old video"), kept.map { it.title })
+        assertEquals(Instant.parse("2026-07-01T00:00:00Z"), kept.last().publishedAt)
     }
 
     private companion object {

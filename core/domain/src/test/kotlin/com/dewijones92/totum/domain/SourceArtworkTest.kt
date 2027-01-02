@@ -55,6 +55,24 @@ class SourceArtworkTest {
     }
 
     @Test
+    fun `a youtube video with no thumbnail derives its hqdefault thumbnail`() {
+        val shared = MediaItem(
+            id = MediaItemId("abc123DEF_0"),
+            sourceId = SourceId("shared"),
+            title = "YouTube video abc123DEF_0",
+            publishedAt = null,
+            duration = null,
+            mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=abc123DEF_0"),
+            thumbnailUrl = null,
+        )
+
+        assertEquals(
+            "https://i.ytimg.com/vi/abc123DEF_0/hqdefault.jpg",
+            shared.withArtworkFrom(emptyMap()).thumbnailUrl?.value,
+        )
+    }
+
+    @Test
     fun `a source knows its pillar`() {
         assertEquals(MediaKind.PODCAST, show.pillar)
         assertEquals(MediaKind.VIDEO, channel.pillar)

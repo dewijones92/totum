@@ -154,12 +154,101 @@ class ToldDownloadTest {
             duration = null,
             mediaUrl = url?.let(HttpUrl::of),
         )
-        fun kind(item: MediaItem) = running.kind(DownloadFacts(soundOnly = false), item.toldPillar)
+        fun kind(item: MediaItem, facts: DownloadFacts? = DownloadFacts(soundOnly = false)) =
+            running.kind(facts, item.toldPillar)
 
-        assertNull(kind(item("torrent:aaa:1", "torrents", "https://home.test/aaa/1")))
-        assertNull(kind(item("jellyfin:aaa", "jellyfin:films", "https://home.test/aaa")))
+        val torrent = item("torrent:aaa:1", "torrents", "https://home.test/aaa/1")
+        val jellyfin = item("jellyfin:aaa", "jellyfin:films", "https://home.test/aaa")
+
+        assertNull(torrent.toldPillar)
+        assertNull(jellyfin.toldPillar)
+        assertEquals(FetchedKind.FILM_ASKED, kind(torrent))
+        assertEquals(FetchedKind.SOUND_ASKED, kind(torrent, DownloadFacts(soundOnly = true)))
+        assertNull(kind(torrent, null))
+        assertEquals(FetchedKind.FILM_ASKED, kind(jellyfin))
         assertEquals(FetchedKind.FILM_ASKED, kind(item("a", "yt", null)))
         assertEquals(FetchedKind.EPISODE, kind(item("b", "feed", "https://feed.test/b.mp3")))
+    }
+
+    @Test
+    fun `an in-progress Pi download with null pillar still tells kind, requested height, size and source`() {
+        val torrentItem = MediaItem(
+            id = MediaItemId("torrent:aaa:1"),
+            sourceId = SourceId("torrents"),
+            title = "Example Film",
+            publishedAt = null,
+            duration = null,
+            author = "Example Studio",
+            mediaUrl = HttpUrl.of("https://home.test/aaa/1"),
+        )
+        val facts = DownloadFacts(
+            askedBy = AskedBy.A_PERSON,
+            beganAtMs = 1_000L,
+            endedAtMs = null,
+            soundOnly = false,
+            mostHeight = 1080,
+            came = null,
+        )
+        val job = HomeJob(
+            id = torrentItem.id.value,
+            item = BackupItem(
+                torrentItem.id.value,
+                torrentItem.sourceId.value,
+                torrentItem.title,
+                author = torrentItem.author,
+                contentKind = "STANDARD",
+                playbackType = "PODCAST",
+            ),
+            state = HomeJobState.DOWNLOADING,
+            audioOnly = false,
+            bytes = 120_000_000L,
+            totalBytes = 500_000_000L,
+            facts = facts.kept(),
+        )
+
+        val told = job.told(torrentItem.toldPillar)
+
+        assertNull(told.pillar)
+        assertEquals(TransferPlace.PI, told.place)
+        assertEquals(FetchedKind.FILM_ASKED, told.kind)
+        assertEquals(1080, told.askedHeight)
+        assertEquals(120_000_000L, told.bytes)
+        assertEquals(500_000_000L, told.wholeBytes)
+        assertTrue(FactLine.NotKnownYet in told.lines())
+        assertEquals(
+            DownloadSource(DownloadSourceKind.TORRENT, "Example Studio"),
+            downloadSourceOf(torrentItem, told.pillar),
+        )
+    }
+
+    @Test
+    fun `downloadSourceOf classifies YouTube, podcast, torrent and Jellyfin items`() {
+        fun media(id: String, source: String, url: String?, author: String? = null) = MediaItem(
+            MediaItemId(id),
+            SourceId(source),
+            "Example",
+            publishedAt = null,
+            duration = null,
+            author = author,
+            mediaUrl = url?.let(HttpUrl::of),
+        )
+
+        val video = media("abc123DEF_0", "yt", "https://www.youtube.com/watch?v=abc123DEF_0", "Example Channel")
+        val podcast = media("ep1", "feed", "https://feed.test/ep1.mp3", "Example Show")
+        val jellyfin = media("jellyfin:item1", "jellyfin:films", "https://home.test/item1", "Library")
+
+        assertEquals(
+            DownloadSource(DownloadSourceKind.YOUTUBE, "Example Channel"),
+            downloadSourceOf(video, video.toldPillar),
+        )
+        assertEquals(
+            DownloadSource(DownloadSourceKind.PODCAST, "Example Show"),
+            downloadSourceOf(podcast, podcast.toldPillar),
+        )
+        assertEquals(
+            DownloadSource(DownloadSourceKind.JELLYFIN, "Library"),
+            downloadSourceOf(jellyfin, jellyfin.toldPillar),
+        )
     }
 
     @Test

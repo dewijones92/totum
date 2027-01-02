@@ -9,6 +9,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.common.PageToken
+import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.append
 import com.dewijones92.totum.common.isYouTubeChannelId
 import com.dewijones92.totum.data.channel.ChannelRepository
@@ -33,6 +34,9 @@ import com.dewijones92.totum.innertube.channel.ChannelVideos
 import com.dewijones92.totum.innertube.channel.YouTubeChannel
 import com.dewijones92.totum.innertube.playlists.Playlist
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.WatchFacts
+import com.dewijones92.totum.queue.learning
+import com.dewijones92.totum.queue.watchFactsOf
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.common.toMediaItemPage
 import com.dewijones92.totum.ui.group.GroupActions
@@ -40,6 +44,9 @@ import com.dewijones92.totum.video.AccountSubscriptions
 import com.dewijones92.totum.video.ChannelAccountProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +54,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.TimeSource
 
 /**
@@ -81,6 +89,7 @@ class ChannelViewModel(
         val fallback: ChannelRepository,
         val accountProgress: suspend (ChannelAccountProgress.Ask) -> PageToken?,
         val streamsListed: suspend (List<MediaItem>) -> Unit = {},
+        val watchFacts: suspend (MediaItemId) -> WatchFacts? = { null },
     )
 
     enum class Tab { VIDEOS, SHORTS, LIVE, PLAYLISTS, SEARCH }
@@ -157,6 +166,8 @@ class ChannelViewModel(
     private val accountNext = mutableMapOf<ChannelAccountProgress.Part, PageToken>()
 
     private val accountReads = mutableMapOf<ChannelAccountProgress.Part, Job>()
+
+    private val enrichedShorts = mutableSetOf<MediaItemId>()
 
     val uiState: StateFlow<UiState> = combine(
         content,
@@ -433,7 +444,13 @@ class ChannelViewModel(
         }
     }
 
-    private fun <T> reload(lens: TabLens<T>, refreshing: Boolean, route: String, fetch: suspend () -> Page<T>?): Job? {
+    private fun <T> reload(
+        lens: TabLens<T>,
+        refreshing: Boolean,
+        route: String,
+        onLoaded: (List<T>) -> Unit = {},
+        fetch: suspend () -> Page<T>?,
+    ): Job? {
         val name = lens.tab.name.lowercase()
         if (lens.state(content.value).loading) {
             Diag.log("channel", "\"${source.title}\" $name already loading; not starting another")
@@ -458,6 +475,7 @@ class ChannelViewModel(
                     TabState(loaded = true, error = page == null, items = page?.items.orEmpty(), next = page?.next),
                 )
             }
+            page?.items?.let(onLoaded)
         }
     }
 
@@ -479,11 +497,56 @@ class ChannelViewModel(
         }
 
     private fun loadShorts(refreshing: Boolean) {
-        reload(shortsTab, refreshing, "InnerTube") {
+        reload(shortsTab, refreshing, "InnerTube", onLoaded = ::enrichShorts) {
             idOnceLookedUp("shorts")?.let { id ->
                 readAccountProgress(ChannelAccountProgress.Part.SHORTS)
                 videoPage(reader.innerTube.shorts(id))
             }
+        }
+    }
+
+    private fun enrichShorts(items: List<MediaItem>) {
+        val missing = items
+            .filter {
+                it.id !in enrichedShorts &&
+                    ((it.publishedAt == null && it.publishedText == null) || it.viewsText == null)
+            }
+            .take(SHORTS_ENRICH_LIMIT)
+        if (missing.isEmpty()) return
+        enrichedShorts += missing.map { it.id }
+        viewModelScope.launch {
+            var dates = 0
+            var views = 0
+            missing.chunked(SHORTS_ENRICH_BATCH).forEach { batch ->
+                val learned = withContext(PoliteGate.background()) {
+                    coroutineScope {
+                        batch.map { item ->
+                            async {
+                                val facts = runCatching { reader.watchFacts(item.id) }
+                                    .onFailure { if (it is CancellationException) throw it }
+                                    .getOrNull()
+                                facts?.let { item.id to it }
+                            }
+                        }.awaitAll().filterNotNull().toMap()
+                    }
+                }
+                if (learned.isEmpty()) return@forEach
+                content.update { c ->
+                    val updated = c.shorts.items.map { item ->
+                        val facts = learned[item.id] ?: return@map item
+                        val next = item.learning(facts)
+                        if (next.publishedAt != item.publishedAt) dates++
+                        if (next.viewsText != item.viewsText) views++
+                        next
+                    }
+                    c.copy(shorts = c.shorts.copy(items = updated))
+                }
+            }
+            Diag.log(
+                "channel",
+                "dewidebug \"${source.title}\" shorts enriched: " +
+                    "$dates date(s), $views view count(s) of ${missing.size}",
+            )
         }
     }
 
@@ -524,7 +587,7 @@ class ChannelViewModel(
                 readMoreAccountProgress(ChannelAccountProgress.Part.UPLOADS)
                 videoPage(reader.innerTube.videos(id, after))
             }
-            Tab.SHORTS -> pageMore(shortsTab) { after ->
+            Tab.SHORTS -> pageMore(shortsTab, onLoaded = ::enrichShorts) { after ->
                 readMoreAccountProgress(ChannelAccountProgress.Part.SHORTS)
                 videoPage(reader.innerTube.shorts(id, after))
             }
@@ -549,7 +612,11 @@ class ChannelViewModel(
      * read and which call they make, so those are the parameters and nothing else is
      * duplicated.
      */
-    private fun <T> pageMore(lens: TabLens<T>, fetch: suspend (PageToken) -> Page<T>?) {
+    private fun <T> pageMore(
+        lens: TabLens<T>,
+        onLoaded: (List<T>) -> Unit = {},
+        fetch: suspend (PageToken) -> Page<T>?,
+    ) {
         val state = lens.state
         val update = lens.update
         val current = state(content.value)
@@ -579,6 +646,7 @@ class ChannelViewModel(
                 }
                 update(c, merged)
             }
+            fetched?.items?.let(onLoaded)
         }
     }
 
@@ -604,6 +672,8 @@ class ChannelViewModel(
         private const val STOP_TIMEOUT_MILLIS = 5_000L
         private const val TAB_STALE_AFTER_MS = 5 * 60_000L
         private const val MILLIS_PER_SECOND = 1_000L
+        private const val SHORTS_ENRICH_LIMIT = 20
+        private const val SHORTS_ENRICH_BATCH = 4
 
         fun factory(container: AppContainer, source: MediaSource.VideoChannel): ViewModelProvider.Factory =
             viewModelFactory {
@@ -617,6 +687,7 @@ class ChannelViewModel(
                             streamsListed = { items ->
                                 container.longOnes?.noteLiveStreams(items.map { it.id.value }, "Live tab")
                             },
+                            watchFacts = { id -> container.youTubeRelated.watchFactsOf(id) },
                         ),
                         queue = container.playbackQueue,
                         accountSubscriptions = container.accountSubscriptions,

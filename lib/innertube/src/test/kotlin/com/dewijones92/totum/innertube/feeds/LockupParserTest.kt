@@ -139,4 +139,21 @@ class LockupParserTest {
         assertEquals("24K views", video.viewsText)
         assertEquals(null, video.author)
     }
+
+    @Test
+    fun `a Shorts tile reads views from accessibilityText when secondaryText is absent and reads nested thumbnail`() {
+        val json = """{"contents":[{"shortsLockupViewModel":{
+            "accessibilityText":"Quick Demo, 1.5 million views - play Short",
+            "onTap":{"innertubeCommand":{"reelWatchEndpoint":{"videoId":"abc123DEF_0"}}},
+            "overlayMetadata":{"primaryText":{"content":"Quick Demo"}},
+            "thumbnailViewModel":{"thumbnailViewModel":{"image":{"sources":[
+                {"url":"https://i.ytimg.com/vi/abc123DEF_0/oar2.jpg"}
+            ]}}}
+        }}]}"""
+
+        val short = LockupParser.shorts(json).items.single()
+
+        assertEquals("1.5M views", short.viewsText)
+        assertEquals("https://i.ytimg.com/vi/abc123DEF_0/oar2.jpg", short.thumbnailUrl?.value)
+    }
 }

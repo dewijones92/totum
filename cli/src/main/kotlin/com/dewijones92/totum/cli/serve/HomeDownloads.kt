@@ -31,6 +31,7 @@ import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.sponsorblock.SponsorBlockSegmentSource
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.transcript.TranscriptLoader
+import com.dewijones92.totum.domain.DownloadFacts
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
@@ -311,7 +312,11 @@ internal class HomeDownloads(
         finished.keepOnly(records.mapNotNullTo(HashSet()) { (it.state as? DownloadState.Downloaded)?.localPath })
         return records.map { record ->
             val id = record.item.item.id
-            record.toJob(plans[id], finished).copy(facts = facts[id]?.kept())
+            val stateCame = (record.state as? DownloadState.Downloading)?.came
+            val mergedFacts = facts[id]?.let { existing ->
+                if (existing.came == null && stateCame != null) existing.copy(came = stateCame) else existing
+            } ?: stateCame?.let { DownloadFacts(came = it) }
+            record.toJob(plans[id], finished).copy(facts = mergedFacts?.kept())
         }
     }
 

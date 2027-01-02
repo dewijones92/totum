@@ -18,6 +18,8 @@ import com.dewijones92.totum.domain.TransferPhase
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.TriesSoFar
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.domain.isJellyfin
+import com.dewijones92.totum.domain.isTorrent
 import com.dewijones92.totum.domain.keptOnTheHomeServer
 import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.plainName
@@ -26,6 +28,22 @@ import kotlin.math.abs
 
 /** What a download fetches. Until the file is known there is only what was asked for, and it is told as that. */
 enum class FetchedKind { SOUND, FILM, FILM_FOR_ITS_SOUND, EPISODE, SOUND_ASKED, FILM_ASKED }
+
+/** Where a downloaded item came from, shown in its details sheet even when [ToldDownload.pillar] is null. */
+enum class DownloadSourceKind { YOUTUBE, PODCAST, TORRENT, JELLYFIN }
+
+data class DownloadSource(val kind: DownloadSourceKind, val name: String? = null)
+
+fun downloadSourceOf(item: MediaItem, pillar: MediaKind?): DownloadSource? {
+    val kind = when {
+        item.isTorrent -> DownloadSourceKind.TORRENT
+        item.isJellyfin -> DownloadSourceKind.JELLYFIN
+        pillar == MediaKind.PODCAST -> DownloadSourceKind.PODCAST
+        pillar == MediaKind.VIDEO -> DownloadSourceKind.YOUTUBE
+        else -> null
+    } ?: return null
+    return DownloadSource(kind, item.author?.takeIf { it.isNotBlank() })
+}
 
 /**
  * One download as every page and the notification tell it: from the phone's own list, or from the Pi's (ADR 346).
@@ -46,7 +64,6 @@ data class ToldDownload(
 
     val kind: FetchedKind?
         get() = when {
-            pillar == null -> null
             pillar == MediaKind.PODCAST -> FetchedKind.EPISODE
             facts.came?.format?.carries == Carries.SOUND -> FetchedKind.SOUND
             facts.came != null -> if (facts.soundOnly == true) FetchedKind.FILM_FOR_ITS_SOUND else FetchedKind.FILM
@@ -123,7 +140,7 @@ sealed interface FactLine {
 fun ToldDownload.lines(freeBytes: Long? = null): List<FactLine> = buildList {
     fault?.let { add(FactLine.Fault(it)) }
     transfer?.takeIf { it.hold != null || it.phase == TransferPhase.WAITING }?.let { add(FactLine.Waits(it)) }
-    if (facts.came == null && transfer != null && pillar == MediaKind.VIDEO) add(FactLine.NotKnownYet)
+    if (facts.came == null && transfer != null && pillar != MediaKind.PODCAST) add(FactLine.NotKnownYet)
     addAll(fileLines())
     addAll(whoAndWhen())
     facts.wifiOnly?.takeIf { transfer != null || fault != null }?.let { add(FactLine.Network(it)) }

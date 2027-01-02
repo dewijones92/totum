@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.backup.drive.BackupCopies
+import com.dewijones92.totum.backup.drive.BackupPlace
 import com.dewijones92.totum.backup.drive.DRIVE_BACKUP_KEY
 import com.dewijones92.totum.backup.drive.DRIVE_RESTORE_KEY
 import com.dewijones92.totum.backup.drive.DriveBackup
@@ -82,7 +83,11 @@ fun DriveBackupRow(
         backUp("location chosen in Settings")
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag(DRIVE_BACKUP_TAG)) {
-        Text(stringResource(R.string.drive_backup_title), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(if (onlyHere) R.string.drive_backup_title_phone else R.string.drive_backup_title),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        if (!notSetUp) BackupDestinationSummary(place, onlyHere)
         Text(
             statusText(status),
             style = MaterialTheme.typography.bodySmall,
@@ -96,13 +101,6 @@ fun DriveBackupRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        if (onlyHere) {
-            Text(
-                stringResource(R.string.drive_backup_only_on_this_phone),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
         }
         restored?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         FlowRow {
@@ -185,6 +183,42 @@ private fun RestoreDialog(
         },
         confirmButton = { TextButton(onClick = onClosed) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+@Composable
+private fun BackupDestinationSummary(place: BackupPlace?, onlyHere: Boolean) {
+    place?.let { current ->
+        Text(
+            text = backupPlaceLabel(current),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (onlyHere) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        )
+    }
+    if (onlyHere) {
+        Text(
+            stringResource(R.string.drive_backup_only_on_this_phone),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        Text(
+            stringResource(R.string.drive_backup_phone_not_drive_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun backupPlaceLabel(place: BackupPlace): String {
+    val res = backupPlaceLabelRes(place.kind)
+    return if (place.kind == BackupPlace.Kind.OTHER_APP) stringResource(res, place.words) else stringResource(res)
+}
+
+internal fun backupPlaceLabelRes(kind: BackupPlace.Kind): Int = when (kind) {
+    BackupPlace.Kind.DRIVE -> R.string.drive_backup_place_drive
+    BackupPlace.Kind.PHONE -> R.string.drive_backup_place_phone
+    BackupPlace.Kind.REMOVABLE -> R.string.drive_backup_place_removable
+    BackupPlace.Kind.OTHER_APP -> R.string.drive_backup_place_other
 }
 
 @Composable

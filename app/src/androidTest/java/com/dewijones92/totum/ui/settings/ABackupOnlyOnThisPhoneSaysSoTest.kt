@@ -50,7 +50,9 @@ class ABackupOnlyOnThisPhoneSaysSoTest {
         val drive = backupTo("content://com.android.externalstorage.documents/tree/primary%3ATotum", isFolder = true)
         composeTestRule.setContent { TotumTheme { DriveBackupRow(drive) } }
 
+        composeTestRule.onNodeWithText(PHONE_PLACE).assertExists()
         composeTestRule.onNodeWithText(WARNING).assertExists()
+        composeTestRule.onNodeWithText(PHONE_HINT).assertExists()
         composeTestRule.onNodeWithText(ONE_FILE).assertExists()
         TestShots.take("backup-only-on-this-phone")
     }
@@ -60,12 +62,19 @@ class ABackupOnlyOnThisPhoneSaysSoTest {
         val drive = backupTo("content://com.google.android.apps.docs.storage/document/x", isFolder = false)
         composeTestRule.setContent { TotumTheme { DriveBackupRow(drive) } }
 
+        composeTestRule.onNodeWithText(DRIVE_PLACE).assertExists()
         composeTestRule.onNodeWithText(WARNING).assertDoesNotExist()
+        composeTestRule.onNodeWithText(PHONE_HINT).assertDoesNotExist()
         composeTestRule.onNodeWithText(ONE_FILE).assertDoesNotExist()
     }
 
     private companion object {
+        const val DRIVE_PLACE = "☁️ Saving to Google Drive"
+        const val PHONE_PLACE = "📱 Saving to This phone"
         const val WARNING = "⚠️ This backup is only on this phone"
+        const val PHONE_HINT =
+            "ℹ️ Saved on phone storage only — it won't appear in Google Drive " +
+                "unless you choose a Drive file or folder."
         const val ONE_FILE = "Use one Drive file"
     }
 }

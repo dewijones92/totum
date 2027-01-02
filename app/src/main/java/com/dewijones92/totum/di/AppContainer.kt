@@ -1351,6 +1351,7 @@ class DefaultAppContainer(
             latest = latestUploads::of,
             notify = groupNewsNotify(),
             muted = { group -> group.id.value in appPreferences.settings.value.quietGroups },
+            onRead = groupFeed::mergeFetched,
         )
     }
 

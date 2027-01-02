@@ -6,6 +6,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.SourceGroupId
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.jobs.foundInWords
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,7 @@ class GroupNews(
     private val notify: (SourceGroup, MediaItem) -> Boolean,
     private val clock: () -> Instant = Instant::now,
     private val muted: (SourceGroup) -> Boolean = { false },
+    private val onRead: suspend (SourceGroup, Map<SourceId, List<MediaItem>?>) -> Unit = { _, _ -> },
 ) {
     private val lock = Mutex()
     private val _states = MutableStateFlow<Map<String, GroupNewsState>>(emptyMap())
@@ -123,6 +125,12 @@ class GroupNews(
         val read = withContext(PoliteGate.background()) {
             group.members.associate { member -> member.id.value to readOrNull(member) }
         }
+        val byMember = group.members.associate { member -> member.id to read[member.id.value] }
+        runCatching { onRead(group, byMember) }
+            .onFailure { failure ->
+                if (failure is CancellationException) throw failure
+                Diag.warn(TAG, "\"${group.name}\": newly fetched items could not be persisted", failure)
+            }
         return lock.withLock { settle(group, read) }
     }
 

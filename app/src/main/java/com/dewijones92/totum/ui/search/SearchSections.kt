@@ -117,10 +117,8 @@ internal fun <T> LazyListScope.hitSection(
     hidden?.let { message -> item { message() } }
     items(items.size) { index -> row(items[index]) }
     if (stillWaitingFor.isNotEmpty()) {
-        item {
-            SectionMessage(stringResource(R.string.search_still_waiting, stillWaitingFor.joinToString()))
-            SectionSearching()
-        }
+        item { SectionMessage(stringResource(R.string.search_still_waiting, stillWaitingFor.joinToString())) }
+        item { SectionSearching() }
     }
 }
 

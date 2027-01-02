@@ -8,6 +8,7 @@ import com.dewijones92.totum.common.canonicalWatchUrl
 import com.dewijones92.totum.common.isYouTubeChannelId
 import com.dewijones92.totum.common.isYouTubeShortLink
 import com.dewijones92.totum.common.youTubeChannelUrl
+import com.dewijones92.totum.common.youTubeThumbnailUrl
 import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -158,6 +159,7 @@ internal fun placeholderFor(url: HttpUrl, sourceId: SourceId): MediaItem? = url.
         title = placeholderTitleFor(MediaItemId(id)),
         publishedAt = null,
         duration = null,
+        thumbnailUrl = youTubeThumbnailUrl(id),
         mediaUrl = url,
     )
 }

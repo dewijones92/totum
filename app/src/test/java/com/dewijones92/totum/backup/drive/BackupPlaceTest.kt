@@ -1,5 +1,7 @@
 package com.dewijones92.totum.backup.drive
 
+import com.dewijones92.totum.R
+import com.dewijones92.totum.ui.settings.backupPlaceLabelRes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,5 +66,13 @@ class BackupPlaceTest {
                 "[an address of com.android.externalstorage.documents] from pid 7",
             BackupPlace.withoutAddresses(error),
         )
+    }
+
+    @Test
+    fun `each backup destination kind maps to its own settings label`() {
+        assertEquals(R.string.drive_backup_place_drive, backupPlaceLabelRes(BackupPlace.Kind.DRIVE))
+        assertEquals(R.string.drive_backup_place_phone, backupPlaceLabelRes(BackupPlace.Kind.PHONE))
+        assertEquals(R.string.drive_backup_place_removable, backupPlaceLabelRes(BackupPlace.Kind.REMOVABLE))
+        assertEquals(R.string.drive_backup_place_other, backupPlaceLabelRes(BackupPlace.Kind.OTHER_APP))
     }
 }

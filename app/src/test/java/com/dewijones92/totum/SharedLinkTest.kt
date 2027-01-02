@@ -124,6 +124,7 @@ class SharedLinkTest {
         assertEquals("GGY17VD_9Bs", item?.id?.value)
         assertEquals(watch, item?.mediaUrl?.value)
         assertEquals("YouTube video GGY17VD_9Bs", item?.title)
+        assertEquals("https://i.ytimg.com/vi/GGY17VD_9Bs/hqdefault.jpg", item?.thumbnailUrl?.value)
     }
 
     /** And a URL that is not a video has nothing to queue — better nothing than a broken row. */

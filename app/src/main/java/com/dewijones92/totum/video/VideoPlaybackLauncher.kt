@@ -5,6 +5,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.SubtitleTrack
+import com.dewijones92.totum.common.youTubeThumbnailUrl
+import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.domain.DecodeCandidate
@@ -246,7 +248,12 @@ class VideoPlaybackLauncher(
      * share-target uses it; every other caller already holds a [MediaItem].
      */
     suspend fun describe(watchUrl: HttpUrl, sourceId: SourceId): MediaItem? =
-        resolver.resolve(watchUrl, sourceId, asked = "describe")?.item?.copy(mediaUrl = watchUrl)?.asAShortIfItIsOne()
+        resolver.resolve(watchUrl, sourceId, asked = "describe")?.item?.let { described ->
+            described.copy(
+                mediaUrl = watchUrl,
+                thumbnailUrl = described.thumbnailUrl ?: watchUrl.youTubeVideoId()?.let(::youTubeThumbnailUrl),
+            ).asAShortIfItIsOne()
+        }
 
     /**
      * Resolves [watchUrl] to a playable stream (with its skip segments and

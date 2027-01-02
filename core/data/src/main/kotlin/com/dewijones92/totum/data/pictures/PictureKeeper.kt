@@ -1,5 +1,7 @@
 package com.dewijones92.totum.data.pictures
 
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.youTubeThumbnailFallback
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -126,7 +128,20 @@ public class PictureKeeper(
     private suspend fun fetch(link: PictureLink, metered: Boolean): PictureProblem? {
         if (copyFromCache(link)) return null
         val most = if (metered) limits.biggestOnMobileDataBytes else limits.biggestBytes
-        val problem = when (val answer = source.fetch(link.url, most)) {
+        val first = source.fetch(link.url, most)
+        val failed = (first as? PictureAnswer.No)
+            ?.takeIf { it.problem == PictureProblem.GONE || it.problem == PictureProblem.REFUSED }
+        val fallback = failed?.let { link.url.youTubeThumbnailFallback() }
+        val answer = if (fallback != null) {
+            Diag.log(
+                "download",
+                "dewidebug saved pictures: ${link.key.value} returned ${failed.problem}; trying hqdefault fallback",
+            )
+            source.fetch(fallback, most)
+        } else {
+            first
+        }
+        val problem = when (answer) {
             is PictureAnswer.No -> answer.problem
             is PictureAnswer.Got -> {
                 tally.fetched(answer.bytes.size, metered)

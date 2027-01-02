@@ -10,6 +10,7 @@ import com.dewijones92.totum.karaoke.KaraokePictureFetcher
 import com.dewijones92.totum.phonemedia.PhoneThumbnailFetcher
 import com.dewijones92.totum.pictures.PicturesOnThisPhone
 import com.dewijones92.totum.pictures.SavedPictureFetcher
+import com.dewijones92.totum.pictures.YouTubeThumbnailFallbackFetcher
 import okhttp3.OkHttpClient
 
 internal fun homeServerImageClient(): OkHttpClient = OkHttpClient.Builder()
@@ -29,6 +30,7 @@ internal fun homeServerAwareImageLoader(
             if (pictures != null) {
                 add(SavedPictureFetcher.Factory(pictures.saved, network, pictures::link, pictures.loads))
             }
+            add(YouTubeThumbnailFallbackFetcher.Factory(network))
             add(network)
         }
         .apply { if (pictures != null) eventListener(pictures.loads.listener) }

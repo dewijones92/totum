@@ -1,20 +1,27 @@
 package com.dewijones92.totum.groups
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.group.GroupFeed
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.SourceGroupId
 import com.dewijones92.totum.domain.SourceId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.IOException
 import java.time.Instant
 
 class GroupNewsTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
 
     private var now = Instant.parse("2026-10-29T12:00:00Z")
     private val ben = MediaSource.VideoChannel(
@@ -301,4 +308,66 @@ class GroupNewsTest {
         val said = lines.single { "not announced" in it }
         assertEquals(said, true, "1 not announced" in said && "older than 48 h" in said)
     }
+
+    @Test
+    fun `background check persists newly discovered videos into GroupFeed immediately while surviving 503`() =
+        runTest {
+            val second = MediaSource.VideoChannel(
+                SourceId("second"),
+                "Second Channel",
+                HttpUrl.of("https://www.youtube.com/channel/UCsecond000000000000000"),
+            )
+            val both = SourceGroup(SourceGroupId("both"), "News Group", listOf(ben, second))
+            val file = folder.root.resolve("group-feed.json")
+            val feed = GroupFeed(
+                { source ->
+                    if (source.id == second.id) {
+                        listOf(
+                            MediaItem(
+                                MediaItemId("kept-second"),
+                                second.id,
+                                "Kept From Second",
+                                Instant.parse("2026-10-28T10:00:00Z"),
+                                duration = null,
+                                mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=keptSecond1"),
+                            ),
+                        )
+                    } else {
+                        emptyList()
+                    }
+                },
+                file,
+                Dispatchers.Unconfined,
+            )
+            feed.itemsFor(both)
+
+            val wired = GroupNews(
+                InMemoryGroupNewsStore(),
+                latest = { source ->
+                    if (source.id == second.id) {
+                        throw IOException("HTTP 503")
+                    } else {
+                        listOf(
+                            MediaItem(
+                                MediaItemId("fresh-ben"),
+                                SourceId("https://www.youtube.com/channel/UCben"),
+                                "Fresh Upload",
+                                Instant.parse("2026-10-29T15:00:00Z"),
+                                duration = null,
+                                mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=freshBen001"),
+                            ),
+                        )
+                    }
+                },
+                notify = { _, _ -> true },
+                clock = { now },
+                onRead = feed::mergeFetched,
+            )
+            wired.check(listOf(both))
+            now = Instant.parse("2026-10-29T16:00:00Z")
+            wired.check(listOf(both))
+
+            val reopened = GroupFeed({ emptyList() }, file, Dispatchers.Unconfined).lastKnown(both)!!
+            assertEquals(listOf("Fresh Upload", "Kept From Second"), reopened.map { it.title })
+        }
 }

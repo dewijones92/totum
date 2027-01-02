@@ -93,7 +93,7 @@ internal fun SleepTimerControl(
             }
             SLEEP_OPTIONS.forEach { minutes ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.duration_minutes, minutes)) },
+                    text = { Text(stringResource(R.string.sleep_timer_minutes, minutes)) },
                     onClick = {
                         onStart(minutes.minutes)
                         menuOpen = false
