@@ -91,14 +91,14 @@ internal class QuestionsTest : BrowserTest(withUBlock = true) {
     }
 
     /**
-     * Reads only the live EditorInfo (`mCurAttribute` / `mInputEditorInfo`), ignoring `StartInputHistory`
-     * entries left behind by earlier tests in the same run (which caused Android 8 to report old private-tab
-     * `imeOptions` during ordinary-tab checks).
+     * Reads only the live EditorInfo (`mCurAttribute` / `mCurEditorInfo` / `mInputEditorInfo`), ignoring
+     * `StartInputHistory` entries left behind by earlier tests in the same run (which caused Android 8 to
+     * report old private-tab `imeOptions` during ordinary-tab checks).
      */
     private fun currentKeyboardImeOptions(): Int? {
         val told = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("dumpsys input_method")
         val text = ParcelFileDescriptor.AutoCloseInputStream(told).bufferedReader().use { it.readText() }
-        val match = CURRENT_OPTIONS.findAll(text).lastOrNull() ?: OPTIONS.findAll(text).lastOrNull()
+        val match = CURRENT_OPTIONS.findAll(text).lastOrNull()
         return match?.groupValues?.get(1)?.toLong(HEX)?.toInt()
     }
 
@@ -106,7 +106,7 @@ internal class QuestionsTest : BrowserTest(withUBlock = true) {
         const val HEX = 16
         const val RETRY_FOCUS_MS = 1_000L
         const val POLL_MS = 200L
-        val CURRENT_OPTIONS = Regex("(?:mCurAttribute|mInputEditorInfo)[^\\n]*\\n?[^\\n]*imeOptions=0x([0-9a-f]+)")
-        val OPTIONS = Regex("imeOptions=0x([0-9a-f]+)")
+        val CURRENT_OPTIONS =
+            Regex("(?:mCurAttribute|mCurEditorInfo|mInputEditorInfo)[^\\n]*\\n?[^\\n]*imeOptions=0x([0-9a-f]+)")
     }
 }
