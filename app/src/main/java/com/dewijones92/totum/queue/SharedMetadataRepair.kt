@@ -2,6 +2,8 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.youTubeThumbnailUrl
+import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.history.PlayHistoryStore
@@ -16,6 +18,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.TorrentIds
 import com.dewijones92.totum.domain.hasPlaceholderTitle
+import com.dewijones92.totum.domain.titleIsKnown
 import com.dewijones92.totum.domain.wantsALength
 import com.dewijones92.totum.domain.withLength
 import com.dewijones92.totum.durations.LengthBackfill
@@ -153,7 +156,7 @@ internal class SharedMetadataRepair(
         delay(SAVED_WAIT_MS)
         rows.whyNotNow()?.let { return Diag.log("metadata", "saved rows: not asked this time, $it") }
         val lacking = off { rows.all() }
-            .filter { it.need == Need.DATE || it.need == Need.VIEWS }
+            .filter { it.need == Need.TITLE || it.need == Need.DATE || it.need == Need.VIEWS }
             .distinctBy { it.item.id }
         val asked = lacking.shuffled(random).take(SAVED_A_RUN)
         rows.asking(
@@ -276,6 +279,13 @@ internal class SharedMetadataRepair(
         Result.failure(failure)
     }
 
+    private suspend fun learnTitle(item: PlayableItem, tally: PassTally): MediaItem? {
+        val fromResolve = off { resolve(item) }
+            ?.takeIf { it.id == item.item.id && it.titleIsKnown }
+        if (fromResolve != null) return fromResolve
+        return learnWatchFacts(item, tally)?.takeIf { it.titleIsKnown }
+    }
+
     @Suppress("TooGenericExceptionCaught")
     private suspend fun repair(
         item: PlayableItem,
@@ -284,8 +294,7 @@ internal class SharedMetadataRepair(
     ): Boolean {
         return try {
             val resolved = when (item.need) {
-                Need.TITLE -> off { resolve(item) }
-                    ?.takeIf { it.id == item.item.id && it.title.isNotBlank() && !it.hasPlaceholderTitle }
+                Need.TITLE -> learnTitle(item, tally)
                 Need.ARTIST -> learnArtist(item)
                 Need.POSTER -> learnPoster(item, posters, tally)
                 Need.DATE, Need.VIEWS -> learnWatchFacts(item, tally)
@@ -412,7 +421,16 @@ internal fun CoroutineScope.startSharedMetadataRepair(
         queue = queue.state,
         downloads = downloads,
         resolve = { item ->
-            (item.handle as? PlayHandle.Video)?.let { lookups.launcher.describe(it.watchUrl, item.item.sourceId) }
+            val watchUrl = (item.handle as? PlayHandle.Video)?.watchUrl ?: item.item.mediaUrl
+            watchUrl?.takeIf { it.youTubeVideoId() != null }?.let { url ->
+                lookups.launcher.describe(url, item.item.sourceId)?.let { described ->
+                    if (described.thumbnailUrl != null) {
+                        described
+                    } else {
+                        described.copy(thumbnailUrl = url.youTubeVideoId()?.let(::youTubeThumbnailUrl))
+                    }
+                }
+            }
         },
         onResolved = { resolved ->
             queue.adoptFacts(resolved)
@@ -433,7 +451,7 @@ internal val MediaItem.saysNoDate: Boolean
     get() = publishedAt == null && publishedText == null && contentKind != MediaContentKind.MUSIC
 
 internal val PlayableItem.needsATitle: Boolean
-    get() = item.hasPlaceholderTitle && handle is PlayHandle.Video
+    get() = item.hasPlaceholderTitle && (handle is PlayHandle.Video || item.mediaUrl?.youTubeVideoId() != null)
 
 internal val PlayableItem.needsADate: Boolean
     get() = handle is PlayHandle.Video && item.saysNoDate && !item.hasPlaceholderTitle

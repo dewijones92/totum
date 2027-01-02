@@ -27,6 +27,9 @@ internal object RelatedVideosParser {
             facts?.publishedOn,
             facts?.viewsText,
             facts?.publishedAgo,
+            facts?.title,
+            facts?.author,
+            facts?.channelId,
         )
     }
 }

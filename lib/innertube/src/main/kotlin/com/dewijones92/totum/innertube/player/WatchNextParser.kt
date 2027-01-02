@@ -29,6 +29,9 @@ public data class WatchNextFacts(
     val publishedOn: LocalDate?,
     val viewsText: String?,
     val publishedAgo: String? = null,
+    val title: String? = null,
+    val author: String? = null,
+    val channelId: String? = null,
 )
 
 @Suppress("TooManyFunctions")
@@ -76,13 +79,21 @@ public object WatchNextParser {
     public fun facts(body: String): WatchNextFacts? =
         runCatching { json.parseToJsonElement(body) }.getOrNull()?.facts()
 
-    private fun JsonElement.facts(): WatchNextFacts =
-        WatchNextFacts(
+    private fun JsonElement.facts(): WatchNextFacts {
+        val owner = objectsNamed("videoOwnerRenderer").firstOrNull()
+        val title = objectsNamed("videoPrimaryInfoRenderer").firstNotNullOfOrNull { it.readable("title") }
+            ?: objectsNamed("videoMetadataRenderer").firstNotNullOfOrNull { it.readable("title") }
+        val channelId = owner?.objectsNamed("browseEndpoint")?.firstNotNullOfOrNull { it.channelId() }
+        return WatchNextFacts(
             description = description(),
             publishedOn = publishedOn(),
             viewsText = viewsText(),
             publishedAgo = publishedAgo(),
+            title = title,
+            author = owner?.readable("title"),
+            channelId = channelId,
         )
+    }
 
     private fun JsonElement.publishedAgo(): String? =
         objectsNamed("videoPrimaryInfoRenderer").firstNotNullOfOrNull { it.readable("relativeDateText") }

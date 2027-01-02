@@ -3,6 +3,8 @@ package com.dewijones92.totum.domain
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.isYouTubeChannelId
 import com.dewijones92.totum.common.youTubeChannelUrl
+import com.dewijones92.totum.common.youTubeThumbnailUrl
+import com.dewijones92.totum.common.youTubeVideoId
 
 /** Stable identity of a [MediaSource]; never blank. */
 @JvmInline
@@ -134,8 +136,11 @@ public fun List<MediaSource.VideoChannel>.findChannel(
 public fun List<MediaSource>.artworkById(): Map<SourceId, HttpUrl> =
     mapNotNull { source -> source.artworkUrl?.let { source.id to it } }.toMap()
 
-public fun MediaItem.withArtworkFrom(artwork: Map<SourceId, HttpUrl>): MediaItem =
-    if (thumbnailUrl != null) this else artwork[sourceId]?.let { copy(thumbnailUrl = it) } ?: this
+public fun MediaItem.withArtworkFrom(artwork: Map<SourceId, HttpUrl>): MediaItem {
+    if (thumbnailUrl != null) return this
+    val derived = artwork[sourceId] ?: mediaUrl?.youTubeVideoId()?.let(::youTubeThumbnailUrl)
+    return derived?.let { copy(thumbnailUrl = it) } ?: this
+}
 
 public val MediaSource.pillar: MediaKind
     get() = when (this) {

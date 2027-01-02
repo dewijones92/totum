@@ -36,6 +36,7 @@ import java.time.Instant
 import java.util.Collections
 import java.util.concurrent.Executors
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SharedMetadataRepairTest {
@@ -669,5 +670,61 @@ class SharedMetadataRepairTest {
             assertEquals(lines.toString(), 1, summaries.size)
             assertTrue(summaries.single(), "watch page gave dates=36 views=36" in summaries.single())
         }
+    }
+
+    @Test
+    fun `a shared placeholder learns title, author, views and thumbnail from watch facts if resolve fails`() =
+        runTest {
+            val day = Instant.parse("2026-12-01T12:00:00Z")
+            val stuck = placeholder.copy(item = placeholder.item.copy(duration = 12.minutes, thumbnailUrl = null))
+            val learned = mutableListOf<MediaItem>()
+            SharedMetadataRepair(
+                MutableStateFlow(QueueSnapshot(entries = listOf(QueueEntry(stuck)), currentIndex = 0)),
+                FakeDownloadManager(),
+                { null },
+                learned::add,
+                {},
+                backgroundScope,
+                io = EmptyCoroutineContext,
+                factsOf = {
+                    WatchFacts(
+                        publishedAt = day,
+                        viewsText = "42K views",
+                        title = "Recovered Shared Video",
+                        author = "Example Channel",
+                        channelId = "UC1234567890123456789012",
+                    )
+                },
+            ).start()
+            runCurrent()
+
+            val repaired = learned.single()
+            assertEquals("Recovered Shared Video", repaired.title)
+            assertEquals("Example Channel", repaired.author)
+            assertEquals("42K views", repaired.viewsText)
+            assertEquals(day, repaired.publishedAt)
+            assertEquals("https://i.ytimg.com/vi/${id.value}/hqdefault.jpg", repaired.thumbnailUrl?.value)
+            assertEquals("https://www.youtube.com/channel/UC1234567890123456789012", repaired.sourceUrl?.value)
+        }
+
+    @Test
+    fun `a downloaded shared placeholder with a local handle is still eligible for title repair`() = runTest {
+        val localPlaceholder = PlayableItem(
+            placeholder.item,
+            PlayHandle.LocalAudio("/data/shared.opus"),
+        )
+        val learned = mutableListOf<MediaItem>()
+        SharedMetadataRepair(
+            MutableStateFlow(QueueSnapshot(entries = listOf(QueueEntry(localPlaceholder)), currentIndex = 0)),
+            FakeDownloadManager(),
+            { resolved },
+            learned::add,
+            {},
+            backgroundScope,
+            io = EmptyCoroutineContext,
+        ).start()
+        runCurrent()
+
+        assertEquals(listOf(resolved), learned)
     }
 }
