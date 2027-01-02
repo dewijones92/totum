@@ -5,9 +5,11 @@ import com.dewijones92.totum.domain.LongOnesRules
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.durations.VideoLengths
+import com.dewijones92.totum.ui.common.mediaItemFacts
 import com.dewijones92.totum.video.LengthCheck
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -397,5 +399,45 @@ class LongOnesTest {
 
         assertEquals(LongOnesRun.AlreadyRunning, second)
         assertTrue(first.await() is LongOnesRun.Done)
+    }
+
+    @Test
+    fun `merged pool preserves view counts from the subscriptions feed when uploads lack them`() = runTest {
+        val fromFeed = video("both", 'a', 1, 40.minutes).copy(viewsText = "95K views")
+        val fromUploads = video("both", 'a', 1).copy(viewsText = null)
+        pool = LongOnesPool(feed = listOf(fromFeed), uploads = listOf(fromUploads), episodes = emptyList())
+        val service = longOnes()
+
+        service.refresh("test")
+
+        val item = service.state.value.items.orEmpty().single()
+        assertEquals("95K views", item.viewsText)
+        val facts = mediaItemFacts(item, MediaKind.VIDEO, now = Instant.parse("2026-11-20T14:00:00Z"))
+        assertTrue("expected view count in $facts", facts.any { it.contains("95K views") })
+    }
+
+    @Test
+    fun `chosen videos without view counts learn them via viewsOf`() = runTest {
+        pool = LongOnesPool(emptyList(), listOf(video("rss1", 'a', 1, 45.minutes)), emptyList())
+        val service = LongOnes(
+            LongOnesSources(
+                pool = { pool },
+                playStates = { played },
+                withoutNotForMe = { it },
+                liveStream = { false },
+                freeLength = { null },
+                viewsOf = { if (it.id.value == "rss1") "120K views" else null },
+            ),
+            lengths(),
+            KnownStreams(File(folder.root, "known_streams.json")),
+            unmetered = { true },
+        )
+
+        service.refresh("test")
+
+        val item = service.state.value.items.orEmpty().single()
+        assertEquals("120K views", item.viewsText)
+        val facts = mediaItemFacts(item, MediaKind.VIDEO, now = Instant.parse("2026-11-20T14:00:00Z"))
+        assertTrue("expected view count in $facts", facts.any { it.contains("120K views") })
     }
 }

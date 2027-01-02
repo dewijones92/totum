@@ -12,7 +12,7 @@ import com.dewijones92.totum.innertube.related.YouTubeRelated
 import java.time.Instant
 
 /** What a watch page says about its video. */
-internal class WatchFacts(
+class WatchFacts(
     val publishedAt: Instant?,
     val viewsText: String?,
     val description: String? = null,

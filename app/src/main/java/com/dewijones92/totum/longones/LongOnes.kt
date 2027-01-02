@@ -8,9 +8,13 @@ import com.dewijones92.totum.domain.LongOnesRules
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayState
+import com.dewijones92.totum.domain.fillingSilenceFrom
 import com.dewijones92.totum.domain.pickLongOnes
+import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.durations.VideoLengths
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -19,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 
 data class LongOnesPool(
@@ -30,11 +35,13 @@ data class LongOnesPool(
     val all: List<MediaItem> get() = uploads + feed + episodes
 
     fun merged(): List<MediaItem> {
-        val lengthOf = all.mapNotNull { item -> item.duration?.takeIf { it.isPositive() }?.let { item.id to it } }
-            .groupBy({ it.first }, { it.second }).mapValues { it.value.first() }
-        return all.distinctBy { it.id }.map { item ->
-            if (item.duration == null) lengthOf[item.id]?.let { item.copy(duration = it) } ?: item else item
+        val byId = LinkedHashMap<MediaItemId, MediaItem>()
+        for (raw in all) {
+            val item = if (raw.duration?.isPositive() == false) raw.copy(duration = null) else raw
+            val existing = byId[item.id]
+            byId[item.id] = existing?.fillingSilenceFrom(item) ?: item
         }
+        return byId.values.toList()
     }
 }
 
@@ -58,6 +65,7 @@ class LongOnesSources(
     val withoutNotForMe: (List<MediaItem>) -> List<MediaItem>,
     val liveStream: (MediaItem) -> Boolean,
     val freeLength: suspend (MediaItem) -> Duration?,
+    val viewsOf: suspend (MediaItem) -> String? = { null },
 )
 
 data class LongOnesLimits(
@@ -75,6 +83,7 @@ class LongOnes(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val running = Mutex()
+    private val knownViews = ConcurrentHashMap<MediaItemId, String>()
     private val _state = MutableStateFlow(LongOnesState())
 
     val state: StateFlow<LongOnesState> = _state.asStateFlow()
@@ -122,6 +131,7 @@ class LongOnes(
         while (lookUp && round.outcomes.asked < limits.lookupBudget && lookUpBatch(why, round)) {
             publish(round)
         }
+        if (lookUp) fillMissingViews(why, round)
         publish(round)
         val elapsed = now() - started
         log(why, Facts(gathered, left, round, elapsed))
@@ -186,8 +196,43 @@ class LongOnes(
     private suspend fun lengthOf(item: MediaItem): Duration? =
         item.duration?.takeIf { it.isPositive() } ?: lengths.cached(item.id.value) ?: sources.freeLength(item)
 
+    private suspend fun fillMissingViews(why: String, round: Round) {
+        val missing = round.pick.chosen.filter {
+            it.pillar == MediaKind.VIDEO && it.viewsText == null && it.id !in knownViews
+        }
+        if (missing.isEmpty() || !unmetered()) return
+        var learned = 0
+        missing.chunked(limits.inFlight).forEach { batch ->
+            val found = withContext(PoliteGate.background()) {
+                coroutineScope {
+                    batch.map { item ->
+                        async {
+                            val views = runCatching { sources.viewsOf(item) }
+                                .onFailure { if (it is CancellationException) throw it }
+                                .getOrNull()
+                            views?.takeIf { it.isNotBlank() }?.let { item.id to it }
+                        }
+                    }.awaitAll().filterNotNull()
+                }
+            }
+            found.forEach { (id, views) ->
+                knownViews[id] = views
+                learned++
+            }
+        }
+        if (learned > 0) {
+            Diag.log(
+                TAG,
+                "dewidebug refresh ($why): learned view counts for $learned of ${missing.size} chosen video(s)",
+            )
+        }
+    }
+
     private fun publish(round: Round) {
-        _state.value = LongOnesState(round.pick.chosen, round.waiting(), round.wifi, now(), round.staleChannels)
+        val shown = round.pick.chosen.map { item ->
+            if (item.viewsText == null) knownViews[item.id]?.let { item.copy(viewsText = it) } ?: item else item
+        }
+        _state.value = LongOnesState(shown, round.waiting(), round.wifi, now(), round.staleChannels)
     }
 
     private class Outcomes {

@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.youTubeChannelId
 import com.dewijones92.totum.durations.VideoLengths
 import com.dewijones92.totum.durations.freeLength
 import com.dewijones92.totum.innertube.feeds.AccountFeed
+import com.dewijones92.totum.queue.watchFactsOf
 import com.dewijones92.totum.ui.videos.FeedChoice
 import com.dewijones92.totum.ui.videos.cacheKey
 import com.dewijones92.totum.video.LiveTag
@@ -37,6 +38,7 @@ fun longOnesOf(
             }
         },
         freeLength = { item -> freeLength(c, item) },
+        viewsOf = { item -> c.youTubeRelated.watchFactsOf(item.id)?.viewsText },
     )
     return LongOnes(sources, lengths, KnownStreams(File(filesDir, "known_streams.json")), unmetered)
 }
