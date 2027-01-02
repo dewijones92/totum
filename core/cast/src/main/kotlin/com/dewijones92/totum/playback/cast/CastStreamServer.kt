@@ -452,7 +452,10 @@ public class CastStreamServer(
     }
 
     private fun beat() {
-        sessions.values.forEach { it.relay.trimStale(); it.relay.noteInFlight() }
+        sessions.values.forEach {
+            it.relay.trimStale()
+            it.relay.noteInFlight()
+        }
         if (sessions.isEmpty()) heartbeating.set(false) else later(HEARTBEAT_MS) { beat() }
     }
 

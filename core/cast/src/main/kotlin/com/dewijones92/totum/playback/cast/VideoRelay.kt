@@ -185,7 +185,7 @@ public class VideoRelay(
 
     @Suppress("TooGenericExceptionCaught")
     private fun run(entry: Prefetch) {
-        if (isStopped(entry)) {
+        if (closed.get() || entry.cancelled.get()) {
             entry.result.complete(null)
             return
         }
@@ -200,11 +200,9 @@ public class VideoRelay(
         }
     }
 
-    private fun isStopped(entry: Prefetch): Boolean = closed.get() || entry.cancelled.get()
-
     private fun completePrefetch(entry: Prefetch) {
         val reply = fetch(entry.url, "bytes=${entry.first}-${entry.last}")
-        if (reply.status != Http.PARTIAL || isStopped(entry)) {
+        if (reply.status != Http.PARTIAL || closed.get() || entry.cancelled.get()) {
             runCatching { reply.body().close() }
             entry.result.complete(null)
             if (reply.status != Http.PARTIAL) {
@@ -214,7 +212,7 @@ public class VideoRelay(
         }
         val wanted = entry.bytes.toInt()
         val bytes = reply.body().use { readUpTo(it, wanted, entry.cancelled) }
-        if (isStopped(entry)) {
+        if (closed.get() || entry.cancelled.get()) {
             entry.result.complete(null)
             return
         }
