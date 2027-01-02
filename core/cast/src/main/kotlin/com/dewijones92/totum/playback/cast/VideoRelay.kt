@@ -185,30 +185,12 @@ public class VideoRelay(
 
     @Suppress("TooGenericExceptionCaught")
     private fun run(entry: Prefetch) {
-        if (closed.get() || entry.cancelled.get()) {
+        if (isStopped(entry)) {
             entry.result.complete(null)
             return
         }
         try {
-            val reply = fetch(entry.url, "bytes=${entry.first}-${entry.last}")
-            if (reply.status != Http.PARTIAL || closed.get() || entry.cancelled.get()) {
-                runCatching { reply.body().close() }
-                entry.result.complete(null)
-                if (reply.status != Http.PARTIAL) {
-                    note("read-ahead of ${entry.first}-${entry.last}: the source answered ${reply.status}, not 206")
-                }
-                return
-            }
-            val wanted = entry.bytes.toInt()
-            val bytes = reply.body().use { readUpTo(it, wanted, entry.cancelled) }
-            if (closed.get() || entry.cancelled.get()) {
-                entry.result.complete(null)
-                return
-            }
-            val total = reply.totalLength
-            val complete = bytes.size == wanted || (total != null && entry.first + bytes.size >= total)
-            entry.result.complete(if (complete) Held(bytes, reply.contentType, total) else null)
-            if (!complete) note("read-ahead of ${entry.first}-${entry.last} came back ${bytes.size} of $wanted bytes")
+            completePrefetch(entry)
         } catch (e: IOException) {
             entry.result.complete(null)
             note("read-ahead of ${entry.first}-${entry.last} failed: ${e.message}")
@@ -216,6 +198,30 @@ public class VideoRelay(
             entry.result.complete(null)
             note("read-ahead of ${entry.first}-${entry.last} failed: ${e.message}")
         }
+    }
+
+    private fun isStopped(entry: Prefetch): Boolean = closed.get() || entry.cancelled.get()
+
+    private fun completePrefetch(entry: Prefetch) {
+        val reply = fetch(entry.url, "bytes=${entry.first}-${entry.last}")
+        if (reply.status != Http.PARTIAL || isStopped(entry)) {
+            runCatching { reply.body().close() }
+            entry.result.complete(null)
+            if (reply.status != Http.PARTIAL) {
+                note("read-ahead of ${entry.first}-${entry.last}: the source answered ${reply.status}, not 206")
+            }
+            return
+        }
+        val wanted = entry.bytes.toInt()
+        val bytes = reply.body().use { readUpTo(it, wanted, entry.cancelled) }
+        if (isStopped(entry)) {
+            entry.result.complete(null)
+            return
+        }
+        val total = reply.totalLength
+        val complete = bytes.size == wanted || (total != null && entry.first + bytes.size >= total)
+        entry.result.complete(if (complete) Held(bytes, reply.contentType, total) else null)
+        if (!complete) note("read-ahead of ${entry.first}-${entry.last} came back ${bytes.size} of $wanted bytes")
     }
 
     private fun readUpTo(input: InputStream, wanted: Int, cancelled: AtomicBoolean): ByteArray {

@@ -94,7 +94,7 @@ public interface CastHostPort {
     public fun hold(active: Boolean)
 }
 
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 public class CastStreamServer(
     private val engines: AudioEngines,
     private val skipSilence: () -> Boolean,
@@ -452,20 +452,14 @@ public class CastStreamServer(
     }
 
     private fun beat() {
-        sessions.values.forEach {
-            it.relay.trimStale()
-            it.relay.noteInFlight()
-        }
+        sessions.values.forEach { it.relay.trimStale(); it.relay.noteInFlight() }
         if (sessions.isEmpty()) heartbeating.set(false) else later(HEARTBEAT_MS) { beat() }
     }
 
     public fun heldRelayBytes(): Long = sessions.values.sumOf { it.relay.heldBytes() }
 
-    public fun clearRelayBuffers(mediaId: String? = null) {
-        sessions.values.forEach { session ->
-            if (mediaId == null || session.item.mediaId == mediaId) session.relay.clearHeld()
-        }
-    }
+    public fun clearRelayBuffers(mediaId: String? = null) =
+        sessions.values.forEach { if (mediaId == null || it.item.mediaId == mediaId) it.relay.clearHeld() }
 
     private val random = SecureRandom()
     private val reach = CastReach(tvs, vpnInTheWay = { host.vpnInTheWay })
@@ -1284,9 +1278,7 @@ public class CastStreamServer(
         facts.opened(item.mediaId, sources.pictureSoFar(item), again)
         sessions[token] = session
         latest[item.mediaId] = session
-        sessions.values.forEach { other ->
-            if (other !== session && other.item.mediaId == item.mediaId) other.relay.clearHeld()
-        }
+        sessions.values.forEach { if (it !== session && it.item.mediaId == item.mediaId) it.relay.clearHeld() }
         kept.opened(token).mapNotNull { sessions.remove(it) }.forEach { left ->
             Diag.log("cast", "dewidebug ${left.item.mediaId}/${left.token}: closed to make room, not asked for lately")
             left.close()
@@ -1432,30 +1424,29 @@ public class CastStreamServer(
         }
     }
 
-    private fun videoPart(session: Session, what: String, range: String?, head: Boolean): HttpReply? {
-        sessions.values.forEach { other -> if (other !== session) other.relay.clearHeld() }
-        return when {
-            what.startsWith("video/r") -> rungNumber(what)?.let { i ->
-                session.ready()
-                session.rungs.urlOf(i)?.let { url ->
-                    session.rungs.fetched(i)
-                    session.relay.serve(url, range, head)
-                }
+    private fun videoPart(session: Session, what: String, range: String?, head: Boolean): HttpReply? = when {
+        what.startsWith("video/r") -> rungNumber(what)?.let { i ->
+            session.ready()
+            session.rungs.urlOf(i)?.let { url ->
+                session.rungs.fetched(i)
+                serveRelay(session, url, range, head)
             }
-            what.startsWith("video/") -> session.remuxedPart(what.removePrefix("video/"))
-            isWholePicture(what) -> session.videoFile?.let { file ->
-                val n = ++session.videoRequests
-                if (n <= VIDEO_LOG_FIRST || n % VIDEO_LOG_EVERY == 0) {
-                    Diag.log(
-                        "cast",
-                        "video request #$n ($range) from the file ${file.name} (${file.length() / Http.KB}KB)",
-                    )
-                }
-                LocalRanges.reply(file, range)
-            }
-                ?: session.videoUrl?.let { session.relay.serve(it, range, head) }
-            else -> null
         }
+        what.startsWith("video/") -> session.remuxedPart(what.removePrefix("video/"))
+        isWholePicture(what) -> session.videoFile?.let { file ->
+            val n = ++session.videoRequests
+            if (n <= VIDEO_LOG_FIRST || n % VIDEO_LOG_EVERY == 0) {
+                Diag.log("cast", "video request #$n ($range) from the file ${file.name} (${file.length() / Http.KB}KB)")
+            }
+            LocalRanges.reply(file, range)
+        }
+            ?: session.videoUrl?.let { serveRelay(session, it, range, head) }
+        else -> null
+    }
+
+    private fun serveRelay(session: Session, url: String, range: String?, head: Boolean): HttpReply {
+        sessions.values.forEach { if (it !== session) it.relay.clearHeld() }
+        return session.relay.serve(url, range, head)
     }
 
     public companion object {
