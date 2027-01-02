@@ -343,6 +343,7 @@ private fun VideosEmpty() {
             icon = Icons.Outlined.SmartDisplay,
             headline = stringResource(R.string.videos_empty_headline),
             supportingText = stringResource(R.string.videos_empty_supporting),
+            modifier = Modifier.padding(bottom = 88.dp),
         )
     }
 }

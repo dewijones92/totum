@@ -8,7 +8,12 @@ import javax.crypto.spec.SecretKeySpec
 
 internal enum class SealedTo(val word: String) { THE_TV("tv"), THE_PHONE("phone") }
 
-internal enum class SealedFor(val word: String) { HOME_KEY("home-key") }
+internal enum class SealedFor(val word: String) {
+    HOME_KEY("home-key"),
+    FAMILY_ORDER("family-order"),
+    FAMILY_ANSWER("family-answer"),
+    FAMILY_STATE("family-state"),
+}
 
 internal sealed interface Unsealed {
     class Yes(val text: String) : Unsealed
@@ -21,9 +26,11 @@ internal class TvSeal(
     private val to: SealedTo,
     private val purpose: SealedFor,
 ) {
-    fun seal(once: String, text: String): String {
+    fun seal(once: String, text: String): String = TvWire.hex(sealed(once, text.toByteArray()))
+
+    fun sealed(once: String, bytes: ByteArray): ByteArray {
         val nonce = ByteArray(NONCE_BYTES).also { SecureRandom().nextBytes(it) }
-        return TvWire.hex(nonce + cipher(Cipher.ENCRYPT_MODE, once, nonce).doFinal(text.toByteArray()))
+        return nonce + cipher(Cipher.ENCRYPT_MODE, once, nonce).doFinal(bytes)
     }
 
     fun open(once: String, sealed: String, numbers: OneUseNumbers): Unsealed {
@@ -31,13 +38,14 @@ internal class TvSeal(
         return if (numbers.use(once)) Unsealed.Yes(text) else Unsealed.No.USED_OR_TOO_OLD
     }
 
-    private fun textOf(once: String, sealed: String): String? {
-        val bytes = TvWire.bytes(sealed, MOST_HEX)?.takeIf { it.size >= NONCE_BYTES + TAG_BYTES } ?: return null
-        val nonce = bytes.copyOf(NONCE_BYTES)
+    private fun textOf(once: String, sealed: String): String? =
+        TvWire.bytes(sealed, MOST_HEX)?.let { opened(once, it) }?.toString(Charsets.UTF_8)
+
+    fun opened(once: String, sealed: ByteArray): ByteArray? {
+        if (sealed.size < NONCE_BYTES + TAG_BYTES) return null
         return try {
-            cipher(Cipher.DECRYPT_MODE, once, nonce)
-                .doFinal(bytes, NONCE_BYTES, bytes.size - NONCE_BYTES)
-                .toString(Charsets.UTF_8)
+            cipher(Cipher.DECRYPT_MODE, once, sealed.copyOf(NONCE_BYTES))
+                .doFinal(sealed, NONCE_BYTES, sealed.size - NONCE_BYTES)
         } catch (_: GeneralSecurityException) {
             null
         }

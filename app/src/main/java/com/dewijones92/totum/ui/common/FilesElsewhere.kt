@@ -21,6 +21,9 @@ import com.dewijones92.totum.domain.canStart
 internal val LocalFilesElsewhere =
     staticCompositionLocalOf<State<Map<MediaItemId, String>>> { mutableStateOf(emptyMap()) }
 
+/** Files that only the device has whose queue is shown: a tap plays them there (ADR 344). */
+internal val LocalKeptOnlyThere = staticCompositionLocalOf<Set<MediaItemId>> { emptySet() }
+
 /** Such a file is shown, but not to be tapped. */
 private const val ELSEWHERE_ALPHA = 0.5f
 
@@ -41,6 +44,9 @@ internal class SaidKept(val answer: KeptAnswer, val lines: List<KeptLine>)
 /** Where [item] is kept, in the words and the answer that every row, card and sheet gives. */
 @Composable
 internal fun saidKept(item: MediaItem, download: DownloadState, saysOffline: Boolean = false): SaidKept {
+    if (item.id in LocalKeptOnlyThere.current) {
+        return SaidKept(KeptAnswer.OTHER_DEVICE, listOf(KeptLine(stringResource(R.string.family_only_there))))
+    }
     val elsewhere = fileElsewhere(item.id)
     if (elsewhere != null) return SaidKept(KeptAnswer.OTHER_DEVICE, listOf(onlyElsewhereLine(elsewhere)))
     val kept = keptWhereOf(item, download)

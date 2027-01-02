@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.family.FamilyId
 import com.dewijones92.totum.data.home.SignedInDevice
 import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.data.update.latestKnown
@@ -47,6 +48,7 @@ import com.dewijones92.totum.ui.devices.MyDevicesViewModel.About
 import com.dewijones92.totum.ui.devices.MyDevicesViewModel.Facts
 import com.dewijones92.totum.ui.devices.MyDevicesViewModel.UiState
 import com.dewijones92.totum.ui.devices.MyDevicesViewModel.Why
+import com.dewijones92.totum.ui.family.ControlFromHere
 import kotlinx.coroutines.launch
 
 /**
@@ -112,7 +114,7 @@ fun MyDevicesScreen(container: AppContainer, onBack: () -> Unit, modifier: Modif
                 viewModel.mark(device, mark)
                 telling.wentWell(saved, "devices")
             },
-        )
+        ) { ControlIt(container, device, about) }
     }
     DevicesDialogs(
         asking,
@@ -129,6 +131,17 @@ fun MyDevicesScreen(container: AppContainer, onBack: () -> Unit, modifier: Modif
             container.signInName.choose(name)
             context.signInToTheHomeServer(container, settings.homeServerBase)
         },
+    )
+}
+
+@Composable
+private fun ControlIt(container: AppContainer, device: SignedInDevice, about: About) {
+    if (device.isThisOne || device.isTv || about.facts != Facts.HERE) return
+    ControlFromHere(
+        container,
+        FamilyId(about.known[device.id]?.own.orEmpty(), sentName(device)),
+        signIn = device.id,
+        title = titleOf(device, about.marks[device.id]),
     )
 }
 

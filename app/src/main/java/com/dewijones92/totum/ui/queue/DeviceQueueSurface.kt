@@ -39,6 +39,7 @@ import com.dewijones92.totum.targets.TargetDeck
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.formatClock
+import com.dewijones92.totum.ui.family.StaysChosenWhileShown
 import com.dewijones92.totum.ui.player.PlayerDestinationTheme
 import com.dewijones92.totum.ui.player.asDestination
 import kotlin.time.Duration.Companion.milliseconds
@@ -68,6 +69,7 @@ internal fun rememberDeviceSurface(
     state: State<TargetState?>,
     colour: Color,
 ): QueueSurface {
+    StaysChosenWhileShown(targets, id)
     val deck by remember(state) { derivedStateOf { state.value?.let(::DeckRows) } }
     val snapshot = remember(deck) { deck?.snapshot() ?: QueueSnapshot() }
     val entries = deck?.entries.orEmpty()
@@ -98,6 +100,7 @@ internal fun rememberDeviceSurface(
         },
         onPlayNext = { entry -> byId[entry.item.item.id.value]?.let { targets.playNextOn(id, it) } },
         known = deck != null,
+        onlyThere = remember(byId) { byId.filterValues { it.onlyThere }.keys.mapTo(HashSet(), ::MediaItemId) },
     )
 }
 

@@ -175,6 +175,18 @@ class SwitchedOffFromThisPhoneTest {
             assertEquals(listOf("SWITCH_OFF"), pi.sent)
         }
 
+    @Test
+    fun `the button of the notice switches nothing off when it cannot be seen whether somebody uses it`() =
+        phone.test.runTest {
+            pi.tv = pi.tv.copy(power = TargetPower.ON, playing = true)
+            pi.unseen = HomeAnswer.No("no answer in time")
+
+            val came = targets.switchOffFromItsNotice(TV, tappedMsAgo = 0)
+
+            assertEquals(OffFromTheNotice.NotOff("no answer in time"), came)
+            assertEquals(emptyList<String>(), pi.sent)
+        }
+
     private companion object {
         const val A_WHILE_MS = 8_000L
     }

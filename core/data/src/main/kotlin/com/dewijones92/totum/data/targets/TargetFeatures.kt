@@ -42,7 +42,10 @@ public enum class Unavailable {
 
 public fun TargetState.unavailable(feature: PlayerFeature): Unavailable? = when (feature) {
     PlayerFeature.SPEED -> Unavailable.NOT_OFFERED_BY_DEVICE
-    PlayerFeature.SKIP_SILENCE -> Unavailable.PLAYS_THE_PICTURE.takeUnless { offersSkipSilence }
+    PlayerFeature.SKIP_SILENCE -> when {
+        target.kind == TargetKind.OWN_DEVICE -> Unavailable.NOT_OFFERED_BY_DEVICE
+        else -> Unavailable.PLAYS_THE_PICTURE.takeUnless { offersSkipSilence }
+    }
     PlayerFeature.BOOST, PlayerFeature.CAPTIONS -> null
     PlayerFeature.AUTO_PLAY_NEXT, PlayerFeature.FAST_START, PlayerFeature.EXPLORE -> Unavailable.PHONE_ONLY_SETTING
     PlayerFeature.RELATED, PlayerFeature.COMMENTS -> Unavailable.LOADS_ON_THIS_PHONE_ONLY

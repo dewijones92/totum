@@ -62,6 +62,14 @@ class WhatWakesTest {
     }
 
     @Test
+    fun `a device of our own wakes nothing, whatever it says of itself`() {
+        val tablet = loaded.copy(target = Target("tablet", "The tablet", TargetKind.OWN_DEVICE))
+
+        assertNull(tablet.copy(power = TargetPower.ASLEEP).wouldWake)
+        assertNull(tablet.copy(alsoWakes = "The big TV").wouldWake)
+    }
+
+    @Test
     fun `a device that plays is not woken by the next item, whatever its power was read as`() {
         assertNull(loaded.copy(playing = true, alsoWakes = "The big TV").wouldWake)
         assertNull(loaded.copy(playing = true, power = TargetPower.ASLEEP).wouldWake)

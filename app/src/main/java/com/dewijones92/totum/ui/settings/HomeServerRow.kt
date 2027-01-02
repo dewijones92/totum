@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.family.ControlledHere
 import com.dewijones92.totum.homeserver.signInToTheHomeServer
 import com.dewijones92.totum.homeserver.signThisDeviceOut
 import com.dewijones92.totum.settings.AppPreferences
@@ -165,6 +166,17 @@ internal fun MyDevicesRow(onOpen: () -> Unit) = NavRow(
     summary = stringResource(R.string.devices_row_summary),
     onClick = onOpen,
 )
+
+@Composable
+internal fun ControlledHereRow(here: ControlledHere, onOpen: () -> Unit) {
+    val controller by here.controller.collectAsStateWithLifecycle()
+    NavRow(
+        label = stringResource(R.string.family_here_title),
+        summary = controller?.let { stringResource(R.string.family_here_controller, it) }
+            ?: stringResource(R.string.family_here_row_summary),
+        onClick = onOpen,
+    )
+}
 
 @Composable
 internal fun SharePlaylistsRow(settings: AppPreferences.Settings, prefs: AppPreferences) {

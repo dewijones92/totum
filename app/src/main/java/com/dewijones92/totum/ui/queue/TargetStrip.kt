@@ -48,6 +48,7 @@ import com.dewijones92.totum.data.targets.SwitchOffBox
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetControl
+import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.VolumeWording
@@ -59,6 +60,7 @@ import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.SendingInFull
 import com.dewijones92.totum.ui.common.LabelledCheckbox
 import com.dewijones92.totum.ui.common.remoteHeadingWords
+import com.dewijones92.totum.ui.family.OwnDeviceLines
 
 @Composable
 internal fun TargetStrip(
@@ -82,7 +84,7 @@ internal fun TargetStrip(
                     text = stringResource(
                         R.string.target_heading_with_link,
                         remoteHeadingWords(state, stringResource(R.string.target_idle, state.target.label)),
-                        state.connection.words(),
+                        state.connectionWords(),
                     ),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.weight(1f).testTag(REMOTE_HEADING_TAG),
@@ -91,7 +93,7 @@ internal fun TargetStrip(
             }
             SendingToATarget(state)
             state.captions.noneBecause?.let { NoCaptionsLine(it, state.target.label) }
-            TargetVolumeRow(targets, state, colour)
+            if (state.target.kind != TargetKind.OWN_DEVICE) TargetVolumeRow(targets, state, colour)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TargetSwitchOffButton(targets, state)
                 TargetColourButton(targets, state)
@@ -139,7 +141,7 @@ internal fun RemoteStatus(targets: TargetsRepository, state: TargetState, colour
             Box(Modifier.size(HEADING_DOT).background(colour, CircleShape))
             val words = remoteHeadingWords(state, stringResource(R.string.target_idle, state.target.label))
             Text(
-                text = stringResource(R.string.target_heading_with_link, words, state.connection.words()),
+                text = stringResource(R.string.target_heading_with_link, words, state.connectionWords()),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 8.dp).weight(1f).testTag(REMOTE_HEADING_TAG),
@@ -168,7 +170,11 @@ internal fun RemoteStatus(targets: TargetsRepository, state: TargetState, colour
 internal fun TargetStatusLines(targets: TargetsRepository, state: TargetState) {
     val note by targets.problem.collectAsStateWithLifecycle()
     val line = targets.troubleLine(state)
-    TargetPowerLine(targets, state)
+    if (state.target.kind == TargetKind.OWN_DEVICE) {
+        OwnDeviceLines(targets, state)
+    } else {
+        TargetPowerLine(targets, state)
+    }
     TargetKeepAwakeLine(state)
     CarriedOnLine(targets, state)
     if (line != null) Text(line, color = MaterialTheme.colorScheme.error)

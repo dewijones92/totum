@@ -45,6 +45,7 @@ import com.dewijones92.totum.ui.common.LocalQueueStays
 import com.dewijones92.totum.ui.common.QueueSkip
 import com.dewijones92.totum.ui.common.face
 import com.dewijones92.totum.ui.common.steady
+import com.dewijones92.totum.ui.family.StaysChosenWhileShown
 import com.dewijones92.totum.ui.player.CommentReplies
 import com.dewijones92.totum.ui.player.FullPlayerOverlay
 import com.dewijones92.totum.ui.player.LocalDestinationStrip
@@ -208,6 +209,7 @@ internal fun ProvideTargetPlayer(player: TargetPlayer, content: @Composable () -
 
 @Composable
 internal fun TargetPlayerHost(container: AppContainer, remote: SelectedRemote, onDismiss: () -> Unit) {
+    StaysChosenWhileShown(container.targets, remote.state.target.id)
     val player = rememberTargetPlayer(container, remote) ?: return
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
     var showItemSheet by remember { mutableStateOf(false) }

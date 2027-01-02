@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.down
 import androidx.compose.ui.test.hasStateDescription
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.moveBy
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -136,6 +138,11 @@ class WhatIsInAGroupLooksInItTest {
         assertTheSongTouchesItsHeader()
         assertSaysItsGroup("r1", radio)
         TestShots.take("queue-group-folded-playing")
+
+        compose.runOnIdle { container.playbackController.setPlaying(false) }
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.queue_paused_from_group)).assertExists()
+        compose.onAllNodesWithText(context.getString(R.string.queue_now_playing_from_group)).assertCountEquals(0)
     }
 
     @Test

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="family_here_title">📲 Let a phone control this device</string>
+    <string name="family_here_row_summary">Off until you say yes here. Then a phone can see the queue and change what plays</string>
+    <string name="family_here_what">A phone that is signed in to the same home server can then see the queue here, send things to it, and change what plays.</string>
+    <string name="family_here_what_not">It cannot unlock anything, open a page, or see or hear what happens around this device.</string>
+    <string name="family_here_when">It reaches this device while Totum is open here or something plays, and for ten minutes after that. At other times it sees 😴 Asleep.</string>
+    <string name="family_here_sign_in">🔑 This device is not signed in to a home server yet. Sign in first, in Settings under Home server.</string>
+    <string name="family_here_let_ask">👋 Let a phone ask</string>
+    <string name="family_here_waiting">👂 Waiting for a phone, for as long as this page is open. On the phone, open 📱 My devices, touch this device, and touch 🎮 Control it from this phone.</string>
+    <string name="family_here_pin">🔢 Type this number on %1$s</string>
+    <string name="family_here_paired">✅ Agreed with %1$s</string>
+    <plurals name="family_too_many">
+        <item quantity="one">⏳ Too many wrong numbers. Wait %1$d second, then ask again.</item>
+        <item quantity="other">⏳ Too many wrong numbers. Wait %1$d seconds, then ask again.</item>
+    </plurals>
+    <string name="family_here_stop">🛑 Stop being controlled</string>
+    <string name="family_here_controller">📱 What plays here can be changed by %1$s</string>
+    <string name="family_there_title">🎮 Control it from here</string>
+    <string name="family_there_start">🎮 Control it from this phone</string>
+    <string name="family_there_yes">✅ This phone can change what plays there. Choose it in Play on… to see its queue.</string>
+    <string name="family_there_no_more">🔒 It does not take orders from this phone any more. Another phone may control it now. Ask it again, or stop controlling it.</string>
+    <string name="family_there_stop">🛑 Stop controlling it</string>
+    <string name="family_there_no_id">⬆️ It has not told who it is yet. Open the newest Totum there once.</string>
+    <string name="family_there_how">On that device, open Settings, then 📲 Let a phone control this device, and touch 👋 Let a phone ask. Then touch Ask here.</string>
+    <string name="family_there_ask">Ask</string>
+    <string name="family_there_asking">⏳ Asking…</string>
+    <string name="family_there_number">Number shown there</string>
+    <string name="family_there_agree">Agree</string>
+    <string name="family_no_wrong_pin">❌ That is not the number shown there. Tries left: %1$d</string>
+    <string name="family_no_busy">⏳ Another phone is asking there now. Try again in a minute.</string>
+    <string name="family_no_too_late">⌛ That took too long. Ask again.</string>
+    <string name="family_no_page">👀 Nobody said yes there yet. Open the page there and touch 👋 Let a phone ask.</string>
+    <string name="family_no_too_old">⬆️ Totum needs an update on one of the two devices.</string>
+    <string name="family_no_answer">😴 It does not answer. Open Totum there, on the page 📲 Let a phone control this device.</string>
+    <string name="family_asleep_short">😴 Asleep</string>
+    <string name="family_asleep">😴 Asleep. Open Totum there</string>
+    <string name="family_asleep_seen">😴 Asleep, open Totum there. Last seen %1$s</string>
+    <string name="family_game_open">🎮 A game is open there. What you choose is put next, and does not start by itself</string>
+    <string name="family_plays_through">📺 It plays on %1$s</string>
+    <string name="family_sends_to">📤 New plays there go to %1$s</string>
+    <string name="family_open_sends_to">Show that queue</string>
+    <string name="family_only_there">📁 Only on that device</string>
+    <string name="family_told_play">▶️ Started by %1$s</string>
+    <string name="family_told_pause">⏸️ Paused by %1$s</string>
+    <string name="family_told_next">⏭️ Skipped by %1$s</string>
+    <string name="family_told_previous">⏮️ Taken back by %1$s</string>
+    <string name="family_told_chose">🎯 Chosen by %1$s</string>
+    <string name="family_told_seek">⏩ Moved to another place by %1$s</string>
+    <string name="family_told_queue">📋 Queue changed by %1$s</string>
+    <string name="family_told_let_go">👋 This device is not controlled any more by %1$s</string>
+    <plurals name="family_told_sent">
+        <item quantity="one">➕ %1$d item sent by %2$s</item>
+        <item quantity="other">➕ %1$d items sent by %2$s</item>
+    </plurals>
+</resources>
