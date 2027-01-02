@@ -48,6 +48,7 @@ import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.parts.PartRequests
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.showsPause
 import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.MessagePlace
@@ -458,7 +459,7 @@ private fun BottomBar(
                     target.state,
                     null,
                     selected,
-                    target.actions::togglePlayPause,
+                    { target.actions.setPlaying(!target.state.showsPause()) },
                     onExpand,
                     onSelect,
                     target.actions::skipNext,
@@ -467,7 +468,10 @@ private fun BottomBar(
             }
         } else {
             val state = rememberFacedFrom(session, row?.item, "mini player")
-            DockFor(state, starting, selected, onTogglePlayPause, onExpand, onSelect, onSkipNext, badges)
+            val onMiniPlayPause: () -> Unit = {
+                state?.let { container.playbackController.setPlaying(!it.showsPause()) } ?: onTogglePlayPause()
+            }
+            DockFor(state, starting, selected, onMiniPlayPause, onExpand, onSelect, onSkipNext, badges)
         }
     }
 }

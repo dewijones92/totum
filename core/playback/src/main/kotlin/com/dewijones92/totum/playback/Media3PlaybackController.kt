@@ -824,20 +824,19 @@ public class Media3PlaybackController(
     }
 
     override fun togglePlayPause() {
-        val asker = requestedFrom()
+        val asker = requestedFrom(this::class.java.name)
         withController {
-            // INTENT, not motion. `isPlaying` is false while BUFFERING even with playWhenReady true, so
-            // tapping pause during a spinner called play() -- the button was inert exactly when someone
-            // most wants it, on a stalling stream. Same confusion the stall watchdog had: "is it moving"
-            // and "is it meant to be playing" are different questions.
-            // An item that has just begun to wait here is shown as paused before the player says so.
-            val plays = it.playWhenReady && !gone.waits.holds(it.currentMediaItem?.mediaId)
+            val plays = shouldPauseOnToggle(
+                playWhenReady = it.playWhenReady,
+                playbackState = it.playbackState,
+                waitsHere = gone.waits.holds(it.currentMediaItem?.mediaId),
+            )
             if (plays) pauseNow(it, "toggle", asker) else playNow(it)
         }
     }
 
     override fun setPlaying(wanted: Boolean) {
-        val asker = requestedFrom()
+        val asker = requestedFrom(this::class.java.name)
         withController {
             when {
                 wanted -> playNow(it)
@@ -848,13 +847,21 @@ public class Media3PlaybackController(
 
     private fun playNow(controller: MediaController) {
         gone.waits.isOver()
+        if (controller.playbackState == Player.STATE_IDLE) controller.prepare()
         controller.play()
     }
 
     private fun pauseNow(controller: MediaController, how: String, asker: String) {
-        Diag.log("playback", "pause requested by the app via $how, from $asker")
+        val remote = controller.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
+        val itemId = controller.currentMediaItem?.mediaId ?: "none"
+        Diag.log(
+            "playback",
+            "pause requested by the app via $how " +
+                "[item=$itemId state=${controller.playbackState} isPlaying=${controller.isPlaying} " +
+                "playWhenReady=${controller.playWhenReady} remote=$remote], from $asker",
+        )
         controller.pause()
-        saveProgress(controller) // capture where we paused straight away
+        saveProgress(controller)
     }
 
     override fun seekTo(positionMs: Long) {

@@ -48,10 +48,11 @@ internal fun floatingWindowState(
 ): Boolean {
     PictureInPictureEffect(
         hasVideo = state?.hasVideo == true,
-        isPlaying = state?.isPlaying == true,
+        isPlaying = state?.showsPause == true,
         aspectRatio = state?.videoAspectRatio,
         bounds = bounds,
         onTogglePlayPause = controller::togglePlayPause,
+        onSetPlaying = controller::setPlaying,
     )
     return rememberIsInPictureInPicture()
 }
@@ -81,8 +82,18 @@ internal data class ShellPlayback(
     val hasVideo: Boolean,
     val isPlaying: Boolean,
     val videoAspectRatio: Float?,
+    val wantsToPlay: Boolean = isPlaying,
+    val hasEnded: Boolean = false,
 ) {
-    constructor(
-        state: PlaybackState
-    ) : this(state.itemId, state.kind, state.hasVideo, state.isPlaying, state.videoAspectRatio)
+    val showsPause: Boolean get() = isPlaying || (wantsToPlay && !hasEnded)
+
+    constructor(state: PlaybackState) : this(
+        state.itemId,
+        state.kind,
+        state.hasVideo,
+        state.isPlaying,
+        state.videoAspectRatio,
+        state.wantsToPlay,
+        state.hasEnded,
+    )
 }
