@@ -150,6 +150,10 @@ class GaplessArmerTest {
             "Explore is on: a related video follows, not the queue's next",
             gaplessNotNow(on, false, exploring = true),
         )
+        assertEquals(
+            "a peeked item is playing, so the interrupted queue item resumes when it finishes",
+            gaplessNotNow(on, false, returningFromPeek = true),
+        )
     }
 
     @Test

@@ -271,6 +271,13 @@ class PlaybackQueue(
 
     private val _nothingLeftOf = MutableSharedFlow<MediaItemId>(extraBufferCapacity = FRESH_START_BUFFER)
 
+    private data class InterruptedByPeek(val itemId: MediaItemId, val positionMs: Long)
+
+    @Volatile
+    private var interruptedByPeek: InterruptedByPeek? = null
+
+    val hasInterruptedPeek: Boolean get() = interruptedByPeek != null
+
     /** An item that will not play in any way here, once it was told. The auto-advance goes on from there. */
     val nothingLeftOf: SharedFlow<MediaItemId> = _nothingLeftOf.asSharedFlow()
     val pictureOffers = PictureOffers(clock, pictureRule) { controller.playsOn.value != null }
@@ -1032,6 +1039,8 @@ class PlaybackQueue(
             val cursorBefore = _state.value.currentIndex
             val anchorBefore = _state.value.anchor
             val playingBefore = _nowPlaying.value
+            val interruptedBefore = interruptedByPeek
+            interruptedByPeek = rememberInterruptedForPeek(item.item.id, reason, cursorBefore)
             mutate("peek (the queue keeps its place)") {
                 it.copy(currentIndex = NOTHING_PLAYING, anchor = it.current?.item?.item?.id ?: it.anchor)
             }
@@ -1044,9 +1053,33 @@ class PlaybackQueue(
                         "\"${playingBefore?.item?.toldTitle?.take(TITLE_CHARS) ?: "nothing"}\" stays the playing " +
                         "item (cursor back to $cursorBefore, remembered place ${anchorBefore?.value ?: "none"})",
                 )
+                interruptedByPeek = interruptedBefore
                 putBack("refused-peek-rolled-back", cursorBefore, anchorBefore, playingBefore)
             }
             started
+        }
+    }
+
+    private fun rememberInterruptedForPeek(
+        peekedId: MediaItemId,
+        reason: PlayReason,
+        cursorBefore: Int,
+    ): InterruptedByPeek? {
+        if (reason != PlayReason.Chosen(ChosenWay.PEEK)) return null
+        val currentId = _state.value.current?.item?.item?.id
+        val ended = currentId != null && controller.state.value?.let { it.itemId == currentId && it.hasEnded } == true
+        return when {
+            currentId != null && currentId != peekedId && !ended -> {
+                val atMs = controller.state.value?.takeIf { it.itemId == currentId }?.positionMs ?: 0L
+                Diag.log(
+                    "queue",
+                    "dewidebug peek of ${peekedId.value} interrupted ${currentId.value} at ${atMs}ms; " +
+                        "it will resume when the peek finishes",
+                )
+                InterruptedByPeek(currentId, atMs)
+            }
+            cursorBefore == NOTHING_PLAYING && interruptedByPeek?.itemId != peekedId -> interruptedByPeek
+            else -> null
         }
     }
 
@@ -1273,6 +1306,7 @@ class PlaybackQueue(
     }
 
     fun clear() {
+        interruptedByPeek = null
         mutate("clear") { QueueSnapshot() }
     }
 
@@ -1295,7 +1329,35 @@ class PlaybackQueue(
      */
     suspend fun playNextInQueue(count: Int = 1): Boolean = step(FORWARD, landOn = count)
 
-    suspend fun continueInKind(): Boolean = step(FORWARD, keepTo = _nowPlaying.value?.item?.listening)
+    suspend fun continueInKind(): Boolean {
+        resumeInterruptedPeek()?.let { return it }
+        return step(FORWARD, keepTo = _nowPlaying.value?.item?.listening)
+    }
+
+    private suspend fun resumeInterruptedPeek(): Boolean? {
+        val saved = interruptedByPeek ?: return null
+        interruptedByPeek = null
+        val index = _state.value.entries.indexOfFirst { it.item.item.id == saved.itemId }
+        if (index < 0) {
+            Diag.log(
+                "queue",
+                "dewidebug peek finished, but interrupted ${saved.itemId.value} is no longer queued; advancing",
+            )
+            return null
+        }
+        Diag.log(
+            "queue",
+            "dewidebug peek finished: resuming interrupted ${saved.itemId.value} at index $index " +
+                "from ${saved.positionMs}ms",
+        )
+        val resumed = playAt(
+            index,
+            rollBackOnRefusal = true,
+            reason = _state.value.entries[index].arrivedNext(),
+            startPositionMs = saved.positionMs,
+        )
+        return if (resumed) true else null
+    }
 
     suspend fun playPreviousInQueue(): Boolean {
         val positionMs = controller.state.value?.positionMs ?: 0L
@@ -1383,6 +1445,7 @@ class PlaybackQueue(
         quiet: Boolean = rollBackOnRefusal,
         reason: PlayReason?,
         existingAttempt: Starting? = null,
+        startPositionMs: Long = 0,
     ): Boolean {
         loadGuard.awaitLoad("play-at-$index")
         val entry = _state.value.entries.getOrNull(index)
@@ -1393,6 +1456,8 @@ class PlaybackQueue(
         val cursorBefore = _state.value.currentIndex
         val anchorBefore = _state.value.anchor
         val playingBefore = _nowPlaying.value
+        val interruptedBefore = interruptedByPeek
+        interruptedByPeek = null
         mutate("play-at-$index") { it.copy(currentIndex = index, anchor = null) }
         val attempt = when {
             quiet -> null
@@ -1401,16 +1466,12 @@ class PlaybackQueue(
         }
         var played = false
         try {
-            played = play(entry.item, reason = reason)
+            played = play(entry.item, startPositionMs = startPositionMs, reason = reason)
         } finally {
             attempt?.let { refusals.end(it, played) }
         }
         if (played) return true
         if (!quiet) refusals.announce(entry.item.item)
-        // ONLY for the automatic advance, which is why the caller has to ask. An explicit tap must
-        // leave the item it chose as current even when it will not play, because that is what the
-        // recovery ladder acts on -- rolling THAT back stops a refused item from ever being rescued,
-        // and broke the SABR-rescue-offline test the moment it was applied everywhere.
         if (rollBackOnRefusal && cursorBefore != index) {
             Diag.log(
                 "queue",
@@ -1418,6 +1479,7 @@ class PlaybackQueue(
                     "(remembered place ${anchorBefore?.value ?: "none"}) and " +
                     "\"${playingBefore?.item?.toldTitle?.take(TITLE_CHARS) ?: "nothing"}\" back as playing",
             )
+            interruptedByPeek = interruptedBefore
             putBack("play-at-$index-rolled-back", cursorBefore, anchorBefore, playingBefore)
         }
         return false
