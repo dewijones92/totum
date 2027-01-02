@@ -48,7 +48,11 @@ internal abstract class BrowserTest(private val withUBlock: Boolean) {
 
     @After
     fun closeTheBrowser() {
-        onMain { TabKind.entries.forEach(browser.shelf::closeAll) }
+        onMain {
+            browser.fullScreen(false)
+            browser.keepScreenAwake(false)
+            TabKind.entries.forEach(browser.shelf::closeAll)
+        }
         uBlock(true)
         if (::theEngineLooksUp.isInitialized) browser.guard.looksUp = theEngineLooksUp
         screen.close()

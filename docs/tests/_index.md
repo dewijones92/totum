@@ -48,7 +48,7 @@ must then reach the page.
 
 | What | Test |
 |---|---|
-| Which address is home however it is written, what a page may lead to, what is typed and what is searched for, tabs and what is kept of them, the door, the age of the engine, a log line without an address | `:core:browser`, 11 test classes |
+| Which address is home however it is written, what a page may lead to, what is typed and what is searched for, tabs and what is kept of them, the door, the age of the engine, keep-screen-awake and fullscreen mode transitions, a log line without an address | `:core:browser`, 12 test classes |
 | The blank page that a new tab first stands on says the same to everybody, is tried again when it could not start, and is not worn out by connections that ask nothing | `:core:browser` `DoorstepTest` |
 | That blank page is never seen: not in the address, the title, the history, the tabs of last time or with ⬅️, in an ordinary and a private tab; only an address that was not typed goes over it, and the log says how long that took | instrumented `:browser` `BlankPageTest`, twice |
 | No page reaches the home network or leads there, nor does a name or a redirect to one that another app hands over or shares, that a tab from last time has, or that a page opens in a new window, a redirect of a typed site, or 🔄; typing the address does; back leaves a page that could not be opened; no page opens another app; camera, microphone, place and messages are refused; the app has few permissions | instrumented `:browser` `WallsTest`, `NewTabWallsTest`, twice |
@@ -59,6 +59,7 @@ must then reach the page.
 | What another app can hand over at the door, and what it cannot; the icon, "open with" and share stay shut while the kid lock is on; an answer to an earlier knock counts for nothing, and a page is opened once | instrumented `:browser` `OtherAppsAtTheDoorTest` |
 | uBlock's settings stay on the screen; nothing opens while uBlock has stopped, by any way in: a link, ⬅️, ➡️, 🔄, "Try again", a new tab, a tab from last time, and ⬅️ from a page that failed, also if the engine leaves that tab on the blank page (told by hand: it never did so itself); a page that was on its way waits on the blank page; what was asked for opens afterwards; uBlock may close a tab; it starts again from the filters it saved and still blocks | instrumented `:browser` `UBlockTest` |
 | The keyboard is told to forget what is typed in a question of a private tab; a choice that cannot be changed stays chosen; a question leaves with its page | instrumented `:browser` `QuestionsTest` |
+| Keep-screen-awake toggles `FLAG_KEEP_SCREEN_ON` and `keepScreenOn` from bar and menu with `dewidebug` counts; fullscreen hides chrome with floating exit pill and exits via pill or Back; pictures `browser-screen-awake`, `browser-full-screen` | `:core:browser` `BrowserModesTest`; instrumented `:browser` `ScreenControlsTest` |
 | The tile in the Library looks once by itself, again after an install, and installs only the version it names; a browser replaced under the same tag is seen | `:app` `LooksForABrowserTest` |
 | Totum answers "is the kid lock on?" | instrumented `:app` `TheBrowserHearsTheKidLockTest` |
 | Which file and version is the browser's, and each app's own place for a download | `:core:data` `ReleasedAppTest`, `UpdateFilesTest` |

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +44,9 @@ import com.dewijones92.totum.browser.TabKind
 
 private val COMPACT_BAR_WIDTH = 600.dp
 private val BAR_BUTTON_PADDING = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+internal const val KEEP_SCREEN_AWAKE_TAG = "browser-keep-screen-awake"
+internal const val FULL_SCREEN_TAG = "browser-full-screen"
+internal const val MENU_BUTTON_TAG = "browser-menu"
 
 @Composable
 internal fun AddressBar(home: BrowserHome, onTabs: () -> Unit, onMenu: () -> Unit) {
@@ -52,10 +58,10 @@ internal fun AddressBar(home: BrowserHome, onTabs: () -> Unit, onMenu: () -> Uni
                 KeyboardThatForgets(isPrivate) {
                     key(page?.tab) { AddressField(page, isPrivate, home::open) }
                 }
-                Row(
+                FlowRow(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     NavButtons(home, page)
                     ActionButtons(home, page, onTabs, onMenu)
@@ -77,12 +83,17 @@ internal fun AddressBar(home: BrowserHome, onTabs: () -> Unit, onMenu: () -> Uni
 
 @Composable
 private fun NavButtons(home: BrowserHome, page: Page?) {
-    BarButton("⬅️", R.string.bar_back, page?.mayGoBack == true, onClick = home::back)
-    BarButton("➡️", R.string.bar_forward, page?.canGoForward == true, onClick = home::forward)
+    BarButton("⬅️", R.string.bar_back, enabled = page?.mayGoBack == true, onClick = home::back)
+    BarButton("➡️", R.string.bar_forward, enabled = page?.canGoForward == true, onClick = home::forward)
     if (page?.isLoading == true) {
         BarButton("✖️", R.string.bar_stop) { page.session.stop() }
     } else {
-        BarButton("🔄", R.string.bar_reload, page?.lastAsked != null && page.trouble != Trouble.HOME, home::again)
+        BarButton(
+            "🔄",
+            R.string.bar_reload,
+            enabled = page?.lastAsked != null && page.trouble != Trouble.HOME,
+            onClick = home::again,
+        )
     }
 }
 
@@ -104,17 +115,46 @@ private fun ActionButtons(home: BrowserHome, page: Page?, onTabs: () -> Unit, on
         contentPadding = BAR_BUTTON_PADDING,
         modifier = Modifier.semantics { contentDescription = says },
     ) { Text("🗂️$count") }
-    BarButton("☰", R.string.bar_menu, onClick = onMenu)
+    AwakeButton(
+        awake = home.modes.keepScreenAwake,
+        onClick = { home.keepScreenAwake(!home.modes.keepScreenAwake) },
+    )
+    BarButton(
+        face = "🔲",
+        says = R.string.bar_full_screen,
+        modifier = Modifier.testTag(FULL_SCREEN_TAG),
+    ) { home.fullScreen(true) }
+    BarButton("☰", R.string.bar_menu, modifier = Modifier.testTag(MENU_BUTTON_TAG), onClick = onMenu)
 }
 
 @Composable
-private fun BarButton(face: String, @StringRes says: Int, enabled: Boolean = true, onClick: () -> Unit) {
+private fun AwakeButton(awake: Boolean, onClick: () -> Unit) {
+    val description = stringResource(if (awake) R.string.bar_screen_awake_on else R.string.bar_screen_awake_off)
+    val colors = if (awake) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.textButtonColors()
+    TextButton(
+        onClick = onClick,
+        colors = colors,
+        contentPadding = BAR_BUTTON_PADDING,
+        modifier = Modifier
+            .testTag(KEEP_SCREEN_AWAKE_TAG)
+            .semantics { contentDescription = description },
+    ) { Text("☀️") }
+}
+
+@Composable
+private fun BarButton(
+    face: String,
+    @StringRes says: Int,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val description = stringResource(says)
     TextButton(
         onClick = onClick,
         enabled = enabled,
         contentPadding = BAR_BUTTON_PADDING,
-        modifier = Modifier.semantics { contentDescription = description },
+        modifier = modifier.semantics { contentDescription = description },
     ) { Text(face) }
 }
 

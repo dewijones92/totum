@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -43,13 +44,16 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 
 private const val WHOLE = 100f
+private const val EXIT_PILL_ALPHA = 0.88f
+internal const val EXIT_FULL_SCREEN_TAG = "browser-exit-full-screen"
 
 @Composable
 internal fun BrowserScreen(home: BrowserHome) {
     var showsTabs by remember { mutableStateOf(false) }
     var showsMenu by remember { mutableStateOf(false) }
     val page = home.shelf.current
-    val isFull = page?.isFullScreen == true
+    val pageFull = page?.isFullScreen == true
+    val isFull = home.modes.isFullScreen(pageFull)
     Surface(Modifier.fillMaxSize()) {
         Column(if (isFull) Modifier.fillMaxSize() else Modifier.fillMaxSize().safeDrawingPadding()) {
             if (showsTabs) {
@@ -63,7 +67,19 @@ internal fun BrowserScreen(home: BrowserHome) {
                     }
                     Notices(home, page)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { WhatIsThere(home, page) }
+                Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+                    WhatIsThere(home, page)
+                    if (home.modes.showsExitFullScreen(pageFull)) {
+                        ExitFullScreenPill(
+                            keepScreenAwake = home.modes.keepScreenAwake,
+                            onExit = { home.fullScreen(false) },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .safeDrawingPadding()
+                                .padding(8.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -191,6 +207,38 @@ private fun BlockerDialog(session: GeckoSession, onLeave: () -> Unit) {
                 Row { Act(R.string.menu_shut, onLeave) }
                 PageView(session, Modifier.weight(1f).fillMaxWidth())
             }
+        }
+    }
+}
+
+@Composable
+private fun ExitFullScreenPill(keepScreenAwake: Boolean, onExit: () -> Unit, modifier: Modifier = Modifier) {
+    val exitDescription = stringResource(R.string.bar_exit_full_screen_description)
+    val awakeDescription = stringResource(R.string.bar_screen_awake_on)
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = EXIT_PILL_ALPHA),
+        shadowElevation = 2.dp,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        ) {
+            if (keepScreenAwake) {
+                Text(
+                    "☀️",
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .semantics { contentDescription = awakeDescription },
+                )
+            }
+            TextButton(
+                onClick = onExit,
+                modifier = Modifier
+                    .testTag(EXIT_FULL_SCREEN_TAG)
+                    .semantics { contentDescription = exitDescription },
+            ) { Text(stringResource(R.string.bar_exit_full_screen)) }
         }
     }
 }

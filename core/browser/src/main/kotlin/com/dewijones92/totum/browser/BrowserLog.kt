@@ -34,6 +34,10 @@ public enum class Happened {
     DOORSTEP_FAILED,
     DOORSTEP_LEFT,
     DOORSTEP_PASSED_AFTER_MS,
+    SCREEN_AWAKE_ON,
+    SCREEN_AWAKE_OFF,
+    FULL_SCREEN_ON,
+    FULL_SCREEN_OFF,
 }
 
 public object BrowserLog {
