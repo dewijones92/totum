@@ -6,11 +6,13 @@ import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.SourceGroupId
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.domain.fillingSilenceFrom
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -81,6 +83,37 @@ public class GroupFeed(
         return lists[group.id]?.filter { it.sourceId in members }
     }
 
+    public suspend fun mergeFetched(group: SourceGroup, byMember: Map<SourceId, List<MediaItem>?>) {
+        val members = group.members.mapTo(mutableSetOf()) { it.id }
+        val incoming = byMember.entries.filter { (id, items) -> id in members && !items.isNullOrEmpty() }
+        if (incoming.isEmpty()) return
+        val existing = kept.value[group.id].orEmpty()
+        val byId = LinkedHashMap<MediaItemId, MediaItem>(existing.size)
+        existing.forEach { byId[it.id] = it }
+        var added = 0
+        for ((memberId, items) in incoming) {
+            for (raw in items.orEmpty()) {
+                val item = raw.copy(sourceId = memberId)
+                val previous = byId[item.id]
+                if (previous == null) {
+                    byId[item.id] = item
+                    added++
+                } else {
+                    byId[item.id] = previous.fillingSilenceFrom(item)
+                }
+            }
+        }
+        val list = byId.values.sortedByDescending { it.publishedAt }
+        if (list == existing && group.id in kept.value) return
+        Diag.log(
+            "group",
+            "dewidebug \"${group.name}\": kept $added newly fetched item(s) from background check " +
+                "(total=${list.size}, unread=${byMember.count { it.value == null }})",
+        )
+        kept.update { it + (group.id to list) }
+        persist()
+    }
+
     public suspend fun itemsFor(group: SourceGroup): List<MediaItem> = coroutineScope {
         val members = group.members
         Diag.log("group", "loading \"${group.name}\" from ${members.size} source(s)")
@@ -88,7 +121,10 @@ public class GroupFeed(
             source to read.await()
         }
         val unreadable = reads.filter { (_, read) -> read == null }.mapTo(mutableSetOf()) { (source, _) -> source.id }
-        val fetched = reads.flatMap { (_, read) -> read.orEmpty() }
+        val earlierById = kept.value[group.id].orEmpty().associateBy { it.id }
+        val fetched = reads.flatMap { (_, read) -> read.orEmpty() }.map { item ->
+            earlierById[item.id]?.let { item.fillingSilenceFrom(it) } ?: item
+        }
         // Undated items sort last rather than being dropped: a channel that gives no date
         // is still worth reading, just not worth claiming a position among the dated ones.
         val merged = fetched
