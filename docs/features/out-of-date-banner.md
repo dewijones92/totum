@@ -3,7 +3,7 @@ title: Out-of-date banner
 kind: feature
 status: built — banner shipped 2026-10-12; in-app install and What's new built 2026-11-06 (ADR 130), not yet run on a device
 area: ui/diagnostics
-updated: 2026-12-30
+updated: 2027-01-02
 ---
 
 # Out-of-date banner
@@ -84,8 +84,10 @@ Manifest: `REQUEST_INSTALL_PACKAGES`, a `FileProvider` (`<applicationId>.updates
 
 After an update, once, a card **🆕 What's new in 0.1.N** tells what changed since the version this phone had before
 ([ADR 356](../adr/0356-what-is-new-is-told-in-plain-words-from-the-pull-requests.md)): the title of each change and how it is now, and a tap tells how
-it was, why, where to find it and what to try. The first 8 are on the card. **🗞️ All changes** opens the page with every change by day, which is also
-in 🧰 Everything in Totum and behind a tap on the version at the bottom of the Library. Changes that nobody notices are one line at the end.
+it was, why, where to find it and what to try. Each row also shows its category and major impact badge (`🆕 Feature · Major`, `🐛 Fix`,
+`⚡ Improvement`, `🔧 Internal`) when present and its local merged date and time (respecting the device's 12/24h setting). The first 8 are on the card.
+**🗞️ All changes** opens the page with compact filter chips (`📋 All`, `🆕 Features`, `🐛 Fixes`, `⚡ Improvements`, `⭐ Major`, hiding empty ones) and every
+change by day, which is also in 🧰 Everything in Totum and behind a tap on the version at the bottom of the Library. Changes that nobody notices are one line at the end.
 
 - The words come from `whats-new.json`, a file of the release of the installed version (`WhatsNewLists`); the last one is kept for offline.
 - A release without that file, or with one the app cannot read: its notes, as before. When the file only failed to come this time, there is no card, and the next start asks again. CI lists each commit's first line there, and `whatsNewLines` renders `feat(scope): text` as `✨ Scope: text`.
@@ -130,6 +132,6 @@ in 🧰 Everything in Totum and behind a tap on the version at the bottom of the
   ends by refusing its version).
 - `PiVersionBannerTest` (JVM): the Pi moving to a newer build finds the update with one request and no yellow banner.
 - `ApkCheckTest` (each refusal of `judgeApk`), `WhatsNewTest` (when the card shows, its lines, `GitHubLatestRelease`) (JVM).
-- `NewChangeTest` (JVM): reading the list, damaged and too long texts, skipped versions, the order. `:app` `WhatsNewTest` (JVM): when the card shows, what the
-  page shows offline. `WhatsNewIsToldInPlainWordsTest` (instrumented): the card, the page, the kid lock, with pictures.
+- `NewChangeTest` (JVM): reading the list (including optional `category`, `impact`, `mergedAt` and legacy lists without them), filter matching and counts, damaged and too long texts, skipped versions, the order. `RetryClockWordingTest` (JVM): `localDateAndTime` 12/24h and timezone formatting. `:app` `WhatsNewTest` (JVM): when the card shows, what the
+  page shows offline. `WhatsNewIsToldInPlainWordsTest` (instrumented): the card, the page, category badges, filter chips, merged date/time, the kid lock, with pictures (`whats-new-categories` too).
 - **Still to write**: an instrumented install of a re-signed APK, which must be refused.

@@ -39,6 +39,7 @@ TAG = re.compile(r"^v(0\.1\.(\d+))$")
 SUBJECT = re.compile(r"^(\w+)(?:\(([^)]*)\))?!?:\s*(.+)$")
 SEEN_BY_PEOPLE = ("feat", "fix", "perf")
 TOLD = ("title", "now", "before", "why", "steps", "tryThis", "noticeable")
+OPTIONAL_TOLD = ("category", "impact")
 
 
 class NoList(Exception):
@@ -165,7 +166,14 @@ def told_by(github, number: int) -> dict:
     except (NoList, ValueError) as error:
         warn(f"the plain words of #{number} could not be read, so its title is used: {error}")
         return {}
-    return {name: words[name] for name in TOLD} if words else {}
+    if not words:
+        return {}
+    told = {name: words[name] for name in TOLD}
+    for name in OPTIONAL_TOLD:
+        value = words.get(name)
+        if isinstance(value, str) and value:
+            told[name] = value
+    return told
 
 
 def change_of(github, pull: dict, version: str) -> dict | None:
@@ -178,6 +186,7 @@ def change_of(github, pull: dict, version: str) -> dict | None:
         "number": pull["number"],
         "in": version,
         "merged": pull["merged_at"],
+        "mergedAt": pull["merged_at"],
         "kind": kind,
         "title": pull["title"],
         "noticeable": kind in SEEN_BY_PEOPLE and not by_bot,

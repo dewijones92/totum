@@ -29,4 +29,17 @@
     <string name="whats_new_older">📴 The newest list did not come. This is the one fetched before.</string>
     <string name="whats_new_trouble">⚠️ The reason: %1$s</string>
     <string name="whats_new_try_again">🔁 Try again</string>
+    <string name="whats_new_filter_all">📋 All (%1$d)</string>
+    <string name="whats_new_filter_features">🆕 Features (%1$d)</string>
+    <string name="whats_new_filter_fixes">🐛 Fixes (%1$d)</string>
+    <string name="whats_new_filter_improvements">⚡ Improvements (%1$d)</string>
+    <string name="whats_new_filter_major">⭐ Major (%1$d)</string>
+    <string name="whats_new_filter_empty">🔍 No changes match this filter</string>
+    <string name="whats_new_show_all">📋 Show all</string>
+    <string name="whats_new_category_feature">🆕 Feature</string>
+    <string name="whats_new_category_fix">🐛 Fix</string>
+    <string name="whats_new_category_improvement">⚡ Improvement</string>
+    <string name="whats_new_category_internal">🔧 Internal</string>
+    <string name="whats_new_impact_major">⭐ Major</string>
+    <string name="whats_new_badge_with_major">%1$s · Major</string>
 </resources>
