@@ -37,7 +37,7 @@ class SleepFarewellOverlayTest {
 
     @Test
     fun goodbyeScreenShowsBigLettersReleasesKeepScreenOnAndDismissesOnTap() {
-        var visible by mutableStateOf(true)
+        var visible by mutableStateOf(false)
         var dismissed = false
         var rootView: View? = null
 
@@ -55,7 +55,12 @@ class SleepFarewellOverlayTest {
                 }
             }
         }
+        compose.waitForIdle()
+        compose.runOnUiThread { requireNotNull(rootView).keepScreenOn = true }
+        assertTrue(requireNotNull(rootView).keepScreenOn)
 
+        compose.runOnUiThread { visible = true }
+        compose.waitForIdle()
         compose.onNodeWithTag(SLEEP_FAREWELL_TAG).assertIsDisplayed()
         compose.onNodeWithText(compose.activity.getString(R.string.sleep_farewell_title)).assertIsDisplayed()
         compose.onNodeWithText(compose.activity.getString(R.string.sleep_farewell_goodbye)).assertIsDisplayed()

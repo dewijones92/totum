@@ -66,7 +66,7 @@ internal fun LibraryHub(
 }
 
 @Composable
-private fun DownloadsCard(downloads: DownloadsSummary, onOpen: () -> Unit) {
+internal fun DownloadsCard(downloads: DownloadsSummary, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     PartMenu(TotumPart.DOWNLOADS, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { showMenu ->
         Row(
