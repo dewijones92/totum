@@ -352,6 +352,10 @@
     <string name="download_kind_episode">🎙️ Episode</string>
     <string name="download_kind_sound_asked">🎧 Sound only was asked for</string>
     <string name="download_kind_film_asked">🎬 The film was asked for</string>
+    <string name="download_source_youtube">📺 Video</string>
+    <string name="download_source_podcast">🎙️ Podcast</string>
+    <string name="download_source_torrent">🧲 Torrent</string>
+    <string name="download_source_jellyfin">🎞️ Jellyfin</string>
     <string name="download_height_at_most">at most %1$s</string>
     <string name="download_speed">%1$s/s</string>
     <string name="download_left_seconds">about %1$d s left</string>

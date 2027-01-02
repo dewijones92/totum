@@ -44,7 +44,7 @@ private fun formatText(resources: Resources, told: ToldDownload): String? {
 }
 
 private fun sizeText(resources: Resources, told: ToldDownload): String? {
-    if (!told.moves) return null
+    if (told.transfer == null) return null
     val whole = told.wholeBytes
     return when {
         whole != null -> resources.getString(R.string.download_bytes_of, formatBytes(told.bytes), formatBytes(whole))

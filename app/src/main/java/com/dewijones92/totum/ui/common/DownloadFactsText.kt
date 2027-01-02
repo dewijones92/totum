@@ -10,6 +10,18 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
+internal fun downloadSourceText(resources: Resources, source: DownloadSource): String {
+    val label = resources.getString(
+        when (source.kind) {
+            DownloadSourceKind.YOUTUBE -> R.string.download_source_youtube
+            DownloadSourceKind.PODCAST -> R.string.download_source_podcast
+            DownloadSourceKind.TORRENT -> R.string.download_source_torrent
+            DownloadSourceKind.JELLYFIN -> R.string.download_source_jellyfin
+        },
+    )
+    return listOfNotNull(label, source.name).joinToString(FACT_SEPARATOR)
+}
+
 @Suppress("CyclomaticComplexMethod")
 internal fun FactLine.text(resources: Resources, nowMs: Long = System.currentTimeMillis()): String = when (this) {
     is FactLine.Fault ->

@@ -147,9 +147,11 @@ internal fun DownloadSheetContent(item: MediaItem, told: ToldDownload, onFetchAn
     modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
         .padding(start = 24.dp, end = 24.dp, bottom = 24.dp).testTag(DOWNLOAD_SHEET_TAG),
 ) {
+    val resources = LocalResources.current
     val title = item.face().title
-    val lines = factWords(told)
-    val all = (listOf(title) + mainFacts(LocalResources.current, told) + lines).joinToString("\n")
+    val source = downloadSourceOf(item, told.pillar)?.let { downloadSourceText(resources, it) }
+    val lines = listOfNotNull(source) + factWords(told)
+    val all = (listOf(title) + mainFacts(resources, told) + lines).joinToString("\n")
     Text(title, style = MaterialTheme.typography.titleMedium)
     DownloadFactsLine(item.id, told)
     lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }

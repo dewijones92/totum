@@ -95,7 +95,7 @@ While the time left is not known, a screen reader is told no time.
 version does not know is read as "not known". Without facts the phone does not say what was asked for: the job's own `audioOnly` is only right once
 the file is there.
 
-**A torrent and what Jellyfin keeps have no kind on the row.** They have one file, a film or music, and nobody says which.
+**A torrent and what Jellyfin keeps are never called an episode.** When their facts say whether sound or a film was asked for (or which file came), the row and details tell that kind, requested height, size and source (`🧲 Torrent` / `🎞️ Jellyfin`) instead of staying blank.
 
 **The details belong to the page, not to the row**, so they stay open when the download goes from waiting to running to finished. They close when it is gone.
 
