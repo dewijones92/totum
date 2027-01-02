@@ -26,6 +26,7 @@ import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
 import com.dewijones92.totum.data.update.ReleaseLookup
 import com.dewijones92.totum.data.update.ReleaseSource
+import com.dewijones92.totum.data.update.WhatsNewFilter
 import com.dewijones92.totum.data.update.WhatsNewLists
 import com.dewijones92.totum.data.update.newsListFrom
 import com.dewijones92.totum.di.AppContainer
@@ -38,14 +39,17 @@ import com.dewijones92.totum.ui.common.BUILD_INFO_TAG
 import com.dewijones92.totum.ui.common.WHATS_NEW_ALL_TAG
 import com.dewijones92.totum.ui.common.WHATS_NEW_CARD_TAG
 import com.dewijones92.totum.ui.common.WhatsNewCardHost
+import com.dewijones92.totum.ui.whatsnew.WHATS_NEW_FILTERS_TAG
 import com.dewijones92.totum.ui.whatsnew.WHATS_NEW_LIST_TAG
 import com.dewijones92.totum.ui.whatsnew.WHATS_NEW_UNNOTICED_TAG
 import com.dewijones92.totum.ui.whatsnew.WhatsNewContent
+import com.dewijones92.totum.ui.whatsnew.whatsNewFilterTag
 import com.dewijones92.totum.update.LastSeenVersion
 import com.dewijones92.totum.update.WhatsNew
 import com.dewijones92.totum.update.WhatsNewPage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -82,8 +86,13 @@ class WhatsNewIsToldInPlainWordsTest {
         }
     }
 
-    private fun showPage(size: DpSize? = null, letters: Float = 1f, trouble: String? = null) = show(size, letters) {
-        val changes = checkNotNull(newsListFrom(LIST)).changes
+    private fun showPage(
+        size: DpSize? = null,
+        letters: Float = 1f,
+        trouble: String? = null,
+        json: String = LIST,
+    ) = show(size, letters) {
+        val changes = checkNotNull(newsListFrom(json)).changes
         WhatsNewContent(
             WhatsNewPage(changes, trouble = trouble),
             onBack = {},
@@ -185,12 +194,54 @@ class WhatsNewIsToldInPlainWordsTest {
         TestShots.take("whats-new-page-largest-letters")
     }
 
+    @Test
+    fun categoriesAndFilterChipsFilterChangesAndShowBadgesAndMergedTime() {
+        showPage(json = CATEGORIZED_LIST)
+        compose.onNodeWithTag(WHATS_NEW_FILTERS_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(whatsNewFilterTag(WhatsNewFilter.ALL)).assertIsDisplayed()
+        compose.onNodeWithTag(whatsNewFilterTag(WhatsNewFilter.FEATURES)).assertIsDisplayed()
+        compose.onNodeWithTag(whatsNewFilterTag(WhatsNewFilter.FIXES)).assertIsDisplayed()
+        compose.onNodeWithTag(whatsNewFilterTag(WhatsNewFilter.IMPROVEMENTS)).assertIsDisplayed()
+        compose.onNodeWithTag(whatsNewFilterTag(WhatsNewFilter.MAJOR)).assertIsDisplayed()
+        compose.onNodeWithText("🆕 Feature · Major").assertIsDisplayed()
+        compose.onNodeWithText("🐛 Fix").assertExists()
+        assertTrue(compose.onAllNodes(hasText("2026", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        TestShots.take("whats-new-categories")
+
+        compose.onNodeWithTag(whatsNewFilterTag(WhatsNewFilter.FIXES)).performClick()
+        compose.onNodeWithText("🐛 The scales start at zero").assertIsDisplayed()
+        compose.onAllNodesWithText("✨ A bell for the oven").assertCountEquals(0)
+
+        compose.onNodeWithTag(whatsNewFilterTag(WhatsNewFilter.MAJOR)).performClick()
+        compose.onNodeWithText("✨ A bell for the oven").assertIsDisplayed()
+        compose.onAllNodesWithText("🐛 The scales start at zero").assertCountEquals(0)
+
+        compose.onNodeWithTag(whatsNewFilterTag(WhatsNewFilter.ALL)).performClick()
+        compose.onNodeWithText("✨ A bell for the oven").assertIsDisplayed()
+        compose.onNodeWithText("🐛 The scales start at zero").assertExists()
+    }
+
     private companion object {
         const val LOADS_IN_MS = 10_000L
         val SMALLEST = DpSize(320.dp, 640.dp)
         const val NOW = "A bell rings when the bread is ready, also when you are in another room."
         const val BEFORE = "You had to look at the clock yourself."
         const val UNNOTICED = "🔧 Tidier notes for the baker"
+        const val CATEGORIZED_LIST = """{"format":1,"version":"0.1.30","changes":[
+            {"number":9,"in":"0.1.30","merged":"2026-12-30T09:00:00Z","mergedAt":"2026-12-30T09:00:00Z","kind":"feat",
+             "category":"feature","impact":"major","title":"A bell for the oven","noticeable":true,"now":"$NOW",
+             "before":"$BEFORE","why":"So that no loaf is burnt again.","steps":["Open the kitchen.","Tap the bell."],
+             "tryThis":"Set it to one minute and walk away."},
+            {"number":8,"in":"0.1.30","merged":"2026-12-30T10:15:00Z","mergedAt":"2026-12-30T10:15:00Z","kind":"fix",
+             "category":"fix","impact":"minor","title":"The scales start at zero","noticeable":true,
+             "now":"The scales show nothing until something lies on them.","before":"They began at two grams.",
+             "why":"A recipe needs the right weight.","steps":[]},
+            {"number":7,"in":"0.1.29","merged":"2026-12-29T16:45:00Z","mergedAt":"2026-12-29T16:45:00Z","kind":"perf",
+             "category":"improvement","impact":"major","title":"Faster shelf search","noticeable":true,
+             "now":"Finding a jar takes half the time.","before":"It paused before showing jars.",
+             "why":"So cooking stays quick.","steps":[]},
+            {"number":6,"in":"0.1.28","merged":"2026-12-29T09:00:00Z","kind":"fix","title":"fix(jam): the lid opens",
+             "noticeable":true}]}"""
         const val LIST = """{"format":1,"version":"0.1.30","changes":[
             {"number":9,"in":"0.1.30","merged":"2026-12-30T09:00:00Z","kind":"feat","title":"A bell for the oven",
              "noticeable":true,"now":"$NOW","before":"$BEFORE","why":"So that no loaf is burnt again.",

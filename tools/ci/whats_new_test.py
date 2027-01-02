@@ -144,6 +144,22 @@ class WhatIsNewTest(unittest.TestCase):
         self.assertNotIn("when", changes[2])
         self.assertNotIn("commit", changes[2])
 
+    def test_category_impact_and_merged_at_pass_through_and_older_endings_still_work(self):
+        self.merge(11, "feat: a clock", {"category": "feature", "impact": "major"})
+        self.merge(12, "fix: a fault", {"title": "No more fault", "category": None, "impact": None})
+        self.merge(13, "perf: faster list", {"title": "Faster list", "category": "improvement", "impact": "minor"})
+        changes = self.changes(1)
+        by_number = {one["number"]: one for one in changes}
+        self.assertEqual(by_number[11]["category"], "feature")
+        self.assertEqual(by_number[11]["impact"], "major")
+        self.assertEqual(by_number[11]["mergedAt"], by_number[11]["merged"])
+        self.assertNotIn("category", by_number[12])
+        self.assertNotIn("impact", by_number[12])
+        self.assertEqual(by_number[12]["mergedAt"], by_number[12]["merged"])
+        self.assertEqual(by_number[13]["category"], "improvement")
+        self.assertEqual(by_number[13]["impact"], "minor")
+        self.assertEqual(sorted(self.github.asked), [11, 12, 13])
+
     def test_a_list_goes_on_from_the_newest_one_even_after_a_release_that_made_none(self):
         self.merge(11, "feat: one", {"title": "One"})
         self.release(1, listed=None)

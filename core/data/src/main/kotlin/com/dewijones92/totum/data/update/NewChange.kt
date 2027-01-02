@@ -21,7 +21,66 @@ public data class NewChange(
     val kind: ChangeKind,
     val noticeable: Boolean,
     val words: PlainWords? = null,
+    val category: ChangeCategory? = null,
+    val impact: ChangeImpact? = null,
 )
+
+public enum class ChangeCategory {
+    FEATURE,
+    FIX,
+    IMPROVEMENT,
+    INTERNAL,
+    ;
+
+    public companion object {
+        public fun fromJson(value: String?): ChangeCategory? = when (value?.lowercase()) {
+            "feature" -> FEATURE
+            "fix" -> FIX
+            "improvement" -> IMPROVEMENT
+            "internal" -> INTERNAL
+            else -> null
+        }
+    }
+}
+
+public enum class ChangeImpact {
+    MAJOR,
+    MINOR,
+    ;
+
+    public companion object {
+        public fun fromJson(value: String?): ChangeImpact? = when (value?.lowercase()) {
+            "major" -> MAJOR
+            "minor" -> MINOR
+            else -> null
+        }
+    }
+}
+
+public enum class WhatsNewFilter {
+    ALL,
+    FEATURES,
+    FIXES,
+    IMPROVEMENTS,
+    MAJOR,
+}
+
+public fun NewChange.matches(filter: WhatsNewFilter): Boolean = when (filter) {
+    WhatsNewFilter.ALL -> true
+    WhatsNewFilter.FEATURES -> category == ChangeCategory.FEATURE
+    WhatsNewFilter.FIXES -> category == ChangeCategory.FIX
+    WhatsNewFilter.IMPROVEMENTS -> category == ChangeCategory.IMPROVEMENT
+    WhatsNewFilter.MAJOR -> impact == ChangeImpact.MAJOR
+}
+
+public fun List<NewChange>.filterCounts(): Map<WhatsNewFilter, Int> =
+    WhatsNewFilter.entries.associateWith { filter -> count { it.matches(filter) } }
+
+public fun List<NewChange>.availableFilters(): List<WhatsNewFilter> {
+    val counts = filterCounts()
+    val specific = WhatsNewFilter.entries.filter { it != WhatsNewFilter.ALL && (counts[it] ?: 0) > 0 }
+    return if (specific.isEmpty()) emptyList() else listOf(WhatsNewFilter.ALL) + specific
+}
 
 public data class PlainWords(
     val now: String,
@@ -81,9 +140,12 @@ private fun List<NewChange>.biggestFirst(zone: ZoneId): List<NewChange> = sorted
 private fun changeFrom(change: JsonObject): NewChange? {
     val title = change.text("title", MOST_IN_A_TITLE) ?: return null
     val version = change.text("in", MOST_IN_A_TITLE)?.let(AppVersion::parse) ?: return null
-    val merged = runCatching { Instant.parse(change.text("merged", MOST_IN_A_TITLE)) }.getOrNull() ?: return null
+    val mergedText = change.text("mergedAt", MOST_IN_A_TITLE) ?: change.text("merged", MOST_IN_A_TITLE)
+    val merged = runCatching { Instant.parse(mergedText) }.getOrNull() ?: return null
     val words = wordsFrom(change)
     val type = change.text("kind", MOST_IN_A_TITLE).orEmpty()
+    val category = ChangeCategory.fromJson(change.text("category", MOST_IN_A_TITLE))
+    val impact = ChangeImpact.fromJson(change.text("impact", MOST_IN_A_TITLE))
     return NewChange(
         title = if (words == null) readableSubject(title) else "${emojiOf(type)} $title",
         version = version,
@@ -91,10 +153,16 @@ private fun changeFrom(change: JsonObject): NewChange? {
         kind = when (type) {
             "feat" -> ChangeKind.NEW
             "fix", "perf" -> ChangeKind.CURE
-            else -> ChangeKind.OTHER
+            else -> when (category) {
+                ChangeCategory.FEATURE -> ChangeKind.NEW
+                ChangeCategory.FIX, ChangeCategory.IMPROVEMENT -> ChangeKind.CURE
+                ChangeCategory.INTERNAL, null -> ChangeKind.OTHER
+            }
         },
         noticeable = (change["noticeable"] as? JsonPrimitive)?.booleanOrNull ?: false,
         words = words,
+        category = category,
+        impact = impact,
     )
 }
 

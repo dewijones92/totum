@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.dewijones92.totum.browser.BrowserLog
 import com.dewijones92.totum.browser.Door
 import com.dewijones92.totum.browser.DoorAnswer
@@ -33,11 +34,16 @@ class BrowserActivity : ComponentActivity() {
         askedFor = if (savedInstanceState == null) pageOf(intent) else savedInstanceState.getString(ASKED_FOR)
         setContent {
             TotumTheme {
-                if (door is DoorAnswer.Open) {
+                val isOpen = door is DoorAnswer.Open
+                val full = isOpen && home.modes.isFullScreen(home.shelf.current?.isFullScreen == true)
+                val awake = isOpen && home.modes.keepScreenAwake
+                LaunchedEffect(isOpen && home.shelf.hasPrivateTabs) {
+                    hideFromTheOverview(isOpen && home.shelf.hasPrivateTabs)
+                }
+                LaunchedEffect(full) { showTheBarsOfAndroid(!full) }
+                LaunchedEffect(awake) { keepScreenAwake(awake) }
+                if (isOpen) {
                     BackHandler(onBack = ::back)
-                    val full = home.shelf.current?.isFullScreen == true
-                    LaunchedEffect(home.shelf.hasPrivateTabs) { hideFromTheOverview(home.shelf.hasPrivateTabs) }
-                    LaunchedEffect(full) { showTheBarsOfAndroid(!full) }
                     BrowserScreen(home)
                 } else {
                     DoorScreen(door as? DoorAnswer.Shut, onAgain = ::knock, onWithoutThePage = ::knockWithoutThePage)
@@ -103,8 +109,9 @@ class BrowserActivity : ComponentActivity() {
     private fun back() {
         val page = home.shelf.current
         when {
+            page?.isFullScreen == true -> page.session.exitFullScreen()
+            home.modes.userFullScreen -> home.fullScreen(false)
             page == null -> moveTaskToBack(true)
-            page.isFullScreen -> page.session.exitFullScreen()
             page.mayGoBack -> home.back()
             home.shelf.tabs.all.size > 1 -> home.shelf.close(page.tab)
             else -> moveTaskToBack(true)
@@ -119,9 +126,23 @@ class BrowserActivity : ComponentActivity() {
         }
     }
 
+    private fun keepScreenAwake(awake: Boolean) {
+        if (awake) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        window.decorView.keepScreenOn = awake
+    }
+
     private fun showTheBarsOfAndroid(show: Boolean) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
-        if (show) bars.show(WindowInsetsCompat.Type.systemBars()) else bars.hide(WindowInsetsCompat.Type.systemBars())
+        if (show) {
+            bars.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     private companion object {

@@ -17,6 +17,11 @@
     <string name="bar_address">Address or search words</string>
     <string name="bar_clear">Empty the address</string>
     <string name="bar_menu">Menu</string>
+    <string name="bar_screen_awake_on">Keep screen awake, on</string>
+    <string name="bar_screen_awake_off">Keep screen awake, off</string>
+    <string name="bar_full_screen">Full screen</string>
+    <string name="bar_exit_full_screen">⬅️ Exit full screen</string>
+    <string name="bar_exit_full_screen_description">Exit full screen</string>
     <string name="bar_encrypted">🔒</string>
     <string name="bar_not_encrypted">🔓 Not encrypted:</string>
     <string name="bar_private">🕶️</string>
@@ -41,6 +46,9 @@
 
     <string name="menu_blocker">🛡️ uBlock Origin on this page</string>
     <string name="menu_blocker_settings">⚙️ uBlock Origin settings</string>
+    <string name="menu_screen_awake_on">☀️ Keep screen awake · On</string>
+    <string name="menu_screen_awake_off">☀️ Keep screen awake · Off</string>
+    <string name="menu_full_screen">🔲 Full screen</string>
     <string name="menu_clear">🧹 Clear everything</string>
     <string name="menu_about">ℹ️ About this browser</string>
     <string name="menu_shut">⬅️ Back to the page</string>

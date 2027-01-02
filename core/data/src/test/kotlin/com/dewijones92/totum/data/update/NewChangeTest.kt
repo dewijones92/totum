@@ -11,6 +11,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -152,6 +153,56 @@ class NewChangeTest {
     fun `a kept list that was damaged is no list`() = runTest {
         val file = folder.newFile().apply { writeText("""{"format":1,"chan""") }
         assertNull(WhatsNewLists(HttpTextFetcher { FetchResult.Failure("no") }, file).kept())
+    }
+
+    @Test
+    fun `category, impact and mergedAt decode cleanly and older entries stay readable`() {
+        val fresh = read(
+            told("A clock", ""","category":"feature","impact":"major","mergedAt":"2026-12-30T14:30:00Z""""),
+            told("A fix", ""","category":"fix","impact":"minor""""),
+            told("Faster list", ""","category":"improvement","impact":"major""""),
+            told("Tidy", ""","category":"internal","impact":"minor""""),
+            told("Older entry"),
+            told("Unknown tags", ""","category":"chore","impact":"huge""""),
+        )
+        assertEquals(ChangeCategory.FEATURE to ChangeImpact.MAJOR, fresh[0].category to fresh[0].impact)
+        assertEquals(Instant.parse("2026-12-30T14:30:00Z"), fresh[0].merged)
+        assertEquals(ChangeCategory.FIX to ChangeImpact.MINOR, fresh[1].category to fresh[1].impact)
+        assertEquals(ChangeCategory.IMPROVEMENT to ChangeImpact.MAJOR, fresh[2].category to fresh[2].impact)
+        assertEquals(ChangeCategory.INTERNAL to ChangeImpact.MINOR, fresh[3].category to fresh[3].impact)
+        assertNull(fresh[4].category)
+        assertNull(fresh[4].impact)
+        assertEquals(Instant.parse("2026-12-30T10:00:00Z"), fresh[4].merged)
+        assertNull(fresh[5].category)
+        assertNull(fresh[5].impact)
+    }
+
+    @Test
+    fun `filters match categories and major impact, and hide empty chips`() {
+        val changes = read(
+            told("A clock", ""","category":"feature","impact":"major""""),
+            told("A fix", ""","category":"fix","impact":"minor""""),
+            told("An older entry"),
+        )
+        assertEquals(
+            mapOf(
+                WhatsNewFilter.ALL to 3,
+                WhatsNewFilter.FEATURES to 1,
+                WhatsNewFilter.FIXES to 1,
+                WhatsNewFilter.IMPROVEMENTS to 0,
+                WhatsNewFilter.MAJOR to 1,
+            ),
+            changes.filterCounts(),
+        )
+        assertEquals(
+            listOf(WhatsNewFilter.ALL, WhatsNewFilter.FEATURES, WhatsNewFilter.FIXES, WhatsNewFilter.MAJOR),
+            changes.availableFilters(),
+        )
+        assertEquals(listOf("✨ A clock"), changes.filter { it.matches(WhatsNewFilter.FEATURES) }.map { it.title })
+        assertEquals(listOf("✨ A fix"), changes.filter { it.matches(WhatsNewFilter.FIXES) }.map { it.title })
+        assertEquals(emptyList<NewChange>(), changes.filter { it.matches(WhatsNewFilter.IMPROVEMENTS) })
+        assertEquals(listOf("✨ A clock"), changes.filter { it.matches(WhatsNewFilter.MAJOR) }.map { it.title })
+        assertEquals(emptyList<WhatsNewFilter>(), read(told("Legacy only")).availableFilters())
     }
 
     private companion object {

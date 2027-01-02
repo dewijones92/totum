@@ -42,6 +42,16 @@ internal fun MenuDialog(home: BrowserHome, onLeave: () -> Unit) {
                     onLeave()
                     home.guard.ublock.openSettings()
                 }
+                val awakeLabel =
+                    if (home.modes.keepScreenAwake) R.string.menu_screen_awake_on else R.string.menu_screen_awake_off
+                Item(awakeLabel) {
+                    home.keepScreenAwake(!home.modes.keepScreenAwake)
+                    onLeave()
+                }
+                Item(R.string.menu_full_screen) {
+                    onLeave()
+                    home.fullScreen(true)
+                }
                 Item(R.string.menu_clear) {
                     onLeave()
                     home.clearing = Clearing.ASKED

@@ -5,7 +5,9 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import com.dewijones92.totum.browser.BrowserLog
+import com.dewijones92.totum.browser.BrowserModes
 import com.dewijones92.totum.browser.EngineAge
 import com.dewijones92.totum.browser.Happened
 import com.dewijones92.totum.browser.PageAddress
@@ -30,6 +32,8 @@ internal class BrowserHome(app: Application) {
     val engineIsOld: Boolean = EngineAge.isOld(BuildConfig.ENGINE, LocalDate.now())
 
     var clearing by mutableStateOf(Clearing.NOT_ASKED)
+    var modes by mutableStateOf(BrowserModes(keepScreenAwake = prefs.getBoolean(KEEP_SCREEN_AWAKE, false)))
+        private set
 
     init {
         BrowserLog.happened(Happened.ENGINE_STARTED, engineAge)
@@ -83,8 +87,22 @@ internal class BrowserHome(app: Application) {
         shelf.current?.session?.takeIf(GeckoSession::isOpen)?.setActive(seen)
     }
 
+    fun keepScreenAwake(awake: Boolean) {
+        if (modes.keepScreenAwake == awake) return
+        modes = modes.withKeepScreenAwake(awake)
+        prefs.edit { putBoolean(KEEP_SCREEN_AWAKE, awake) }
+        BrowserLog.happened(if (awake) Happened.SCREEN_AWAKE_ON else Happened.SCREEN_AWAKE_OFF)
+    }
+
+    fun fullScreen(fullScreen: Boolean) {
+        if (modes.userFullScreen == fullScreen) return
+        modes = modes.withUserFullScreen(fullScreen)
+        BrowserLog.happened(if (fullScreen) Happened.FULL_SCREEN_ON else Happened.FULL_SCREEN_OFF)
+    }
+
     fun clearEverything() {
         clearing = Clearing.BUSY
+        modes = BrowserModes()
         TabKind.entries.forEach(shelf::closeAll)
         val editor = prefs.edit()
         val tabsAreGone = editor.clear().commit()
@@ -116,6 +134,7 @@ internal class BrowserHome(app: Application) {
 
     private companion object {
         const val TABLET_DP = 600
+        const val KEEP_SCREEN_AWAKE = "keep_screen_awake"
 
         fun isTablet(context: Context): Boolean = context.resources.configuration.smallestScreenWidthDp >= TABLET_DP
     }

@@ -3,7 +3,7 @@ title: Totum Browser
 kind: feature
 area: browser
 status: in progress 2026-12-29 (ADR 334); the tablet part is written, hidden things and the TV come next
-updated: 2026-12-30
+updated: 2027-01-02
 ---
 
 # Totum Browser
@@ -16,11 +16,13 @@ A web browser with the real uBlock Origin in it, as an app of its own beside Tot
 - **In Totum**: 🌐 Browser in the Library. The first tap fetches it (with the size, the progress and what went wrong), the next installs it, and from then
   on it opens. When a newer one is out, the card says so. It is one of [the parts of Totum](parts.md), so a long press puts it on the home
   screen, the settings search finds it, and the kid lock shuts it.
-- **The bar**: back, forward, load again, one field for an address or some words, how much uBlock blocked on this page, the tabs, and a menu.
+- **The bar**: back, forward, load again, one field for an address or some words, how much uBlock blocked on this page, the tabs,
+  a ☀️ keep-screen-awake toggle (highlighted while on, remembered until cleared), a 🔲 full-screen toggle (hides chrome and system bars into
+  immersive full screen with a subtle floating exit pill and Back-button exit), and a menu.
   A page that is not encrypted has 🔓 and the words "Not encrypted".
 - **Tabs**: ordinary and 🕶️ private ones, 60 at most. Ordinary tabs come back after a restart, and load when they are opened.
 - **On a tablet** it asks sites for their page for a computer, on a phone for the one for a phone.
-- **Menu**: uBlock Origin on this page, uBlock Origin's settings, 🧹 Clear everything, and About, with both versions and the age of the engine.
+- **Menu**: uBlock Origin on this page, uBlock Origin's settings, ☀️ Keep screen awake, 🔲 Full screen, 🧹 Clear everything, and About, with both versions and the age of the engine.
 - **When something is stopped**, a line says what and why: home network, another app, camera, microphone, place, notifications, a file, or uBlock
   Origin that stopped. While it is stopped, nothing that you do opens a page past it, not even
   ⬅️ from a page that failed. A page that is open already can go on fetching, and its script can step back in its own history.
