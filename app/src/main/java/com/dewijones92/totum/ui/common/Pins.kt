@@ -223,7 +223,7 @@ fun PinToggle(pin: Pin) {
     IconButton(onClick = { pins.toggle(pin) }) {
         Icon(
             imageVector = if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-            contentDescription = stringResource(if (pinned) R.string.pin_unpin else R.string.pin_pin),
+            contentDescription = stringResource(if (pinned) R.string.pin_unpin_spoken else R.string.pin_pin_spoken),
         )
     }
 }
