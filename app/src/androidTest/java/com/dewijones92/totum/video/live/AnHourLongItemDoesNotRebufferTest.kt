@@ -59,20 +59,11 @@ class AnHourLongItemDoesNotRebufferTest {
     private val controller get() = container.playbackController
     private val queue get() = container.playbackQueue
     private var modeBefore = PlaybackMode.AUTO
-    private var sabrBefore = false
 
     @Before
     fun startClean() = runBlocking(Dispatchers.Main) {
         modeBefore = container.appPreferences.settings.value.playbackMode
         container.appPreferences.setAutoDownloadQueue(false)
-        // SABR ON, because that is the path this is about. It is off by DEFAULT, so the first version of
-        // this test measured the extraction path instead — and found its wall: a plain ANDROID_VR URL
-        // 403ing at 60006ms ("a stream with 21522s of its lease left"), the app re-resolving, and one
-        // visible stall. That is the same failure as report 0.1.444 from Dewi's phone, and it is exactly
-        // what SABR exists to avoid. Whether the default should change is his call; this test says what
-        // the SABR path does.
-        sabrBefore = container.appPreferences.settings.value.sabrPlayback
-        container.appPreferences.setSabrPlayback(USE_SABR)
         queue.clear()
         container.downloadManager.delete(MediaItemId(VIDEO_ID))
         // From the BEGINNING, every time. The queue resumes where it left off, so the second case
@@ -90,7 +81,6 @@ class AnHourLongItemDoesNotRebufferTest {
         queue.clear()
         controller.player?.stop()
         container.appPreferences.setPlaybackMode(modeBefore)
-        container.appPreferences.setSabrPlayback(sabrBefore)
         container.downloadManager.delete(MediaItemId(VIDEO_ID))
     }
 
@@ -234,16 +224,6 @@ class AnHourLongItemDoesNotRebufferTest {
          */
         val WATCH_MS: Long = InstrumentationRegistry.getArguments()
             .getString("soakMs")?.toLongOrNull() ?: 60_000L
-
-        /**
-         * Which path to ALLOW. `-e sabr false` soaks the app exactly as it ships.
-         *
-         * Both need asking and for a while only one was, so the default configuration -- the one every
-         * user actually runs -- had never been soaked at all. It turns out to be the clean one: ten
-         * minutes of video and of audio, zero rebuffers each, on 2026-08-20.
-         */
-        val USE_SABR: Boolean = InstrumentationRegistry.getArguments()
-            .getString("sabr")?.toBooleanStrictOrNull() ?: true
 
         const val START_TIMEOUT_MS = 180_000L
         const val POLL_MS = 500L

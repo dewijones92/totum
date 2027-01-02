@@ -39,7 +39,6 @@ private val SETTINGS = listOf(
         { it.cellularMaxHeight }
     ) { _, found -> setCellularMaxHeight(found.cellularMaxHeight) },
     Setting("autoPlayNext", { it.autoPlayNext }) { _, found -> setAutoPlayNext(found.autoPlayNext) },
-    Setting("sabrPlayback", { it.sabrPlayback }) { _, found -> setSabrPlayback(found.sabrPlayback) },
     Setting("homeServer", { it.homeServerBase to it.prowlarrApiKey }) { _, found ->
         setHomeServer(found.homeServerBase, found.prowlarrApiKey)
         setHomeServerToken(found.homeServerToken)

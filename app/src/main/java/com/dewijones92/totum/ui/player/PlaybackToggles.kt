@@ -12,9 +12,6 @@ data class PlaybackToggles(
     val onSetSkipSilence: (Boolean) -> Unit = {},
     val autoPlayNext: Boolean = true,
     val onSetAutoPlayNext: (Boolean) -> Unit = {},
-    /** Experimental fast start over SABR. Off by default; it cannot seek yet. */
-    val sabrPlayback: Boolean = false,
-    val onSetSabrPlayback: (Boolean) -> Unit = {},
     val onSetVolumeBoost: (VolumeBoost) -> Unit = {},
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val onSetRepeatMode: (RepeatMode) -> Unit = {},

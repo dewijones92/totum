@@ -1996,7 +1996,6 @@ class DefaultAppContainer(
                 live = LiveStreamManifest(LiveStreamManifest.headsOver(httpClient), LocalManifests::publish),
                 liveStates = liveStates,
             ),
-            sabrEnabled = { appPreferences.settings.value.sabrPlayback },
             resumePositionMs = { id -> randomStarts.peek(id) ?: playbackProgressStore.resumePositionMs(id) },
             // The phone's own languages, best first. YouTube offers automatic dubs as ordinary
             // formats, so without this the app plays whichever the extractor happened to list

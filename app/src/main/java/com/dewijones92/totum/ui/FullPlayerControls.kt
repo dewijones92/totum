@@ -89,8 +89,6 @@ internal fun playbackToggles(
     onSetSkipSilence = actions::setSkipSilence,
     autoPlayNext = settings.autoPlayNext,
     onSetAutoPlayNext = container.appPreferences::setAutoPlayNext,
-    sabrPlayback = settings.sabrPlayback,
-    onSetSabrPlayback = container.appPreferences::setSabrPlayback,
     onSetVolumeBoost = actions::setVolumeBoost,
     repeatMode = repeatMode,
     onSetRepeatMode = actions::setRepeatMode,

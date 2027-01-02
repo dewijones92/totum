@@ -53,7 +53,6 @@ class TargetFeaturesTest {
     fun `phone settings and phone-loaded tabs say so on every target`() {
         listOf(tv(), soundbar()).forEach { state ->
             assertEquals(Unavailable.PHONE_ONLY_SETTING, state.unavailable(PlayerFeature.AUTO_PLAY_NEXT))
-            assertEquals(Unavailable.PHONE_ONLY_SETTING, state.unavailable(PlayerFeature.FAST_START))
             assertEquals(Unavailable.PHONE_ONLY_SETTING, state.unavailable(PlayerFeature.EXPLORE))
             assertEquals(Unavailable.LOADS_ON_THIS_PHONE_ONLY, state.unavailable(PlayerFeature.RELATED))
             assertEquals(Unavailable.LOADS_ON_THIS_PHONE_ONLY, state.unavailable(PlayerFeature.COMMENTS))
@@ -67,7 +66,6 @@ class TargetFeaturesTest {
                 PlayerFeature.SPEED,
                 PlayerFeature.SKIP_SILENCE,
                 PlayerFeature.AUTO_PLAY_NEXT,
-                PlayerFeature.FAST_START,
                 PlayerFeature.EXPLORE,
                 PlayerFeature.RELATED,
                 PlayerFeature.COMMENTS,
@@ -78,7 +76,6 @@ class TargetFeaturesTest {
             setOf(
                 PlayerFeature.SPEED,
                 PlayerFeature.AUTO_PLAY_NEXT,
-                PlayerFeature.FAST_START,
                 PlayerFeature.EXPLORE,
                 PlayerFeature.RELATED,
                 PlayerFeature.COMMENTS,

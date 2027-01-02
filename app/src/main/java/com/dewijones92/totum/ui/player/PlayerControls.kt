@@ -135,14 +135,13 @@ internal enum class PlaybackToolControl(override val fullscreenPlacement: Fullsc
     SLEEP_TIMER(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.PLAYBACK_AND_TOOLS)),
     REPEAT(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.PLAYBACK_AND_TOOLS)),
     AUTO_PLAY_NEXT(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.PLAYBACK_AND_TOOLS)),
-    FAST_START(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.PLAYBACK_AND_TOOLS)),
     SAVE_MOMENT(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.PLAYBACK_AND_TOOLS)),
     TRAIL(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.PLAYBACK_AND_TOOLS)),
     KID_LOCK(FullscreenPlacement.ControlsSheet(FullscreenControlGroup.PLAYBACK_AND_TOOLS)),
     ;
 
     override fun isAvailable(availability: PlayerControlAvailability): Boolean = when (this) {
-        SLEEP_TIMER, REPEAT, AUTO_PLAY_NEXT, FAST_START -> true
+        SLEEP_TIMER, REPEAT, AUTO_PLAY_NEXT -> true
         SAVE_MOMENT -> availability.hasMoments
         TRAIL -> availability.hasTrail
         KID_LOCK -> availability.hasKidLock
@@ -181,7 +180,6 @@ internal val WindowedQuickStripControls: List<PlayerControl> = listOf(
 internal val WindowedSecondaryControls: List<PlaybackToolControl> = listOf(
     PlaybackToolControl.AUTO_PLAY_NEXT,
     PlaybackToolControl.REPEAT,
-    PlaybackToolControl.FAST_START,
     PlaybackToolControl.KID_LOCK,
 )
 

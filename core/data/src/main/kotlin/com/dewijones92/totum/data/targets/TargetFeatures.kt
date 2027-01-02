@@ -16,7 +16,6 @@ public enum class PlayerFeature {
     BOOST,
     CAPTIONS,
     AUTO_PLAY_NEXT,
-    FAST_START,
     EXPLORE,
     RELATED,
     COMMENTS,
@@ -47,7 +46,7 @@ public fun TargetState.unavailable(feature: PlayerFeature): Unavailable? = when 
         else -> Unavailable.PLAYS_THE_PICTURE.takeUnless { offersSkipSilence }
     }
     PlayerFeature.BOOST, PlayerFeature.CAPTIONS -> null
-    PlayerFeature.AUTO_PLAY_NEXT, PlayerFeature.FAST_START, PlayerFeature.EXPLORE -> Unavailable.PHONE_ONLY_SETTING
+    PlayerFeature.AUTO_PLAY_NEXT, PlayerFeature.EXPLORE -> Unavailable.PHONE_ONLY_SETTING
     PlayerFeature.RELATED, PlayerFeature.COMMENTS -> Unavailable.LOADS_ON_THIS_PHONE_ONLY
 }
 
@@ -74,7 +73,7 @@ public fun Sending.unavailable(
     }
     PlayerFeature.BOOST -> Unavailable.GETS_THE_ORIGINAL.takeIf { without.any { it.extra == Extra.BOOST } }
     PlayerFeature.CAPTIONS -> captionsUnavailable(isTheChosenCaption)
-    PlayerFeature.AUTO_PLAY_NEXT, PlayerFeature.FAST_START, PlayerFeature.EXPLORE,
+    PlayerFeature.AUTO_PLAY_NEXT, PlayerFeature.EXPLORE,
     PlayerFeature.RELATED, PlayerFeature.COMMENTS,
     -> null
 }
